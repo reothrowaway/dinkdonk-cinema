@@ -8,5 +8,5 @@ while true; do
   pct=$(echo "$r" | grep -o 'used: [0-9.]*' | grep -o '[0-9.]*$')
   if [ -n "$pct" ] && awk "BEGIN{exit !($pct>=95)}"; then echo "PAUSE95 $r"; exit 0; fi
   if [ -n "$pct" ] && [ ! -f "$O/.warned90" ] && awk "BEGIN{exit !($pct>=90)}"; then touch "$O/.warned90"; echo "WARN90 $r"; exit 0; fi
-  for i in $(seq 10); do grep -q '^exit ' "$O/$LOG" 2>/dev/null && { echo "ASTRA_DONE $r"; exit 0; }; sleep 30; done
+  for i in $(seq 10); do grep -qE '^exit [0-9]+$' "$O/$LOG" 2>/dev/null && { echo "ASTRA_DONE $r"; exit 0; }; sleep 30; done
 done
