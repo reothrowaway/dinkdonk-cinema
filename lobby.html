@@ -284,6 +284,7 @@
 
   .heart { position: absolute; left: 0; top: 0; font-size: 22px; line-height: 1; pointer-events: none; will-change: transform, opacity;
     filter: drop-shadow(0 0 4px rgba(255, 80, 160, .75)); }
+  .w.qd-duelist { z-index: 99990 !important; }   /* Quickdraw: the pair in front of everyone */
   .fl { position: absolute; left: 0; top: 0; white-space: nowrap; font: 600 16px/1 Oswald, sans-serif; letter-spacing: .04em;
     color: #ffe08a; text-shadow: 0 0 6px rgba(255, 140, 200, .8), 0 1px 2px #000; }
   /* Yee vs Pepe (owner 12 Nov 2026): the scuffle cloud and the result that stays for 5 s */
@@ -4243,7 +4244,7 @@
     }
     return chosen;
   }
-  const QUICK_MARKS = [[9.1,5.25], [10.35,5.15]];
+  const QUICK_MARKS = [[8.55,5.35], [10.95,5.05]];   // a proper duel line (was 1.25 tiles apart, review 28 Nov 2026)
   const QUICK_ROLES = ['PARDNER', 'YEEHAW'];
   function quickdrawPair(candidates, anchors, named, cue) {
     if (!LOBBYLIFE_ON) return [];
@@ -4291,14 +4292,15 @@
       el.style.opacity = String(Math.max(0, Math.min(1, o)).toFixed(2));
     };
     const noon = mk('HIGH NOON', 26, '#ffd56a'), draw = mk('DRAW!', 40, '#ff5a3c'), bang = mk('BANG!', 30, '#fff1b8');
-    const guns = [a, b].map(() => mk('\u{1F52B}', 22, '#fff', 'font-family:"Segoe UI Emoji",sans-serif'));
+    const guns = [a, b].map(() => mk('\u{1F52B}', 30, '#fff', 'font-family:"Segoe UI Emoji",sans-serif'));
     const flash = mk('\u{1F4A5}', 30, '#fff', 'font-family:"Segoe UI Emoji",sans-serif');
     const smoke = mk('\u{1F4A8}', 20, '#fff', 'font-family:"Segoe UI Emoji",sans-serif');
     const skull = mk('\u{1F480}', 24, '#fff', 'font-family:"Segoe UI Emoji",sans-serif');
     const weed = h('div', 'qd-fx');
-    weed.innerHTML = '<svg viewBox="-12 -12 24 24" width="26" height="26"><g fill="none" stroke="#a07a44" stroke-width="1.6" stroke-linecap="round">' +
-      '<circle r="9"/><path d="M-8 -3Q0 -10 8 -2M-7 4Q0 -4 7 5M-4 -8Q-2 0 -5 8M3 -8Q6 0 2 9M-9 1H9"/></g></svg>';
-    weed.style.cssText = 'position:absolute;left:0;top:0;pointer-events:none;opacity:0;z-index:99998';
+    weed.innerHTML = '<svg viewBox="-12 -12 24 24" width="44" height="44"><circle r="10" fill="#8a6334" fill-opacity=".35"/>' +
+      '<g fill="none" stroke="#c79a5a" stroke-width="2.2" stroke-linecap="round"><circle r="10"/>' +
+      '<path d="M-9 -4Q0 -12 9 -3M-8 5Q0 -5 8 6M-5 -9Q-2 0 -6 9M4 -9Q7 0 2 10M-10 1H10M-6 -6L6 6M6 -6L-6 6"/></g></svg>';
+    weed.style.cssText = 'position:absolute;left:0;top:0;pointer-events:none;opacity:0;z-index:99998;filter:drop-shadow(0 2px 2px #000)';
     fx.append(weed); els.push(weed);
     const ramp = (t, s, e) => Math.max(0, Math.min(1, (t - s) / (e - s)));
     const ease = p => p * p * (3 - 2 * p);
@@ -4333,7 +4335,7 @@
         const [ax, ay] = screenOf(a), [bx, by] = screenOf(b), [mx, my] = mid(), head = EH + 34;
         place(noon, mx, my - head - 30, pulse(time, .4, 3.4) * 1.4, 1 + .05 * ramp(time, .4, 3.4));
         const roll = ramp(time, 1.1, 4.2), wx = Math.max(ax, bx) + 70 - (Math.abs(bx - ax) + 140) * roll;
-        weed.style.transform = `translate(${(wx - 13).toFixed(1)}px, ${(my + 6 - 13 - Math.abs(Math.sin(roll * 9)) * 6).toFixed(1)}px) rotate(${(-roll * 900).toFixed(0)}deg)`;
+        weed.style.transform = `translate(${(wx - 22).toFixed(1)}px, ${(my + 4 - 22 - Math.abs(Math.sin(roll * 9)) * 9).toFixed(1)}px) rotate(${(-roll * 900).toFixed(0)}deg)`;
         weed.style.opacity = String((ramp(time, 1.1, 1.4) * (1 - ramp(time, 3.9, 4.2))).toFixed(2));
         place(draw, mx, my - head - 26, ramp(time, 4.6, 4.75) * (1 - ramp(time, 6.2, 6.8)), 1.4 - .4 * ease(ramp(time, 4.6, 4.9)));
         [a, b].forEach((w, i) => {
@@ -4346,10 +4348,14 @@
         place(flash, wx0 + wdir * 38, wy0 - EH * .5, pulse(time, 5.15, 5.55) * 1.6, 1.2);
         place(bang, (wx0 + lx0) / 2, my - head + 6, ramp(time, 5.15, 5.25) * (1 - ramp(time, 6.4, 7)), 1 + .2 * pulse(time, 5.15, 5.6));
         place(smoke, wx0 + wdir * 30, wy0 - EH * .55 - 14 * ramp(time, 5.6, 7.4), pulse(time, 5.6, 7.6));
-        place(skull, lx0, ly0 - EH * .4 - 22, ramp(time, 5.7, 5.9) * (1 - ramp(time, 8.2, 8.6)));
+        const away = Math.sign(lx0 - wx0) || 1;   // over the fallen body, which lies toward the far side
+        place(skull, lx0 + away * (EH * .55 + 6), ly0 - 26, ramp(time, 5.7, 5.9) * (1 - ramp(time, 8.2, 8.6)));
+        // the duelists stay in front of passers-by and the crowd for the whole show
+        for (const w of [a, b]) w.el.classList.toggle('qd-duelist', time > 0 && time < 9.6);
       },
       dispose(reason) {
         els.forEach(el => el.remove());
+        for (const w of [a, b]) w.el?.classList.remove('qd-duelist');
         restore.forEach(undo => undo());
         trips.forEach(trip => finishPairedTrip(trip, reason === 'complete'));
       }
