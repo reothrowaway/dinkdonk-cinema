@@ -18,8 +18,6 @@
 <link rel="stylesheet" href="./shared/house-notice.css">
 <script src="./shared/house-notice.js"></script>
 <script src="./shared/shadow-round.js"></script>
-<script src="./shared/sing-along.js"></script>
-<script src="./concepts/question-desk/panel.js"></script>
 <script src="./concepts/cinema-mods/cue-desk.js"></script>
 <script defer src="./concepts/seating-plan/plan.js"></script>
 <style>
@@ -55,6 +53,8 @@
   .seg button { min-height: 32px; padding: 5px 18px; border: 0; border-radius: 8px; background: transparent; color: var(--dim); font-weight: 600; }
   .seg button:hover { color: var(--text); background: #1d212b; border: 0; }
   .seg button.on, .seg button.on:hover { background: var(--scene); color: #0a0c12; }
+  .top-empty { margin-left: auto; }
+  .top-empty .seg button:hover { color: var(--warn); }
   .conn { flex: 1 1 300px; min-width: 0; display: flex; align-items: flex-start; gap: 9px; color: var(--dim); font-size: 13px; }
   .conn::before { content: ''; flex: none; width: 9px; height: 9px; margin-top: 5px; border-radius: 50%; background: var(--faint); }
   .conn[data-tone="ok"]::before { background: var(--ok); box-shadow: 0 0 8px rgba(79, 209, 139, .6); }
@@ -306,6 +306,9 @@
     <!-- two buttons (owner, 15 Nov 2026); the hidden select keeps the choice for the rest of the panel -->
     <div class="scene" role="group" aria-label="Scene"><span class="scene-l">Scene</span><div class="seg"><button id="pg-lobby" class="on" title="lobby.html">Lobby</button><button id="pg-auditorium" title="auditorium.html">Auditorium</button></div><select id="page" hidden><option value="lobby">Lobby (lobby.html)</option><option value="auditorium">Auditorium (auditorium.html)</option></select></div>
     <div class="conn" id="screens">looking for open screens…</div>
+    <!-- used a lot (owner, 28 Nov 2026): top right. Everyone leaves; chat fills the rooms again. Each one asks first. -->
+    <div class="scene top-empty" role="group" aria-label="Empty the rooms"><span class="scene-l">Empty</span><div class="seg">
+      <button id="clearlobby" class="room-only" title="Empties the lobby on every screen; chat fills it again">Lobby</button><button id="clearaud" class="room-only" title="Everyone leaves the auditorium on every screen; chat fills it again">Auditorium</button><button id="emptyall" title="Everyone leaves the lobby and the auditorium at once, on every screen (chat fills them again)">Both</button></div></div>
   </div>
 </header>
 
@@ -452,27 +455,13 @@
             <button id="break-start">Start break</button><button id="break-end" disabled>End break</button></div>
           <div id="break-status" class="state"></div>
         </div>
-        <details class="grp box"><summary>House notice</summary>
+        <details class="grp box"><summary>Announcements</summary>
           <label for="notice-draft">Message (up to 120 characters)</label>
           <textarea id="notice-draft" rows="2" maxlength="120" placeholder="Write a message for the auditorium"></textarea>
-          <div id="notice-preview" class="lantern-slide" aria-label="Slide preview" hidden><div class="lantern-words"><small>House notice</small><strong id="notice-copy"></strong></div></div>
-          <div class="btns"><button id="notice-project" disabled>Project notice</button><button id="notice-withdraw" disabled>Withdraw notice</button></div>
+          <div id="notice-preview" class="lantern-slide" aria-label="Slide preview" hidden><div class="lantern-words"><small>Announcement</small><strong id="notice-copy"></strong></div></div>
+          <div class="btns"><button id="notice-project" disabled>Show announcement</button><button id="notice-withdraw" disabled>Take it down</button></div>
           <div id="notice-state" class="state" role="status"></div>
         </details>
-        <details class="grp box" id="question-desk"><summary>Audience question desk</summary>
-          <div class="btns"><button type="button" id="question-open" disabled>Open Q&amp;A</button><button type="button" id="question-close" disabled>End Q&amp;A</button></div>
-          <p id="question-state" class="state" role="status"></p>
-          <button type="button" id="question-answered" disabled>Mark projected question answered</button>
-          <div id="question-waiting" hidden><p>Viewers can submit one pending question each with <b>!ask</b>. Ending the Q&amp;A clears the list.</p><p id="question-count"></p><ol id="question-list"></ol>
-            <label for="question-draft">Host question (up to 160 characters)</label>
-            <textarea id="question-draft" rows="2" maxlength="160" disabled></textarea>
-            <button type="button" id="question-host" disabled>Add host question</button>
-          </div><div id="question-error" role="status"></div>
-        </details>
-        <div class="grp box"><div class="grp-l">House organ sing-along</div>
-          <div class="btns"><button id="song-start" disabled>Play Save Me a Seat</button><button id="song-stop" disabled>Stop song</button></div>
-          <div id="song-state" class="state" role="status"></div>
-        </div>
         <div class="grp box"><div class="grp-l">Audience silhouette</div>
           <div class="btns"><button id="shadow-start" disabled>Start guessing round</button><button id="shadow-end" disabled>End round</button></div>
           <div id="shadow-status" class="state" role="status">Waiting for the shared room.</div>
@@ -485,7 +474,7 @@
               <option value="loading">Slide: The feature will begin shortly</option><option value="audience">Slide: In the audience</option>
               <option value="chart-flat">Framing chart · Flat 1.85:1</option><option value="chart-scope">Framing chart · Scope 2.39:1</option>
               <option value="curtain">Close house curtains</option>
-              <option value="notice" disabled>House notice</option>
+              <option value="notice" disabled>Announcement</option>
               <option value="film">The film</option></select></label>
             <button id="litter" class="tog" title="About 10 min after the hall is 60% full, popcorn, cups and wrappers pile up on the floor. Off sweeps it all up">Litter: on</button>
           </div>
@@ -549,7 +538,7 @@
 
       <!-- rarely needed: who walks in, emptying the rooms (folded; the open/closed state is remembered in this browser) -->
       <details class="card fold" id="roomsetup" data-keep>
-        <summary><span class="fold-t">Room setup</span><span class="fold-n">who walks in · clear or empty the rooms</span></summary>
+        <summary><span class="fold-t">Room setup</span><span class="fold-n">who walks in</span></summary>
         <div class="fold-body">
           <div class="grp room-only">
             <div class="grp-l">Shared room</div>
@@ -557,13 +546,6 @@
               <label>Who walks in <select id="who"><option value="tag">Only chatters who tag…</option><option value="everyone">Everyone who chats</option></select></label>
               <input id="whonick" placeholder="nick" maxlength="25" style="width:160px">
               <button id="whoset">Set</button>
-            </div>
-          </div>
-          <div class="grp">
-            <div class="grp-l">Empty the rooms</div>
-            <div class="btns">
-              <button id="clearlobby" class="danger room-only" title="Empties the lobby on every screen; chat fills it again">Clear lobby</button>
-              <button id="emptyall" class="danger" title="Everyone leaves the lobby and the auditorium at once, on every screen (chat fills them again)">Empty lobby + auditorium</button>
             </div>
           </div>
         </div>
@@ -634,17 +616,10 @@
   $('notice-withdraw').onclick = () => aud({cmd:'houseNotice', withdraw:true});
   $('shadow-start').onclick = () => aud({cmd:'shadowRound', action:'start'});
   $('shadow-end').onclick = () => aud({cmd:'shadowRound', action:'end'});
-  $('song-start').onclick = () => aud({cmd:'singAlong',action:'start'});
-  $('song-stop').onclick = () => aud({cmd:'singAlong',action:'stop'});
   function showShadowState(room) {
     const show = room?.show, round = show?.shadowRound;
     const ready = room?.screens > 0 && ShadowRound.allowed(show) && Object.hasOwn(show, 'shadowRound');
     $('shadow-start').disabled = !ready || !!round || !!show?.singAlongAt;
-    const songReady = room?.screens>0 && show && Object.hasOwn(show,'singAlongAt') && CinemaSingAlong.allowed(show);
-    $('song-start').disabled = !songReady || !!show?.singAlongAt;
-    $('song-stop').disabled = !show?.singAlongAt;
-    const songStatus = show?.singAlongAt ? 'The 18-second short is on screen.' : songReady ? 'Original organ music and on-screen lyrics.' : 'Open a shared auditorium in Seating or Lights up with the screen on Auto.';
-    if ($('song-state').textContent!==songStatus) $('song-state').textContent=songStatus;
     $('shadow-end').disabled = !round;
     const status = round?.state === 'waiting' ? 'Waiting up to 30 seconds for a seated guest with an emote.' :
       round ? 'Round in progress. Chat can answer with !guess followed by the emote name.' :
@@ -654,7 +629,7 @@
   function showNoticeState(show, onBreak) {
     const message = show?.screen === 'notice' && HouseNotice.text(show.noticeText);
     $('notice-withdraw').disabled = !message;
-    const status = message ? (onBreak ? 'After intermission · ' : 'Projected notice · ') + message : '';
+    const status = message ? (onBreak ? 'After intermission · ' : 'On screen · ') + message : '';
     if ($('notice-state').textContent !== status) $('notice-state').textContent = status;
   }
   $('break-start').onclick = () => aud({cmd:'intermission', minutes:Number($('break-length').value)});
@@ -741,7 +716,8 @@
     if (!confirm('Empty BOTH the lobby and the auditorium on every screen? Everyone in them is gone (chat fills them again).')) return;
     Promise.all([send({ cmd: 'reset', page: 'lobby' }), send({ cmd: 'reset', page: 'auditorium' })]).then(refresh);
   };
-  $('clearlobby').onclick = () => { if (confirm('Clear the lobby on every screen?')) send({ cmd: 'reset', page: 'lobby' }); };
+  $('clearlobby').onclick = () => { if (confirm('Empty the lobby on every screen?')) Promise.resolve(send({ cmd: 'reset', page: 'lobby' })).then(refresh); };
+  $('clearaud').onclick = () => { if (confirm('Empty the auditorium on every screen?')) Promise.resolve(send({ cmd: 'reset', page: 'auditorium' })).then(refresh); };
   $('who').onchange = () => { $('whonick').hidden = $('who').value !== 'tag'; };
   $('whoset').onclick = () => fetch('/ctl/cmd', { method: 'POST', headers: { 'Content-Type': 'application/json' },
     body: JSON.stringify({ cmd: 'who', page: 'lobby', value: $('who').value, nick: $('whonick').value.trim() }), signal: AbortSignal.timeout(3500) })
@@ -756,13 +732,13 @@
     $('break-length').disabled = onBreak;
     $('break-status').textContent = onBreak ? (seconds ? Math.floor(seconds / 60) + ':' + String(seconds % 60).padStart(2, '0') + ' remaining' : 'Time is up. Waiting for the operator.') : '';
   }
-  const updateQuestions=createQuestionDeskPanel($('question-desk'),refreshRoom);
+  const updateQuestions=()=>{};   // audience question desk removed from the panel (owner, 28 Nov 2026)
   let roomRequest=0, roomApplied=0;
   async function refreshRoom() {
     const request=++roomRequest;
     let r, serverTime;
     try {
-      const endpoint=$('question-desk').open ? '/ctl/room-state?questions=1' : '/ctl/room-state';
+      const endpoint='/ctl/room-state';
       const res = await fetch(endpoint, { cache: 'no-store', signal: AbortSignal.timeout(3500) });
       if (!res.ok) throw new Error();
       serverTime = Date.parse(res.headers.get('Date')) || Date.now();
@@ -814,7 +790,7 @@
       quickdraw: 'PARDNER vs. YEEHAW quickdraw',
       aristortle: 'Aristortle crossing', 'marquee-photo': 'Marquee photo'
     },
-    auditorium: { 'laser-choir': 'Laser Choir', 'aisle-vendor': 'Aisle vendor', 'popcorn-run': 'Popcorn run', 'popcorn-pass': 'Pass the popcorn', 'mic-runner': 'Audience Q&A microphone', 'beach-ball': 'Festival beach ball', 'visual-applause': 'Visual applause', 'organ-lift': 'Rising house organ', 'interval-ices': 'Interval ice creams', 'rain-foley': 'Audience rainstorm', 'paris-3d': 'Paris in 3-D' }
+    auditorium: { 'aisle-vendor': 'Aisle vendor', 'popcorn-run': 'Popcorn run', 'popcorn-pass': 'Pass the popcorn', 'beach-ball': 'Festival beach ball', 'interval-ices': 'Interval ice creams' }
   };
   async function sendRunEvent(page,event,requestId){
     const reply=await fetch('/ctl/cmd',{method:'POST',headers:{'Content-Type':'application/json'},

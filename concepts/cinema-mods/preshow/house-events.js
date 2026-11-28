@@ -1,11 +1,7 @@
 import {startPopcornPass} from './popcorn-pass.js';
-import {startMicRunner} from './mic-runner.js';
 import {startBeachBall} from './beach-ball.js';
-import {startVisualApplause, clearOfGuests} from './visual-applause.js';
-import {startOrganLift} from './organ-lift.js';
+import {clearOfGuests} from './visual-applause.js';
 import {startIntervalIces} from './interval-ices.js';
-import {startRainFoley} from './rain-foley.js';
-import {startParisShow} from './paris-3d.js';
 
 const NS = 'http://www.w3.org/2000/svg';
 const clamp = x => Math.max(0, Math.min(1, x));
@@ -15,13 +11,9 @@ const durations = {'laser-choir':14, 'prism-cathedral':10, 'ribbon-plotter':12};
 const ids = Object.keys(durations);
 const guestEvents={
   'popcorn-pass':startPopcornPass,
-  'mic-runner':startMicRunner,
   'beach-ball':startBeachBall,
-  'visual-applause':startVisualApplause,
-  'organ-lift':startOrganLift,
-  'interval-ices':startIntervalIces,
-  'rain-foley':startRainFoley,
-  'paris-3d':startParisShow
+  'interval-ices':startIntervalIces
+  // mic runner, visual applause, house organ, rainstorm and Paris 3-D retired (owner, 28 Nov 2026)
 };
 function attr(el, props) {
   for (const [key,value] of Object.entries(props)) el.setAttribute(key, value);

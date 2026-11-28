@@ -15,7 +15,8 @@
   loading slide) and qbname=<torrent name> (its name), kick=<0-1> (chance the usher's flashlight visit ends in a kick, default 0.5).
   leave=<minutes> (off by default): in a full house with people waiting outside, the longest-dozing chatter (quiet that long)
   heads home to free a seat. maxres=<height>: cap the art resolution (e.g. 1080: no 4K art). slidefade=seq: pre-show slides fade out, then in (no cross-fade).
-  Laser Choir can run automatically during seating and lights-up. events=0 disables the timer; event=laser-choir requests a preshow.
+  Timed preshows (aisle vendor, popcorn run, pass the popcorn, beach ball, interval ices): events=0 disables the timer;
+  event=<id> requests one. Laser Choir, mic runner, visual applause, house organ, rainstorm and Paris 3-D were retired 28 Nov 2026.
   Brief 102 (15 Nov 2026): the three screen shots T1 / T2 / T3 (shared/aud-shots.js; control.html buttons,
   cmd 'shot'). Keyed OBS (Color Key on #00ff00 on this source): obs-bridge.js moves the film under this source for
   the shots only; outside them nothing changes (film on top, screen black under it).
@@ -407,7 +408,7 @@
       <div id="ps-pops"></div>
       <video id="ps-song" hidden playsinline preload="none" tabindex="0" aria-label="Save Me a Seat, a house organ sing-along. Activate to enable sound."></video>
       <section class="lantern-slide" id="ps-notice" hidden><div class="lantern-words">
-        <small id="ps-notice-label">House notice</small><strong id="ps-notice-text"></strong></div></section>
+        <small id="ps-notice-label">Announcement</small><strong id="ps-notice-text"></strong></div></section>
       <section id="ps-shadow" hidden><strong id="shadow-heading"></strong><div id="shadow-shape" aria-hidden="true"></div>
         <strong id="shadow-answer"></strong><span id="shadow-instruction"></span></section>
       <div id="ps-chart" hidden><div id="chart-marks"></div><strong id="chart-format"></strong>
@@ -634,7 +635,7 @@
     const notice = !!discussion || (!green && !show.intermissionUntil && show.screen === 'notice' && !!show.noticeText);
     const question = discussion?.question;
     const noticeText = discussion ? (question?.text || 'Type !ask followed by your question in chat.') : (show.noticeText || '');
-    const noticeLabel = discussion ? (question ? (question.nick ? 'Question from '+question.nick : 'Question from the host') : 'Audience Q&A') : 'House notice';
+    const noticeLabel = discussion ? (question ? (question.nick ? 'Question from '+question.nick : 'Question from the host') : 'Audience Q&A') : 'Announcement';
     $('preshow').classList.toggle('with-notice', notice);
     $('ps-notice').hidden = !notice;
     $('ps-notice').classList.toggle('long', noticeText.length > 56);
@@ -2602,9 +2603,32 @@
       }
     };
   }
+  // the vendor's tray: three colas and two popcorn buckets, held at chest height (owner, 28 Nov 2026)
+  const VENDOR_TRAY = '<svg viewBox="-30 -26 60 32" width="60" height="32" aria-hidden="true">' +
+    '<path d="M-27 0H27L24 5H-24Z" fill="#6b4a2e" stroke="#2c1d12" stroke-width="1.2"/>' +
+    '<rect x="-27" y="-2" width="54" height="3" rx="1" fill="#8d6640"/>' +
+    [-17, 0, 17].map((x) => `<g transform="translate(${x} 0)"><path d="M-4 -1L-5 -15H5L4 -1Z" fill="#d8262c" stroke="#5a1012" stroke-width=".8"/>` +
+      '<rect x="-5" y="-11" width="10" height="2.5" fill="#f4f1ea"/><ellipse cy="-15" rx="5.4" ry="1.6" fill="#f4f1ea" stroke="#5a1012" stroke-width=".6"/>' +
+      '<path d="M1 -15L3 -22" stroke="#f7d23c" stroke-width="1.4" stroke-linecap="round"/></g>').join('') +
+    [-8.5, 8.5].map((x) => `<g transform="translate(${x} 0)"><path d="M-5 -1L-6.5 -14H6.5L5 -1Z" fill="#f4f1ea" stroke="#6a1a1a" stroke-width=".8"/>` +
+      '<path d="M-3.4 -1L-4.3 -14M0 -1V-14M3.4 -1L4.3 -14" stroke="#d8262c" stroke-width="1.6"/>' +
+      '<path d="M-7 -14Q-6 -20 -2 -18Q0 -22 3 -18Q7 -20 7 -14Z" fill="#ffe58a" stroke="#c99a2e" stroke-width=".7"/></g>').join('') +
+    '</svg>';
   function sendVendor() {
-    const w = crewWalker('vendor', Cinema.defaultEmote('roxy-clerk2'), { pace: 0.8 });
+    const emote = SB.emotes?.names?.has('FLIPMYBURGER') ? 'FLIPMYBURGER' : Cinema.defaultEmote('roxy-clerk2');
+    const w = crewWalker('vendor', emote, { pace: 0.8 });
     if (!w) return;
+    if (w.bod) {
+      w.item?.remove(); w.item = null;   // the tray is all they carry
+      const tray = document.createElement('span');
+      tray.className = 'vendor-tray';
+      tray.innerHTML = VENDOR_TRAY;
+      // about the emote's width, held low so the face (and the cap) stays visible
+      const tw = Math.max(20, (w.emW || EH) * .95), th = tw * 32 / 60;
+      tray.style.cssText = `position:absolute;left:${(-tw / 2).toFixed(1)}px;top:${(4 - th).toFixed(1)}px;width:${tw.toFixed(1)}px;height:${th.toFixed(1)}px;pointer-events:none;z-index:4`;
+      tray.firstElementChild.setAttribute('width', '100%'); tray.firstElementChild.setAttribute('height', '100%');
+      w.bod.append(tray);
+    }
     const entry = w.path;
     const timers = [];
     const cross = L.walk_route.rear_portal_to_cross_aisle.at(-1);
@@ -2612,7 +2636,7 @@
       floatAt(x, 'popcorn! soda!', '#ffe2a8');
       const front = [...walkers.values()].filter((g) => g.sitting && !g.dozing && !g.crew && g.seat && rows.indexOf(g.seat.row) <= 1);
       front.sort(() => Math.random() - 0.5).slice(0, 3).forEach((g, i) => timers.push(setTimeout(() => {
-        if (walkers.get(w.key) === w && walkers.get(g.key) === g && g.sitting) { g.bounce = 1; floatAt(g, '+1 \u{1F37F}', '#ffe2a8'); }
+        if (walkers.get(w.key) === w && walkers.get(g.key) === g && g.sitting) { g.bounce = 1; floatAt(g, i % 2 ? '+1 \u{1F964}' : '+1 \u{1F37F}', '#ffe2a8'); }
       }, 2500 + i * 2600)));
       go(x, [[...x.pos], [15.0, cross[1], 24]], (y) => { floatAt(y, 'last call!', '#ffe2a8'); go(y, [[...y.pos], [...cross]], crewOut); });
     };
@@ -4724,9 +4748,7 @@
           if (kind === 'popcorn-run') return HALL_ON && dark();
           if (kind === 'aisle-vendor') return HALL_ON && show.phase === 'seating';
           if (kind === 'interval-ices') return HALL_ON && show.intermissionUntil > Date.now() && !alwaysGreen;
-          if (kind === 'beach-ball' || kind === 'organ-lift' || kind === 'rain-foley' || kind === 'paris-3d') return show.phase === 'seating' && show.screen === 'auto' && !show.intermissionUntil && !alwaysGreen;
-          if (kind === 'visual-applause') return show.phase === 'up' && show.screen === 'auto' && !show.intermissionUntil && !alwaysGreen;
-          if (kind === 'mic-runner') return HALL_ON && show.phase === 'up' && show.screen === 'auto' && !show.intermissionUntil && !alwaysGreen;
+          if (kind === 'beach-ball') return show.phase === 'seating' && show.screen === 'auto' && !show.intermissionUntil && !alwaysGreen;
           return !alwaysGreen && !filmOnScreen() && (show.phase === 'seating' || show.phase === 'up');
         },
         canStart: () => !hall.snacker && !walkers.has('#vendor') && !hall.cleaning,
@@ -4749,11 +4771,23 @@
         aisleSpot: (u,v,z) => ({x:P(u,v,z)[0],y:P(u,v,z)[1],depth:depthZ(u,v,z)}),
         floor: (u,v) => ({point:P(u,v,24),depth:depthZ(u,v,24)}),
         apex: () => { const su = L.screen?.u || [4.9,13.9]; return P((su[0]+su[1])/2-2.3,L.room?.v[1] ?? 14.9,580); }
-      }, q, { allowed: ['laser-choir','aisle-vendor','popcorn-run','popcorn-pass','mic-runner','beach-ball','visual-applause','organ-lift','interval-ices','rain-foley','paris-3d'], automatic: timedPreshows, enabled: timedEventsEnabled });
+      }, q, { allowed: ['aisle-vendor','popcorn-run','popcorn-pass','beach-ball','interval-ices'], automatic: timedPreshows, enabled: timedEventsEnabled });
       window.auditoriumEvents = preshowEvents;
       SB.on('msg', m => preshowEvents.message(m));
     }).catch(err => console.warn('[preshow]',err));
   }
+  // ---------- 3-D glasses: about one seated chatter in ten wears cardboard red/cyan glasses (owner, 28 Nov 2026) ----------
+  // Kept from the retired Paris 3-D preshow. Always the same people (a hash of the name). ?glasses=0: none.
+  if (q.get('glasses') !== '0') import('./concepts/cinema-mods/preshow/glasses.js').then(({ wantsGlasses, wearGlasses }) => {
+    setInterval(() => {
+      for (const w of walkers.values()) {
+        const want = !!(w.sitting && w.seat && w.seen && w.em && !w.crew && !w.jan && !w.usher && !w.leaving && !w.out && wantsGlasses(w.key));
+        // (a new emote element, e.g. after reeducation, drops them: put them back on the new one)
+        if (w.glasses && (!want || !w.em.contains(w.glasses))) { w.glasses.remove(); w.glasses = null; }
+        if (want && !w.glasses) w.glasses = wearGlasses(w);
+      }
+    }, 1000);
+  }).catch(err => console.warn('[glasses]', err));
   let animAt = 0;
   function animLayers() {
     if (!ANIMLAYER || !walkers.size) return;

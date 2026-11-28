@@ -9,14 +9,11 @@ const eventFiles = [
   'incidents/arcade.js', 'incidents/paper-stage.js', 'incidents/sidewalk.js', 'incidents/stage.js',
   'incidents/marquee-photo.js', 'events.html',
   'cue-desk.js',
-  'preshow/transition-cues.js', 'preshow/house-events.js', 'preshow/popcorn-pass.js', 'preshow/mic-runner.js',
+  'preshow/transition-cues.js', 'preshow/house-events.js', 'preshow/popcorn-pass.js',
   'preshow/house-velvet.webp',
   'preshow/beach-ball.js', 'preshow/beach-ball.webp',
-  'preshow/visual-applause.js',
-  'preshow/organ-lift.js', 'preshow/player-organ.webp', 'preshow/organ-overture.mp4',
+  'preshow/visual-applause.js', 'preshow/glasses.js',
   'preshow/interval-ices.js',
-  'preshow/rain-foley.js', 'preshow/rain-score.js',
-  'preshow/paris-3d.js', 'preshow/paris-plate.webp',
 ].map(file => base + file);
 const extrasFiles = [
   'ticket-counter/index.html', 'ticket-counter/ticket.js',

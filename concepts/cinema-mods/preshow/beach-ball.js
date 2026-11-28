@@ -1,124 +1,115 @@
+// Festival beach ball (owner, 28 Nov 2026): no camera move. Someone in the audience tosses a beach ball up and it is
+// batted around the whole house between different seated guests for about 20 seconds, then it sails off and is gone.
 const clamp = n => Math.max(0, Math.min(1, n));
-const radius = 20;
+const smooth = n => { const t = clamp(n); return t*t*(3-2*t); };
+const radius = 17, duration = 20, lead = 1.6;
 
-function castSeats(host) {
-  const seats = host.seated().filter(w => !w.dozing && !w.texting && !w.pendingSeat && w.box)
-    .map(w => ({w, seat:w.seat, x:host.point(w)[0], y:host.point(w)[1], top:w.box[1] + 10,
-      scale:(w.box[2]-w.box[0]-20)/w.emW}))
-    .sort((a,b) => a.x - b.x);
-  // Choose the side with visible air over the shoulder. Back-row spectators
-  // generally have room to reach without a foreground face covering the hit.
-  for (const s of seats) {
-    const space = side => {
-      const x = s.x + side*(s.w.emW*.34+10)*s.scale, y = s.top-radius-7;
-      return seats.reduce((cost,other) => {
-        if (s === other) return cost;
-        const box = other.w.box;
-        const dx = Math.max(box[0]+8-x, x-box[2]+8, 0);
-        const dy = Math.max(box[1]+8-y, y-box[3]+8, 0);
-        return cost + Math.max(0, 35-Math.hypot(dx,dy));
-      },0);
-    };
-    const left = space(-1), right = space(1);
-    s.side = left < right ? -1 : 1;
-    s.crowd = Math.min(left,right);
-  }
-  let pair, best = Infinity;
-  for (let i = 0; i < seats.length; i++) {
-    for (let j = i + 1; j < seats.length; j++) {
-      const a = seats[i], b = seats[j], dx = b.x - a.x, dy = Math.abs(a.top - b.top);
-      if (dx > 570) break;
-      if (dx < 60 || dy > 150) continue;
-      const score = Math.abs(dx - 250) + dy + 3*(a.crowd+b.crowd) + Math.random() * 25;
-      if (score < best) { best = score; pair = [a,b]; }
-    }
-  }
-  if (!pair) return [];
-  const [a,b] = pair;
-  const center = (a.x+b.x)/2;
-  const middle = seats.filter(s => s.x > a.x + 60 && s.x < b.x - 60 && Math.abs(s.top - (a.top + b.top)/2) < 90 && s.crowd < 35)
-    .sort((l,r) => (Math.abs(l.x-center)+3*l.crowd) - (Math.abs(r.x-center)+3*r.crowd))[0];
-  return middle ? [a,middle,b] : pair;
+function guestsOf(host) {
+  return host.seated().filter(w => !w.dozing && !w.pendingSeat && w.box && w.bod && w.emW)
+    .map(w => ({w, seat:w.seat, x:host.point(w)[0], top:w.box[1] + 10, scale:(w.box[2]-w.box[0]-20)/w.emW}));
 }
+// where a guest's hand meets the ball: just above the head, on the side the ball comes from or goes to
+const hitPoint = (g, side) => [g.x + side*(g.w.emW*.3+6)*g.scale, g.top - radius - 6];
 
 export function startBeachBall(host, reduced) {
-  const cast = castSeats(host);
-  if (cast.length < 2) return null;
-  const tour = cast.length === 3 ? [0,1,2,1,0] : [0,1,0,1,0];
-  const marks = cast.map(s => [s.x+s.side*(s.w.emW*.34+10)*s.scale, s.top-radius-7]);
-  const hands = cast.map(({w,side}) => {
-    const arm = document.createElement('span'), palm = document.createElement('span');
-    arm.className = 'beach-volley-hand';
-    arm.setAttribute('aria-hidden','true');
-    const length = Math.max(18,w.emH*.44+6);
-    arm.style.cssText = 'position:absolute;width:6px;border-radius:4px;background:#e4b569;box-shadow:0 0 0 1px #41372c;transform-origin:50% 100%;pointer-events:none;z-index:3';
-    Object.assign(arm.style,{height:length+'px',left:(side*w.emW*.34-3)+'px',top:(-w.emH*.53-length)+'px',opacity:'0'});
+  const pool = guestsOf(host);
+  if (pool.length < 4) return null;
+  const hands = new Map();   // guest -> arm element, made on their first touch
+  function arm(g) {
+    if (hands.has(g)) return hands.get(g);
+    const el = document.createElement('span'), palm = document.createElement('span');
+    el.className = 'beach-volley-hand'; el.setAttribute('aria-hidden','true');
+    const length = Math.max(18, g.w.emH*.44+6);
+    el.style.cssText = 'position:absolute;width:6px;border-radius:4px;background:#e4b569;box-shadow:0 0 0 1px #41372c;transform-origin:50% 100%;pointer-events:none;z-index:3;opacity:0';
+    Object.assign(el.style, {height:length+'px', left:(g.w.emW*.3-3)+'px', top:(-g.w.emH*.53-length)+'px'});
     palm.textContent = '✋';
     palm.style.cssText = 'position:absolute;left:50%;top:0;transform:translate(-50%,-70%);font:19px/1 "Segoe UI Emoji",sans-serif';
-    arm.append(palm);w.bod.append(arm);
-    return arm;
-  });
+    el.append(palm); g.w.bod.append(el); hands.set(g, el);
+    return el;
+  }
+  // the next guest: someone else, a fair way off (so it travels around the house), not too far for one hit
+  function pick(from, recent) {
+    const live = guestsOf(host).filter(g => !recent.includes(g.w));
+    const fits = live.filter(g => { const d = Math.abs(g.x-from[0]) + Math.abs(g.top-from[1])*.6; return d > 180 && d < 700; });
+    const list = fits.length ? fits : live;
+    return list.length ? list[Math.floor(Math.random()*list.length)] : null;
+  }
+  const first = pool[Math.floor(Math.random()*pool.length)];
+  const hops = [];   // {g, at (s), side, point}
+  let t = 0, began = null, ended = false;
+  const requested = performance.now();
+  function plan(now) {
+    // extend the chain of hits until the 20 s are covered
+    while (!ended && (hops.at(-1)?.at ?? 0) < Math.min(duration, t + 4)) {
+      const prev = hops.at(-1);
+      if (!prev) { hops.push({g:first, at:lead, side:1, point:hitPoint(first, 1)}); continue; }
+      if (prev.at > duration - 2.2) { ended = true; break; }
+      const recent = hops.slice(-3).map(h => h.g.w);
+      const next = pick(prev.point, recent);
+      if (!next) { ended = true; break; }
+      const side = next.x >= prev.g.x ? -1 : 1;
+      const point = hitPoint(next, side);
+      const dist = Math.hypot(point[0]-prev.point[0], point[1]-prev.point[1]);
+      hops.push({g:next, at:prev.at + 1.05 + dist/700, side, point});
+    }
+  }
   const ball = document.createElement('img');
   ball.src = new URL('./beach-ball.webp', import.meta.url).href;
   ball.className = 'festival-beach-ball';
-  ball.style.cssText = 'position:absolute;left:0;top:0;pointer-events:none;width:40px;height:40px;object-fit:contain;opacity:0';
-  ball.style.zIndex = Math.max(...cast.map(s => Number(s.w.el.style.zIndex)))+2;
+  ball.style.cssText = 'position:absolute;left:0;top:0;pointer-events:none;width:'+(radius*2)+'px;height:'+(radius*2)+'px;object-fit:contain;opacity:0';
+  // in the air it is above every head in the house
+  ball.style.zIndex = String(Math.max(0, ...pool.map(g => Number(g.w.el.style.zIndex) || 0)) + 2);
   document.getElementById('cam').append(ball);
-  const left = Math.min(...marks.map(p=>p[0]))-76, right = Math.max(...marks.map(p=>p[0]))+76;
-  const top = Math.min(...marks.map(p=>p[1]))-109, bottom = Math.max(...cast.map(s=>host.point(s.w)[1]))+27;
-  const requested = performance.now(), lead = 2.5, beat = 2.15, lastHit = lead + beat*(tour.length-1);
-  const end = lastHit + 3.6;
-  let began = null, t = 0, last = -1;
-  function cancel() { ball.remove(); for (const arm of hands) arm.remove(); }
-  function reach(i) {
-    let tap = 0;
-    for (let j=0;j<tour.length;j++) if (tour[j]===i) tap = Math.max(tap,1-Math.abs(t-lead-j*beat)/.65);
-    return tap;
-  }
+  function cancel() { ball.remove(); for (const el of hands.values()) el.remove(); }
+  const touch = g => hops.reduce((k, h) => h.g === g ? Math.max(k, 1-Math.abs(t-h.at)/.5) : k, 0);
   function state() {
     const now = performance.now();
     if (!ball.naturalWidth) return ball.complete || now-requested>5000 ? 'interrupted' : 'playing';
     if (began === null) began = now;
     t = (now-began)/1000;
-    if (t >= end) { cancel(); return 'complete'; }
-    if (cast.some(s=>!host.active(s.w) || s.w.seat !== s.seat)) return 'interrupted';
-    const progress = Math.max(0, (t-lead)/beat);
-    const step = Math.min(tour.length-1, Math.floor(progress));
-    const from = marks[tour[step]], to = marks[tour[Math.min(step+1,tour.length-1)]];
-    const p = clamp(progress-step);
-    if (step !== last) {
-      last = step;
-      const w = cast[tour[step]].w;
-      w.nameT = Math.max(w.nameT || 0, 2);
-      ball.alt = 'Beach ball with ' + w.nick;
+    plan(now);
+    const last = hops.at(-1);
+    const finish = last.at + 2.2;   // the last hit sends it up and away
+    if (t >= finish) { cancel(); return 'complete'; }
+    if (guestsOf(host).length < 3) return 'interrupted';
+    let x, y, spin = reduced ? 0 : t*260;
+    if (t < lead) {   // tossed up from the first guest's hands
+      const [hx, hy] = hops[0].point;
+      const up = smooth(t/lead);
+      x = hx; y = hy + 18*(1-up) - 70*Math.sin(Math.PI*up)*.9;
+    } else {
+      const i = Math.max(0, hops.findLastIndex(h => h.at <= t));
+      const a = hops[i], b = hops[i+1];
+      if (b) {
+        const p = clamp((t-a.at)/(b.at-a.at));
+        const d = Math.hypot(b.point[0]-a.point[0], b.point[1]-a.point[1]);
+        const arc = reduced ? 40 : Math.min(260, 110 + d*.25);
+        x = a.point[0] + (b.point[0]-a.point[0])*p;
+        y = a.point[1] + (b.point[1]-a.point[1])*p - arc*4*p*(1-p);
+      } else {   // the last hit: up and off toward the screen, fading
+        const p = clamp((t-a.at)/2.2);
+        x = a.point[0] - 160*p; y = a.point[1] - 330*p + 120*p*p;
+      }
     }
-    const flight = step < tour.length-1 ? 4*p*(1-p) : 0;
-    const arc = reduced ? 24 : Math.min(90, 50+Math.abs(to[0]-from[0])*.15);
-    const owner = cast[0], lowering = clamp((t-lastHit-.45)/2.1);
-    const pocket = lowering*lowering*(3-2*lowering);
-    const held = t<lead ? 1-clamp((t-.6)/1.6) : pocket;
-    const lip = owner.y - (owner.w.hideLocal||0)*owner.scale;
-    const x = from[0]+(to[0]-from[0])*p - owner.side*5*held;
-    const y = from[1]+(to[1]-from[1])*p - arc*flight + (t<lead ? 17*held : (lip+radius+3-from[1])*pocket);
-    const spin = reduced ? 0 : 90*Math.min(progress,tour.length-1);
+    const fade = clamp(t/.35) * (1 - clamp((t - (last.at + 1.2))/1));
     ball.style.transform = 'translate('+(x-radius).toFixed(1)+'px,'+(y-radius).toFixed(1)+'px) rotate('+spin.toFixed(1)+'deg)';
-    ball.style.opacity = clamp(t/.35).toFixed(2);
-    if (pocket) ball.style.clipPath = 'inset(0 0 '+Math.min(40,Math.max(0,y+radius-lip)).toFixed(1)+'px 0)';
-    hands.forEach((arm,i)=>{
-      const tap = reach(i), holding = i===0 && (t<lead || t>=lastHit) ? 1 : 0;
-      const strength = Math.max(tap, holding*(1-pocket));
-      arm.style.opacity = Math.min(1,strength*2).toFixed(2);
-      arm.style.transform = 'rotate('+(cast[i].side*(64-40*strength)).toFixed(1)+'deg) scaleY('+(0.55+.45*strength).toFixed(2)+')';
-    });
+    ball.style.opacity = fade.toFixed(2);
+    for (const h of hops) {
+      const g = h.g, k = touch(g);
+      if (!k && !hands.has(g)) continue;
+      const el = arm(g), strength = g === hops[0].g && t < lead ? 1 : k;
+      el.style.left = (h.side*g.w.emW*.3-3)+'px';
+      el.style.opacity = Math.min(1, strength*2).toFixed(2);
+      el.style.transform = 'rotate('+(h.side*(64-40*strength)).toFixed(1)+'deg) scaleY('+(.55+.45*strength).toFixed(2)+')';
+    }
     return 'playing';
   }
   function pose(w) {
-    const i = cast.findIndex(s=>s.w===w);
-    if (i<0) return;
-    const tap = reach(i);
-    return {lift:(reduced?2:9)*tap,tilt:(i===cast.length-1?-1:1)*(reduced?2:8)*tap,sq:1-.05*tap};
+    const g = hops.find(h => h.g.w === w)?.g;
+    if (!g) return;
+    const k = touch(g);
+    return k ? {lift:(reduced?2:9)*k, tilt:(reduced?2:8)*k, sq:1-.05*k} : undefined;
   }
   state();
-  return {state, pose, cancel, bounds:[left,top,right,bottom],
-    camera:()=>reduced||began===null?null:[(left+right)/2,(top+bottom)/2,Math.min(2.8,1550/(right-left),850/(bottom-top))]};
+  return {state, pose, cancel, camera:() => null};
 }

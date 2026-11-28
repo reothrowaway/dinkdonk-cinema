@@ -3714,7 +3714,7 @@
       const half = w.bubW / 2;
       let cx = clamp(w.bx, vx0 + half + 8, vx1 - 8 - half);
       let cy = Math.max(w.by, vy0 + 8 + w.bubH);
-      if (opening && bubbleCovers(cx,cy,w,opening)) {
+      if (opening && !lobbyEvents?.inShow?.(w) && bubbleCovers(cx,cy,w,opening)) {
         const spot=aroundAction(cx,cy,w,opening,viewport)[0];
         if(!spot){w.bubBlocked=true;w.bubO='0';w.bub.style.opacity='0';continue;}
         [,cx,cy]=spot;

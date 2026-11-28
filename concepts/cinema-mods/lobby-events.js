@@ -113,7 +113,7 @@ function singularity(root, prize) {
   const slot=svg(flap,'rect',{x:-13,y:-4,width:26,height:7,rx:2,fill:'#180e23',stroke:'#f3b28c','stroke-width':1.3});
   return (t,reduced) => {
     const size=ease(ramp(t,1.2,4.5))*(1-ease(ramp(t,9.3,10.1)));
-    transform(portal,`rotate(-16) scale(${at(size*1.18,3)})`);
+    transform(portal,`rotate(-16) scale(${at(size*1.75,3)})`);   // bigger since the whole lobby goes in (28 Nov 2026)
     transform(disk,`scale(1 .49) rotate(${at(reduced?0:t*68)})`);
     tickets.forEach((g,i)=>{
       const p=ramp(t,.25+i*.73,3.8+i*.80),angle=i*2.17+p*(reduced?.45:2.75);
@@ -283,7 +283,7 @@ export function createLobbyEvents({world,project,toScreen,depth,walkers,anchors,
     }else if(kind==='black-hole'){
       // Owner 28 Nov 2026: the hole swallows everyone inside the lobby (not the street), nearest first.
       const distance=w=>Math.hypot(w.x-center[0],w.y-center[1]);
-      const inside=crowd.filter(w=>!w.out&&!w.entering&&!w.doorBound&&!w.quitting).sort((u,v)=>distance(u)-distance(v));
+      const inside=crowd.filter(w=>!w.out&&!w.umb&&!w.entering&&!w.doorBound&&!w.quitting).sort((u,v)=>distance(u)-distance(v));
       if(inside.length<2)return false;
       inside.forEach((w,i)=>cast.set(w,i));
     }else{
@@ -377,13 +377,14 @@ export function createLobbyEvents({world,project,toScreen,depth,walkers,anchors,
     e.t=Math.max(0,(now-e.start)/1000);
     if(e.cries){
       for(const [w,i] of e.cast){
-        // the six nearest cry out; a whole lobby of bubbles would bury the ring
-        if(i<6 && !e.cries.has(w) && onFoot(w) && e.t>=.5+i*.45)
+        // the five nearest cry out almost together; a whole lobby of bubbles would bury the ring
+        if(i<5 && !e.cries.has(w) && onFoot(w) && e.t>=.5+i*.18)
           e.cries.set(w,anchors().injectChatterMessage(w,'noooooo!'));
       }
-      // Give the ordinary speech queue time to show the reaction before the guests disappear.
+      // Give the ordinary speech queue a moment to show the reaction before the guests disappear,
+      // but not long: in busy chat a 12 s wait left the show standing still (review, 28 Nov 2026).
       if(e.t>=3.5 && [...e.cries.values()].some(receipt=>receipt?.queued)){
-        e.waitUntil ??= now+12000;
+        e.waitUntil ??= now+1500;
         if(now<e.waitUntil){e.t=3.5;e.start=now-3500;}
       }
     }
@@ -400,9 +401,9 @@ export function createLobbyEvents({world,project,toScreen,depth,walkers,anchors,
   function progress(w){
     // Stagger by place in line; a big crowd shares the same window so the show keeps its 17 s.
     const i=active.cast.get(w),t=active.t,n=active.cast.size;
-    const pullAt=3.6+Math.min(i*.72,3.2*i/Math.max(1,n-1)),outAt=10.9+Math.min(i*.68,2.2*i/Math.max(1,n-1));
+    const pullAt=3.6+Math.min(i*.72,3.2*i/Math.max(1,n-1)),outAt=10.9+Math.min(i*.68,3*i/Math.max(1,n-1));
     return {pull:ease(ramp(t,pullAt,pullAt+3.1)),out:ease(ramp(t,outAt,outAt+1.1)),
-      home:ease(ramp(t,outAt+1.1,outAt+3.5))};
+      home:ease(ramp(t,outAt+1.1,outAt+3.1))};
   }
   function pose(w,x,y){
     const e=active;
@@ -428,7 +429,9 @@ export function createLobbyEvents({world,project,toScreen,depth,walkers,anchors,
     const {pull,out}=progress(w);
     return pull>.9 && out<.4;
   }
-  return {step,pose,concealed,play,request,interrupt,setEnabled,syncGuestTravel,get camera(){return camera;},
+  // the Black Hole's cast keep their bubbles over their heads (their cries), everyone else's move off the ring
+  const inShow=w=>active?.label==='black-hole'&&active.cast.has(w);
+  return {step,pose,concealed,inShow,play,request,interrupt,setEnabled,syncGuestTravel,get camera(){return camera;},
     get actionRect(){
       if(!active)return null;
       const [x,y]=active.center;
@@ -437,6 +440,11 @@ export function createLobbyEvents({world,project,toScreen,depth,walkers,anchors,
       // Speech keeps its owner. Place incidental bubbles around the ball, the dancers or the borrowed letters.
       if(active.label==='mirrorball'&&active.t>=1&&active.t<11.6)return [...toScreen(x-152,y-210),...toScreen(x+152,y+62)];
       if(active.label==='infinity-foyer'&&active.t>=1.6&&active.t<10.54)return [...toScreen(x-38,y-137),...toScreen(x+89,y+54)];
+      // keep ordinary chat bubbles off the ring and the claw machine while the lobby is swallowed and returned
+      if(active.label==='black-hole'&&active.t>=1&&active.t<16.5){
+        const [px,py]=active.prize;
+        return [...toScreen(Math.min(x-150,px-70),Math.min(y-110,py-90)),...toScreen(Math.max(x+150,px+70),Math.max(y+70,py+40))];
+      }
       return null;
     },
     status:()=>({enabled,cue:manual&&{...manual},event:active?.label||null,queued:requested,staging:!!active?.staging,seconds:active?.t||0,duration:active?.seconds||0,participants:active?.cast.size||0,
