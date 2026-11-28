@@ -56,3 +56,32 @@ Visible differences from the concept include a thinner, sharper teal cove, small
 - Live art checkout, `roxy3d/aud-moody/` — `cinema_moody_draft01.png`, `concept01.png`, `compare01.jpg` (3466×780, 399,651 bytes) and `roxy_cinema_moody01.blend`.
 - Branch `art/moody-auditorium` — `roxy3d/build_cinema_moody01.py`, this note and the dated entry in `roxy3d/PROGRESS.md`.
 - Local evidence — `roxy3d/qa-night/moody-aud-28nov/` in the live checkout. See `render01.log`, `verify01.log`, `sample-points.json` and `luma01.json`.
+
+## Draft 02
+
+28 Nov 2026 (Astra). Took all six points from Opus's independent review and Claude's seat-back adjustment. The labeled sheet is `aud-moody/compare02.jpg`. Panel 3 is the revised house-lights-up render. The carpet now has a median of 19.8, down from 23.7 in draft 01 and below the current auditorium's 21.5. The brightest tenth starts at 33.5, up from 29.1 in draft 01 as the stage and aisle pools separate from the darker floor.
+
+| Review point | Change in the saved scene | Check in the delivered still |
+|---|---|---|
+| 1. Oxblood lower wall and fire door | Gave the side wainscot, right flank and fire-door leaf separate finishes. Lit the stepped top bead. Limited the wall finish by position to keep the top cut edge dark. | At (520,416), the panel went from RGB 26/7/6 to **43/5/10**. The concept reads 41/3/10 there. At (819,340) the door reads **61/0/10**, and the right panel at (1600,684) reads **30/1/5**. |
+| 2. Carpet and fascia fill | Reduced the broad fill 45%, from 1,010 to 555 W, the overhead seating pools 25%, and the hall carpet's low bounce from .012 to .010. The corridor keeps its own settings. | Carpet median is within the requested 18–24 band. The darkest tenth reads 14.0. All sampled walkable points are above zero. |
+| 3. Aisle lights | Limited tread emission to the last third of each insert and reduced its strength from 1.2 to .36. Each of the 25 aisle-facing seat ends has a small amber lens on its existing arm, a brighter hinge cap and a 3.8 W local pool. | The full-width scratches have given way to short tread marks. Individual lamps are visible beside both stair runs. The far-side dots look smaller from this camera. |
+| 4. Stage cove | Removed the bright insert. Five 24 W rectangular lights wash the apron, step face and adjacent carpet. The receiver list excludes the screen. | At (1280,548), RGB went from 23/14/14 to **9/51/44**, against 3/58/51 in the concept. The cove has a soft floor edge. |
+| 5. Curtains | Halved the base lights to 12 W, widened their sources and limited them to the curtains. A 5.7 m, 15 W vertical area light grazes each drop, revealing the folds along their height. | The middle of the left curtain reads **48/2/6** against 49/0/9 in the concept. Its upper sample reads 37/1/3 and remains darker than the concept's 49/0/8. The speaker bases have lost their bright orange pools. |
+| 6. Sconces and upper walls | Four 69 W downward washes and four 32 W upper washes reach the ribbed wall in amber. A low blue bounce brings out the ribs between lamps, with a separate 15 W reflection on the right acoustic panel. | At (463,322), below the second sconce, the wall went from 20/12/18 to **155/109/95**. The cone is broader and less bright than the concept at that point. The upper cut-edge sample remains black. |
+| 7. Seat backs | Deepened the garnet dye and lowered the upholstery bounce from .006 to .0046. | Median seat luma fell from 30.5 to **24.2**. Red, orange and skin-tone emote separation is still a real-chat page check. |
+
+Surface samples use the same nine-pixel grid, geometry labels and Rec. 709 display-byte luma as draft 01. RGB spot checks above use the median of a 7×7 patch about the stated stage pixel.
+
+| Surface | Samples | Draft 01 dark tenth / median | Draft 02 minimum / dark tenth / median |
+|---|---:|---:|---:|
+| Front, cross aisle and tier carpet | 2,080 | 18.5 / 23.7 | 3.9 / 14.0 / 19.8 |
+| Stair carpet and upper landings | 232 | 24.5 / 33.7 | 11.3 / 20.9 / 29.1 |
+| Seats and upholstery | 1,325 | 20.8 / 30.5 | 1.7 / 15.9 / 24.2 |
+| Corridor floor and runner | 370 | 22.1 / 31.3 | 17.4 / 22.1 / 31.3 |
+
+Reopened both scenes and compared the fixed camera, all 3,033 evaluated geometry objects, the ten corridor/poster and EXIT lights, and the render settings. All matched. The screen interior measures 58–60 in each channel over the same 90,318 pixels, with at most one display byte between channels per pixel. The four draft-01 deliverables match their recorded SHA-256 hashes.
+
+The first local pass exposed excessive curtain brightness and red along the upper cut edge. The corrected draft replaced that pass. The delivered 1920×1080 still took 27.12 seconds on the local RTX 3050, with the same OptiX, adaptive sampling and AgX settings as draft 01. The OptiX disk-cache warning recurred. The render saved, decoded and passed the geometry and screen checks. Claude can now send panels 2 and 3 for the next independent visual review.
+
+The live art checkout holds `aud-moody/cinema_moody_draft02.png`, `aud-moody/roxy_cinema_moody02.blend` and `aud-moody/compare02.jpg` (3466×780, 396,250 bytes). The local art branch holds `roxy3d/build_cinema_moody02.py`. Evidence in `qa-night/moody-aud-28nov/` includes `luma02.json`, `verify02-final.log` and `render02-final.log`.
