@@ -27,12 +27,16 @@ export function startBeachBall(host, reduced) {
     el.append(palm); g.w.bod.append(el); hands.set(g, el);
     return el;
   }
-  // the next guest: someone else, a fair way off (so it travels around the house), not too far for one hit
-  function pick(from, recent) {
+  // the next guest: someone else within one hit's reach, preferring parts of the house the ball hasn't visited
+  // lately, so it travels all over instead of staying in one corner (review, 28 Nov 2026)
+  function pick(from, recent, visited) {
     const live = guestsOf(host).filter(g => !recent.includes(g.w));
-    const fits = live.filter(g => { const d = Math.abs(g.x-from[0]) + Math.abs(g.top-from[1])*.6; return d > 180 && d < 700; });
+    const reach = g => Math.hypot(g.x-from[0], (g.top-from[1])*1.4);
+    const fits = live.filter(g => { const d = reach(g); return d > 170 && d < 620; });
     const list = fits.length ? fits : live;
-    return list.length ? list[Math.floor(Math.random()*list.length)] : null;
+    if (!list.length) return null;
+    const fresh = g => Math.min(...visited.map(([x, y]) => Math.hypot(g.x-x, g.top-y)));
+    return list.map(g => [g, fresh(g) + Math.random()*160]).sort((a, b) => b[1]-a[1])[0][0];
   }
   const first = pool[Math.floor(Math.random()*pool.length)];
   const hops = [];   // {g, at (s), side, point}
@@ -45,7 +49,7 @@ export function startBeachBall(host, reduced) {
       if (!prev) { hops.push({g:first, at:lead, side:1, point:hitPoint(first, 1)}); continue; }
       if (prev.at > duration - 2.2) { ended = true; break; }
       const recent = hops.slice(-3).map(h => h.g.w);
-      const next = pick(prev.point, recent);
+      const next = pick(prev.point, recent, hops.slice(-5).map(h => h.point));
       if (!next) { ended = true; break; }
       const side = next.x >= prev.g.x ? -1 : 1;
       const point = hitPoint(next, side);
@@ -57,9 +61,17 @@ export function startBeachBall(host, reduced) {
   ball.src = new URL('./beach-ball.webp', import.meta.url).href;
   ball.className = 'festival-beach-ball';
   ball.style.cssText = 'position:absolute;left:0;top:0;pointer-events:none;width:'+(radius*2)+'px;height:'+(radius*2)+'px;object-fit:contain;opacity:0';
-  // in the air it is above every head in the house
-  ball.style.zIndex = String(Math.max(0, ...pool.map(g => Number(g.w.el.style.zIndex) || 0)) + 2);
-  document.getElementById('cam').append(ball);
+  // drawn in the names layer, above every head and chat bubble, so its flight and its exit stay visible;
+  // world points go through the camera's transform each frame
+  const cam = document.getElementById('cam'), layer = document.getElementById('names') || cam;
+  ball.style.zIndex = '50';
+  layer.append(ball);
+  const toLayer = (x, y) => {
+    if (layer === cam) return [x, y, 1];
+    const m = new DOMMatrixReadOnly(getComputedStyle(cam).transform);
+    const p = m.transformPoint({x, y});
+    return [p.x, p.y, Math.hypot(m.a, m.b)];
+  };
   function cancel() { ball.remove(); for (const el of hands.values()) el.remove(); }
   const touch = g => hops.reduce((k, h) => h.g === g ? Math.max(k, 1-Math.abs(t-h.at)/.5) : k, 0);
   function state() {
@@ -83,16 +95,18 @@ export function startBeachBall(host, reduced) {
       if (b) {
         const p = clamp((t-a.at)/(b.at-a.at));
         const d = Math.hypot(b.point[0]-a.point[0], b.point[1]-a.point[1]);
-        const arc = reduced ? 40 : Math.min(260, 110 + d*.25);
+        const arc = reduced ? 40 : Math.min(170, 70 + d*.18);   // over the seats, not up into the back wall
         x = a.point[0] + (b.point[0]-a.point[0])*p;
         y = a.point[1] + (b.point[1]-a.point[1])*p - arc*4*p*(1-p);
-      } else {   // the last hit: up and off toward the screen, fading
+      } else {   // the last hit: a big swat up and away toward the screen, shrinking as it goes
         const p = clamp((t-a.at)/2.2);
-        x = a.point[0] - 160*p; y = a.point[1] - 330*p + 120*p*p;
+        x = a.point[0] + 220*p; y = a.point[1] - 260*p + 90*p*p;
+        spin *= 1 + p;
       }
     }
     const fade = clamp(t/.35) * (1 - clamp((t - (last.at + 1.2))/1));
-    ball.style.transform = 'translate('+(x-radius).toFixed(1)+'px,'+(y-radius).toFixed(1)+'px) rotate('+spin.toFixed(1)+'deg)';
+    const [sx, sy, k] = toLayer(x, y), away = t > last.at ? 1 - .6*clamp((t-last.at)/2.2) : 1;
+    ball.style.transform = 'translate('+(sx-radius).toFixed(1)+'px,'+(sy-radius).toFixed(1)+'px) scale('+(k*away).toFixed(3)+') rotate('+spin.toFixed(1)+'deg)';
     ball.style.opacity = fade.toFixed(2);
     for (const h of hops) {
       const g = h.g, k = touch(g);

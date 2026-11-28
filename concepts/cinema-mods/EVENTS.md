@@ -4,7 +4,9 @@
 
 ## Run an event
 
-Open **Lobby** or **Auditorium**, choose a title under **Timed events**, then click **Run event**. This works with Auto off. The director waits up to 90 seconds for a cast, a clear route and the right phase. The lobby has nine events. Manual [PEPE vs. YEE](media/lineup/manual-pepe-vs-yee.mp4) and [Quickdraw](media/lineup/manual-quickdraw.mp4) can use two real active chatter identities when their emotes are missing. The auditorium offers Laser Choir, Aisle vendor and Popcorn run.
+Open **Lobby** or **Auditorium**, choose a title under **Timed events**, then click **Run event**. This works with Auto off. The director waits up to 90 seconds for a cast, a clear route and the right phase. The lobby has nine events: Black Hole Matinee, Mirrorball Ballroom, Infinity Foyer, Glyph Cascade, PEPE vs. YEE, Restroom rendezvous, Quickdraw, Aristortle crossing and Marquee photo. Manual [PEPE vs. YEE](media/lineup/manual-pepe-vs-yee.mp4) and [Quickdraw](media/lineup/manual-quickdraw.mp4) can use two real active chatter identities when their emotes are missing. The auditorium offers Aisle vendor (FLIPMYBURGER with a tray of colas and popcorn), Popcorn run, Pass the popcorn, Festival beach ball (wide shot, about 20 s around the house) and Interval ice creams.
+
+Retired by the owner on 28 Nov 2026: Free movie poster, VHS tape swap, Dish Night giveaway, Share an umbrella and Nothing Burger (lobby); Laser Choir, Audience Q&A microphone, Visual applause, Rising house organ, Audience rainstorm and Paris in 3-D (auditorium). From Paris in 3-D only the cardboard glasses stay: about one seated chatter in ten wears them. The notes below describe some of these as they were.
 
 ## Try an event in QA
 

@@ -16,8 +16,8 @@ export function wearGlasses(w) {
   if (!box || box.tagName === 'IMG') return null;
   if (getComputedStyle(box).position === 'static') box.style.position = 'relative';
   const root = node(box, 'svg', {viewBox: '-36 -16 72 30', 'aria-hidden': 'true', 'data-3d-glasses': ''});
-  // across the upper face: 78% of the emote's width, the lenses a third of the way down
-  root.style.cssText = 'position:absolute;left:11%;width:78%;top:22%;height:auto;overflow:visible;pointer-events:none;z-index:5';
+  // across the upper face: two thirds of the emote's width, the lenses a quarter of the way down
+  root.style.cssText = 'position:absolute;left:17%;width:66%;top:24%;height:auto;overflow:visible;pointer-events:none';
   const mask = group(root);
   const openings = 'M-27-10H-9Q-6-10-6-7V3Q-6 6-9 6H-27Q-30 6-30 3V-7Q-30-10-27-10ZM9-10H27Q30-10 30-7V3Q30 6 27 6H9Q6 6 6 3V-7Q6-10 9-10Z';
   path(mask, 'M-35-12Q-35-15-31-15H30Q35-15 35-11V9Q35 13 30 13H9L3 5H-2L-8 13H-31Q-35 13-35 9Z' + openings,
