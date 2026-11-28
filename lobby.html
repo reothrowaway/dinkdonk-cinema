@@ -4045,8 +4045,8 @@
     }
   }
 
-  // ---------- lobby life (queue 64: L21 the turtle, L26 nothing burger, L28 quickdraw, L29 wet-floor sign) ----------
-  // The lobby director schedules Aristortle's crossing, Nothing Burger and Quickdraw.
+  // ---------- lobby life (queue 64: L21 the turtle, L28 quickdraw, L29 wet-floor sign) ----------
+  // The lobby director schedules Aristortle's crossing and Quickdraw (Nothing Burger removed, owner 28 Nov 2026).
   // Quickdraw needs a real PARDNER and a real YEEHAW near each other.
   // L29 wet floor: after five chatters have come in out of the rain within 40 s, a wet-floor sign stands by the
   //     entrance for a minute and a half. Figures and timing are this screen's own. ?lobbylife=0: none of it.
@@ -4104,26 +4104,6 @@
         if (!w.gone) removeWalker(w);
         lobbyLife.turtle = null;
       }
-    };
-  }
-  function nothingBurger() {
-    const st = staff.clerk2 || staff.clerk;
-    if (!LOBBYLIFE_ON || !st) return;
-    const [x, y] = P(st.u - 0.42, st.v + 0.72, 44);
-    const el = h('div', 'cloche');
-    el.innerHTML = '<i class="plate"></i><i class="dome"></i>';
-    el.style.transform = `translate(${x}px, ${y}px)`;
-    el.style.zIndex = String(depth(st.u, st.v + 1.25));
-    world.append(el);
-    st.bounce = 1;
-    const dome = el.querySelector('.dome');
-    dome.animate([{ transform: 'translate(0, 0) rotate(0deg)' }, { transform: 'translate(7px, -13px) rotate(24deg)', offset: 0.18 },
-      { transform: 'translate(7px, -13px) rotate(24deg)', offset: 0.8 }, { transform: 'translate(0, 0) rotate(0deg)' }], { duration: 3600, easing: 'ease-in-out' })
-      .onfinish = () => el.remove();
-    let caption;
-    return {
-      paint(t) { if (t >= .8 && !caption) caption = floatText(x, y - 24, 'nothing.', '#e8e0cd'); },
-      dispose() { el.remove(); caption?.remove(); }
     };
   }
   // Manual shows can borrow a costume without adding an actor to the live room.
@@ -4321,8 +4301,6 @@
   const lobbyLifeIncidents = {
     'quickdraw': {automatic: LOBBYLIFE_ON, minCast: 2, maxCast: 2, selectCast: quickdrawPair,
       duration: 3.5, anchor: () => [8.5, 5.6], start: quickdraw},
-    'nothing-burger': {automatic: LOBBYLIFE_ON, minCast: 0, maxCast: 0, duration: 3.6,
-      anchor: () => { const clerk = staff.clerk2 || staff.clerk; return clerk && [clerk.u, clerk.v]; }, start: nothingBurger},
     'aristortle': {automatic: LOBBYLIFE_ON, minCast: 0, maxCast: 0, duration: 180,
       anchor: () => [8.5, 5.6], start: sendTurtle}
   };
@@ -4354,7 +4332,7 @@
     if (lobbyLife.sign) lobbyLife.sign.style.opacity = want ? '1' : '0';
   }
   window.__lobbyLife = {
-    sendTurtle: () => lobbyEvents?.play('aristortle'), nothingBurger: () => lobbyEvents?.play('nothing-burger'),
+    sendTurtle: () => lobbyEvents?.play('aristortle'),
     quickdraw: () => lobbyEvents?.play('quickdraw'), state: lobbyLife
   };   // test hooks
 
@@ -5976,6 +5954,8 @@ void main() {
   // (in the room the server's director picks the arrival, the same one on every screen: wi.follow; no local timer)
   function directorArrival(w, wi) {
     if (director.follow || director.spot) return;   // (looking at the poll screen: no automatic follows)
+    // the two big shows hold the camera; following an arrival would cut them off (owner, 28 Nov 2026)
+    if (['black-hole', 'mirrorball'].includes(lobbyEvents?.status().event)) return;
     if (inRoom()) { if (wi?.follow) startFollow(w); return; }
     if (w.hurry) return;
     if (director.wantNext || (director.on && performance.now() >= director.next)) startFollow(w);
@@ -8142,20 +8122,12 @@ void main() {
       import('./concepts/cinema-mods/lobby-events.js'),
       import('./concepts/cinema-mods/incidents/paper-stage.js'),
       import('./concepts/cinema-mods/incidents/sidewalk.js'),
-      import('./concepts/cinema-mods/incidents/marquee-photo.js'),
-      import('./concepts/cinema-mods/incidents/shared-umbrella.js'),
-      import('./concepts/cinema-mods/incidents/dish-night.js'),
-      import('./concepts/cinema-mods/incidents/tape-swap.js'),
-      import('./concepts/cinema-mods/incidents/poster-bin.js')
-    ]).then(([{ createLobbyEvents }, { paperStage }, { sidewalk }, { marqueePhoto }, { sharedUmbrella }, { dishNight }, { tapeSwap }, { posterBin }]) => {
+      import('./concepts/cinema-mods/incidents/marquee-photo.js')
+    ]).then(([{ createLobbyEvents }, { paperStage }, { sidewalk }, { marqueePhoto }]) => {
       const incidents = {
         ...nativeIncidents,
         'infinity-foyer': paperStage['infinity-foyer'], 'glyph-cascade': sidewalk['glyph-cascade'],
         'marquee-photo': marqueePhoto,
-        'shared-umbrella': sharedUmbrella(blowUmbrella, walkers, P),
-        'dish-night': dishNight(() => windows, staff, fx),
-        'tape-swap': tapeSwap(() => ddData?.history, walkers, P, wearPairedRole),
-        'poster-bin': posterBin(() => ddData,wearPairedRole,walkers,P),
         ...lobbyLifeIncidents,
       };
       lobbyEvents = createLobbyEvents({

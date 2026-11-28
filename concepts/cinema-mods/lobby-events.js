@@ -281,10 +281,11 @@ export function createLobbyEvents({world,project,toScreen,depth,walkers,anchors,
       if(available.length<(definition.minCast??1))return false;
       available.forEach((w,i)=>cast.set(w,i));
     }else if(kind==='black-hole'){
+      // Owner 28 Nov 2026: the hole swallows everyone inside the lobby (not the street), nearest first.
       const distance=w=>Math.hypot(w.x-center[0],w.y-center[1]);
-      const nearest=crowd.filter(w=>!w.entering&&!w.hurry&&!w.doorBound&&distance(w)<620).sort((u,v)=>distance(u)-distance(v)).slice(0,4);
-      if(nearest.length<2)return false;
-      nearest.forEach((w,i)=>cast.set(w,i));
+      const inside=crowd.filter(w=>!w.out&&!w.entering&&!w.doorBound&&!w.quitting).sort((u,v)=>distance(u)-distance(v));
+      if(inside.length<2)return false;
+      inside.forEach((w,i)=>cast.set(w,i));
     }else{
       if(candidates.length<2)return false;
       candidates.sort((a,b)=>Math.hypot(a.u-floor[0],a.v-floor[1])-Math.hypot(b.u-floor[0],b.v-floor[1])).forEach((w,i)=>cast.set(w,i));
@@ -376,7 +377,8 @@ export function createLobbyEvents({world,project,toScreen,depth,walkers,anchors,
     e.t=Math.max(0,(now-e.start)/1000);
     if(e.cries){
       for(const [w,i] of e.cast){
-        if(!e.cries.has(w) && onFoot(w) && e.t>=.5+i*.45)
+        // the six nearest cry out; a whole lobby of bubbles would bury the ring
+        if(i<6 && !e.cries.has(w) && onFoot(w) && e.t>=.5+i*.45)
           e.cries.set(w,anchors().injectChatterMessage(w,'noooooo!'));
       }
       // Give the ordinary speech queue time to show the reaction before the guests disappear.
@@ -389,15 +391,18 @@ export function createLobbyEvents({world,project,toScreen,depth,walkers,anchors,
     if(e.scene)camera=motion.matches?null:e.scene.camera?.(e.t,false)??null;
     else if(e.kind==='black-hole' && !motion.matches){
       const pan=ease(ramp(e.t,9.8,11.6)), zoom=ease(ramp(e.t,.8,4))*(1-ease(ramp(e.t,14.4,16.7)));
-      camera=zoom>0?{x:mix(e.center[0],e.prize[0],pan),y:mix(e.center[1],e.prize[1],pan)-25,z:1+zoom*.8}:null;
+      // a gentle push: guests fly in from the whole lobby, so most of it stays in frame
+      camera=zoom>0?{x:mix(e.center[0],e.prize[0],pan),y:mix(e.center[1],e.prize[1],pan)-25,z:1+zoom*.3}:null;
     }else camera=null;
     const frame=Math.floor(e.t*24);
     if(frame!==e.drawn){e.paint(e.t,motion.matches);e.drawn=frame;}
   }
   function progress(w){
-    const i=active.cast.get(w),t=active.t;
-    return {pull:ease(ramp(t,3.6+i*.72,6.7+i*.72)),out:ease(ramp(t,10.9+i*.68,12+i*.68)),
-      home:ease(ramp(t,12+i*.68,14.4+i*.68))};
+    // Stagger by place in line; a big crowd shares the same window so the show keeps its 17 s.
+    const i=active.cast.get(w),t=active.t,n=active.cast.size;
+    const pullAt=3.6+Math.min(i*.72,3.2*i/Math.max(1,n-1)),outAt=10.9+Math.min(i*.68,2.2*i/Math.max(1,n-1));
+    return {pull:ease(ramp(t,pullAt,pullAt+3.1)),out:ease(ramp(t,outAt,outAt+1.1)),
+      home:ease(ramp(t,outAt+1.1,outAt+3.5))};
   }
   function pose(w,x,y){
     const e=active;

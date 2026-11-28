@@ -24,7 +24,7 @@ The Moody room uses the **Ticket stub** setting in these recordings. Look for th
 
 ### Black Hole Matinee
 
-[Watch the event](media/lineup/black-hole-chat.mp4). Tickets slide into the opening ring. Two to four chatters react through the ordinary speech queue before spiraling into the ring and emerging at the claw machine. The panel’s selected chat bubble is used for each speaker.
+[Watch the event](media/lineup/black-hole-chat.mp4). Tickets slide into the opening ring. Everyone inside the lobby (not the street) spirals into the ring, nearest first, and emerges at the claw machine; the six nearest react through the ordinary speech queue (owner, 28 Nov 2026). The panel’s selected chat bubble is used for each speaker.
 
 ## How the timing works
 
