@@ -2633,12 +2633,12 @@
     const timers = [];
     const cross = L.walk_route.rear_portal_to_cross_aisle.at(-1);
     w.onArrive = (x) => {
-      floatAt(x, 'popcorn! soda!', '#ffe2a8', 26);
+      floatAt(x, 'popcorn! soda!', '#ffd84a', 28);
       const front = [...walkers.values()].filter((g) => g.sitting && !g.dozing && !g.crew && g.seat && rows.indexOf(g.seat.row) <= 1);
       front.sort(() => Math.random() - 0.5).slice(0, 3).forEach((g, i) => timers.push(setTimeout(() => {
         if (walkers.get(w.key) === w && walkers.get(g.key) === g && g.sitting) { g.bounce = 1; floatAt(g, i % 2 ? '+1 \u{1F964}' : '+1 \u{1F37F}', '#ffe2a8', 22); w.bod?.querySelector(i % 2 ? '.vendor-tray .cola' : '.vendor-tray .corn')?.remove(); }
       }, 2500 + i * 2600)));
-      go(x, [[...x.pos], [15.0, cross[1], 24]], (y) => { floatAt(y, 'last call!', '#ffe2a8', 26); go(y, [[...y.pos], [...cross]], crewOut); });
+      go(x, [[...x.pos], [15.0, cross[1], 24]], (y) => { floatAt(y, 'last call!', '#ffd84a', 28); go(y, [[...y.pos], [...cross]], crewOut); });
     };
     return {
       state: () => walkers.get(w.key) === w ? 'playing' : 'complete',
@@ -4783,7 +4783,7 @@
       for (const w of walkers.values()) {
         // only while the face shows above the seat back (else they would float over it)
         const want = !!(w.sitting && w.seat && w.seen && w.em && w.emH && !w.crew && !w.jan && !w.usher && !w.leaving && !w.out &&
-          (w.hideLocal || 0) < w.emH * .42 && wantsGlasses(w.key));
+          (w.hideLocal || 0) < w.emH * .3 && wantsGlasses(w.key));
         // (a new emote element, e.g. after reeducation, drops them: put them back on the new one)
         if (w.glasses && (!want || !w.em.contains(w.glasses))) { w.glasses.remove(); w.glasses = null; }
         if (want && !w.glasses) w.glasses = wearGlasses(w);

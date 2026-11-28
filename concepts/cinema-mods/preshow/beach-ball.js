@@ -61,9 +61,9 @@ export function startBeachBall(host, reduced) {
   ball.src = new URL('./beach-ball.webp', import.meta.url).href;
   ball.className = 'festival-beach-ball';
   ball.style.cssText = 'position:absolute;left:0;top:0;pointer-events:none;width:'+(radius*2)+'px;height:'+(radius*2)+'px;object-fit:contain;opacity:0';
-  // drawn in the names layer, above every head and chat bubble, so its flight and its exit stay visible;
+  // drawn on top of the chat-bubble layer, above every head and bubble, so its flight and its exit stay visible;
   // world points go through the camera's transform each frame
-  const cam = document.getElementById('cam'), layer = document.getElementById('names') || cam;
+  const cam = document.getElementById('cam'), layer = document.getElementById('bubbles') || document.getElementById('names') || cam;
   ball.style.zIndex = '50';
   layer.append(ball);
   const toLayer = (x, y) => {
@@ -76,6 +76,7 @@ export function startBeachBall(host, reduced) {
   const touch = g => hops.reduce((k, h) => h.g === g ? Math.max(k, 1-Math.abs(t-h.at)/.5) : k, 0);
   function state() {
     const now = performance.now();
+    if (!ball.isConnected) { cancel(); return 'interrupted'; }   // (a room reset empties the bubble layer)
     if (!ball.naturalWidth) return ball.complete || now-requested>5000 ? 'interrupted' : 'playing';
     if (began === null) began = now;
     t = (now-began)/1000;
