@@ -14,7 +14,7 @@
   see shared/cinema.js), director=0|<seconds>, zoom=<1.2-3>, ctl=0 (no control panel link), maxres=<height> (cap the art
   resolution, e.g. 1080: no 4K art or loops even at 1440p; off by default), fit=cover (fill a squarer or wider source:
   crop the sides instead of black bars; the wide shot centres on fitx=<stage x>, 1040), rainspeed=<x> / raintune=1,
-  look=moody (the dark magenta/cyan moody lobby; look=gamer, its old name, still works; roxy3d/out10t; the panel's "Lobby look" overrides it; artdir= still wins),
+  (one lobby since 28 Nov 2026: the moody art roxy3d/out10t; the old look=moody / look=gamer links still load it; artdir= still forces a pack),
 -->
 <html lang="en">
 <head>
@@ -562,29 +562,25 @@
   // alley, no ABSOLUTE CINEMA lettering, wall tops in the wall pictures, page-drawn bits baked); ?artdir=out10 = before
   // out10s = Brief 96 (13 Nov 2026: the claw machine as a depth piece where the arcade cabinet stood, the cabinet gone,
   // light linking repaired, the leftover page items as pictures; manifest brief96); ?artdir=out10r = the previous art
-  // Lobby look (queue 90, Brief 104, 17 Nov 2026): 'normal' = out10s as above; 'gamer' = out10t, the dark magenta/cyan
-  // lobby with its own mist maps and layer packs (manifest.brief104.layer_packs: out10tps, out10tm, out10tl). Chosen by
-  // the panel's "Lobby look" (setting 'look', shared/settings.js) or ?look=moody (the link's default, which the panel
-  // overrides); ?artdir= still forces a pack. The look is settled before any art or mist map loads: the boot waits for
-  // the panel's settings (the first /ctl/events message; at most 1.5 s, at once with ?ctl=0). A later change reloads the
-  // page (SETTINGS.look): the shared room puts everyone back where they were.
-  // owner 18 Nov 2026: the look is called "moody"; 'gamer' (its first name) stays the stored value and an alias
-  const URL_LOOK = ['moody', 'gamer'].includes(q.get('look')) ? 'gamer' : 'normal';
-  const LOOK_DIRS = { normal: 'out10s', gamer: 'out10t' };
+  // One lobby (owner, 28 Nov 2026): the moody lobby (Brief 104, out10t: the dark magenta/cyan lobby with its own mist
+  // maps and layer packs, manifest.brief104.layer_packs: out10tps, out10tm, out10tl) is the lobby; the normal look
+  // (out10s) and the panel's "Lobby look" are retired. LOOK stays 'gamer' (the look's first name) for the code that
+  // checks it. ?artdir= still forces a pack (?artdir=out10s shows the retired art for comparison).
+  const URL_LOOK = 'gamer';
+  const LOOK_DIRS = { gamer: 'out10t' };
   let LOOK = null, ART_DIR = '', ART = '', MIST_DIR = '';
   let lookSettled = null;
   const lookReady = new Promise((ok) => { lookSettled = ok; });
   function settleLook(v) {
     if (LOOK) return;
-    LOOK = v === 'gamer' || v === 'moody' ? 'gamer' : 'normal';
+    LOOK = 'gamer';
     ART_DIR = (q.get('artdir') || LOOK_DIRS[LOOK]).replace(/[^a-z0-9_-]/gi, '');
     ART = `roxy3d/${ART_DIR}/`;
     // out10s, out10r and out10t carry their own mist maps
     MIST_DIR = `roxy3d/${(q.get('mistdir') || (['out10s', 'out10r', 'out10t'].includes(ART_DIR) ? ART_DIR : 'out10mist')).replace(/[^a-z0-9_-]/gi, '')}/`;
     lookSettled();
   }
-  if (q.get('ctl') === '0' || !location.protocol.startsWith('http')) settleLook(URL_LOOK);   // no panel link
-  else setTimeout(() => settleLook(URL_LOOK), 1500);   // no answer from the server: the link's look
+  settleLook(URL_LOOK);   // one look: no wait for the panel's settings
   // L1 street marquee layer pack (roxy3d/out10m, mergeMarquee in the art section); ?marquee=0 leaves it out
   const MARQ_ON = q.get('marquee') !== '0';
   // auto = what the board writes by itself (screen 1's film); custom = the panel's / URL's own lines
@@ -3663,8 +3659,10 @@
   // ---------- the street: "bridge out" board (L30) and the canvasser (L32), queue 65 ----------
   // L30: a roadworks message board on the far sidewalk. Burning and rebuilding bridges with orbiters is the running
   // joke of the community: the board says BRIDGE OUT with two blinking beacons; once every 10 minutes (wall clock, so
-  // every screen agrees) it reads BRIDGE REBUILT for 55 s, then BURNED AGAIN with a flicker for 25 s. ?bridge=0: none.
-  if (q.get('bridge') !== '0') {
+  // every screen agrees) it reads BRIDGE REBUILT for 55 s, then BURNED AGAIN with a flicker for 25 s.
+  // Owner, 28 Nov 2026: the sign goes ("it was never good"): off by default, ?bridge=1 brings it back for a check. The
+  // board's legs, panel and beacon housings are still baked into the out10t art until the next lobby re-render.
+  if (q.get('bridge') === '1') {
     const BU = 4.87, BV = 14.03;
     const [bx, by] = P(BU, BV);
     const el = h('div', 'rwboard');
@@ -5760,8 +5758,6 @@ void main() {
     seethru: { get: () => MQ_FADE, set: (v) => { MQ_FADE = clamp(Number(v), 0, 1); if (!Number.isFinite(MQ_FADE)) MQ_FADE = 0.75; } },
     marquee1: { get: () => MARQ.custom[0], set: (v) => { MARQ.custom[0] = mqClean(v); showMarquee(); } },
     marquee2: { get: () => MARQ.custom[1], set: (v) => { MARQ.custom[1] = mqClean(v); showMarquee(); } },
-    // the lobby look (queue 90): settled before the art loads (control 'settings'); a change later reloads the page
-    look: { get: () => LOOK || URL_LOOK, set: (v) => { if (LOOK && (v === 'gamer' || v === 'moody' ? 'gamer' : 'normal') !== LOOK) location.reload(); } },
   };
   const urlSettings = Object.fromEntries(Object.entries(SETTINGS).map(([k, s]) => [k, s.get()]));
   const currentSettings = () => Object.fromEntries(Object.entries(SETTINGS).map(([k, s]) => [k, s.get()]));
@@ -5788,8 +5784,7 @@ void main() {
       case 'peek': if (!inRoom()) startPeek(String(c.spot || '')); break;   // (test hook; the room sends a 'peek' event)
       case 'gag': if (!inRoom()) { const pair = pickGagPair(); if (pair) startGag(...pair); } break;   // (test hook; the room sends a 'gag' event)
       case 'fly': window.DD_FLY_PLAY?.({ cut: true }); break;   // fly-through to the auditorium, OBS cuts at the end
-      case 'settings':   // the panel's scene settings (on connect and on every change); the first one settles the lobby look
-        settleLook(c.values && typeof c.values === 'object' && Object.hasOwn(c.values, 'look') ? c.values.look : URL_LOOK);
+      case 'settings':   // the panel's scene settings (on connect and on every change)
         applySettings(c.values, c.serverTime);
         break;
       case 'director': director.on = !!c.on; if (director.on) director.next = Math.min(director.next, now + 20000); break;
