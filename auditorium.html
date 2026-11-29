@@ -1301,7 +1301,7 @@
       if (now - p.drawn > warm.stale && p.drawn) warm.stale = now - p.drawn;   // the longest any piece went undrawn
       left--;
       p.nudge = !p.nudge;
-      const o = +dimClock.text[p.band];
+      const o = +dimClock.text[pieceRow(p)];
       p.dim.style.opacity = String(p.nudge ? (o > 0.5 ? o - 0.0002 : o + 0.0002) : o);
       // everything shown that overlaps this piece is drawn with it
       for (let cy = Math.floor(p.y0 / CELL); cy <= Math.floor((p.y1 - 1) / CELL); cy++) {
@@ -1376,11 +1376,33 @@
   // fades each way), more raster and more tiles than the whole room at once every 125 ms, so the whole room at once is
   // the default again; the strips stay as the breath's clock. window.__dimBands = 0 (test only): strip by strip.
   const BANDS = 8, LAMP_BAND = 3, LITTER_BAND = 6;
+  // Screen rows (owner, 29 Nov 2026: "really laggy when changing brightness" with a full house). Measured in the
+  // portable OBS at 30 fps: the whole-room update every 125 ms re-rasterised most of the picture in one frame, so every
+  // 4th frame could be late during a fade, and with the updates off a fade had 1-4 late frames instead of 41-91. The
+  // 9 Nov strip-by-strip try used DEPTH bands, and each depth band crosses the whole screen height, so every strip
+  // re-rasterised all the tile rows again. Chrome rasters in horizontal tiles, so the strips are now rows of the SCREEN
+  // (1/8 of its height each, where the element is on screen this frame): one or two rows a frame, each row still ~8
+  // updates a second, and a frame only redraws the tiles of its rows. Neighbouring rows are at most one step apart on
+  // the curve (under 1%). A/B in the portable OBS at 30 fps with recording, 12 fades each: 3.8 late frames a fade
+  // instead of 10.7. The depth bands stay the dozers' breath clock. ?dimrows=0: the whole room at once, as before.
+  const DIMROWS = q.get('dimrows') !== '0';
+  const rowOfY = (y) => clamp(Math.floor(((y - cam.y) * cam.z + 540) / (1080 / BANDS)), 0, BANDS - 1);
+  const pieceRow = (p) => (DIMROWS ? rowOfY((p.y0 + p.y1) / 2) : p.band);
+  const walkerRow = (w) => (DIMROWS ? (w.box ? rowOfY((w.box[1] + w.box[3]) / 2) : 0) : (w.band || 0));
+  // a Blender item tile's row: its chatter's, a litter piece's own place on the floor, anything else (staff trays, the
+  // projection port) row 0
+  const walkerByEl = new WeakMap();
+  function itemRow(root) {
+    const wel = root.closest('.w'), w = wel && walkerByEl.get(wel);
+    if (w) return walkerRow(w);
+    if (root.classList.contains('aud-litter')) return rowOfY((parseFloat(root.style.top) || 0) + (parseFloat(root.style.height) || 0) / 2);
+    return 0;
+  }
   const visibleDim = Array.from({ length: BANDS }, () => new Set());
   const bandOf = (zi) => clamp(Math.floor((zi - 2000) / 250), 0, BANDS - 1);
   const bandClock = { at: -1e9, next: 0, first: 0, n: 0, mask: 0 };   // this frame's strips: n from first (mask = bits)
   function tickBands(now) {
-    const group = window.__dimBands === 0 ? 1 : BANDS, slot = DIM_STEP_MS / BANDS * group;
+    const group = (window.__dimBands ?? (DIMROWS ? 0 : 1)) === 0 ? 1 : BANDS, slot = DIM_STEP_MS / BANDS * group;
     const due = Math.floor((now - bandClock.at) / slot) * group;
     const n = Math.min(due, group === 1 ? 2 : group);
     bandClock.n = 0; bandClock.mask = 0;
@@ -1432,20 +1454,25 @@
       darkRest = dk;
       if (!dk) for (const el of document.querySelectorAll('.item.dk, .litter.dk')) restPic(el);
     }
+    if (DIMROWS && audItems) for (const w of walkers.values()) walkerByEl.set(w.el, w);
     for (let i = 0; i < n; i++) {
       const b = (bandClock.first + i) % BANDS;
-      // the Blender items' lit/dark crossfade: on the room's clock with the dim pieces (one repaint per update)
-      if (b === 0) audItems?.house(dimFade.level.toFixed(3));
+      // the Blender items' lit/dark crossfade: on the room's clock with the dim pieces (one repaint per update);
+      // row by row with the rest, and every tile on a fade's last round
+      if (!DIMROWS) { if (b === 0) audItems?.house(dimFade.level.toFixed(3)); }
+      else if (!fading && !dimClock.left && i === n - 1) audItems?.house(dimFade.level.toFixed(3));
+      else audItems?.house(dimFade.level.toFixed(3), (root) => itemRow(root) === b);
       if (text !== dimClock.text[b]) {
         dimClock.text[b] = text;
         if (b === 0) { dimFade.text = text; if (doorShot?.dim) doorShot.dim.style.opacity = text; }
-        for (const p of visibleDim[b]) syncDimPiece(p);
+        if (DIMROWS) { for (const set of visibleDim) for (const p of set) if (pieceRow(p) === b) syncDimPiece(p); }
+        else for (const p of visibleDim[b]) syncDimPiece(p);
       }
       // (the last update after a fade takes every chatter still off the end value, whatever strip they have walked into)
       const sweep = !fading && !dimClock.left && i === n - 1;
       for (const w of walkers.values()) {
         // (a seated chatter fades to their row's light, everyone else to 50%: rowLight)
-        if (!sweep && (w.band || 0) !== b) continue;
+        if (!sweep && walkerRow(w) !== b) continue;
         const wF = emoFading && w.rb != null ? `brightness(${(1 - (1 - w.rb) * emoFade.level).toFixed(3)})` : emoF;
         if ((w.dimF ?? '') === wF) continue;
         w.dimF = wF;
@@ -1482,7 +1509,7 @@
   const dimView = { x0: -Infinity, x1: Infinity, y0: -Infinity, y1: Infinity };
   function syncDimPiece(p) {
     if (p.x1 < dimView.x0 || p.x0 > dimView.x1 || p.y1 < dimView.y0 || p.y0 > dimView.y1) return;
-    const value = dimClock.text[p.band];
+    const value = dimClock.text[pieceRow(p)];
     if (p.dimLevel !== value) { p.dimLevel = value; p.dim.style.opacity = value; }
   }
   const preshowCoverCache = {};
@@ -1554,7 +1581,7 @@
         else visibleDim[p.band].delete(p);
         p.dim.style.display = d ? '' : 'none';
       }
-      if (p.dimOn && p.dimLevel !== dimClock.text[p.band]) syncDimPiece(p);
+      if (p.dimOn && p.dimLevel !== dimClock.text[pieceRow(p)]) syncDimPiece(p);
     }
     keepWarm();
   }

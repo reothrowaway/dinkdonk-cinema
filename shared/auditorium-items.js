@@ -12,12 +12,17 @@ window.createAuditoriumItems = function (stage) {
   };
   const sheets = {}, images = {}, densities = new Map();
   const tiles = new Set(); let house = '0';
-  function setHouse(value) {
-    if (value === house) return;
+  // pick (optional, 29 Nov 2026): only the tiles it accepts change now (the page's fade goes screen row by screen row,
+  // so a frame redraws only its rows); without it every tile changes at once, as before.
+  function setHouse(value, pick) {
+    if (!pick && value === house) return;
     house = value;
     for (const root of tiles) {
-      if (root.isConnected) { root.dataset.seen = '1'; root.style.setProperty('--aud-house', value); }
-      else if (root.dataset.seen) tiles.delete(root);
+      if (!root.isConnected) { if (root.dataset.seen) tiles.delete(root); continue; }
+      root.dataset.seen = '1';
+      if (root.audHouse === value || (pick && !pick(root))) continue;
+      root.audHouse = value;
+      root.style.setProperty('--aud-house', value);
     }
   }
   let ready = false, desired = 1, current = 0, pending = [], failed = false;
@@ -89,6 +94,7 @@ window.createAuditoriumItems = function (stage) {
     // the house level lives on each tile, not on the stage: an inherited custom property on the stage restyled
     // every element of the room on every frame of a lights fade (flicker check 29 Nov 2026)
     root.style.setProperty('--aud-house', house);
+    root.audHouse = house;
     tiles.add(root);
     root.style.overflow = 'hidden';
     root.style.isolation = 'isolate';

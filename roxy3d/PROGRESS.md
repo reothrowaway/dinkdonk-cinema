@@ -4064,3 +4064,40 @@ Produced the lights-up and lights-down plates, depth layers and animated door sh
 - Verified both page and bridge copies in isolated portable OBS. The final recording began with 119 occupied seats and the renderer at 11.04 fps. No film crossed the 3 px measurement tolerance in 78 registered motion frames. Full-canvas film behind the page stayed masked with all 13 looks and filters off.
 - Film push, follow, wide, T1, fullscreen, T2, hold, T3, key toggling and the lobby fly-through passed. Evidence and scope are in [NOTES-A06-screen-sync.md](NOTES-A06-screen-sync.md). Branch handoff only.
 - Independent review follow-up to `94beda6b`: restored unkeyed startup on optional OBS query failures, restricted reordering to the identified keyed auditorium, moved speech clipping into room coordinates and cleared the film quad history on resize. Both bridges passed 12 request-level cases each. Across three 60-frame keyed QA follows, speech clip writes fell from 632 to 0 and paints attributed to the speech layer from 168 to 75. Both page copies passed the Film and resize checks. Software-rendered counts only while Claude timed fades. See the follow-up in the job notes.
+
+## 29 Nov 2026 (Claude): full-house lag, fades, flicker and screen sync (owner video 16-18-10)
+
+- Owner: lobby and auditorium laggy with a full set of users; auditorium lags on brightness changes, zooms, events with
+  walk-ins; chatters flicker at low fps; the film leaves the screen during a screen transition when the page lags.
+  Owner's video (Videos/2026-11-29 16-18-10.mp4, decoded): page frame rate drops at 0:05-0:11, 1:19-1:24, 1:45-2:13,
+  3:25-3:35; at 0:31.5 the film sticks out past the screen during the Film push. His OBS log is clean (graphics thread
+  median 0.5 ms, 0 skipped recording frames, NVIDIA adapter): the browser page is what loses frames.
+- Test room: 18771 with the live room record copied in (246 auditorium / 55 lobby real chatters; old 18771 record in
+  cache/room-state-18771.bak-29nov.json), real chat through a private relay on 18774 (dist/DinkDonk-Cinema/chat-relay),
+  portable OBS 2560x1440. Ruled out: the off-air room (OBS already hides a browser source that isn't shown: rAF 0/s,
+  offair.mjs) and the film-coloured screen glow (glow cycling vs fixed: same cost).
+- Cause of the fade lag: each update (8 a second) changed every chatter's filter, every dim twin's opacity and every
+  Blender item tile in ONE frame, so most of the picture re-rasterised every 4th frame at 30 fps. With those updates off
+  a lights-up had 1-4 late frames instead of 41-91 (fadeab.mjs, uncapped headless). Fix (auditorium.html, QA copy):
+  the fade goes by SCREEN rows (1/8 of the height, one or two rows a frame, each row still ~8 updates a second; Chrome
+  rasters horizontal tiles, unlike the 9 Nov depth-band try); items follow their chatter's row
+  (shared/auditorium-items.js: house(value, pick), backward compatible). `?dimrows=0` = as before.
+  A/B on one page load, portable OBS 30 fps + recording, free GPU, 12 fades each: 3.8 late frames a fade vs 10.7.
+  60 fps synced: no difference (~85 late a fade either way: the GPU is saturated during any fade at 60). Final run of
+  the merged live page at 30: 0-3 late per fade (morning live baseline 2/11/26/42), zooms 0, events (beach ball,
+  popcorn pass, interval ices, also with a follow during them) 0 late of 270. Lobby (51 walkers) camera moves at 30:
+  0 late. Uncapped leg: only the headless A/B above (fadeab), not repeated on the final page.
+- Not shipped, open lead: dim twins on their own GPU layers (`.slice.dim-art { will-change: opacity }`) halve the GPU
+  raster of a fade (~1.3 vs ~2.7 s per 7.5 s) but add a few late page frames (4-10 vs 0-4) and risk the zoom tile
+  thrash from 3 Nov. Worth a look if the real stream (film capture + NVENC on the same laptop GPU) still drops frames.
+- Flicker: not reproduced. Portable OBS recordings throttled to ~14 fps (CDP CPU x4), full house, zooms and fades, in
+  both rooms, scanned frame by frame (blinks.mjs: A->B->A one-frame changes; camjitter.mjs: no camera back-steps). The
+  only hits were emotes' own animations and rain. The owner's video has none either. Needs a timestamp from the owner.
+- Screen sync: Astra job 06 (brief roxy3d/ASTRA-06-screen-sync.md, branch fix/screen-sync-29nov, Codex session
+  01a2282d-de91-7aa3-98ed-cf0874f4cbfa): keyed OBS keeps the film under the page and the page cuts its own screen
+  opening, so the edge moves with the room (156 px escape -> 0 at 11 fps). Independent Opus review: no blockers, 3
+  should-fix (bridge setup fallback, unkeyed reorder, per-frame bubble clip) fixed in 9c2e5b40. Merged 25246507.
+  The QA auditorium is now a copy of live (Astra's QA-only ?lagtest switch is in 9c2e5b40's auditorium-qa.html).
+  The OBS bridge (18790) is off; it loads the new obs-bridge.js on its next start (start-all.bat).
+- Tools (roxy3d/qa-night/tools, local): lagscen, offair, fadeab, hold, paintlayers, invwho, obsflick, blinks, camjitter,
+  obsload, evlate. Backups: backups/2026-11-29-pre-lag-fix/. Codex weekly usage 38% used.

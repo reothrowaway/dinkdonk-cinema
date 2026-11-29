@@ -15,7 +15,9 @@
   loading slide) and qbname=<torrent name> (its name), kick=<0-1> (chance the usher's flashlight visit ends in a kick, default 0.5).
   leave=<minutes> (off by default): in a full house with people waiting outside, the longest-dozing chatter (quiet that long)
   heads home to free a seat. maxres=<height>: cap the art resolution (e.g. 1080: no 4K art). slidefade=seq: pre-show slides fade out, then in (no cross-fade).
-  QA (Brief 102, 15 Nov 2026): the three screen shots T1 / T2 / T3 (shared/aud-shots-qa.js; control-qa.html buttons,
+  Timed preshows (aisle vendor, popcorn run, pass the popcorn, beach ball, interval ices): events=0 disables the timer;
+  event=<id> requests one. Laser Choir, mic runner, visual applause, house organ, rainstorm and Paris 3-D were retired 28 Nov 2026.
+  Brief 102 (15 Nov 2026): the three screen shots T1 / T2 / T3 (shared/aud-shots.js; control.html buttons,
   cmd 'shot'). In keyed OBS the room and the shots both mask the film underneath.
 -->
 <html lang="en">
@@ -85,6 +87,50 @@
     flex-direction: column; align-items: center; justify-content: center; text-align: center; gap: 18px;
     opacity: 0; transition: opacity .8s; text-shadow: 0 0 3px #d8c39444; }
   .ps-slide.active { opacity: 1; }
+  #house-curtain { position:absolute; left:0; top:0; width:960px; height:540px; transform-origin:0 0;
+    overflow:hidden; pointer-events:none; z-index:70001; visibility:hidden; transition:visibility 0s 3.2s }
+  #house-curtain.closed { visibility:visible; transition-delay:0s }
+  #house-curtain > i { position:absolute; inset-block:0; width:50.12%; background-color:#661722;
+    background-size:100% 100%; transform:scaleX(0); transition:transform 3.2s cubic-bezier(.42,0,.25,1) }
+  #house-curtain.used > i { background-image:linear-gradient(to bottom,#21060b30,transparent 55%,#16030842),url('concepts/cinema-mods/preshow/house-velvet.webp') }
+  #house-curtain > i:first-child { left:0; transform-origin:left; box-shadow:inset -3px 0 5px #120207 }
+  #house-curtain > i:last-child { right:0; transform-origin:right; box-shadow:inset 3px 0 5px #120207 }
+  #house-curtain.closed > i { transform:scaleX(1) }
+  @media (prefers-reduced-motion:reduce) { #house-curtain, #house-curtain > i { transition:none } }
+  #preshow.framing { background: #060708; filter: none }
+  #ps-notice { position:absolute; inset:0; z-index:5 }
+  #ps-song { position:absolute; inset:0; width:100%; height:100%; object-fit:contain; background:#191411; z-index:6 }
+  #ps-song.needs-audio { pointer-events:auto; cursor:pointer }
+  #preshow.with-song { filter:none }
+  #preshow.with-song::after, #preshow.with-song > :not(#ps-song) { display:none }
+  #preshow.with-notice > :not(#ps-notice) { display:none }
+  #preshow.with-shadow > :not(#ps-shadow) { display:none }
+  #ps-shadow { position:absolute; inset:0; display:grid; grid-template-rows:auto 1fr auto auto; justify-items:center;
+    box-sizing:border-box; padding:30px 48px; background:radial-gradient(ellipse,#fff3c3,#e6c894 72%,#c19769);
+    color:#302a20; text-align:center; gap:6px; border:12px solid #614f3b }
+  #ps-shadow[hidden] { display:none }
+  #shadow-heading { font:700 45px/1.1 Georgia,serif }
+  #shadow-shape { display:grid; place-items:center; align-self:stretch; filter:brightness(0) }
+  #ps-shadow.revealed #shadow-shape { filter:none }
+  #shadow-answer { font:700 43px/1.1 Georgia,serif; overflow-wrap:anywhere; max-width:100% }
+  #shadow-instruction { font:500 26px/1.25 Arial,sans-serif }
+  #preshow.framing::after, #preshow.framing > :not(#ps-chart) { display: none }
+  #ps-chart { position:absolute; top:50%; left:0; transform:translateY(-50%); width:100%; aspect-ratio:1.85;
+    box-shadow:inset 0 0 0 4px #f8f5e9; color:#f8f5e9; text-align:center; font: bold 26px/1.15 Arial,sans-serif;
+    background-color:#17252c; background-image:linear-gradient(#4c5b5e 2px,transparent 2px),linear-gradient(90deg,#4c5b5e 2px,transparent 2px);
+    background-position:center; background-size:48px 48px }
+  #ps-chart[hidden] { display:none }
+  #ps-chart.scope { aspect-ratio:2.39 }
+  #ps-chart::before, #ps-chart::after { position:absolute; content:""; pointer-events:none }
+  #ps-chart::before { inset:2%; border:3px solid #ffbb52 }
+  #ps-chart::after { inset:5%; border:3px dashed #b1e8f4 }
+  #chart-marks { position:absolute; inset:0; display:grid; place-items:center;
+    background:linear-gradient(90deg,transparent calc(50% - 1px),white calc(50% - 1px),white calc(50% + 1px),transparent calc(50% + 1px)),
+    linear-gradient(transparent calc(50% - 1px),white calc(50% - 1px),white calc(50% + 1px),transparent calc(50% + 1px)) }
+  #chart-marks::before { content:""; width:160px; height:160px; border:4px solid white; border-radius:50% }
+  #chart-format, #chart-key { position:absolute; left:50%; transform:translateX(-50%); white-space:nowrap; background:#17252c; padding:1px 12px }
+  #chart-format { top:10%; font-size:40px }
+  #chart-key { bottom:10%; font-size:22px }
   #ps-quiz { gap: 15px; padding: 32px 46px; }
   #ps-quiz h2 { font-size: 60px; }
   #ps-quiz p { width: 100%; font-size: 48px; font-weight: 600; line-height: 1.1; text-wrap: balance; overflow-wrap: anywhere; }
@@ -157,6 +203,19 @@
     background: radial-gradient(closest-side, rgba(0,0,0,.5), rgba(0,0,0,0)); }
   .w.sit .sh { display: none; }
   .w .bod { position: absolute; left: 0; top: 0; width: 0; height: 0; }
+  .festival-mic { position:absolute; z-index:4; width:7px; height:24px; background:#25262b; border:1px solid #e2d6ac;
+    border-radius:3px; transform:rotate(var(--angle,15deg)); transform-origin:50% 80%; pointer-events:none }
+  .festival-mic i { position:absolute; display:block }
+  .seat-pass { position:absolute; pointer-events:none; padding:2px 4px; border:1px solid #6d4d26; border-radius:2px; color:#392813;
+    background:#f3d899; box-shadow:0 1px 2px #1e1423; font:bold 10px/1 "Courier New",monospace; transform:translate(-50%,-100%) rotate(-8deg) }
+  .mic-grille { left:-3px; top:-6px; width:11px; height:12px; border:1px solid #21222a; border-radius:50%;
+    background:repeating-linear-gradient(25deg,#a8afad 0 1px,#495356 1px 2px) }
+  .mic-flag { left:-4px; top:5px; width:13px; height:9px; background:#f5cf6b; border:1px solid #362a23; color:#291f23; text-align:center; font:bold 8px/9px Arial,sans-serif }
+  .mic-grip { left:-3px; top:15px; width:9px; height:5px; border:1px solid #534139; border-radius:4px; background:#e9ba91 }
+  .festival-program { position:absolute; inset:0; z-index:3; display:grid; place-content:center; gap:20px; text-align:center; background:#232c30; color:#f3e6c1 }
+  .festival-program strong { font:italic bold 80px/1 Georgia,serif }
+  .festival-program span { font:34px/1.15 Georgia,serif; overflow-wrap:anywhere }
+  .festival-program small { color:#f4ca70; font:bold 20px/1.2 sans-serif; text-transform:uppercase; letter-spacing:.15em }
   .w .em { position: absolute; bottom: 0; }
   /* golden WEOW (queue 65, L50), as in the lobby: DGG's own gold cell of the emote's sheet, a pulsing aura with
      sparkles behind the emote and a gold name. No filter on the emote, so the dark-room brightness rule above still
@@ -370,7 +429,15 @@
       <section id="ps-break" hidden><h2>Intermission</h2><strong id="ps-break-time"></strong>
         <p id="ps-break-caption">Time remaining</p></section>
       <div id="ps-pops"></div>
+      <video id="ps-song" hidden playsinline preload="none" tabindex="0" aria-label="Save Me a Seat, a house organ sing-along. Activate to enable sound."></video>
+      <section class="lantern-slide" id="ps-notice" hidden><div class="lantern-words">
+        <small id="ps-notice-label">Announcement</small><strong id="ps-notice-text"></strong></div></section>
+      <section id="ps-shadow" hidden><strong id="shadow-heading"></strong><div id="shadow-shape" aria-hidden="true"></div>
+        <strong id="shadow-answer"></strong><span id="shadow-instruction"></span></section>
+      <div id="ps-chart" hidden><div id="chart-marks"></div><strong id="chart-format"></strong>
+        <span id="chart-key">Solid 2% · Dashed 5%</span></div>
     </div>
+    <div id="house-curtain" hidden aria-hidden="true"><i></i><i></i></div>
   </div>
   <div id="names"></div>
   </div>
@@ -378,6 +445,10 @@
 </div>
 <script>window.DD_ROOM_CAPS = 'vote';   // room events this page plays (queue 50; shared/cinema.js)</script>
 <script>window.DD_ROOM_PAGE = 'auditorium';   // shared room (web/PLAN-shared-rooms.md); ?room=0 turns it off</script>
+<link rel="stylesheet" href="shared/house-notice.css">
+<script src="shared/house-notice.js"></script>
+<script src="shared/shadow-round.js"></script>
+<script src="shared/sing-along.js"></script>
 <script src="shared/obs-look-director.js"></script>
 <script src="shared/page-look.js"></script>
 <script src="shared/core.js"></script>
@@ -385,7 +456,7 @@
 <script src="concepts/preshow-quiz/deck.js"></script>
 <script src="shared/auditorium-items.js"></script>
 <script src="shared/live.js"></script>
-<script src="shared/aud-shots-qa.js"></script>
+<script src="shared/aud-shots.js"></script>
 <script>
 (() => {
   'use strict';
@@ -475,16 +546,34 @@
   const phases = ['seating', 'dim', 'film', 'up'];
   const show = { phase: phases.includes(q.get('phase')) ? q.get('phase') : 'seating', auto: true,
     download: { available: false }, completedAt: 0, name: '', slide: 0, audience: '',
-    shot: 'push',     // how the film is framed: push (Film), movie (Movie, no zoom) or outro (Film outro)
+    shot: 'push',     // how the film is framed: push (Film), movie (Movie, no zoom) or outro (Film outro);
+                      // screen: the panel's Camera: Push to the screen, in any scene (panel regroup, 29 Nov 2026)
     lightsOn: false,
+    house: '',        // the panel's Lights: 'down' | 'up' on their own, '' = as the scene has them (the next scene resets it)
     screen: 'auto',   // the panel's screen picker: auto (slides, then the film in the Film phase), upnext / loading /
                       // audience (that slide held), film (the film whatever the phase)
     litter: true,     // the panel's Litter toggle
     fullAt: 0 };      // Date.now() when the house first reached 60% (the litter clock); 0 = not yet / swept
+  let preshowEvents = null;
+  let timedEventsEnabled = true;
   const SLIDES = ['upnext', 'loading', 'audience'];
+  const chartFormats = new Map([['chart-flat', 'FLAT  1.85:1'], ['chart-scope', 'SCOPE  2.39:1']]);
+  const screenChoices = ['auto', ...SLIDES, ...chartFormats.keys(), 'curtain', 'film'];
   const QUIZ_SLIDE = SLIDES.length, BALLOT_SLIDE = QUIZ_SLIDE + 1;
   let ballot = null, lastProjectorPhase = '';
   show.intermissionUntil = 0;
+  show.singAlongAt = 0;
+  let songOffset = 0;
+  let songSourceActive = true, songSourceVisible = true;
+  const syncSong = CinemaSingAlong.player($('ps-song'),visible=>$('preshow').classList.toggle('with-song',visible));
+  function drawSong() {
+    const eligible = songSourceActive && songSourceVisible && !document.hidden && !alwaysGreen && !!screenPoly && CinemaSingAlong.allowed({...show,houseOut});
+    syncSong(eligible ? show.singAlongAt : 0,show.singAlongAt+songOffset);
+  }
+  document.addEventListener('visibilitychange',drawSong);
+  window.addEventListener('obsSourceActiveChanged',e=>{ songSourceActive=e.detail?.active!==false; drawSong(); });
+  window.addEventListener('obsSourceVisibleChanged',e=>{ songSourceVisible=e.detail?.visible!==false; drawSong(); });
+  window.addEventListener('pagehide',()=>syncSong(0,0));
   let roomHasBreakClock = false;
   const filmOnScreen = () => !show.intermissionUntil && (show.screen === 'film' || (show.screen === 'auto' && show.phase === 'film'));
   function breakSeconds() {
@@ -499,6 +588,34 @@
     const message = seconds ? 'Time remaining' : 'Please take your seats';
     if (caption.textContent !== message) caption.textContent = message;
   }
+  let shadowOffset = 0, shadowImage = '';
+  const reducedShadow = matchMedia('(prefers-reduced-motion: reduce)');
+  function drawShadow() {
+    const round = show.shadowRound, now = Date.now() - shadowOffset;
+    const visible = round?.state === 'playing' && now < round.end && ShadowRound.allowed(show) && !alwaysGreen && !!screenPoly;
+    const card = $('ps-shadow');
+    card.hidden = !visible;
+    $('preshow').classList.toggle('with-shadow', visible);
+    if (!visible) {
+      if (shadowImage) { $('shadow-shape').replaceChildren(); shadowImage = ''; }
+      return;
+    }
+    const image = SB.emotes?.css ? round.emote : '';
+    if (shadowImage !== image) {
+      const shape = $('shadow-shape');
+      shape.replaceChildren();
+      if (image) shape.append(emoteFit(image, 237, 430));
+      shadowImage = image;
+    }
+    const reveal = now >= round.reveal;
+    card.classList.toggle('revealed', reveal);
+    $('shadow-heading').textContent = reveal ? 'The emote was…' : image ? 'Name that emote' : 'Loading the silhouette…';
+    const hint = now >= round.start + 8000 ? ' · Starts with ' + round.emote[0] : '';
+    const seconds = Math.ceil((round.reveal - now) / 1000);
+    $('shadow-answer').textContent = reveal ? round.emote : seconds + (seconds === 1 ? ' second' : ' seconds') + hint;
+    $('shadow-instruction').textContent = reveal ? (round.winner ? 'Guessed by ' + round.winner + ' · ' : '') + 'Worn by ' + round.wearer :
+      'Type !guess and the emote name in chat';
+  }
   // litter (queue 60, see stepLitter)
   const LITTER = { DELAY: 10 * 60000, GROW: 25 * 60000, MAX: 140, FULL: 0.6 };
   const LITTER_PREVIEW = q.has('littermin') ? Math.max(0, Number(q.get('littermin')) || 0) * 60000 : null;
@@ -508,6 +625,7 @@
   // Once the dim art has fully faded in, the lit art under it stops being drawn, so only one set is decoded.
   let dimDoneTimer = 0, lightsAt = -1e9;
   let pushWanted = false;   // Film (push) with the lights down; Lights down alone keeps the wide shot (owner 7 Nov)
+  let houseDark = false;    // the house lights are down (the scene's, or the panel's Lights on their own)
   function scheduleDimDone() {
     clearTimeout(dimDoneTimer);
     const st = $('stage').classList;
@@ -519,9 +637,11 @@
   // hopping in the middle of it made every lights-up show 21-24 frames a frame late at 60 fps (1-3 without the
   // applause; perf 11 Nov 2026, res/run_audup_11nov.txt). ?clapwait=0: 1.8 s into the fade, as it was.
   const CLAP_WAIT = q.get('clapwait') === '0' ? 1800 : 6200;
-  function applyPhase() {
+  function applyPhase(snapCurtain = false) {
+    preshowEvents?.checkPhase();
     // lightsOn: the house lights come up while the film keeps playing (credits); the next phase brings them back
-    const down = (show.phase === 'dim' || show.phase === 'film') && !show.lightsOn;
+    const down = show.house ? show.house === 'down' : (show.phase === 'dim' || show.phase === 'film') && !show.lightsOn;
+    houseDark = down;
     const dimmed = down !== $('stage').classList.contains('lights-down');
     if (dimmed) {
       // the lights come up: applause (A13), unless they went down again in the meantime
@@ -533,12 +653,41 @@
     }
     // Film only: the director moves onto the screen 10 s after the lights go down, or at once when they already are
     // (Lights down -> Film). Lights down alone, Movie and Film outro keep the wide shot.
-    const wantPush = down && show.phase === 'film' && show.shot === 'push';
-    if (wantPush !== pushWanted || (dimmed && wantPush)) {
+    // Camera: Push to the screen (shot 'screen') moves in at once, whatever the scene and the lights
+    const filmPush = down && show.phase === 'film' && show.shot === 'push';
+    const wantPush = filmPush || show.shot === 'screen';
+    if (wantPush !== pushWanted || (dimmed && filmPush)) {
       pushWanted = wantPush;
-      director.screenAt = wantPush ? performance.now() + (dimmed ? 10000 : 0) : 0;
+      director.screenAt = wantPush ? performance.now() + (dimmed && filmPush ? 10000 : 0) : 0;
     }
     const green = alwaysGreen || filmOnScreen();
+    drawSong();
+    drawShadow();
+    const discussion = !green && !show.intermissionUntil && show.phase==='up' && show.screen==='auto' && show.discussion;
+    const notice = !!discussion || (!green && !show.intermissionUntil && show.screen === 'notice' && !!show.noticeText);
+    const question = discussion?.question;
+    const noticeText = discussion ? (question?.text || 'Type !ask followed by your question in chat.') : (show.noticeText || '');
+    const noticeLabel = discussion ? (question ? (question.nick ? 'Question from '+question.nick : 'Question from the host') : 'Audience Q&A') : 'Announcement';
+    $('preshow').classList.toggle('with-notice', notice);
+    $('ps-notice').hidden = !notice;
+    $('ps-notice').classList.toggle('long', noticeText.length > 56);
+    if ($('ps-notice-label').textContent !== noticeLabel) $('ps-notice-label').textContent = noticeLabel;
+    if ($('ps-notice-text').textContent !== noticeText) $('ps-notice-text').textContent = noticeText;
+    const curtain = $('house-curtain');
+    const closeCurtain = show.screen === 'curtain' && !show.intermissionUntil && !alwaysGreen;
+    if (closeCurtain) curtain.classList.add('used');
+    curtain.hidden = !screenPoly || alwaysGreen;
+    if (curtain.classList.contains('closed') !== closeCurtain) {
+      curtain.classList.toggle('closed', closeCurtain);
+      if (snapCurtain) curtain.getAnimations({subtree:true}).forEach(animation => animation.finish());
+    }
+    const chart = !green && !show.intermissionUntil && chartFormats.has(show.screen);
+    $('preshow').classList.toggle('framing', chart);
+    $('ps-chart').hidden = !chart;
+    if (chart) {
+      $('ps-chart').classList.toggle('scope', show.screen === 'chart-scope');
+      $('chart-format').textContent = chartFormats.get(show.screen);
+    }
     $('ps-break').hidden = !show.intermissionUntil;
     $('preshow').classList.toggle('on-break', !!show.intermissionUntil);
     drawBreakClock();
@@ -558,7 +707,7 @@
   function setPhase(phase, manual = false) {
     if (!phases.includes(phase)) return;
     if (manual) { show.auto = false; show.completedAt = 0; }
-    if (phase !== show.phase) { show.shot = 'push'; show.lightsOn = false; }
+    if (phase !== show.phase) { show.shot = 'push'; show.lightsOn = false; show.house = ''; }
     if (phase === 'seating') houseOut = false;
     show.phase = phase;
     applyPhase();
@@ -1095,7 +1244,6 @@
 
   function playDoor() {
     if (!door) return;
-    window.__doorLast = performance.now();   // test read-out: when the door was last used
     const hold = (door.open_hold_frames?.[0] ?? 6) / (door.fps || 18);
     if (doorShot) { if (doorShot.t > hold) doorShot.t = hold; return; }   // someone else is coming: keep it open
     const el = h('div', 'sheet');
@@ -1128,14 +1276,11 @@
   // and uploaded some 160 pieces and twins at once and held 2-3 frames (trace 10 Nov: 52 + 48 ms).
   // So a shown piece whose place has not been drawn for WARM_AGE gets its twin's opacity moved by 0.0002 (nothing to
   // see), which draws that place again and with it every piece that overlaps it: up to WARM_TICK such touches per
-  // quarter second (window.__warm counts them, for tests). (First try: img.decode() per piece. It kept the decodes but not the uploads; the frames stayed held.)
-  // ?keepwarm=0 (test only): off.
+  // quarter second. (First try: img.decode() per piece. It kept the decodes but not the uploads; the frames stayed held.)
+  // ?keepwarm=0: off.
   const KEEPWARM = new URLSearchParams(location.search).get('keepwarm') !== '0';
-  // test only: ?warmage=<ms>, ?warmtick=<n>, and ?warmself=1 (a touch counts for the touched piece alone, not for
-  // the pieces that overlap it)
-  const WARM_AGE = +new URLSearchParams(location.search).get('warmage') || 18000, WARM_TICK = +new URLSearchParams(location.search).get('warmtick') || 8;
-  const WARMSELF = new URLSearchParams(location.search).get('warmself') === '1';
-  const warm = window.__warm = { at: 0, i: 0, spread: false, touched: 0, stale: 0 };
+  const WARM_AGE = 18000, WARM_TICK = 8;
+  const warm = { at: 0, i: 0, spread: false, touched: 0, stale: 0 };
   function keepWarm() {
     const now = performance.now();
     if (dimClock.fading) { warm.spread = true; return; }   // a fade draws the whole room at every step
@@ -1156,11 +1301,10 @@
       if (now - p.drawn > warm.stale && p.drawn) warm.stale = now - p.drawn;   // the longest any piece went undrawn
       left--;
       p.nudge = !p.nudge;
-      const o = +dimClock.text[p.band];
+      const o = +dimClock.text[pieceRow(p)];
       p.dim.style.opacity = String(p.nudge ? (o > 0.5 ? o - 0.0002 : o + 0.0002) : o);
       // everything shown that overlaps this piece is drawn with it
-      if (WARMSELF) p.drawn = now;
-      else for (let cy = Math.floor(p.y0 / CELL); cy <= Math.floor((p.y1 - 1) / CELL); cy++) {
+      for (let cy = Math.floor(p.y0 / CELL); cy <= Math.floor((p.y1 - 1) / CELL); cy++) {
         for (let cx = Math.floor(p.x0 / CELL); cx <= Math.floor((p.x1 - 1) / CELL); cx++) {
           for (const q of pieceGrid.get(cy * 1000 + cx)) if (q.x0 < p.x1 && q.x1 > p.x0 && q.y0 < p.y1 && q.y1 > p.y0) q.drawn = now;
         }
@@ -1195,10 +1339,6 @@
     if (!prepareEntryPieces()) return;
     entry.from = at - 3500; entry.until = at + 500; entry.n = 0;
   }
-  window.__doorTest = () => playDoor();   // test only: the door swings with nobody behind it (what its pieces cost)
-  // test read-out: per piece [lit file, dim file, shown, twin shown, ms since drawn, part of the way in]
-  window.__pieceState = () => { const now = performance.now(), way = new Set(entry.set || []), f = (im) => (im ? decodeURI(new URL(im.currentSrc || im.src, location.href).pathname) : '');
-    return pieces.map((p) => [f(p.im), f(p.dim), +p.on, +p.dimOn, Math.round(now - p.drawn), +way.has(p)]); };
   function addPiece(p) {
     p.on = false; p.dimOn = false; p.stamp = 0; p.band = bandOf(p.z); p.drawn = 0;
     pieces.push(p);
@@ -1236,11 +1376,33 @@
   // fades each way), more raster and more tiles than the whole room at once every 125 ms, so the whole room at once is
   // the default again; the strips stay as the breath's clock. window.__dimBands = 0 (test only): strip by strip.
   const BANDS = 8, LAMP_BAND = 3, LITTER_BAND = 6;
+  // Screen rows (owner, 29 Nov 2026: "really laggy when changing brightness" with a full house). Measured in the
+  // portable OBS at 30 fps: the whole-room update every 125 ms re-rasterised most of the picture in one frame, so every
+  // 4th frame could be late during a fade, and with the updates off a fade had 1-4 late frames instead of 41-91. The
+  // 9 Nov strip-by-strip try used DEPTH bands, and each depth band crosses the whole screen height, so every strip
+  // re-rasterised all the tile rows again. Chrome rasters in horizontal tiles, so the strips are now rows of the SCREEN
+  // (1/8 of its height each, where the element is on screen this frame): one or two rows a frame, each row still ~8
+  // updates a second, and a frame only redraws the tiles of its rows. Neighbouring rows are at most one step apart on
+  // the curve (under 1%). A/B in the portable OBS at 30 fps with recording, 12 fades each: 3.8 late frames a fade
+  // instead of 10.7. The depth bands stay the dozers' breath clock. ?dimrows=0: the whole room at once, as before.
+  const DIMROWS = q.get('dimrows') !== '0';
+  const rowOfY = (y) => clamp(Math.floor(((y - cam.y) * cam.z + 540) / (1080 / BANDS)), 0, BANDS - 1);
+  const pieceRow = (p) => (DIMROWS ? rowOfY((p.y0 + p.y1) / 2) : p.band);
+  const walkerRow = (w) => (DIMROWS ? (w.box ? rowOfY((w.box[1] + w.box[3]) / 2) : 0) : (w.band || 0));
+  // a Blender item tile's row: its chatter's, a litter piece's own place on the floor, anything else (staff trays, the
+  // projection port) row 0
+  const walkerByEl = new WeakMap();
+  function itemRow(root) {
+    const wel = root.closest('.w'), w = wel && walkerByEl.get(wel);
+    if (w) return walkerRow(w);
+    if (root.classList.contains('aud-litter')) return rowOfY((parseFloat(root.style.top) || 0) + (parseFloat(root.style.height) || 0) / 2);
+    return 0;
+  }
   const visibleDim = Array.from({ length: BANDS }, () => new Set());
   const bandOf = (zi) => clamp(Math.floor((zi - 2000) / 250), 0, BANDS - 1);
   const bandClock = { at: -1e9, next: 0, first: 0, n: 0, mask: 0 };   // this frame's strips: n from first (mask = bits)
   function tickBands(now) {
-    const group = window.__dimBands === 0 ? 1 : BANDS, slot = DIM_STEP_MS / BANDS * group;
+    const group = (window.__dimBands ?? (DIMROWS ? 0 : 1)) === 0 ? 1 : BANDS, slot = DIM_STEP_MS / BANDS * group;
     const due = Math.floor((now - bandClock.at) / slot) * group;
     const n = Math.min(due, group === 1 ? 2 : group);
     bandClock.n = 0; bandClock.mask = 0;
@@ -1292,20 +1454,25 @@
       darkRest = dk;
       if (!dk) for (const el of document.querySelectorAll('.item.dk, .litter.dk')) restPic(el);
     }
+    if (DIMROWS && audItems) for (const w of walkers.values()) walkerByEl.set(w.el, w);
     for (let i = 0; i < n; i++) {
       const b = (bandClock.first + i) % BANDS;
-      // the Blender items' lit/dark crossfade: on the room's clock with the dim pieces (one repaint per update)
-      if (b === 0) audItems?.house(dimFade.level.toFixed(3));
+      // the Blender items' lit/dark crossfade: on the room's clock with the dim pieces (one repaint per update);
+      // row by row with the rest, and every tile on a fade's last round
+      if (!DIMROWS) { if (b === 0) audItems?.house(dimFade.level.toFixed(3)); }
+      else if (!fading && !dimClock.left && i === n - 1) audItems?.house(dimFade.level.toFixed(3));
+      else audItems?.house(dimFade.level.toFixed(3), (root) => itemRow(root) === b);
       if (text !== dimClock.text[b]) {
         dimClock.text[b] = text;
         if (b === 0) { dimFade.text = text; if (doorShot?.dim) doorShot.dim.style.opacity = text; }
-        for (const p of visibleDim[b]) syncDimPiece(p);
+        if (DIMROWS) { for (const set of visibleDim) for (const p of set) if (pieceRow(p) === b) syncDimPiece(p); }
+        else for (const p of visibleDim[b]) syncDimPiece(p);
       }
       // (the last update after a fade takes every chatter still off the end value, whatever strip they have walked into)
       const sweep = !fading && !dimClock.left && i === n - 1;
       for (const w of walkers.values()) {
         // (a seated chatter fades to their row's light, everyone else to 50%: rowLight)
-        if (!sweep && (w.band || 0) !== b) continue;
+        if (!sweep && walkerRow(w) !== b) continue;
         const wF = emoFading && w.rb != null ? `brightness(${(1 - (1 - w.rb) * emoFade.level).toFixed(3)})` : emoF;
         if ((w.dimF ?? '') === wF) continue;
         w.dimF = wF;
@@ -1342,9 +1509,10 @@
   const dimView = { x0: -Infinity, x1: Infinity, y0: -Infinity, y1: Infinity };
   function syncDimPiece(p) {
     if (p.x1 < dimView.x0 || p.x0 > dimView.x1 || p.y1 < dimView.y0 || p.y0 > dimView.y1) return;
-    const value = dimClock.text[p.band];
+    const value = dimClock.text[pieceRow(p)];
     if (p.dimLevel !== value) { p.dimLevel = value; p.dim.style.opacity = value; }
   }
+  const preshowCoverCache = {};
   function cullPieces() {
     if (!pieces.length) return;
     const pad = 96, hw = 960 / cam.z + pad, hh = 540 / cam.z + pad;
@@ -1372,6 +1540,8 @@
       }
     };
     for (const w of walkers.values()) if (w.box) cover(w, w.box);
+    const showProp = preshowEvents?.occlusionBox?.();
+    if (showProp) cover(preshowCoverCache, showProp);
     if (doorShot) cover(doorShot, [door.x, door.y, door.x + door.frame_width, door.y + door.frame_height, door.z_index]);
     // Cold portal tiles used to start rasterizing half a second into the
     // first lights-down. Bring up two at a time while the lit house is seating.
@@ -1411,7 +1581,7 @@
         else visibleDim[p.band].delete(p);
         p.dim.style.display = d ? '' : 'none';
       }
-      if (p.dimOn && p.dimLevel !== dimClock.text[p.band]) syncDimPiece(p);
+      if (p.dimOn && p.dimLevel !== dimClock.text[pieceRow(p)]) syncDimPiece(p);
     }
     keepWarm();
   }
@@ -1787,7 +1957,7 @@
     if (guests() >= seats.length) return false;
     const portal = CORRIDOR[0] || L.walk_route.rear_portal_to_cross_aisle[0];
     for (const w of walkers.values()) {
-      if (!w.sitting && Math.hypot(w.pos[0] - portal[0], w.pos[1] - portal[1], (w.pos[2] - portal[2]) / 60) < WALK_GAP) return false;
+      if (w.passStage !== 'outside' && !w.sitting && Math.hypot(w.pos[0] - portal[0], w.pos[1] - portal[1], (w.pos[2] - portal[2]) / 60) < WALK_GAP) return false;
     }
     // shared room: the server picked the seat (waiting outside until it has one); a seat already taken here (this
     // screen drifted) falls back to the page's own choice
@@ -1807,6 +1977,7 @@
     pendingSpeech(w, m.tokens);
     pendingSpeech(w, m.more);
     walkers.set(w.key, w);
+    w.passWanted = m.steppedOut === true;
     directorArrival(w, m);
     return true;
   }
@@ -1820,7 +1991,7 @@
     if (m.emote === 'MOPPING') { onModMessage({ ...m, nick, features: ['moderator'] }); return; }
     m = { nick, emote: m.emote || Cinema.defaultEmote(nick), text: String(m.text || '').slice(0, 512),
       tokens: shortTokens(m.tokens), color: m.color, rainbow: !!m.rainbow,
-      room: !!m.room, seat: m.seat ?? null, seed: m.seed, follow: !!m.follow };
+      room: !!m.room, seat: m.seat ?? null, steppedOut: m.steppedOut === true, seed: m.seed, follow: !!m.follow };
     const key = nick.toLowerCase();
     const w = walkers.get(key);
     if (!w) {
@@ -1835,7 +2006,7 @@
       } else { if (m.tokens.length) queued.more = m.tokens; queued.color = m.color; queued.rainbow = m.rainbow; queued.at = now; if (m.seat) queued.seat = m.seat; }
       return;
     }
-    if (w.out) return;   // on their way out (banned / muted)
+    if (w.out || w.passStage === 'outside') return;
     nameStyle(w, m);
     if (!m.tokens?.length) return;
     // they talk wherever they are; only someone out of sight (in the tunnel) saves it for when they come out
@@ -1844,6 +2015,7 @@
   }
 
   function removeWalker(w) {
+    w.passCard?.remove();
     if (director.follow?.w === w) endFollow();
     dropBubble(w);
     w.el.remove();
@@ -2087,7 +2259,7 @@
   SB.on('msg', onModMessage);
 
   // ---------- staff errands: walking into a row and back ----------
-  const dark = () => show.phase === 'dim' || show.phase === 'film';
+  const dark = () => houseDark;   // (the lights themselves, not the scene: Lights up during the credits counts as lit)
 
   // ---------- the crowd reacts with chat (queue 64: A11, A12, A13) ----------
   // When chat runs an emote combo (three chatters in a row, then every fourth more), the seated audience answers:
@@ -2354,6 +2526,86 @@
     return exit;
   }
 
+  function markHeld(w) {
+    if (w.passCard) return;
+    const s = w.seat, z = s.z + BACK_Z + 1;
+    const [x, y] = P(s.u, s.v + BACK_DV, z);
+    const card = h('span', 'seat-pass', 'HELD');
+    card.style.left = x + 'px';
+    card.style.top = y + 'px';
+    card.style.zIndex = String(depthZ(s.u, s.v + BACK_DV, z) + 2);
+    card.setAttribute('aria-hidden','true');
+    w.passCard = world.appendChild(card);
+  }
+
+  function returnFromPass(w) {
+    w.passStage = 'returning';
+    w.leaving = w.exiting = false;
+    w.el.hidden = w.nm.hidden = false;
+    w.wait = 0;
+    w.alpha = 0;
+    w.lastMsg = performance.now();
+    if (director.follow?.w === w) director.follow.endAt = 0;
+    go(w, routeTo(w.seat), null);
+    enterVia(w, w.path);
+  }
+
+  function waitOutside(w) {
+    if (houseOut) { removeWalker(w); return; }
+    if (!w.passWanted) { returnFromPass(w); return; }
+    w.passStage = 'outside';
+    w.leaving = true;
+    w.sitting = w.seen = w.nameWant = false;
+    w.alpha = 0;
+    w.el.hidden = w.nm.hidden = true;
+    w.el.classList.remove('sit');
+    w.pending.length = 0;
+    dropBubble(w);
+    if (director.follow?.w === w) {
+      if (director.follow.manual) director.follow.endAt = 0;
+      else endFollow();
+    }
+    rowLight(w);
+    markHeld(w);
+  }
+
+  function stepOut(w) {
+    if (!w.sitting || w.out || w.leaving || w.reeducating || w.pendingSeat || hall.snacker === w || houseOut) return;
+    w.passStage = 'leaving';
+    if (director.follow?.w === w && director.follow.manual) director.follow.endAt = 0;
+    w.leaving = true;
+    doze(w, false);
+    dropBubble(w);
+    w.pending.length = 0;
+    if (w.phone) w.phone.classList.remove('on');
+    w.texting = false;
+    markHeld(w);
+    standUp(w);
+    w.onArrive = waitOutside;
+  }
+
+  function applyPass(w, away) {
+    w.passWanted = away;
+    if (!away && w.passStage === 'outside') returnFromPass(w);
+    else if (away && !w.passStage) stepOut(w);
+  }
+
+  function closeReentryPasses() {
+    for (const w of walkers.values()) {
+      w.passWanted = false;
+      if (w.passStage === 'outside') { removeWalker(w); continue; }
+      if (!w.passStage) continue;
+      w.passCard?.remove();
+      w.passCard = null;
+      if (w.passStage === 'returning') {
+        w.leaving = true;
+        w.wait = 0;
+        goOut(w, [[...w.pos], ...w.path.slice(0, w.seg + 1).reverse()], removeWalker);
+      } else w.onArrive = removeWalker;
+      w.passStage = null;
+    }
+  }
+
   // Someone seated moves to another seat (the panel's "Yee to the front", owner 11 Nov 2026; the room picks the seat):
   // up, down the stair aisle to the cross-aisle, along to the new row and in. They sit down on arrival like anyone.
   function moveSeat(t, seat) {
@@ -2383,16 +2635,16 @@
   let nextLeaver = 0;
   // ---------- hall life (queue 64: A14 snack run, A15 latecomers, A16 aisle vendor, A17 clean-up crew, A18 conductor) ----------
   // Only things an audience or the staff would do. All of it is this screen's own (not shared through the room).
-  // A14: during the film, every minute or two one seated chatter gets up, goes out through the tunnel and comes back
+  // A14: during a dark phase, a selected seated chatter gets up, goes out through the tunnel and comes back
   //      to their seat with popcorn. A15: whoever arrives in the dark ducks to their seat and says sorry in their row
-  //      (spawn, step). A16: during seating, with at least 8 seated, a vendor walks the cross-aisle now and then.
+  //      (spawn, step). A16: during seating, with at least 8 seated, the director can send a vendor down the cross-aisle.
   // A17: once "Everyone leaves" has emptied the hall, two mop penguins sweep the rows and the litter goes as they
   //      pass. A18: when the film starts, the conductor looks in from the entrance and gives the signal; a DinkDonk
   //      combo during the film sends the conductor hurrying across the cross-aisle. ?hall=0: none of it.
   const HALL_ON = q.get('hall') !== '0';
   const crewSet = new Set();
   function crewCount() { let n = 0; for (const w of crewSet) { if (walkers.get(w.key) === w) n++; else crewSet.delete(w); } return n; }
-  const hall = { snackNext: 0, snacker: null, vendorNext: 0, cleaning: false, lastPhase: null, conductorAt: 0, checkT: 0 };
+  const hall = { snacker: null, cleaning: false, lastPhase: null, conductorAt: 0, checkT: 0 };
   const crewDone = (w) => { crewSet.delete(w); removeWalker(w); };
   function crewOut(w) {
     const portal = L.walk_route.rear_portal_to_cross_aisle.map((x) => [...x]).reverse();
@@ -2448,15 +2700,35 @@
     placeItem(t);
     t.leaving = true;
     // out as far as the tunnel (four points short of the door), a short wait out of sight, and back the same way
-    const out = routeTo(seat).reverse();
-    go(t, out.slice(0, out.length - 4), (x) => hold(x, rand(5, 10), (y) => {
-      y.leaving = false;
-      y.snackBack = true;
-      const back = routeTo(seat).slice(4);
-      go(y, back, null);
-      y.pos = [...back[0]];
-    }));
+    const out = routeTo(seat).reverse().slice(0, -4);
+    let returning = false, holding = null;
+    function back(path, popcorn) {
+      returning = true;
+      t.leaving = false;
+      t.snackBack = popcorn;
+      t.wait = 0;
+      go(t, path, null);
+    }
+    go(t, out, x => {
+      hold(x, rand(5, 10), () => back(out.slice().reverse(), true));
+      holding = x.path;
+    });
+    return {
+      state() {
+        if (walkers.get(t.key) !== t || t.seat !== seat || t.out) return 'interrupted';
+        if (t.sitting) return 'complete';
+        if (!returning && t.path !== out && t.path !== holding) return 'interrupted';
+        return 'playing';
+      },
+      cancel() {
+        t.snackBack = false;
+        if (returning || walkers.get(t.key) !== t || t.seat !== seat || t.out || t.sitting) return;
+        if (t.path === out) back([[...t.pos], ...out.slice(0, t.seg + 1).reverse()], false);
+        else if (holding && t.path === holding) back(out.slice().reverse(), false);
+      }
+    };
   }
+  // the vendor's tray: three colas and two popcorn buckets, held at chest height (owner, 28 Nov 2026)
   const VENDOR_TRAY = '<svg viewBox="-30 -26 60 32" width="60" height="32" aria-hidden="true">' +
     '<path d="M-27 0H27L24 5H-24Z" fill="#6b4a2e" stroke="#2c1d12" stroke-width="1.2"/>' +
     '<rect x="-27" y="-2" width="54" height="3" rx="1" fill="#8d6640"/>' +
@@ -2468,7 +2740,6 @@
       '<path d="M-7 -14Q-6 -20 -2 -18Q0 -22 3 -18Q7 -20 7 -14Z" fill="#ffe58a" stroke="#c99a2e" stroke-width=".7"/></g>').join('') +
     '</svg>';
   function sendVendor() {
-    if (DRAFT !== '15') return legacyVendor();
     const emote = SB.emotes?.names?.has('FLIPMYBURGER') ? 'FLIPMYBURGER' : Cinema.defaultEmote('roxy-clerk2');
     const w = crewWalker('vendor', emote, { pace: 0.8 });
     if (!w) return;
@@ -2506,16 +2777,13 @@
       }
     };
   }
-  function legacyVendor() {
-    const w = crewWalker('vendor', Cinema.defaultEmote('roxy-clerk2'), { pace: 0.8 });
-    if (!w) return;
-    const cross = L.walk_route.rear_portal_to_cross_aisle.at(-1);
-    w.onArrive = (x) => {
-      floatAt(x, 'popcorn! soda!', '#ffe2a8');
-      const front = [...walkers.values()].filter((g) => g.sitting && !g.dozing && !g.crew && g.seat && rows.indexOf(g.seat.row) <= 1);
-      front.sort(() => Math.random() - 0.5).slice(0, 3).forEach((g, i) => setTimeout(() => { if (walkers.get(g.key) === g && g.sitting) { g.bounce = 1; floatAt(g, '+1 \u{1F37F}', '#ffe2a8'); } }, 2500 + i * 2600));
-      go(x, [[...x.pos], [15.0, cross[1], 24]], (y) => { floatAt(y, 'last call!', '#ffe2a8'); go(y, [[...y.pos], [...cross]], crewOut); });
-    };
+  function startHallEvent(kind) {
+    if (!HALL_ON || !L || houseOut || hall.snacker || walkers.has('#vendor')) return null;
+    const seated = [...walkers.values()].filter(w => w.sitting && w.seat && !w.crew && !w.jan && !w.usher && !w.out && !w.leaving);
+    if (kind === 'aisle-vendor') return show.phase === 'seating' && seated.length >= 8 && sendVendor();
+    if (kind !== 'popcorn-run' || !dark()) return null;
+    const cast = seated.filter(w => !w.dozing && !w.texting && !w.reeducating && !w.pendingSeat && director.follow?.w !== w);
+    return cast.length && snackRun(cast[Math.floor(Math.random() * cast.length)]);
   }
   function sendConductor(hurry) {
     const w = crewWalker('conductor', SB.emotes?.names?.has('DinkDonk') ? 'DinkDonk' : Cinema.defaultEmote('roxy-usher'), { cap: true, pace: hurry ? 1.7 : 1 });
@@ -2595,23 +2863,10 @@
     hall.checkT = now + 1000;
     // A14 back in the seat: popcorn
     const t = hall.snacker;
-    if (t && (walkers.get(t.key) !== t || (t.sitting && t.snackBack))) {
-      if (walkers.get(t.key) === t) { t.snackBack = false; t.bounce = 1; floatAt(t, '\u{1F37F}', '#ffe2a8', 24); }
+    if (t && (walkers.get(t.key) !== t || t.sitting || t.out)) {
+      if (walkers.get(t.key) === t && t.sitting && t.snackBack) { t.snackBack = false; t.bounce = 1; floatAt(t, '\u{1F37F}', '#ffe2a8', 24); }
       hall.snacker = null;
-      hall.snackNext = now + rand(70000, 150000);
     }
-    if (dark() && !houseOut) {
-      if (!hall.snackNext) hall.snackNext = now + rand(40000, 90000);
-      if (!hall.snacker && now > hall.snackNext) {
-        const ok = [...walkers.values()].filter((w) => w.sitting && !w.dozing && !w.out && !w.jan && !w.usher && !w.crew && !w.leaving && !w.texting && director.follow?.w !== w && w.seat);
-        if (ok.length) snackRun(ok[Math.floor(Math.random() * ok.length)]); else hall.snackNext = now + 20000;
-      }
-    } else if (!hall.snacker) hall.snackNext = 0;
-    // A16 vendor during seating
-    if (show.phase === 'seating' && !houseOut) {
-      if (!hall.vendorNext) hall.vendorNext = now + rand(60000, 120000);
-      if (now > hall.vendorNext) { hall.vendorNext = now + rand(200000, 320000); if ([...walkers.values()].filter((w) => w.sitting).length >= 8) sendVendor(); }
-    } else hall.vendorNext = 0;
     // A18 the conductor at the start of the film
     if (hall.lastPhase !== null && show.phase === 'film' && hall.lastPhase !== 'film') setTimeout(() => sendConductor(false), 2500);
     hall.lastPhase = show.phase;
@@ -2959,7 +3214,7 @@
     const tmp = (vel + om * ch) * dt;
     return [target + (ch + tmp) * e, (vel - om * tmp) * e];
   }
-  function placeBubble(w, placed, dt) {
+  function placeBubble(w, placed, dt, guests) {
     const b = w.bub;
     const [x, y] = toScreen(w.bx, w.by);
     const head = toScreen(w.bx, w.by - w.emH - 13 * K)[1];   // + a walking hop, so the head never pokes into it
@@ -3008,7 +3263,7 @@
     }
     w.holdBelow = below;
     top = clamp(natural + dy, 8, 1072 - bh);
-    placed.push({ x0: left, y0: top, x1: left + bw, y1: top + bh, w });
+    if (!guests) placed.push({ x0: left, y0: top, x1: left + bw, y1: top + bh, w });
     // eased offsets from the natural spot (x: from the clamped left edge; y: from over the head)
     const ox = left - (x - bw / 2);
     const oy = top - natural;
@@ -3016,8 +3271,12 @@
       [w.offX, w.offVX] = spring(w.offX, ox, w.offVX, BUB_GLIDE, dt);
       [w.offY, w.offVY] = spring(w.offY, oy, w.offVY, BUB_GLIDE, dt);
     }
-    const dl = clamp(x - bw / 2 + w.offX, 8, 1912 - bw);
-    const dt2 = clamp(natural + w.offY, 8, 1072 - bh);
+    let dl = clamp(x - bw / 2 + w.offX, 8, 1912 - bw);
+    let dt2 = clamp(natural + w.offY, 8, 1072 - bh);
+    if (guests) {
+      [dl,dt2] = preshowEvents.clearOfGuests(dl,dt2,bw,bh,guests,placed);
+      placed.push({x0:dl,y0:dt2,x1:dl+bw,y1:dt2+bh,w});
+    }
     // the tail flips side once the box has passed the speaker's middle on its glide
     b.classList.toggle('below', dt2 > (head + y) / 2);
     style(b, 'transform', `translate(${dl.toFixed(1)}px, ${dt2.toFixed(1)}px)`);  // QA perf: cached
@@ -3037,19 +3296,11 @@
 
   // ---------- frame ----------
   let last = performance.now();
-  let qaIces = null;
-  // QA only. Delay the renderer after sending the camera position to the bridge.
-  const lagTestMs = clamp(Number(q.get('lagtest')) || 0, 0, 150);
   function frame(now) {
-    qaIces?.step(now);
     // the next frame first: an exception in tick() ended the rAF loop and left the 40 ms fallback (~6 fps, slow
     // motion) for the rest of the stream (QA 05 Nov); the lobby does the same
     requestAnimationFrame(frame);
     try { tick(now); } catch (error) { console.error('[auditorium] frame', error); }
-    if (lagTestMs) {
-      const end = performance.now() + lagTestMs;
-      while (performance.now() < end) { /* Hold this QA frame before paint. */ }
-    }
   }
   // fallback for throttled/background tabs (headless screenshots): drive the loop if rAF stalls
   setInterval(() => {
@@ -3057,6 +3308,7 @@
     try { tick(performance.now()); } catch (error) { console.error('[auditorium] frame', error); }
   }, 40);
   function tick(now) {
+    preshowEvents?.step(now);
     const dt = clamp((now - last) / 1000, 0, 0.1);
     last = Math.max(last, now);  // the timer fallback can run just before an older rAF timestamp arrives
     // waiting outside (full house) only while still chatting: 10 min quiet and they go home, so whoever finally gets a
@@ -3089,6 +3341,8 @@
     // other in the aisle for good
     const ahead = [], aheadOut = [];
     for (const w of walkers.values()) {
+      if (w.passStage === 'outside') { if (houseOut) removeWalker(w); continue; }
+      if (w.passWanted && !w.passStage && w.sitting) stepOut(w);
       const line = w.leaving && !w.jan ? aheadOut : ahead;
       step(w, dt, w.usher ? [] : line);
       if (!w.sitting && !w.usher) line.push(w);
@@ -3108,7 +3362,8 @@
     const placed = [];
     for (const [l, t, r, b] of reeduKeeps) { const [x0, y0] = toScreen(l, t), [x1, y1] = toScreen(r, b); placed.push({ x0, y0, x1, y1 }); }
     tethered.clear();
-    for (const w of bubOrder) if (w.bub && w.bub.style.visibility !== 'hidden') placeBubble(w, placed, dt);
+    const applauding = bubOrder.length && preshowEvents?.bubbleClearance(toScreen);
+    for (const w of bubOrder) if (w.bub && w.bub.style.visibility !== 'hidden') placeBubble(w, placed, dt, applauding);
     for (const w of bubOrder) if (w.teth?.on && !tethered.has(w)) tether(w, null);
   }
 
@@ -3118,6 +3373,8 @@
   const nameRank = (w) => (director.follow?.w === w ? 1e6 : 0) + (w.jan ? 1e5 : 0) + w.nameT;
   function showNames() {
     const shown = [];
+    const action = preshowEvents?.actionBounds();
+    if (action) shown.push(action);
     const list = [];
     for (const w of walkers.values()) if (w.nameWant) list.push(w);
     list.sort((a, b) => nameRank(b) - nameRank(a));
@@ -3171,6 +3428,11 @@
       } else if (!b) {
         // arrived at the legroom in front of the seat: sit down, facing the screen (up and to the right)
         w.sitting = true;
+        if (w.passStage === 'returning') {
+          w.passStage = null;
+          w.passCard?.remove();
+          w.passCard = null;
+        }
         w.el.classList.add('sit');
         rowLight(w);
         w.pos = [w.seat.u, w.seat.v + SIT_DV, w.seat.z + SIT_Z];
@@ -3236,8 +3498,8 @@
       if (bs && (w.breath === undefined || (bandClock.mask >> (w.band || 0)) & 1)) w.breath = Math.round(ph * bs) / bs;
       sq = 1 - 0.035 * w.dozeK * (bs ? w.breath : ph);
     }
-    const icePose = qaIces?.pose(w);
-    if (icePose) { lift += icePose.lift; tilt += icePose.tilt; sq *= icePose.sq; }
+    const cue = preshowEvents?.pose(w);
+    if (cue) { lift += cue.lift; tilt += cue.tilt; sq *= cue.sq; }
     w.lift = lift; w.tilt = tilt; w.sq = sq;   // (read by the screen shots' player, DD_AUD.figures)
     const [u, v, z] = w.pos;
     // in the tunnel (under the left seat block, between the rear portal and the mouth) nobody is seen:
@@ -3346,7 +3608,8 @@
   }
   const MANUAL_HOLD = clamp(Number(q.get('followhold')) || 15, 3, 120) * 1000;   // ?followhold=<s>: a hand-picked follow on a seated chatter
   function startFollow(w, manual = true) {
-    if (!w || !walkers.has(w.key)) return;
+    if (!w || !walkers.has(w.key) || (!manual && w.passStage === 'outside')) return;
+    if (preshowEvents?.playing()) { if (!manual) return; preshowEvents.interrupt(); }
     director.follow = { w, manual, since: performance.now(), lx: null, ly: null, ax: 0, ay: 0, tx: null, ty: null, endAt: 0 };
     director.wantNext = false;
   }
@@ -3363,7 +3626,7 @@
   }
   function followSomeone(nick) {
     const key = nick?.toLowerCase();
-    const list = [...walkers.values()].filter((w) => (!key || w.key === key));
+    const list = [...walkers.values()].filter((w) => (!key ? w.passStage !== 'outside' : w.key === key));
     if (list.length) startFollow(list[Math.floor(Math.random() * list.length)]);
     return list.length > 0;
   }
@@ -3679,10 +3942,11 @@
       const w = f.w;
       // a seated chatter: the director's own follow lets go after 3 s; one asked for by hand (a name in the panel, "follow
       // someone") stays on them a while, also when they were already sitting (owner, 15 Nov 2026)
-      if (!f.endAt && (w.sitting || !walkers.has(w.key) || now - f.since > 150000)) f.endAt = now + (w.sitting ? (f.manual ? MANUAL_HOLD : 3200) : 0);
+      const atSeat = w.sitting || w.passStage === 'outside';
+      if (!f.endAt && (atSeat || !walkers.has(w.key) || now - f.since > 150000)) f.endAt = now + (atSeat ? (f.manual ? MANUAL_HOLD : 3200) : 0);
       if (f.endAt && now >= f.endAt) endFollow();
       else {
-        const pos = w.seen === false ? [2.1, 9.4, 8] : w.pos;
+        const pos = w.passStage === 'outside' ? [w.seat.u, w.seat.v + SIT_DV, w.seat.z + SIT_Z] : w.seen === false ? [2.1, 9.4, 8] : w.pos;
         const [x, foot] = P(...pos);
         const y = foot - w.emH * 0.7;
         // lead the shot a little in the walking direction (smoothed velocity)
@@ -3701,8 +3965,8 @@
     if (director.outro && (director.follow || onScreen(now))) director.outro = false;
     const slow = !director.follow && (onScreen(now) || director.outro);
     if (slow && !director.outro) [tx, ty, tz] = screenShot();
-    const iceCamera = !f && !slow && qaIces?.camera();
-    if (iceCamera) [tx,ty,tz] = iceCamera;
+    const eventCamera = !f && !slow && (!reducedShadow.matches && (!$('ps-shadow').hidden || !$('ps-song').hidden || (show.discussion && !$('ps-notice').hidden)) ? screenShot() : preshowEvents?.camera());
+    if (eventCamera) [tx, ty, tz] = eventCamera;
     const fit = (c, half, size) => clamp(c, half, size - half);
     tx = fit(tx, 960 / tz, 1920);
     ty = fit(ty, 540 / tz, 1080);
@@ -3728,12 +3992,16 @@
     const k = e.key.toLowerCase();
     if (k === 'f') director.wantNext = true;
     else if (k === 'r') followSomeone();
-    else if (k === 'w' || k === 'escape') { director.wantNext = false; director.screenAt = 0; endFollow(); }
+    else if (k === 'w' || k === 'escape') {
+      if (preshowEvents?.camera()) preshowEvents.interrupt();
+      director.wantNext = false; director.screenAt = 0; endFollow();
+    }
     else if (k === 'd') director.on = !director.on;
   });
 
   // ---------- control panel (control.html) through the standby server ----------
   function statusOf(w) {
+    if (w.passStage) return ({leaving:'stepping out', outside:'outside on re-entry pass', returning:'returning to seat'})[w.passStage];
     if (w.usher) return w.task === 'kick' ? 'usher, kicking someone out' : w.task === 'spot' ? 'usher, going to a talker' : w.leaving ? 'usher, leaving' : 'usher';
     if (w.jan) return w.task === 'escort' ? 'janny, escorting' : w.task === 'shush' ? 'janny, shushing' : w.leaving ? 'janny, clocking off' : 'janny';
     if (w.out) return w.outWhy === 'kicked' ? 'kicked by the usher' : w.sitting ? 'banned/muted, waiting for a janny' : 'banned/muted, leaving';
@@ -3744,6 +4012,7 @@
   // to every auditorium screen ({cmd: 'settings', values}), also right after it connects, so a reload keeps them; a
   // setting the panel clears goes back to this screen's URL value. Units as in the panel (seconds/minutes, not ms).
   const SETTINGS = {
+    timedEvents: { get: () => timedEventsEnabled, set: (v) => { timedEventsEnabled = !!v; preshowEvents?.setEnabled(timedEventsEnabled); } },
     bubstyle: { get: () => BUB_STYLE, set: (v) => setBubStyle(v) },
     bubmode: { get: () => BUB_MODE, set: (v) => setBubMode(v) },
     screen: { get: () => alwaysGreen, set: (v) => { alwaysGreen = !!v; applyPhase(); } },
@@ -3785,23 +4054,29 @@
   function control(c) {
     // Older servers broadcast everything. Untargeted commands belong to the lobby, never this scene.
     if (c.page !== 'auditorium' || (c.id && c.id !== pageId)) return;
+    if (['shot','follow','random','next','wide','outro','movie','houseOut','reset'].includes(c.cmd)) preshowEvents?.interrupt();
     const now = performance.now();
     const key = typeof c.nick === 'string' ? c.nick.trim().toLowerCase() : '';
     switch (c.cmd) {
+      case 'runEvent':
+        if (typeof c.event === 'string' && typeof c.requestId === 'string' && c.requestId.length <= 80)
+          preshowEvents?.request(c.event, c.requestId);
+        break;
       case 'phase': {
         // Film again after Movie / Film outro: push in now (the lights are already down, so no 10 s wait)
-        const again = c.value === 'film' && show.phase === 'film' && (show.shot !== 'push' || show.lightsOn);
-        if (c.value === show.phase) show.lightsOn = false;   // the phase's own button dims the house lights again
-        if (c.value === 'film') { show.screen = 'auto'; show.intermissionUntil = 0; }   // Film puts the film on the screen
+        const again = c.value === 'film' && show.phase === 'film' && (show.shot !== 'push' || show.lightsOn || !!show.house);
+        if (c.value === show.phase) { show.lightsOn = false; show.house = ''; }   // the scene's own button sets its lights again
+        if (c.value === 'film') { HouseNotice.forget(show); show.screen = 'auto'; show.intermissionUntil = 0; }   // Film puts the film on the screen
         setPhase(c.value, true);
         if (again) { director.screenAt = now; director.outro = false; endFollow(); pushWanted = true; }
         show.shot = 'push';
         break;
       }
       // Movie: the film starts on the screen with no push in (the wide shot stays; follows still work)
-      case 'movie': show.intermissionUntil = 0; show.screen = 'auto'; setPhase('film', true); director.screenAt = 0; director.outro = false; show.shot = 'movie'; break;
+      case 'movie': HouseNotice.forget(show); show.intermissionUntil = 0; show.screen = 'auto'; show.house = ''; setPhase('film', true); director.screenAt = 0; director.outro = false; show.shot = 'movie'; applyPhase(); break;
       // the panel's screen picker (the room sends the same as a 'show' event)
-      case 'screen': if (['auto', ...SLIDES, 'film'].includes(c.value)) { show.intermissionUntil = 0; show.screen = c.value; applyPhase(); } break;
+      case 'screen': if (screenChoices.includes(c.value)) { HouseNotice.forget(show); show.intermissionUntil = 0; show.screen = c.value; applyPhase(); } break;
+      case 'houseNotice': if (HouseNotice.apply(show, c)) applyPhase(); break;
       case 'intermission':
         // A shared room broadcasts one authoritative deadline; isolated and older screens use the local clock.
         if (!(inRoom() && roomHasBreakClock) && [0, 5, 10, 15].includes(c.minutes)) {
@@ -3820,10 +4095,25 @@
         endFollow();
         director.outro = true;
         director.next = now + director.every * 1000;
-        if (show.phase === 'film') show.shot = 'outro';
+        if (show.phase === 'film' || show.shot === 'screen') { show.shot = 'outro'; applyPhase(); }
+        break;
+      // panel regroup (29 Nov 2026): the camera and the house lights on their own, in any scene
+      case 'camera':
+        if (c.value === 'screen') {
+          director.wantNext = false; director.outro = false; endFollow();
+          show.shot = 'screen'; pushWanted = false; applyPhase();   // (pushWanted reset: on the screen at once)
+        } else if (c.value === 'out') {
+          director.wantNext = false; director.screenAt = 0; endFollow();
+          director.outro = true; director.next = now + director.every * 1000;
+          if (show.phase === 'film' || show.shot === 'screen') { show.shot = 'outro'; applyPhase(); }
+        }
+        break;
+      case 'house':
+        if (!['down', 'up', ''].includes(c.value)) break;
+        show.house = c.value; show.lightsOn = c.value === 'up' && show.phase === 'film'; applyPhase();
         break;
       case 'settings': applySettings(c.values, c.serverTime); break;   // the panel's scene settings (on connect and on every change)
-      // Brief 102 (QA): the screen shots, value 't1' | 't2' | 't3' | 'stop' (shared/aud-shots-qa.js)
+      // Brief 102: the screen shots, value 't1' | 't2' | 't3' | 'stop' (shared/aud-shots.js)
       case 'shot': window.DD_SHOTS?.command(c.value); break;
       case 'phaseAuto':
         show.auto = !!c.on;
@@ -3838,10 +4128,10 @@
       case 'every': if (Number.isFinite(+c.value)) director.every = clamp(+c.value, 30, 1800); break;
       case 'zoom': if (Number.isFinite(+c.value)) director.zoom = clamp(+c.value, 1.2, 3); break;
       // House lights up while the film keeps playing (on: false dims them again)
-      case 'lights': show.lightsOn = !!c.on && show.phase === 'film'; applyPhase(); break;
+      case 'lights': show.lightsOn = !!c.on && show.phase === 'film'; show.house = show.lightsOn ? 'up' : ''; applyPhase(); break;
       // Show over: everyone stands up and leaves, new arrivals wait until the next Seating (on: false stops it)
-      case 'houseOut': houseOut = !!c.on; nextLeaver = 0; break;
-      case 'reset': show.intermissionUntil = 0; applyPhase(); resetHall(); break;
+      case 'houseOut': houseOut = !!c.on; nextLeaver = 0; if (houseOut) closeReentryPasses(); break;
+      case 'reset': HouseNotice.apply(show, {withdraw:true}); show.intermissionUntil = 0; applyPhase(); resetHall(); break;
       case 'remove': removeNick(key); break;
       case 'reeducate': if (!inRoom()) reeducate(key); break;   // (in the room it comes back as a room event, on every screen)
       case 'add':
@@ -3863,6 +4153,7 @@
     clearLostProperty();
     cleanupGeneration++;
     hall.cleaning = false;
+    preshowEvents?.interrupt();
     houseOut = false;
     show.fullAt = 0;   // a reset also sweeps the litter (the room does the same)
     director.wantNext = false;
@@ -3904,13 +4195,22 @@
     SB.faceEmote(w.em, w.emName, 1);
     placeItem(w);
     walkers.set(w.key, w);
+    if (m.steppedOut) { w.passWanted = true; waitOutside(w); }
     return true;
   }
   // the room's screen picker and litter clock (fullAt is server time: shift it by the server's clock offset)
   function roomShow(s, serverNow) {
-    if (['auto', ...SLIDES, 'film'].includes(s.screen)) show.screen = s.screen;
+    if (s.screen === 'notice' && HouseNotice.text(s.noticeText)) {
+      show.screen = 'notice'; show.noticeText = HouseNotice.text(s.noticeText);
+      show.noticePrevious = screenChoices.includes(s.noticePrevious) ? s.noticePrevious : 'auto';
+    } else if (screenChoices.includes(s.screen)) { HouseNotice.forget(show); show.screen = s.screen; }
     if (typeof s.litter === 'boolean') show.litter = s.litter;
     const off = Number.isFinite(serverNow) ? Date.now() - serverNow : 0;
+    songOffset = off;
+    show.singAlongAt = Number.isFinite(s.singAlongAt) ? s.singAlongAt : 0;
+    shadowOffset = off;
+    show.shadowRound = s.shadowRound || null;
+    show.discussion = s.discussion || null;
     roomHasBreakClock = Object.hasOwn(s, 'intermissionUntil');
     if (roomHasBreakClock) show.intermissionUntil = Number.isFinite(s.intermissionUntil) && s.intermissionUntil > 0 ? s.intermissionUntil + off : 0;
     show.fullAt = Number.isFinite(s.fullAt) && s.fullAt > 0 ? s.fullAt + off : 0;
@@ -3921,10 +4221,10 @@
     const s = ev.show;
     if (s) {
       if (s.phase !== show.phase) setPhase(s.phase);
-      Object.assign(show, { shot: s.shot, lightsOn: !!s.lightsOn, auto: !!s.auto });
-      if (houseOut !== !!s.houseOut) { houseOut = !!s.houseOut; nextLeaver = 0; }
+      Object.assign(show, { shot: s.shot, lightsOn: !!s.lightsOn, house: ['down', 'up'].includes(s.house) ? s.house : '', auto: !!s.auto });
+      if (houseOut !== !!s.houseOut) { houseOut = !!s.houseOut; nextLeaver = 0; if (houseOut) closeReentryPasses(); }
       roomShow(s, ev.now);
-      applyPhase();
+      applyPhase(true);
     }
     // Apply the projector state at receipt. Seat placement can wait for the art without shifting the room clock.
     if (!L || !seats.length) { pendingSnapshot = {...ev, show:null}; return; }
@@ -3936,13 +4236,13 @@
     }
     const want = new Map(ev.roster.map((m) => [m.nick.toLowerCase(), m]));
     // gone from the room while this screen was away: out (staff and anyone already leaving stay)
-    for (const w of [...walkers.values()]) if (!w.jan && !w.usher && !w.out && !w.leaving && !want.has(w.key)) removeWalker(w);
+    for (const w of [...walkers.values()]) if (!w.jan && !w.usher && !w.out && (!w.leaving || w.passStage) && !want.has(w.key)) removeWalker(w);
     for (let i = arrivals.length - 1; i >= 0; i--) if (!want.has(arrivals[i].nick.toLowerCase())) arrivals.splice(i, 1);
     const now = performance.now();
     for (const [key, m] of want) {
-      if (walkers.has(key)) continue;
+      if (walkers.has(key)) { applyPass(walkers.get(key), m.steppedOut === true); continue; }
       const queued = arrivals.find((a) => a.nick.toLowerCase() === key);
-      if (queued) { queued.seat = m.seat; continue; }
+      if (queued) { queued.seat = m.seat; queued.steppedOut = m.steppedOut === true; continue; }
       if (m.seat && seatNow(m)) continue;
       arrivals.push({ ...shortMsg(m), at: now });   // waiting outside, or a seat this screen has taken already
     }
@@ -3952,6 +4252,15 @@
     const key = String(ev.nick || '').toLowerCase();
     switch (ev.t) {
       case 'snapshot': applySnapshot(ev); break;
+      case 'reentryPass': {
+        const w = walkers.get(key);
+        if (w) applyPass(w, ev.away === true);
+        const queued = arrivals.find(a => a.nick.toLowerCase() === key);
+        if (queued) queued.steppedOut = ev.away === true;
+        const early = pendingSnapshot?.roster.find(m => m.nick.toLowerCase() === key);
+        if (early) early.steppedOut = ev.away === true;
+        break;
+      }
       case 'show': if (ev.show) { roomShow(ev.show, ev.now); applyPhase(); } break;
       case 'seat': {
         const a = arrivals.find((x) => x.nick.toLowerCase() === key);
@@ -3974,6 +4283,7 @@
       case 'clear': resetHall(); break;
       case 'remove': {
         const w = walkers.get(key);
+        if (w?.passStage || w?.passWanted) { removeNick(key); break; }
         // the leading screen's usher kicked them (or they went home): the same exit here, without the usher
         if ((ev.why === 'kicked' || ev.why === 'home') && w && w.sitting && !w.out) {
           goingOut(w, ev.why === 'kicked' ? '🔦 kicked' : '💤 heading home');
@@ -3995,9 +4305,10 @@
       const f = director.follow;
       // obs: this screen is the OBS source (the panel shows it before a bigger preview tab)
       const body = { id: pageId, page: 'auditorium', ts: Date.now(), size: [innerWidth, innerHeight], obs: !!window.obsstudio,
+        timedShow: preshowEvents && { event: preshowEvents.status().event, cue: preshowEvents.status().cue },
         settings: currentSettings(), urlSettings,   // the panel shows what this screen uses, and its URL's values
-        preshow: { phase: show.phase, shot: show.shot, lightsOn: show.lightsOn, houseOut, auto: show.auto, download: show.download, alwaysGreen,
-          screen: show.screen, intermissionRemaining: breakSeconds(), litter: show.litter, litterIn: litterIn(), litterPieces: litterShown },
+        preshow: { phase: show.phase, shot: show.shot, lightsOn: show.lightsOn, house: show.house, lightsDown: houseDark, push: pushWanted, houseOut, auto: show.auto, download: show.download, alwaysGreen,
+          screen: show.screen, noticeText: show.noticeText || '', intermissionRemaining: breakSeconds(), litter: show.litter, litterIn: litterIn(), litterPieces: litterShown },
         house: { capacity: seats.length, occupied: guests(), waiting: arrivals.length, queueLimit: MAX_QUEUE },
         shots: window.DD_SHOTS?.state?.() || null,   // Brief 102: the panel enables T1 / T2 / T3 from this
         jannies: L ? { area: janArea(), setting: JAN_AREA, duty: dutyActive(), count: [...jannies.values()].filter((j) => !j.leaving).length } : null,
@@ -4014,15 +4325,10 @@
     setInterval(postState, 1500);
   }
 
-  // ---------- screen shots (Brief 102, QA): what shared/aud-shots-qa.js reads from and asks of this page ----------
+  // ---------- screen shots (Brief 102): what shared/aud-shots.js reads from and asks of this page ----------
   window.DD_AUD = {
     K: () => K,
-    // QA test read-out: who walks or sits where, the free front seats
-    walkState: () => [...walkers.values()].filter((w) => !w.jan && !w.usher && !w.crew).map((w) => ({ nick: w.nick, sitting: !!w.sitting,
-      seat: w.seat ? `${w.seat.row.name}:${w.seat.block}:${w.seat.u}` : null, pending: w.pendingSeat ? `${w.pendingSeat.row.name}:${w.pendingSeat.block}:${w.pendingSeat.u}` : null,
-      leaving: !!w.leaving, out: !!w.out, exiting: !!w.exiting, pos: w.pos.map((x) => +x.toFixed(2)), alpha: +(w.alpha ?? 0).toFixed(2) })),
-    freeFront: () => seats.filter((s) => s.row === rows[0] && !s.taken).map((s) => `${s.row.name}:${s.block}:${s.u}`),
-    // QA: the jannies and the screen duty (where they are on the page, in stage px, and on screen)
+    // test read-out: the jannies and the screen duty (where they are on the page, in stage px, and on screen)
     jan: () => ({ duty: dutyActive(), spots: screenSpots().map(([u, v]) => [u, v, ...P(u, v, rows[0]?.z ?? 24).map(Math.round)]),
       cam: [Math.round(cam.x), Math.round(cam.y), +cam.z.toFixed(3)],
       list: [...jannies.values()].map((j) => ({ nick: j.nick, auto: !!j.auto, spot: j.spot, leaving: !!j.leaving, mopping: !!j.mopUntil,
@@ -4036,7 +4342,7 @@
       const down = $('stage').classList.contains('lights-down');
       const out = [];
       for (const w of walkers.values()) {
-        if (!w.pos || !w.em) continue;
+        if (!w.pos || !w.em || w.passStage === 'outside') continue;
         const items = [];
         for (const im of [w.item, w.cap]) {
           if (!im || im.style.display === 'none' || !im.litSrc) continue;
@@ -4466,7 +4772,7 @@
     }
     litterShown = litterEls.length;
   }
-  setInterval(() => { stepLitter(); if (show.intermissionUntil) drawBreakClock(); }, 1000);
+  setInterval(() => { stepLitter(); if (show.intermissionUntil) drawBreakClock(); if (show.shadowRound) drawShadow(); }, 1000);
 
   // ---------- start ----------
   Cinema.onWalkIn(onMessage);
@@ -4557,6 +4863,7 @@
       // Columns are TL->TR / 960 and TL->BL / 540: all four corners match the layout exactly.
       $('preshow').style.transform = `matrix(${(c.TR[0] - c.TL[0]) / 960}, ${(c.TR[1] - c.TL[1]) / 960}, ${(c.BL[0] - c.TL[0]) / 540}, ${(c.BL[1] - c.TL[1]) / 540}, ${c.TL[0]}, ${c.TL[1]})`;
       $('glowbloom').style.transform = $('preshow').style.transform;
+      $('house-curtain').style.transform = $('preshow').style.transform;
       placeSpill();
       placeAisleLights();
       placeBeam();
@@ -4591,7 +4898,48 @@
   // pixels. Only these chatters: a layer for every chatter thrashed tile memory when zoomed in (see .w in the styles).
   // Checked 40 chatters at a time, so a new emote or a nap is picked up within about 2 s.
   const ANIMLAYER = q.get('animlayer') !== '0';
-  if (DRAFT === '15' && q.get('glasses') !== '0') import('./concepts/cinema-mods/preshow/glasses.js').then(({ wantsGlasses, wearGlasses }) => {
+  const timedPreshows = q.get('events') !== '0' && (!q.has('event') || q.get('events') === '1');
+  {
+    import('./concepts/cinema-mods/preshow/house-events.js').then(({ createHouseEvents }) => {
+      const active = w => walkers.get(w.key) === w && w.sitting && w.seat && w.seen && !w.leaving && !w.out && !w.reeducating;
+      preshowEvents = createHouseEvents({
+        ready: kind => {
+          if (show.discussion || show.singAlongAt || show.shadowRound?.state === 'playing') return false;
+          if (!L || !screenPoly || houseOut || shotsActive || director.follow || director.wantNext || director.outro) return false;
+          if (kind === 'popcorn-run') return HALL_ON && dark();
+          if (kind === 'aisle-vendor') return HALL_ON && show.phase === 'seating';
+          if (kind === 'interval-ices') return HALL_ON && show.intermissionUntil > Date.now() && !alwaysGreen;
+          if (kind === 'beach-ball') return show.phase === 'seating' && show.screen === 'auto' && !show.intermissionUntil && !alwaysGreen;
+          return !alwaysGreen && !filmOnScreen() && (show.phase === 'seating' || show.phase === 'up');
+        },
+        canStart: () => !hall.snacker && !walkers.has('#vendor') && !hall.cleaning,
+        startNative: startHallEvent,
+        staff: (id='mic-runner') => crewWalker(id, SB.emotes?.names?.has('FeelsOkayMan') ? 'FeelsOkayMan' : Cinema.defaultEmote('roxy-usher'), {cap:true, pace:1.65}),
+        dismissStaff: crewDone,
+        breakRemaining: () => Math.max(0,(show.intermissionUntil-Date.now())/1000),
+        breakDeadline: () => show.intermissionUntil,
+        present: w => walkers.get(w.key) === w,
+        toAisle: (runner, seat, aisle) => [[...runner.pos], ...aisleTo(seat.row, aisle > 10 ? 'right' : 'main', aisle).slice(0, -1),
+          [aisle, seat.v + .12, seat.z]],
+        go, hold, face: faceToward, out: crewOut,
+        exitEntry: (w, entry) => goOut(w, [[...w.pos], ...entry.slice(0, w.seg + 1).reverse()], crewDone),
+        label: w => floatAt(w, 'Audience Q&A', '#ffe5a8', 21),
+        active,
+        seats: () => seats,
+        seated: () => [...walkers.values()].filter(w => active(w) && !w.jan && !w.usher && !w.crew),
+        screen: () => screenPoly,
+        point: w => P(...w.pos),
+        aisleSpot: (u,v,z) => ({x:P(u,v,z)[0],y:P(u,v,z)[1],depth:depthZ(u,v,z)}),
+        floor: (u,v) => ({point:P(u,v,24),depth:depthZ(u,v,24)}),
+        apex: () => { const su = L.screen?.u || [4.9,13.9]; return P((su[0]+su[1])/2-2.3,L.room?.v[1] ?? 14.9,580); }
+      }, q, { allowed: ['aisle-vendor','popcorn-run','popcorn-pass','beach-ball','interval-ices'], automatic: timedPreshows, enabled: timedEventsEnabled });
+      window.auditoriumEvents = preshowEvents;
+      SB.on('msg', m => preshowEvents.message(m));
+    }).catch(err => console.warn('[preshow]',err));
+  }
+  // ---------- 3-D glasses: about one seated chatter in ten wears cardboard red/cyan glasses (owner, 28 Nov 2026) ----------
+  // Kept from the retired Paris 3-D preshow. Always the same people (a hash of the name). ?glasses=0: none.
+  if (q.get('glasses') !== '0') import('./concepts/cinema-mods/preshow/glasses.js').then(({ wantsGlasses, wearGlasses }) => {
     setInterval(() => {
       for (const w of walkers.values()) {
         // only while the face shows above the seat back (else they would float over it)
@@ -4605,23 +4953,6 @@
       }
     }, 1000);
   }).catch(err => console.warn('[glasses]', err));
-
-  if (DRAFT === '15') import('./concepts/cinema-mods/preshow/house-events.js').then(({createHouseEvents}) => {
-    const active = w => walkers.get(w.key) === w && w.sitting && w.seat && w.seen && !w.leaving && !w.out;
-    qaIces = createHouseEvents({
-      ready: () => HALL_ON && L && !houseOut && !shotsActive && !alwaysGreen && show.intermissionUntil > Date.now(),
-      canStart: () => !hall.cleaning && !hall.snacker && !walkers.has('#vendor'),
-      staff: id => crewWalker(id, SB.emotes?.names?.has('FeelsOkayMan') ? 'FeelsOkayMan' : Cinema.defaultEmote('roxy-usher'), {cap:true,pace:1.65}),
-      dismissStaff: crewDone, breakDeadline: () => show.intermissionUntil,
-      breakRemaining: () => Math.max(0,(show.intermissionUntil-Date.now())/1000),
-      present: w => walkers.get(w.key) === w, active, seats: () => seats,
-      seated: () => [...walkers.values()].filter(w => active(w) && !w.jan && !w.usher && !w.crew),
-      toAisle: (w,s,a) => [[...w.pos], ...aisleTo(s.row,a>10?'right':'main',a).slice(0,-1), [a,s.v+.12,s.z]],
-      go, hold, face: faceToward, out: crewOut,
-      point: w => P(...w.pos), aisleSpot: (u,v,z) => ({x:P(u,v,z)[0],y:P(u,v,z)[1],depth:depthZ(u,v,z)})
-    },q,{allowed:['interval-ices'],automatic:q.get('events')!=='0'});
-  }).catch(err => console.warn('[interval ices]',err));
-
   let animAt = 0;
   function animLayers() {
     if (!ANIMLAYER || !walkers.size) return;
@@ -4639,5 +4970,6 @@
   }
 })();
 </script>
+<script src="shared/scene-filter-menu.js" data-room="auditorium"></script>
 </body>
 </html>
