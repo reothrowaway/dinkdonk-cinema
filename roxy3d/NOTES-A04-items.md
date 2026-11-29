@@ -123,3 +123,61 @@ To reproduce, run [build_items_b02.py](build_items_b02.py) under background Blen
 **Pixel check.** All 907,815 pixels outside the Batch B rectangles matched the BOX-reduced `out10t/full.png` exactly. A second comparison against Draft 02 found only 906 changed pixels, all within the three revised item rectangles. The two gumball PNGs and eight menu-board PNGs match Draft 02 byte for byte. Comparison panel 3 uses `out10t/full@2x.png` at its native 3840 × 2160 resolution.
 
 The local `items-b/` folder holds `items_b03.blend`, `items-b-draft03.png`, the payphone, J6 and gnome `*-compare03.jpg` sheets and `draft-layers03/`. The saved Draft 03 scene reopened and rendered in 18.43 seconds on the local RTX 3050. Draft 02's scene SHA-256 remains `cb0bd5b1f9b6a738dde9a29bf77e4f35cb8ab113ffd109bea176d71a7da0f971`. To reproduce, run [build_items_b03.py](build_items_b03.py) in background Blender with `-- build`, then `-- main`. Run the same script in Pillow/NumPy Python with `--assemble`. Claude's independent review of Draft 03 is pending.
+
+## Batch C
+
+29 Nov 2026 · Astra · Draft 01 for independent review
+
+The fixed camera and lights come from Brief 104's frozen `lobby104/bundle104/bundle/pipe/scene.blend`. The still uses phase zero of `out10t/full.png`. The three-panel sheets use the November page audit, the selected ImageGen edit and the Blender layers over `out10t/full@2x.png`. The searchlight panel uses the wide audit capture because both lamps lie beyond the right edge of the skyline crop. The bridge sheet compares the same production frame before and after removal.
+
+### References and design
+
+- **City haze.** The DarkSky photographs show a warm patch of horizon light with a darker cloud silhouette above it. The report explains how urban lighting, low clouds and particles change the apparent brightness. I used several depths of amber air so the roof, the billboards and the apartment blocks interrupt the glow. [Ray Stinson's skyglow photographs](https://darksky.org/news/clouds-and-aurora-in-a-natural-setting/) · [DarkSky, environmental conditions and skyglow](https://darksky.org/app/uploads/2026/06/ALAN-State-of-the-Science-2026-EN.pdf)
+- **Premiere beams.** Skytracker's installation photographs and oscillating xenon fixtures informed the small bright lens and slow sweep. The precipitation study's searchlight photographs show the effect of rain and mist on a shaft of light. The Blender volumes have a narrow aperture, radial falloff, slight divergence, broken density and finer vertical streaks. Both shafts originate at the original roof lenses. [Skytracker installations](https://skytrackerusa.com/) · [Fixture and sweep](https://skytrackerusa.com/faq/) · [Searchlights in precipitation](https://rmets.onlinelibrary.wiley.com/doi/full/10.1002/wea.4480)
+- **Pigeons.** Cornell's perched and flying rock pigeons supplied the short bill, small head, slate breast, darker neck, paired wing bars, tail and pale underside. The ledge photograph supplied the clustered stance beside a bird lifting off. The takeoff study supplied the initial leg push before the first full downstroke. Each editable wing has folded, raised and driven shapes. At room size the head, tapered tail and switch from a low oval to a rising pair of wings read most clearly. The wing bars and feet are close-view details. [Cornell identification photographs](https://www.allaboutbirds.org/guide/Rock_pigeon/id) · [Ledge and takeoff photograph](https://www.swr.de/swraktuell/baden-wuerttemberg/ulm/drittes-taubenhaus-auf-parkhaus-in-ulm-eroeffnet-100.html) · [Heppner and Anderson, takeoff](https://digitalcommons.uri.edu/cels_past_depts_facpubs/78/)
+- **TV window.** Maxi Cohen's night photographs show the cool cast of an unseen television escaping a domestic interior. The actual blue pane, mullion, pale lampshade and sill in the apartment audit crop determined the boundaries. A rectangular, animated light in Blender illuminates the shallow back wall, the gathered curtain on the right and the upper ceiling reveal. The exterior lamp shape and central mullion stay in front. [Maxi Cohen, *TV Nightscapes*](https://www.maxicohenstudio.com/tv-nightscapes)
+- **Bridge removal.** For the pavement I used the cinema's own slab joints, periodic water, curb highlights and phase-zero rain. The exterior pavement photograph provided a visual check on how sharp reflections and dark wet concrete coexist. The reconstruction uses the ten disabled `B95 bridge board` meshes and matched Blender exposures of the sidewalk with and without their shadows and reflections. [Wet sidewalk at night](https://www.pexels.com/photo/wet-sidewalk-on-rainy-night-12384823/)
+
+### ImageGen prompts
+
+The built-in ImageGen tool received four fixed-camera production crops. The crops are listed as left, top, right, bottom on the 1920 × 1080 stage. The concept JPEGs are in the local QA folder. The haze generator added white letterboxing, which was trimmed for the sheet.
+
+**Haze · (0, 0, 810, 192)**
+
+> Edit this exact very wide fixed orthographic camera crop of a late-90s rainy cinema. Preserve the exact dimensions, framing, near roof with wet rings, billboards, camera and warm rectangles of the apartment windows. Show restrained urban sodium skyglow in the distant air around the dark buildings, based on photographs of low clouds scattering city light: uneven, broad amber umber pools with softer darker pockets, tapering toward the foreground roof silhouette with distance. The brightest value stays on lit windows. No dust sparkles, stars, sunrise, additional buildings or text. One cinematic still.
+
+**Searchlights · (670, 0, 1340, 260)**
+
+> Edit this exact fixed isometric crop. Keep the position, perspective, neon signage, billboards, windows, magenta weather and the two existing small dark roof fixtures (about 41% across and 68% down, 57% across and 89% down). From the left fixture fire a restrained cool silvery xenon premiere beam diagonally up LEFT. From the right fixture fire one diagonally up RIGHT. Each is a narrow shaft at the lens with a slightly divergent soft-edged cone in fine rain, gently stippled/uneven scattering. Keep everything else including lettering exactly as in the supplied image. No added lamps; no dramatic flares, broad white fans or third beam. One fixed-camera still.
+
+**Pigeons · (420, 75, 600, 175)**
+
+> Edit the same fixed isometric billboard close crop with the same roof, rain, shadows, and readable parts of the billboard art exactly as supplied. Add three very small perched urban rock pigeons standing on the thin sloping top metal edge at about 16%,26% and 78% across. Keep them small (about 5-7% of crop width for each bird). They have plump slate grey bodies, a smaller round head, folded wings with charcoal double wing bars and a tapered tail, feet gripping the edge. Subtle differences in pose; one looks back, two look across. Moody wet brownish metal edge light. No flying birds in this still, no bird closeup, no text additions.
+
+**TV · (205, 409, 292, 498)**
+
+> Edit this exact fixed isometric apartment-window crop. Keep its aperture, central dark mullion, brick, sill, exterior dog or pale shape and CAB lettering where they are. Inside the one blue window show a late-90s television reflecting soft, uneven powder blue light onto a softly folded sheer curtain on one side and a narrow pale ceiling reveal at the top. A brighter upper inside fold, dark edge falloff, muted blue. This is reflected light seen from the street, no visible television screen, added windows, people or new exterior light. Preserve framing exactly.
+
+### Page layers and timing
+
+Each position is measured from the top left of the 1920 × 1080 stage. The local `items-c/draft-layers/layers.json` gives the rectangles, cell sizes and playback order. PNGs with `@2x` have twice the pixel dimensions and the same stage placement.
+
+| Item | Layers and placement | Playback |
+|---|---|---|
+| City haze | Bake `haze-base` into base/bg, `haze-lit_bg` into the lit fallback and `haze-lit_bg_dry` into the dry fallback, at (0, 0), 1920 × 220. The light-loop contribution stays separate. | Static. Retire the orange gradient when these background patches are present. |
+| Searchlights | Add `beam-a` at (617, 0), 337 × 182, and `beam-b` at (1041, 0), 354 × 237. Roof anchors are (943.5, 176.2) and (1052.0, 230.5). The 5 × 5 atlases contain 25 ray-traced angles per lamp. Black contributes no light. | A sweeps -58° to -22° in 13 s. B sweeps +19° to +55° in 16 s and starts 5 s ahead. Reverse each sequence for a 26 s or 32 s round trip. Ease the angle between the extrema and blend adjacent frames. The two lights keep independent clocks. |
+| Pigeons | `pigeon-1` through `pigeon-4` sit at the existing feet (448,153), (467,144), (561,97), (760,48). Each cell is 32 × 34 with its foot at (16,25). `pigeon-fly` has 10 columns of poses and four rows in perch order. The fourth bird sits on the second billboard. | Retain the bus-stop trigger, flight path, 140 ms stagger and original durations of 5.2, 5.7, 6.2 and 6.7 s. Play poses 0–4 across the first 180 ms, repeat poses 4–9 at 30 poses/s aloft, then return through 4–0 over the final 180 ms. |
+| TV | `tv-flicker` at (234,433), 42 × 55 per cell. Fourteen RGBA pictures are arranged 7 × 2. Draw source-over behind the timed dog overlay so the curtain can shade as well as brighten. | Retain the 6.1 s page clock. Hold the fourteen exposures starting at 0, 6, 11, 19, 24, 31, 38, 45, 52, 61, 70, 78, 87 and 94 percent. |
+| Bridge removal | `bridge-base` (shared by bg), `bridge-lit_bg`, `bridge-lit_bg_dry` and `bridge-full` replace (264,754), 204 × 216. The cleared RGBA parent is (297,797), 107 × 149. The two cleared RGBA slices are (303,805), 95 × 106, and (347,834), 51 × 105. | Static patch, with the original wet-light and foreground rain layers playing above the base. The cleared depth slices allow walkers to pass through the former board position. |
+
+### Review checks
+
+The delivered 1280 × 720 PNG differs from the BOX-reduced `out10t/full.png` at **26,161 pixels inside** the declared rectangles. All **710,088 outside pixels match exactly**. The baseline SHA-256 is `870a34d507d2ca534de092d9418d5674e315cf17da5d8de1a957750d4c281e99`. The final still was also inspected at 960 px wide.
+
+For the sidewalk I reconstructed the original before frame from the lit background, the two sorted board slices and the original uncompressed phase-zero rain in `out10r_work/products/weather/f000.png`. The crop matched the delivered old full frame byte for byte at 1× and 2×. The after frame uses that same rain over the cleaned pavement. Only the board's lighting residual is transferred from the paired Blender renders. This verifies the rain in the review still. The running weather video and a moving walker through the former board position await page integration.
+
+I re-read the exported atlases at both scales. Each lamp has 25 distinct cells. The pigeon atlas has 40 distinct cells, four rows of ten, with each row's first cell matching its perch PNG exactly. Airborne wings have clear margins on all sides. The TV has 14 distinct exposures and clean transparent borders. The smaller TV atlas runs from 89 to 113 in mean 8-bit RGB across its opaque interior. At 960 px the birds read primarily from their silhouette. The TV reads as a change in a single blue window.
+
+The final local RTX 3050 exposures took **178.99 s** in total for the bridge pair (43.50 s), haze (12.29 s), 25 paired beam angles (74.13 s), ten four-bird poses (25.22 s) and fourteen TV exposures (23.85 s). Startup and assembly are excluded. The editable scene, still, five sheets and layers together occupy about 40.3 MiB under the live checkout's local `roxy3d/items-c/`.
+
+To reproduce, run [build_items_c01.py](build_items_c01.py) with background Blender and `-- build`, then reopen the saved scene through the same script with each of `-- bridge`, `-- haze`, `-- beams`, `-- pigeons` and `-- tv`. Use the disk and GPU checks in the brief before each job. Run Pillow/NumPy Python with `--assemble`. The four selected concept JPEGs, original wide audit crop, render times and verification JSON live in `roxy3d/qa-night/items-c-29nov/`. If the audit crop needs to be recreated, assembly accepts `--audit-wide <1920x1080 audit PNG>`.
