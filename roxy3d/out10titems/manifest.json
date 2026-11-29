@@ -1,0 +1,631 @@
+{
+  "version": 1,
+  "stage": [
+    1920,
+    1080
+  ],
+  "layers": {
+    "payphone": {
+      "rect": [
+        794,
+        483,
+        50,
+        75
+      ],
+      "depth": 1792,
+      "blend": "source-over",
+      "file": "payphone.png",
+      "file_2x": "payphone@2x.png"
+    },
+    "gumball": {
+      "rect": [
+        1165,
+        645,
+        41,
+        64
+      ],
+      "depth": 2343,
+      "blend": "source-over",
+      "file": "gumball.png",
+      "file_2x": "gumball@2x.png"
+    },
+    "j6": {
+      "rect": [
+        761,
+        261,
+        59,
+        99
+      ],
+      "depth": 3,
+      "blend": "source-over",
+      "file": "j6.png",
+      "file_2x": "j6@2x.png"
+    },
+    "soda": {
+      "rect": [
+        1178,
+        590,
+        112,
+        76
+      ],
+      "depth": "partition_right slice + 1",
+      "blend": "source-over",
+      "file": "soda.png",
+      "file_2x": "soda@2x.png"
+    },
+    "soda-alternate": {
+      "rect": [
+        1178,
+        590,
+        112,
+        76
+      ],
+      "depth": "partition_right slice + 1",
+      "blend": "source-over",
+      "file": "soda-alternate.png",
+      "file_2x": "soda-alternate@2x.png"
+    },
+    "nachos": {
+      "rect": [
+        1295,
+        648,
+        116,
+        78
+      ],
+      "depth": "partition_right slice + 1",
+      "blend": "source-over",
+      "file": "nachos.png",
+      "file_2x": "nachos@2x.png"
+    },
+    "nachos-alternate": {
+      "rect": [
+        1295,
+        648,
+        116,
+        78
+      ],
+      "depth": "partition_right slice + 1",
+      "blend": "source-over",
+      "file": "nachos-alternate.png",
+      "file_2x": "nachos-alternate@2x.png"
+    },
+    "gnome-1": {
+      "rect": [
+        1249,
+        874,
+        34,
+        32
+      ],
+      "depth": 2830,
+      "blend": "source-over",
+      "file": "gnome-1.png",
+      "file_2x": "gnome-1@2x.png",
+      "spot": [
+        12.2,
+        6.1
+      ],
+      "foot": [
+        17,
+        25
+      ]
+    },
+    "gnome-2": {
+      "rect": [
+        1009,
+        895,
+        34,
+        32
+      ],
+      "depth": 2900,
+      "blend": "source-over",
+      "file": "gnome-2.png",
+      "file_2x": "gnome-2@2x.png",
+      "spot": [
+        10.55,
+        8.45
+      ],
+      "foot": [
+        17,
+        25
+      ]
+    },
+    "gnome-3": {
+      "rect": [
+        1183,
+        811,
+        34,
+        32
+      ],
+      "depth": 2620,
+      "blend": "source-over",
+      "file": "gnome-3.png",
+      "file_2x": "gnome-3@2x.png",
+      "spot": [
+        10.6,
+        5.6
+      ],
+      "foot": [
+        17,
+        25
+      ]
+    },
+    "gnome-4": {
+      "rect": [
+        1378,
+        834,
+        34,
+        32
+      ],
+      "depth": 2695,
+      "blend": "source-over",
+      "file": "gnome-4.png",
+      "file_2x": "gnome-4@2x.png",
+      "spot": [
+        12.6,
+        4.35
+      ],
+      "foot": [
+        17,
+        25
+      ]
+    },
+    "gnome-5": {
+      "rect": [
+        1099,
+        769,
+        34,
+        32
+      ],
+      "depth": 2480,
+      "blend": "source-over",
+      "file": "gnome-5.png",
+      "file_2x": "gnome-5@2x.png",
+      "spot": [
+        9.2,
+        5.6
+      ],
+      "foot": [
+        17,
+        25
+      ]
+    },
+    "gnome-6": {
+      "rect": [
+        1123,
+        901,
+        34,
+        32
+      ],
+      "depth": 2920,
+      "blend": "source-over",
+      "file": "gnome-6.png",
+      "file_2x": "gnome-6@2x.png",
+      "spot": [
+        11.6,
+        7.6
+      ],
+      "foot": [
+        17,
+        25
+      ]
+    },
+    "gnome-7": {
+      "rect": [
+        1291,
+        601,
+        34,
+        32
+      ],
+      "depth": 1920,
+      "blend": "source-over",
+      "file": "gnome-7.png",
+      "file_2x": "gnome-7@2x.png",
+      "spot": [
+        8,
+        1.2
+      ],
+      "foot": [
+        17,
+        25
+      ]
+    },
+    "beam-a": {
+      "rect": [
+        617,
+        0,
+        337,
+        182
+      ],
+      "depth": 3,
+      "blend": "plus-lighter",
+      "file": "beam-a.png",
+      "file_2x": "beam-a@2x.png",
+      "grid": [
+        5,
+        5
+      ]
+    },
+    "beam-b": {
+      "rect": [
+        1041,
+        0,
+        354,
+        237
+      ],
+      "depth": 3200,
+      "blend": "plus-lighter",
+      "file": "beam-b.png",
+      "file_2x": "beam-b@2x.png",
+      "grid": [
+        5,
+        5
+      ]
+    },
+    "tv-flicker": {
+      "rect": [
+        234,
+        433,
+        42,
+        55
+      ],
+      "depth": 3,
+      "blend": "source-over",
+      "file": "tv-flicker.png",
+      "file_2x": "tv-flicker@2x.png",
+      "grid": [
+        7,
+        2
+      ]
+    },
+    "haze": {
+      "rect": [
+        0,
+        0,
+        1920,
+        220
+      ],
+      "depth": 0,
+      "blend": "plus-lighter",
+      "file": "haze.png",
+      "file_2x": "haze@2x.png"
+    },
+    "pigeon-fly": {
+      "rect": [
+        0,
+        0,
+        32,
+        34
+      ],
+      "depth": 120,
+      "blend": "source-over",
+      "file": "pigeon-fly.png",
+      "file_2x": "pigeon-fly@2x.png",
+      "grid": [
+        10,
+        4
+      ]
+    },
+    "pigeon-1": {
+      "rect": [
+        432,
+        128,
+        32,
+        34
+      ],
+      "depth": 120,
+      "blend": "source-over",
+      "file": "pigeon-1.png",
+      "file_2x": "pigeon-1@2x.png"
+    },
+    "pigeon-2": {
+      "rect": [
+        451,
+        119,
+        32,
+        34
+      ],
+      "depth": 120,
+      "blend": "source-over",
+      "file": "pigeon-2.png",
+      "file_2x": "pigeon-2@2x.png"
+    },
+    "pigeon-3": {
+      "rect": [
+        545,
+        72,
+        32,
+        34
+      ],
+      "depth": 120,
+      "blend": "source-over",
+      "file": "pigeon-3.png",
+      "file_2x": "pigeon-3@2x.png"
+    },
+    "pigeon-4": {
+      "rect": [
+        744,
+        23,
+        32,
+        34
+      ],
+      "depth": 120,
+      "blend": "source-over",
+      "file": "pigeon-4.png",
+      "file_2x": "pigeon-4@2x.png"
+    },
+    "bridge-base": {
+      "rect": [
+        264,
+        754,
+        204,
+        216
+      ],
+      "depth": 0,
+      "blend": "replace",
+      "file": "bridge-base.png",
+      "file_2x": "bridge-base@2x.png"
+    },
+    "bridge-lit_bg": {
+      "rect": [
+        264,
+        754,
+        204,
+        216
+      ],
+      "depth": 0,
+      "blend": "replace",
+      "file": "bridge-lit_bg.png",
+      "file_2x": "bridge-lit_bg@2x.png"
+    },
+    "bridge-lit_bg_dry": {
+      "rect": [
+        264,
+        754,
+        204,
+        216
+      ],
+      "depth": 0,
+      "blend": "replace",
+      "file": "bridge-lit_bg_dry.png",
+      "file_2x": "bridge-lit_bg_dry@2x.png"
+    },
+    "bridge-full": {
+      "rect": [
+        264,
+        754,
+        204,
+        216
+      ],
+      "depth": 0,
+      "blend": "replace",
+      "file": "bridge-full.png",
+      "file_2x": "bridge-full@2x.png"
+    },
+    "occ_bridge_board": {
+      "rect": [
+        297,
+        797,
+        107,
+        149
+      ],
+      "depth": 2890,
+      "blend": "replace",
+      "file": "occ_bridge_board.png",
+      "file_2x": "occ_bridge_board@2x.png"
+    },
+    "occ_bridge_board_00": {
+      "rect": [
+        303,
+        805,
+        95,
+        106
+      ],
+      "depth": 2854,
+      "blend": "replace",
+      "file": "occ_bridge_board_00.png",
+      "file_2x": "occ_bridge_board_00@2x.png"
+    },
+    "occ_bridge_board_01": {
+      "rect": [
+        347,
+        834,
+        51,
+        105
+      ],
+      "depth": 2926,
+      "blend": "replace",
+      "file": "occ_bridge_board_01.png",
+      "file_2x": "occ_bridge_board_01@2x.png"
+    }
+  },
+  "animation": {
+    "stage": [
+      1920,
+      1080
+    ],
+    "scales": [
+      1,
+      2
+    ],
+    "haze": {
+      "rect": [
+        0,
+        0,
+        1920,
+        220
+      ],
+      "blend": "plus-lighter",
+      "placement": "over the background, below dynamic art and rain"
+    },
+    "beams": {
+      "rects": [
+        [
+          617,
+          0,
+          337,
+          182
+        ],
+        [
+          1041,
+          0,
+          354,
+          237
+        ]
+      ],
+      "lens_anchors": [
+        [
+          943.5,
+          176.2
+        ],
+        [
+          1052.0,
+          230.5
+        ]
+      ],
+      "frames_each": 25,
+      "columns": 5,
+      "rows": 5,
+      "degrees": [
+        [
+          -58,
+          -22
+        ],
+        [
+          19,
+          55
+        ]
+      ],
+      "one_way_seconds": [
+        13,
+        16
+      ],
+      "second_offset_seconds": 5,
+      "playback": "ease in and out, interpolate adjacent angles, ping-pong",
+      "blend": "plus-lighter"
+    },
+    "pigeons": {
+      "anchors": [
+        [
+          448,
+          153
+        ],
+        [
+          467,
+          144
+        ],
+        [
+          561,
+          97
+        ],
+        [
+          760,
+          48
+        ]
+      ],
+      "cell": [
+        32,
+        34
+      ],
+      "foot_in_cell": [
+        16,
+        25
+      ],
+      "columns": 10,
+      "rows": 4,
+      "poses": [
+        "perch",
+        "crouch",
+        "push",
+        "lift",
+        "up",
+        "downstroke",
+        "down",
+        "recover",
+        "lift",
+        "up"
+      ],
+      "bus_flight_ms": [
+        5200,
+        5700,
+        6200,
+        6700
+      ],
+      "stagger_ms": 140,
+      "playback": "Use the page's bus-stop trajectory. Play 0\u20134 over the first 180 ms, cycle 4\u20139 at 30 poses/s in flight, reverse 4\u20130 over the last 180 ms."
+    },
+    "tv": {
+      "rect": [
+        234,
+        433,
+        42,
+        55
+      ],
+      "columns": 7,
+      "rows": 2,
+      "frames": 14,
+      "seconds": 6.1,
+      "start_fractions": [
+        0,
+        0.06,
+        0.11,
+        0.19,
+        0.24,
+        0.31,
+        0.38,
+        0.45,
+        0.52,
+        0.61,
+        0.7,
+        0.78,
+        0.87,
+        0.94
+      ]
+    },
+    "bridge": {
+      "rect": [
+        264,
+        754,
+        204,
+        216
+      ],
+      "clear": [
+        [
+          "occ_bridge_board.png",
+          297,
+          797,
+          107,
+          149
+        ],
+        [
+          "slices/occ_bridge_board_00.png",
+          303,
+          805,
+          95,
+          106
+        ],
+        [
+          "slices/occ_bridge_board_01.png",
+          347,
+          834,
+          51,
+          105
+        ]
+      ],
+      "replace": [
+        "base/bg",
+        "lit_bg",
+        "lit_bg_dry",
+        "full"
+      ]
+    },
+    "j6": {
+      "stickers": "existing clipped DOM stack",
+      "states": 6,
+      "period_ms": 180000
+    },
+    "menu": {
+      "period_ms": 20000,
+      "depth": "clip to supporting partition_right slices"
+    }
+  }
+}
