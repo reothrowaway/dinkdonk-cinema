@@ -102,3 +102,56 @@ Keep each OBS run short. Stop your OBS, servers, relay and browsers by exact PID
 Deliverable: commits on this branch only (no merge, push, deploy or zip); a "Phase 2" section in
 `roxy3d/NOTES-A07-stutter-audit.md` (what changed per file, the plain vs warmed numbers, what is open). `node --check` both
 bridges. End with `STATUS: done | <commit>` or `STATUS: blocked | <reason>`.
+
+## Phase 3 (29 Nov 2026, ~23:00): review fixes, then the shot and fly-through preparation stalls
+
+### 3a. Fixes from Claude's independent review of 0ce546af (no blockers)
+- Should-fix: `obs-bridge.js` ~370, a failing `cleanupLeftovers()` blocks every warm-up (fly-through, T2, panel) until a
+  cleanup succeeds, and `recoverWarm` retries every 3 s forever. Catch, log once per failure kind, warm anyway.
+- One shared warm slot: `cutRoom` removes whatever warm-up exists 1.5 s after any cut, and `warmRoom` replaces a warm-up
+  for the other room (Cut to lobby pressed during a fly-through or T2 drops the auditorium warm-up: that cut lands
+  cold). Remove/replace only the warm-up for the cut's target room. In the panel, the two cut buttons only disable
+  themselves; make each refuse while the other's sequence runs.
+- Check `results.length === 3` (or the expected count) for the batch reply; short/empty results = failure, not success.
+- Restore the "warm-up: taken out of ..." log line on a successful removal (stream-night logs).
+- Note in NOTES (no code): cuts now queue behind warm work; say how long a cut can wait if OBS is slow.
+
+### 3b. The Film phase and T1/T3 stall the auditorium (60 fps, portable OBS, Claude's traces)
+Switching the auditorium to the Film phase: 53-56 dropped frames, worst gap 167 ms, all in the first ~2 s while the camera
+pushes onto the screen (`res/stut_trshots.trace.json` in `roxy3d/qa-night/tools`). Causes, from the trace:
+1. `shared/aud-shots.js:952` film-ready check runs `prepare()`: WebGL context + shader checks waiting on the GPU process
+   (39 ms timer, `WaitForCmd` 28 ms).
+2. `ensure()` atlas work in one microtask chain from an image `load` event: 132 ms in one task, 33 and 15 ms after.
+3. Five `RasterImplementation::ReadbackImagePixels` stalls of 30-114 ms: `decodeFrames()` draws each decoded GIF frame
+   into a NEW canvas with `getContext('2d')` (GPU-backed by default); `ensure()` then `drawImage`s it into the CPU atlas
+   (`willReadFrequently: true`), which reads the GPU canvas back synchronously. Give those temporary canvases
+   `{ willReadFrequently: true }` (CPU), same pixels.
+4. T1 start: `aud-shots.js:746` `checkFramebufferStatus` waits 17.7 ms on the GPU (a sync GL query per call). T3's end:
+   105 ms while the live page re-rasters (GPU), probably like the show hitch (note it; fix only if cheap).
+The lobby fly-through has the same pattern at its start (`shared/transition.js`, `res/stut_trfly.trace.json`): shader
+status checks waiting 15 ms (`getShaderParameter`/`getProgramParameter` right after compile), `decodeFrames`-style temp
+canvases drawn into another canvas (`Canvas2DLayerBridge::flushRecording` + `GpuImageDecodeCache::DecodeImage`, 25-39 ms
+microtasks), `checkFramebufferStatus` in the first `onFrame` (19 ms): 5-6 dropped frames in its first 1.5 s.
+
+Build, in QA copies first (`shared/aud-shots-qa.js` + a QA auditorium that loads it; note `auditorium-qa.html` loads the
+LIVE `shared/aud-shots.js` today, so point it at the QA copy on this branch; `shared/transition-qa.js` + `lobby-qa.html`,
+which is stale: refresh it from `lobby.html` first, keeping its QA script names), each fix behind its own `?name=0` switch:
+- no synchronous GPU waits on the hot path: CPU temp canvases (point 3); shader/program status only checked when
+  `KHR_parallel_shader_compile` says done, or once, off the visible frames; no `checkFramebufferStatus` per frame/start
+  (check once at setup);
+- atlas work in bounded slices (for example at most ~3-4 ms of cells per frame, the rest on the next frames or idle time),
+  so no single task exceeds a frame; T1 must still start at once when asked (if the atlas is not finished, draw what is
+  there, as today when an emote is pending);
+- prepare earlier where it is free: the 3 s film-ready check can start the expensive one-time setup (context, shaders,
+  videos) while the room is still seating or the lights go down, not at the push; the fly-through can compile its program
+  and build the static parts of its atlases when the lobby page has been idle a while (not on page load: the lobby's own
+  first seconds are busy).
+Same pictures: compare a frozen T1 and fly-through frame before/after pixel by pixel (allow animation phase only).
+
+Check (one GPU, Claude is timing): post `Astra: OBS check, GPU busy, since HH:MM` in `../standby/WORKING-ON.md` before
+each run and remove it right after. Your portable OBS copy, your ports. Frame timing from inside the page (rAF over
+DevTools; `roxy3d/qa-night/tools/stut60.mjs` shows how, SCEN=shots / SCEN=fly; copy and adapt it to your ports): the Film
+phase switch + T1, and the fly-through start, before/after, at 60 (synced, fps_custom off) and 30. AGENTS.md: a
+transition change is recorded in the portable QA OBS with real chat and the owner gets the video: record the fly-through
+and T1->T2->T3 after the change (your OBS copy is fine; give the paths). Commits on this branch only; a "Phase 3" section
+in the notes; `node --check` every changed JS file. End with the STATUS line.
