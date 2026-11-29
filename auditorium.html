@@ -1399,6 +1399,7 @@
     return 0;
   }
   const visibleDim = Array.from({ length: BANDS }, () => new Set());
+  const SLICE_SYNC = q.get('slicesync') !== '0';
   const bandOf = (zi) => clamp(Math.floor((zi - 2000) / 250), 0, BANDS - 1);
   const bandClock = { at: -1e9, next: 0, first: 0, n: 0, mask: 0 };   // this frame's strips: n from first (mask = bits)
   function tickBands(now) {
@@ -1513,8 +1514,14 @@
     if (p.dimLevel !== value) { p.dimLevel = value; p.dim.style.opacity = value; }
   }
   const preshowCoverCache = {};
+  // Pieces stay on PIECE_HOLD ms after the last chatter needed them (owner, 29 Nov 2026, flicker at low fps): a page
+  // probe at ~7 fps counted 836 slice on/off/on flips in 351 frames, at chatters' box edges and as hops moved their boxes;
+  // every switch-on is a fresh picture to draw. A piece nobody is behind looks the same as the backdrop, so holding it
+  // costs nothing to see. ?piecehold=0: per frame as before.
+  const PIECE_HOLD = q.has('piecehold') ? Math.max(0, Number(q.get('piecehold')) || 0) : 1200;
   function cullPieces() {
     if (!pieces.length) return;
+    const tNow = performance.now();
     const pad = 96, hw = 960 / cam.z + pad, hh = 540 / cam.z + pad;
     dimView.x0 = cam.x - hw; dimView.x1 = cam.x + hw;
     dimView.y0 = cam.y - hh; dimView.y1 = cam.y + hh;
@@ -1572,8 +1579,10 @@
     // (Also tried: warm twins only for pieces up 2 s - worse.)
     const twins = dimOn && !(houseOut && dimFade.level === 0 && dimFade.to === 0);
     for (const p of pieces) {
-      const on = p.stamp === stamp;
-      if (on !== p.on) { p.on = on; p.im.style.display = on ? '' : 'none'; if (on) p.drawn = performance.now(); }
+      const need = p.stamp === stamp;
+      if (need) p.need = tNow;
+      const on = need || (p.on && tNow - (p.need || 0) < PIECE_HOLD);
+      if (on !== p.on) { p.on = on; p.im.style.display = on ? '' : 'none'; if (on) p.drawn = tNow; }
       const d = on && twins;
       if (p.dim && d !== p.dimOn) {
         p.dimOn = d;
@@ -3307,7 +3316,17 @@
     if (performance.now() - last <= 150) return;
     try { tick(performance.now()); } catch (error) { console.error('[auditorium] frame', error); }
   }, 40);
+  // One clock for the whole room (owner, 29 Nov 2026: chatters flicker, most when the frame rate is low). When frames
+  // stall over 150 ms the 40 ms timer below runs the room on performance.now(), and the next animation frame then comes
+  // with an OLDER timestamp. dt was already kept at 0 for it, but everything that reads the time itself (the lights
+  // fade, hops, breathing, the timed events, bubbles) stepped back to that older moment for a frame and forward again:
+  // back-and-forth flicker exactly when the page lags. Now an older timestamp counts as the latest one.
+  // ?monotonic=0: as before.
+  const MONOTONIC = q.get('monotonic') !== '0';
   function tick(now) {
+    if (now < last) {
+      if (MONOTONIC) now = last;
+    }
     preshowEvents?.step(now);
     const dt = clamp((now - last) / 1000, 0, 0.1);
     last = Math.max(last, now);  // the timer fallback can run just before an older rAF timestamp arrives
@@ -3381,7 +3400,11 @@
     for (const w of list) {
       w.nmW ??= w.nm.offsetWidth;   // the text never changes: measured once
       const r = [w.nx - w.nmW / 2, w.ny + 5, w.nx + w.nmW / 2, w.ny + 19];   // #names .nm: top 5px, 12px font
-      const clash = shown.some((s) => r[0] < s[2] + 2 && r[2] > s[0] - 2 && r[1] < s[3] && r[3] > s[1]);
+      // hysteresis (29 Nov 2026): a name that was hidden for a clash needs 6 px of room to come back, one that shows
+      // keeps showing until it really overlaps (the probe saw names drop out for single frames)
+      const m = w.nmClash ? 6 : 0;
+      const clash = shown.some((s) => r[0] < s[2] + 2 + m && r[2] > s[0] - 2 - m && r[1] < s[3] + m && r[3] > s[1] - m);
+      w.nmClash = clash;
       if (!clash) shown.push(r);
       style(w.nm, 'opacity', clash ? '0' : w.alpha.toFixed(3));
     }
@@ -4832,7 +4855,11 @@
               || (p.x < sc.x + sc.w && p.x + p.w > sc.x && p.y < sc.y + sc.h && p.y + p.h > sc.y));
             const im = h('img', 'slice');
             im.alt = '';
-            im.decoding = 'async';
+            // sync (owner, 29 Nov 2026: chatters flicker, most when the frame rate is low): with 'async' Chrome may draw
+            // a tile without a slice that has just been switched on until its picture is decoded, so for those frames
+            // the seat in front of a chatter is missing (and the chatter shows over it); under load that lasted several
+            // frames. ?slicesync=0: async as before.
+            im.decoding = SLICE_SYNC ? 'sync' : 'async';
             artImgs.push({ im, file: p.file, file_2x: p.file_2x });
             Object.assign(im.style, { left: `${p.x}px`, top: `${p.y}px`, width: `${p.w}px`, height: `${p.h}px`, zIndex: String(s.z_index), display: 'none' });
             world.append(im);

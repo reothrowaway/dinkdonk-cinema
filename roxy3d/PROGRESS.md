@@ -4107,3 +4107,27 @@ Produced the lights-up and lights-down plates, depth layers and animated door sh
   now dist/DinkDonk-Cinema.zip (961 MB, sha256 5e43ceb1...; previous kept as DinkDonk-Cinema-29nov-panel.zip). Smoke
   test on 18772 with real chat via 18774: fresh room's auditorium seated 42 in 75 s, lobby 60 walkers, 0 console errors.
   All test servers, the relay, the portable OBS and headless browsers stopped by PID; 18770/18765/18790 were off all along.
+
+## 29 Nov 2026 (Claude): flicker hunt in the near-full auditorium with arrivals, under forced lag
+
+- Owner: flicker "mostly happens when chatters are still coming in and the room is almost filled"; "try to artificially
+  constrain or cause lag". Test room 18771 reset to the first 80-100 seated real chatters of the live record each run
+  (lagrun.sh), so real chatters kept walking in (up to 27 per run); obsmix.mjs records a 135 s session in the portable
+  OBS (follows, follow next arrival, zoom 2.6, beach ball / popcorn pass / interval ices with follows, lights down/up
+  with follows). Constraints: normal; CDP CPU throttle x6 (~5-8 fps); GPU starvation (2 uncapped headless copies of the
+  auditorium beside OBS, 10-15 fps).
+- A page-side probe (flipprobe.js: per frame, inline state of every chatter, name tag and depth slice; flags A->B->A)
+  found: (1) depth slices switched on/off almost every frame at chatters' box edges (836 flips in 351 frames at ~7 fps),
+  and slices were `decoding = 'async'`, so a slice just switched on could be drawn missing until decoded (the seat in
+  front of a chatter gone for a frame or more under load); (2) after a >150 ms stall the 40 ms fallback timer ran the
+  room, and the next animation frame came with an older timestamp: fades, hops, events stepped back for a frame (rare:
+  3 per run, up to 27 ms); (3) name tags dropping out for single frames at overlaps.
+- Fixes (auditorium.html, QA copy first): slices decode synchronously (`?slicesync=0` = async); a piece stays on 1.2 s
+  after the last chatter needed it (`?piecehold=0` = per frame); the room clock never goes back (`?monotonic=0`);
+  name tags need 6 px of room to come back after a clash. Cost: same as before (near-full session at 30 fps, 0-2 late
+  frames per fade on QA x2 and the live page). One bad QA run (17-25 late per fade) was the probe's own per-frame reads.
+- Not proven: no recording showed an obvious flicker by eye or by blinks.mjs, even on the old code; the fixes remove
+  the mechanisms the probe found. Also seen: under network strain (3 fresh browsers fetching cdn.destiny.gg at once)
+  most emotes fell back to the "?" box (avatarLoads, 12 s timeout, retries 5-300 s) - a possible "flicker" if it
+  happens live; not changed. In-page cinema looks: +~10 points GPU utilisation (28% -> 38%) whichever look; one
+  hiccup (2 late frames) at a look change.
