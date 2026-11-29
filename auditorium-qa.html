@@ -16,8 +16,7 @@
   leave=<minutes> (off by default): in a full house with people waiting outside, the longest-dozing chatter (quiet that long)
   heads home to free a seat. maxres=<height>: cap the art resolution (e.g. 1080: no 4K art). slidefade=seq: pre-show slides fade out, then in (no cross-fade).
   QA (Brief 102, 15 Nov 2026): the three screen shots T1 / T2 / T3 (shared/aud-shots-qa.js; control-qa.html buttons,
-  cmd 'shot'). Keyed OBS (Color Key on #00ff00 on this source): obs-bridge-qa.js moves the film under this source for
-  the shots only; outside them nothing changes (film on top, screen black under it).
+  cmd 'shot'). In keyed OBS the room and the shots both mask the film underneath.
 -->
 <html lang="en">
 <head>
@@ -33,6 +32,17 @@
   #stage { background: #0b0a12; font-family: Oswald, 'Arial Narrow', Arial, sans-serif; color: #fff; }
   html:has(#stage.baked-house-lights), body:has(#stage.baked-house-lights),
   #stage.baked-house-lights { background: transparent; }
+  /* OBS composites the film through a native alpha aperture. The camera moves the room
+     plate and its hole together. Real foreground geometry keeps its usual depth order. */
+  .film-aperture, .film-aperture body, .film-aperture #stage { background: transparent; }
+  .film-aperture body::before { content: ''; position: absolute; left: 50%; top: 50%;
+    width: min(100vw, 177.777778vh); aspect-ratio: 16 / 9; transform: translate(-50%, -50%); box-shadow: 0 0 0 100vmax #000; }
+  .film-aperture #bg { background: #000; } /* Opaque outside the hole even while the room art loads. */
+  .film-aperture #screenq { visibility: hidden; }
+  .film-aperture #bg, .film-aperture #bg-dim, .film-aperture #names,
+  .film-aperture #glowspill, .film-aperture #pbeam, .film-aperture #dust-clip { clip-path: var(--film-world-clip); }
+  #dust-clip { display: contents; }
+  .film-aperture #dust-clip { display: block; position: absolute; inset: 0; z-index: 69971; mix-blend-mode: screen; }
   #world { position: absolute; left: 0; top: 0; width: 1920px; height: 1080px; z-index: 0; }
   /* will-change: the camera's moves and zooms are a compositor transform of one raster (kept at the zoomed scale)
      instead of re-rastering the whole room every frame (perf 8 Nov) */
@@ -335,7 +345,7 @@
       <radialGradient id="pport"><stop offset="0" stop-color="#fff" stop-opacity="1"/><stop offset=".35" stop-color="#fff" stop-opacity=".5"/>
       <stop offset="1" stop-color="#fff" stop-opacity="0"/></radialGradient></defs>
       <g id="pbeams"></g><circle id="pportc" r="16" fill="url(#pport)"/></svg>
-    <div id="pdust"></div>
+    <div id="dust-clip"><div id="pdust"></div></div>
     <div id="preshow">
       <div class="ps-slide active"><div class="ps-small" id="ps-kicker">DINK DONK cinema</div>
         <div class="ps-feature"><img id="ps-poster" alt="" hidden><h2 id="ps-title">Next movie coming up</h2></div>
@@ -967,10 +977,44 @@
   let screenPoly = null;
 
   // ---------- OBS film screen (obs-bridge.js) ----------
-  // Inside OBS only: on every camera move, tell the bridge where the screen is in this viewport, so it pins the VLC
-  // capture onto it (easing with the camera) and shows it while the phase is Film. While the bridge has OBS ready the
-  // screen is black under the film (a frame of lag never flashes green); without it, it stays green as before.
-  // keyed (QA, Brief 102): this source has a Color Key in OBS; the bridge then puts the film under it during the shots
+  // In a keyed collection the visible edge belongs to this browser frame. The bridge
+  // corner pin positions the picture behind it, independently of OBS capture latency.
+  // The browser frame and OBS pin can arrive in either order. Size the film to
+  // cover recent camera travel in either direction, with its aspect ratio intact.
+  const recentScreens = [];
+  function underlayQuad(quad) {
+    const now = performance.now();
+    while (recentScreens.length > 3 && now - recentScreens[0].at > 250) recentScreens.shift();
+    recentScreens.push({ at: now, quad });
+    const [tl, tr, , bl] = quad;
+    const ux = tr[0] - tl[0], uy = tr[1] - tl[1], vx = bl[0] - tl[0], vy = bl[1] - tl[1];
+    const det = ux * vy - uy * vx;
+    if (Math.abs(det) < 1) return quad;
+    let left = 0, right = 1, top = 0, bottom = 1;
+    // Only translation and uniform zoom vary, so opposite corners bound every old
+    // screen in the current screen's axes, including its slant.
+    for (const frame of recentScreens) {
+      for (const i of [0, 2]) {
+        const x = frame.quad[i][0] - tl[0], y = frame.quad[i][1] - tl[1];
+        const u = (x * vy - y * vx) / det, v = (y * ux - x * uy) / det;
+        left = Math.min(left, u); right = Math.max(right, u);
+        top = Math.min(top, v); bottom = Math.max(bottom, v);
+      }
+    }
+    // Retain three updates across a long stall. Keep a symmetric margin because
+    // an old pin can meet a newer page just as a new pin can meet an older page.
+    const travel = Math.max(-left, right - 1, -top, bottom - 1);
+    const radius = .505 + travel;
+    return [[-1, -1], [1, -1], [1, 1], [-1, 1]].map(([du, dv]) => {
+      const u = .5 + du * radius, v = .5 + dv * radius;
+      return [+(tl[0] + u * ux + v * vx).toFixed(1), +(tl[1] + u * uy + v * vy).toFixed(1)];
+    });
+  }
+  let bubbleClipCamera = null;
+  function outsideScreen(points) {
+    // An even-odd path also works when a zoom pushes a corner off the stage.
+    return 'path(evenodd, "M-10000 -10000H10000V10000H-10000Z M' + points.map(p => p.join(' ')).join(' L') + 'Z")';
+  }
   const bridge = { ws: null, linked: false, key: '', keyed: false };
   function bridgeConnect() {
     if (!window.obsstudio || q.get('bridge') === '0' || bridge.ws) return;
@@ -997,8 +1041,16 @@
     // the same rounded numbers the camera transform uses, then the stage's fit into the viewport
     const z = +cam.z.toFixed(4), tx = +(960 - cam.x * cam.z).toFixed(2), ty = +(540 - cam.y * cam.z).toFixed(2);
     const ox = (innerWidth - 1920 * scale) / 2, oy = (innerHeight - 1080 * scale) / 2;
-    const quad = screenPoly.map(([x, y]) => [+((x * z + tx) * scale + ox).toFixed(1), +((y * z + ty) * scale + oy).toFixed(1)]);
     const film = filmOnScreen();
+    const aperture = bridge.keyed && film;
+    // Speech is in stage coordinates. Its clip follows the displayed camera even
+    // when two camera positions share the same padded film quad.
+    if (aperture && bubbleClipCamera !== cam.key) {
+      bubLayer.style.clipPath = outsideScreen(screenPoly.map(([x, y]) => [x * z + tx, y * z + ty]));
+      bubbleClipCamera = cam.key;
+    }
+    const screen = screenPoly.map(([x, y]) => [+((x * z + tx) * scale + ox).toFixed(1), +((y * z + ty) * scale + oy).toFixed(1)]);
+    const quad = aperture ? underlayQuad(screen) : screen;
     const key = `${film} ${innerWidth}x${innerHeight} ${quad.join(' ')}`;
     if (key === bridge.key) return;
     bridge.key = key;
@@ -1006,9 +1058,14 @@
   }
   function screenFill() {
     if (!screenPoly) return;
-    // (keyed OBS too: outside the shots the bridge keeps the film ON TOP, as before, so the screen stays black under it.
-    // Green with the film under it left a 1 px half-green line along the screen's bottom edge, where the pinned film
-    // ends a pixel short of the page's polygon; QA 15 Nov. The shots' canvas draws its own exact green.)
+    const aperture = bridge.keyed && filmOnScreen();
+    document.documentElement.classList.toggle('film-aperture', aperture);
+    CinemaPageLook.setFilmAperture(aperture);
+    if (!aperture) {
+      recentScreens.length = 0;
+      bubbleClipCamera = null;
+      bubLayer.style.clipPath = '';
+    }
     $('screenpoly').setAttribute('fill', bridge.linked && filmOnScreen() ? '#000' : Cinema.green === 'off' ? '#00ff00' : Cinema.green);
   }
 
@@ -2968,12 +3025,18 @@
   // ---------- frame ----------
   let last = performance.now();
   let qaIces = null;
+  // QA only. Delay the renderer after sending the camera position to the bridge.
+  const lagTestMs = clamp(Number(q.get('lagtest')) || 0, 0, 150);
   function frame(now) {
     qaIces?.step(now);
     // the next frame first: an exception in tick() ended the rAF loop and left the 40 ms fallback (~6 fps, slow
     // motion) for the rest of the stream (QA 05 Nov); the lobby does the same
     requestAnimationFrame(frame);
     try { tick(now); } catch (error) { console.error('[auditorium] frame', error); }
+    if (lagTestMs) {
+      const end = performance.now() + lagTestMs;
+      while (performance.now() < end) { /* Hold this QA frame before paint. */ }
+    }
   }
   // fallback for throttled/background tabs (headless screenshots): drive the loop if rAF stalls
   setInterval(() => {
@@ -4004,6 +4067,7 @@
     // after the shots: T3 landed on the wide view (wide = true): the film keeps playing with no push in (as Movie) and
     // the director resumes after one interval; after a stop the director simply takes over again
     afterShots: (wide) => {
+      recentScreens.length = 0; // The rendered shot used its own camera.
       shotCam = null;
       window.DD_AUD.shotsOn(false);
       if (wide) {
@@ -4472,6 +4536,7 @@
       }
       const c = L.screen.corners_1920x1080;
       screenPoly = [c.TL, c.TR, c.BR, c.BL];
+      $('stage').style.setProperty('--film-world-clip', outsideScreen(screenPoly));
       $('screenpoly').setAttribute('points', screenPoly.map((p) => p.join(',')).join(' '));
       screenFill();
       bridgeConnect();

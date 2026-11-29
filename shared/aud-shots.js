@@ -11,8 +11,7 @@
  * their own row's backrest top, as the page cuts them), emotes animating, names by the page's own rules.
  *
  * The film: OBS keys the auditorium browser source on exact #00ff00 and shows the film UNDER it (owner, 14 Nov), so
- * the seat backs that cross the screen in T2 stay in front of the film (obs-bridge.js moves the film under the
- * auditorium at T1's first frame and back on top at T3's last). Every pixel of the screen that is green in
+ * the seat backs that cross the screen in T2 stay in front of the film throughout the shot. Every pixel of the screen that is green in
  * the render is written as exact (0, 255, 0); the screen's soft edges are despilled (no green fringe); a card over the
  * green is drawn opaque or not at all (no green halo round a head over the film). Nothing else (glow, beam, dust,
  * bubbles) is drawn over the screen while a shot plays. Per video frame the screen's corners
@@ -78,7 +77,7 @@
   // let the old step fade the room out, lock the camera or cut OBS seconds later (Codex audit 15 Nov 2026, C1).
   let gen = 0;
   const isCurrent = (my) => my === gen;
-  let lastQuadKey = '', cutSent = false, layerSent = false, overSent = false;
+  let lastQuadKey = '', cutSent = false;
 
   // ---------- GL ----------
   // key green: inside the screen quad, a pixel that is mostly green becomes exact #00ff00; the rest, and a rim of 8 px
@@ -749,15 +748,7 @@
       const g = videoFrame(s, m.mediaTime);
       showVideoFrame(s, g);
       if (canvas.style.display === 'none') canvas.style.display = 'block';
-      // keyed OBS: the film goes under the auditorium once OBS surely shows the canvas (0.4 s in; nothing crosses the
-      // screen that early). Sent with the canvas's first frame, OBS still had the page's black screen for ~8 frames
-      // and the film vanished for 0.13 s (recording, 15 Nov).
-      if (s === 'T1' && g >= 12 && !layerSent) { layerSent = true; bridgeAsk('layer-under').then((r) => console.log('[shots] film layer:', JSON.stringify(r))); }
       if (s === 'T1' && g >= meta.T1.frames && !cutSent) { cutSent = true; cutToFilm(); }
-      // T3's last second: the film back on top already (the screen is held exact green then, so on top and under look
-      // the same), so the page can take over the moment T3 ends. Waiting for the bridge's answer after the end held the
-      // still last frame for a while (owner, 15 Nov: "the transition to the actual auditorium takes a long time")
-      if (s === 'T3' && g >= meta.T3.frames - 30 && !overSent) { overSent = true; bridgeAsk('layer-over').then((r) => console.log('[shots] film layer:', JSON.stringify(r))); }
       videos[s].requestVideoFrameCallback(onFrame(s));
     };
   }
@@ -804,8 +795,6 @@
       holdLoop();
     } else if (s === 'T3') {
       cur = null;
-      // the film back on top of the auditorium first (T3's last frame and the page show the same screen), then the page
-      if (!overSent) { overSent = true; bridgeAsk('layer-over').then((r) => console.log('[shots] film layer:', JSON.stringify(r))); }
       finishShots(true);
     }
   }
@@ -828,7 +817,6 @@
   }
   function finishShots(wide = false) {
     gen++;   // whatever step is still waiting stops there (C1)
-    if (!wide && state !== 'idle') bridgeAsk('layer-over');   // (a stop or a failure: the film back on top)
     cancelAnimationFrame(holdRaf);
     clearInterval(holdTimer);
     clearInterval(filmTimer);
@@ -868,7 +856,7 @@
       await P.camera('film');          // eases onto the Film framing if it is not there, then holds it exactly
       await new Promise((r) => setTimeout(r, Math.max(0, fadeEnd - performance.now())));
       if (!isCurrent(my) || state !== 'prep') return;
-      cutSent = false; layerSent = false; overSent = false;
+      cutSent = false;
       state = 't1'; note = 'T1: into the film';
       await play('T1', my);
     } catch (e) {

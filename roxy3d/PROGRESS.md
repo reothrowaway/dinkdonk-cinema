@@ -4027,3 +4027,9 @@ Produced the lights-up and lights-down plates, depth layers and animated door sh
 - Hosted: 7 changed files, healthz ok, 11,964 files = local by SHA-256. Zip (961 MB) holds the new videos; smoke test
   with real chat: lobby clean, auditorium 15 of 35 seated, no new errors. Not done (owner skipped recordings): the
   portable-OBS recording of the new transition.
+
+## 29 Nov 2026 (Astra job 06): auditorium film stays inside the screen under lag
+
+- Reproduced the top-layer corner pin escaping the auditorium by 156 px. The keyed room now opens a native-alpha screen over the film. Its foreground and cinema looks retain the opening during camera movement. Unkeyed OBS keeps the film above the room.
+- Verified both page and bridge copies in isolated portable OBS. The final recording began with 119 occupied seats and the renderer at 11.04 fps. No film crossed the 3 px measurement tolerance in 78 registered motion frames. Full-canvas film behind the page stayed masked with all 13 looks and filters off.
+- Film push, follow, wide, T1, fullscreen, T2, hold, T3, key toggling and the lobby fly-through passed. Evidence and scope are in [NOTES-A06-screen-sync.md](NOTES-A06-screen-sync.md). Branch handoff only.

@@ -24,7 +24,7 @@ stable way to find things.
     #world                1920x1080 world, z-index 0
       img#bg              lit background (cinema_draft_13.png / @2x)
       img#bg-dim          dim twin of the background (added at start if the layout has dim art)
-      svg#screenq         polygon over the screen: chroma green, or black when the OBS bridge drives the film
+      svg#screenq         manual green or unkeyed black screen (the keyed room uses a transparent opening)
       #preshow            960x540 "projector" div, affine-mapped onto the screen quad
         .ps-slide x5      Up next / Now loading / In the audience / Watch-log trivia / Last rated film
         #ps-pops          emotes floating up the screen edges
@@ -375,11 +375,13 @@ The page never plays the film. In the `film` phase it draws the screen quad (`#s
 
 1. `bridgeConnect()` runs only when `window.obsstudio` exists (an OBS browser source) and `bridge` isn't `0`. It
    opens `ws://<host>:18790` and reconnects every 3 s.
-2. The bridge sends `{ obs: true|false }`. While `obs` is true and the phase is `film`, the quad is filled black,
-   so a frame of camera lag never flashes green. Otherwise it is the chroma green (`Cinema.green`).
+2. The bridge reports whether OBS is ready and whether its auditorium source has a color key. In a keyed collection
+   the film sits under the browser. Both room plates have a transparent opening at the layout's screen corners.
+   The camera transforms the opening with the room. In an unkeyed collection the page draws black behind the film.
 3. `sendScreen()` (called on every camera step and phase change) sends
    `{ film, w: innerWidth, h: innerHeight, quad: [[x,y] TL, TR, BR, BL] }` in viewport px, using the same rounded
-   numbers as the camera transform plus the letterbox offset. Unchanged frames are not re-sent.
+   numbers as the camera transform plus the letterbox offset. In the keyed room the transmitted quad includes a
+   small bleed at rest and expands during camera travel. The visible screen always follows the original polygon.
 4. The bridge converts to the shader's -100..100 frame, updates the "Corner pin (live)" filter and shows the film
    item only while `film` is true. Details in [server-and-shared.md](server-and-shared.md#obs-bridge-obs-bridgejs).
 
@@ -408,9 +410,8 @@ OBS program scene itself: stopped in the Film state, OBS stays on "Film fullscre
   `emote-facing.json`); in T3 they turn back one by one. A chatter whose picture grows past 295 px on screen fades
   out (no huge blurry heads right in front of the camera). Names hide where the chatter's body is hidden.
 - **OBS (keyed setup):** collection "Moobies 1440p transitions" (the owner opens OBS with it): a Color Key on exact
-  #00ff00 on the auditorium source, the film item under it, the "Film fullscreen" scene. The bridge keeps the film on
-  top as before outside the shots and moves it under only while a shot plays, so seat backs pass in front of it. The
-  video's screen area is exact #00ff00 (green emotes are not keyed: drawn opaque over the green).
+  #00ff00 on the auditorium source, the film item under it, the "Film fullscreen" scene. The film stays under the auditorium through the live room, shot handovers
+  and hold. The shots write exact #00ff00 on the screen and draw foreground heads and seat backs over it.
 - QA copy: `shared/aud-shots-qa.js` in `auditorium-qa.html`. Notes: `roxy3d/NOTES-102.md`.
 
 ## Director and camera
