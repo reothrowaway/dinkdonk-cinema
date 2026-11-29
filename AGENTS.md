@@ -23,7 +23,7 @@ uses it), [docs/lobby.md](docs/lobby.md), [docs/auditorium.md](docs/auditorium.m
 ## Run and check
 
 ```bash
-node standby-server.js            # serves this folder on http://127.0.0.1:18770 (start-all.bat starts everything)
+node standby-server.js            # serves this folder on http://127.0.0.1:18770 (start-all.bat starts the services; it never opens OBS or the control panel)
 ```
 
 - Lobby: `http://127.0.0.1:18770/lobby.html?everyone=1`

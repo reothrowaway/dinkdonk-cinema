@@ -25,7 +25,7 @@ Needs Node.js. `standby-server.js` and `lan-proxy.js` run on Node 18+. `obs-brid
 
 | How | What it does |
 |---|---|
-| `start-all.bat` | Starts what isn't already running (checks `netstat` for a listening port, `tasklist` for OBS), each in its own window: the chat relay on 18765 (`start-windows.bat` in the DSA overlay folder under `%USERPROFILE%\Desktop\customchat\`, not part of this repo), the standby server on 18770, the OBS bridge on 18790, and OBS with the owner's profile and scene collection. After 3 s it opens `http://127.0.0.1:18770/control.html`. VLC (the film) is opened by hand. Safe to run twice. |
+| `start-all.bat` | Starts what isn't already running (checks `netstat` for a listening port), each in its own window: the chat relay on 18765 (`start-windows.bat` in the DSA overlay folder under `%USERPROFILE%\Desktop\customchat\`, not part of this repo), the standby server on 18770 and the OBS bridge on 18790. It does not open OBS or the control panel (owner, 29 Nov 2026); those and VLC (the film) are opened by hand. Safe to run twice. |
 | `start-standby.bat` | `node standby-server.js` in this folder |
 | `start-obs-bridge.bat` | `node obs-bridge.js` in this folder |
 | `node lan-proxy.js [lanAddress] [port] [--control]` | only for phones/tablets; not needed for OBS |

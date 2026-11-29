@@ -407,7 +407,7 @@ OBS program scene itself: stopped in the Film state, OBS stays on "Film fullscre
 - Over the heads (T2, the hold) everyone faces the screen (left of it look right, right of it look left; per
   `emote-facing.json`); in T3 they turn back one by one. A chatter whose picture grows past 295 px on screen fades
   out (no huge blurry heads right in front of the camera). Names hide where the chatter's body is hidden.
-- **OBS (keyed setup):** collection "Moobies 1440p transitions" (`start-all.bat` loads it): a Color Key on exact
+- **OBS (keyed setup):** collection "Moobies 1440p transitions" (the owner opens OBS with it): a Color Key on exact
   #00ff00 on the auditorium source, the film item under it, the "Film fullscreen" scene. The bridge keeps the film on
   top as before outside the shots and moves it under only while a shot plays, so seat backs pass in front of it. The
   video's screen area is exact #00ff00 (green emotes are not keyed: drawn opaque over the green).
