@@ -24,5 +24,6 @@ export function wearGlasses(w) {
     '#ffedbd', {stroke: '#3a302a', 'stroke-width': 2, 'fill-rule': 'evenodd'});
   node(mask, 'rect', {x: -30, y: -10, width: 24, height: 16, rx: 3, fill: '#00c3da', 'fill-opacity': .65, stroke: '#6e6657', 'stroke-width': 1.2});
   node(mask, 'rect', {x: 6, y: -10, width: 24, height: 16, rx: 3, fill: '#ef3834', 'fill-opacity': .68, stroke: '#755747', 'stroke-width': 1.2});
+  window.auditoriumItemArt?.glasses(root);
   return root;
 }

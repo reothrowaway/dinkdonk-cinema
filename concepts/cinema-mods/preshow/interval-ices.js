@@ -29,6 +29,7 @@ function makeTray(w){
   path(art,'M1 27L59 27L64 25L61 36L57 40H8Z',{fill:'#9a3940',stroke:'#4b262c','stroke-width':1.5});
   path(art,'M7 30H57M10 38H55',{fill:'none',stroke:'#eac581','stroke-width':1});
   const brand=node(art,'text',{x:32,y:36,'text-anchor':'middle','font-family':'Georgia,serif','font-weight':'bold','font-size':7,fill:'#fff0cc'});brand.textContent='ICES';
+  window.auditoriumItemArt?.ices(art,stock);
   return {art,stock,from:[-wTray/2+29,top+22]};
 }
 function clearServiceSpot(host){
@@ -70,8 +71,10 @@ export function startIntervalIces(host,reduced){
   Object.assign(serving.style,{position:'absolute',left:0,top:0,overflow:'visible',pointerEvents:'none',visibility:'hidden'});
   const spoon=node(serving,'g');
   path(spoon,'M1 1L8 -16Q9 -20 11 -18Q13 -17 11 -14L4 2Z',{fill:'#e4c393',stroke:'#5e4737','stroke-width':1});
-  const scoop=node(spoon,'ellipse',{cx:10,cy:-17,rx:3.8,ry:2.5,fill:'#edb0b0',stroke:'#834c4c','stroke-width':1,opacity:0});
-  tub(serving,0,0,'#ec9b9d');
+  const scoop=node(spoon,'g',{opacity:0});
+  node(scoop,'ellipse',{cx:10,cy:-17,rx:3.8,ry:2.5,fill:'#edb0b0',stroke:'#834c4c','stroke-width':1});
+  const cup=tub(serving,0,0,'#ec9b9d');
+  window.auditoriumItemArt?.serving(cup,spoon,scoop);
   const fingers=node(serving,'g',{visibility:'hidden'});
   path(fingers,'M-15 5L-11 1Q-10 -2 -8 -1L-4 2L-1 2Q2 3 0 6L-3 8Q-6 11 -9 8L-13 9Z',{fill:'#d7a16d',stroke:'#5b3736','stroke-width':1.4});
   let phase='entrance',route=null,offered=0,leftAt=0,elapsed=0,cleaned=false;
