@@ -119,7 +119,7 @@ function createRoom({ file = null, layoutFile = null, emoteNames = () => new Set
     pages: {
       lobby: { roster: [], director: freshDirector() },
       auditorium: { roster: [], director: freshDirector(),
-        show: { phase: 'seating', shot: 'push', lightsOn: false, houseOut: false, auto: true,
+        show: { phase: 'seating', shot: 'push', lightsOn: false, house: '', houseOut: false, auto: true,
           screen: 'auto', noticeText: '', shadowRound: null, singAlongAt: 0, intermissionUntil: 0, litter: true, fullAt: 0 } },
     },
   };
@@ -264,13 +264,15 @@ function createRoom({ file = null, layoutFile = null, emoteNames = () => new Set
     return crowdN % every !== 0;
   }
 
+  // the camera on the cinema screen holds it: Film's push in, or the panel's Camera: Push to the screen (shot 'screen')
+  const holdsScreen = (show) => show.shot === 'screen' || (show.phase === 'film' && show.shot === 'push');
   function wantFollow(page) {
     const d = state.pages[page].director;
     if (d.wantNext) { d.wantNext = false; return true; }
     if (!d.on || Date.now() < d.nextAt) return false;
     // the auditorium's film push-in holds the screen: no automatic follows meanwhile
     const show = state.pages.auditorium.show;
-    if (page === 'auditorium' && show.phase === 'film' && show.shot === 'push') return false;
+    if (page === 'auditorium' && holdsScreen(show)) return false;
     d.nextAt = Date.now() + d.every * 1000 * rand(0.85, 1.2);
     return true;
   }
@@ -282,7 +284,7 @@ function createRoom({ file = null, layoutFile = null, emoteNames = () => new Set
     const d = state.pages[page].director;
     if (!d.on || !can(page, 'vote') || !VOTE_RE.test(String(text || ''))) return false;
     const show = state.pages.auditorium.show;
-    if (page === 'auditorium' && show.phase === 'film' && show.shot === 'push') return false;
+    if (page === 'auditorium' && holdsScreen(show)) return false;
     const gap = d.every * 1000;
     if (Date.now() < d.nextAt - gap * 0.6) return false;
     d.nextAt = Date.now() + gap * rand(0.85, 1.2);
@@ -643,12 +645,24 @@ function createRoom({ file = null, layoutFile = null, emoteNames = () => new Set
       case 'phase':
         if (!['seating', 'dim', 'film', 'up'].includes(c.value)) return;
         if (c.value === s.phase) s.lightsOn = false;
+        s.house = '';   // a scene sets the house lights itself
         s.phase = c.value; s.shot = 'push'; s.auto = false;
         if (c.value === 'seating' && s.houseOut) { s.houseOut = false; seatQueue(); }   // as the page's setPhase
         if (c.value === 'film' && (s.screen !== 'auto' || s.intermissionUntil)) { HouseNotice.forget(s); s.screen = 'auto'; s.intermissionUntil = 0; emitShow(); }
         break;
-      case 'movie': s.phase = 'film'; s.shot = 'movie'; s.auto = false; if (s.screen !== 'auto' || s.intermissionUntil) { HouseNotice.forget(s); s.screen = 'auto'; s.intermissionUntil = 0; emitShow(); } break;
-      case 'outro': if (s.phase === 'film') s.shot = 'outro'; break;
+      case 'movie': s.phase = 'film'; s.shot = 'movie'; s.auto = false; s.house = ''; if (s.screen !== 'auto' || s.intermissionUntil) { HouseNotice.forget(s); s.screen = 'auto'; s.intermissionUntil = 0; emitShow(); } break;
+      case 'outro': if (s.phase === 'film' || s.shot === 'screen') s.shot = 'outro'; break;
+      // panel regroup (29 Nov 2026): the camera on its own, in any scene: 'screen' pushes onto the cinema screen,
+      // 'out' eases back out to the wide shot (the film, the lights and the people stay as they are)
+      case 'camera':
+        if (c.value === 'screen') s.shot = 'screen';
+        else if (c.value === 'out' && (s.phase === 'film' || s.shot === 'screen')) s.shot = 'outro';
+        break;
+      // the house lights on their own, in any scene: 'down' | 'up', '' = as the scene has them (the next scene resets it)
+      case 'house':
+        if (!['down', 'up', ''].includes(c.value)) break;
+        s.house = c.value; s.lightsOn = c.value === 'up' && s.phase === 'film';   // (lightsOn: pages from before 29 Nov)
+        break;
       case 'phaseAuto': s.auto = !!c.on; break;
       // the panel's cinema screen picker: auto follows the phase (slides, then the film), or one slide / the film held
       case 'screen': if (SCREENS.includes(c.value)) { HouseNotice.forget(s); s.screen = c.value; s.intermissionUntil = 0; emitShow(); } break;
@@ -673,7 +687,7 @@ function createRoom({ file = null, layoutFile = null, emoteNames = () => new Set
         break;
       // litter toggle: off sweeps it all up; back on, the 10 min clock starts again from the next 60% full house
       case 'litter': s.litter = !!c.on; s.fullAt = 0; checkFull(); emitShow(); break;
-      case 'lights': s.lightsOn = !!c.on && s.phase === 'film'; break;
+      case 'lights': s.lightsOn = !!c.on && s.phase === 'film'; s.house = s.lightsOn ? 'up' : ''; break;
       case 'houseOut':
         s.houseOut = !!c.on;
         if (s.houseOut) {
@@ -703,7 +717,8 @@ function createRoom({ file = null, layoutFile = null, emoteNames = () => new Set
       const s = state.pages.auditorium.show;
       const p = st.preshow;
       if (['seating', 'dim', 'film', 'up'].includes(p.phase) && p.phase !== s.phase) { s.phase = p.phase; changed(); }
-      if (['push', 'movie', 'outro'].includes(p.shot) && p.shot !== s.shot) { s.shot = p.shot; changed(); }
+      if (['push', 'movie', 'outro', 'screen'].includes(p.shot) && p.shot !== s.shot) { s.shot = p.shot; changed(); }
+      if (['down', 'up', ''].includes(p.house) && p.house !== s.house) { s.house = p.house; changed(); }
       if (typeof p.auto === 'boolean' && p.auto !== s.auto) { s.auto = p.auto; changed(); }
       if (typeof p.lightsOn === 'boolean' && p.lightsOn !== s.lightsOn) { s.lightsOn = p.lightsOn; changed(); }
       discussion.reconcile(s);

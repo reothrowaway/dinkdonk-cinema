@@ -535,8 +535,10 @@
   const phases = ['seating', 'dim', 'film', 'up'];
   const show = { phase: phases.includes(q.get('phase')) ? q.get('phase') : 'seating', auto: true,
     download: { available: false }, completedAt: 0, name: '', slide: 0, audience: '',
-    shot: 'push',     // how the film is framed: push (Film), movie (Movie, no zoom) or outro (Film outro)
+    shot: 'push',     // how the film is framed: push (Film), movie (Movie, no zoom) or outro (Film outro);
+                      // screen: the panel's Camera: Push to the screen, in any scene (panel regroup, 29 Nov 2026)
     lightsOn: false,
+    house: '',        // the panel's Lights: 'down' | 'up' on their own, '' = as the scene has them (the next scene resets it)
     screen: 'auto',   // the panel's screen picker: auto (slides, then the film in the Film phase), upnext / loading /
                       // audience (that slide held), film (the film whatever the phase)
     litter: true,     // the panel's Litter toggle
@@ -612,6 +614,7 @@
   // Once the dim art has fully faded in, the lit art under it stops being drawn, so only one set is decoded.
   let dimDoneTimer = 0, lightsAt = -1e9;
   let pushWanted = false;   // Film (push) with the lights down; Lights down alone keeps the wide shot (owner 7 Nov)
+  let houseDark = false;    // the house lights are down (the scene's, or the panel's Lights on their own)
   function scheduleDimDone() {
     clearTimeout(dimDoneTimer);
     const st = $('stage').classList;
@@ -626,7 +629,8 @@
   function applyPhase(snapCurtain = false) {
     preshowEvents?.checkPhase();
     // lightsOn: the house lights come up while the film keeps playing (credits); the next phase brings them back
-    const down = (show.phase === 'dim' || show.phase === 'film') && !show.lightsOn;
+    const down = show.house ? show.house === 'down' : (show.phase === 'dim' || show.phase === 'film') && !show.lightsOn;
+    houseDark = down;
     const dimmed = down !== $('stage').classList.contains('lights-down');
     if (dimmed) {
       // the lights come up: applause (A13), unless they went down again in the meantime
@@ -638,10 +642,12 @@
     }
     // Film only: the director moves onto the screen 10 s after the lights go down, or at once when they already are
     // (Lights down -> Film). Lights down alone, Movie and Film outro keep the wide shot.
-    const wantPush = down && show.phase === 'film' && show.shot === 'push';
-    if (wantPush !== pushWanted || (dimmed && wantPush)) {
+    // Camera: Push to the screen (shot 'screen') moves in at once, whatever the scene and the lights
+    const filmPush = down && show.phase === 'film' && show.shot === 'push';
+    const wantPush = filmPush || show.shot === 'screen';
+    if (wantPush !== pushWanted || (dimmed && filmPush)) {
       pushWanted = wantPush;
-      director.screenAt = wantPush ? performance.now() + (dimmed ? 10000 : 0) : 0;
+      director.screenAt = wantPush ? performance.now() + (dimmed && filmPush ? 10000 : 0) : 0;
     }
     const green = alwaysGreen || filmOnScreen();
     drawSong();
@@ -690,7 +696,7 @@
   function setPhase(phase, manual = false) {
     if (!phases.includes(phase)) return;
     if (manual) { show.auto = false; show.completedAt = 0; }
-    if (phase !== show.phase) { show.shot = 'push'; show.lightsOn = false; }
+    if (phase !== show.phase) { show.shot = 'push'; show.lightsOn = false; show.house = ''; }
     if (phase === 'seating') houseOut = false;
     show.phase = phase;
     applyPhase();
@@ -2156,7 +2162,7 @@
   SB.on('msg', onModMessage);
 
   // ---------- staff errands: walking into a row and back ----------
-  const dark = () => show.phase === 'dim' || show.phase === 'film';
+  const dark = () => houseDark;   // (the lights themselves, not the scene: Lights up during the credits counts as lit)
 
   // ---------- the crowd reacts with chat (queue 64: A11, A12, A13) ----------
   // When chat runs an emote combo (three chatters in a row, then every fourth more), the seated audience answers:
@@ -3960,8 +3966,8 @@
         break;
       case 'phase': {
         // Film again after Movie / Film outro: push in now (the lights are already down, so no 10 s wait)
-        const again = c.value === 'film' && show.phase === 'film' && (show.shot !== 'push' || show.lightsOn);
-        if (c.value === show.phase) show.lightsOn = false;   // the phase's own button dims the house lights again
+        const again = c.value === 'film' && show.phase === 'film' && (show.shot !== 'push' || show.lightsOn || !!show.house);
+        if (c.value === show.phase) { show.lightsOn = false; show.house = ''; }   // the scene's own button sets its lights again
         if (c.value === 'film') { HouseNotice.forget(show); show.screen = 'auto'; show.intermissionUntil = 0; }   // Film puts the film on the screen
         setPhase(c.value, true);
         if (again) { director.screenAt = now; director.outro = false; endFollow(); pushWanted = true; }
@@ -3969,7 +3975,7 @@
         break;
       }
       // Movie: the film starts on the screen with no push in (the wide shot stays; follows still work)
-      case 'movie': HouseNotice.forget(show); show.intermissionUntil = 0; show.screen = 'auto'; setPhase('film', true); director.screenAt = 0; director.outro = false; show.shot = 'movie'; break;
+      case 'movie': HouseNotice.forget(show); show.intermissionUntil = 0; show.screen = 'auto'; show.house = ''; setPhase('film', true); director.screenAt = 0; director.outro = false; show.shot = 'movie'; applyPhase(); break;
       // the panel's screen picker (the room sends the same as a 'show' event)
       case 'screen': if (screenChoices.includes(c.value)) { HouseNotice.forget(show); show.intermissionUntil = 0; show.screen = c.value; applyPhase(); } break;
       case 'houseNotice': if (HouseNotice.apply(show, c)) applyPhase(); break;
@@ -3991,7 +3997,22 @@
         endFollow();
         director.outro = true;
         director.next = now + director.every * 1000;
-        if (show.phase === 'film') show.shot = 'outro';
+        if (show.phase === 'film' || show.shot === 'screen') { show.shot = 'outro'; applyPhase(); }
+        break;
+      // panel regroup (29 Nov 2026): the camera and the house lights on their own, in any scene
+      case 'camera':
+        if (c.value === 'screen') {
+          director.wantNext = false; director.outro = false; endFollow();
+          show.shot = 'screen'; pushWanted = false; applyPhase();   // (pushWanted reset: on the screen at once)
+        } else if (c.value === 'out') {
+          director.wantNext = false; director.screenAt = 0; endFollow();
+          director.outro = true; director.next = now + director.every * 1000;
+          if (show.phase === 'film' || show.shot === 'screen') { show.shot = 'outro'; applyPhase(); }
+        }
+        break;
+      case 'house':
+        if (!['down', 'up', ''].includes(c.value)) break;
+        show.house = c.value; show.lightsOn = c.value === 'up' && show.phase === 'film'; applyPhase();
         break;
       case 'settings': applySettings(c.values, c.serverTime); break;   // the panel's scene settings (on connect and on every change)
       // Brief 102: the screen shots, value 't1' | 't2' | 't3' | 'stop' (shared/aud-shots.js)
@@ -4009,7 +4030,7 @@
       case 'every': if (Number.isFinite(+c.value)) director.every = clamp(+c.value, 30, 1800); break;
       case 'zoom': if (Number.isFinite(+c.value)) director.zoom = clamp(+c.value, 1.2, 3); break;
       // House lights up while the film keeps playing (on: false dims them again)
-      case 'lights': show.lightsOn = !!c.on && show.phase === 'film'; applyPhase(); break;
+      case 'lights': show.lightsOn = !!c.on && show.phase === 'film'; show.house = show.lightsOn ? 'up' : ''; applyPhase(); break;
       // Show over: everyone stands up and leaves, new arrivals wait until the next Seating (on: false stops it)
       case 'houseOut': houseOut = !!c.on; nextLeaver = 0; if (houseOut) closeReentryPasses(); break;
       case 'reset': HouseNotice.apply(show, {withdraw:true}); show.intermissionUntil = 0; applyPhase(); resetHall(); break;
@@ -4102,7 +4123,7 @@
     const s = ev.show;
     if (s) {
       if (s.phase !== show.phase) setPhase(s.phase);
-      Object.assign(show, { shot: s.shot, lightsOn: !!s.lightsOn, auto: !!s.auto });
+      Object.assign(show, { shot: s.shot, lightsOn: !!s.lightsOn, house: ['down', 'up'].includes(s.house) ? s.house : '', auto: !!s.auto });
       if (houseOut !== !!s.houseOut) { houseOut = !!s.houseOut; nextLeaver = 0; if (houseOut) closeReentryPasses(); }
       roomShow(s, ev.now);
       applyPhase(true);
@@ -4188,7 +4209,7 @@
       const body = { id: pageId, page: 'auditorium', ts: Date.now(), size: [innerWidth, innerHeight], obs: !!window.obsstudio,
         timedShow: preshowEvents && { event: preshowEvents.status().event, cue: preshowEvents.status().cue },
         settings: currentSettings(), urlSettings,   // the panel shows what this screen uses, and its URL's values
-        preshow: { phase: show.phase, shot: show.shot, lightsOn: show.lightsOn, houseOut, auto: show.auto, download: show.download, alwaysGreen,
+        preshow: { phase: show.phase, shot: show.shot, lightsOn: show.lightsOn, house: show.house, lightsDown: houseDark, push: pushWanted, houseOut, auto: show.auto, download: show.download, alwaysGreen,
           screen: show.screen, noticeText: show.noticeText || '', intermissionRemaining: breakSeconds(), litter: show.litter, litterIn: litterIn(), litterPieces: litterShown },
         house: { capacity: seats.length, occupied: guests(), waiting: arrivals.length, queueLimit: MAX_QUEUE },
         shots: window.DD_SHOTS?.state?.() || null,   // Brief 102: the panel enables T1 / T2 / T3 from this

@@ -278,6 +278,14 @@ Lights down already dimmed them; Lights down on its own keeps the wide shot), `m
 playing). `show.lightsOn` (Lights on, film plays) raises the house lights during the film, e.g. for the credits.
 Changing phase resets both.
 
+**Separate lights and camera** (panel regroup, 29 Nov 2026): `show.house` (`{cmd:'house', value:'down'|'up'|''}`, the
+panel's Lights card) puts the house lights down or up in any phase; `''` means as the phase has them, and the next
+phase resets it (the old `lights` command sets `house` too). `{cmd:'camera', value:'screen'}` (Camera: Push to the
+screen) is shot `screen`: the camera moves onto the screen at once in any phase and holds it, automatic follows stop;
+`value:'out'` (Camera: Ease out) is the old outro, now also from `screen`. The panel's Credits scene = house up +
+camera out. `dark()` (ushers, latecomers, popcorn run) follows the actual lights, not the phase. The screen reports
+`preshow.house`, `lightsDown` and `push` to the panel.
+
 **Lights down/up crossfade** (CSS lines 37-50, `applyPhase()`, `scheduleDimDone()`):
 
 - `#stage.lights-down` toggles. With dim art, a registered custom property `--dim` (`@property`, 0 → 1) transitions

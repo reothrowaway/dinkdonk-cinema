@@ -4027,3 +4027,22 @@ Produced the lights-up and lights-down plates, depth layers and animated door sh
 - Hosted: 7 changed files, healthz ok, 11,964 files = local by SHA-256. Zip (961 MB) holds the new videos; smoke test
   with real chat: lobby clean, auditorium 15 of 35 seated, no new errors. Not done (owner skipped recordings): the
   portable-OBS recording of the new transition.
+
+## 29 Nov 2026 - Control panel regroup in QA (Claude, panel session)
+- Owner: the panel mixes things (Film = camera zoom + lights down + film). Wanted: single actions grouped by kind, and
+  scene buttons for the combinations. Built in QA only: `control-qa.html` (fresh copy of control.html) and
+  `auditorium-panel-qa.html` (own copy of auditorium.html; auditorium-qa.html was claimed by the lag session, so left
+  alone: it was copied over for a moment and put back byte-identical to HEAD). Old QA copies in backups/panel-regroup-29nov/.
+- Panel cards now: Scenes (Seating, Pre-show, Film, Film no zoom, Credits, After the film, each with a line saying what
+  it sets; Auto scenes toggle) + Transitions (Fly, Cut to cinema, T1/T2/T3, Stop, Cut to lobby); Camera (Wide, Follows,
+  Zoom to the poll, Push to the screen, Ease out, director); Lights (house Down/Up); People (Everyone leaves, Yee to the
+  front); Screen (poll screen, cinema screen picker, announcement); Events (timed events, intermission, silhouette,
+  litter); Look (cinema filters). "Lights on (film plays)" became Lights: Up; "Film outro" became Camera: Ease out.
+- New commands (page + `shared/room.js`, additive; old `lights`/`outro` still work): `{cmd:'house', value:'down'|'up'|''}`
+  (lights in any scene; the next scene resets it), `{cmd:'camera', value:'screen'|'out'}` (push onto the screen in any
+  scene / ease out). Credits = house up + camera out. Page reports preshow.house, lightsDown, push. The page's dark()
+  (ushers, late arrivals, popcorn run) now follows the actual lights, not the scene. room.js edited on a copy, node --check;
+  the running 18770/18771 servers still have the old one in memory until restarted.
+- Checked on test server 18772 with real chat (57 walkers), headless Edge GPU off: 15 of 15 state checks after a fix
+  (Movie left a stale push flag: applyPhase after it), panel clicks Film then Credits, 0 console errors on both pages.
+  Screenshots in the session scratchpad. Not done: live promotion (waits for the owner), OBS check, perf pass.

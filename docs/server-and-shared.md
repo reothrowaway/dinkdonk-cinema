@@ -192,16 +192,20 @@ One page for both scenes. It polls `GET /ctl/state` every second and sends comma
 timeout).
 
 Layout (redesign, live since 16 Nov 2026; built in control-qa.html, screenshots in `concepts/control-panel/`): a top bar
-with the scene switch and the status line; a **Now** strip (room, camera, poll); one card per scene (**Lobby**: go to
-the cinema, poll screen; **Auditorium show**: pre-show phases and the screen shots T1/T2/T3), then **Camera**, **Movie
-suggestions (chat)** (rules folded), **Add a chatter**, the folded **Room setup** and **Settings**, and **In the
-cinema** (the chatter rows). Same commands and ids as before; only the layout changed.
+with the scene switch and the status line; a **Now** strip (room, camera, poll). Since the regroup (owner, 29 Nov
+2026) every card does one kind of thing: **Scenes** (the only buttons that set several things at once, each with a
+line saying what it sets) with **Transitions** (fly-through, cuts, T1/T2/T3), then **Camera**, **Lights**, **People**,
+**Screen**, **Events**, **Look**, **Movie suggestions (chat)**, **Add a chatter**, the folded **Room setup** and
+**Settings**, and **In the cinema** (the chatter rows). Lobby-only and auditorium-only parts hide with the scene switch.
 
 | Part | Controls | Sends |
 |---|---|---|
 | Scene | Lobby / Auditorium select; clears the old scene's rows at once | (added as `page` to every command) |
-| Auditorium pre-show (auditorium only) | Seating, Lights down, Film, Movie (no zoom), Film outro, Lights on (film plays), Everyone leaves, Yee to the front (`yeefront`: every seated Yee not in the front row walks to a free front seat), Lights up, Auto | `phase` + `value`, `movie`, `outro`, `lights` + `on`, `houseOut` + `on`, `phaseAuto` + `on` |
-| Camera | Wide shot, Follow the next arrival, Follow someone now, Automatic director; Every (s), Zoom | `wide`, `next`, `random`, `director` + `on`, `every` + `value`, `zoom` + `value` |
+| Scenes (auditorium) | Seating, Pre-show, Film, Film no zoom, Credits, After the film, Auto scenes | `phase` + `value` (`seating`, `dim`, `film`, `up`), `movie`, Credits = `house` `up` + `camera` `out`, `phaseAuto` + `on` |
+| Transitions | Fly to the auditorium, Cut to cinema (lobby); T1/T2/T3, Stop shots, Cut to lobby (auditorium) | `fly`, obs-bridge `/warm-*` + `/cut-*`, `shot` + `value` |
+| Camera | Wide shot, Follow the next arrival, Follow someone now, Zoom to the poll (lobby), Push to the screen and Ease out (auditorium), Automatic director; Every (s), Zoom | `wide`, `next`, `random`, `pollzoom`, `camera` + `value` (`screen`, `out`), `director` + `on`, `every` + `value`, `zoom` + `value` |
+| Lights (auditorium) | House lights Down / Up, in any scene; the next scene sets them again | `house` + `value` (`down`, `up`; `''` = as the scene) |
+| People (auditorium) | Everyone leaves, Yee to the front (`yeefront`: every seated Yee not in the front row walks to a free front seat) | `houseOut` + `on`, `yeefront` |
 | Add a chatter / make someone talk | nick + optional "looks like" emote + message | `say` + `nick`, `text`, `emote` (the emote they walk in wearing; wins over emotes in the message) |
 | In the cinema | seat counts, Reset (auditorium only), per chatter Follow / Remove | `reset`, `follow` + `nick`, `remove` + `nick` |
 

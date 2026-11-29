@@ -67,8 +67,16 @@
   .wrap { max-width: var(--maxw); margin: 0 auto; padding: 16px 20px 36px; display: flex; flex-direction: column; gap: 14px; }
   /* narrow: one column; the two column boxes step aside and `order` sets the reading order (the people list last) */
   .cols, .col { display: contents; }
-  #now { order: 1; } .cols { order: 2; } #pollcard, #preshow { order: 2; } #cameracard { order: 3; } #mscard { order: 4; }
-  #addcard { order: 5; } #roomsetup { order: 6; } #setcard { order: 7; } #peoplecard { order: 8; }
+  #now { order: 1; } .cols { order: 2; } #scenecard { order: 2; } #cameracard { order: 3; } .duo { order: 4; } #screencard { order: 5; }
+  #eventcard { order: 6; } #lookcard { order: 7; } #mscard { order: 8; }
+  #addcard { order: 9; } #roomsetup { order: 10; } #setcard { order: 11; } #peoplecard { order: 12; }
+  /* panel regroup (29 Nov 2026): Lights and People side by side; the scene buttons say what each one sets */
+  .duo { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 260px), 1fr)); gap: 14px; }
+  #scenecard #preshow { grid-column: 1 / -1; }
+  .scene-btns { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 175px), 1fr)); }
+  button.scene-btn { flex-direction: column; align-items: flex-start; justify-content: center; gap: 2px; min-height: 54px; padding: 7px 12px; text-align: left; }
+  .scene-btn small { color: var(--faint); font-size: 11.5px; font-weight: 500; line-height: 1.3; }
+  .scene-btn.on small { color: var(--acc-ink); opacity: .8; }
   /* wide: Now across the top, the controls on the left, the people on the right */
   @media (min-width: 1100px) {
     .cols { display: grid; grid-template-columns: minmax(0, 1.3fr) minmax(420px, 1fr); gap: 14px; align-items: start; }
@@ -337,138 +345,39 @@
   </details>
   <div class="cols">
     <div class="col col-main">
-      <!-- the lobby's show: off to the cinema, and the roll-up poll screen -->
-      <section class="card scene-card" id="pollcard">
-        <div class="card-h"><h2>Lobby</h2></div>
+      <!-- Panel regroup (owner, 29 Nov 2026): every control does one kind of thing. Scenes are the only buttons that set
+           several things at once (lights, screen, camera), and each says what it sets; Transitions are the OBS cuts and
+           rendered shots; then Camera, Lights, Screen, People, Events and Look each change only their own thing. -->
+      <section class="card scene-card" id="scenecard">
+        <div class="card-h"><h2>Scenes</h2><button id="phaseauto" class="tog aud-only" title="Automatic scenes: Pre-show at 90% of the film download, Film 10 s after it is complete. Any scene button turns it off">Auto scenes: on</button></div>
         <div class="grps">
+          <div class="grp" id="preshow" hidden>
+            <div class="grp-l">Scenes · each sets several things at once</div>
+            <div class="btns scene-btns">
+              <button class="scene-btn" data-phase="seating" title="House lights up, the pre-show slides on the screen, the camera follows people; ends Everyone leaves so arrivals take seats again"><b>Seating</b><small>lights up · slides · people take seats</small></button>
+              <button class="scene-btn" data-phase="dim" title="House lights dim; the slides stay on the screen; the camera stays on the wide shot"><b>Pre-show</b><small>lights down · slides · wide shot</small></button>
+              <button class="scene-btn" data-phase="film" title="Lights down, the film on the screen, and 10 s later the camera pushes onto the screen"><b>Film</b><small>lights down · film · camera pushes in</small></button>
+              <button class="scene-btn" id="movie" title="Lights down and the film on the screen; the camera stays on the wide shot"><b>Film, no zoom</b><small>lights down · film · wide shot</small></button>
+              <button class="scene-btn" id="scene-credits" title="During the film: the house lights come up and the camera eases back out to the wide shot while the film keeps playing"><b>Credits</b><small>lights up · camera eases out · film plays on</small></button>
+              <button class="scene-btn" data-phase="up" title="House lights up after the film; the screen shows the vote slide and the audience Q&amp;A"><b>After the film</b><small>lights up · vote slide · Q&amp;A</small></button>
+            </div>
+          </div>
           <div class="grp">
-            <div class="grp-l">Go to the cinema</div>
-            <div class="btns">
+            <div class="grp-l">Transitions · OBS cuts and rendered shots</div>
+            <div class="btns lobby-only">
               <button id="fly" class="primary" title="Lobby: the camera flies through the street into the auditorium (about 50 s), then OBS cuts to the cinema scene (needs obs-bridge.js)">Fly to the auditorium</button>
               <button id="cutwarm" title="Lobby: a plain cut to the cinema scene without the fly-through. OBS first runs the auditorium off-canvas for 5 s (obs-bridge.js warm-up), so the cut does not freeze (~0.45 s otherwise, from a hidden source)">Cut to cinema</button>
             </div>
-          </div>
-          <div class="grp">
-            <div class="grp-l">Poll screen</div>
-            <div class="btns">
-              <button id="pollopen" title="Unrolls the screen on the corridor back wall: the poll being built, then the open poll, then the result">Lower the poll screen</button>
-              <button id="pollclose" title="Rolls the screen back up">Roll it up</button>
-              <button id="pollzoom" title="Lobby: the camera moves in on the poll screen; Wide shot comes back">Zoom to the poll</button>
-              <a id="pollscript" class="btn" href="/dd/poll-script.user.js" target="_blank" rel="noopener"
-                title="Needs Tampermonkey or Violentmonkey in your browser. Then build your poll on dinkdonk.mov as usual: the movies show up on your lobby's poll screen as you add them">Install your poll script</a>
-            </div>
-          </div>
-          <div class="grp">
-            <div class="grp-l">Timed events</div>
-            <div class="btns" data-event-controls="lobby">
-              <label class="room-event-toggle"><input type="checkbox" data-timed-events="lobby" checked disabled> Auto</label>
-              <select data-event-choice aria-label="Choose a lobby event"></select>
-              <button type="button" data-run-event disabled>Run event</button>
-            </div>
-            <div class="state" data-event-status="lobby" role="status"></div>
-          </div>
-          <div class="grp" data-filter-room="lobby">
-            <div class="grp-l">Cinema filters</div>
-            <fieldset class="filter-controls" aria-label="Lobby cinema filters" disabled>
-              <label>Manual look <select data-filter-choice><option value="" disabled>Choose a look…</option></select></label>
-              <label><input type="checkbox" data-filter-auto> Auto</label>
-              <label>Interval (seconds) <input type="number" min="5" max="600" step="1" data-filter-seconds></label>
-            </fieldset>
-            <div class="state" role="status">Loading filter settings…</div>
-          </div>
-        </div>
-      </section>
-
-      <!-- the auditorium's show, in show order -->
-      <section class="card scene-card" id="preshow" hidden>
-        <div class="card-h"><h2>Auditorium show</h2><button id="phaseauto" class="tog">Auto: on</button></div>
-        <div class="grps">
-          <div class="grp">
-            <div class="grp-l">Timed events</div>
-            <div class="btns" data-event-controls="auditorium">
-              <label class="room-event-toggle"><input type="checkbox" data-timed-events="auditorium" checked disabled> Auto</label>
-              <select data-event-choice aria-label="Choose an auditorium event"></select>
-              <button type="button" data-run-event disabled>Run event</button>
-            </div>
-            <div class="state" data-event-status="auditorium" role="status"></div>
-          </div>
-          <div class="grp" data-filter-room="auditorium">
-            <div class="grp-l">Cinema filters</div>
-            <fieldset class="filter-controls" aria-label="Auditorium cinema filters" disabled>
-              <label>Manual look <select data-filter-choice><option value="" disabled>Choose a look…</option></select></label>
-              <label><input type="checkbox" data-filter-auto> Auto</label>
-              <label>Interval (seconds) <input type="number" min="5" max="600" step="1" data-filter-seconds></label>
-            </fieldset>
-            <div class="state" role="status">Loading filter settings…</div>
-          </div>
-          <div class="grp">
-            <div class="grp-l">Before the film</div>
-            <div class="btns">
-              <button data-phase="seating">Seating</button>
-              <button data-phase="dim" title="House lights dim; the camera stays on the wide shot">Lights down</button>
-              <button id="yeefront" title="Every seated chatter wearing a Yee emote who is not in the front row stands up and walks to a free front seat">Yee to the front</button>
-            </div>
-          </div>
-          <div class="grp">
-            <div class="grp-l">Film</div>
-            <div class="btns">
-              <button data-phase="film" title="Lights down, the film plays and the camera pushes onto the screen">Film</button>
-              <button id="movie" title="Film on the screen without the camera pushing in">Movie (no zoom)</button>
-              <button id="outro" title="The camera eases back out to the wide shot; the film keeps playing">Film outro</button>
-              <button id="lightson" class="tog" title="House lights up while the film keeps playing (e.g. the credits); press again to dim them">Lights on (film plays)</button>
-            </div>
-          </div>
-          <!-- Brief 102: the three rendered screen shots; each is enabled only when it makes sense (T2 after T1, T3 after T2) -->
-          <div class="grp" id="shotrow">
-            <div class="grp-l">Screen shots</div>
-            <div class="btns">
-              <button id="shot1" title="From the zoomed Film shot the camera flies into the screen (8 s); OBS then cuts to the fullscreen film scene (needs obs-bridge.js). Needs the Film phase with the house lights down">Into the film (T1)</button>
+            <!-- Brief 102: the three rendered screen shots; each is enabled only when it makes sense (T2 after T1, T3 after T2) -->
+            <div class="btns aud-only" id="shotrow">
+              <button id="shot1" title="From the zoomed Film shot the camera flies into the screen (8 s); OBS then cuts to the fullscreen film scene (needs obs-bridge.js). Needs the Film scene with the house lights down">Into the film (T1)</button>
               <button id="shot2" title="OBS cuts back to the auditorium and the camera comes out of the screen over the heads (10 s), then holds there with everyone live">Out of the film (T2)</button>
               <button id="shot3" title="From the hold back to the default view of the room (11 s); the page carries on live, lights still down, film on the screen">Back to the room (T3)</button>
               <button id="shotstop" class="danger" title="Ends whatever shot is playing or held and shows the live page again (OBS stays on the scene it is on)">Stop shots</button>
-            </div>
-            <div class="state" id="shotstate"></div>
-          </div>
-          <div class="grp">
-            <div class="grp-l">After the film</div>
-            <div class="btns">
-              <button id="houseout" class="tog" title="Everyone stands up and walks out, one after another; new arrivals wait until the next Seating">Everyone leaves</button>
-              <button data-phase="up">Lights up</button>
               <button id="cutlobby" hidden title="Auditorium: a plain cut back to the lobby scene. OBS first runs the lobby off-canvas for 5 s (warm-up in obs-bridge-qa.js), so the cut does not freeze (~0.3 s otherwise, from a hidden source)">Cut to lobby</button>
             </div>
+            <div class="state aud-only" id="shotstate"></div>
           </div>
-        </div>
-        <div class="grp box">
-          <div class="grp-l">Intermission clock</div>
-          <div class="btns"><label>Break length <select id="break-length"><option value="5">5 minutes</option><option value="10" selected>10 minutes</option><option value="15">15 minutes</option></select></label>
-            <button id="break-start">Start break</button><button id="break-end" disabled>End break</button></div>
-          <div id="break-status" class="state"></div>
-        </div>
-        <details class="grp box"><summary>Announcements</summary>
-          <label for="notice-draft">Message (up to 120 characters)</label>
-          <textarea id="notice-draft" rows="2" maxlength="120" placeholder="Write a message for the auditorium"></textarea>
-          <div id="notice-preview" class="lantern-slide" aria-label="Slide preview" hidden><div class="lantern-words"><small>Announcement</small><strong id="notice-copy"></strong></div></div>
-          <div class="btns"><button id="notice-project" disabled>Show announcement</button><button id="notice-withdraw" disabled>Take it down</button></div>
-          <div id="notice-state" class="state" role="status"></div>
-        </details>
-        <div class="grp box"><div class="grp-l">Audience silhouette</div>
-          <div class="btns"><button id="shadow-start" disabled>Start guessing round</button><button id="shadow-end" disabled>End round</button></div>
-          <div id="shadow-status" class="state" role="status">Waiting for the shared room.</div>
-        </div>
-        <div class="grp box">
-          <div class="grp-l">Screen and floor</div>
-          <div class="btns">
-            <label>Cinema screen shows <select id="screenpick" title="Auto: the pre-show slides take turns, the film comes on with Film / Movie">
-              <option value="auto">Auto (slides, then the film)</option><option value="upnext">Slide: Up next</option>
-              <option value="loading">Slide: The feature will begin shortly</option><option value="audience">Slide: In the audience</option>
-              <option value="chart-flat">Framing chart · Flat 1.85:1</option><option value="chart-scope">Framing chart · Scope 2.39:1</option>
-              <option value="curtain">Close house curtains</option>
-              <option value="notice" disabled>Announcement</option>
-              <option value="film">The film</option></select></label>
-            <button id="litter" class="tog" title="About 10 min after the hall is 60% full, popcorn, cups and wrappers pile up on the floor. Off sweeps it all up">Litter: on</button>
-          </div>
-          <div class="state" id="litterstate"></div>
-          <div class="state" id="janstate"></div>
         </div>
       </section>
 
@@ -481,6 +390,9 @@
               <button id="wide">Wide shot</button>
               <button id="next">Follow the next arrival</button>
               <button id="random">Follow someone now</button>
+              <button id="pollzoom" class="lobby-only" title="Lobby: the camera moves in on the poll screen; Wide shot comes back">Zoom to the poll</button>
+              <button id="campush" class="aud-only" title="The camera moves onto the cinema screen now and holds it, in any scene; the lights and the screen stay as they are">Push to the screen</button>
+              <button id="outro" class="aud-only" title="The camera eases back out to the wide shot; the film, the lights and the people stay as they are">Ease out</button>
             </div>
           </div>
           <div class="grp">
@@ -494,6 +406,132 @@
         </div>
         <p class="hint" style="margin-top:12px">Keys on the screen itself (OBS: right-click the source → Interact): <kbd>F</kbd> follow the next arrival,
         <kbd>R</kbd> follow someone now, <kbd>W</kbd>/<kbd>Esc</kbd> wide shot, <kbd>D</kbd> director on/off.</p>
+      </section>
+
+      <div class="duo aud-only">
+        <section class="card aud-only" id="lightcard">
+          <div class="card-h"><h2>Lights</h2></div>
+          <div class="grp">
+            <div class="grp-l">House lights</div>
+            <div class="btns">
+              <button id="lights-down" title="House lights down now, in any scene; the camera and the screen stay as they are">Down</button>
+              <button id="lights-up" title="House lights up now, in any scene (the film keeps playing if it is on)">Up</button>
+            </div>
+            <div class="state" id="lightstate"></div>
+          </div>
+        </section>
+
+        <section class="card aud-only" id="peopleactions">
+          <div class="card-h"><h2>People</h2></div>
+          <div class="grp">
+            <div class="grp-l">Actions</div>
+            <div class="btns">
+              <button id="houseout" class="tog" title="Everyone stands up and walks out, one after another; new arrivals wait. Press again (or Seating) to let them sit again">Everyone leaves</button>
+              <button id="yeefront" title="Every seated chatter wearing a Yee emote who is not in the front row stands up and walks to a free front seat">Yee to the front</button>
+            </div>
+            <div class="state">Empty a room: top right.</div>
+          </div>
+        </section>
+      </div>
+
+      <section class="card" id="screencard">
+        <div class="card-h"><h2>Screen</h2></div>
+        <div class="grps">
+          <div class="grp" id="pollcard">
+            <div class="grp-l">Poll screen</div>
+            <div class="btns">
+              <button id="pollopen" title="Unrolls the screen on the corridor back wall: the poll being built, then the open poll, then the result">Lower the poll screen</button>
+              <button id="pollclose" title="Rolls the screen back up">Roll it up</button>
+              <a id="pollscript" class="btn" href="/dd/poll-script.user.js" target="_blank" rel="noopener"
+                title="Needs Tampermonkey or Violentmonkey in your browser. Then build your poll on dinkdonk.mov as usual: the movies show up on your lobby's poll screen as you add them">Install your poll script</a>
+            </div>
+          </div>
+          <div class="grp aud-only">
+            <div class="grp-l">Cinema screen</div>
+            <div class="btns">
+              <label>Shows <select id="screenpick" title="Auto: the pre-show slides take turns, the film comes on with the Film scenes">
+                <option value="auto">Auto (slides, then the film)</option><option value="upnext">Slide: Up next</option>
+                <option value="loading">Slide: The feature will begin shortly</option><option value="audience">Slide: In the audience</option>
+                <option value="chart-flat">Framing chart · Flat 1.85:1</option><option value="chart-scope">Framing chart · Scope 2.39:1</option>
+                <option value="curtain">Close house curtains</option>
+                <option value="notice" disabled>Announcement</option>
+                <option value="film">The film</option></select></label>
+            </div>
+          </div>
+          <details class="grp aud-only"><summary>Announcement</summary>
+            <label for="notice-draft">Message (up to 120 characters)</label>
+            <textarea id="notice-draft" rows="2" maxlength="120" placeholder="Write a message for the auditorium"></textarea>
+            <div id="notice-preview" class="lantern-slide" aria-label="Slide preview" hidden><div class="lantern-words"><small>Announcement</small><strong id="notice-copy"></strong></div></div>
+            <div class="btns"><button id="notice-project" disabled>Show announcement</button><button id="notice-withdraw" disabled>Take it down</button></div>
+            <div id="notice-state" class="state" role="status"></div>
+          </details>
+        </div>
+      </section>
+
+      <section class="card" id="eventcard">
+        <div class="card-h"><h2>Events</h2></div>
+        <div class="grps">
+          <div class="grp lobby-only">
+            <div class="grp-l">Timed events</div>
+            <div class="btns" data-event-controls="lobby">
+              <label class="room-event-toggle"><input type="checkbox" data-timed-events="lobby" checked disabled> Auto</label>
+              <select data-event-choice aria-label="Choose a lobby event"></select>
+              <button type="button" data-run-event disabled>Run event</button>
+            </div>
+            <div class="state" data-event-status="lobby" role="status"></div>
+          </div>
+          <div class="grp aud-only">
+            <div class="grp-l">Timed events</div>
+            <div class="btns" data-event-controls="auditorium">
+              <label class="room-event-toggle"><input type="checkbox" data-timed-events="auditorium" checked disabled> Auto</label>
+              <select data-event-choice aria-label="Choose an auditorium event"></select>
+              <button type="button" data-run-event disabled>Run event</button>
+            </div>
+            <div class="state" data-event-status="auditorium" role="status"></div>
+          </div>
+          <div class="grp aud-only">
+            <div class="grp-l">Intermission clock</div>
+            <div class="btns"><label>Break length <select id="break-length"><option value="5">5 minutes</option><option value="10" selected>10 minutes</option><option value="15">15 minutes</option></select></label>
+              <button id="break-start">Start break</button><button id="break-end" disabled>End break</button></div>
+            <div id="break-status" class="state"></div>
+          </div>
+          <div class="grp aud-only"><div class="grp-l">Audience silhouette</div>
+            <div class="btns"><button id="shadow-start" disabled>Start guessing round</button><button id="shadow-end" disabled>End round</button></div>
+            <div id="shadow-status" class="state" role="status">Waiting for the shared room.</div>
+          </div>
+          <div class="grp aud-only">
+            <div class="grp-l">Floor</div>
+            <div class="btns">
+              <button id="litter" class="tog" title="About 10 min after the hall is 60% full, popcorn, cups and wrappers pile up on the floor. Off sweeps it all up">Litter: on</button>
+            </div>
+            <div class="state" id="litterstate"></div>
+            <div class="state" id="janstate"></div>
+          </div>
+        </div>
+      </section>
+
+      <section class="card" id="lookcard">
+        <div class="card-h"><h2>Look</h2></div>
+        <div class="grps">
+          <div class="grp lobby-only" data-filter-room="lobby">
+            <div class="grp-l">Cinema filters</div>
+            <fieldset class="filter-controls" aria-label="Lobby cinema filters" disabled>
+              <label>Manual look <select data-filter-choice><option value="" disabled>Choose a look…</option></select></label>
+              <label><input type="checkbox" data-filter-auto> Auto</label>
+              <label>Interval (seconds) <input type="number" min="5" max="600" step="1" data-filter-seconds></label>
+            </fieldset>
+            <div class="state" role="status">Loading filter settings…</div>
+          </div>
+          <div class="grp aud-only" data-filter-room="auditorium">
+            <div class="grp-l">Cinema filters</div>
+            <fieldset class="filter-controls" aria-label="Auditorium cinema filters" disabled>
+              <label>Manual look <select data-filter-choice><option value="" disabled>Choose a look…</option></select></label>
+              <label><input type="checkbox" data-filter-auto> Auto</label>
+              <label>Interval (seconds) <input type="number" min="5" max="600" step="1" data-filter-seconds></label>
+            </fieldset>
+            <div class="state" role="status">Loading filter settings…</div>
+          </div>
+        </div>
       </section>
 
       <!-- movie suggestions from chat (movie-suggest.js, docs/movie-suggestions-plan.md): open/close, the list, the rules -->
@@ -625,9 +663,13 @@
   $('break-end').onclick = () => aud({cmd:'intermission', minutes:0});
   for (const b of document.querySelectorAll('[data-phase]')) b.onclick = () => aud({ cmd: 'phase', value: b.dataset.phase });
   $('phaseauto').onclick = () => aud({ cmd: 'phaseAuto', on: !preshow?.auto });
+  // panel regroup (29 Nov 2026): Credits is a scene made of two single controls; Lights and the camera work on their own
+  $('scene-credits').onclick = async () => { await aud({ cmd: 'house', value: 'up' }); aud({ cmd: 'camera', value: 'out' }); };
+  $('lights-down').onclick = () => aud({ cmd: 'house', value: 'down' });
+  $('lights-up').onclick = () => aud({ cmd: 'house', value: 'up' });
+  $('campush').onclick = () => aud({ cmd: 'camera', value: 'screen' });
   $('movie').onclick = () => aud({ cmd: 'movie' });
-  $('outro').onclick = () => aud({ cmd: 'outro' });
-  $('lightson').onclick = () => aud({ cmd: 'lights', on: !preshow?.lightsOn });
+  $('outro').onclick = () => aud({ cmd: 'camera', value: 'out' });
   $('houseout').onclick = () => aud({ cmd: 'houseOut', on: !preshow?.houseOut });
   $('yeefront').onclick = () => aud({ cmd: 'yeefront' });
   $('reset').onclick = () => aud({ cmd: 'reset' });
@@ -1063,21 +1105,32 @@
     $('janstate').textContent = page !== 'auditorium' || !ji ? ''
       : `Jannies: ${ji.count ? `${ji.count} mopping` : 'none in the hall'}, ${where}${ji.setting === 'auto' ? ` (Auto: ${ji.duty ? 'a show mode is on' : 'no show mode on'})` : ''}. Change it in Scene settings: Janny area.`;
     $('shotstate').textContent = page !== 'auditorium' ? '' : !shotInfo ? 'Screen shots: this screen has no shot player.'
-      : `Screen shots: ${shotLabel || st}${shotInfo.frames ? ` · frame ${shotInfo.frame}/${shotInfo.frames}` : ''}${st === 'idle' && !filmOk ? ' · T1 needs the Film phase with the house lights down' : ''}${shotInfo.note && st !== 'idle' ? ` · ${shotInfo.note}` : shotInfo.note && /failed|needs|stopped/.test(shotInfo.note) ? ` · ${shotInfo.note}` : ''}`;
-    const labels = { seating: 'Seating', dim: 'Lights down', film: 'Film', up: 'Lights up' };
+      : `Screen shots: ${shotLabel || st}${shotInfo.frames ? ` · frame ${shotInfo.frame}/${shotInfo.frames}` : ''}${st === 'idle' && !filmOk ? ' · T1 needs the Film scene with the house lights down' : ''}${shotInfo.note && st !== 'idle' ? ` · ${shotInfo.note}` : shotInfo.note && /failed|needs|stopped/.test(shotInfo.note) ? ` · ${shotInfo.note}` : ''}`;
+    const labels = { seating: 'Seating', dim: 'Pre-show', film: 'Film', up: 'After the film' };
     // the film phase has three framings; screens without shot (older pages) count as Film
-    const shot = preshow?.phase === 'film' ? preshow.shot || 'push' : '';
-    const shots = { push: '', movie: ' (movie, no zoom)', outro: ' (outro, zoomed out)' };
-    $('phasestate').textContent = preshow ? `Phase: ${labels[preshow.phase] || preshow.phase}${shots[shot] || ''}`
-      + `${preshow.lightsOn ? ' · house lights on' : ''}${preshow.houseOut ? ' · everyone is leaving, arrivals wait until Seating' : ''}`
+    const shot = preshow?.phase === 'film' || preshow?.shot === 'screen' ? preshow.shot || 'push' : '';
+    const lightsSet = preshow?.house || '';   // the Lights card's own setting ('' = as the scene has them)
+    // older screens send no lightsDown: work it out from the scene
+    const lightsDown = typeof preshow?.lightsDown === 'boolean' ? preshow.lightsDown : (preshow?.phase === 'dim' || preshow?.phase === 'film') && !preshow?.lightsOn;
+    const sceneName = !preshow ? '' : preshow.phase === 'film' && lightsSet === 'up' ? 'Credits'
+      : preshow.phase === 'film' && shot === 'movie' ? 'Film, no zoom' : labels[preshow.phase] || preshow.phase;
+    const camera = shot === 'screen' || (preshow?.push && shot === 'push') ? 'on the screen' : shot === 'outro' ? 'eased out' : '';
+    $('phasestate').textContent = preshow ? `Scene: ${sceneName} · lights ${lightsDown ? 'down' : 'up'}${lightsSet ? ' (set by hand)' : ''}${camera ? ` · camera ${camera}` : ''}`
+      + `${preshow.houseOut ? ' · everyone is leaving, arrivals wait until Seating' : ''}`
       + `${preshow.alwaysGreen ? ' · screen=green override active' : ''}`
       : 'Waiting for an updated auditorium screen.';
-    $('lightson').classList.toggle('on', !!preshow?.lightsOn);
+    $('lights-down').classList.toggle('on', !!preshow && lightsDown);
+    $('lights-up').classList.toggle('on', !!preshow && !lightsDown);
+    $('lightstate').textContent = !preshow ? '' : lightsSet ? 'Set here. The next scene sets the lights again.' : `As the scene has them (${sceneName}).`;
+    $('campush').classList.toggle('on', !!preshow?.push);
+    $('scene-credits').disabled = blocked || preshow?.phase !== 'film';
     $('houseout').classList.toggle('on', !!preshow?.houseOut);
     $('phaseauto').classList.toggle('on', !!preshow?.auto);
-    $('phaseauto').textContent = `Auto: ${preshow?.auto ? 'on' : 'off'}`;
-    for (const b of document.querySelectorAll('[data-phase]')) b.classList.toggle('on', b.dataset.phase === preshow?.phase && (b.dataset.phase !== 'film' || shot === 'push'));
-    $('movie').classList.toggle('on', shot === 'movie');
+    $('phaseauto').textContent = `Auto scenes: ${preshow?.auto ? 'on' : 'off'}`;
+    // a scene button is lit while the room is in that scene and nothing was changed by hand since (lights; the camera for Film)
+    for (const b of document.querySelectorAll('[data-phase]')) b.classList.toggle('on', !lightsSet && b.dataset.phase === preshow?.phase && (b.dataset.phase !== 'film' || shot === 'push'));
+    $('movie').classList.toggle('on', !lightsSet && preshow?.phase === 'film' && shot === 'movie');
+    $('scene-credits').classList.toggle('on', sceneName === 'Credits');
     if (document.activeElement !== $('screenpick')) $('screenpick').value = preshow?.screen || 'auto';
     if (!breakRoomKnown) showBreakControls(preshow?.intermissionRemaining);
     if (!roomNoticeKnown) showNoticeState(preshow, preshow?.intermissionRemaining != null);
