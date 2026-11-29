@@ -52,4 +52,25 @@ Both H.264 files decoded end to end at 960 x 540 and 30 fps. The draft holds eac
 
 The cut sheet shows the lobby entrance and lights-up arrival in the page framing, the keyed Film start, both fullscreen cuts, the matching T2/T3 back-row hold and the return to the lights-down wide shot. The lobby page includes its closed poll overlay. The owner waived decoded motion, flash, rain and occlusion checks for this job.
 
-The helper verified the downloaded archive and its frame receipts, then deleted the second pod and the shared volume at 13:37 UTC. A separate provider inventory returned zero pods and zero network volumes. Cumulative RunPod spend from the account balance before and after the runs was **$1.25**, including the original $0.27. The two final allowances total $8.00, bringing planned spend to $9.25. Both final bundles passed offline verification and await owner approval before Claude launches them.
+The helper verified the downloaded archive and its frame receipts, then deleted the second pod and the shared volume at 13:37 UTC. A separate provider inventory returned zero pods and zero network volumes. Cumulative RunPod spend from the account balance before and after the runs was **$1.25**, including the original $0.27. The two final allowances total $8.00, bringing planned spend to $9.25. Both final bundles passed offline verification before the owner reviewed the drafts.
+
+## Final promotion map
+
+On 29 Nov the owner approved both drafts. The final jobs launched in parallel at 13:42 UTC in EU-RO-1. For promotion, use the following paths relative to the live checkout's `roxy3d/`. Each filename goes into the same relative position under its destination directory.
+
+| Staged directory | Live destination | Files to replace |
+|---|---|---|
+| `fly/transition-v11/` | `fly/transition/` | `transition.webm`, `transition-camera.json` |
+| `aud111/page/final/` | `aud101/page/final/` | `T1.webm`, `T2.webm`, `T3.webm`, `T1-camera.json`, `T2-camera.json`, `T3-camera.json` |
+| `aud111/page/final/` | `aud101/page/final/` | `t1_screen_corners.json`, `t2_screen_corners.json`, `t3_screen_corners.json` |
+| `aud111/page/final/` | `aud101/page/final/` | `hold_t2.png`, `hold_t2@2x.png`, `hold_t2.json`, `hold_t2_camera.json`, `hold_t2_depth_tiles.png` |
+
+Promote each video with its new camera table because the table carries that render's depth ranges. The fly player also loads the existing shared layout `qa11/cinema_layout_13.json` from its own URL. The auditorium packer writes a local `report.json` for inspection. The package lists the fourteen auditorium playback files above.
+
+The three auditorium RTX 4090s ran four workers each. All 873 frames were rendered by 14:01 UTC, and the helper verified the download and deleted the last Film pod and volume by 14:06. The page-ready files decoded as VP9 at 1920 × 1620 and 30 fps. T1 has 241 frames (8.033 s), T2 has 301 (10.033 s), and T3 has 331 (11.033 s). Every exported camera pose matched its live row exactly. All three screen-corner files were byte-identical to the live files. Each new depth range matched its frame receipt. The hold at frame 542 matched the live camera and screen corners. The 1920 × 1080 and 3840 × 2160 plates and the 1920 × 540 depth strip decoded successfully.
+
+The four fly-through RTX 4090s ran four workers each. All 1,600 frames were rendered by 14:33 UTC. The helper verified the 3.48 GiB archive and unpacked it locally before deleting the last fly pod and its volume at 14:47. The exported fly camera table, the three Film camera tables, and the T2 hold camera file are all byte-identical to their live counterparts.
+
+The balance change from the common opening of the two final jobs to the post-cleanup reading was **$4.128872**. Both jobs drew from the same account at the same time, so this figure counts the concurrent interval once. Including the drafts, the total was **$5.38** of the $10 budget. A separate RunPod inventory query found zero pods and zero network volumes. The approved exception to the motion, flash and rain checks applied to these finals.
+
+The staged fly-through decoded end to end as a 1920 x 1620 VP9 file at 30 fps, with 1,600 frames (53.333 s) and 68,487,912 bytes. The local records in `qa-night/videos-29nov/` are `fly-final-decode.json`, `shots-final-decode.json`, and `final-promotion.sha256`. The SHA-256 list covers all sixteen promotion files relative to the art root.

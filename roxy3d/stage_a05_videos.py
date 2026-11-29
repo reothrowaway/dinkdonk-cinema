@@ -20,6 +20,7 @@ fly, aud = root / 'fly/v11', root / 'aud111'
 
 
 def pack_final():
+    from verify_a05_final import verify
     which = args.pack_final
     folder = fly if which == 'fly' else aud
     source = folder / f'cloud-{which}-final' / ('flythrough67-final' if which == 'fly' else 'aud101-final')
@@ -32,15 +33,30 @@ def pack_final():
     if which == 'shots':
         command += ['--label', 'final']
     subprocess.run(command, env=dict(os.environ, FFMPEG=str(ffmpeg)), check=True)
+    dest = folder / 'page/final'
     if which == 'shots':
-        dest = folder/'page/final'
         for name in ['hold_t2.png','hold_t2@2x.png','hold_t2.json']:
             shutil.copyfile(source/'hold'/name, dest/name)
         for stem in ['t1','t2','t3']:
             name = stem + '_screen_corners.json'
             assert (source/name).read_bytes() == (folder/name).read_bytes()
             shutil.copyfile(source/name, dest/name)
-    return folder / 'page/final'
+    live = root / ('fly/transition' if which == 'fly' else 'aud101/page/final')
+    report = verify(ffmpeg, dest, live, data['frames'], which == 'shots')
+    if which == 'fly':
+        target = root / 'fly/transition-v11'
+        target.mkdir(exist_ok=True)
+        for name in ('transition.webm', 'transition-camera.json'):
+            output = target / name
+            pending = output.with_suffix('.partial')
+            shutil.copyfile(dest / name, pending)
+            if hashlib.sha256(pending.read_bytes()).digest() != hashlib.sha256((dest / name).read_bytes()).digest():
+                raise ValueError(f'Transfer checksum mismatch for {name}')
+            pending.replace(output)
+        dest = target
+    record = root / f'qa-night/videos-29nov/{which}-final-decode.json'
+    record.write_text(json.dumps(report, indent=2) + '\n', encoding='utf-8')
+    return dest
 
 
 if args.pack_final:
