@@ -64,3 +64,41 @@ the moment it is shown. Don't measure; Claude measures.
 - Write only inside this worktree: the notes file and a PROGRESS.md entry on the branch. Commit on the branch only (no
   merge, push, deploy or zip). Don't edit the main checkout (`../standby`): its pages and shared files are live.
 - End with `STATUS: done | <commit>` or `STATUS: blocked | <reason>`.
+
+## Phase 2 (29 Nov 2026, ~22:00): warm the lobby before the cut back from the cinema
+
+What Claude measured in the portable QA OBS at 60 fps (2560x1440, real chat, 120 seated / 61 in the lobby): a room that
+OBS has hidden freezes when it is shown again. Auditorium: first gap 450-600 ms, then ~130 ms. Lobby: 240-280 ms plus
+100-150 ms. The trace of the switch: the page main thread waits ~505 ms in `LayerTreeHost::WaitForCommitCompletion` while
+the GPU process runs ~300 ms of `GPUTask` (re-upload and re-raster of everything Chrome dropped on hide). So the page
+cannot shorten it; warming the source before the cut does (the panel's "Cut to cinema" and the fly-through already warm
+the auditorium off-canvas through `obs-bridge.js`, measured clean on 9 Nov). The other direction is not covered on live:
+the warm-up for the LOBBY (`POST /warm-lobby`, `POST /cut-to-lobby`) exists only in `obs-bridge-qa.js` (9 Nov) and the
+panel's "Cut to lobby" button is `hidden` in `control.html`.
+
+Build, in this worktree (branch `perf/stutter-60fps-29nov`):
+1. Port the lobby warm-up and cut from `obs-bridge-qa.js` into `obs-bridge.js` (the live bridge has newer changes: Astra job
+   06's keyed screen sync, merge 25246507 and 9c2e5b40; keep them all). The owner's lobby scene is `DinkDonk Lobby`, whose
+   browser source `Browser` sits in the nested scene `Lobby (src)`; the QA default `LOBBY_SCENE = 'Lobby'` is wrong for him.
+   Find the lobby's source by walking nested scenes (as the QA copy does) and default the scene to `DinkDonk Lobby`
+   (`OBS_LOBBY_SCENE` still overrides). Reuse the existing warm/unwarm/leftover-cleanup and hardCut machinery so a warm-up
+   item can never be left behind in a scene (the 16 Nov leftover bug), and only one warm-up exists at a time.
+2. `control.html` and `control-qa.html`: show the "Cut to lobby" button (auditorium card) and point its error text at
+   `obs-bridge.js`. Same 5 s warm, then cut, as "Cut to cinema".
+3. `docs/owner-workflow.md` (and `docs/server-and-shared.md` if it lists the bridge routes): one or two lines on using
+   the panel's Cut to cinema / Cut to lobby instead of switching scenes in OBS by hand (a hand switch shows a hidden room
+   cold: ~0.5 s freeze).
+
+Check it in your own portable OBS copy (copy `roxy3d/qa-night/obs-portable` to a folder of yours, obs-websocket 4467,
+DevTools 9334), with a scene layout like the owner's (`DinkDonk Lobby` > `Lobby (src)` > browser source with the lobby,
+`DinkDonk Cinema` > browser source with the auditorium), your own test server and relay on your ports (18780-18789, real
+chat, `relay=127.0.0.1:<port>`), and a bridge started from your worktree on one of your ports (the live bridge's port
+18790 is the owner's; make the port configurable by env if it is not). Show with frame timing from inside the lobby page
+(rAF over DevTools, as `roxy3d/qa-night/tools/showhitch.mjs` does): a cut back to the lobby after the lobby was hidden
+for 60 s, plain vs warmed. Before any OBS or browser run, add a line to `../standby/WORKING-ON.md` ("Astra: OBS check,
+GPU busy, since HH:MM") and remove it right after: Claude is timing on the same GPU and pauses while your line is there.
+Keep each OBS run short. Stop your OBS, servers, relay and browsers by exact PID.
+
+Deliverable: commits on this branch only (no merge, push, deploy or zip); a "Phase 2" section in
+`roxy3d/NOTES-A07-stutter-audit.md` (what changed per file, the plain vs warmed numbers, what is open). `node --check` both
+bridges. End with `STATUS: done | <commit>` or `STATUS: blocked | <reason>`.
