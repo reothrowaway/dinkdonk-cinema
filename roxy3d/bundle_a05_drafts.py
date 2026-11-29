@@ -35,13 +35,22 @@ for room, folder, scenes, extra in [
     for p in plates:
         files[f'{room}/endpoints/{p.name}'] = p
     code = (folder / 'render67.py').read_text()
+    assert code.count("ref_path=ROOT/'probe_reference.npz'") == 1
+    code = code.replace("ref_path=ROOT/'probe_reference.npz'", 'ref_path=PROBE_PATH')
     code = code.replace("'samples':24,'min':8,'threshold':.05", "'samples':8,'min':4,'threshold':.07")
     write(room + '/render67.py', code)
 for name in ['bus_path.json', 'car_path.json', 'mapping.json', 'README.md', 'run.sh', 'watchdog.sh']:
     files[name] = fly / name
 files['render67.py'] = Path(__file__).with_name('a05_draft_worker.py')
 write('camera_path.json', json.dumps({'total_frames': 2473, 'fly': [1, 1600], 'shots': [1601, 2473]}))
-files['pipeline.py'] = fly / 'pipeline.py'
+pipeline = (fly / 'pipeline.py').read_text()
+anchor = "for name in ['camera_path.json','bus_path.json','car_path.json','mapping.json','README.md']:tar.add"
+assert pipeline.count(anchor) == 1
+pipeline = pipeline.replace(anchor, """for key in ('A','B','film'):
+                ref = Path(os.environ['MULTI_ROOT'])/'references'/(key+'.npz')
+                tar.add(ref,arcname=f'flythrough67-{QUALITY}/references/{key}.npz')
+            """ + anchor)
+write('pipeline.py', pipeline)
 manifest = {name: sha(path) for name, path in files.items()}
 write('bundle-manifest.json', json.dumps(manifest, indent=2) + '\n')
 write('BUNDLE-SHA256SUMS', ''.join(f'{sha(path)}  {name}\n' for name, path in sorted(files.items())))

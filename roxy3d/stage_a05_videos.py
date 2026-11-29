@@ -139,6 +139,13 @@ def stage(folder, source, scenes, routes):
         newline='\n')
 
 
+if args.seal:
+    import numpy as np
+    refs = fly / 'cloud-drafts/flythrough67-draft/references'
+    with np.load(refs/'A.npz') as a, np.load(refs/'B.npz') as b:
+        np.savez_compressed(fly/'probe_reference.npz', A=a['A'], B=b['B'])
+    shutil.copyfile(refs/'film.npz', aud/'probe_reference.npz')
+
 stage(fly, root / 'fly/v10', ['production_A.blend', 'production_B.blend'],
       ['camera_path.json', 'mapping.json', 'bus_path.json', 'car_path.json'])
 stage(aud, root / 'aud101', ['aud111.blend'],

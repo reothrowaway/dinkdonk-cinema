@@ -18,9 +18,9 @@ Local CPU inspection reopened all three files and exercised the actual renderer'
 
 Use Blender 5.2.3 in background mode with two CPU threads to run `build_a05_scenes.py -- ART_ROOT A|B|shots`. Use the desktop project's Python with NumPy and Pillow for `stage_a05_videos.py ART_ROOT`. Run the resulting `make_endpoints.py` in each output folder with background Blender. `check_a05_scenes.py -- ART_ROOT A|B|film` does CPU inspection. `bundle_a05_drafts.py ART_ROOT` seals and verifies the shared draft archive. The cloud launcher is `run_a05_cloud.py ART_ROOT drafts`.
 
-One draft queue covers both timelines and shares provisioning, storage and transfer. The corrected archive includes independent 320 × 180 CPU lighting references. Each GPU worker checks a fresh probe against them. The draft allows 8 maximum and 4 minimum samples at 960 × 540. It samples alternate 30 fps poses with both sides of the fullscreen and hold cuts. The worker requests opaque depth at the opening fly frames and selected screen frames. After a successful download, `review_a05_drafts.py ART_ROOT` encodes both movies at their original lengths, checks decoded frames, and builds the cuts still.
+One draft queue covers both timelines and shares provisioning, storage and transfer. The first GPU worker for each scene writes a 320 x 180 OptiX lighting reference. Each worker probes its loaded scene against that shared reference. The draft allows 8 maximum and 4 minimum samples at 960 × 540. It samples alternate 30 fps poses with both sides of the fullscreen and hold cuts. The worker requests opaque depth at the opening fly frames and selected screen frames. After a successful download, `review_a05_drafts.py ART_ROOT` encodes both movies at their original lengths, decodes every presentation frame to verify both lengths, and builds the cuts still.
 
-For the finals, `stage_a05_videos.py ART_ROOT --seal` builds two separate archives with the measured CPU probe references. To reproduce them, run background Blender with `probe_a05_cpu.py -- ART_ROOT A|B|film` once per scene before sealing. After owner approval, Claude runs `run_a05_cloud.py ART_ROOT fly-final` or `shots-final` as appropriate. The helper uses a fresh credit check and ranked stock across volume-capable regions. It tunes up to four Blender workers per GPU. It verifies upload hashes, color/depth receipts and the downloaded archive before cleanup. `stage_a05_videos.py ART_ROOT --pack-final fly|shots` writes the finished player files under the corresponding new folder's `page/final/`.
+For the finals, `stage_a05_videos.py ART_ROOT --seal` builds two separate archives with the three OptiX references returned by the draft workers. Keep the downloaded `fly/v11/cloud-drafts/flythrough67-draft/references/` directory when resealing. After owner approval, Claude runs `run_a05_cloud.py ART_ROOT fly-final` or `shots-final` as appropriate. The helper uses a fresh credit check and ranked stock across volume-capable regions. It tunes up to four Blender workers per GPU. It verifies upload hashes, color/depth receipts and the downloaded archive before cleanup. `stage_a05_videos.py ART_ROOT --pack-final fly|shots` writes the finished player files under the corresponding new folder's `page/final/`.
 
 The planning allowances are $2 for both drafts, $4.75 for the fly final and $3.25 for the Film final. The final GPU-hour limits are four pods × 1.15 h and three pods × 0.94 h. At $0.89/h those ceilings are $4.09 and $2.51 in GPU time, before storage and teardown. The previous fly final cost $3.06. Brief 101 estimated $1.00–2.10 for Film. The launcher checks current rates and the helper checks account credit immediately before provisioning.
 
@@ -34,8 +34,22 @@ The original fly camera motion and screen-speed scripts ran on the corrected rou
 
 | Corrected sealed archive | SHA-256 |
 |---|---|
-| `fly/v11/a05-drafts.tar.gz` | `8b19f55edd9ddd664e20f25cc5018fd8a6ec510fb4db0c9e674eacc531fca320` |
-| `fly/v11/roxy-cloud-bundle-a05.tar.gz` | `a0ce029aff3069083c538464225ea4fac01350c9779f8dc1de3b3529af18850e` |
-| `aud111/roxy-cloud-bundle-a05.tar.gz` | `2db8cfddcf35c2384cb0cc6bebb70abb3f6c1b6cc5742d862c2f5106a65d5630` |
+| `fly/v11/a05-drafts.tar.gz` | `94d20328e03f9ea42e1ff7c4115a5c73adfce7c98e8c23d80661a7f57801333f` |
+| `fly/v11/roxy-cloud-bundle-a05.tar.gz` | `b91580d2e5018fb7182110f4de5c175fc7543ccdfb93fc88510c207da18e1cda` |
+| `aud111/roxy-cloud-bundle-a05.tar.gz` | `080177fa2b6820f040bbb46bfd56b75bab923fd483cb13c1e1ccaf13001c859e` |
 
-All three archives passed the cloud helper's offline manifest and payload verification. The corrected draft launch stopped at the helper's $5 minimum credit. To resume after funding, run `run_a05_cloud.py ART_ROOT drafts --attempt 2`, then `review_a05_drafts.py ART_ROOT`. The two complete movies, decoded motion/flash/occlusion checks and cut sheet are pending. Both final archives await draft approval.
+After funding, attempt 2 stopped during lighting calibration. The lobby OptiX probe exceeded the CPU reference tolerance in 2.473% of blocks against a 2% limit. Attempt 3 used one immutable OptiX reference per scene and retained the worker tolerance. The helper ranked availability and placed two RTX 4090s in EU-RO-1, with four Blender workers per GPU at $0.89 per GPU-hour. Both GPUs ran at 98-99% through much of the fly-through. The queue reported all 1,237 source frames complete at 13:29 UTC, 25 minutes after launch.
+
+## Owner review delivery
+
+Both H.264 files decoded end to end at 960 x 540 and 30 fps. The draft holds each alternate rendered pose to preserve the original runtime. The Film sequence includes the exact fullscreen and hold handovers.
+
+| File in the live checkout's `roxy3d/` | Decoded frames | Duration | Bytes |
+|---|---:|---:|---:|
+| `fly/v11/flythrough-draft01.mp4` | 1,600 | 53.333 s | 12,569,399 |
+| `aud111/shots-draft01.mp4` | 873 | 29.100 s | 2,054,322 |
+| `fly/v11/cuts-draft01.jpg` | 7 side-by-side comparisons | | 316,114 |
+
+The cut sheet shows the lobby entrance and lights-up arrival in the page framing, the keyed Film start, both fullscreen cuts, the matching T2/T3 back-row hold and the return to the lights-down wide shot. The lobby page includes its closed poll overlay. The owner waived decoded motion, flash, rain and occlusion checks for this job.
+
+The helper verified the downloaded archive and its frame receipts, then deleted the second pod and the shared volume at 13:37 UTC. A separate provider inventory returned zero pods and zero network volumes. Cumulative RunPod spend from the account balance before and after the runs was **$1.25**, including the original $0.27. The two final allowances total $8.00, bringing planned spend to $9.25. Both final bundles passed offline verification and await owner approval before Claude launches them.

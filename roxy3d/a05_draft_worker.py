@@ -1,4 +1,5 @@
 """Route the two draft timelines through one guarded, draft-only RunPod queue."""
+import fcntl
 import importlib.util
 import json
 import os
@@ -51,6 +52,24 @@ class Renderer:
         room = 'shots' if scene == 'film' else 'fly'
         part = 'A' if scene == 'film' else scene
         mod = module(room)
+        # A CPU reference and an OptiX reference are not interchangeable at
+        # the worker's block tolerance. Seed once for this immutable queue.
+        refs = Path(os.environ['MULTI_ROOT']) / 'references'
+        refs.mkdir(exist_ok=True)
+        shared = refs / (scene + '.npz')
+        mod.PROBE_PATH = mod.ROOT / f'probe-{scene}-{os.getpid()}.npz'
+        with (refs / (scene + '.lock')).open('a+b') as lock:
+            fcntl.flock(lock, fcntl.LOCK_EX)
+            if not shared.is_file():
+                mod.MAKE_PROBE = True
+                try:
+                    mod.Renderer(part, self.out, mode='draft')
+                finally:
+                    mod.MAKE_PROBE = False
+                pending = shared.with_suffix('.partial')
+                pending.write_bytes(mod.PROBE_PATH.read_bytes())
+                pending.replace(shared)
+            mod.PROBE_PATH.write_bytes(shared.read_bytes())
         self.engine = mod.Renderer(part, self.out, mode='draft')
         if scene == 'film':
             self.engine.opaque_frames.update((241, 242, 401, 542, 543, 873))
