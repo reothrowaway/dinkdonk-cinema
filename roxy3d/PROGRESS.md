@@ -4151,3 +4151,5 @@ Produced the lights-up and lights-down plates, depth layers and animated door sh
   SHA-256. Zip (`--base-package dist/pkg-flick/...  --out dist/pkg-emote/...`) now dist/DinkDonk-Cinema.zip (previous
   kept as DinkDonk-Cinema-29nov-flicker.zip); smoke test on 18772 with real chat: fresh room's auditorium 46 walkers in
   75 s, lobby 48, 0 console errors. Test servers and relay stopped.
+- Owner, 29 Nov 2026: tested the screen sync, fades and flicker fixes himself in his OBS - "it works okay". The
+  portable-OBS recording of the final T1/T2/T3 is not needed. Open leads stay as logged (twin layers, look cost).
