@@ -3851,3 +3851,7 @@ Revised the house-lights-up still from Opus's six review points and Claude's sea
 ## 29 Nov 2026 (Astra) — Moody auditorium ImageGen concept 03
 
 Owner review images in the live checkout: `roxy3d/aud-moody/cinema_moody_concept03.png` (1920×1080) and `roxy3d/aud-moody/compare-concept03.jpg` (390,197 bytes). Four magenta sconces, cyan stage and corridor pools, amber stair lamps and EXIT halos light the room. Carpet median is 6.7 at the prior sample positions, down from 19.8 in draft 02. The comparison labels and both stair routes read at phone landscape width. Sources, ImageGen prompt and image measurements are in the Concept 03 section of `roxy3d/NOTES-A02-moody-auditorium.md`. Awaiting the owner's choice.
+
+## 29 Nov 2026 (Astra) — Moody auditorium draft 03, lights down
+
+Built the approved ImageGen concept 03 from the saved draft 02 scene. The 1920×1080 still and editable scene sit beside draft 02 in the live art checkout's `roxy3d/aud-moody/`. Open `compare03.jpg` for today's room, the approved concept and the Blender result. Camera, all 3,033 geometry objects and all face material assignments match draft 02. The 89 original materials differ only in 13 emission strengths. Carpet median is 5.1, seats 4.9, stairs 23.0 and corridor 21.0. Both screens read 58–60 gray. The final OptiX render took 36.07 s. Builder and notes are on local branch `art/moody-auditorium`. The lights-down candidate is ready for visual review. Page integration and a real-chat fade remain open.

@@ -109,3 +109,22 @@ The selected image was generated at 1672×941 and resized as a whole frame to 19
 At the draft 02 sample positions, median display luma fell from 19.8 to 6.7 on the carpet, from 24.2 to 5.7 on the upholstery, and from 29.1 to 21.2 on the stair surfaces (0–255). These are samples of an ImageGen painting at matching coordinates. The darker center seats are easiest to distinguish by their top edges.
 
 The three-panel sheet `aud-moody/compare-concept03.jpg` shows today's draft 14, Blender draft 02 and ImageGen concept 03 from left to right. Its 3466×810 JPEG is 390,197 bytes. The owner's choice on the concept is the next decision.
+
+## Draft 03
+
+29 Nov 2026 (Astra). Built the owner's approved concept 03 as a lights-down twin of Blender draft 02. The comparison sheet `aud-moody/compare03.jpg` shows today's draft 14, the approved concept and the Blender result. The editable scene is `aud-moody/roxy_cinema_moody03.blend`. The full-size still is `aud-moody/cinema_moody_draft03.png`.
+
+The builder opens the saved draft 02 scene. It switches off the seating, floor, passage, curtain and corridor fills. The world contributes zero illumination to surfaces. Four existing wall sconces throw magenta up and down the acoustic ribs and graze the seat tops across the hall. The 25 amber aisle-end lamps each throw a short pool onto the adjacent tread. The red and green EXIT lights remain local. Five cyan cove lights wash the stage edge, and three poster lights pick out separate pools on the corridor runner. Finite area lights at the screen and its cross-aisle reflection supply the cool highlights on the front seats and accessibility plaques. The camera-facing film-screen shader is identical in both scenes.
+
+Checked the saved scenes side by side. All 3,033 evaluated geometry objects matched, including transforms, vertices, topology, face material assignments and camera visibility. The camera, projection, exposure and render settings also matched. The same 89 materials and shader links are present. Thirteen materials differ only in emission strength, principally to remove the lights-up glow from carpet, seats and wall finishes. The draft 02 scene and still also matched their SHA-256 values from the start of the job.
+
+| Surface | Draft 02 lights-up | Approved concept 03 | Draft 03 lights-down |
+|---|---:|---:|---:|
+| Hall carpet | 19.8 | 6.7 | 5.1 |
+| Seat upholstery | 24.2 | 5.7 | 4.9 |
+| Stairs and upper landings | 29.1 | 21.2 | 23.0 |
+| Corridor floor and runner | 31.3 | 20.9 | 21.0 |
+
+Values are median display luma on the same 0–255 scale and sample coordinates as draft 02. The seat tops and both aisle routes read at reduced size. The center upholstery is a little darker than the concept, and the stage cove is more continuous. Over 90,318 screen-interior pixels, the two Blender renders both measured 58–60 gray. Of those pixels, 89,371 matched exactly and the greatest channel difference was one display byte. The geometry check supports a future lights-up/lights-down pair. A page fade with real chat is still unverified.
+
+The final 1920×1080 still took **36.07 s** on the local RTX 3050 with Cycles OptiX, adaptive 64–384 samples at .007, seed 341997, OptiX denoising and AgX Medium High Contrast. The comparison JPEG is 3466×810 and 368,126 bytes. The builder is `roxy3d/build_cinema_moody03.py`. The live checkout's `roxy3d/qa-night/moody-aud-28nov/` contains `render03-delivered.log`, `verify03-delivered.log` and `luma03.json`. The OptiX disk-cache warning recurred and the final render saved successfully.
