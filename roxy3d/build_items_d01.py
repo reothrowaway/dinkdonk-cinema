@@ -10,6 +10,8 @@ import time
 ROOT = Path(__file__).resolve().parents[2] / "standby" / "roxy3d"
 OUT = ROOT / "items-d"
 QA = ROOT / "qa-night" / "items-d-29nov"
+REFERENCES = QA
+REVISION = "01"
 LAYERS = OUT / "draft-layers"
 BLEND = OUT / "items_d01.blend"
 ROOM = ROOT / "qa11"
@@ -483,9 +485,10 @@ def build():
     bpy.ops.wm.save_as_mainfile(filepath=str(BLEND),compress=True)
 
 
-def render(state):
+def render(state, frame=None):
     bpy.ops.wm.open_mainfile(filepath=str(BLEND))
     sc=bpy.context.scene
+    if frame is not None:sc.frame_set(frame)
     pref=bpy.context.preferences.addons["cycles"].preferences
     pref.compute_device_type="OPTIX";pref.refresh_devices()
     for dev in pref.devices:dev.use=dev.type=="OPTIX"
@@ -624,14 +627,14 @@ def auditorium_draft(groups,fit):
         x,y=stage_point(u,v,z);im=read_cell(groups,"litter-"+k,var)
         place(label,im,x-im.width/2,y-im.height*.62,u,v,z)
     u,v,z=6.15,4.14,24;x,y=stage_point(u,v,z)
-    body=Image.open(QA/"FLIPMYBURGER.png").convert("RGBA").resize((32,32),R)
+    body=Image.open(REFERENCES/"FLIPMYBURGER.png").convert("RGBA").resize((32,32),R)
     place("FLIPMYBURGER aisle vendor",body,x-16,y-32,u,v,z)
     tw=round(32*.95);tray=stack([read_cell(groups,"vendor",i,scale=2) for i in range(len(VENDOR))]).resize((tw,round(tw*32/60)),R)
     place("fully stocked vendor tray",tray,x-tw/2,y+4-tray.height,u,v,z)
     for row_id,u,part in [("F",6.1,"phone"),("D",11.7,"glasses")]:
         row=next(r for r in LAYOUT["rows"] if r["row"]==row_id);v=row["v"];z=row["floor_zpx_world"]
         x,y=stage_point(u,v+.2,z+48);_,yb=stage_point(u,v+.29,z+62);grow=1.2;side=round(45*LAYOUT["camera"]["k"]*grow)
-        actor=fit if part=="glasses" else Image.open(QA/"FeelsGoodMan.png").convert("RGBA")
+        actor=fit if part=="glasses" else Image.open(REFERENCES/"FeelsGoodMan.png").convert("RGBA")
         head=actor.resize((side,side),R)
         if part=="glasses":
             g=read_cell(groups,"glasses",scale=2).resize((round(.66*side),round(.66*side*30/72)),R)
@@ -644,7 +647,7 @@ def auditorium_draft(groups,fit):
             # Phone housing center sits at the center of the previous 7 x 10 CSS box.
             cx=x-.18*side+.5*grow;cy=yb-8*grow
             place("phone",im,cx-im.width*.5,cy-im.height*.56,u,v+.2,z+48)
-    still=OUT/"items-d-draft01.png";scene.convert("RGB").save(still)
+    still=OUT/f"items-d-draft{REVISION}.png";scene.convert("RGB").save(still)
     actual=np.array(Image.open(still));delta=(actual!=np.asarray(base)).any(axis=2);mask=np.asarray(permitted)>0
     verify={"baseline":"qa11/cinema_draft_14.png","sha256":hashlib.sha256((ROOM/"cinema_draft_14.png").read_bytes()).hexdigest(),
             "size":list(base.size),"outside_pixels":int((~mask).sum()),"outside_changed":int((delta&~mask).sum()),
@@ -653,7 +656,7 @@ def auditorium_draft(groups,fit):
     return verify
 
 
-def comparison_sheets(exports):
+def comparison_sheets(exports,show_dark_glasses=False):
     from PIL import Image,ImageDraw,ImageFont,ImageOps
     R=Image.Resampling.LANCZOS
     w,h=570,380;bg=(33,30,35)
@@ -672,6 +675,11 @@ def comparison_sheets(exports):
             for k,i,c,sz in [("kernels",1,(91,119),(132,98)),("box",0,(283,112),(141,120)),("cup",1,(465,116),(140,110)),
                               ("wrapper",0,(183,263),(157,92)),("napkin",2,(389,258),(137,109))]:
                 fit(panel,tight(exports["lit",f"{k}-{i}"]),c,sz)
+        elif key=="glasses" and show_dark_glasses:
+            labels=ImageDraw.Draw(panel)
+            for j,(state,caption) in enumerate([("lit","House lights up"),("dark","Lights down")]):
+                labels.text((18,9+j*184),caption,font=font,fill=(223,218,219))
+                fit(panel,tight(exports[state,key]),(w/2,110+j*180),(450,143))
         else:
             if key=="phone":im=exports["dark","phone"]
             elif key=="glasses":im=exports["lit","glasses"];size=(466,180)
@@ -685,26 +693,27 @@ def comparison_sheets(exports):
                 pos=(round(w/2-(bb[0]+bb[2])*scale/2),round(h*.53-(bb[1]+bb[3])*scale/2))
                 panel.alpha_composite(im.resize((round(im.width*scale),round(im.height*scale)),R),pos)
             else:fit(panel,tight(im),(w/2,h/2),size)
-        with Image.open(QA/(key+"-today.jpg")) as current:
+        with Image.open(REFERENCES/(key+"-today.jpg")) as current:
             original=current.copy()
             if key=="phone":original=original.crop((219,144,501,332))
-        images=[original,Image.open(QA/(key+"-concept.jpg")),panel.convert("RGB")]
+        images=[original,Image.open(REFERENCES/(key+"-concept.jpg")),panel.convert("RGB")]
         sheet=Image.new("RGB",(w*3+24,h+78),(23,21,27));d=ImageDraw.Draw(sheet)
         d.text((6,4),title,font=titlefont,fill=(246,239,226))
         for i,(im,label) in enumerate(zip(images,["1. Current page drawing","2. Researched ImageGen draft","3. Blender render"])):
             x=6+i*(w+6);d.text((x,38),label,font=font,fill=(223,218,219))
             sheet.paste(ImageOps.fit(im,(w,h),method=R),(x,70))
-        sheet.save(OUT/(key+"-compare01.jpg"),quality=94,subsampling=0)
+        sheet.save(OUT/(key+"-compare"+REVISION+".jpg"),quality=94,subsampling=0)
 
 
-def assemble():
+def assemble(preserve_layers=None,show_dark_glasses=False):
     from PIL import Image
     import numpy as np
     guard();masters={s:Image.open(QA/(s+"-master.png")).convert("RGBA") for s in ("lit","dark")}
     groups,exports=build_layers(masters)
+    if preserve_layers:preserve_layers(groups)
     i=NAMES.index("fit-head");x=i%COLS*W*SS;y=i//COLS*H*SS
     fit=masters["lit"].crop((x,y,x+W*SS,y+H*SS));fit=fit.crop(fit.getchannel("A").getbbox())
-    verify=auditorium_draft(groups,fit);comparison_sheets(exports)
+    verify=auditorium_draft(groups,fit);comparison_sheets(exports,show_dark_glasses)
     for key,spec in groups.items():
         for scale in [1,2]:
             with Image.open(LAYERS/(key+("@2x" if scale==2 else "")+".png")) as atlas:
