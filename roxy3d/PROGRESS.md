@@ -4169,3 +4169,8 @@ Produced the lights-up and lights-down plates, depth layers and animated door sh
   rotation as above, held slides work, an old "curtain" command is ignored, panel picker and groups right, lobby loads,
   0 errors. The owner's running 18770 still has the old room.js in memory (compatible with the new pages); it loads
   the new one on its next restart.
+- Shipped (same turn): 760bef4b pushed. Hosted: 9 files uploaded (incl. room.js, discussion.js, the dinkdonk seed),
+  the 4 retired shadow-round/sing-along copies deleted, service restarted (all rooms reloaded), healthz ok, 11,960
+  server files = local build by SHA-256. Zip (`--base-package dist/pkg-emote/... --out dist/pkg-trim/...`) now
+  dist/DinkDonk-Cinema.zip (previous kept as DinkDonk-Cinema-29nov-emote.zip), no shadow-round/sing-along inside;
+  smoke test on 18772 with real chat: fresh auditorium 20 walkers in 75 s, lobby 32, panel loads, 0 errors.
