@@ -539,3 +539,9 @@ onto real walls; ripples read as ring outlines in a still - check they stay soft
 94. Owner 28 Nov 2026: everything static the page draws should be made in Blender, "so they look like the rest of the
     scene", with animations like the doors (example: the poll screen's roll-out/roll-in and its projector). Audit of
     the list: roxy3d/lobby-items/page-drawn-audit-28nov.md. Astra job 03, stage A = poll screen + projector (LIVE everywhere 29 Nov, out10tpoll).
+95. Owner 29 Nov 2026: "the scenes are flickering when zooming in and out, and changing brightness" (both rooms, while
+    he streamed). Test it AFTER he stops streaming (he says when): reproduce in the portable QA OBS and headless Edge
+    with real chat at 60, 30 and uncapped, wide <-> close zooms in both rooms and the auditorium lights down/up (also
+    zooms during the fades); then bisect against today's changes (Blender poll screen 33d80c00, lobby items db651e92,
+    retired packs e6cc8643, auditorium draft 15 24ee91e6; backups in backups/2026-11-29-*) and the cinema filters.
+    Fix the cause without lowering the render resolution; compare before/after at wide and close framing.
