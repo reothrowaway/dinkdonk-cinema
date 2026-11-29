@@ -19,6 +19,7 @@
 <html lang="en">
 <head>
 <meta charset="utf-8">
+<link rel="icon" href="data:,">
 <title>Lobby QA</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
@@ -535,6 +536,7 @@
 <script src="shared/page-look.js"></script>
 <script src="shared/core.js"></script>
 <script src="shared/cinema.js"></script>
+<script src="shared/poll-screen.js"></script>
 <script src="shared/live.js"></script>
 <script>
 (() => {
@@ -6903,6 +6905,7 @@ void main() {
   }
   function applyArtRes() {
     const two = art.scale2x && dpr() > 1.3;
+    pollScreen.layers?.resolution(two);
     // the 58 wet sheets (soft additive rain highlights) stay 1x: at @2x they decode to ~590 MB, more than
     // Chrome's image cache holds, so it re-decoded them every frame (~10 fps; 1x: ~53 fps). ?wet2x=1 = old way
     const wet2x = q.get('wet2x') === '1';
@@ -7091,6 +7094,11 @@ void main() {
     const standee = artImgs.filter(([, f]) => /corridor_standee_1(_00)?(@2x)?\.png$/.test(f)).map(([im]) => im);
     Object.assign(pollScreen, { el, cloth, img, standee });
     buildProjector();
+    if (ART_DIR === 'out10t' && window.createPollLayers) {
+      pollScreen.layers = window.createPollLayers({ world, legacy: pollScreen, width: PS.W - 20,
+        height: PS.H - 34, enabled: () => POLLSCREEN });
+      pollScreen.layers.resolution(art.scale2x && dpr() > 1.3);
+    }
   }
   // ---- the projector: on a bracket high on the corridor's left wall (u = 0), between its posters and the restroom,
   // aimed across the corridor at the screen; from the front it would sit right over the picture and hide its beam ----
@@ -7184,6 +7192,7 @@ void main() {
   }
   // lit = the projector is on and the picture shows; it comes on once the cloth is down, and goes off first on the way up
   function setProjector(on) {
+    pollScreen.layers?.lamp(on);
     pollScreen.el?.classList.toggle('lit', on);
     pollScreen.beam?.classList.toggle('on', on);
     pollScreen.body?.classList.toggle('on', on);
@@ -7199,15 +7208,16 @@ void main() {
     if (!animate) pollScreen.cloth.style.transition = 'none';
     pollScreen.el.classList.toggle('down', open);
     if (!animate) { void pollScreen.cloth.offsetHeight; pollScreen.cloth.style.transition = ''; }
+    pollScreen.layers?.move(open, animate);
     pollScreen.open = open;
     clearTimeout(pollScreen.lampT);
     clearTimeout(pollScreen.standeeT);
     // speech bubbles keep off the lowered screen (a soft rect: beside it if there is room, over it only if not)
-    if (open && !pollScreen.softRect) softRects.push(pollScreen.softRect = pollScreenBox());
-    if (!open && pollScreen.softRect) { softRects.splice(softRects.indexOf(pollScreen.softRect), 1); pollScreen.softRect = null; }
+    if (POLLSCREEN && open && !pollScreen.softRect) softRects.push(pollScreen.softRect = pollScreenBox());
+    if ((!open || !POLLSCREEN) && pollScreen.softRect) { softRects.splice(softRects.indexOf(pollScreen.softRect), 1); pollScreen.softRect = null; }
     if (open) {
-      for (const im of pollScreen.standee || []) im.style.visibility = 'hidden';
-      if (animate) pollScreen.lampT = setTimeout(() => { if (pollScreen.open) setProjector(true); }, 2700);   // after the unroll
+      for (const im of pollScreen.standee || []) im.style.visibility = POLLSCREEN ? 'hidden' : '';
+      if (animate) pollScreen.lampT = setTimeout(() => { if (pollScreen.open) setProjector(true); }, 2600);   // after the unroll
       else setProjector(true);
     } else {
       setProjector(false);
@@ -7481,6 +7491,13 @@ void main() {
     POLLSCREEN = !!on;
     if (POLLSCREEN && art && lobbyReady) startPollScreen();
     for (const el of [pollScreen.el, nextBoard]) if (el) el.style.display = POLLSCREEN ? '' : 'none';
+    pollScreen.layers?.enabled();
+    if (pollScreen.el) {
+      for (const el of [pollScreen.body, pollScreen.beam]) el.style.display = POLLSCREEN ? '' : 'none';
+      for (const im of pollScreen.standee) im.style.visibility = POLLSCREEN && pollScreen.open ? 'hidden' : '';
+      if (POLLSCREEN && pollScreen.open && !pollScreen.softRect) softRects.push(pollScreen.softRect = pollScreenBox());
+      if (!POLLSCREEN && pollScreen.softRect) { softRects.splice(softRects.indexOf(pollScreen.softRect), 1); pollScreen.softRect = null; }
+    }
     if (!POLLSCREEN && director.spot) { director.spot = null; endFollow(); }   // the camera was on the poll: back to wide
   }
   function zoomToPollScreen() {
