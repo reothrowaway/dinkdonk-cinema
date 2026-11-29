@@ -3853,3 +3853,27 @@ Uncapped zooms with Neon rain averaged 269.0 fps in Normal and 276.9 fps in Mood
 - Disk: C: had 1.6 GB free (a worktree checkout failed); removed the merged one-lobby worktree and my zip build folder (now ~4 GB). Asked the owner about deleting the older zips and build folders in dist (~8 GB). Codex usage 10%.
 
 29 Nov 2026 — (Claude) Astra job 04 batches C and D passed independent Opus review (drafts only; nothing packed, wired or live). Batch C (lobby, draft 02): city haze baked behind the skyline, searchlight beam sweeps (25 angles per lamp, 13 s / 16 s, softer and wider after review), four slate-grey pigeons (perched + 10 take-off poses), apartment TV flicker (14 exposures on the 6.1 s clock), and the BRIDGE OUT board painted out of the art (patches for base and occluder; invisible per review; 0 px outside the item rects differ from out10t). Batch D (auditorium sprites, draft 02, neutral enough for draft 14 and the Moody draft): phone glow, litter (5 kinds, 20 variants, lit and dark), vendor tray (golden popcorn, 3 colas and 2 popcorns removable one by one, 32 stock combinations), interval ices tray (rounded oxblood case), cardboard 3-D glasses (page should use the lit row: the emote's brightness filter dims it once). Projection port deferred until the owner picks the auditorium look. Page notes for wiring: draw searchlight beam B above the marquee art (out10tm); test rain and a walker over the bridge patch; vendor tray about emW x 1.1 wide and 2-3 px lower. Branch `art/items-batches` a3245367, Codex session `01a22494-…`. All five art jobs of this session sent to the owner; waiting for his OK before any production render, pack or page wiring. Codex usage 16%.
+
+## 29 Nov 2026 (Claude, visual-upgrades session): concept/draft 03, poll screen pack, clean-up, Codex paused
+
+- Moody auditorium: owner asked for a moodier room where the practical lights are the only light. Astra (job 02)
+  made ImageGen concept 03 (owner approved), then Blender draft 03 = draft 02's scene with only the lighting changed
+  (13 emission strengths; 36 s render; `roxy3d/aud-moody/cinema_moody_draft03.png`, `roxy_cinema_moody03.blend`,
+  branch `art/moody-auditorium` 0db92d94). Owner's idea: draft 02 = lights-up, draft 03 = lights-down state.
+  Independent Opus review: PASS, five optional polish points (right curtain folds, sconce wash less violet, warmer
+  rear landing by the green EXIT, softer corridor pools, and don't stack the page's own lights-down dimming on it).
+- Poll screen: owner OK'd the full render. Astra (job 03) staged `roxy3d/out10tpoll/` (16-pose unroll in 4 depth
+  bands, lit hold, projector light layers, 1x/2x, manifest + SHA-256; branch `art/lobby-blender-items` 7a913f68).
+  Page wiring started on that branch (merge of main 542b4f02, uncommitted edits to lobby.html, lobby-qa.html,
+  package/art.js, new shared/poll-screen.js) and was PAUSED at the owner's word while he streams; resume with
+  `codex exec resume 01a2248c-1ce4-7743-95ad-c88f3167b1a4`. Not live.
+- Clean-up (owner approved the "safe" group of the read-only audit, `cleanup-audit-29nov.md` in the session notes):
+  deleted the four old dist zips and build folders, then 395 untracked paths (old fly-through renders v7/v8/prod,
+  RunPod tarballs, Godot capture frames, old lobby packs and staging out/out2-9/out10c-i/out10r2-3/work folders,
+  render runtimes, qa11 drafts 11-12 and runtimes, QA frames/profiles/traces, backups zips and pre-28 Nov page
+  backups, audit/, untracked concept drafts) and the merged worktrees standby-secfix, standby-page-filters,
+  standby-integration-20261128, standby-experimental-night (its sandbox-owned audit/ folder, 344 KB, is left).
+  roxy3d/ASTRA-01-page-filters.md was copied from page-filters first. A git check skipped tracked files (none hit).
+  Left: roxy3d/fly/v8/smoke76/run-* (Codex sandbox owner, permission denied). C: free went to about 86 GB.
+  Not done (owner's "risky" group B): live fly-through raw frames, 26-28 Nov QA videos, dist/web, retired packs
+  out10s/r/m/l/p/ps/mist (still shipped by package/art.js), retired-art .blend files, caches.
