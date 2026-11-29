@@ -1333,7 +1333,6 @@
     // moves that to page load: no decode at the fade on 6 of 6 fresh loads. Held frames: within the run-to-run spread.
     // window.__bgWarm = 0 (test only): rest at 0 as before.
     const bgText = Math.max(window.__bgWarm === 0 ? 0 : DIM_WARM, dimFade.level).toFixed(3);
-    if (audItems && bgText !== dimFade.bgText) $('stage').style.setProperty('--aud-house', dimFade.level.toFixed(3));
     if (bgText !== dimFade.bgText) { dimFade.bgText = bgText; const bgDim = $('bg-dim'); if (bgDim) bgDim.style.opacity = bgText; }
     // Resting CSS takes over when the fade reaches its endpoint. Applying the
     // dark filters on the first frame used to paint the end state before the fade.
@@ -1359,6 +1358,8 @@
     }
     for (let i = 0; i < n; i++) {
       const b = (bandClock.first + i) % BANDS;
+      // the Blender items' lit/dark crossfade: on the room's clock with the dim pieces (one repaint per update)
+      if (b === 0) audItems?.house(dimFade.level.toFixed(3));
       if (text !== dimClock.text[b]) {
         dimClock.text[b] = text;
         if (b === 0) { dimFade.text = text; if (doorShot?.dim) doorShot.dim.style.opacity = text; }

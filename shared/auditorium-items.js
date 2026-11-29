@@ -11,6 +11,15 @@ window.createAuditoriumItems = function (stage) {
     return node;
   };
   const sheets = {}, images = {}, densities = new Map();
+  const tiles = new Set(); let house = '0';
+  function setHouse(value) {
+    if (value === house) return;
+    house = value;
+    for (const root of tiles) {
+      if (root.isConnected) { root.dataset.seen = '1'; root.style.setProperty('--aud-house', value); }
+      else if (root.dataset.seen) tiles.delete(root);
+    }
+  }
   let ready = false, desired = 1, current = 0, pending = [], failed = false;
   const defs = svg('defs');
   let manifest;
@@ -77,6 +86,10 @@ window.createAuditoriumItems = function (stage) {
   function tile(key, col = 0, attrs = {}) {
     const [w,h] = sheets[key].cell;
     const root = svg('svg',{width:w,height:h,viewBox:'0 0 '+w+' '+h,preserveAspectRatio:'none',...attrs});
+    // the house level lives on each tile, not on the stage: an inherited custom property on the stage restyled
+    // every element of the room on every frame of a lights fade (flicker check 29 Nov 2026)
+    root.style.setProperty('--aud-house', house);
+    tiles.add(root);
     root.style.overflow = 'hidden';
     root.style.isolation = 'isolate';
     for (const row of [0,1]) root.append(svg('use',{href:'#aud-sheet-'+key,x:-col*w,y:-row*h,
@@ -103,7 +116,7 @@ window.createAuditoriumItems = function (stage) {
       beam.style.mixBlendMode = 'plus-lighter';
     });
   }
-  return {resolution, whenReady, port, litterSizes, get ready(){return ready;},
+  return {resolution, whenReady, port, litterSizes, house: setHouse, get ready(){return ready;},
     litter(kind, variant) { return tile('litter-'+kind,variant%4,{class:'litter aud-litter'}); },
     phone(el) {
       if (el.dataset.audPhone) return;
