@@ -4147,3 +4147,7 @@ Produced the lights-up and lights-down plates, depth layers and animated door sh
   old auditorium 118 of 119 chatters "?" at 36 s, new 0 (and all emotes shown after the hold, screenshot
   qa-night/res-keepemote-slow.jpg); old lobby 50-53 "?", new 0; failing CDN, new auditorium 119-120 "?" after the
   retry. Live pages after promotion: 0 "?" on a slow CDN in both rooms, 0 exceptions.
+- Shipped (same turn): d6825940 pushed. Hosted: the 4 pages uploaded, healthz ok, 11,964 server files = local build by
+  SHA-256. Zip (`--base-package dist/pkg-flick/...  --out dist/pkg-emote/...`) now dist/DinkDonk-Cinema.zip (previous
+  kept as DinkDonk-Cinema-29nov-flicker.zip); smoke test on 18772 with real chat: fresh room's auditorium 46 walkers in
+  75 s, lobby 48, 0 console errors. Test servers and relay stopped.
