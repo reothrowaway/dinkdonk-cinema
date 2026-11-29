@@ -199,3 +199,74 @@ The 1280 × 720 still differs from the BOX-reduced out10t/full.png at **20,228 p
 The local live checkout holds `items_c02.blend`, `items-c-draft02.png`, four `*-compare02.jpg` sheets and `draft-layers02/layers.json` under `roxy3d/items-c/`. The stage rectangles and playback timings are listed under Batch C above. Draft 01's scene SHA-256 is `6906e58aa21f68a7cf01d53fc0c03e692c01ddf302df53c3206df5eeec5819e5`. Claude owns the page integration checks for beam B over the street marquee and for moving rain and a walker at the former board position.
 
 To reproduce, use [build_items_c02.py](build_items_c02.py) with background Blender in this order: `-- build`, then `-- haze`, `-- beams`, `-- pigeons` and `-- tv`. Assemble with Pillow/NumPy Python and `--assemble`. Final RTX 3050 exposures took **133.20 s** total (haze 12.32 s, paired beams 89.28 s, pigeons 19.00 s, TV 12.60 s), excluding startup and assembly. The new art and layers occupy 40.8 MiB. Verification, measurements and render logs are in `roxy3d/qa-night/items-c-29nov/draft02/`.
+
+## Batch D
+
+29 Nov 2026. Draft 01 covers the auditorium phone, five floor-litter kinds, FLIPMYBURGER’s concession tray, the interval ices tray and the wearable paper glasses. The review still uses the 1920 × 1080 `qa11/cinema_draft_14.png`. The source for camera rotation and stage projection is `qa11/cinema_layout_14.json`. The orthographic camera is elevated 30° with a 45° azimuth. The sprite studio follows draft 14’s broad warm overhead seating pools and cool screen return. The lights-down exposure lowers the house key and keeps the screen return and the handset’s own light independent.
+
+### Reference and model decisions
+
+The initial image searches used the five item descriptions from the assignment. The page audit and the two auditorium art drafts supplied the setting. The following visual references informed the modeled parts.
+
+| Item | References and translation into Blender |
+|---|---|
+| Phone | The late-1990s handset supplied the stub antenna, molded graphite casing, small screen, speaker grille and raised key rows. The night photographs informed the grip and light on the thumb pads. I used a cool display to preserve the existing texting cue, with separate soft spill reaching the lower face of any emote. [Science Museum Group, Nokia 6110](https://collection.sciencemuseumgroup.org.uk/objects/co8361924/nokia-6110-mobile-phone) · [Night phone portrait](https://unsplash.com/photos/person-looking-at-phone-in-dark-room-with-neon-light-FdYCZXpfXGI) · [Hand holding an illuminated handset](https://unsplash.com/photos/person-using-smartphone-camera-displaying-lights-nTSvjVD8n-c) |
+| Litter | Popped pieces have a toasted center and pale irregular lobes. The tipped carton has a tapered, striped exterior, kraft interior and spilled flakes. The sideways cup has a rolled lid, band and bent straw. The wrapper has crimped ends and a folded fin seam. The ivory napkin folds back on itself. Four seeded variants per kind cover all twenty page variants. [Scoular’s butterfly popcorn photo](https://www.scoular.com/wp-content/uploads/2023/05/EB_SGGO_Popcorn-Brochure_web_230425.pdf) · [Graphic Packaging concession cartons, buckets, cups and lids](https://www.graphicpkg.com/custom-content/uploads/2023/11/concessions-product-line.pdf) · [Gold Medal serving supplies and straws](https://tandtcinema-us.com/wp-content/uploads/2022/12/Gold-Medal-Catalog-2022.pdf) · [Serv-Pak flow-wrap seals](https://www.serv-pak.com/guides/flow-wrap/) · [Tork two-ply folded napkin](https://www.torkglobal.com/US/en/product/napkins-tableware/refills/interfold-dispenser-napkins/800700) |
+| Aisle vendor | A low walnut tray sits at the emote’s chest. The rear straps, side buckles, front lip and corner rivets belong to the carrier. The three blue lidded colas with yellow straws and two striped popcorn tubs stand separately, rear row first. The short straps keep the face visible at the page’s tray height. [Iowa Rotocast wearable carrier and harness](https://www.irpinc.com/products/hawker-elite) · [London Museum cinema usherette basket and carrying strap](https://www.londonmuseum.org.uk/collections/v/object-60663/basket/) · [Concession tubs and cold cups](https://www.graphicpkg.com/custom-content/uploads/2023/11/concessions-product-line.pdf) |
+| Interval ices | The heavier oxblood chest box has buff carrying straps, brass fittings, an ivory rim and an outlined ICES inscription. Four small paper tubs sit in the insert. The strawberry stock tub lifts out at the page’s handoff point. A matching service tub, birch spoon and separate taste of strawberry support the existing hand-to-mouth action. [MAVtech Museum’s Frosty Jack tray](https://horowhenua.kete.net.nz/item/b1e802d2-835d-4fc3-ab44-fed56f658e9b) · [Former usherette’s account of straps, loads and aisles](https://www.edinburghmusicreview.com/blog/look-at-the-stars-life-as-an-usherette-in-the-60s) · [Paper ice cream tub and wooden spoon photos](https://www.haokelaopackaging.com/Content/upload/pdf/202336845/3oz-paper-ice-cream-tubs.pdf?rnd=642) |
+| Cardboard 3-D glasses | A single die-cut ivory front has two actual openings, a shallow nose notch, folded temples and partially transparent acetate. Cyan is on picture left and red on picture right, following the page drawing. The fit model in the still has eyes behind both filters. [American Paper Optics filter colors](https://the3dmarket.com/products/anaglyph-electric) · [University of Arizona College of Optical Sciences, front and temple geometry](https://optics.arizona.edu/sites/default/files/2022-06/1_3D%20Pamphlet.pdf) |
+
+### Comparison panels and ImageGen prompts
+
+Panel 1 comes from headless Edge on a read-only loopback server in the live checkout, `auditorium.html?everyone=1&director=0&ctl=0` on port 18782. The audit still showed the seated room, but did not contain both tray events. A temporary review mount in the test browser displayed the page’s own phone CSS, litterImage outputs, VENDOR_TRAY SVG, interval-ices makeTray and wearGlasses drawing on the same dark matte. These are isolated captures of the actual drawings. The capture did not send a show command or create chatters. Panel 2 is the selected built-in ImageGen concept. Panel 3 comes from the reopened Blender scene’s transparent render, before downsampling to page size.
+
+The five prompts shared this framing instruction:
+
+> One centered product study for a subtle photoreal Blender miniature in a late-1990s purple-seat cinema. Plain solid near-black plum (#211e23) backdrop. Fixed orthographic camera elevated 30 degrees, looking down, broad soft house light from high picture left, restrained contrast, no outlines, no audience, no room, no captions or borders. Landscape 3:2 image, the complete subject within the middle 78% of the image, generous margins.
+
+**Phone**
+
+> A very small charcoal portrait handset held in two simplified cupped hands, facing us, leaning back slightly, its cool ice-blue lit rectangular screen illuminating only the inner thumb pads and creating a very restrained upward spill in the dark. Viewed mostly face-on, slight 3/4. Dark rounded casing, subtle speaker slit, solid screen without icons or letters. The hands disappear quickly into shadow below.
+
+**Litter**
+
+> A single group of five DISTINCT discarded concession objects on a dark carpet, ample gaps: top left a scatter of six irregular butter-ivory butterfly popcorn pieces, top middle one tipped-open red/cream striped tapered square carton spilling three kernels, top right one sideways white soda cup banded blue with white lid and bent straw; lower left one crinkled plum foil wrapper with bright wink at crimped edge; lower right a crumpled ivory paper napkin with distinct ridged folds. Deliberately equal importance, avoid overlapping. Objects clearly separated.
+
+**Aisle vendor**
+
+> A chest-worn cinema hawker tray ONLY, front edge almost horizontal with right side slightly receding. Shallow dark walnut/oxblood rectangular wood tray, aged brass low lip and corner rivets, harness attachments discreet, exactly THREE blue tapered paper colas with ivory lids, cream horizontal paper band and yellow straws in the back row, exactly TWO red/ivory vertically striped popcorn buckets filled with fluffy golden kernels in front filling gaps without obscuring colas. All five silhouettes readable. No branding or lettering. The cups occupy most of the tray.
+
+**Interval ices**
+
+> An old British cinema interval usherette tray, cropped to the tray and lower two tan straps rising diagonally inward with a gap in the middle. Rounded oxblood enamel chest box, ivory rolled rim, gold piping framing an ivory condensed serif 'ICES' on its front, top insert holding four distinct little cream paper ice-cream tubs some strawberry pink, some vanilla, one cocoa, rolled rims, small wooden spoons tucked at rear. Almost front-on, right side slightly receding. No vendor or costume, no poles. Show hardware and four tubs.
+
+**Glasses**
+
+> One classic pair of paper red/cyan anaglyph cinema glasses, front view slightly from above as if on a face. Die-cut warm ivory cardboard frame, two rectangular lenses with softly rounded corners, small nasal notch and narrow bridge. Picture LEFT lens translucent turquoise CYAN, picture RIGHT translucent cherry RED. Subtle board thickness, unprinted face and short folded temples glimpsed behind sides. No person, no logos. Broad essentially horizontal front, symmetrical and shallow.
+
+### Page layers and placement
+
+`items-d/draft-layers/layers.json` indexes straight-alpha PNGs at 1× and 2×. Each 2× cell has twice the listed pixel dimensions and the same logical anchor. Transparent padding belongs to its cell. Crop the cell before drawing. Lit and dark are separately rendered rows, in that order, except the dark-only phone. State selection, fades, busyness of the room, facing and events stay with the auditorium page.
+
+| Sheet | 1× cell and layout | Page placement and order |
+|---|---|---|
+| phone | 29 × 29, one cell, dark | The handset housing center is at (14.5, 16.2) in the padded cell. Align it with the center of the old 7 × 10 outer phone box. Keep the existing left offset of −0.18 × emote width − 3 and top of −up − 11 for that old box. The glow and fingers travel with the phone in front of the chatter. Hide the whole sprite during the off phase. |
+| litter-kernels / box / cup / wrapper / napkin | Each is 4 columns × 2 rows. Respective cell sizes are 28 × 13, 22 × 12, 18 × 9, 9 × 6 and 9 × 6. Columns are page variants 0–3. | Keep each kind’s existing fractional display width and height, multiplied by K × 2.6. The registration is (50%, 62%). Keep the seeded floor coordinate, flip and depthZ, including for the small paper and foil silhouettes. |
+| vendor | 60 × 32, 7 columns × 2 rows | Draw the common tray, available colas 1–3, available popcorn 1–2, then the front lip, all in the same box. Width is max(20, emW × .95). Center it horizontally and set top to 4 − height. Remove the first remaining cell of the sold type. |
+| ices | 65 × 45, 3 columns × 2 rows | Draw the loaded carrier with three permanent tubs, the removable strawberry tub, then the front lip. Left is −32.5 and top is −max(33, emH × .93). The removable tub sits at the original (29, 22) handoff point. |
+| serving | 38 × 42, 3 columns × 2 rows | Separate tub, spoon and scoop. Keep the page’s (19, 29.3) serving origin, scale and handoff path. Translate/flip the spoon and scoop together. Drive scoop visibility with the event’s taste phase and keep its existing finger overlay. |
+| glasses | 72 × 30, 1 column × 2 rows | Inside the emote box at left 17%, top 24%, width 66%. Keep the emote’s facing, scale and seated clipping, and the existing name hash for who wears them. |
+
+The still uses one floor example of each litter kind, FLIPMYBURGER on the cross-aisle at (u 6.15, v 4.14), a phone at seat row F (u 6.1) and the glasses on an anonymous emote-sized fit model at row D (u 11.7). The foreground depth slices and diagonal seat-back cut come from draft 14. Mixing a phone cue with a house-up vendor in one still is intentional for this review. The interval ices tray is visible in its comparison and sheets.
+
+**Moody draft 02.** Its red seats, warmer sconce pools and green screen-side carpet distinguish it from draft 14. The neutral sprites preserve the key from above, so their registrations and masks work in either look. If Moody is selected, I would give the dark paper undersides a faint burgundy return and the screen-facing edges a little more cool-green fill. The phone practical and the red/cyan filters already carry their own color.
+
+### Verification and handoff
+
+The delivered still matches draft 14 at all **2,068,495 pixels outside the placed rectangles**. Inside, 3,247 pixels changed. Source SHA-256 is `bcc0372fdeb8f7e7ca57c4725b1518a0b4b2e529cc803b8020e149ecfd5a8024`. I inspected the still at 960 px wide, the actual seat and aisle placements at native scale, and all five comparison sheets. The phone reads chiefly as the small blue display, and the two tiniest litter kinds read by silhouette and material color.
+
+I reopened the twenty exported PNGs and checked cell dimensions, visible content, distinct variants and light levels. All **32 combinations** of the five sale items give distinct vendor images in each of the four scale/lighting combinations. Removing the sale tub from the ices tray changes only pixels under that tub. The 2× glasses have interior alpha of 178/255 for cyan and 186/255 for red, allowing eyes to show through. Mean lit/dark 8-bit luma of common substantial-alpha litter pixels was 152/55 for kernels, 85/24 for boxes, 134/47 for cups, 95/23 for wrappers and 178/64 for napkins.
+
+The editable scene, five comparison JPEGs, auditorium still and runtime sheet candidates total **2.92 MiB** under the live checkout’s local `roxy3d/items-d/`. Reproduce with [build_items_d01.py](build_items_d01.py) in background Blender using `-- build`, `-- lit`, then `-- dark`. Each render reopens `items_d01.blend`. Use Pillow/NumPy Python with `--assemble` for the sheets and still. Final RTX 3050 exposures took **21.88 s lit and 24.35 s dark (46.23 s total)**, excluding startup and assembly. The original browser crops, selected ImageGen concepts, two review emote images, capture helper, timings and `verify.json` are in `roxy3d/qa-night/items-d-29nov/`. The two emote source assets are the public [FLIPMYBURGER](https://cdn.destiny.gg/4.68.0/emotes/69de32a6ee424.png) and [FeelsGoodMan](https://cdn.destiny.gg/4.68.0/emotes/665add4126d3f.png).
+
+Claude’s independent comparison and the event checks on the integrated page follow this draft.
