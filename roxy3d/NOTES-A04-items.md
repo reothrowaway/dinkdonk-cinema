@@ -109,3 +109,17 @@ Opus passed the menu boards and requested changes to the payphone, gumball machi
 The local art folder contains `items_b02.blend`, `items-b-draft02.png`, five `*-compare02.jpg` sheets, the sticker proof and `draft-layers02/`. The original scene still has SHA-256 `52aa476230b42633b2c213457afa20b187d3edc93388bee78a2b674b84e817c5`. The final local OptiX exposure from the reopened revision took 18.59 seconds. Its measurements are in `roxy3d/qa-night/items-b-28nov/draft02/verify02.json` and `main-render.json`.
 
 To reproduce, run [build_items_b02.py](build_items_b02.py) under background Blender with `-- build` and then `-- main`, using the disk and GPU checks above. With Pillow and NumPy in Python, run `--assemble --stickers` once to rasterize the live sticker phases, then `--assemble` to produce and verify the still and sheets. Draft 02 is ready for Claude's second review.
+
+## Draft 03
+
+29 Nov 2026 · Astra · Revision for Opus review
+
+1. **Payphone.** Lowered the brightness and saturation of the folded blue-grey steel. At 1280 × 720 the hood roof measures 33.58 on the 0–255 luma scale, close to the midpoint of Draft 01 (15.65) and Draft 02 (49.03). The cyan glint still catches the lower left cheek. The satin faceplate measures **57.41**, compared with **187.47** on the illuminated TICKETS sign. Its linear luminance fell from 0.08419 to 0.04166, a **1.01-stop reduction** from Draft 02.
+2. **J6.** Added a narrow shadow edge along the right side of the projector silhouette. It covers the sliver of the old pale print that showed through the cut. The previous print, title, sticker band and rim pixels are preserved outside this detail.
+3. **Gnome.** Warmed the shirt V to cream under the blue lapels at all seven placements. The approved coat, hands, belt, boots, head and floor shadow retain their Draft 02 appearance.
+
+**Measurements.** The values above are medians from the delivered still. Samples cover 33 bare faceplate pixels, 45 hood pixels and 105 pixels on the blank lit area inside the right end of TICKETS. Luma uses Rec. 709 weights on sRGB code values. The stop calculation uses the same weights after decoding sRGB to linear light. The sample polygons and results are in the local QA folder `qa-night/items-b-28nov/draft03/`.
+
+**Pixel check.** All 907,815 pixels outside the Batch B rectangles matched the BOX-reduced `out10t/full.png` exactly. A second comparison against Draft 02 found only 906 changed pixels, all within the three revised item rectangles. The two gumball PNGs and eight menu-board PNGs match Draft 02 byte for byte. Comparison panel 3 uses `out10t/full@2x.png` at its native 3840 × 2160 resolution.
+
+The local `items-b/` folder holds `items_b03.blend`, `items-b-draft03.png`, the payphone, J6 and gnome `*-compare03.jpg` sheets and `draft-layers03/`. The saved Draft 03 scene reopened and rendered in 18.43 seconds on the local RTX 3050. Draft 02's scene SHA-256 remains `cb0bd5b1f9b6a738dde9a29bf77e4f35cb8ab113ffd109bea176d71a7da0f971`. To reproduce, run [build_items_b03.py](build_items_b03.py) in background Blender with `-- build`, then `-- main`. Run the same script in Pillow/NumPy Python with `--assemble`. Claude's independent review of Draft 03 is pending.

@@ -544,7 +544,7 @@ def assemble():
     comparison_sheets(stage, scale, "01")
 
 
-def comparison_sheets(stage, scale, revision):
+def comparison_sheets(stage, scale, revision, items=None):
     from PIL import Image, ImageDraw, ImageFont
     from PIL.Image import Resampling
 
@@ -558,6 +558,8 @@ def comparison_sheets(stage, scale, revision):
         ("slop","Concession menu boards",audit/"crop-snack-slop-tv-gumball.png",(991,520),3,(548,205,1274,600)),
         ("gnome","Garden gnome",ROOT/"qa-night/lobby-items-28nov/today.png",(0,0),1,(1092,751,1140,804))]
     for key,title,path,origin,magnification,box in cases:
+        if items is not None and key not in items:
+            continue
         today=Image.open(path).convert("RGB").crop(box)
         render_box=tuple(round((origin[i%2]+v/magnification)*scale) for i,v in enumerate(box))
         panels=[today,Image.open(QA/(key+"-concept.jpg")).convert("RGB"),stage.crop(render_box)]
