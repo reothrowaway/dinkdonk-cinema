@@ -233,6 +233,9 @@ From the owner, 7-18 Nov 2026. They apply to every agent.
 - Before any paid final render (RunPod), run automated motion, flash and rain checks plus a cheap full-length draft.
   On RunPod use several Blender workers per GPU (aim for ~100% GPU) and pick the data center with the best
   availability over the fastest GPU.
+- **Save time with RunPod** (owner, 29 Nov 2026): once the owner has named a RunPod budget for a job, every render of
+  that job that can run on RunPod runs there, the cheap drafts included; the local GPU is for what can't (quick checks,
+  page tests). Stay inside the named budget, note the spend in the notes, delete pods and volumes afterwards.
 
 Older briefs, notes and docs (`docs/art-pipeline.md`, `docs/owner-workflow.md`) still describe the Codex CLI calls
 that made the art up to Brief 88; read "Codex" there as "the render agent".
