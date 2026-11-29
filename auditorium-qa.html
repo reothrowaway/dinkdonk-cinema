@@ -151,6 +151,12 @@
   /* no will-change: a GPU layer per chatter forces the depth slices between them onto layers too, which thrash
      tile memory when the director zooms in (3 fps at 1.85x with 60 chatters; ~95 fps without) */
   .w { position: absolute; left: 0; top: 0; }
+  /* (perf 29 Nov 2026, 60 fps) Each chatter is its own layout boundary. A chatter's box is 0 x 0 (all its parts are
+     absolutely placed), so size + layout containment changes nothing on screen, but a change inside one chatter (DGG's
+     REE emote shakes by animating `left`, others step sprites; a phone, a bubble) no longer re-lays out the whole room:
+     #world holds ~4,900 positioned pieces (slices + chatters) and every such pass cost ~2.2 ms, 60 times a second
+     (portable OBS, 2560x1440, 120 seated). Now ~0.1 ms. ?wcontain=0: as before. */
+  #stage:not(.no-wcontain) .w { contain: layout size; }
   .w .sh { position: absolute; left: -14px; top: -5px; width: 28px; height: 10px; border-radius: 50%;
     background: radial-gradient(closest-side, rgba(0,0,0,.5), rgba(0,0,0,0)); }
   .w.sit .sh { display: none; }
@@ -246,8 +252,13 @@
   .aud-down { opacity:var(--aud-house,0); mix-blend-mode:plus-lighter; }
   .litter.aud-litter { filter:none !important; }
   .w .em:has(> .aud-glasses) { filter:none !important; }
-  .w .em:has(> .aud-glasses) > :not(.aud-glasses) { filter:var(--aud-face-filter,none); }
-  .crowd-dark .w .em:has(> .aud-glasses) > :not(.aud-glasses) { filter:var(--aud-face-filter,brightness(var(--rb,.5))); }
+  /* (perf 29 Nov 2026, 60 fps) The face parts are named (sprite, sleep still, lids, "?" text) instead of
+     `> :not(.aud-glasses)`: a rule ending in a bare :not() gives Chrome nothing to target, so every crowd-dark toggle (the
+     last frame of each lights fade) restyled the whole room, ~6,900 elements in one 15-19 ms frame. Now ~4 ms. */
+  .w .em:has(> .aud-glasses) > .emote, .w .em:has(> .aud-glasses) > .sb-still,
+  .w .em:has(> .aud-glasses) > .sb-lids, .w .em:has(> .aud-glasses) > .sb-emote-text { filter:var(--aud-face-filter,none); }
+  .crowd-dark .w .em:has(> .aud-glasses) > .emote, .crowd-dark .w .em:has(> .aud-glasses) > .sb-still,
+  .crowd-dark .w .em:has(> .aud-glasses) > .sb-lids, .crowd-dark .w .em:has(> .aud-glasses) > .sb-emote-text { filter:var(--aud-face-filter,brightness(var(--rb,.5))); }
   .w .phone[data-aud-phone="ready"] { background:transparent; border-color:transparent; }
   .w .phone[data-aud-phone="ready"]::after { display:none; }
   .w .phone > svg { position:absolute; left:-12px; top:-12px; }
@@ -401,7 +412,8 @@
 (() => {
   'use strict';
   const q = new URLSearchParams(location.search);
-  const BREATH = q.get('breath') === 'off' ? 0.001 : Math.max(0, Number(q.get('breath')) || 0);   // sleepers' breath steps (0 = by zoom; see the dozing code)
+  if (q.get('wcontain') === '0') document.getElementById('stage')?.classList.add('no-wcontain');   // (perf 29 Nov: see .w CSS)
+  const BREATH =q.get('breath') === 'off' ? 0.001 : Math.max(0, Number(q.get('breath')) || 0);   // sleepers' breath steps (0 = by zoom; see the dozing code)
   let breathZoom = 1;   // the camera's zoom, kept by the camera step (walkers are drawn before the camera exists)
   const QB_TEST = q.has('qb') && Number.isFinite(Number(q.get('qb'))) ? Math.max(0, Math.min(1, Number(q.get('qb')))) : null;
   const $ = (id) => document.getElementById(id);
@@ -1249,6 +1261,8 @@
   // the curve (under 1%). A/B in the portable OBS at 30 fps with recording, 12 fades each: 3.8 late frames a fade
   // instead of 10.7. The depth bands stay the dozers' breath clock. ?dimrows=0: the whole room at once, as before.
   const DIMROWS = q.get('dimrows') !== '0';
+  const FADESPLIT = q.get('fadesplit') !== '0';   // (perf 29 Nov: a fade's first frame keeps the row cadence, see stepDim)
+  const LITTERROWS = q.get('litterrows') !== '0';   // (perf 29 Nov: litter fades row by row, see stepDim)
   const rowOfY = (y) => clamp(Math.floor(((y - cam.y) * cam.z + 540) / (1080 / BANDS)), 0, BANDS - 1);
   const pieceRow = (p) => (DIMROWS ? rowOfY((p.y0 + p.y1) / 2) : p.band);
   const walkerRow = (w) => (DIMROWS ? (w.box ? rowOfY((w.box[1] + w.box[3]) / 2) : 0) : (w.band || 0));
@@ -1301,13 +1315,17 @@
     if (!emoFading && dimClock.fading) st.toggle('crowd-dark', down);
     const fading = artFading || emoFading;
     // band updates: on the clock while fading, and one more round when a fade ends (the exact end values / CSS take over)
-    // A fade's first frame takes the whole room at once: the lights-down class has just flipped, and a strip still
-    // waiting for its turn would show the CSS end values (dark chatters, lamps full on) for a few frames.
+    // A fade's first frame took the whole room at once: when crowd-dark was set at the START of a lights-down, a strip
+    // still waiting for its turn showed the CSS end values (dark chatters, lamps full on) for a few frames. crowd-dark now
+    // flips at the END (above), so on a fade's first frame every value a strip would write equals what is on screen
+    // (twins at DIM_WARM, emotes at brightness 1.000 going down; at their row light coming up, the same as the crowd-dark
+    // CSS). (perf 29 Nov 2026, 60 fps) The whole-room first frame restyled ~420 elements plus ~3 ms of script: ~17 ms,
+    // one late frame at every fade start at 60 fps. Now the first frame keeps the row cadence. ?fadesplit=0: as before.
     const start = fading && !dimClock.fading;
     dimClock.fading = fading;
     if (fading) dimClock.left = BANDS;
     if (!dimClock.left) return;
-    const n = start ? BANDS : Math.min(bandClock.n, dimClock.left);
+    const n = start && !FADESPLIT ? BANDS : Math.min(bandClock.n, dimClock.left);
     if (n < 1) return;
     if (!fading) dimClock.left -= n;
     const text = String(Math.max(DIM_WARM, +dimFade.level.toFixed(3)));
@@ -1351,7 +1369,11 @@
         const lampO = emoFading ? emoFade.level.toFixed(3) : '';
         if (lampO !== dimClock.lampO) { dimClock.lampO = lampO; for (const el of document.querySelectorAll('.alamp')) el.style.opacity = lampO; }
       }
-      if (b === LITTER_BAND) {
+      // (perf 29 Nov 2026, 60 fps) Litter takes the screen rows' turns like the seats and chatters (and every piece on a
+      // fade's last round): all ~140 pieces, spread over the whole floor, got a new filter on one band's turn, so every
+      // 8th frame of a fade re-rasterised tiles across the whole screen. ?litterrows=0: all at once on LITTER_BAND.
+      const litterRows = LITTERROWS && DIMROWS;
+      if (litterRows || b === LITTER_BAND) {
         // litter: its CSS filter between the lit and dark looks, stepped with the room (the CSS rules hold at rest)
         const lk = emoFade.level, mix = (a, b2) => (a + (b2 - a) * lk).toFixed(3);
         const litF = emoFading ? `brightness(${mix(LIT_LOOK[0], DARK_LOOK[0])}) saturate(${mix(LIT_LOOK[1], DARK_LOOK[1])})` : '';
@@ -1361,6 +1383,7 @@
         litterF.rel = litR;
         for (const im of litterEls) {
           if (im.classList.contains('aud-litter')) continue;
+          if (litterRows && !sweep && rowOfY((parseFloat(im.style.top) || 0) + (parseFloat(im.style.height) || 0) / 2) !== b) continue;
           const f = im.bk ? litR : litF;
           if (im.dimF !== f) { im.dimF = f; im.style.filter = f; }
           restPic(im);
