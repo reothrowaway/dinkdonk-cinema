@@ -4131,3 +4131,7 @@ Produced the lights-up and lights-down plates, depth layers and animated door sh
   most emotes fell back to the "?" box (avatarLoads, 12 s timeout, retries 5-300 s) - a possible "flicker" if it
   happens live; not changed. In-page cinema looks: +~10 points GPU utilisation (28% -> 38%) whichever look; one
   hiccup (2 late frames) at a look change.
+- Shipped (same turn): b187b2f7 pushed. Hosted: auditorium.html + auditorium-qa.html uploaded, healthz ok, 11,964 server
+  files = local build by SHA-256. Zip from `--base-package dist/pkg-lag/DinkDonk-Cinema --out dist/pkg-flick/...`, now
+  dist/DinkDonk-Cinema.zip (previous kept as DinkDonk-Cinema-29nov-lag.zip); smoke test on 18772 with real chat:
+  fresh room's auditorium 51 walkers in 75 s, lobby 46, 0 console errors. Test servers, relay, portable OBS stopped.
