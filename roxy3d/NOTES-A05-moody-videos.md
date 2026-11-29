@@ -1,0 +1,41 @@
+# Moody fly-through and Film shots
+
+29 Nov 2026, Astra job 05, branch `art/moody-videos`. The editable scenes and review media belong in the live checkout's `roxy3d/fly/v11/` and `roxy3d/aud111/`. The builders and these notes belong in the video worktree. Local scene assembly, plate composition, calibration and inspection use the CPU. RunPod renders the full-length drafts.
+
+## Scenes and playback
+
+| Scene | Source and state | Cut |
+|---|---|---|
+| `fly/v11/production_A.blend` | `fly/v10/production_A.blend` with materials, lights, receiver collections and room additions from `lobby104/bundle104/bundle/pipe/scene.blend` | Starts at the out10t lobby. The 30 static marquee, poster and jukebox/TV layers from out10tm, out10tl and out10tps are composed with the base slices and marquee lettering for frame 1. The moving camera sees the physical models. The route's falling rain, impacts, canopy exclusion, doors, vehicle paths and exposure curve remain engaged. |
+| `fly/v11/production_B.blend` | Fly v10 corridor and camera, Moody 04 **up**, frozen from master frame 1 | The audience is entering for seating. Global frames 1571–1600 use the draft-15 lights-up page plate. |
+| `aud111/aud111.blend` | `aud-moody/roxy_cinema_moody04.blend`, **down**, frozen from frame 2 | T1 starts in Film framing and ends fullscreen. T2 returns from fullscreen and holds behind the back row. T3 returns from that hold to the wide dim plate. The camera-only screen writes its AOV for green coverage. |
+
+The fly route uses 1,600 frames at 30 fps. Film uses 241, 301 and 331 frames at 30 fps. Camera matrices, screen-corner tables, timing and the opaque central-pose depth convention come from Briefs 97, 98 and 101. The final uses the original 1920 × 1080 color and two 960 × 540 depth tiles in one synchronized VP9 frame. The T2 hold includes a 3840 × 2160 still, its 1x counterpart and depth. The source rooms and everything visible on the route were already approved. There was no new subject to design or research.
+
+Local CPU inspection reopened all three files and exercised the actual renderer's camera setup. A, B and Film use 59, 24 and 23 light-linking sets. The largest sampled camera-matrix differences from the approved rows were 0.000427, 0.000313 and 0.00000057 respectively. The sky dome is excluded from opaque depth through A frame 87 and visible again at 88. Both canopy-exclusion nodes survived. The rain evaluation found 82,880 vertices and different positions at frames 1, 2 and 9. Film's six boundaries select the expected projections. The house-state builder verified the animated light, material and world controls after freezing and advancing the timeline.
+
+## Reproduction and staging
+
+Use Blender 5.2.3 in background mode with two CPU threads to run `build_a05_scenes.py -- ART_ROOT A|B|shots`. Use the desktop project's Python with NumPy and Pillow for `stage_a05_videos.py ART_ROOT`. Run the resulting `make_endpoints.py` in each output folder with background Blender. `check_a05_scenes.py -- ART_ROOT A|B|film` does CPU inspection. `bundle_a05_drafts.py ART_ROOT` seals and verifies the shared draft archive. The cloud launcher is `run_a05_cloud.py ART_ROOT drafts`.
+
+One draft queue covers both timelines and shares provisioning, storage and transfer. The corrected archive includes independent 320 × 180 CPU lighting references. Each GPU worker checks a fresh probe against them. The draft allows 8 maximum and 4 minimum samples at 960 × 540. It samples alternate 30 fps poses with both sides of the fullscreen and hold cuts. The worker requests opaque depth at the opening fly frames and selected screen frames. After a successful download, `review_a05_drafts.py ART_ROOT` encodes both movies at their original lengths, checks decoded frames, and builds the cuts still.
+
+For the finals, `stage_a05_videos.py ART_ROOT --seal` builds two separate archives with the measured CPU probe references. To reproduce them, run background Blender with `probe_a05_cpu.py -- ART_ROOT A|B|film` once per scene before sealing. After owner approval, Claude runs `run_a05_cloud.py ART_ROOT fly-final` or `shots-final` as appropriate. The helper uses a fresh credit check and ranked stock across volume-capable regions. It tunes up to four Blender workers per GPU. It verifies upload hashes, color/depth receipts and the downloaded archive before cleanup. `stage_a05_videos.py ART_ROOT --pack-final fly|shots` writes the finished player files under the corresponding new folder's `page/final/`.
+
+The planning allowances are $2 for both drafts, $4.75 for the fly final and $3.25 for the Film final. The final GPU-hour limits are four pods × 1.15 h and three pods × 0.94 h. At $0.89/h those ceilings are $4.09 and $2.51 in GPU time, before storage and teardown. The previous fly final cost $3.06. Brief 101 estimated $1.00–2.10 for Film. The launcher checks current rates and the helper checks account credit immediately before provisioning.
+
+## First draft attempt and correction
+
+The helper launched two RTX 4090s in EU-RO-1 at 11:48. Each reached four Blender workers. An early read-back of frames 1 and 3 showed an abrupt loss of street and restroom light. The builder had copied world matrices from imported light objects before Blender evaluated them in a scene. I stopped the allocation, deleted both pods and the 20 GB volume, and verified zero pods and volumes in the provider inventory. The settled balance change was **$0.269878**. The retry deducts that amount from the draft allowance.
+
+I corrected 211 stationary lamp matrices in the lobby and 42 in the arrival auditorium. Reopening the saved scenes verified all 277 and 133 stationary lamp matrices against the corresponding evaluated masters, with maximum element errors below 0.00000016. The Film scene uses the master directly. A denoised 480 × 270 CPU diagnostic at fly frame 3 took 66.6 s. At review scale, the street patch measured 99.1 on the page, 6.3 in the interrupted cloud draft and 102.8 after correction. The restroom measured 41.3, 8.7 and 44.0. Mean absolute luminance error across 10 × 10 blocks fell from 14.46 to 4.38 on the 0–255 scale. The arrival camera's raw lighting probe differed from the lights-up page plate by 0.58 on the same measure. The CPU reference renders took 55.4 s for the lobby, 8.1 s for arrival and 8.6 s for Film. The comparison is in `qa-night/videos-29nov/lamp-correction-check.jpg`.
+
+The original fly camera motion and screen-speed scripts ran on the corrected route. Brief 101's motion checks passed for T1, T2 and T3, with camera rows identical to the approved shot files. Draft 15's four layout corners match draft 14's exactly. The original transition uses the static room art under live walkers. The comparison script also accounts for the closed poll roll the page draws over Brief 104.
+
+| Corrected sealed archive | SHA-256 |
+|---|---|
+| `fly/v11/a05-drafts.tar.gz` | `8b19f55edd9ddd664e20f25cc5018fd8a6ec510fb4db0c9e674eacc531fca320` |
+| `fly/v11/roxy-cloud-bundle-a05.tar.gz` | `a0ce029aff3069083c538464225ea4fac01350c9779f8dc1de3b3529af18850e` |
+| `aud111/roxy-cloud-bundle-a05.tar.gz` | `2db8cfddcf35c2384cb0cc6bebb70abb3f6c1b6cc5742d862c2f5106a65d5630` |
+
+All three archives passed the cloud helper's offline manifest and payload verification. The corrected draft launch stopped at the helper's $5 minimum credit. To resume after funding, run `run_a05_cloud.py ART_ROOT drafts --attempt 2`, then `review_a05_drafts.py ART_ROOT`. The two complete movies, decoded motion/flash/occlusion checks and cut sheet are pending. Both final archives await draft approval.

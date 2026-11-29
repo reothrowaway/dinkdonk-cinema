@@ -92,6 +92,7 @@ def fly(part):
         freeze_house(1)
         source = log / 'hall-up-source.blend'
         save(source)
+    transforms = evaluated_lamps(source)
     bpy.ops.wm.open_mainfile(filepath=str(v10 / f'production_{part}.blend'))
     scene = bpy.context.scene
     originals = dict(scene.objects.items())
@@ -139,7 +140,7 @@ def fly(part):
             if not old_action:
                 actor.data = other.data
             if not actor.parent and not actor.animation_data:
-                actor.matrix_world = other.matrix_world.copy()
+                actor.matrix_world = transforms[name]
             if name.startswith(('Pass4', 'B104', 'A02', 'A03', 'A04')) or other.get('b104_piece_lamp'):
                 actor.hide_render = other.hide_render and not other.get('b104_piece_lamp')
         if actor.type in ('MESH', 'CURVE', 'FONT') and len(actor.material_slots) == len(other.material_slots):
@@ -171,9 +172,47 @@ def fly(part):
         'objects': len(scene.objects), 'added': added, 'frames': scene.frame_end}, indent=2))
 
 
+def evaluated_lamps(source):
+    # Appended objects which have no scene yet carry an unevaluated
+    # matrix_world. Take transforms in the actual master at its chosen pose.
+    bpy.ops.wm.open_mainfile(filepath=str(source))
+    sc = bpy.context.scene
+    sc.frame_set(1)
+    bpy.context.view_layer.update()
+    return {o.name: o.matrix_world.copy() for o in sc.objects if o.type == 'LIGHT'}
+
+
+def align_lamps(part):
+    master = lobby if part == 'A' else log / 'hall-up-source.blend'
+    poses = evaluated_lamps(master)
+    path = v11 / f'production_{part}.blend'
+    bpy.ops.wm.open_mainfile(filepath=str(path))
+    scene = bpy.context.scene
+    scene.frame_set(1)
+    changed, stationary = [], []
+    for name, matrix in poses.items():
+        obj = scene.objects.get(name)
+        if not obj or obj.type != 'LIGHT' or obj.parent or obj.animation_data:
+            continue
+        stationary.append(name)
+        if any(abs(x-y) > 1e-5 for a,b in zip(obj.matrix_world,matrix) for x,y in zip(a,b)):
+            obj.matrix_world = matrix
+            changed.append(name)
+    if changed:
+        save(path)
+    bpy.ops.wm.open_mainfile(filepath=str(path))
+    scene = bpy.context.scene
+    scene.frame_set(1)
+    worst = max(abs(x-y) for n in stationary for a,b in zip(scene.objects[n].matrix_world,poses[n]) for x,y in zip(a,b))
+    assert worst < 1e-4, (part, worst)
+    print('Verified master-to-saved lamp matrices', part, len(stationary), 'corrected', len(changed), 'error', worst)
+
+
 if job == 'shots':
     film_shots()
 elif job in ('A', 'B'):
     fly(job)
+elif job in ('align-A','align-B'):
+    align_lamps(job[-1])
 else:
     raise ValueError(job)
