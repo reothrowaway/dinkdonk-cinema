@@ -3994,3 +3994,18 @@ Produced the lights-up and lights-down plates, depth layers and animated door sh
 - Hosted: 29 new + 5 changed files, healthz ok, 11,964 files = local build by SHA-256. Zip: smoke test on 18772 with a
   temporary real-chat relay (18774): lobby clean, auditorium loads out10taud + draft 15, 7 of 18 seated; only errors are
   the pages' socket to the off 18765 and the panel favicon 404.
+
+## 29 Nov 2026 (Claude): flicker check (queue 95) and the auditorium fade fix, live everywhere
+
+- Owner (after his stream): scenes flicker when zooming and when the brightness changes. A Claude agent reproduced in
+  headless Edge and the portable QA OBS with real chat (report: flicker-29nov.md in the session notes). Found one
+  cause, a regression from the auditorium items merge e4a44e96: `--aud-house` set on #stage every fade frame restyled
+  the whole room (~6,000 elements, 22-46 ms; in OBS 2560x1440 fades ran at ~6 fps, median 166 ms per frame), so
+  lights down/up (and zooms during them) stepped in jerks. Fix 40b9ff4c: each item tile carries its own `--aud-house`,
+  updated on the band clock (`audItems.house`); fades back to ~8 ms headless / 33 ms (max 67) in OBS. Live everywhere:
+  hosted 11,964 files = local by SHA-256; zip smoke on 18772 (real chat via a temporary relay): auditorium 16 of 37
+  seated, out10taud loaded, no errors besides the known ones. Backups: backups/2026-11-29-pre-fade-fix/.
+- Not reproduced: any lobby flicker (zoom at DSF 1/2, 1080p/1440p, OBS 30 fps: steady; no 1x/2x swaps during zoom).
+  The owner saw the flicker BEFORE the items merge, so his original report may be something else (the cinema filter
+  director changes the look every 30 s; OBS-specific load). Open: ask the owner which room/moment.
+- Recreated `roxy3d/qa-night/rec/` (the portable QA OBS records there; it went with the 29 Nov clean-up).
