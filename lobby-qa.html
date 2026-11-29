@@ -20,7 +20,7 @@
 <head>
 <meta charset="utf-8">
 <link rel="icon" href="data:,">
-<title>Lobby QA</title>
+<title>Lobby</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Bebas+Neue&family=Oswald:wght@400;500;600&family=Roboto:wght@500&family=Yellowtail&display=swap" rel="stylesheet">
@@ -68,13 +68,18 @@
     box-shadow: inset 0 -4px 0 rgba(0,0,0,.25), inset 10px 4px 0 rgba(255,255,255,.12), 0 2px 4px rgba(0,0,0,.5); }
   .umb::after { content: ''; position: absolute; left: 29px; top: 20px; width: 2px; height: 30px; background: #222; }
   .w.out .umb { display: block; }
+  .w.event-indoors .umb, .w.event-indoors .umbs { visibility: hidden; }
+  .w.umbrella-offer :is(.umb, .umbs) { translate: 14px -4px; scale: 1.14 1; rotate: 5deg; }
+  .w.umbrella-stowed :is(.umb, .umbs, .umbio) { opacity: 0; }
+  @media (prefers-reduced-motion: no-preference) {
+    .w[data-event-walk] :is(.umb, .umbs) { transition: translate .6s, scale .6s, rotate .6s, opacity .4s, transform .25s; }
+  }
   .w.out:not([data-lt]) .em { filter: brightness(.84) saturate(.9); }   /* night street: dimmer than the lobby (when the scene light, L6, is off or not loaded) */
-  /* wet reflection under a chatter on the street (queue 63, L7): a flipped copy of the emote, fading out downwards */
-  .refl { position: absolute; left: -42px; top: 1px; width: 84px; height: 48px; overflow: hidden; pointer-events: none; opacity: .44;
-    transform-origin: 0 0; transform: scaleY(.82);
-    -webkit-mask-image: linear-gradient(#000, rgba(0, 0, 0, .5) 45%, transparent); mask-image: linear-gradient(#000, rgba(0, 0, 0, .5) 45%, transparent); }
-  .refl > .em { bottom: auto; top: 0; }
-  .w .refl > .em.em { filter: none !important; }   /* the copy keeps the emote's own light: a dimmed one vanished on the dark pavement */
+  /* Mirror the live body around the pavement. The stationary box holds the contact line while the body jumps. */
+  .figure-ground { position: absolute; left: -48px; top: -96px; width: 96px; height: 96px; pointer-events: none; }
+  .figure-ground > .bod { left: 48px; top: 96px; }
+  .figure-ground.wet { -webkit-box-reflect: below 0 linear-gradient(to top, rgba(0,0,0,.44), rgba(0,0,0,.20) 24px, transparent 54px); }
+  .figure-ground.wet > .bod { margin-top: var(--foot-inset, 0px); }
   /* golden WEOW (queue 65, L50): DGG's own gold WEOW (a cell of the emote's sheet) with a pulsing aura and sparkles,
      so it stands out from everyone. Rare (1 in 20 of the chatters wearing WEOW), so its shadows cost next to nothing. */
   .w.gold .em { filter: drop-shadow(0 0 3px rgba(255, 205, 70, .95)) !important; }
@@ -93,12 +98,6 @@
   @keyframes twinkle { 0%, 100% { transform: scale(.2); opacity: 0; } 50% { transform: scale(1); opacity: 1; } }
   .umbs { position: absolute; display: none; pointer-events: none; }
   .w.out .umbs { display: block; }
-  /* the clipboard of the canvasser (queue 65, L32) */
-  .clip { position: absolute; left: 13px; top: -31px; width: 11px; height: 15px; border: 2px solid #6e5232; border-radius: 2px; background: #efe6cf;
-    transform: rotate(9deg); box-shadow: inset 0 3px 0 #9aa3ad; }
-  .doorlight { position: absolute; left: 0; top: 0; transform-origin: 0 0; pointer-events: none; opacity: 0; transition: opacity .35s;
-    background: linear-gradient(180deg, rgba(255, 220, 160, .8), rgba(255, 190, 110, .5)); box-shadow: 0 0 14px 4px rgba(255, 196, 120, .32); }
-  .doorlight.on { opacity: 1; }
   /* lobby props drawn by the page (queue 65): the Dear Leader portrait (L38), two posters on the corridor's end wall
      (L44 the J6 video, L51 Dogtober 7th), the snack menu's slop lines (L46), the gnome (L40) */
   .dlp { position: absolute; left: 0; top: 0; width: 36px; height: 46px; transform-origin: 0 0; pointer-events: none; box-sizing: border-box;
@@ -117,6 +116,7 @@
   .menut span { display: block; transition: opacity .5s; }
   .gnome { position: absolute; left: 0; top: 0; width: 0; height: 0; pointer-events: none; }
   .gnome i { position: absolute; }
+  .w.paired-original { visibility: hidden !important; }
   /* lobby life (queue 64): a shivering emote (L20), the nothing-burger cloche (L26), the wet-floor sign (L29) */
   .w.shiver .em { animation: shiver .16s steps(2) infinite; }
   @keyframes shiver { 50% { translate: 1.5px 0; } }
@@ -174,6 +174,8 @@
     font-family: 'Oswald', 'Bebas Neue', 'Arial Narrow', Impact, sans-serif; font-weight: 600; text-transform: uppercase;
     white-space: nowrap; overflow: hidden; line-height: 1; opacity: .92; }
   .mqtext .mq1 { font-size: 44px; letter-spacing: 4px; }
+  .mqtext.victory-marquee > .mq1:first-child { visibility: hidden; }
+  .mqtext .victory-message { position: absolute; left: 50%; transform: translateX(-50%); }
   .mqtext .mq2 { font-size: 30px; letter-spacing: 5px; color: #3a2a20; }
   .proploop { position: absolute; pointer-events: none; mix-blend-mode: plus-lighter; background-repeat: no-repeat; }
   /* the street marquee's canopy, board text and bulbs, and the front glass: see-through while the camera is zoomed in
@@ -283,6 +285,7 @@
 
   .heart { position: absolute; left: 0; top: 0; font-size: 22px; line-height: 1; pointer-events: none; will-change: transform, opacity;
     filter: drop-shadow(0 0 4px rgba(255, 80, 160, .75)); }
+  .w.qd-duelist { z-index: 99990 !important; }   /* Quickdraw: the pair in front of everyone */
   .fl { position: absolute; left: 0; top: 0; white-space: nowrap; font: 600 16px/1 Oswald, sans-serif; letter-spacing: .04em;
     color: #ffe08a; text-shadow: 0 0 6px rgba(255, 140, 200, .8), 0 1px 2px #000; }
   /* Yee vs Pepe (owner 12 Nov 2026): the scuffle cloud and the result that stays for 5 s */
@@ -530,7 +533,7 @@
   setInterval(tick, 1000);
 })();
 </script>
-<script>window.DD_ROOM_CAPS = 'peek,gag,vote';   // room events this page plays (queue 56, 57, 50; shared/cinema.js)</script>
+<script>window.DD_ROOM_CAPS = 'peek,vote,timedstall';   // room events this page plays (queue 56, 57, 50; shared/cinema.js)</script>
 <script>window.DD_ROOM_PAGE = 'lobby';   // shared room (web/PLAN-shared-rooms.md); ?room=0 turns it off</script>
 <script src="shared/obs-look-director.js"></script>
 <script src="shared/page-look.js"></script>
@@ -601,7 +604,44 @@
     const t = Date.now();
     return t % 60000 >= 48000 ? MQ_LINES[Math.floor(t / 60000) % MQ_LINES.length] : '';
   };
-  if (MQ_LINES_ON) setInterval(() => showMarquee(), 1000);   // (setMarqueeText does nothing while the text is the same)
+  const MQ_HOUSE_ON = MARQ_ON && q.get('mqhouse') !== '0' && q.get('room') !== '0' && location.protocol.startsWith('http');
+  let houseLine = '', houseReadAt = -Infinity, houseRequest = null, houseMinute = -1;
+  function houseStatus(room) {
+    const a = room?.auditorium;
+    if (room?.asleep || !a || !a.show) return '';
+    if (a.show.houseOut) return 'SCREEN 1 · HOUSE CLEARING';
+    if (Number.isFinite(a.show.intermissionUntil) && a.show.intermissionUntil > 0) return 'SCREEN 1 · INTERMISSION';
+    if (a.show.phase === 'film') return 'SCREEN 1 · FEATURE IN PROGRESS';
+    if (a.show.phase === 'dim') return 'SCREEN 1 · LIGHTS DOWN';
+    if (!['seating', 'up'].includes(a.show.phase)) return '';
+    if (![a.seats, a.seated, a.waiting].every(n => Number.isSafeInteger(n) && n >= 0) ||
+        !a.seats || a.seated > a.seats) return '';
+    const free = a.seats - a.seated;
+    if (!free) return a.waiting ? `STANDBY · ${a.waiting} WAITING` : 'SCREEN 1 · FULL HOUSE';
+    return `SCREEN 1 · ${free} ${free === 1 ? 'SEAT' : 'SEATS'} UNASSIGNED`;
+  }
+  // The events director also reads this endpoint. Share its in-flight request and timestamp.
+  function readHouse() {
+    if (houseRequest) return houseRequest;
+    houseRequest = fetch('/ctl/room-state', {cache: 'no-store', signal: AbortSignal.timeout(2500)})
+      .then(r => r.ok ? r.json() : null).catch(() => null).then(room => {
+        houseLine = houseStatus(room);
+        houseReadAt = Date.now();
+        return room;
+      }).finally(() => { houseRequest = null; });
+    return houseRequest;
+  }
+  function marqueeHouseLine() {
+    if (!MQ_HOUSE_ON || MARQ.custom[1] || !MARQ.bands.length || document.hidden) return '';
+    const now = Date.now(), minute = Math.floor(now / 60000), second = now % 60000 / 1000;
+    if (second < 20 || second >= 35) return '';
+    if (houseMinute !== minute) {
+      houseMinute = minute;
+      if (now - houseReadAt > 2500) void readHouse().then(showMarquee);
+    }
+    return now >= houseReadAt && now - houseReadAt < 18000 ? houseLine : '';
+  }
+  if (MQ_LINES_ON || MQ_HOUSE_ON) setInterval(showMarquee, 1000);
   let marqDone;
   const marqReady = new Promise((ok) => { marqDone = ok; });   // the marquee pack is in (or there is none): startRain2 waits for it
   // on the sidewalk under the marquee's roof: no rain lands there
@@ -1271,8 +1311,13 @@
   });
 
   // ---------- walkers ----------
+  let lobbyEvents;
+  let timedEventsEnabled = true;
   const walkers = new Map();   // lowercase nick -> their current walker
   const figures = new Set();   // every walker on screen, incl. ones finishing a door/purge (insertion order = age)
+  // Manual role actors have no place in the real room roster, chat dispatch, queue or crowd cap.
+  const pairedDoubles = new Map();
+  let pairedRoster = [], pairedRosterAt = -Infinity, pairedRosterPending = false, pairedRosterVersion = 0;
   const queue = [];
   const bubOrder = [];
   const bubLayer = $('bubbles');
@@ -1435,7 +1480,7 @@
         sp.style.cssText = `left:${x}px;top:${y}px;animation-delay:${-d}s`;
         w.aura.append(sp);
       }
-      w.el.insertBefore(w.aura, w.bod);   // behind the emote
+      w.el.insertBefore(w.aura, w.ground);   // behind the emote
       w.goldSay = true;                   // announced once, when they are first seen (frame loop)
     } else { w.aura?.remove(); w.aura = null; }
   }
@@ -1491,10 +1536,15 @@
     });
   }
   function setEmote(w, name) {
+    if (w.pairedRole) {
+      w.pairedRole.avatar = name;
+      return;
+    }
     if (w.emName === name) return;
     w.emName = name;
     w.em?.remove();
-    w.refl?.remove(); w.refl = null;   // (the street reflection is rebuilt from the new emote, stepLight)
+    w.footSprite = null;
+    w.ground.style.removeProperty('--foot-inset');
     // wide emotes (wings, banners) are fitted into a max width so they don't dwarf everyone else
     const MAXW = 74;
     const { w: ew, h: eh } = SB.emoteSize(name);
@@ -1523,9 +1573,11 @@
     // plain names in DGG chat's grey (#dcdcdc); the shared room still holds plain white for people who came in before
     // 15 Nov 2026
     nm.style.color = (/^#f{3}(f{3})?$/i.test(color || '') ? '#dcdcdc' : color) || SB.nickColor(nick);
-    el.append(sh, bod, nm);
+    const ground = h('div', 'figure-ground');
+    ground.append(bod);
+    el.append(sh, ground, nm);
     world.append(el);
-    const w = { nick, el, sh, bod, nm, em: null, emName: null, u: 0, v: 0, alpha: 1, alphaT: 1, phase: Math.random() * 6, hopN: 0,
+    const w = { nick, el, sh, ground, bod, nm, em: null, emName: null, u: 0, v: 0, alpha: 1, alphaT: 1, phase: Math.random() * 6, hopN: 0,
       idle: 0, plan: [], room: 0, detour: null, hurry: false, inQueue: false, qi: -1, entering: false, removing: false,
       bub: null, bubT: 0, carry: null, bounce: 0, staff: !!staff, x: 0, y: 0, lift: 0, z: -1, vis: -1 };
     setEmote(w, emote);
@@ -1577,8 +1629,9 @@
       { transform: `translate(${x}px, ${y - 10}px) translate(-50%, 0)`, opacity: 1, offset: 0.15 },
       { transform: `translate(${x}px, ${y - 38}px) translate(-50%, 0)`, opacity: 0 },
     ], { duration: 1500, easing: 'ease-out' }).onfinish = () => el.remove();
+    return el;
   }
-  const floatAt = (w, text, color) => { const [x, y] = screenOf(w); floatText(x, y - EH - 26, text, color); };
+  const floatAt = (w, text, color) => { const [x, y] = screenOf(w); return floatText(x, y - EH - 26, text, color); };
 
   function flyTicket(from, to, torn) {
     const el = itemEl(torn ? 'stub' : 'ticket', torn ? 'ticket torn' : 'ticket');
@@ -1673,6 +1726,22 @@
     w.bubShown = false;    // first placement snaps; later moves glide (layoutBubbles)
     bubOrder.push(w);
     while (bubOrder.length > MAX_BUB) dropBubble(bubOrder[0]);
+    return b;
+  }
+  // Deliver a scripted line locally through the same parser and walk-in handler as a room chat message.
+  function injectChatterMessage(w, text) {
+    if (walkers.get(w.key) !== w || w.gone || w.entering || w.removing) return null;
+    const message = SB.parseMessage({ nick: w.nick, data: text });
+    spawn({ ...message, emote: w.pairedRole?.avatar ?? w.emName, roomIndex: w.room });
+    const tokens = message.tokens;
+    return {
+      get queued() { return w.pending === tokens || w.lines?.includes(tokens); },
+      cancel() {
+        const index = w.lines?.indexOf(tokens) ?? -1;
+        if (index >= 0) w.lines.splice(index, 1);
+        if (w.pending === tokens) w.pending = null;
+      }
+    };
   }
   function dropBubble(w) {
     if (!w.bub) return;
@@ -1692,7 +1761,12 @@
     // (into the corridor's walking line where they are, not back to the junction first: only from the restroom side
     // is that the junction itself)
     else {
-      steps.push({ to: [clamp(w.u, J[0], Math.max(J[0], d.at)), J[1]] }, { to: [d.at, J[1]] }, { to: [d.at, 0.55] }, { call: startEnter });
+      // A visitor waits on the real corridor until the double doors are free.
+      // Check again at the threshold if the incident began during their turn.
+      const waitForLeaves = w.doorRoom === 2 ? [{ until: () => incidentDoorKey !== 3 }] : [];
+      steps.push({ to: [clamp(w.u, J[0], Math.max(J[0], d.at)), J[1]], screenHall: 'join' },
+        { to: [d.at, J[1]], screenHall: 'along' }, ...waitForLeaves, { to: [d.at, 0.55], screenHall: 'turn' },
+        ...waitForLeaves, { call: startEnter });
       // the door opens and they walk on through it into the dark corridor behind (owner, 15 Nov 2026; stepThru); a door
       // without its sheet's opening in the art: fade on the threshold as before
       const t = thruOf(w.doorRoom + 1);
@@ -1783,7 +1857,7 @@
     }
     let pre;
     if (w.detour === 'claw' && PROPS.clawOn && !PROPS.clawBusy && !w.hurry) {
-      pre = clawTurn(w);   // a go on the claw machine before the film (lobby props)
+      pre = clawTurn(w) || L.toGate.map(to => ({to}));   // a go on the claw machine before the film (lobby props)
     } else {
       pre = L.toGate.map((to) => ({ to }));
     }
@@ -1948,6 +2022,7 @@
         continue;
       }
       if (win.cur.plan.length) continue;
+      if (win.dishGuest === win.cur) continue;   // the cashier hands over this visit's Dish Night souvenir first
       win.t += dt;
       if (win.t < Math.max(0.8, 2.6 - 0.3 * queue.length)) continue;
       const w = win.cur;
@@ -2025,6 +2100,7 @@
     const w = makeFigure(wi.nick, GOLD_TEST && SB.hashHue(wi.nick) % 5 === 0 ? GOLD_TEST_EM : wi.emote, wi.color, false);
     if (wi.rainbow) { w.nm.textContent = ''; w.nm.append(h('span', 'rbt', wi.nick)); }   // tier 5: rainbow name, as in DGG chat
     w.key = key;
+    if (pairedDoubles.has(key)) w.el.classList.add('paired-original');
     figures.add(w);
     w.room = wi.roomIndex;
     // with the real restroom (layout 3) about one in five drops by before the film (chat already sends ~5 %)
@@ -2579,6 +2655,7 @@
       // (riders stepping out of a bus / taxi stand at the curb, v <= 10.7)
       if (w.gone || w.removing || w.entering || w.ride || w.alpha < 0.5 || w.v < 10.75) continue;
       if (Math.abs(w.v - v.lane) > half || Math.abs(w.u - v.u) > v.len / 2 + 0.1) continue;
+      if (w.onRoadImpact) { w.onRoadImpact(v); continue; }
       retire(w);
       w.hurry = true;
       dropBubble(w);
@@ -2655,11 +2732,14 @@
   // screen doors / restroom door swing open (warm light spilling out) and close again
   const doorAnims = {};
   const doorBusy = {};
+  let incidentDoorKey = null;
   // The sheet is open (first ~35 %) - hold - close. Someone arriving while it plays keeps it open: the
   // animation is wound back to the start of its hold, so no one walks through a closing door.
   function playDoor(key) {
     const d = doorAnims[key];
     if (!d) return;
+    // An arriving patron gets the real doorway immediately, even mid-incident.
+    if (incidentDoorKey === key) lobbyEvents?.interrupt('door needed by normal traffic');
     const busy = doorBusy[key];
     if (busy) {
       const holdStart = Math.round(d.frames * 0.35) / (d.fps || 18);
@@ -2695,6 +2775,71 @@
       side: byV ? (u, v) => v - at : (u, v) => u - at,
       // a point on the floor through the middle of the opening, `d` tiles behind the wall
       through: (dd) => (byV ? [mid, at - dd] : [at - dd, mid]) });
+  }
+  // Screen 3 has a clear strip of carpet beside the threshold in both art packs.
+  // Share the very same sheet, z order and projected aperture as normal door traffic.
+  function infinityDoor() {
+    const key = 3, spec = doorAnims[key], portal = thruOf(key);
+    if (!portal || doorBusy[key] || incidentDoorKey !== null) return null;
+    return {
+      id: spec.id, floor: portal.through(0), quad: portal.quad, z: portal.z,
+      eligible(w) { return !w.entering && !w.quitting && !!w.plan?.[0]?.screenHall; },
+      approach(w) {
+        // Only borrow someone already walking the same corridor to their film. Their
+        // ticket, usher, restroom and social plans have finished before this leg.
+        const original = w.plan, first = original[0], hallV = J[1], mark = [spec.at + 1.025, 0.21];
+        const joining = first.screenHall === 'join', turning = first.screenHall === 'turn';
+        const onward = joining ? original.slice(1) : turning ? [{ to: [first.to[0], hallV] }, ...original] : original;
+        let inHall = !joining;
+        let arrived = false, storyTime = 0;
+        const walk = [
+          ...(joining ? [first, { call: () => { inHall = true; } }] : turning ? [{ to: [w.u, hallV] }] : []),
+          { to: [mark[0], hallV] }, { to: mark },
+          { call: () => { arrived = true; w.el.dataset.infinityWalk = 'on-mark'; SB.faceEmote(w.em, w.emName, -1); } },
+          { until: () => storyTime >= 9.23 }, { to: [spec.at + 0.64, mark[1]] },
+          { until: () => storyTime >= 10.19 }, { to: mark }, { until: () => false },
+        ];
+        const routeSteps = new Set(walk);
+        w.el.dataset.infinityWalk = 'approach';
+        w.plan = walk;
+        return {
+          ready: () => arrived,
+          valid: () => w.plan === walk && !w.quitting,
+          setTime(t) { storyTime = t; },
+          release() {
+            delete w.el.dataset.infinityWalk;
+            // Another subsystem may already have taken over (a departure or a room
+            // reset). Otherwise rejoin the walking line at our actual current u.
+            if (w.plan === walk) {
+              const firstOwned = walk.findIndex(step => routeSteps.has(step));
+              const priority = firstOwned < 0 ? walk : walk.slice(0, firstOwned);
+              w.plan = [...priority, ...(inHall ? [{ to: [w.u, hallV] }, ...onward] : original)];
+            }
+          },
+        };
+      },
+      open() {
+        if (doorBusy[key] || incidentDoorKey !== null || [...walkers.values()].some(w => !w.gone && w.thru?.key === key)) return null;
+        const el = h('div', 'sheet');
+        sheetStyle(el, spec);
+        el.style.transform = `translate(${spec.x}px, ${spec.y}px)`;
+        el.style.zIndex = String(portal.z - 1);
+        el.dataset.infinityLeaf = spec.id;
+        world.append(el);
+        incidentDoorKey = key;
+        let last = -1;
+        return {
+          set(frame) {
+            frame = Math.round(frame * (spec.frames - 1) / 15);
+            if (frame === last) return;
+            sheetFrame(el, spec, frame);
+            el.dataset.frame = String(frame);
+            last = frame;
+          },
+          release() { el.remove(); incidentDoorKey = null; },
+        };
+      },
+    };
   }
   // dark: tiles behind the wall at which they are black (0 = they stay lit, a stall)
   function throughDoor(w, key, dark = 0) {
@@ -3219,6 +3364,8 @@
     return Math.min(v, 16.85 - v);
   }
   function drawFigure(w, dt, t) {
+    lobbyEvents?.syncGuestTravel(w);
+    if (w.ambientTrip && w.ambientTrip.plan !== w.plan) w.ambientTrip = null;
     let s = 0;
     let lift = 0;
     let tilt = 0;
@@ -3255,13 +3402,27 @@
       lift = s * 12;
       bouncing = w.idle > 0;
     }
-    const sq = bouncing && s < 0.2 ? 0.9 : 1;
+    let sq = bouncing && s < 0.2 ? 0.9 : 1;
     // a crawler with gait.stretch pulls itself along: longer and flatter, then shorter and taller, once per step
-    const st = moving && w.gait?.stretch ? Math.sin(w.phase * 2) * w.gait.stretch : 0;
-    const [x, y] = P(w.u, w.v, w.stand || 0);
+    let st = moving && w.gait?.stretch ? Math.sin(w.phase * 2) * w.gait.stretch : 0;
+    let [x, y] = P(w.u, w.v, w.stand || 0);
+    const eventPose = lobbyEvents?.pose(w, x, y);
+    if (eventPose?.indoors !== w.eventIndoors) {
+      w.eventIndoors = eventPose?.indoors;
+      w.el.classList.toggle('event-indoors', !!w.eventIndoors);
+    }
+    if (eventPose?.floorBeat !== w.floorBeat) {
+      w.floorBeat = eventPose?.floorBeat;
+      w.el.classList.toggle('floor-beat', !!w.floorBeat);
+    }
+    if (eventPose) {
+      x = eventPose.x; y = eventPose.y;
+      if (eventPose.floorBeat) { lift = 0; tilt = 0; sq = 1; st = 0; }
+      lift += eventPose.lift; tilt += eventPose.tilt;
+    }
     w.x = x; w.y = y; w.lift = lift;
     // only touch the DOM when something changed (most figures stand still most of the time)
-    const tEl = `translate3d(${x.toFixed(1)}px, ${y.toFixed(1)}px, 0)`;
+    const tEl = `translate3d(${x.toFixed(1)}px, ${y.toFixed(1)}px, 0)` + (eventPose?.scale !== undefined ? ` scale(${eventPose.scale.toFixed(3)})` : '');
     const tBod = `translateY(${(-lift).toFixed(1)}px)${tilt ? ` rotate(${tilt.toFixed(1)}deg)` : ''} scale(${((2 - sq) * (1 + st)).toFixed(3)}, ${st ? (sq * (1 - st * 0.6)).toFixed(3) : sq})`;
     if (tEl !== w.tEl) { w.tEl = tEl; w.el.style.transform = tEl; }
     if (tBod !== w.tBod) { w.tBod = tBod; w.bod.style.transform = tBod; }
@@ -3275,7 +3436,7 @@
       w.nameWant = (w.nameT > 0 || w.jan || w.alwaysName || director.follow?.w === w) && !w.bub && w.alpha > 0.3;
     }
     // vehicles are depth-sliced along their length, so plain depth sorting is right beside them too
-    const z = w.thruZ || depth(w.u, frontV(w.u, w.v));   // (in a doorway: stepThru says)
+    const z = eventPose?.z ?? (w.thruZ || depth(w.u, frontV(w.u, w.v)));   // (in a doorway: stepThru says)
     if (z !== w.z) { w.z = z; w.el.style.zIndex = String(z); }
     const out = w.v > 9.1;
     if (out !== w.out) {
@@ -3296,7 +3457,7 @@
         w.umbSpec = null;
       }
       if (w.out && !out) { w.wetSteps = 4; lobbyLife.wet.push(performance.now()); }   // in from the rain: a few wet prints on the lobby floor
-      if (w.out === false && out && !w.umb) giveUmbrella(w, roll(w, 'umb'));   // back out into the rain (changed their mind)
+      if (w.out === false && out && !w.umb && w !== lobbyLife.turtle) giveUmbrella(w, roll(w, 'umb'));   // back out into the rain (changed their mind)
       w.out = out;
       w.el.classList.toggle('out', out);
     }
@@ -3335,7 +3496,7 @@
     if (!w.bub) return;
     // hidden (in the restroom, fading in off the street) or out of view: hold the line until they are visible
     const [sx, sy] = toScreen(w.x, w.y - (EH + w.lift) * 0.5);
-    const hidden = w.alpha < 0.3 || sx < 20 || sx > 1900 || sy > 1075 || sy < 0;
+    const hidden = pairedDoubles.has(w.key) || w.alpha < 0.3 || lobbyEvents?.concealed(w) || sx < 20 || sx > 1900 || sy > 1075 || sy < 0;
     if (!hidden && !w.bubBlocked) w.bubT -= dt;   // no time lost while hidden or waiting for room
     if (w.bubT <= 0) { dropBubble(w); return; }
     // kept inside the stage; the pointer aims at the speaker (set in layoutBubbles, after any displacement)
@@ -3392,8 +3553,20 @@
   const BUB_GLIDE = 0.32;   // spring time for a change of spot (was 0.2: read as a jump)
   // distance from a point to a box (screen px; 0 inside)
   const boxDist = (px, py, l, t, r, b) => Math.hypot(Math.max(l - px, 0, px - r), Math.max(t - py, 0, py - b));
+  function bubbleCovers(x, y, w, r) {
+    return x + w.bubW/2 > r[0] && x - w.bubW/2 < r[2] && y > r[1] && y - w.bubH < r[3];
+  }
+  function aroundAction(x, y, w, r, viewport) {
+    const [left,top,right,bottom]=viewport, half=w.bubW/2;
+    return [['action-up',x,r[1]-8],['action-down',x,r[3]+8+w.bubH],
+      ['action-left',r[0]-half-8,y],['action-right',r[2]+half+8,y]]
+      .filter(([,cx,cy])=>cx-half>=left+8 && cx+half<=right-8 && cy-w.bubH>=top+8 && cy<=bottom-8)
+      .sort((a,b)=>Math.hypot(a[1]-x,a[2]-y)-Math.hypot(b[1]-x,b[2]-y));
+  }
   function layoutBubbles(dt) {
     if (BUB_MODE === 'static') { layoutStatic(); return; }
+    const opening = lobbyEvents?.actionRect;
+    const hard = opening ? [...HARD_RECTS, opening] : HARD_RECTS;
     const leash = BUB_MODE === 'leash';
     const tethered = new Set();
     // the leash: how far a bubble with its bottom edge at (x, by) is from its speaker's head
@@ -3406,7 +3579,7 @@
     const drawn = [];
     const hitAt = (x, by, w) => placed.find((p) => Math.abs(p.x - x) < (p.half + w.bubW / 2 + 6) && by > p.top - 4 && by - w.bubH < p.bottom + 4);
     const over = (rects, x, by, w) => rects.find(([l, t, r, b]) => x + w.bubW / 2 > l && x - w.bubW / 2 < r && by > t && by - w.bubH < b);
-    const [vx0, vy0, vx1] = view();   // bubbles stay inside the part of the stage on screen (fit=cover crops it)
+    const viewport = view(), [vx0, vy0, vx1] = viewport;
     for (const w of list) {
       const half = w.bubW / 2;
       const fit = (x) => clamp(x, vx0 + half + 8, vx1 - 8 - half);
@@ -3418,8 +3591,9 @@
       }
       // candidates carry a kind, so the spot chosen last frame can be found again ('up' = over the head/stacked)
       const cands = [['up', w.bx, by]];
+      if(opening && bubbleCovers(w.bx,by,w,opening)) cands.push(...aroundAction(w.bx,by,w,opening,viewport));
       const soft = softRects.map(([l, t, r, b]) => [...toScreen(l, t), ...toScreen(r, b)]);   // world -> screen
-      [...HARD_RECTS, ...soft].forEach((r, i) => {
+      [...hard, ...soft].forEach((r, i) => {
         if (over([r], w.bx, by, w)) cands.push([`l${i}`, fit(r[0] - half - 6), by], [`r${i}`, fit(r[2] + half + 6), by]);
       });
       const low = Math.max(w.by, vy0 + 8 + w.bubH);
@@ -3429,14 +3603,14 @@
         const xr = fit(w.sx + half + 20), xl = fit(w.sx - half - 20);
         cands.push(['R', xr, stackAt(xr)], ['L', xl, stackAt(xl)]);
       } else cands.push(['R', fit(w.bx + 2 * half + 12), low], ['L', fit(w.bx - 2 * half - 12), low]);
-      const ok = cands.filter(([, x, y]) => y - w.bubH >= vy0 + 8 &&!hitAt(x, y, w) && !over(HARD_RECTS, x, y, w) && (!leash || reach(w, x, y) <= LEASH));
+      const ok = cands.filter(([, x, y]) => y - w.bubH >= vy0 + 8 &&!hitAt(x, y, w) && !over(hard, x, y, w) && (!leash || reach(w, x, y) <= LEASH));
       const best = ok.find(([, x, y]) => !over(soft, x, y, w)) || ok[0];
       // stay on last frame's kind of spot while it still works; switch only after the better one held BUB_HOLD s
       const prev = w.bubShown && ok.find((c) => c[0] === w.slotKind && !over(soft, c[1], c[2], w));
       if (best && prev && best[0] !== prev[0]) w.slotT = (w.slotT || 0) + dt; else w.slotT = 0;
       let pick = prev && w.slotT < BUB_HOLD ? prev : best;
       let overlap = false;
-      if (!pick && leash) {
+      if (!pick && leash && !(opening && bubbleCovers(w.bx,low,w,opening))) {
         // no free spot within the leash: the oldest full bubble close by (this one included) shrinks to a chip, and
         // meanwhile (or when only chips are left) this one sits over the head and may overlap (the newest on top)
         let oldest = w.bubChip ? null : w;
@@ -3470,7 +3644,7 @@
         [w.offY, w.offVY] = spring(w.offY, dy, w.offVY, BUB_GLIDE, dt);
       }
       // kept on the stage while gliding too (the speaker can move on while a sideways offset is still easing)
-      const cx = clamp(w.bx + w.offX, vx0 + half + 8, vx1 - 8 - half);
+      let cx = clamp(w.bx + w.offX, vx0 + half + 8, vx1 - 8 - half);
       const cy0 = w.by + w.offY;
       // a push eases back down on its own spring, but only while the way down is free (else it would sink into the
       // bubble below and be pushed out again every frame: a wobble)
@@ -3493,6 +3667,12 @@
         w.pushV = 0;
         cy = cy0 + w.pushOff;
       }
+      // A legal target can still glide across a moving card, or be pushed back
+      // onto it by another bubble. In that frame use the approved target directly.
+      if(opening && bubbleCovers(cx,cy,w,opening)) {
+        cx=bx;cy=bYfree;
+        w.offX=cx-w.bx;w.offY=cy-w.by;w.offVX=w.offVY=w.pushOff=w.pushV=0;
+      }
       // a new bubble takes its room as it fades in, so the one above it is eased up instead of shoved
       const grow = clamp(w.bubAge / 0.3, 0, 1);
       drawn.push({ x: cx, half, top: cy - w.bubH * grow * grow * (3 - 2 * grow), bottom: cy });
@@ -3500,7 +3680,9 @@
       const tail = Math.round(clamp(w.sx - cx, -half + 12, half - 12));
       if (tail !== w.bubTail) { w.bubTail = tail; w.bub.style.setProperty('--tail', `${tail}px`); }
       // the tail can't reach the speaker (moved sideways or up): a tether line from its tip to their head
-      if (leash && w.bubO !== '0' && (Math.abs(w.sx - cx) > half - 12 || headY(w) - (cy + 8) > 40)) {
+      const tetherAcrossAction=opening && Math.max(cx+tail,w.sx)>opening[0] && Math.min(cx+tail,w.sx)<opening[2]
+        && Math.max(cy+8,headY(w))>opening[1] && Math.min(cy+8,headY(w))<opening[3];
+      if (leash && !tetherAcrossAction && w.bubO !== '0' && (Math.abs(w.sx - cx) > half - 12 || headY(w) - (cy + 8) > 40)) {
         tether(w, cx + tail, cy + 8, w.sx, headY(w), w.bubO);
         tethered.add(w);
       }
@@ -3532,13 +3714,19 @@
   }
   // static mode: right over the head, no making room (overlaps allowed; later bubbles are later in the DOM: on top)
   function layoutStatic() {
-    const [vx0, vy0, vx1] = view();
+    const viewport=view(), [vx0, vy0, vx1] = viewport;
+    const opening = lobbyEvents?.actionRect;
     for (const w of bubOrder) {
       if (w.teth?.on) tether(w, null);
       if (!w.bub || w.bubHidden || !w.bubW) continue;
       const half = w.bubW / 2;
-      const cx = clamp(w.bx, vx0 + half + 8, vx1 - 8 - half);
-      const cy = Math.max(w.by, vy0 + 8 + w.bubH);
+      let cx = clamp(w.bx, vx0 + half + 8, vx1 - 8 - half);
+      let cy = Math.max(w.by, vy0 + 8 + w.bubH);
+      if (opening && !lobbyEvents?.inShow?.(w) && bubbleCovers(cx,cy,w,opening)) {
+        const spot=aroundAction(cx,cy,w,opening,viewport)[0];
+        if(!spot){w.bubBlocked=true;w.bubO='0';w.bub.style.opacity='0';continue;}
+        [,cx,cy]=spot;
+      }
       w.bubBlocked = false;
       w.bubShown = false;   // (a switch back to leash/stack snaps)
       w.bub.style.transform = `translate(${cx.toFixed(1)}px, ${cy.toFixed(1)}px) translate(-50%, -100%)`;
@@ -3667,7 +3855,7 @@
     const kind = r > g * 1.18 && r >= b * 0.85 ? 'gm' : b > r * 1.12 || g > r * 1.12 ? 'gc' : 'gn';
     return kind + (lum < 0.3 ? 1 : 2);
   }
-  // ---------- the street: "bridge out" board (L30) and the canvasser (L32), queue 65 ----------
+  // ---------- the street: "bridge out" board (L30) and shopfronts, queue 65 ----------
   // L30: a roadworks message board on the far sidewalk. Burning and rebuilding bridges with orbiters is the running
   // joke of the community: the board says BRIDGE OUT with two blinking beacons; once every 10 minutes (wall clock, so
   // every screen agrees) it reads BRIDGE REBUILT for 55 s, then BURNED AGAIN with a flicker for 25 s.
@@ -3704,45 +3892,6 @@
     tick();
     setInterval(tick, 250);
   }
-  // L32: a canvasser (Buddy with a clipboard) comes down the street every 9 minutes (wall clock) and knocks on the
-  // doors of the shops: the video store (nobody answers), the greengrocer and the noodle shop (the door opens with a
-  // slice of light). "DGG is the one who knocks." A figure of this screen, like the cat. ?canvass=0: never;
-  // ?canvass=now (test only): 6 s after load.
-  const CANVASS = q.get('canvass');
-  let canv = null, canvSlot = -1, canvTest = CANVASS === 'now' ? performance.now() + 6000 : 0;
-  const DOORLIGHTS = [null, [276, 521, 18, 50], [298, 511, 42, 66]].map((r) => {
-    if (!r) return null;
-    const d = h('div', 'doorlight');
-    Object.assign(d.style, { width: `${r[2]}px`, height: `${r[3]}px`, transform: `matrix(1, .5, 0, 1, ${r[0]}, ${r[1]})` });
-    $('lifefx').append(d);
-    return d;
-  });
-  function stepCanvasser() {
-    if (CANVASS === '0' || canv) return;
-    const slot = Math.floor(Date.now() / 540000);
-    const test = canvTest && performance.now() > canvTest;
-    if (canvSlot < 0) canvSlot = slot;
-    if (slot === canvSlot && !test) return;
-    canvSlot = slot; canvTest = 0;
-    const w = makeFigure('canvasser', SB.emotes?.names?.has('dggL') ? 'dggL' : 'PEPE', '#9fd0ff', false);
-    w.npc = true;
-    w.key = '#canvasser';
-    // the rendered clipboard (manifest.items.clipboard, Brief 96) held like popcorn; older art: the page's CSS board
-    // (as w.carry, so it is placed again when the emote's size is known)
-    if (ITEMS?.clipboard) { w.carry = itemEl('clipboard', 'clip', HELD.carry); w.bod.append(w.carry); placeItem(w, w.carry, 'carry'); } else w.bod.append(h('div', 'clip'));
-    [w.u, w.v] = [-6.6, 9.55];
-    w.nameT = 6;
-    giveUmbrella(w, 0.3);
-    figures.add(w);
-    canv = w;
-    const stop = (u, light, answer) => [{ to: [u, 9.45] },
-      { wait: 0.9, start: (x) => { x.bounce = 1; floatAt(x, 'knock knock', '#cfe8ff'); } },
-      { wait: 0.9, start: (x) => { x.bounce = 1; } },
-      { wait: light ? 2.8 : 1.6, start: (x) => { light?.classList.add('on'); floatAt(x, answer, '#ffe2a8'); }, end: () => light?.classList.remove('on') }];
-    w.plan = [...stop(-3.55, DOORLIGHTS[0], '...'), ...stop(-1.45, DOORLIGHTS[1], '\u{1F4CB} \u2714'), ...stop(-0.8, DOORLIGHTS[2], '\u{1F4CB} \u2714'),
-      { to: [0.6, 9.9] }, { to: [16.8, 9.95] }, { call: (x) => { removeWalker(x); canv = null; } }];
-  }
-
   // ---------- lobby props drawn by the page (queue 65: L38, L44, L51, L46, L40) ----------
   // Every position is measured on the render (full@2x). They are flat page drawings on the art's wall planes.
   // L38 Dear Leader: the rendered poster by the box office comes from the art pack roxy3d/out10l (mergeLeader). This
@@ -3760,10 +3909,9 @@
     SB.on('emotes', face);
     face();
   }
-  // Shouts at the poster (owner, 15 Nov 2026): a chatter walking past Dear Leader sometimes shouts a line at it (a float,
-  // like "much better"). Not every time, so a busy lobby isn't all shouting: 35% of the walks past, at most one line
+  // A passerby with a free chat bubble can address the Dear Leader poster. Roll on 35% of passes, at most one line
   // every 8 s in the whole lobby, and each chatter at most once in 4 minutes. Staff, jannies and the page's own figures
-  // (canvasser, turtle, the runner) never do. "Past the poster" = walking within a tile of the floor in front of it
+  // (such as Aristortle) never do. "Past the poster" = walking within a tile of the floor in front of it
   // (the middle of its light on the floor, u 3.58 v 3.39 from out10l: by the usher's gate). Checked 4 times a second.
   const LEADER_LINES = ['GLORIOUS DAY, DEAR LEADER!', 'LONG LIVE DEAR LEADER!', 'ETERNAL GLORY TO DEAR LEADER', 'DEAR LEADER SEES ALL',
     'THANK YOU, DEAR LEADER', '10,000 YEARS TO DEAR LEADER!'];
@@ -3781,11 +3929,13 @@
       w.leaderPass = true;   // one roll per walk past
       if (w.staff || w.jan || w.npc || w.gone || w.removing || w.entering || !w.key || w.key[0] === '#' || w.alpha < 0.9) continue;
       if (now < leaderNext || now - (leaderSaid.get(w.key) ?? -LEADER_EACH) < LEADER_EACH || Math.random() >= LEADER_P) continue;
+      if (w.bub || w.pending || w.lines?.length || !onScreen(w)) continue;
+      const line = (leaderLine + 1 + Math.floor(Math.random() * (LEADER_LINES.length - 1))) % LEADER_LINES.length;
+      if (!injectChatterMessage(w, LEADER_LINES[line])) continue;
       leaderNext = now + LEADER_GAP;
       leaderSaid.set(w.key, now);
-      leaderLine = (leaderLine + 1 + Math.floor(Math.random() * (LEADER_LINES.length - 1))) % LEADER_LINES.length;   // never the same twice running
+      leaderLine = line;
       w.bounce = 1;
-      floatAt(w, LEADER_LINES[leaderLine], '#ffd27a');
       leaderLast = { nick: w.nick, line: LEADER_LINES[leaderLine], t: now, x: w.x, y: w.y };
     }
     for (const [k, t] of leaderSaid) if (now - t > LEADER_EACH) leaderSaid.delete(k);
@@ -3909,78 +4059,333 @@
     }
   }
 
-  // ---------- lobby life (queue 64: L21 the turtle, L26 nothing burger, L28 quickdraw, L29 wet-floor sign) ----------
-  // L21 Aristortle: every 10 minutes (wall clock) a turtle crosses the lobby, taking about a minute. (Owner, 11 Nov
-  //     2026: 25% smaller than a chatter's emote, 50% faster than at first, and the crawl a little more pronounced:
-  //     a stronger rock and a slug's stretch-and-gather.)
-  // L26 nothing burger: every 4 minutes a snack clerk lifts a serving cloche and there is nothing under it.
-  // L28 quickdraw: when a chatter wearing PARDNER and one wearing YEEHAW are both in the lobby and near each other,
-  //     they turn to face each other, "DRAW!", and one of them loses (at most once every 3 minutes).
+  // ---------- lobby life (queue 64: L21 the turtle, L28 quickdraw, L29 wet-floor sign) ----------
+  // The lobby director schedules Aristortle's crossing and Quickdraw (Nothing Burger removed, owner 28 Nov 2026).
+  // Quickdraw needs a real PARDNER and a real YEEHAW near each other.
   // L29 wet floor: after five chatters have come in out of the rain within 40 s, a wet-floor sign stands by the
   //     entrance for a minute and a half. Figures and timing are this screen's own. ?lobbylife=0: none of it.
   const LOBBYLIFE_ON = q.get('lobbylife') !== '0';
-  const lobbyLife = { wet: [], turtle: null, turtleSlot: -1, burgerSlot: -1, drawAt: 0, checkT: 0, sign: null, signUntil: 0 };
+  const lobbyLife = { wet: [], turtle: null, checkT: 0, sign: null, signUntil: 0 };
   function sendTurtle() {
-    if (lobbyLife.turtle || !SB.emotes?.names?.has('PepoTurtle')) return;
+    const start = [8.5, 5.6], curb = [7.65, 10.48];
+    const approach = ambientPath(start, curb);
+    if (!LOBBYLIFE_ON || lobbyLife.turtle || !approach || !VEH?.sedan_a?.['+u'] || !SB.emotes?.names?.has('PepoTurtle')) return;
     const w = makeFigure('Aristortle', 'PepoTurtle', '#7bc35a', false);
     w.npc = true;
     w.key = '#turtle';
-    w.emScale = 0.75; w.emName = null; setEmote(w, 'PepoTurtle');   // (setEmote also sets the emote's own gait: replaced below)
-    w.gait = { speed: 0.09, crawl: true, wobble: 1.8, stretch: 0.07 };
-    [w.u, w.v] = [8.5, 5.6];   // (the floor left of here is under the street marquee's roof from this camera)
+    w.emScale = 0.8; w.emName = null; setEmote(w, 'PepoTurtle');
+    w.gait = { speed: 0.64, crawl: true, wobble: 1.8, stretch: 0.07 };
+    [w.u, w.v] = start;
     w.alpha = 0; w.alphaT = 1;
-    w.nameT = 12;
-    w.alwaysName = true;   // Aristortle always wears his name (owner, 11 Nov), like a janny
+    w.alwaysName = true;
     figures.add(w);
     lobbyLife.turtle = w;
-    w.plan = [{ alpha: 1 }, { to: [10.6, 5.7], slow: true }, { to: [12.4, 6.3], slow: true },
-      { call: (x) => { x.alphaT = 0; } }, { alpha: 0 }, { call: (x) => { removeWalker(x); lobbyLife.turtle = null; } }];
+    let impact = null, impactText, curbSince = null;
+    // Pick a moving vehicle on the normal near lane. Buses still unloading or cars
+    // stopping before the crossing cannot supply the cue. A quiet road gets a
+    // regular passing sedan from its offscreen entry, subject to normal spacing.
+    function crossingTraffic() {
+      const now = performance.now();
+      curbSince ??= now;
+      const approaching = traffic.filter(v => !v.gone && v.dir === '+u' && v.u < curb[0] &&
+        (v.stopAt === null || v.stopAt > curb[0] + v.len / 2));
+      if (!approaching.length && now - curbSince > 1000) {
+        addVehicle('sedan_a', '+u');
+        curbSince = now;
+      }
+      return approaching.some(v => v.cur > 0.8 && (curb[0] - v.u - v.len / 2) / v.cur < 3.5);
+    }
+    w.plan = [{ alpha: 1 }, ...approach.slice(1).map(to => ({ to, slow: true })),
+      { until: crossingTraffic }, { to: [curb[0], LANES.near + 0.12], slow: true }];
+    w.onRoadImpact = () => {
+      if (impact !== null) return;
+      impact = performance.now();
+      w.plan = [];
+      w.em.animate([{ scale: '1 1' }, { scale: '1.18 0.34' }], { duration: 140, fill: 'forwards' });
+      impactText = floatAt(w, '💥 BONK', '#ffb587');
+    };
+    return {
+      camera() {
+        const [x, y] = P(w.u, w.v);
+        return { x, y: y - 27, z: 2.65 };
+      },
+      paint() { if (impact !== null && performance.now() - impact > 1300) w.alphaT = 0; },
+      complete: () => impact !== null && performance.now() - impact > 2300,
+      valid: () => lobbyLife.turtle === w && !w.gone,
+      dispose() {
+        impactText?.remove();
+        if (lobbyLife.turtle !== w) return;
+        if (!w.gone) removeWalker(w);
+        lobbyLife.turtle = null;
+      }
+    };
   }
-  function nothingBurger() {
-    const st = staff.clerk2 || staff.clerk;
-    if (!st) return;
-    const [x, y] = P(st.u - 0.42, st.v + 0.72, 44);
-    const el = h('div', 'cloche');
-    el.innerHTML = '<i class="plate"></i><i class="dome"></i>';
-    el.style.transform = `translate(${x}px, ${y}px)`;
-    el.style.zIndex = String(depth(st.u, st.v + 1.25));
-    world.append(el);
-    st.bounce = 1;
-    const dome = el.querySelector('.dome');
-    dome.animate([{ transform: 'translate(0, 0) rotate(0deg)' }, { transform: 'translate(7px, -13px) rotate(24deg)', offset: 0.18 },
-      { transform: 'translate(7px, -13px) rotate(24deg)', offset: 0.8 }, { transform: 'translate(0, 0) rotate(0deg)' }], { duration: 3600, easing: 'ease-in-out' })
-      .onfinish = () => el.remove();
-    setTimeout(() => floatText(x, y - 24, 'nothing.', '#e8e0cd'), 800);
+  // Manual shows can borrow a costume without adding an actor to the live room.
+  // While it is on, genuine avatar changes are remembered for the end of the show.
+  function wearPairedRole(w, name) {
+    const original = w.emName;
+    const role = {avatar: original};
+    const gait = w.gait, flip = w.em?.dataset.flip, transform = w.em?.style.transform;
+    const announced = w.goldSay;
+    setEmote(w, name);
+    w.pairedRole = role;
+    return () => {
+      if (w.pairedRole !== role) return;
+      delete w.pairedRole;
+      setEmote(w, role.avatar);
+      if (role.avatar === original) {
+        w.gait = gait;
+        w.goldSay = announced;
+        if (flip == null) delete w.em.dataset.flip;
+        else w.em.dataset.flip = flip;
+        w.em.style.transform = transform || '';
+      }
+    };
   }
-  function quickdraw(a, b) {
-    for (const [x, y] of [[a, b], [b, a]]) SB.faceEmote(x.em, x.emName, (y.u - x.u) - (y.v - x.v));
-    a.bounce = Math.max(a.bounce, 1); b.bounce = Math.max(b.bounce, 1);
-    setTimeout(() => { floatAt(a, 'DRAW!', '#ffe27a'); floatAt(b, 'DRAW!', '#ffe27a'); }, 300);
+  const pairedEntrance = [[9.28,9.41], [9.69,9.43]]; // sidewalk at the public glass entrance
+  function manualPeople() {
+    const people = new Map();
+    function add(person) {
+      const key = person.nick?.trim().toLowerCase();
+      if (key && !key.startsWith('#') && !pairedDoubles.has(key) && !people.has(key)) people.set(key, person);
+    }
+    for (const w of walkers.values()) if (!w.npc && !w.jan && !w.staff && !w.gone && !w.removing) add(w);
+    for (const speaker of SB.activeChatters()) add(speaker);
+    const now = performance.now();
+    if (inRoom()) {
+      if (now - pairedRosterAt < 5000) pairedRoster.forEach(add);
+      else if (!pairedRosterPending) {
+        pairedRosterPending = true;
+        const version = pairedRosterVersion;
+        fetch('/ctl/room-roster?page=lobby', {cache:'no-store',signal:AbortSignal.timeout(2500)})
+          .then(r => r.ok ? r.json() : null).catch(() => null).then(room => {
+            if (version !== pairedRosterVersion) return;
+            pairedRoster = Array.isArray(room?.roster) ? room.roster : [];
+            pairedRosterAt = performance.now();
+            pairedRosterPending = false;
+          });
+      }
+    }
+    return people;
+  }
+  function releasePairedDouble(w) {
+    if (!w?.pairedIdentity || pairedDoubles.get(w.pairedIdentity) !== w) return;
+    pairedDoubles.delete(w.pairedIdentity);
+    for (const real of figures) if (real.key === w.pairedIdentity) real.el.classList.remove('paired-original');
+    w.gone = true;
+    w.el.remove();
+  }
+  function finishPairedTrip(trip, complete) {
+    returnAmbientTrip(trip);
+    const w = trip.w;
+    if (!w.pairedIdentity) return;
+    if (!complete || !ownsAmbientTrip(trip)) releasePairedDouble(w);
+    else w.pairedExit = trip;
+  }
+  function stepPairedDoubles(dt, t) {
+    for (const w of pairedDoubles.values()) {
+      const exit = w.pairedExit;
+      // During a normal exit the route hands off to the original fade-and-remove
+      // plan at the door. A replaced route no longer has a callback to remove it.
+      if (exit && !ownsAmbientTrip(exit) && w.plan !== exit.original) {
+        releasePairedDouble(w);
+        continue;
+      }
+      w.moving = stepPlan(w, dt);
+      if (!w.gone) drawFigure(w, dt, t);
+    }
+  }
+  function resetPairedCast() {
+    pairedRosterVersion++;
+    pairedRoster = []; pairedRosterAt = -Infinity; pairedRosterPending = false;
+    for (const w of pairedDoubles.values()) releasePairedDouble(w);
+  }
+  function realizeManualPair(cast) {
+    const castList = [...cast.keys()];
+    if (castList.some(w => w.understudy && pairedDoubles.has(w.key))) return [];
+    cast.clear();
+    return castList.map((w, i) => {
+      if (w.understudy) {
+        const person = w;
+        w = makeFigure(person.nick, person.emName, person.color, false);
+        w.key = '#paired-' + person.key;
+        w.pairedIdentity = person.key;
+        w.npc = true;
+        [w.u, w.v] = [person.u, person.v];
+        w.nm.style.opacity = '1';
+        w.plan = [{call: actor => { actor.alphaT = 0; }}, {alpha:0}, {call:releasePairedDouble}];
+        pairedDoubles.set(person.key, w);
+        for (const real of figures) if (real.key === person.key) real.el.classList.add('paired-original');
+        w.el.animate([{opacity:0}, {opacity:1}], {duration:350});
+      }
+      cast.set(w, i);
+      return w;
+    });
+  }
+  function manualPair(candidates, marks, matches, costumes) {
+    const guests = manualPeople();
+    const free = new Set(candidates.filter(w => w.key && walkers.get(w.key) === w && !w.out && !w.pairedRole && fightFree(w)));
+    const options = marks.map((mark, i) => {
+      const entry = pairedEntrance[i];
+      const entrancePath = ambientPath(entry, mark);
+      const options = [];
+      for (const [key, person] of guests) {
+        const emote = person.emName || person.emote;
+        const natural = matches[i](emote);
+        if (!natural && !SB.emotes?.names?.has(costumes[i])) continue;
+        const path = free.has(person) && ambientPath([person.u, person.v], mark);
+        const route = path || entrancePath;
+        if (!route) continue;
+        const w = path ? person : {understudy:true, key, nick:person.nick, color:person.nm?.style.color || person.color,
+          emName:natural ? emote : costumes[i], u:entry[0], v:entry[1]};
+        const distance = route.slice(1).reduce((sum, p, j) => sum + Math.hypot(p[0]-route[j][0], p[1]-route[j][1]), 0);
+        options.push({w, natural, distance});
+      }
+      return options;
+    });
+    let chosen = [], bestMatches = -1, fewestDoubles = 3, shortest = Infinity;
+    options[1].sort((a, b) => Number(b.natural) - Number(a.natural) ||
+      Number(!!a.w.understudy) - Number(!!b.w.understudy) || a.distance - b.distance);
+    for (const a of options[0]) {
+      const b = options[1][0]?.w.key === a.w.key ? options[1][1] : options[1][0];
+      if (!b) continue;
+      const score = Number(a.natural) + Number(b.natural), distance = a.distance + b.distance;
+      const doubles = Number(!!a.w.understudy) + Number(!!b.w.understudy);
+      if (score > bestMatches || (score === bestMatches && (doubles < fewestDoubles || (doubles === fewestDoubles && distance < shortest)))) {
+        chosen = [a.w, b.w]; bestMatches = score; fewestDoubles = doubles; shortest = distance;
+      }
+    }
+    return chosen;
+  }
+  const QUICK_MARKS = [[8.55,5.35], [10.95,5.05]];   // a proper duel line (was 1.25 tiles apart, review 28 Nov 2026)
+  const QUICK_ROLES = ['PARDNER', 'YEEHAW'];
+  function quickdrawPair(candidates, anchors, named, cue) {
+    if (!LOBBYLIFE_ON) return [];
+    if (cue?.manual) return manualPair(candidates, QUICK_MARKS, QUICK_ROLES.map(name => emote => emote === name), QUICK_ROLES);
+    const inside = candidates.filter(w => !w.npc && !w.jan && !w.out && !w.removing && !w.entering && w.alpha > 0.9 && w.v > 2.8);
+    for (const a of inside) {
+      if (a.emName !== 'PARDNER') continue;
+      const b = inside.find(w => w.emName === 'YEEHAW' && Math.hypot(w.u - a.u, w.v - a.v) < 4);
+      if (b) return [a, b];
+    }
+    return [];
+  }
+  // Quickdraw (rebuilt 28 Nov 2026, owner: "nothing happens"): a readable duel. The camera pushes in, the two square
+  // off while a tumbleweed rolls between them, DRAW!, one shot, the loser spins and drops, then gets back up.
+  function quickdraw({cast, cue, center}) {
+    const [a, b] = cue?.manual ? realizeManualPair(cast) : cast.keys();
+    if (!a || !b || a === b) return;
+    const trips = [], restore = [];
+    let arrived = 0;
+    const faceOff = () => {
+      for (const [x, y] of [[a, b], [b, a]]) SB.faceEmote(x.em, x.emName, (y.u - x.u) - (y.v - x.v));
+      a.bounce = Math.max(a.bounce, 1); b.bounce = Math.max(b.bounce, 1);
+    };
+    if (cue?.manual) {
+      const paths = [a,b].map((w,i) => ambientPath([w.u,w.v], QUICK_MARKS[i]));
+      if (paths.some(p => !p)) { [a,b].forEach(releasePairedDouble); return; }
+      [a,b].forEach((w,i) => {
+        restore.push(wearPairedRole(w, QUICK_ROLES[i]));
+        trips.push(startAmbientTrip(w, paths[i], () => [
+          {call: () => { if (++arrived === 2) faceOff(); }},
+          {wait: Infinity}
+        ]));
+      });
+    } else faceOff();
     const [win, lose] = Math.random() < 0.5 ? [a, b] : [b, a];
-    setTimeout(() => {
-      if (win.gone || lose.gone) return;
-      win.bounce = 1; floatAt(win, '\u{1F4A5}', '#ffb46a');
-      setTimeout(() => { if (!lose.gone) { lose.bounce = 1; floatAt(lose, '\u{1F480}', '#dfe3ea'); } }, 350);
-    }, 1500);
+    const els = [];
+    const mk = (text, size, color, extra = '') => {
+      const el = h('div', 'qd-fx', text);
+      el.style.cssText = `position:absolute;left:0;top:0;white-space:nowrap;pointer-events:none;font:700 ${size}px/1 Oswald,sans-serif;` +
+        `letter-spacing:.06em;color:${color};text-shadow:0 0 8px rgba(0,0,0,.9),0 2px 3px #000;opacity:0;z-index:99999;${extra}`;
+      fx.append(el); els.push(el); return el;
+    };
+    const place = (el, x, y, o = 1, s = 1, r = 0) => {
+      el.style.transform = `translate(${x.toFixed(1)}px, ${y.toFixed(1)}px) translate(-50%, -50%) rotate(${r.toFixed(1)}deg) scale(${s.toFixed(3)})`;
+      el.style.opacity = String(Math.max(0, Math.min(1, o)).toFixed(2));
+    };
+    const noon = mk('HIGH NOON', 26, '#ffd56a'), draw = mk('DRAW!', 40, '#ff5a3c'), bang = mk('BANG!', 30, '#fff1b8');
+    const guns = [a, b].map(() => mk('\u{1F52B}', 30, '#fff', 'font-family:"Segoe UI Emoji",sans-serif'));
+    const flash = mk('\u{1F4A5}', 30, '#fff', 'font-family:"Segoe UI Emoji",sans-serif');
+    const smoke = mk('\u{1F4A8}', 20, '#fff', 'font-family:"Segoe UI Emoji",sans-serif');
+    const skull = mk('\u{1F480}', 24, '#fff', 'font-family:"Segoe UI Emoji",sans-serif');
+    const weed = h('div', 'qd-fx');
+    weed.innerHTML = '<svg viewBox="-12 -12 24 24" width="44" height="44"><circle r="10" fill="#8a6334" fill-opacity=".35"/>' +
+      '<g fill="none" stroke="#c79a5a" stroke-width="2.2" stroke-linecap="round"><circle r="10"/>' +
+      '<path d="M-9 -4Q0 -12 9 -3M-8 5Q0 -5 8 6M-5 -9Q-2 0 -6 9M4 -9Q7 0 2 10M-10 1H10M-6 -6L6 6M6 -6L-6 6"/></g></svg>';
+    weed.style.cssText = 'position:absolute;left:0;top:0;pointer-events:none;opacity:0;z-index:99998;filter:drop-shadow(0 2px 2px #000)';
+    fx.append(weed); els.push(weed);
+    const ramp = (t, s, e) => Math.max(0, Math.min(1, (t - s) / (e - s)));
+    const ease = p => p * p * (3 - 2 * p);
+    const pulse = (t, s, e) => Math.sin(Math.PI * ramp(t, s, e));
+    let t = 0;
+    const mid = () => { const [ax, ay] = screenOf(a), [bx, by] = screenOf(b); return [(ax + bx) / 2, (ay + by) / 2]; };
+    return {
+      ready: () => !trips.length || arrived === 2,
+      valid: onFoot => onFoot(a) && onFoot(b) && !a.quitting && !b.quitting && trips.every(ownsAmbientTrip) &&
+        a.emName === 'PARDNER' && b.emName === 'YEEHAW',
+      // chat bubbles keep off the two duelists and the captions above them
+      actionBounds() {
+        if (!center || t <= 0) return null;
+        const [ax, ay] = screenOf(a), [bx, by] = screenOf(b);
+        return [Math.min(ax, bx) - 70 - center[0], Math.min(ay, by) - EH - 110 - center[1], Math.max(ax, bx) + 70 - center[0], Math.max(ay, by) + 24 - center[1]];
+      },
+      camera(time) {
+        const [mx, my] = mid(), push = ease(ramp(time, 0, 1.2)) * (1 - ease(ramp(time, 9, 10)));
+        return push > 0 ? {x: mx, y: my - EH * .8, z: 1 + 1.3 * push} : null;
+      },
+      pose(w, x, y, time) {
+        if (w === lose && time >= 5.3) {   // spins back and drops flat, then gets up again
+          const down = ease(ramp(time, 5.3, 5.75)) * (1 - ease(ramp(time, 8.4, 9.2)));
+          const away = Math.sign(screenOf(lose)[0] - screenOf(win)[0]) || 1;
+          return {x: x + away * 10 * down, y, lift: 14 * pulse(time, 5.3, 5.75), tilt: away * 92 * down};
+        }
+        if (time > 1.2 && time < 4.6) return {x, y, lift: 0, tilt: Math.sin(time * 2.4 + (w === a ? 0 : 1.3)) * 3};   // the standoff sway
+        if (w === win && time >= 5.6 && time < 6.3) return {x, y, lift: 8 * pulse(time, 5.6, 6.3), tilt: 0};
+      },
+      paint(time) {
+        t = time;
+        const [ax, ay] = screenOf(a), [bx, by] = screenOf(b), [mx, my] = mid(), head = EH + 34;
+        place(noon, mx, my - head - 30, pulse(time, .4, 3.4) * 1.4, 1 + .05 * ramp(time, .4, 3.4));
+        const roll = ramp(time, 1.1, 4.2), wx = Math.max(ax, bx) + 70 - (Math.abs(bx - ax) + 140) * roll;
+        weed.style.transform = `translate(${(wx - 22).toFixed(1)}px, ${(my + 4 - 22 - Math.abs(Math.sin(roll * 9)) * 9).toFixed(1)}px) rotate(${(-roll * 900).toFixed(0)}deg)`;
+        weed.style.opacity = String((ramp(time, 1.1, 1.4) * (1 - ramp(time, 3.9, 4.2))).toFixed(2));
+        place(draw, mx, my - head - 26, ramp(time, 4.6, 4.75) * (1 - ramp(time, 6.2, 6.8)), 1.4 - .4 * ease(ramp(time, 4.6, 4.9)));
+        [a, b].forEach((w, i) => {
+          const [x, y] = i ? [bx, by] : [ax, ay], other = i ? ax : bx, dir = Math.sign(other - x) || 1;
+          const out = ease(ramp(time, 4.65, 4.85)) * (w === lose ? 1 - ramp(time, 5.35, 5.6) : 1 - ramp(time, 8.6, 9.2));
+          guns[i].style.transform = `translate(${(x + dir * 20).toFixed(1)}px, ${(y - EH * .45).toFixed(1)}px) translate(-50%, -50%) scaleX(${dir > 0 ? -1 : 1})`;
+          guns[i].style.opacity = String(out.toFixed(2));
+        });
+        const [wx0, wy0] = screenOf(win), [lx0, ly0] = screenOf(lose), wdir = Math.sign(lx0 - wx0) || 1;
+        place(flash, wx0 + wdir * 38, wy0 - EH * .5, pulse(time, 5.15, 5.55) * 1.6, 1.2);
+        place(bang, (wx0 + lx0) / 2, my - head + 6, ramp(time, 5.15, 5.25) * (1 - ramp(time, 6.4, 7)), 1 + .2 * pulse(time, 5.15, 5.6));
+        place(smoke, wx0 + wdir * 30, wy0 - EH * .55 - 14 * ramp(time, 5.6, 7.4), pulse(time, 5.6, 7.6));
+        const away = Math.sign(lx0 - wx0) || 1;   // over the fallen body, which lies toward the far side
+        place(skull, lx0 + away * (EH * .55 + 6), ly0 - 26, ramp(time, 5.7, 5.9) * (1 - ramp(time, 8.2, 8.6)));
+        // the duelists stay in front of passers-by and the crowd for the whole show
+        for (const w of [a, b]) w.el.classList.toggle('qd-duelist', time > 0 && time < 9.6);
+      },
+      dispose(reason) {
+        els.forEach(el => el.remove());
+        for (const w of [a, b]) w.el?.classList.remove('qd-duelist');
+        restore.forEach(undo => undo());
+        trips.forEach(trip => finishPairedTrip(trip, reason === 'complete'));
+      }
+    };
   }
+  const lobbyLifeIncidents = {
+    'quickdraw': {automatic: LOBBYLIFE_ON, minCast: 2, maxCast: 2, selectCast: quickdrawPair,
+      duration: 10, anchor: () => [8.5, 5.6], start: quickdraw},
+    'aristortle': {automatic: LOBBYLIFE_ON, minCast: 0, maxCast: 0, duration: 180,
+      anchor: () => [8.5, 5.6], start: sendTurtle}
+  };
   function stepLobbyLife(dt) {
     if (!LOBBYLIFE_ON) return;
     lobbyLife.checkT -= dt;
     if (lobbyLife.checkT > 0) return;
     lobbyLife.checkT = 1;
-    const now = performance.now(), wall = Date.now();
-    const tSlot = Math.floor(wall / 600000), bSlot = Math.floor((wall + 90000) / 240000);
-    if (lobbyLife.turtleSlot < 0) { lobbyLife.turtleSlot = tSlot; lobbyLife.burgerSlot = bSlot; }
-    if (tSlot !== lobbyLife.turtleSlot) { lobbyLife.turtleSlot = tSlot; sendTurtle(); }
-    if (bSlot !== lobbyLife.burgerSlot) { lobbyLife.burgerSlot = bSlot; nothingBurger(); }
-    if (lobbyLife.turtle?.gone) lobbyLife.turtle = null;
-    // quickdraw
-    if (now - lobbyLife.drawAt > 180000) {
-      const inside = [...figures].filter((w) => !w.staff && !w.npc && !w.jan && !w.out && !w.removing && !w.entering && w.alpha > 0.9 && w.v > 2.8);
-      const a = inside.find((w) => w.emName === 'PARDNER');
-      const b = a && inside.find((w) => w.emName === 'YEEHAW' && Math.hypot(w.u - a.u, w.v - a.v) < 4);
-      if (a && b) { lobbyLife.drawAt = now; quickdraw(a, b); }
-    }
+    const now = performance.now();
     // wet floor
     lobbyLife.wet = lobbyLife.wet.filter((t) => now - t < 40000);
     if (lobbyLife.wet.length >= 5) lobbyLife.signUntil = now + 90000;
@@ -4002,7 +4407,10 @@
     }
     if (lobbyLife.sign) lobbyLife.sign.style.opacity = want ? '1' : '0';
   }
-  window.__lobbyLife = { sendTurtle, nothingBurger, quickdraw, state: lobbyLife };   // test hooks
+  window.__lobbyLife = {
+    sendTurtle: () => lobbyEvents?.play('aristortle'),
+    quickdraw: () => lobbyEvents?.play('quickdraw'), state: lobbyLife
+  };   // test hooks
 
   // ---------- lobby props (queue 64: L18 breaking-news TV, L23 jukebox, L24 claw machine; Briefs 89-94) ----------
   // Three rendered props: jukebox and TV from the layer pack roxy3d/out10ps (mergeProps in the art section), the claw
@@ -4025,17 +4433,15 @@
     const v = String(o);
     for (const el of PROPS.els[name] || []) if (el.style.opacity !== v) { el.style.opacity = v; if (el._add) el._add.style.opacity = v; }
   }
-  function clawTurn(w) {
-    PROPS.clawBusy = w;
+  function clawTurn(w, returnTo = [8,6.6]) {
     const [cu, cv] = PROPS.clawSpot;
     // (with the rope lane: out past its west end and along below the back rope; then the machine's own way in, Brief
     // 96: (12.95, 7.0), (12.95, 8.5) round its east side to the spot in front of its play side; back the same way)
     const way = PROPS.clawWay?.length ? PROPS.clawWay : [[cu, 7.0]];
     const there = [...(L.lane ? [[5.2, 6.6], [8.2, 6.6]] : [[8.2, 7.0]]), ...way];
     const face = (PROPS.clawAt[0] - cu) - (PROPS.clawAt[1] - cv);   // towards the machine
-    return [...there.map((to) => ({ to })), { to: [cu, cv] },
-      { wait: rand(3.5, 6), start: () => SB.faceEmote(w.em, w.emName, face), end: () => {
-        if (PROPS.clawBusy === w) PROPS.clawBusy = null;
+    const game = { wait: rand(3.5, 6), start: () => SB.faceEmote(w.em, w.emName, face), end: () => {
+        if (PROPS.clawBusy === w) { PROPS.clawBusy = null; PROPS.clawTrip = null; }
         const win = CLAW_TEST ? CLAW_TEST === 'win' : SB.hashHue(`${w.key}:buddy:${Math.floor(Date.now() / 1800000)}`) % 9 === 0;
         if (win) {
           PROPS.clawWinT = performance.now() + 2600;
@@ -4044,21 +4450,51 @@
           // the rendered plush (manifest.items.buddy, Brief 96) held like popcorn; older art: the page's CSS plush
           if (!w.carry) { w.carry = ITEMS?.buddy ? itemEl('buddy', 'buddy', HELD.carry) : h('div', 'buddy'); w.bod.append(w.carry); placeItem(w, w.carry, 'carry'); }
         } else if (Math.random() < 0.8) floatAt(w, CLAW_LOST[Math.floor(Math.random() * CLAW_LOST.length)], '#9fd4ff');
-      } },
+      } };
+    if (L === LAYOUTS[3]) {
+      const path = ambientPath([w.u,w.v],way[0]);
+      if (!path) return null;
+      const entryIndex = path.length-1;
+      for (const target of [...way.slice(1),[cu,cv]]) {
+        const leg = ambientPath(path.at(-1),target);
+        if (!leg) return null;
+        path.push(...leg.slice(1));
+      }
+      if (!ambientPath(way[0],returnTo)) return null;
+      const exit = path.slice(entryIndex,-1).reverse();
+      PROPS.clawBusy = w;
+      const entry = { call: () => {
+        PROPS.clawEntry = null;
+        const trip = startAmbientTrip(w,path,trip => [game,...ambientSteps(exit),{call:()=>returnAmbientTrip(trip)}]);
+        trip.home = returnTo; trip.kind = 'claw'; PROPS.clawTrip = trip;
+      } };
+      PROPS.clawEntry = entry;
+      return [entry];
+    }
+    PROPS.clawBusy = w;
+    return [...there.map((to) => ({ to })), { to: [cu, cv] },game,
       ...way.slice().reverse().map((to) => ({ to })), { to: [8.0, 6.6] }];
   }
   function goDance(w) {
-    const i = PROPS.dance.findIndex((d) => !d || d.gone || d.removing);
+    let path;
+    const i = PROPS.dance.findIndex((d,slot) => (!d || d.gone || d.removing) &&
+      (L !== LAYOUTS[3] || (path = ambientPath([w.u,w.v], PROPS.jukeSpots[slot]))));
     if (i < 0) return false;
     const [u, v] = PROPS.jukeSpots[i];
+    const dance = { wait: Infinity, dance: true, start: (x) => { x.dancing = true; SB.faceEmote(x.em, x.emName, (PROPS.jukeFront[0] - u) - (PROPS.jukeFront[1] - v)); },
+      end: (x) => { x.dancing = false; if (PROPS.dance[i] === x) PROPS.dance[i] = null; } };
+    PROPS.dance[i] = w;
+    if (path) {
+      const trip = startAmbientTrip(w, path, trip => [dance, { call: () => returnAmbientTrip(trip) }]);
+      trip.kind = 'jukebox';
+      return true;
+    }
     // round the talk spot and the standee: the two east spots from the east, the others straight up
     const via = u > 12.5 ? [[11.9, 5.65], [12.92, 5.65]] : [[11.9, 5.65], [11.9, 4.85]];
-    PROPS.dance[i] = w;
     w.afterHang = w.plan;
     w.plan = [...via.map((to) => ({ to })), { to: [u, v] },
       // they dance for good (owner, 15 Nov 2026), until they wear a non-dance emote or the film starts (stepProps)
-      { wait: Infinity, dance: true, start: (x) => { x.dancing = true; SB.faceEmote(x.em, x.emName, (PROPS.jukeFront[0] - u) - (PROPS.jukeFront[1] - v)); },
-        end: (x) => { x.dancing = false; if (PROPS.dance[i] === x) PROPS.dance[i] = null; } },
+      dance,
       ...via.slice().reverse().map((to) => ({ to })), { call: (x) => { x.plan = x.afterHang || []; x.afterHang = null; } }];
     return true;
   }
@@ -4091,6 +4527,9 @@
   function stepProps(dt, now) {
     // claw machine header (its chase pieces come from the main art since Brief 96, from the props pack before)
     if (PROPS.clawOn) {
+      if ((PROPS.clawEntry && !PROPS.clawBusy?.plan.includes(PROPS.clawEntry)) || (PROPS.clawTrip && !ownsAmbientTrip(PROPS.clawTrip))) {
+        PROPS.clawBusy = null; PROPS.clawTrip = null; PROPS.clawEntry = null;
+      }
       const cb = PROPS.clawBusy;
       const playing = !!cb && !cb.gone && Math.hypot(cb.u - PROPS.clawSpot[0], cb.v - PROPS.clawSpot[1]) < 0.1;
       const winning = now < PROPS.clawWinT;
@@ -4105,7 +4544,7 @@
     let n = 0;
     PROPS.dance.forEach((d, i) => {
       if (!d) return;
-      if (d.gone || d.removing) { d.dancing = false; PROPS.dance[i] = null; return; }
+      if (d.gone || d.removing || (L === LAYOUTS[3] && (!ownsAmbientTrip(d.ambientTrip) || d.ambientTrip.kind !== 'jukebox'))) { d.dancing = false; PROPS.dance[i] = null; return; }
       if (!d.dancing) return;
       const [u, v] = PROPS.jukeSpots[i];
       if (Math.hypot(d.u - u, d.v - v) > 0.3) { d.dancing = false; PROPS.dance[i] = null; return; }   // (sent elsewhere meanwhile)
@@ -4147,7 +4586,7 @@
   //     come back. L19 a dog rests its head on the sill of the blue (TV) window and lifts it while a bus is about.
   // Figures and timing here are this screen's own (like the cat and the traffic). ?street2=0: none of it.
   const STREET2_ON = q.get('street2') !== '0';
-  const street2 = { gustT: 0, paperAt: 0, busStopped: false, pigeons: [], dog: null, late: null };
+  const street2 = { gustT: 0, paperAt: 0, busStopped: false, pigeons: [], dog: null };
   function puddleSplash(u) {
     if (SPLASH96) {
       // the rendered splash (manifest.puddle_splash, Brief 96): drops and the ring, once, curb point at the anchor
@@ -4174,24 +4613,6 @@
       floatAt(w, n === 1 ? 'hey!!' : '\u{1F4A6}', '#bfe3ff');
     }
   }
-  function lateForBus() {
-    if (street2.late || !VEH?.bus?.['+u']) return;
-    const w = makeFigure('', Cinema.defaultEmote(`late-${Math.floor(Date.now() / 60000)}`), '#fff', false);
-    w.npc = true;
-    w.key = '#late';
-    w.nm.style.display = 'none';
-    [w.u, w.v] = [-6.4, 10.0];
-    w.hurry = true;
-    giveUmbrella(w);
-    figures.add(w);
-    street2.late = w;
-    const door = STOPS.bus.door_ground;
-    w.plan = [{ to: [door[0] - 0.2, 10.15] }, { call: (x) => { x.hurry = false; } },
-      { wait: 1.3, start: (x) => { x.bounce = 1; floatAt(x, 'WAIT!!', '#ffb0b0'); } },
-      { wait: 2.4, start: (x) => floatAt(x, '...', '#cfd6e6') },
-      { to: [1.75, 9.95] },
-      { call: (x) => { x.waitingBus = true; x.plan = [{ until: () => { const b = activeBus(); return !!b && b.state === 'stopped' && !b.riders.size; } }, { call: boardBus }]; } }];
-  }
   if (STREET2_ON) {
     // pigeons: [x, y] on the top edges of the wcat and the eatfresh billboards (stage px, from the ad quads)
     for (const [x, y] of [[448, 153], [467, 144], [561, 97], [760, 48]]) {
@@ -4212,12 +4633,12 @@
   }
   // an umbrella blown inside out for 1.3 s: the rendered inside-out sprite of its colour (manifest
   // umbrella.inside_out, Brief 96, same cell and grip as the open one) stands in for it; older art: the CSS flip
-  function blowUmbrella(w) {
+  function blowUmbrella(w, duration = 1300) {
     const u = w.umb, io = w.umbColor && UMB?.inside_out?.[w.umbColor];
     if (!u) return;
     if (!(io?.file && Array.isArray(io.anchor) && [io.w, io.h, ...io.anchor].every(Number.isFinite))) {
       u.classList.add('blown');
-      setTimeout(() => u.classList.remove('blown'), 1300);
+      setTimeout(() => u.classList.remove('blown'), duration);
       return;
     }
     if (w.umbIo) return;
@@ -4227,7 +4648,7 @@
     Object.assign(im.style, { width: `${io.w}px`, height: `${io.h}px`, left: `${UMB_GRIP[0] - io.anchor[0]}px`, top: `${UMB_GRIP[1] - io.anchor[1]}px` });
     w.bod.append(im);
     u.style.visibility = 'hidden';
-    setTimeout(() => { im.remove(); u.style.visibility = ''; w.umbIo = null; }, 1300);
+    setTimeout(() => { im.remove(); u.style.visibility = ''; w.umbIo = null; }, duration);
   }
   // (test hook __street2.gust(): one umbrella outside blown inside out now; returns where, stage px)
   function street2Gust() {
@@ -4245,13 +4666,11 @@
       if (v.type === 'bus') {
         if (v.u > -5 && v.u < 9) busNear = true;
         if (v.state === 'stopped') busStopped = true;
-        if (v.leftAt && !v.lateDone) { v.lateDone = true; if (Math.random() < 0.3) setTimeout(lateForBus, 500); }
       } else if (v.sign > 0 && !v.splashed && v.u > 6.2) {
         v.splashed = true;
         if (v.cur > 3 && Math.random() < 0.45) puddleSplash(6.6);
       }
     }
-    if (street2.late?.gone) street2.late = null;
     street2.dog?.classList.toggle('up', busNear);
     if (busStopped && !street2.busStopped) {
       street2.pigeons.forEach(({ el, x, y }, i) => {
@@ -4287,7 +4706,7 @@
       }
     }
   }
-  window.__street2 = { puddleSplash, lateForBus, gust: street2Gust };   // test hooks (gust: see blowUmbrella)
+  window.__street2 = { puddleSplash, gust: street2Gust };   // test hooks (gust: see blowUmbrella)
 
   function lookAt(w) {
     if (w.staff || w.jan) return null;
@@ -4309,17 +4728,62 @@
     }
     if (!REFL_ON) return;
     const wet = !!w.out && !w.staff && !w.jan && !w.ride && w.alpha > 0.5 && !underMarquee(w.u, w.v) && !!w.em;
-    if (!wet) { if (w.refl) { w.refl.remove(); w.refl = null; } return; }
-    if (!w.refl) {
-      w.refl = h('div', 'refl');
-      const copy = w.em.cloneNode(true);
-      copy.style.left = `${42 - Number(w.em.dataset.w || 50) / 2}px`;
-      w.refl.append(copy);
-      w.reflFlip = null;
-      w.el.insertBefore(w.refl, w.bod);
+    if (w.wet !== wet) {
+      w.wet = wet;
+      w.ground.classList.toggle('wet', wet);
     }
-    const flip = w.em.dataset.flip === 'true';
-    if (flip !== w.reflFlip) { w.reflFlip = flip; w.refl.firstElementChild.style.transform = flip ? 'scale(-1, -1)' : 'scaleY(-1)'; }
+    if (wet && w.footSprite !== w.em.firstElementChild) alignEmoteFeet(w);
+  }
+
+  // Some sprites include transparent rows below the feet. Measure once per image, outside the frame loop.
+  const footInsets = new Map();
+  function alignEmoteFeet(w) {
+    const sprite = w.footSprite = w.em.firstElementChild;
+    if (!sprite) return;
+    const url = getComputedStyle(sprite).backgroundImage.match(/^url\(["']?(.*?)["']?\)$/)?.[1];
+    if (!url) return;
+    // The CDN permits drawing its sprites but restricts direct pixel reads. Its
+    // manifest gives the versioned directory supported by the cinema's image proxy.
+    const asset = new URL(url, location.href);
+    let pixels = asset.href;
+    if (asset.origin !== location.origin) {
+      const listed = SB.emotes.imageUrls?.get(w.emName);
+      if (asset.origin !== 'https://cdn.destiny.gg' || !listed) return;
+      const versioned = new URL(asset.pathname.split('/').pop(), listed);
+      pixels = '/dgg/emote-img?u=' + encodeURIComponent(versioned.href);
+    }
+    if (!footInsets.has(pixels)) {
+      const result = new Promise(resolve => {
+        const image = new Image();
+        image.onload = () => {
+          try {
+            // The horizontal animation strip shares one baseline across all its frames.
+            const canvas = document.createElement('canvas');
+            canvas.width = Math.min(512, image.naturalWidth);
+            canvas.height = Math.min(96, image.naturalHeight);
+            const ctx = canvas.getContext('2d', {willReadFrequently:true});
+            ctx.drawImage(image, 0, 0, canvas.width, canvas.height);
+            const rgba = ctx.getImageData(0, 0, canvas.width, canvas.height).data;
+            for (let i = rgba.length - 1; i > 0; i -= 4) {
+              if (rgba[i] < 16) continue;
+              const row = Math.floor((i >> 2) / canvas.width);
+              resolve((canvas.height - 1 - row) / canvas.height);
+              return;
+            }
+          } catch { /* Cross-origin artwork can still be reflected at the sprite box edge. */ }
+          resolve(0);
+        };
+        image.onerror = () => resolve(0);
+        image.src = pixels;
+      });
+      if (footInsets.size >= 256) footInsets.delete(footInsets.keys().next().value);
+      footInsets.set(pixels, result);
+    }
+    footInsets.get(pixels).then(fraction => {
+      if (sprite === w.footSprite && w.ground.isConnected) {
+        w.ground.style.setProperty('--foot-inset', (fraction * parseFloat(w.em.style.height)) + 'px');
+      }
+    });
   }
   let mist = null;
   let mistStarted = false;   // the passes load once, the first time a style is on (URL or control panel)
@@ -4919,21 +5383,34 @@ void main() {
   }
   function joinGroup(w, g) {
     const used = new Set(g.members.map((m) => m.ring));
-    w.ring = [0, 1, 2, 3].find((i) => !used.has(i)) ?? 0;
+    let path;
+    const ring = [0,1,2,3].find(i => !used.has(i) &&
+      (L !== LAYOUTS[3] || (path = ambientPath([w.u,w.v], slotOf(g,{ring:i})))));
+    if (ring === undefined) return false;
+    w.ring = ring;
+    w.afterHang = w.plan;
+    if (path) {
+      const trip = startAmbientTrip(w,path,groupWait);
+      trip.kind = 'group';
+    } else w.plan = [{ to: slotOf(g,w) }, ...groupWait({w})];
     g.members.push(w);
     w.group = g;
     w.arrived = false;
     w.leaveNow = false;
     w.hangT = 0;
     w.stayT = rand(9, 16);
-    w.plan = [{ to: slotOf(g, w) }, { call: () => { w.arrived = true; } }, { until: () => w.leaveNow }, { call: leaveGroup }];
+    return true;
+  }
+  function groupWait({w}) {
+    return [{ call: () => { w.arrived = true; } }, { until: () => w.leaveNow }, { call: leaveGroup }];
   }
   function leaveGroup(w) {
     const g = w.group;
     if (g) g.members = g.members.filter((m) => m !== w);
     w.group = null;
     w.arrived = false;
-    w.plan = w.afterHang || [];
+    if (w.ambientTrip?.kind === 'group' && ownsAmbientTrip(w.ambientTrip)) returnAmbientTrip(w.ambientTrip);
+    else w.plan = w.afterHang || [];
     w.afterHang = null;
   }
   // called from the walker's plan (outside before going in, in the lobby where they would head for the gate, in
@@ -4949,30 +5426,36 @@ void main() {
       const s = SPOTS[kind].find((s0) => !groups.some((x) => x.spot === s0));
       if (!s) return;
       g = { kind, spot: s, center: s.c, r: s.r, members: [], next: 1.2, last: null, janitor: false };
-      groups.push(g);
     }
-    w.afterHang = w.plan;
-    joinGroup(w, g);
+    if (joinGroup(w,g) && !groups.includes(g)) groups.push(g);
   }
   const hangOutside = (w) => hangOut(w, 'outside');
   const hangHall = (w) => hangOut(w, 'hall');
   function stepGroups(dt) {
     for (let i = groups.length - 1; i >= 0; i--) {
       const g = groups[i];
-      g.members = g.members.filter((m) => !m.gone && m.group === g);
+      g.members = g.members.filter(m => {
+        if (m.group !== g || m.gone) return false;
+        if (L !== LAYOUTS[3] || ownsAmbientTrip(m.ambientTrip)) return true;
+        m.group = null; m.arrived = false; m.afterHang = null;
+        return false;
+      });
       if (!g.members.length) { groups.splice(i, 1); continue; }
       const here = g.members.filter((m) => m.arrived && m.alpha > 0.6);
       // alone with something to say for a while: go and tell a janitor (one listener per janitor)
       const jt = g.kind === 'lobby' && !g.janitor && g.members.length === 1 && here.length === 1 && here[0].lines?.length
         && here[0].hangT > 7 ? janTarget() : null;
-      if (jt && !groups.some((x) => x.janitor && x.jan === jt)) {
+      const m = here[0];
+      const toJan = jt && !groups.some(x => x.janitor && x.jan === jt) &&
+        ambientPath([m.u,m.v],slotOf({...g,janitor:true,jan:jt},m));
+      if (toJan) {
         g.janitor = true;
         g.jan = jt;
         g.center = null;
         g.spot = null;   // the lobby spot is free again
-        const m = here[0];
         m.arrived = false;
-        m.plan = [{ to: slotOf(g, m) }, { call: () => { m.arrived = true; } }, { until: () => m.leaveNow }, { call: leaveGroup }];
+        if (L === LAYOUTS[3]) setAmbientPath(m.ambientTrip,toJan,groupWait);
+        else m.plan = [...ambientSteps(toJan.slice(1)), ...groupWait({w:m})];
       }
       // their janitor clocked off: the chat is over
       if (g.janitor && (!g.jan || g.jan.gone || g.jan.leaving)) for (const m of g.members) m.leaveNow = true;
@@ -5138,67 +5621,117 @@ void main() {
   // ---------- stall gag (queue 57) ----------
   // Two chatters hanging out in the lobby walk into the restroom together and squeeze into the same stall; hearts float
   // up out of it, then they come out one after the other. The director follows the first one for the whole bit
-  // (at most 30 s). Shared room: the room picks the two ('gag' event, the same on every screen); a screen on its own
-  // rolls it itself every 10-20 min.
+  // during their visit. The timed-event director casts two free guests; a connected room mirrors its leading screen's pair.
   const GAG_LEN = 30000;
   let gag = null;
-  let gagNext = performance.now() + rand(300, 1200) * 1000;
+  let publicGuestRoute;
+  import('./concepts/cinema-mods/guest-routes.js').then(m => { publicGuestRoute = m.guestRoute; }).catch(err => console.error('[lobby guest routes]', err));
+  function ambientPath(from, to) {
+    return L === LAYOUTS[3] ? publicGuestRoute?.(from, to, { layout: 3 }) : [from, to];
+  }
+  const ambientSteps = points => points.map(to => ({ to }));
+  function ownsAmbientTrip(trip) { return trip && trip.w.ambientTrip === trip && trip.w.plan === trip.plan; }
+  function startAmbientTrip(w, path, action) {
+    let original = w.plan;
+    const home = w.group && ownsAmbientTrip(w.ambientTrip) ? w.ambientTrip.home : path[0];
+    if (w.group) {
+      w.group.members = w.group.members.filter(m => m !== w);
+      w.group = null; w.arrived = false; original = w.afterHang || []; w.afterHang = null;
+    }
+    const trip = { w, original, home };
+    setAmbientPath(trip, path, action);
+    w.ambientTrip = trip;
+    return trip;
+  }
+  function setAmbientPath(trip, path, action) {
+    const approach = ambientSteps(path.slice(1));
+    Object.assign(trip, { path, approach, phase: 'approach' });
+    trip.plan = [...approach, ...action(trip)];
+    trip.owned = new Set(trip.plan);
+    trip.w.plan = trip.plan;
+  }
+  function returnAmbientTrip(trip) {
+    const { w, path, original } = trip;
+    if (trip.phase === 'return') return;
+    if (!ownsAmbientTrip(trip) || w.gone || w.removing) {
+      if (w.ambientTrip === trip) w.ambientTrip = null;
+      return;
+    }
+    const first = w.plan.findIndex(s => trip.owned.has(s));
+    const priority = first < 0 ? w.plan.slice() : w.plan.slice(0, first);
+    const home = ambientPath([w.u, w.v], trip.home);
+    const next = trip.approach.indexOf(w.plan[first]);
+    const visited = next < 0 ? path : path.slice(0, next + 1);
+    const back = home ? home.slice(1) : visited.slice().reverse();
+    trip.phase = 'return';
+    w.plan = trip.plan = [...priority, ...ambientSteps(back), { call: () => { w.ambientTrip = null; w.plan = original; } }];
+  }
   function gagFree(w) {
-    return !!w && !w.gone && !w.removing && !w.entering && !w.ride && !w.inQueue && !w.snack && !w.staff && !w.jan
+    return !!w && (!ownsAmbientTrip(w.ambientTrip) || (w.ambientTrip.kind === 'group' && w.arrived)) && !w.el.dataset.eventWalk && !w.el.dataset.infinityWalk && !w.quitting && !w.waitingBus && !w.reFreeze && !PROPS.dance?.includes(w)
+      && !w.gone && !w.removing && !w.entering && !w.ride && !w.inQueue && !w.snack && !w.staff && !w.jan
       && !w.doorBound && !w.hurry && !w.stall && wcBusy !== w && wcWait !== w && benchBusy !== w && PROPS.clawBusy !== w && !w.dancing
       && !gateLine.includes(w) && !windows.some((x) => x.cur === w) && w.alpha > 0.9 && w.v < 8.9 && !w.fighting;
   }
   function startGag(a, b) {
     const R = RESTROOM;
-    if (gag || !R || a === b || !gagFree(a) || !gagFree(b)) return false;
+    if (gag || fight || !R || a === b || !gagFree(a) || !gagFree(b)) return false;
+    const paths = [a, b].map(w => ambientPath([w.u, w.v], R.outside));
+    if (paths.some(path => !path)) return false;
     R.stalls.forEach((s) => { if (s.busy?.gone) s.busy = null; });
     const stall = R.stalls.find((s) => !s.busy);
     if (!stall) return false;
-    const now = performance.now();
-    const g = gag = { a, b, stall, inside: 0, t0: now, heartsFrom: 0, out: false };
+    const g = gag = { a, b, stall, arrived: 0, inside: 0, heartsFrom: 0, out: false };
     stall.busy = a;
     setWC(restroomFull());
-    const go = (pts) => pts.map((to) => ({ to }));
-    const plan = (w, first) => {
-      // whatever they were doing comes after (out of a talk group: they leave it)
-      let rest = w.plan;
-      if (w.group) {
-        w.group.members = w.group.members.filter((m) => m !== w);
-        w.group = null;
-        w.arrived = false;
-        rest = w.afterHang || [];
-        w.afterHang = null;
-      }
+    g.trips = [a,b].map((w, i) => startAmbientTrip(w, paths[i], trip => {
+      const first = i === 0;
       w.stall = stall;
-      w.plan = [
-        ...(first ? [] : [{ wait: 0.7 }]),
-        ...go([R.outside]), ...(first ? [{ call: () => playDoor('wc') }] : []), ...go([R.door, R.inside]),
-        ...go([...stall.route, stall.spot]),
+      return [
+        { call: () => {
+          if (++g.arrived < 2) return;
+          if (!director.spot) { startFollow(a); g.shot = director.follow; if (g.shot) g.shot.endAt = performance.now() + GAG_LEN; }
+          director.next = performance.now() + GAG_LEN + director.every * 500;
+        } },
+        { until: () => g.arrived === 2 }, ...(first ? [] : [{ wait: 0.7 }]),
+        { call: () => { trip.phase = 'restroom'; if (first) playDoor('wc'); } }, ...ambientSteps([R.door, R.inside]),
+        ...ambientSteps([...stall.route, stall.spot]),
         ...stallInSteps(w, stall),
         { call: () => { g.inside++; } },
         // the hearts (stepGag), then out: the first one, a moment later the second
-        { until: () => g.out || performance.now() - g.t0 > GAG_LEN - 6000 },
+        { until: () => g.out },
         { wait: first ? 0.01 : 1.2 },
         ...stallOutSteps(w, stall),
         { call: () => floatAt(w, first ? '😳' : '😌', '#ffb3d9') },
-        ...go([...[...stall.route].reverse()]),
+        ...ambientSteps([...stall.route].reverse()),
         { to: R.inside }, ...(first ? [] : [{ call: () => playDoor('wc') }]),
-        ...go([R.door, R.outside]),
-        { call: () => { if (w.stall === stall) w.stall = null; if (!first || g.b.gone) endGag(g); } },
-        ...rest,
+        ...ambientSteps([R.door, R.outside]),
+        { call: () => { if (w.stall === stall) w.stall = null; returnAmbientTrip(trip); finishGag(g); } },
       ];
-    };
-    plan(a, true);
-    plan(b, false);
-    if (!director.spot) { startFollow(a); director.follow.endAt = now + GAG_LEN; }
-    director.next = now + GAG_LEN + director.every * 1000 * 0.5;
+    }));
     return true;
+  }
+  function finishGag(g) {
+    if (!g || gag !== g) return;
+    if (g.trips.some(trip => ownsAmbientTrip(trip) && trip.phase !== 'return')) return;
+    if (g.stall.busy === g.a || g.stall.busy === g.b) g.stall.busy = null;
+    if (g.shot && director.follow === g.shot) endFollow();
+    g.completed = !g.cancelled;
+    gag = null;
+    setWC(restroomFull());
   }
   function endGag(g = gag) {
     if (!g || gag !== g) return;
-    if (g.stall.busy === g.a || g.stall.busy === g.b) g.stall.busy = null;
-    gag = null;
-    setWC(restroomFull());
+    g.cancelled = true; g.out = true;
+    if (g.shot && director.follow === g.shot) endFollow();
+    for (const trip of g.trips) {
+      const { w } = trip;
+      // A guest still inside must leave via the actual stall and restroom
+      // doors. A guest still approaching can turn around immediately.
+      if (ownsAmbientTrip(trip) && trip.phase === 'restroom' && !w.gone && !w.removing) continue;
+      if (w.stall === g.stall) w.stall = null;
+      returnAmbientTrip(trip);
+    }
+    finishGag(g);
   }
   const HEARTS = ['❤️', '💕', '💖', '💗', '💘'];
   function heartPuff(stall) {
@@ -5221,18 +5754,10 @@ void main() {
   function stepGag() {
     const now = performance.now();
     const g = gag;
-    if (!g) {
-      // a screen without the shared room rolls its own (rare: every 10-20 min, with enough people about)
-      if (!inRoom() && RESTROOM && director.on && !director.follow && !director.spot && now > gagNext) {
-        gagNext = now + rand(600, 1200) * 1000;
-        const pair = [...walkers.values()].filter(gagFree).length >= 6 && pickGagPair();
-        if (pair) startGag(...pair);
-      }
-      return;
-    }
-    if (now - g.t0 > GAG_LEN + 30000 || g.a.gone) { endGag(g); return; }   // (safety: someone left mid-way)
-    const bothIn = g.inside >= 2 || (g.inside >= 1 && (g.b.gone || g.b.removing));
-    if (bothIn && !g.out) {
+    if (!g) return;
+    if (g.heartsFrom && now - g.heartsFrom > GAG_LEN + 30000 ||
+        g.trips.some(trip => trip.w.gone || trip.w.removing || trip.w.reFreeze || (!ownsAmbientTrip(trip) && trip.phase !== 'return'))) { endGag(g); return; }
+    if (g.inside === 2 && !g.out) {
       g.heartsFrom ||= now;
       if (now - g.heartsFrom > 9000) g.out = true;
       else if (Math.random() < 0.7) heartPuff(g.stall);
@@ -5243,7 +5768,7 @@ void main() {
   // ---------- Yee vs Pepe (owner, 12 Nov 2026) ----------
   // "every once in a while, one yee emote and one pepe emote will get into a fight, the director will always zoom in
   // on it, and whomever wins, a text that remains for like 5 secs that either says yee wins or pepe wins."
-  // Every 4-9 minutes (this screen's own clock), if a chatter wearing a Yee emote and one wearing a Pepe emote are both
+  // When the timed-event director picks this show, if a chatter wearing a Yee emote and one wearing a Pepe emote are both
   // free in the lobby, they walk up to each other on the open floor, square off and scuffle for about 4 s in a dust
   // cloud; the director always takes it (it drops whatever it was following). One wins at random: "YEE WINS!" or
   // "PEPE WINS!" stays over them for 5 s, the loser sees stars. Then both carry on with what they were doing.
@@ -5258,7 +5783,6 @@ void main() {
   // here the whole cloud stands above the machine's top)
   const FIGHT_AT = [10.75, 5.0];
   let fight = null;
-  let fightNext = performance.now() + rand(240, 540) * 1000;
   // like a gag's pick, but someone on their way to a door still counts while they are in the lobby (when the doors are
   // open, everyone is on their way in; the fight is a detour of ~15 s, then they go on)
   function fightFree(w) {
@@ -5268,47 +5792,58 @@ void main() {
     w.doorBound = d;
     return ok && !w.npc && w.key !== '#turtle' && w.nick !== 'Aristortle' && w.v > 2.9 && w.v < 8.6 && !w.group?.janitor && w !== lobbyLife.turtle;
   }
-  function startFight(a, b) {
-    if (fight || gag || !a || !b || a === b) return false;
+  function fightMarks() {
+    return [[FIGHT_AT[0] - 0.32, FIGHT_AT[1] + 0.12], [FIGHT_AT[0] + 0.32, FIGHT_AT[1] - 0.12]];
+  }
+  function manualFightPair(candidates) {
+    return manualPair(candidates, fightMarks(), [isYee, isPepe], ['YEE', 'PEPE']);
+  }
+  function startFight(a, b, manual = false) {
+    if (fight || gag || !a || !b || a === b || (!a.pairedIdentity && !fightFree(a)) || (!b.pairedIdentity && !fightFree(b))) return false;
+    const spots = fightMarks();
+    const paths = [a,b].map((w,i) => ambientPath([w.u,w.v], spots[i]));
+    if (paths.some(path => !path)) return false;
     const now = performance.now();
-    const f = fight = { a, b, at: 0, t0: now, done: false, cloud: null };
-    const spots = [[FIGHT_AT[0] - 0.32, FIGHT_AT[1] + 0.12], [FIGHT_AT[0] + 0.32, FIGHT_AT[1] - 0.12]];
-    [a, b].forEach((w, i) => {
-      let rest = w.plan;
-      if (w.group) { w.group.members = w.group.members.filter((m) => m !== w); w.group = null; w.arrived = false; rest = w.afterHang || []; w.afterHang = null; }
+    const f = fight = { a, b, at: 0, done: false, cloud: null };
+    if (manual) f.restore = [wearPairedRole(a, isYee(a.emName) ? a.emName : 'YEE'),
+      wearPairedRole(b, isPepe(b.emName) ? b.emName : 'PEPE')];
+    f.trips = [a,b].map((w,i) => startAmbientTrip(w, paths[i], trip => {
       w.fighting = true;
       const other = i ? a : b;
-      w.plan = [{ to: spots[i] }, { call: () => { f.at++; SB.faceEmote(w.em, w.emName, (other.u - w.u) - (other.v - w.v)); } },
-        { until: () => f.done || w.gone || other.gone }, { call: () => { w.fighting = false; } },
-        { to: [w.u, w.v] },   // back to where they were (their plan's next point may lie behind a counter from here)
-        ...rest];
       w.passT = 30;   // nobody holds them up on the way
-    });
+      return [{ call: () => { f.at++; trip.phase = 'fight'; SB.faceEmote(w.em, w.emName, (other.u - w.u) - (other.v - w.v)); } },
+        { until: () => f.done }];
+    }));
     startFollow(a);   // the director always takes the fight
-    director.follow.endAt = now + 30000;
+    f.shot = director.follow;
+    f.shot.endAt = now + 30000;
     director.next = now + 30000 + director.every * 1000 * 0.5;
     return true;
   }
-  function endFight(f) {
+  function endFight(f, complete = false) {
     if (fight !== f) return;
-    f.done = true;
+    f.restore?.forEach(undo => undo());
+    f.done = true; f.completed = complete;
+    if (f.shot && director.follow === f.shot) endFollow();
     f.cloud?.remove();
-    for (const w of [f.a, f.b]) { w.fighting = false; w.passT = 0; w.el.style.visibility = ''; w.el.classList.remove('ko'); }
+    f.banner?.remove();
+    for (const el of f.bits || []) el.remove();
+    for (const trip of f.trips) {
+      const { w } = trip;
+      w.fighting = false; w.passT = 0; w.el.style.visibility = ''; w.el.classList.remove('ko');
+      finishPairedTrip(trip, complete);
+    }
     fight = null;
   }
   function stepFight() {
     const now = performance.now();
     const f = fight;
-    if (!f) {
-      if (!FIGHT_ON || now < fightNext || gag || director.spot) return;
-      fightNext = now + rand(240, 540) * 1000;
-      const free = [...walkers.values()].filter(fightFree);
-      const y = free.filter((w) => isYee(w.emName)), pe = free.filter((w) => isPepe(w.emName));
-      if (y.length && pe.length) startFight(y[Math.floor(Math.random() * y.length)], pe[Math.floor(Math.random() * pe.length)]);
+    if (!f) return;
+    if (f.trips.some(trip => !ownsAmbientTrip(trip) || trip.w.gone || trip.w.removing || trip.w.reFreeze) || (f.fightAt && now - f.fightAt > 40000)) { endFight(f); return; }
+    if (f.at < 2) {
+      if (director.follow?.w === f.a) director.follow.endAt = Math.max(director.follow.endAt, now + 14000);
       return;
     }
-    if (f.a.gone || f.b.gone || now - f.t0 > 40000) { endFight(f); return; }
-    if (f.at < 2) return;
     // The Sims way (owner, 12 Nov 2026): first they square off and trade insults (angry faces, a shove), then one big
     // dust cloud swallows both and rolls about on the spot while fists, feet, stars and swear symbols fly out of it;
     // bystanders turn to watch and some cheer. When it clears, the winner flexes, the loser lies on the floor seeing
@@ -5344,7 +5879,7 @@ void main() {
           if (Math.hypot(w.u - FIGHT_AT[0], w.v - FIGHT_AT[1]) > 4) continue;
           n++;
           SB.faceEmote(w.em, w.emName, (FIGHT_AT[0] - w.u) - (FIGHT_AT[1] - w.v));
-          if (n % 2) setTimeout(() => { if (!w.gone) { w.bounce = 1; floatAt(w, n % 3 ? '👏' : '😮', '#ffe27a'); } }, rand(300, 2500));
+          if (n % 2) setTimeout(() => { if (fight === f && !w.gone) { w.bounce = 1; floatAt(w, n % 3 ? '👏' : '😮', '#ffe27a'); } }, rand(300, 2500));
         }
       }
       // the cloud rolls about on the spot and puffs
@@ -5357,6 +5892,7 @@ void main() {
       if (k !== f.k) {
         f.k = k;
         const bit = h('div', 'fightbit', ['👊', '🦶', '⭐', '💥', '💢', '👊', '🦶', '✨', '#!@', '💥'][Math.floor(Math.random() * 10)]);
+        (f.bits ||= new Set()).add(bit);
         fx.append(bit);
         const a = Math.random() * Math.PI * 2, d = rand(45, 85);
         const x0 = cx + ox + Math.cos(a) * 46, y0 = cy + oy - 50 + Math.sin(a) * 26;
@@ -5364,7 +5900,7 @@ void main() {
           { transform: `translate(${x0}px, ${y0}px) translate(-50%, -50%) scale(.5)`, opacity: 0 },
           { transform: `translate(${x0 + Math.cos(a) * d * 0.5}px, ${y0 + Math.sin(a) * d * 0.35}px) translate(-50%, -50%) scale(1.15)`, opacity: 1, offset: 0.3 },
           { transform: `translate(${x0 + Math.cos(a) * d}px, ${y0 + Math.sin(a) * d * 0.6}px) translate(-50%, -50%) scale(.9)`, opacity: 0 },
-        ], { duration: 650, easing: 'ease-out' }).onfinish = () => bit.remove();
+        ], { duration: 650, easing: 'ease-out' }).onfinish = () => { bit.remove(); f.bits.delete(bit); };
       }
       return;
     }
@@ -5380,9 +5916,9 @@ void main() {
       f.result = yeeWins ? 'yee' : 'pepe';
       f.lose = lose;
       win.bounce = 1;
-      setTimeout(() => { if (!win.gone) { win.bounce = 1; floatAt(win, '💪', '#ffe27a'); } }, 500);
+      setTimeout(() => { if (fight === f && !win.gone) { win.bounce = 1; floatAt(win, '💪', '#ffe27a'); } }, 500);
       lose.el.classList.add('ko');   // knocked flat
-      const el = h('div', `fightwin ${f.result}`, yeeWins ? 'YEE WINS!' : 'PEPE WINS!');
+      const el = f.banner = h('div', `fightwin ${f.result}`, yeeWins ? 'YEE WINS!' : 'PEPE WINS!');
       fx.append(el);
       el.animate([
         { transform: `translate(${cx}px, ${cy - 110}px) translate(-50%, 0) scale(.6)`, opacity: 0 },
@@ -5396,25 +5932,68 @@ void main() {
     const ks = Math.floor(tr / 700);
     if (f.lose && tr < 2800 && ks !== f.ks) { f.ks = ks; floatAt(f.lose, '💫', '#ffe27a'); }
     if (f.lose && tr >= 3000 && f.lose.el.classList.contains('ko')) { f.lose.el.classList.remove('ko'); f.lose.bounce = 0.6; floatAt(f.lose, '😳', '#ffb3c8'); }
-    if (tr > 5500) endFight(f);
+    if (tr > 5500) endFight(f, true);
   }
   setInterval(stepFight, 100);
   window.__fight = {
     start(any) {
+      if (!FIGHT_ON || !timedEventsEnabled || lobbyEvents?.status().event) return 'busy';
       const free = [...walkers.values()].filter(fightFree);
       let a = free.find((w) => isYee(w.emName)), b = free.find((w) => isPepe(w.emName));
-      if (any && !(a && b)) {
-        [a, b] = free.slice(0, 2);
-        if (a && b) { setEmote(a, 'YEE'); setEmote(b, 'PEPE'); }
-      }
+      if (any) [a, b] = realizeManualPair(new Map(manualFightPair(free).map((w,i) => [w,i])));
       if (!(a && b)) return 'no free Yee and Pepe in the lobby';
-      return startFight(a, b) ? `${a.nick} vs ${b.nick}` : 'busy';
+      if (!startFight(a, b, !!any)) { [a,b].forEach(releasePairedDouble); return 'busy'; }
+      return `${a.nick} vs ${b.nick}`;
     },
     get state() { return fight; },
     free() { const ws = [...walkers.values()]; return { walkers: ws.length, gagFree: ws.filter(gagFree).length, fightFree: ws.filter(fightFree).length,
       yee: ws.filter((w) => isYee(w.emName)).length, pepe: ws.filter((w) => isPepe(w.emName)).length,
       why: ws.slice(0, 10).map((w) => Object.entries({ gone: w.gone, rem: w.removing, ent: w.entering, ride: !!w.ride, q: w.inQueue, snack: !!w.snack, door: w.doorBound,
         hurry: w.hurry, stall: !!w.stall, gate: gateLine.includes(w), win: windows.some((x) => x.cur === w), alpha: w.alpha <= 0.9, out: w.v >= 8.9 }).filter(([, x]) => x).map(([k]) => k).join(',')) }; },
+  };
+
+  const nativeIncidents = {
+    'yee-vs-pepe': {
+      automatic: FIGHT_ON, anchor: () => FIGHT_ON ? FIGHT_AT : null, minCast: 2, duration: 15,
+      ownsFollow: () => fight?.shot && fight.shot === director.follow,
+      selectCast(candidates, anchors, named, cue) {
+        if (cue?.manual) return manualFightPair(candidates);
+        const free = candidates.filter(fightFree);
+        const yees = free.filter(w => isYee(w.emName)), pepes = free.filter(w => isPepe(w.emName));
+        if (!yees.length || !pepes.length) return [];
+        return [yees[Math.floor(Math.random() * yees.length)], pepes[Math.floor(Math.random() * pepes.length)]];
+      },
+      start({ cast, cue }) {
+        const [a, b] = cue?.manual ? realizeManualPair(cast) : cast.keys();
+        if (!startFight(a, b, cue?.manual === true)) { [a,b].forEach(releasePairedDouble); return null; }
+        const f = fight;
+        return { ready: () => f.at >= 2, complete: () => !!f.completed, valid: () => fight === f,
+          paint() {}, dispose: () => endFight(f) };
+      },
+    },
+    'restroom-gag': {
+      automatic: true, anchor: () => RESTROOM?.outside, minCast: 2, duration: 90,
+      ownsFollow: () => gag?.shot && gag.shot === director.follow,
+      selectCast(candidates, anchors, named, cue) {
+        const free = candidates.filter(gagFree);
+        if (cue?.a && cue?.b) return [cue.a, cue.b].map(key => free.find(w => w.key === String(key).toLowerCase())).filter(Boolean);
+        if ((inRoom() && !Cinema.room.lead) || free.length < (named ? 2 : 6)) return [];
+        const a = free.splice(Math.floor(Math.random() * free.length), 1)[0];
+        return [a, free[Math.floor(Math.random() * free.length)]];
+      },
+      start({ cast, cue }) {
+        if (!startGag(...cast.keys())) return null;
+        const g = gag;
+        if (inRoom() && !(cue?.a && cue?.b)) {
+          fetch('/ctl/cmd', { method: 'POST', headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ page: 'lobby', cmd: 'castStall', screen: Cinema.room.id, a: g.a.key, b: g.b.key,
+              manual: cue?.manual === true, requestId: cue?.requestId }),
+            signal: AbortSignal.timeout(3500) }).catch(() => {});
+        }
+        return { ready: () => g.arrived === 2, complete: () => !!g.completed,
+          valid: () => gag === g && !g.cancelled, paint() {}, dispose: () => endGag(g) };
+      },
+    },
   };
 
   // ---------- camera + zoom director ----------
@@ -5451,6 +6030,8 @@ void main() {
   // (in the room the server's director picks the arrival, the same one on every screen: wi.follow; no local timer)
   function directorArrival(w, wi) {
     if (director.follow || director.spot) return;   // (looking at the poll screen: no automatic follows)
+    // the two big shows hold the camera; following an arrival would cut them off (owner, 28 Nov 2026)
+    if (['black-hole', 'mirrorball'].includes(lobbyEvents?.status().event)) return;
     if (inRoom()) { if (wi?.follow) startFollow(w); return; }
     if (w.hurry) return;
     if (director.wantNext || (director.on && performance.now() >= director.next)) startFollow(w);
@@ -5696,6 +6277,8 @@ void main() {
       }
     } else if (director.spot) {
       tx = director.spot.x; ty = director.spot.y; tz = director.spot.z;   // "Zoom to the poll"
+    } else if (lobbyEvents?.camera) {
+      ({ x: tx, y: ty, z: tz } = lobbyEvents.camera);
     }
     // the view never leaves the stage (with fit=cover only the cropped middle is on screen: its half size)
     const fit = (c, half, size) => clamp(c, half, size - half);
@@ -5726,6 +6309,7 @@ void main() {
   // keys work while the page has focus (OBS: right-click the source -> Interact)
   addEventListener('keydown', (e) => {
     const k = e.key.toLowerCase();
+    if (['w','escape','f','r','d','t'].includes(k)) lobbyEvents?.interrupt('keyboard ' + k);
     if (k === 'f') director.wantNext = true;
     else if (k === 'r') followSomeone();
     else if (k === 'w' || k === 'escape') { director.wantNext = false; endFollow(); }
@@ -5753,6 +6337,7 @@ void main() {
   // to every lobby screen ({cmd: 'settings', values}), also right after it connects, so a reload keeps them; a
   // setting the panel clears goes back to this screen's URL value. Units as in the panel (seconds, not ms).
   const SETTINGS = {
+    timedEvents: { get: () => timedEventsEnabled, set: (v) => { if (timedEventsEnabled === !!v) return; timedEventsEnabled = !!v; lobbyEvents?.setEnabled(timedEventsEnabled); if (!v) { if (fight) endFight(fight); if (gag) endGag(gag); } } },
     bubstyle: { get: () => BUB_STYLE, set: (v) => setBubStyle(v) },
     bubmode: { get: () => BUB_MODE, set: (v) => setBubMode(v) },
     bubbles: { get: () => MAX_BUB, set: (v) => { MAX_BUB = clamp(Number(v) || 8, 2, 14); } },
@@ -5787,9 +6372,14 @@ void main() {
     }
   }
   function control(c) {
+    if ((c.cmd !== 'gag' || !inRoom()) && ['follow','random','next','wide','pollzoom','peek','gag','fly','reeducate','movie','phase','zoom'].includes(c.cmd)) lobbyEvents?.interrupt('panel ' + c.cmd);
     const now = performance.now();
     const key = typeof c.nick === 'string' ? c.nick.trim().toLowerCase() : '';
     switch (c.cmd) {
+      case 'runEvent':
+        if (typeof c.event === 'string' && typeof c.requestId === 'string' && c.requestId.length <= 80)
+          lobbyEvents?.request(c.event, c.requestId);
+        break;
       case 'follow': followSomeone(key); break;
       case 'random': if (!inRoom()) followSomeone(); break;   // the room picks one nick for every screen (a follow event)
       case 'next': if (!inRoom()) director.wantNext = true; break;   // the room flags the next arrival (wi.follow)
@@ -5797,7 +6387,7 @@ void main() {
       case 'pollscreen': setPollScreenOpen(!!c.on); break;   // the server remembers it too (/dd/draft.json)
       case 'pollzoom': zoomToPollScreen(); break;
       case 'peek': if (!inRoom()) startPeek(String(c.spot || '')); break;   // (test hook; the room sends a 'peek' event)
-      case 'gag': if (!inRoom()) { const pair = pickGagPair(); if (pair) startGag(...pair); } break;   // (test hook; the room sends a 'gag' event)
+      case 'gag': if (!inRoom()) { if (lobbyEvents) void lobbyEvents.play('restroom-gag').catch(console.error); else if (timedEventsEnabled) { const pair = pickGagPair(); if (pair) startGag(...pair); } } break;   // (test hook; the room sends a 'gag' event)
       case 'fly': window.DD_FLY_PLAY?.({ cut: true }); break;   // fly-through to the auditorium, OBS cuts at the end
       case 'settings':   // the panel's scene settings (on connect and on every change)
         applySettings(c.values, c.serverTime);
@@ -5835,6 +6425,8 @@ void main() {
   // Clear lobby (panel, or the room's clear): every chatter goes at once, every line, slot and spot is free again.
   // Jannies (mods) stay on duty: they are this screen's own, not people in the room.
   function resetLobby() {
+    lobbyEvents?.interrupt('room reset');
+    resetPairedCast();
     director.wantNext = false;
     endFollow();
     for (const w of [...figures]) if (!w.jan) removeWalker(w);
@@ -5918,7 +6510,7 @@ void main() {
         if (!goDance(w)) w.plan.unshift({ wait: stay });
       } else if (r < 0.42 && PROPS.clawOn && !PROPS.clawBusy) {
         inLobby();
-        w.plan = [...clawTurn(w), { wait: stay * 0.5 }, ...onward];
+        w.plan = [...(clawTurn(w,[w.u,w.v]) || []), { wait: stay * 0.5 }, ...onward];
       } else {
         // around one of the talk spots (not on it: the groups stand there), a while, then maybe a talk on the way
         const s = SPOTS.lobby[Math.floor(k * SPOTS.lobby.length)];
@@ -5955,7 +6547,12 @@ void main() {
       case 'follow': if (!director.spot && !director.follow?.reedu) followSomeone(key); break;   // the room's director waits while the camera is on the poll (or a reeducation)
       case 'reeducate': reeducate(key, typeof ev.to === 'string' ? ev.to : null); break;   // the panel's Reeducate, on every screen
       case 'peek': startPeek(String(ev.spot || '')); break;   // the room's director: a look at something, max 7 s
-      case 'gag': if (ev.kind === 'stall') startGag(walkers.get(String(ev.a || '').toLowerCase()), walkers.get(String(ev.b || '').toLowerCase())); break;
+      case 'gag':
+        if (ev.kind === 'stall' && (!ev.from || ev.from !== Cinema.room.id)) {
+          if (lobbyEvents) void lobbyEvents.play('restroom-gag', ev).catch(console.error);
+          else if (timedEventsEnabled) startGag(walkers.get(String(ev.a || '').toLowerCase()), walkers.get(String(ev.b || '').toLowerCase()));
+        }
+        break;
       case 'clear': resetLobby(); break;
       // out of the room: fades out as with the panel's remove ('cap', 'panel'); 'left' (and the older 'home'/'kicked')
       // comes from a screen's own leftRoom(), and every screen walks them out on its own
@@ -5976,10 +6573,11 @@ void main() {
       const f = director.follow;
       // obs: this screen is the OBS source (the panel shows it before a bigger preview tab)
       const body = { id: pageId, page: 'lobby', ts: Date.now(), size: [innerWidth, innerHeight], obs: !!window.obsstudio,
+        timedShow: lobbyEvents && { event: lobbyEvents.status().event, cue: lobbyEvents.status().cue },
         settings: currentSettings(), urlSettings,   // the panel shows what this screen uses, and its URL's values
         director: { on: director.on, every: director.every, zoom: director.zoom, wantNext: director.wantNext,
           following: f && !f.w.gone ? f.w.nick : null, nextIn: Math.max(0, Math.round((director.next - performance.now()) / 1000)) },
-        chatters: [...figures].filter((w) => !w.gone).map((w) => ({ nick: w.nick, emote: w.emName, status: statusOf(w), followed: f?.w === w })) };
+        chatters: [...figures].filter((w) => !w.gone).map((w) => ({ nick: w.nick, emote: w.pairedRole?.avatar ?? w.emName, status: statusOf(w), followed: f?.w === w })) };
       statePending = true;
       fetch('/ctl/state', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body), signal: AbortSignal.timeout(3500) })
         .then((r) => { if (r.status === 404) { alive = false; es.close(); } })   // an older server without the panel
@@ -6005,6 +6603,7 @@ void main() {
     const dt = clamp((t - last) / 1000, 0, 0.1);
     last = t;
     lastFrame = performance.now();
+    lobbyEvents?.step(t);
     stepCamera(dt);
     serveQueue(dt);
     serveSnacks(dt);
@@ -6030,6 +6629,7 @@ void main() {
       else soloSpeech(w, dt);
       placeBubble(w, dt);
     }
+    stepPairedDoubles(dt, t);
     for (const w of Object.values(staff)) { w.moving = false; drawFigure(w, dt, t); placeBubble(w, dt); }
     showNames();
     layoutBubbles(dt);
@@ -6039,7 +6639,6 @@ void main() {
       s.pulse = Math.max(0, s.pulse - dt * 1.2);
       s.el.style.boxShadow = s.pulse ? `0 0 ${Math.round(30 * s.pulse)}px rgba(255,95,176,${(0.9 * s.pulse).toFixed(2)}), inset 0 0 ${Math.round(24 * s.pulse)}px rgba(255,95,176,${(0.6 * s.pulse).toFixed(2)})` : '';
     }
-    stepCanvasser();
     stepFrontDoors(dt);
     stepGnome();
     stepSirens();
@@ -6317,7 +6916,7 @@ void main() {
   // - street_states.overlays: patches of the ground layer (rendered as the background is, phase 0), so they go where
   //   the page drew its versions, in #lifefx (over the background and the light loop, under walkers and depth
   //   pieces). The page elements keep their classes and clocks (windows .lwin with the 1.8 s fade, dips .ldip with
-  //   the dip timing, the canvasser's door lights, the dog while a bus is near, the snarkers 15 s down in every 50);
+  //   the dip timing, the dog while a bus is near, the snarkers 15 s down in every 50);
   //   only their drawing becomes the picture. While the pink neon's dip patch shows (it holds the dark sign) the
   //   entrance_neon piece and its wet loop fade out with it.
   // - the steam puffs go (the plumes are prop loops, merge96); the wet-floor sign, the police bar and the puddle
@@ -6371,8 +6970,6 @@ void main() {
     }
     put(document.querySelector('#lifefx .snark'), ['snarkers_up', 'snarkers_glint']);
     put(street2.dog, ['dog_up']);
-    put(DOORLIGHTS[1], ['door_cabge_open']);
-    put(DOORLIGHTS[2], ['door_noodles_open']);
   }
   // The street letterboard text, split into the same 0.25-tile depth bands as the body slices so a walker in front
   // of one end of the board covers it there and not at the other end. The face is a parallelogram (TL TR BR BL).
@@ -6430,7 +7027,7 @@ void main() {
   // the board's two lines: the panel's own text where set ("-" = blank), else the automatic film text
   function showMarquee() {
     const line = (i) => (MARQ.custom[i] === '-' ? '' : MARQ.custom[i] || MARQ.auto[i]);
-    setMarqueeText(line(0), mqOneLiner() || line(1));
+    setMarqueeText(line(0), marqueeHouseLine() || mqOneLiner() || line(1));
   }
   function setMarqueeText(l1, l2) {
     const key = `${l1}|${l2}`;
@@ -6662,6 +7259,25 @@ void main() {
       underAt = im;
       artImgs.push([im, l.file]);
       if (l.anim) (PROPS.els[l.anim] ||= []).push(im);
+    }
+    // ImageGen fixtures on the ticket wall and counter. Their depths follow the
+    // supporting slices so the room's own walkers and foreground glass can pass in front.
+    if (PROPS_ON && ['out10s', 'out10t'].includes(ART_DIR)) {
+      for (const [name, x, y, width, z] of [
+        ['payphone', 799, 490, 40, 1792],
+        ['gumball', 1169, 650, 33, 2343],
+      ]) {
+        const im = h('img', 'prop');
+        im.alt = '';
+        im.decoding = 'async';
+        im.src = 'concepts/cinema-mods/lobby-props/' + name + '.webp';
+        const light = ART_DIR === 'out10t' ? (name === 'payphone' ? .68 : .98) : .88;
+        Object.assign(im.style, { left: x + 'px', top: y + 'px', width: width + 'px', height: 'auto',
+          zIndex: String(z), filter: 'brightness(' + light + ') drop-shadow(1px 1px 1px #1b1017ab)' });
+        im.classList.add('items-fixture');
+        if (name === 'payphone') im.style.transform = 'skewY(-9deg)';
+        world.append(im);
+      }
     }
     setupProps();
     buildMarqueeText();
@@ -7198,18 +7814,27 @@ void main() {
     [2.5, 1.6], [3.15, 1.65], [3.75, 1.55], [2.25, 2.2], [2.95, 2.25]].map((c) => ({ c, by: null }));
   function pollWatchSteps(w) {
     if (!pollScreen.open || w.watched || w.hurry || w.removing || Math.random() > 0.75) return [];
-    for (const s of WATCH_SPOTS) if (s.by && (s.by.gone || s.by.watchSpot !== s)) s.by = null;
+    for (const s of WATCH_SPOTS) if (s.by && (s.by.gone || s.by.removing || s.by.watchSpot !== s ||
+        (s.entry && !s.by.plan.includes(s.entry)) || (s.trip && !ownsAmbientTrip(s.trip)))) {
+      if (s.by.watchSpot === s) s.by.watchSpot = null;
+      s.by = null; s.trip = null; s.entry = null;
+    }
     const free = WATCH_SPOTS.filter((s) => !s.by);
     if (!free.length) return [];
     const s = free[Math.floor(Math.random() * free.length)];
     const [u, v] = [s.c[0] + rand(-0.12, 0.12), s.c[1] + rand(-0.1, 0.1)];
+    const approach = [u,v+.25], path = L === LAYOUTS[3] && ambientPath([w.u,w.v], approach);
+    if (L === LAYOUTS[3] && (!path || ambientPath(approach,[u,v])?.length !== 2)) return [];
     s.by = w;
     w.watched = true;
     w.watchSpot = s;
-    const done = (x) => { if (s.by === x) s.by = null; x.watchSpot = null; };
-    return [{ to: [u, v + 0.25] }, { to: [u, v], slow: true },   // the last steps towards the screen: facing it
+    const done = (x) => { if (s.by === x) { s.by = null; s.trip = null; } x.watchSpot = null; };
+    const watch = [{ to: [u, v], slow: true },   // the last steps towards the screen: facing it
       { call: (x) => { x.watchUntil = performance.now() + rand(6000, 14000); } },
       { until: () => !pollScreen.open || w.removing || performance.now() > w.watchUntil }, { call: done }];
+    if (!path) return [{to:approach},...watch];
+    s.entry = {call:() => { s.entry = null; s.trip = startAmbientTrip(w,path,trip => [...watch,{call:()=>returnAmbientTrip(trip)}]); }};
+    return [s.entry];
   }
   // lit = the projector is on and the picture shows; it comes on once the cloth is down, and goes off first on the way up
   function setProjector(on) {
@@ -7563,7 +8188,7 @@ void main() {
     SB.start();
   })();
 
-  // fly-through blockout (shared/transition-qa.js): where everyone stands right now, and a way to force the wide shot
+  // fly-through blockout (shared/transition.js): where everyone stands right now, and a way to force the wide shot
   // live (13 Nov 2026): during the flight the lobby keeps running underneath; the player asks each frame where everyone
   // is now (id = the same walker as in figures()), so the chatters keep walking, hopping and turning in the flight
   const flyIds = new WeakMap();
@@ -7584,11 +8209,50 @@ void main() {
       ride: !!w.ride, alpha: w.alpha ?? 1, status: w.staff ? 'staff' : statusOf(w),
       em: w.emName, emW: Number(w.em?.dataset.w) || 0, emH: parseFloat(w.em?.style.height) || 0,
       flip: w.em?.dataset.flip === 'true', rainbow: !!w.nm?.classList.contains('rbt') })),
-    wide: () => { director.wantNext = false; director.spot = null; endFollow(); },
+    wide: () => { lobbyEvents?.interrupt('flight or wide shot'); director.wantNext = false; director.spot = null; endFollow(); },
     camera: () => ({ zoom: director.zoom, spot: director.spot && { ...director.spot } }),   // QA: what the camera aims at
   };
+  {
+    // A named preview runs once. The regular room runs the automatic lineup unless its timer is disabled.
+    const timed = q.get('events') !== '0' && (!q.has('event') || q.get('events') === '1');
+    Promise.all([
+      import('./concepts/cinema-mods/lobby-events.js'),
+      import('./concepts/cinema-mods/incidents/paper-stage.js'),
+      import('./concepts/cinema-mods/incidents/sidewalk.js'),
+      import('./concepts/cinema-mods/incidents/marquee-photo.js')
+    ]).then(([{ createLobbyEvents }, { paperStage }, { sidewalk }, { marqueePhoto }]) => {
+      const incidents = {
+        ...nativeIncidents,
+        'infinity-foyer': paperStage['infinity-foyer'], 'glyph-cascade': sidewalk['glyph-cascade'],
+        'marquee-photo': marqueePhoto,
+        ...lobbyLifeIncidents,
+      };
+      lobbyEvents = createLobbyEvents({
+        world, project: P, toScreen, depth, walkers, incidents, readHouse, preview: q.get('event'), timed, enabled: timedEventsEnabled,
+        blocked: label => !lobbyReady ? 'room loading' : director.follow && !incidents[label]?.ownsFollow?.() ? 'director follow' : director.spot ? 'director spot' :
+          director.wantNext ? 'director next' : gag && label !== 'restroom-gag' ? 'restroom gag' : fight && label !== 'yee-vs-pepe' ? 'fight' : pollScreen.open ? 'poll open' : null,
+        anchors: () => ({
+          injectChatterMessage,
+          layout: L===LAYOUTS[3] ? 3 : L===LAYOUTS[2] ? 2 : 1, moody: LOOK==='gamer',
+          canWalk: w => !ownsAmbientTrip(w.ambientTrip) && wcBusy!==w && wcWait!==w && benchBusy!==w && PROPS.clawBusy!==w &&
+            !PROPS.dance?.includes(w) && !gateLine.includes(w) && !windows.some(win=>win.cur===w),
+          juke: PROPS.on && PROPS.jukeFront,
+          counter: L.snack[Math.floor(L.snack.length / 2)]?.at,
+          claw: PROPS.clawOn && PROPS.clawSpot,
+          clawBusy: !!PROPS.clawBusy,
+          ticket: L.windows[0]?.at,
+          infinityDoor: infinityDoor(),
+          marqueeText: MARQ.custom[0] === '-' ? '' : MARQ.custom[0] || MARQ.auto[0],
+          marqueeQuad: MARQ.quad,
+          marqueeBands: MARQ.bands,
+        }),
+      });
+      window.cinemaEvents = { play: lobbyEvents.play, stop: () => lobbyEvents.interrupt('manual stop'), status: lobbyEvents.status };
+    }).catch(error => console.error('[lobby events]', error));
+  }
 })();
 </script>
 <script src="shared/transition-qa.js"></script>
+<script src="shared/scene-filter-menu.js" data-room="lobby"></script>
 </body>
 </html>

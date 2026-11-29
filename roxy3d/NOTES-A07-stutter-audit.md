@@ -128,3 +128,64 @@ After OBS closed, a five-second uncapped headless Edge sample gave 159.8 fps in 
 - Restarting the isolated bridge with a warm item present removed the leftover. The keyed auditorium setup came back ready. An immediate reverse warm acquired `Browser 3`, cut to the cinema and cleaned up.
 - Both panels' actual click handlers reached the private bridge with the destination port redirected by the test harness. They sent the cut 5.041 s and 5.055 s after the warm request, respectively. Both bridges passed `node --check`.
 - Local evidence in this worktree is under `roxy3d/qa-night/job07/`: `samples-{60,30}-{plain,warmed}.json`, `results-{60,30}.json`, `uncapped.json` and the bridge logs. The owner’s OBS and film feed were outside this test.
+
+## Phase 3 - bridge review and transition preparation, 29 Nov 2026
+
+### Bridge and panel review
+
+Commit `d60a6c1e` keeps one shared warm-up slot. A request for the other room can no longer evict its occupant. A cut cleans up only the item for its own target. A successful removal names its source scene in the log. Both local panels disable both cut buttons for the duration of either sequence, including the five-second wait and error handling.
+
+Leftover scans now run at setup/reconnection or after an ambiguous batch response. A scan failure logs once per error kind until recovery, and warming can proceed. The three-operation batch must return all three results and a created item ID. An incomplete reply fails and triggers removal or recovery. Controlled bridge tests covered repeated cleanup failure, empty replies, conflicting warms, an opposite-room cut, and removal after the matching cut. Both panels' handlers rejected a cross-click in either direction.
+
+**Cut latency.** A program cut waits behind work already in the bridge's serial queue. The five-second panel warm is separate. An individual OBS request or batch times out after 10 seconds. Several sequential requests, nested scenes, or multiple queued callers can take longer. There is no fixed overall queue deadline. A panel HTTP request gives up at five seconds, so its timeout can precede an OBS cut already queued.
+
+### QA renderer changes
+
+`auditorium-qa.html` loads `shared/aud-shots-qa.js`. `lobby-qa.html` was refreshed from the branch's live lobby and loads `shared/transition-qa.js`. The following query parameters switch individual changes off on either QA page.
+
+| Switch | Default behavior |
+|---|---|
+| `cpuFrames=0` | Use CPU-backed 2D canvases for temporary decoded animation frames. At the first decoded canvas, a tiny draw preserves Chromium's original atlas filtering. WebGL2 copies packed subrectangles directly from that point onward. Earlier CPU-only cells retain the original upload path. |
+| `asyncShaders=0` | Link the programs together, poll `KHR_parallel_shader_compile` when available, and inspect link status once per program. Without the extension, the one-time link check runs during setup. |
+| `primeBuffer=0` | Size and clear the full-resolution drawing buffer and check it at setup. Upload the first decoded video frame on `loadeddata`. Neither source contained an explicit per-frame framebuffer check. Chromium can check its own intermediate buffers during video upload. |
+| `sliceAtlas=0` | Schedule auditorium emote sampling and cell uploads with one shared 3.5 ms budget per animation frame. T1 keeps its camera ease and effect fade but starts with ready emotes. The fly-through yields between emotes, cells and labels when its budget expires. A single draw, upload or driver call can exceed the budget. |
+| `earlyPrep=0` | Prepare the auditorium during visible seating as well as Film. The lobby waits ten seconds, then requests idle time for its programs, video and a static emote atlas. It gathers current positions, seats and labels at flight time and rebuilds the atlas if newly required emotes are missing. |
+
+The atlas sizes, canvas resolution, shaders, camera tracks, film corners and output assets are the same. Early setup brings allocations forward. A 4096 x 4096 RGBA8 atlas is 64 MiB before mipmaps, and a 2048 x 2048 RGBA8 label atlas is 16 MiB. GPU memory attributable to the change was not isolated. The QA shot/fly scripts still draw and upload full-size textures.
+
+Claude's two original traces were streamed from the main checkout. Among duration events in the Film step were a 152.4 ms microtask and a 68.6 ms raster readback. The fly-through step contained a 39.3 ms microtask and a 20.6 ms canvas flush. These helped locate the work. We did not modify the traces or use them as candidate measurements.
+
+### Portable OBS timing
+
+Each trial loaded a fresh room with real chat. OBS used a 2560 x 1440 canvas at 60 fps. Browser sources were synced at 60 or explicitly set to 30. Intervals below are in-page rAF timestamp gaps. Drops are estimated as rounded frame intervals minus one. Starts cover two seconds after each command. T1 motion covers seconds 1.8-4.8 and fly motion seconds 2-8 after their commands. Each cell gives the worst gap in milliseconds and missed intervals, in that order.
+
+| Browser rate and build | Settled auditorium | Film start | T1 start | T1 motion | Settled lobby | Fly start | Fly motion |
+|---|---:|---:|---:|---:|---:|---:|---:|
+| 60, live baseline | 16.8 / 0 | 100.0 / 43 | 33.5 / 6 | 33.4 / 4 | 16.8 / 0 | 183.3 / 34 | 66.7 / 13 |
+| 60, QA | 16.8 / 0 | 100.1 / 53 | 50.0 / 6 | 33.4 / 2 | 16.8 / 0 | 33.4 / 2 | 16.8 / 0 |
+| 30, live baseline | 33.4 / 0 | 66.7 / 1 | 33.5 / 0 | 33.4 / 0 | 33.4 / 0 | 66.7 / 1 | 33.5 / 0 |
+| 30, QA | 33.4 / 0 | 99.9 / 4 | 33.4 / 0 | 33.4 / 0 | 33.4 / 0 | 33.4 / 0 | 33.5 / 0 |
+
+The lobby had 57-62 walkers and the auditorium 127-128. Both rooms reported live chat. No uncaught page exceptions were observed in the timed trials. These samples include real population and cache variability. The table uses the repeated 60 fps auditorium baseline with the bridge's corner-pin filter already configured. An initial run that also initialized that filter measured 133.3 ms / 58 at Film start. The first QA prototype measured 66.7 ms / 16 but failed the T1 pixel comparison. The table uses the corrected renderer.
+In a separate instrumented 60 fps pass the live baseline entered Film with zero atlas entries and no shot videos. It compiled four shaders and uploaded 151 cells during Film before T1. QA reached Film with 68 entries, all three videos at readyState 4, four shaders compiled and 134 cells uploaded during seating. The remaining 17 uploads occurred later in Film. The first two seconds of the QA Film push contained zero shot-program compile, framebuffer check, cell upload or mipmap calls. One seating upload took 13 ms despite the 3.5 ms scheduling budget. The move in preparation is verified. The final candidate did not improve Film-start frame delivery in the timed OBS comparison.
+
+### Uncapped headroom
+
+With OBS closed, headless Edge ran without vsync or a frame cap on the same GPU. Each entry gives mean fps / worst gap in ms during the first two seconds of that command. Each room also did two wide-to-close-and-back cycles. The auditorium zoomed during lights down and went wide during lights up. Raw p95s and both zoom cycles are in `uncapped3.json`.
+
+| Room and build | Walkers | Settled | First zoom | Back to wide | Fade down + zoom | Fade up + wide | Film or fly start | T1 start |
+|---|---:|---:|---:|---:|---:|---:|---:|---:|
+| Lobby, live baseline | 61 | 241 / 9.2 | 199 / 16.5 | 262 / 9.3 | - | - | 226 / 210.5 | - |
+| Lobby, QA | 59 | 220 / 10.5 | 180 / 15.1 | 199 / 12.8 | - | - | 213 / 21.3 | - |
+| Auditorium, live baseline | 130 | 185 / 12.3 | 89 / 119.2 | 90 / 77.7 | 56 / 110.6 | 54 / 95.4 | 37 / 151.9 | 150 / 16.9 |
+| Auditorium, QA | 130 | 196 / 13.6 | 94 / 81.5 | 88 / 75.1 | 64 / 108.0 | 63 / 109.1 | 42 / 112.1 | 140 / 38.5 |
+
+### Frozen frames and recordings
+
+Both 2560 x 1440 comparisons matched all 3,686,400 RGBA pixels. T1 frame 32 used the same 131 real figures, emote phase and atlas input order in both builds. Fly-through frame 185 used the same 57 real lobby figures, room rosters, emote phase and camera frame. The comparisons read the WebGL canvases after seeking. No chat was generated. The first auditorium prototype changed resampling around seated emotes. Comparing texture cells and vertex buffers isolated the CPU-canvas change. Keeping the original rasterizer choice and copying finished rectangles directly into WebGL restored the match.
+
+The private OBS recordings are local under `roxy3d/qa-night/job07/phase3-video/`. `lobby-60.mp4` (61.52 s) includes the walk through the lobby, corridor and cut to the populated auditorium. `auditorium-60.mp4` (53.68 s) includes the Film push, T1, the fullscreen film, T2, the live hold and T3's return. The QA film source played the repository's neon curtain raiser. Both recordings decoded as 1920 x 1080 H.264 at 60 fps. The bridge confirmed both program cuts and removal of the temporary auditorium item from the fullscreen scene.
+
+The final recording's Film start measured 83.4 ms / 56 missed intervals and its T1 start 50.1 ms / 7. T3 had a 550.1 ms page gap near its **start**. Its largest gap from 9 to 13 seconds was 33.4 ms. Claude's original trace had a 105 ms stall at the return to the live page. That specific tail stall did not recur in this recording. T3 and the live page's Film push still need separate attribution. The page timing can diverge from OBS output cadence, especially while the auditorium is hidden behind the fullscreen film.
+
+Local evidence is in `roxy3d/qa-night/job07/`: `p3-{before,after}-{lobby,auditorium}-{30,60}.json` has trial timestamps and counts, `p3-after-auditorium-60-record.json` has shot states and recording timestamps, and `pixel-{lobby,auditorium}-{before,after}.png` contains the frozen frames. The original and QA scripts passed syntax checks, as did the inline scripts in both affected QA pages and both control panels.
