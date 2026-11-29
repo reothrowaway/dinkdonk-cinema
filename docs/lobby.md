@@ -696,7 +696,7 @@ For changes to an individual prop, start with the [Blender and ImageGen prop red
   `occluders` array. Missing optional parts just switch features off.
 - The manifest's `layout` picks `LAYOUTS[n]`. Staff, queue, door and talk-spot positions are in the page, not the
   manifest, so a pack with a different floor plan needs matching `LAYOUTS` / `DOORS` / `SPOTS` edits.
-- Mist and extra-rain passes come from `mistdir` (default `out10r`, or `out10mist` when another `artdir` is given), separately from `artdir`.
+- Mist and extra-rain passes come from `mistdir` (default: the pack's own maps for `out10t`; `out10mist` for another `artdir`), separately from `artdir`. The retired packs (`out10s`, `out10ps`, `out10r`, `out10mist`, `out10m`, `out10l`, `out10p`) left the repo on 29 Nov 2026; restore one from git history to compare.
 - To make a new pack the default, change the `'out10'` fallback in `ART` (`:202`) and update the file list in
   `package/art.js`. The promote steps (stage, verify, back up) are in [art-pipeline.md](art-pipeline.md). Art files
   are byte-exact; don't re-save them.

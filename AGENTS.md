@@ -10,7 +10,7 @@ runs) a DinkDonk movie night. People in Destiny.gg (DGG) chat become small walke
 
 | Scene | File | Art |
 |---|---|---|
-| Lobby (main screen): a pre-rendered isometric late-90s cinema on a rainy night | `lobby.html` | The dark magenta/cyan "moody lobby" (Brief 104, 18 Nov 2026), the only lobby since 28 Nov 2026: `roxy3d/out10t/` (base, mist maps) with its layer packs `out10tps/` (jukebox tubes, TV glow), `out10tm/` (street marquee), `out10tl/` ("Dear Leader" poster). The old normal look `roxy3d/out10s/` (Brief 96) is retired; `?artdir=out10s` still shows it for comparison |
+| Lobby (main screen): a pre-rendered isometric late-90s cinema on a rainy night | `lobby.html` | The dark magenta/cyan "moody lobby" (Brief 104, 18 Nov 2026), the only lobby since 28 Nov 2026: `roxy3d/out10t/` (base, mist maps) with its layer packs `out10tps/` (jukebox tubes, TV glow), `out10tm/` (street marquee), `out10tl/` ("Dear Leader" poster), `out10tpoll/` (the Blender poll screen and projector, 29 Nov 2026). The old normal look (`out10s` and its packs) was retired 28 Nov and removed from the repo, the zip and the hosted edition 29 Nov 2026 (git history keeps it) |
 | Auditorium: seats, lights down and up, the film pinned onto the big screen | `auditorium.html` | `roxy3d/qa11/` (draft 14 = draft 13 + the entrance corridor) |
 
 `roxy.html` and `roxy-qa.html` are **redirect stubs** left over from the old name. Never edit them, and never put

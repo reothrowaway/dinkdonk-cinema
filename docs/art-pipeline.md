@@ -107,7 +107,7 @@ The page reads everything through `out10/manifest.json` (layout 3, `asset_pack_r
 | `.cloud-build.json` | - | Build fingerprint and provenance of the cloud run. |
 | `NOTES-PASS10.md` | `notes` | Short notes for this pack (not loaded by the page). |
 
-`package/art.js` takes `out10r/`, `out10/`, `out10mist/`, `out10m/`, `out10l/` and `out10p/` whole (minus `.md/.txt/.py/.ps1/.log`), because the page reads them
+`package/art.js` takes `out10/`, `out10t/`, `out10tps/`, `out10tm/`, `out10tl/` and `out10tpoll/` whole (since 29 Nov 2026; before that also the retired normal-lobby packs) (minus `.md/.txt/.py/.ps1/.log`), because the page reads them
 through the manifest.
 
 ### Resolution rules

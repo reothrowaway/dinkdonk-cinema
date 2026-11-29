@@ -15,23 +15,18 @@ __pycache__/
 /roxy3d/cloud/cloud-state*.json
 
 # roxy3d: the art working folders (drafts, QA shots, old packs, render caches; about 30 GB) stay local.
-# Kept: briefs, notes, scripts and source .blend files at the top; the live packs out10r (Brief 95, the lobby's base since 12 Nov 2026) + out10 + out10mist + out10m + out10l + out10p; memes, tools,
+# Kept: briefs, notes, scripts and source .blend files at the top; the live packs out10t (the moody lobby, the only lobby since 28 Nov 2026) + out10tps/out10tm/out10tl/out10tpoll + out10
+# (the auditorium's item pictures); the retired normal-lobby packs (out10s/ps/r/mist/m/l/p) left git on 29 Nov 2026; memes, tools,
 # ref, research; the cloud render helper and the Brief 57 production bundle.
 # The auditorium art in qa11 is ignored as a folder; only the files auditorium.html loads are tracked
 # (added with: node -e "..." from package/art.js, then git add -f; see README.md).
 /roxy3d/*/
 !/roxy3d/out10/
-!/roxy3d/out10mist/
-!/roxy3d/out10m/
-!/roxy3d/out10l/
-!/roxy3d/out10p/
-!/roxy3d/out10r/
-!/roxy3d/out10s/
-!/roxy3d/out10ps/
 !/roxy3d/out10t/
 !/roxy3d/out10tps/
 !/roxy3d/out10tm/
 !/roxy3d/out10tl/
+!/roxy3d/out10tpoll/
 !/roxy3d/memes/
 !/roxy3d/tools/
 !/roxy3d/ref/
