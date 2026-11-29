@@ -26,9 +26,9 @@ bundle downloads the same release and checks its official SHA-256.
 | Who | Role |
 |---|---|
 | Owner (the streamer) | Asks for changes, reviews drafts, approves full renders and cloud spend. Nothing is final without the owner's OK. |
-| GPT-6.2 Astra (lobby and auditorium Blender design) | Use high effort and normal speed (default service tier). Owns the subject research, ImageGen concept, editable scene or prop, Blender renders and revisions after independent critique. |
+| GPT-6.2 Astra (all design and visual work, both rooms) | Use high effort and normal speed (default service tier). Since 28 Nov 2026 owns every design and Blender job: online research of every part of the item, ImageGen drafts, editable scene or prop, blockouts, drafts, layer and production renders, packs, and revisions after independent critique. |
 | Claude (Claude Code) | Writes the numbered briefs, checks every render, runs read-only critiques, tests staging packs in the page, promotes packs, writes page code, logs in `roxy3d/PROGRESS.md`, runs the RunPod helper. |
-| Codex (Codex CLI) | Renders from the briefs: builds and edits the Blender scenes, renders drafts and production passes, packs the art, writes `NOTES-*.md`. Writes only inside `roxy3d/`. |
+| Codex (Codex CLI), later Claude Fable 5.2 (history: up to Brief 88, then 12-28 Nov 2026) | Rendered from the briefs: builds and edits the Blender scenes, renders drafts and production passes, packs the art, writes `NOTES-*.md`. Writes only inside `roxy3d/`. |
 | Codex, read-only | Second opinion on each draft before the next brief (`codex-NN-critique.txt`, `reviews/review-*.md`). |
 | RunPod | Rented GPU for the big lobby production passes, only when the owner asks. |
 
