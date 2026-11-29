@@ -3886,3 +3886,17 @@ Uncapped zooms with Neon rain averaged 269.0 fps in Normal and 276.9 fps in Mood
   Left: roxy3d/fly/v8/smoke76/run-* (Codex sandbox owner, permission denied). C: free went to about 86 GB.
   Not done (owner's "risky" group B): live fly-through raw frames, 26-28 Nov QA videos, dist/web, retired packs
   out10s/r/m/l/p/ps/mist (still shipped by package/art.js), retired-art .blend files, caches.
+
+## 29 Nov 2026 (Claude): Blender poll screen LIVE everywhere
+
+- Owner watched `roxy3d/lobby-items/pollscreen-wired01.mp4` and said "promote it now" (while streaming). Merged
+  `art/lobby-blender-items` into main (33d80c00; live lobby.html = the tested branch file, same SHA-256). Backups of
+  lobby.html, lobby-qa.html, package/art.js in `backups/2026-11-29-pre-pollscreen-blender/`. The moody lobby now
+  draws the poll screen and projector from `roxy3d/out10tpoll/` via `shared/poll-screen.js` (falls back to the old
+  CSS/SVG drawing if the pack fails; other artdirs keep the old drawing). OBS shows it after the lobby source reloads.
+- Hosted: built `dist/web` and, to spare the stream's upload, sent only the 34 new/changed files on top of a copy of
+  `current` (same swap/restart as deploy.sh); service active, healthz ok; all 16,137 server files match the local
+  build by SHA-256 (0 diffs).
+- Zip: `node package/build.js --base-package dist/DinkDonk-Cinema`, smoke test on 18772 with real chat: lobby loads
+  14 poll layers (packs out10t/tl/tm/tps/tpoll), no errors; a fresh room's auditorium reached its seats (6 seated;
+  only the usual favicon 404); panel fine. Zip moved to `dist/DinkDonk-Cinema.zip`, build folder removed.
