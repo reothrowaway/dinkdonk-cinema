@@ -312,13 +312,12 @@ async function roomBrowser(target) {
 }
 
 // Both directions share one queue and one owned item. Delayed teardown belongs to that exact warm-up.
-let warm = null, warmTimer, recoveryTimer, warmQueue = Promise.resolve();
-let needsWarmCleanup = true;
+let warm = null, warmTimer, warmQueue = Promise.resolve();
+const cleanupErrors = new Set();
 function forgetWarm() {
   clearTimeout(warmTimer);
-  clearTimeout(recoveryTimer);
   warm = null;
-  needsWarmCleanup = true;
+  cleanupErrors.clear();
 }
 function queueWarm(fn) {
   const next = warmQueue.then(fn);
@@ -326,16 +325,21 @@ function queueWarm(fn) {
   return next;
 }
 function recoverWarm() {
-  clearTimeout(recoveryTimer);
-  return queueWarm(cleanupLeftovers).catch(e => {
-    log('warm-up leftover check:', e.message);
-    if (obs.ws?.readyState === WebSocket.OPEN) recoveryTimer = setTimeout(recoverWarm, 3000);
+  return queueWarm(async () => {
+    try {
+      await cleanupLeftovers();
+      cleanupErrors.clear();
+    } catch (e) {
+      const kind = e.code || e.message;
+      if (!cleanupErrors.has(kind)) log('warm-up leftover check:', e.message);
+      cleanupErrors.add(kind);
+    }
   });
 }
 function warmCinema() { return queueWarm(() => warmRoom(SCENE)); }
 async function cutRoom(target) {
   return queueWarm(async () => {
-    const item = warm;
+    const item = warm?.target === target ? warm : null;
     await hardCut(target, () => queueWarm(() => unwarm(item)));
   });
 }
@@ -356,6 +360,7 @@ async function unwarm(item) {
     const { sceneItems } = await request('GetSceneItemList', { sceneUuid });
     if (sceneItems.some(i => i.sceneItemId === sceneItemId && i.sourceUuid === item.sourceUuid)) {
       await request('RemoveSceneItem', { sceneUuid, sceneItemId });
+      log('warm-up: taken out of "' + item.scene + '"');
     }
   } catch (e) {
     // 600 means the scene or item was already removed in OBS.
@@ -367,13 +372,13 @@ async function unwarm(item) {
   if (warm === item) { clearTimeout(warmTimer); warm = null; }
 }
 async function warmRoom(target) {
-  if (needsWarmCleanup) await cleanupLeftovers();
   const { currentProgramSceneName: scene, currentProgramSceneUuid: sceneUuid } = await request('GetCurrentProgramScene');
   if (scene === target) return { skipped: 'the requested scene is already on' };
   if (warm?.target === target && warm.sceneUuid === sceneUuid) {
     expireWarm(warm, 120000);
     return { already: true };
   }
+  if (warm && warm.target !== target) throw new Error('A warm-up for "' + warm.target + '" is in progress');
   await unwarm(warm);
   const source = await roomBrowser(target);
   if (!source) throw new Error(`No room browser source in "${target}"`);
@@ -390,15 +395,16 @@ async function warmRoom(target) {
     { requestType: 'SetSceneItemEnabled', inputVariables, requestData: { sceneUuid, sceneItemEnabled: true } }
   ] }, 'warm room').catch(e => {
     // OBS may have executed the batch even if its response timed out.
-    needsWarmCleanup = true;
     void recoverWarm();
     throw e;
   });
-  const sceneItemId = results[0]?.responseData?.sceneItemId;
-  if (Number.isInteger(sceneItemId)) warm = { target, sceneUuid, sceneItemId, sourceUuid };
-  const failed = results.find(r => !r.requestStatus.result);
-  if (failed) {
+  const sceneItemId = results?.[0]?.responseData?.sceneItemId;
+  if (Number.isInteger(sceneItemId)) warm = { target, scene, sceneUuid, sceneItemId, sourceUuid };
+  const failed = results?.find(r => !r.requestStatus.result);
+  if (failed || results?.length !== 3 || !warm) {
     await unwarm(warm);
+    if (!Number.isInteger(sceneItemId)) void recoverWarm();
+    if (!failed) throw new Error('Incomplete warm-up batch response');
     throw new Error(`${failed.requestType}: ${failed.requestStatus.comment || failed.requestStatus.code}`);
   }
   expireWarm(warm, 120000);
@@ -427,7 +433,6 @@ async function cleanupLeftovers() {
       log(`removed a leftover warm-up: "${it.sourceName}" in "${sceneName}"`);
     }
   }
-  needsWarmCleanup = false;
 }
 const LOCAL_PAGE = /^http:\/\/(127\.0\.0\.1|localhost):187\d\d$/;   // the standby screens (18770 live, 18771 test)
 function cutRoute(req, res, what = 'cut') {

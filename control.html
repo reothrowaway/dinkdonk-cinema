@@ -679,7 +679,9 @@
     const btn = $('cutwarm'), say = (t) => { btn.textContent = t.replace(/^Cut to cinema: /, ''); };
     const bridge = (what) => fetch(`http://127.0.0.1:18790/${what}`, { method: 'POST', body: '{}', signal: AbortSignal.timeout(5000) })
       .then(async (r) => { const j = await r.json().catch(() => ({})); if (!r.ok) throw new Error(j.error || r.status); return j; });
-    btn.disabled = true;
+    const other = $('cutlobby');
+    if (btn.disabled || other.disabled) return;
+    btn.disabled = other.disabled = true;
     try {
       say('Cut to cinema: warming the auditorium (5 s)…');
       await bridge('warm-cinema');
@@ -689,7 +691,7 @@
     } catch (e) {
       say(`Cut to cinema failed: ${e.message} (is obs-bridge.js running and OBS connected?)`);
     } finally {
-      btn.disabled = false;
+      btn.disabled = other.disabled = false;
       setTimeout(() => { btn.textContent = 'Cut to cinema'; }, 6000);
     }
   };
@@ -698,7 +700,9 @@
     const btn = $('cutlobby'), say = (t) => { btn.textContent = t; };
     const bridge = (what) => fetch(`http://127.0.0.1:18790/${what}`, { method: 'POST', body: '{}', signal: AbortSignal.timeout(5000) })
       .then(async (r) => { const j = await r.json().catch(() => ({})); if (!r.ok) throw new Error(j.error || r.status); return j; });
-    btn.disabled = true;
+    const other = $('cutwarm');
+    if (btn.disabled || other.disabled) return;
+    btn.disabled = other.disabled = true;
     try {
       say('warming the lobby (5 s)…');
       await bridge('warm-lobby');
@@ -708,7 +712,7 @@
     } catch (e) {
       say(`Cut to lobby failed: ${e.message} (is obs-bridge.js running and OBS connected?)`);
     } finally {
-      btn.disabled = false;
+      btn.disabled = other.disabled = false;
       setTimeout(() => { btn.textContent = 'Cut to lobby'; }, 6000);
     }
   };
