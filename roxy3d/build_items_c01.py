@@ -378,12 +378,14 @@ def expose(label,rect,scale,samples):
         f.write(json.dumps({"frame":label,"seconds":round(time.perf_counter()-start,2)})+"\n")
 
 
-def render(mode):
+def render(mode, prepare=None):
     bpy.ops.wm.open_mainfile(filepath=str(SCENE))
     sc=configure()
     originals=[o for o in sc.objects if not o.name.startswith("A04C")]
     for groupname in ("haze","beams","pigeons","tv"):
         for o in bpy.data.collections["A04C "+groupname].objects: o.hide_render=groupname!=mode
+    if prepare:
+        prepare(sc,mode)
     if mode=="bridge":
         sc.render.film_transparent=False
         for o in originals:
@@ -471,7 +473,7 @@ def bounds(rect,scale=1):
     return (x*scale,y*scale,(x+w)*scale,(y+h)*scale)
 
 
-def today_panel(key):
+def today_panel(key, reference_folder=None):
     from PIL import Image
     audit=ROOT/"lobby-items"
     box=CASES[key]
@@ -483,7 +485,7 @@ def today_panel(key):
             wide=Path(sys.argv[sys.argv.index("--audit-wide")+1])
         if wide.is_file():
             return Image.open(wide).crop(box)
-        return Image.open(QA/"searchlights-today.png")
+        return Image.open((reference_folder or QA)/"searchlights-today.png")
     source,origin=("apartments",(56,229)) if key=="tv" else ("skyline-billboards",(0,0))
     return Image.open(audit/("crop-"+source+".png")).crop(tuple((p-origin[i%2])*3 for i,p in enumerate(box)))
 
@@ -657,12 +659,13 @@ HAZE_GAIN=.62
 BEAM_GAIN=.72
 
 
-def assemble(preview=False):
+def assemble(preview=False, revision="01", reference_folder=None, bridge_source=None):
     import hashlib
     import numpy as np
     from PIL import Image,ImageDraw
     from PIL.Image import Resampling
-    layers=OUT/"draft-layers"
+    reference_folder=reference_folder or QA
+    layers=OUT/("draft-layers" if revision=="01" else "draft-layers"+revision)
     layers.mkdir(exist_ok=True)
     haze2=light_tile(read_light("haze"),HAZE_GAIN)
     for k in (1,2):
@@ -671,7 +674,19 @@ def assemble(preview=False):
         original=scene.copy()
         haze=haze2.resize((1920*k,220*k),Resampling.BOX)
         chosen={"haze":(haze,HAZE_RECT,"add")}
-        bridge=patch_bridge(k,layers)
+        if bridge_source:
+            # Keep the approved before/after and its fourteen base, fallback
+            # and depth patch pictures as they were reviewed.
+            names=["bridge-"+plate for plate in ("base","lit_bg","lit_bg_dry","full")]
+            names.extend(Path(spec["file"]).stem for spec in [BOARD]+BOARD["depth_slices"])
+            for name in names:
+                filename=name+s+".png"
+                if not preview:
+                    shutil.copyfile(bridge_source/filename,layers/filename)
+                    assert (layers/filename).read_bytes()==(bridge_source/filename).read_bytes()
+            bridge=Image.open(bridge_source/("bridge-full"+s+".png")).convert("RGB")
+        else:
+            bridge=patch_bridge(k,layers)
         chosen["bridge"]=(bridge,BRIDGE_RECT,"replace")
         crop_frames(layers,k,chosen,preview)
         if not preview:
@@ -688,7 +703,7 @@ def assemble(preview=False):
         if k==1:
             still=scene.resize((1280,720),Resampling.BOX)
             if preview: still.save(QA/"work-preview.jpg",quality=92); continue
-            path=OUT/"items-c-draft01.png"
+            path=OUT/("items-c-draft"+revision+".png")
             still.save(path)
             actual=np.asarray(Image.open(path).convert("RGB"))
             delta=np.any(actual!=np.asarray(original.resize(still.size,Resampling.BOX)),axis=2)
@@ -697,17 +712,24 @@ def assemble(preview=False):
                     "outside_pixels":int((~allowed).sum()),"outside_changed":int((delta & ~allowed).sum()),
                     "inside_changed":int(delta.sum()),"bridge_phase0_reconstruction":"exact at 1x and 2x"}
             assert checks["outside_changed"]==0 and checks["inside_changed"]>0
+            if bridge_source:
+                checks.pop("bridge_phase0_reconstruction")
+                previous=Image.open(OUT/"items-c-draft01.png").convert("RGB")
+                rect=tuple(round(v*2/3) for v in bounds(BRIDGE_RECT))
+                assert previous.crop(rect).tobytes()==still.crop(rect).tobytes()
+                checks["approved_bridge_files_byte_identical"]=14
             (QA/"verify.json").write_text(json.dumps(checks,indent=2))
         elif not preview:
             for key,title in [("haze","City haze"),("searchlights","Premiere searchlights"),
                              ("pigeons","Billboard pigeons"),("tv","Apartment TV light")]:
                 box=CASES[key]
-                now=today_panel(key)
-                design=Image.open(QA/(key+"-concept.jpg"))
+                now=today_panel(key,reference_folder)
+                design=Image.open(reference_folder/(key+"-concept.jpg"))
                 panel=scene.crop(tuple(v*k for v in box))
-                sheet(key+"-compare01",[now,design,panel],["1. Today (page drawing)","2. ImageGen draft","3. Blender render"],title)
-            sheet("bridge-removed01",[original.crop(bounds(BRIDGE_RECT,k)),scene.crop(bounds(BRIDGE_RECT,k))],
-                  ["1. Before","2. After"],"Far sidewalk")
+                sheet(key+"-compare"+revision,[now,design,panel],["1. Today (page drawing)","2. ImageGen draft","3. Blender render"],title)
+            if not bridge_source:
+                sheet("bridge-removed"+revision,[original.crop(bounds(BRIDGE_RECT,k)),scene.crop(bounds(BRIDGE_RECT,k))],
+                      ["1. Before","2. After"],"Far sidewalk")
     if not preview:
         spec={"stage":[1920,1080],"scales":[1,2],"haze":{"rect":HAZE_RECT,"baked_into":["base/bg","lit_bg","lit_bg_dry"]},
               "beams":{"rects":BEAM_RECTS,"lens_anchors":LENSES,"frames_each":BEAM_FRAMES,"columns":5,"rows":5,
