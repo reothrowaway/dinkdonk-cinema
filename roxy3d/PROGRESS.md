@@ -3982,3 +3982,15 @@ Produced the lights-up and lights-down plates, depth layers and animated door sh
 - Staged the 13 paired sprite sheets in `roxy3d/out10taud/`. Production commit `833b9536` contains the builders, pack, manifest and hashes. The editable projection-port collection is in the shared checkout at `roxy3d/items-d/projection_port15.blend`.
 - Wired both auditorium pages, the ice service and glasses modules, and the package art list on `art/items-batches`. The new helper selects the two house states, preserves film tint and falls back to page drawings. Draft 14 retains its original path.
 - Verified both copies of the pack, stock combinations, dark-lens transmission, JS syntax and the asset list. One isolated draft 15 load received nine genuine chat messages over temporary port 18784 with no console or HTTP errors. No walkers appeared during the brief load. Timed and visual checks were outside this pass. See `NOTES-A04-items.md`, sections **Batch D production** and **Wiring D**, for exact coverage. Ready for Claude's branch review.
+
+## 29 Nov 2026 (Claude): Blender auditorium items + projection port LIVE everywhere
+
+- Owner: "ship now" (before the flicker test, queue 95). Merged `art/items-batches` (Astra job 04 batch D: phone glow,
+  litter, vendor tray, ice-cream tray, 3-D glasses re-lit for draft 15's two states, and the A3 projection port with a
+  film-tinted beam; pack `roxy3d/out10taud/`, `shared/auditorium-items.js`, hooks in the preshow glasses/ices scripts)
+  as e4a44e96; live auditorium.html = branch file; backups `backups/2026-11-29-pre-auditorium-items/`. `?draft=14`
+  keeps the old drawings. Not seen on screen: worn/carried props in motion; the port design skipped the ImageGen and
+  review steps (owner hadn't seen it before shipping).
+- Hosted: 29 new + 5 changed files, healthz ok, 11,964 files = local build by SHA-256. Zip: smoke test on 18772 with a
+  temporary real-chat relay (18774): lobby clean, auditorium loads out10taud + draft 15, 7 of 18 seated; only errors are
+  the pages' socket to the off 18765 and the panel favicon 404.
