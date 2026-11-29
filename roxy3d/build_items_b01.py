@@ -541,6 +541,13 @@ def assemble():
         merged.paste(pic,box[:2])
     merged.convert("RGB").save(OUT/"items-b-draft01.png")
 
+    comparison_sheets(stage, scale, "01")
+
+
+def comparison_sheets(stage, scale, revision):
+    from PIL import Image, ImageDraw, ImageFont
+    from PIL.Image import Resampling
+
     audit=ROOT/"lobby-items"
     # Audit coordinates are 3x. These origins were registered against the
     # 1920-wide capture. The gnome is visible in A03's real-chat still.
@@ -568,7 +575,7 @@ def assemble():
             x=margin+i*(w+gap)
             paint.multiline_text((x,round(75*unit)),caption,font=label,spacing=0,fill=(232,230,233))
             sheet.paste(panel.resize((w,h),Resampling.LANCZOS).convert("RGB"),(x,image_top))
-        sheet.save(OUT/(key+"-compare01.jpg"),quality=95,subsampling=0)
+        sheet.save(OUT/(key+"-compare"+revision+".jpg"),quality=95,subsampling=0)
 
 
 if __name__=="__main__" and "--assemble" in sys.argv:
