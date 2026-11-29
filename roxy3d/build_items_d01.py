@@ -512,7 +512,7 @@ GLASS_CROP=(16.5,21,63.5,40.6)
 LITTER_SIZES=[(28,13),(22,12),(18,9),(9,6),(9,6)]
 
 
-def build_layers(masters):
+def build_layers(masters,phone_states=None):
     from PIL import Image
     R=Image.Resampling.LANCZOS
     groups={}
@@ -548,7 +548,7 @@ def build_layers(masters):
         for scale,atlas in arrays.items():
             atlas.save(LAYERS/(key+("" if scale==1 else "@2x")+".png"))
     both=["lit","dark"]
-    put("phone",["phone"],["dark"],(29,29),PHONE_CROP)
+    put("phone",["phone"],phone_states or ["dark"],(29,29),PHONE_CROP)
     for kind,size in zip(KINDS,LITTER_SIZES):put("litter-"+kind,[f"{kind}-{i}" for i in range(4)],both,size)
     put("vendor",VENDOR,both,(60,32),TRAY_CROP)
     put("ices",ICES[:3],both,(65,45),ICE_CROP)

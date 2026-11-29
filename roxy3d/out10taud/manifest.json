@@ -1,0 +1,340 @@
+{
+  "version": 1,
+  "draft": "15",
+  "stage": [
+    1920,
+    1080
+  ],
+  "states": [
+    "up04",
+    "down04"
+  ],
+  "sheets": {
+    "phone": {
+      "cell": [
+        29,
+        29
+      ],
+      "columns": 1,
+      "rows": 2,
+      "column_names": [
+        "phone"
+      ],
+      "row_names": [
+        "lit",
+        "dark"
+      ],
+      "file": "phone.png",
+      "file_2x": "phone@2x.png"
+    },
+    "litter-kernels": {
+      "cell": [
+        28,
+        13
+      ],
+      "columns": 4,
+      "rows": 2,
+      "column_names": [
+        "kernels-0",
+        "kernels-1",
+        "kernels-2",
+        "kernels-3"
+      ],
+      "row_names": [
+        "lit",
+        "dark"
+      ],
+      "file": "litter-kernels.png",
+      "file_2x": "litter-kernels@2x.png"
+    },
+    "litter-box": {
+      "cell": [
+        22,
+        12
+      ],
+      "columns": 4,
+      "rows": 2,
+      "column_names": [
+        "box-0",
+        "box-1",
+        "box-2",
+        "box-3"
+      ],
+      "row_names": [
+        "lit",
+        "dark"
+      ],
+      "file": "litter-box.png",
+      "file_2x": "litter-box@2x.png"
+    },
+    "litter-cup": {
+      "cell": [
+        18,
+        9
+      ],
+      "columns": 4,
+      "rows": 2,
+      "column_names": [
+        "cup-0",
+        "cup-1",
+        "cup-2",
+        "cup-3"
+      ],
+      "row_names": [
+        "lit",
+        "dark"
+      ],
+      "file": "litter-cup.png",
+      "file_2x": "litter-cup@2x.png"
+    },
+    "litter-wrapper": {
+      "cell": [
+        9,
+        6
+      ],
+      "columns": 4,
+      "rows": 2,
+      "column_names": [
+        "wrapper-0",
+        "wrapper-1",
+        "wrapper-2",
+        "wrapper-3"
+      ],
+      "row_names": [
+        "lit",
+        "dark"
+      ],
+      "file": "litter-wrapper.png",
+      "file_2x": "litter-wrapper@2x.png"
+    },
+    "litter-napkin": {
+      "cell": [
+        9,
+        6
+      ],
+      "columns": 4,
+      "rows": 2,
+      "column_names": [
+        "napkin-0",
+        "napkin-1",
+        "napkin-2",
+        "napkin-3"
+      ],
+      "row_names": [
+        "lit",
+        "dark"
+      ],
+      "file": "litter-napkin.png",
+      "file_2x": "litter-napkin@2x.png"
+    },
+    "vendor": {
+      "cell": [
+        60,
+        32
+      ],
+      "columns": 7,
+      "rows": 2,
+      "column_names": [
+        "vendor-tray",
+        "cola-1",
+        "cola-2",
+        "cola-3",
+        "corn-1",
+        "corn-2",
+        "vendor-lip"
+      ],
+      "row_names": [
+        "lit",
+        "dark"
+      ],
+      "file": "vendor.png",
+      "file_2x": "vendor@2x.png"
+    },
+    "ices": {
+      "cell": [
+        65,
+        45
+      ],
+      "columns": 3,
+      "rows": 2,
+      "column_names": [
+        "ices-tray",
+        "ices-stock",
+        "ices-lip"
+      ],
+      "row_names": [
+        "lit",
+        "dark"
+      ],
+      "file": "ices.png",
+      "file_2x": "ices@2x.png"
+    },
+    "serving": {
+      "cell": [
+        38,
+        42
+      ],
+      "columns": 3,
+      "rows": 2,
+      "column_names": [
+        "ices-serving",
+        "ices-spoon",
+        "ices-scoop"
+      ],
+      "row_names": [
+        "lit",
+        "dark"
+      ],
+      "file": "serving.png",
+      "file_2x": "serving@2x.png"
+    },
+    "glasses": {
+      "cell": [
+        72,
+        30
+      ],
+      "columns": 1,
+      "rows": 2,
+      "column_names": [
+        "glasses"
+      ],
+      "row_names": [
+        "lit",
+        "dark"
+      ],
+      "file": "glasses.png",
+      "file_2x": "glasses@2x.png"
+    },
+    "port-body": {
+      "cell": [
+        50,
+        49
+      ],
+      "columns": 1,
+      "rows": 2,
+      "column_names": [
+        "port-body"
+      ],
+      "row_names": [
+        "lit",
+        "dark"
+      ],
+      "rect": [
+        535,
+        402,
+        50,
+        49
+      ],
+      "blend": "source-over",
+      "file": "port-body.png",
+      "file_2x": "port-body@2x.png"
+    },
+    "port-on": {
+      "cell": [
+        50,
+        49
+      ],
+      "columns": 1,
+      "rows": 2,
+      "column_names": [
+        "port-on"
+      ],
+      "row_names": [
+        "lit",
+        "dark"
+      ],
+      "rect": [
+        535,
+        402,
+        50,
+        49
+      ],
+      "blend": "plus-lighter",
+      "file": "port-on.png",
+      "file_2x": "port-on@2x.png"
+    },
+    "beam": {
+      "cell": [
+        958,
+        477
+      ],
+      "columns": 1,
+      "rows": 2,
+      "column_names": [
+        "beam"
+      ],
+      "row_names": [
+        "lit",
+        "dark"
+      ],
+      "rect": [
+        535,
+        138,
+        958,
+        477
+      ],
+      "blend": "plus-lighter",
+      "file": "beam.png",
+      "file_2x": "beam@2x.png"
+    }
+  },
+  "placements": {
+    "phone": {
+      "parent": "walker body",
+      "screen_center": [
+        14.5,
+        16.2
+      ]
+    },
+    "glasses": {
+      "parent": "emote",
+      "left": 0.17,
+      "top": 0.24,
+      "width": 0.66
+    },
+    "litter": {
+      "parent": "world",
+      "anchor": [
+        0.5,
+        0.62
+      ],
+      "depth": "depthZ(u,v,z)"
+    },
+    "vendor": {
+      "parent": "walker body",
+      "stock_columns": [
+        1,
+        2,
+        3,
+        4,
+        5
+      ]
+    },
+    "ices": {
+      "parent": "walker body",
+      "stock_column": 1,
+      "handoff": [
+        29,
+        22
+      ]
+    },
+    "serving": {
+      "parent": "world",
+      "anchor": [
+        19,
+        29.3
+      ],
+      "depth": "max(usher,guest)+1"
+    }
+  },
+  "port": {
+    "uvz": [
+      7.1,
+      14.9,
+      580
+    ],
+    "screen": "cinema_layout_15.screen.corners_1920x1080",
+    "tint": "live film RGB",
+    "beam_switch": "beam"
+  }
+}

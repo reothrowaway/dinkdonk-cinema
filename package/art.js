@@ -34,8 +34,9 @@ function artFiles(standby, fail) {
   // and chase) and out10tl (poster body), named in its manifest (brief104.layer_packs).
   // 29 Nov 2026 (owner): the retired normal-lobby packs out10s, out10ps, out10r, out10mist, out10m, out10l and out10p are no
   // longer shipped (and no longer in git; history keeps them): the one lobby is out10t + its layer packs + out10tpoll
-  // (the Blender poll screen) + out10titems (the Blender lobby items). out10 stays: the auditorium's ITEM_ART.
-  for (const dir of ['out10', 'out10t', 'out10tps', 'out10tm', 'out10tl', 'out10tpoll', 'out10titems']) walkFiles(path.join(standby, 'roxy3d', dir), standby, files);
+  // (the Blender poll screen), out10titems (lobby props) and out10taud (draft 15 auditorium props and optics).
+  // out10 stays: the auditorium's ITEM_ART.
+  for (const dir of ['out10', 'out10t', 'out10tps', 'out10tm', 'out10tl', 'out10tpoll', 'out10titems', 'out10taud']) walkFiles(path.join(standby, 'roxy3d', dir), standby, files);
   // lobby.html (24 Nov 2026): how bright each light loop ever gets, so the page leaves out the ones that add next to
   // nothing (?loopmin=). Without the file every loop is drawn, as before. out10m/fold3 (the marquee's light folded
   // into the wall pictures) comes with out10m above.

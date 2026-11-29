@@ -3976,3 +3976,9 @@ Produced the lights-up and lights-down plates, depth layers and animated door sh
   the only console errors are the pages' direct socket to the off 18765. Still: `roxy3d/aud-moody/auditorium15-live-zip.png`.
 - Open: the fly-through and T1-T3 still show the old rooms until Astra job 05's RunPod renders (blocked on credit,
   $4.84 < $5); batch D auditorium items + projection port re-lit for draft 15.
+
+### 29 Nov 2026 (Astra) - Draft 15 auditorium props and projection port
+
+- Staged the 13 paired sprite sheets in `roxy3d/out10taud/`. Production commit `833b9536` contains the builders, pack, manifest and hashes. The editable projection-port collection is in the shared checkout at `roxy3d/items-d/projection_port15.blend`.
+- Wired both auditorium pages, the ice service and glasses modules, and the package art list on `art/items-batches`. The new helper selects the two house states, preserves film tint and falls back to page drawings. Draft 14 retains its original path.
+- Verified both copies of the pack, stock combinations, dark-lens transmission, JS syntax and the asset list. One isolated draft 15 load received nine genuine chat messages over temporary port 18784 with no console or HTTP errors. No walkers appeared during the brief load. Timed and visual checks were outside this pass. See `NOTES-A04-items.md`, sections **Batch D production** and **Wiring D**, for exact coverage. Ready for Claude's branch review.
