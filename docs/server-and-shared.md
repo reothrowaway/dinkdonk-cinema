@@ -246,7 +246,10 @@ password". Never put the password in a file in this repo.
    `Film screen (src)` item in `DinkDonk Cinema`. Corners always go first, so the film never flashes at the
    previous shot's corners.
 
-Nothing else in OBS is touched. It subscribes to Config events and re-runs setup when the scene collection changes.
+The bridge identifies the auditorium browser by its page URL or local file. When the scene contains a single auditorium item with
+an enabled color or chroma key, the bridge puts the film below it. Unkeyed or ambiguous scenes keep their existing
+order. If key detection fails at startup, corner pinning still starts in unkeyed mode. The bridge rechecks at setup,
+on page connections and on filter changes.
 If an update fails (item or filter renamed, another collection), it looks again at most every 2 s. "not ready" in
 the log usually means the expected collection isn't loaded.
 
@@ -278,8 +281,8 @@ the log usually means the expected collection isn't loaded.
 - The lobby's fly-through calls `http://127.0.0.1:18790/warm-cinema` and `/cut-to-cinema`; `?flybridge=<host:port>`
   on the lobby moves that (not `bridge=`, which is the street board there). The hosted edition's shim answers the
   default address.
-- The page only connects when it runs inside OBS (`window.obsstudio`). While `obs` is true, the page paints the
-  screen black under the film; otherwise green for a manual chroma key.
+- The page only connects when it runs inside OBS (`window.obsstudio`). A keyed room opens a transparent screen in its own render.
+  An unkeyed room paints black behind the film. A disconnected page uses green for manual keying.
 
 ## `dinkdonk.js` (dinkdonk.mov data)
 

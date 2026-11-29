@@ -45,6 +45,7 @@
     const href = new URL('assets/cinema-filters/' + name + '.png', document.baseURI).href;
     primitive('feImage', { href, result, x:0, y:0, width, height, preserveAspectRatio:'none' });
   }
+  let filmAperture = false;
   function apply(preset) {
     filter.replaceChildren();
     stage.dataset.cinemaFilter = preset;
@@ -110,7 +111,10 @@
       // otherwise round to the key color when the grade is clamped to eight bits.
       const cap = primitive('feComponentTransfer', { in:'mixed', result:'foreground' });
       element('feFuncG', { type:'table', tableValues:greenTable }, cap);
-      primitive('feComposite', { in:'key', in2:'foreground', operator:'over' });
+      primitive('feComposite', { in:'key', in2:'foreground', operator:'over', result:'keyedRoom' });
+      // A blur or VHS echo may spread across the transparent screen. Keep the source
+      // alpha, including the antialiasing on foreground heads and seat backs.
+      if (filmAperture) primitive('feComposite', { in:'keyedRoom', in2:'SourceGraphic', operator:'atop' });
     }
     stage.style.filter = 'url(#cinema-page-look)';
   }
@@ -126,7 +130,13 @@
     if (stage.dataset.cinemaFilter !== String(preset)) apply(preset);
     if (settings.filterDirector !== false) timer = setTimeout(update, Math.ceil(director.untilNextPreset(room, settings, '', now)));
   }
-  window.CinemaPageLook = { update };
+  function setFilmAperture(on) {
+    if (filmAperture === on) return;
+    filmAperture = on;
+    const preset = stage.dataset.cinemaFilter;
+    if (preset && preset !== 'off') apply(Number(preset));
+  }
+  window.CinemaPageLook = { update, setFilmAperture };
   document.addEventListener('visibilitychange', () => { if (!document.hidden) update(); });
   update();
 })();

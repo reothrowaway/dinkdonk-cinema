@@ -4057,3 +4057,10 @@ Produced the lights-up and lights-down plates, depth layers and animated door sh
   as stale (the current extracted package is dist/pkg-panel/DinkDonk-Cinema/). The relay process kept running.
 - The live server 18770, relay 18765 and OBS bridge 18790 were already down when this session started; not restarted.
   When 18770 starts again it loads the new room.js. Not done: OBS check of the panel, perf pass.
+
+## 29 Nov 2026 (Astra job 06): auditorium film stays inside the screen under lag
+
+- Reproduced the top-layer corner pin escaping the auditorium by 156 px. The keyed room now opens a native-alpha screen over the film. Its foreground and cinema looks retain the opening during camera movement. Unkeyed OBS preserves the collection’s existing film order.
+- Verified both page and bridge copies in isolated portable OBS. The final recording began with 119 occupied seats and the renderer at 11.04 fps. No film crossed the 3 px measurement tolerance in 78 registered motion frames. Full-canvas film behind the page stayed masked with all 13 looks and filters off.
+- Film push, follow, wide, T1, fullscreen, T2, hold, T3, key toggling and the lobby fly-through passed. Evidence and scope are in [NOTES-A06-screen-sync.md](NOTES-A06-screen-sync.md). Branch handoff only.
+- Independent review follow-up to `94beda6b`: restored unkeyed startup on optional OBS query failures, restricted reordering to the identified keyed auditorium, moved speech clipping into room coordinates and cleared the film quad history on resize. Both bridges passed 12 request-level cases each. Across three 60-frame keyed QA follows, speech clip writes fell from 632 to 0 and paints attributed to the speech layer from 168 to 75. Both page copies passed the Film and resize checks. Software-rendered counts only while Claude timed fades. See the follow-up in the job notes.

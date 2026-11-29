@@ -17,12 +17,10 @@
 //
 // QA (Brief 102, 15 Nov 2026): the auditorium's screen shots T1 / T2 / T3 (shared/aud-shots-qa.js).
 //   - Keyed setup: when the auditorium's browser source in SCENE has a colour key filter, the page is told
-//     { obs: true, keyed: true } and keeps its screen exact #00ff00. The bridge keeps "Film screen (src)" OVER the
-//     browser source as before, and moves it UNDER it while a shot plays ({ shot: 'layer-under' | 'layer-over' }), so
-//     the key shows the film through the green and the seat backs and heads in front of the screen stay in front of it.
+//     { obs: true, keyed: true } and opens its screen aperture. The film stays under the page throughout the normal room and all three shots.
 //   - During a shot the page sends the usual { film, w, h, quad } once per video frame it shows (the rendered screen
 //     corners), latest-only as always.
-//   - Page -> bridge { shot: 'cut-film' | 'warm' | 'cut-cinema' | 'layer-under' | 'layer-over', rid }: cut to FILM_SCENE (the fullscreen film) at T1's
+//   - Page -> bridge { shot: 'cut-film' | 'warm' | 'cut-cinema', rid }: cut to FILM_SCENE (the fullscreen film) at T1's
 //     last frame; before T2 the warm-up (the auditorium source off-canvas in the program scene) and the cut back to
 //     SCENE. Each cut uses the Cut transition and restores the usual one 1.5 s later, as /cut-to-cinema does.
 //     Answer: { rid, ok, ...result | error }. Also POST /cut-to-film for a manual test.
@@ -66,7 +64,7 @@ function obsConnect() {
     try { m = JSON.parse(ev.data); } catch { log('OBS sent a message that is not JSON: ignored'); return; }   // (audit 15 Nov 2026, F13)
     if (m.op === 0) {   // Hello
       const a = m.d.authentication;
-      const identify = { rpcVersion: 1, eventSubscriptions: 2 };   // Config: scene collection switches
+      const identify = { rpcVersion: 1, eventSubscriptions: 2 | 32 };   // Config: scene collection switches
       if (a) identify.authentication = sha256b64(sha256b64(obsPassword() + a.salt) + a.challenge);
       ws.send(JSON.stringify({ op: 1, d: identify }));
     } else if (m.op === 2) {   // Identified
@@ -75,6 +73,8 @@ function obsConnect() {
     } else if (m.op === 5 && m.d.eventType === 'CurrentSceneCollectionChanged') {
       setReady(false);
       setup();
+    } else if (m.op === 5 && obs.ready && ['SourceFilterEnableStateChanged', 'SourceFilterCreated', 'SourceFilterRemoved'].includes(m.d.eventType)) {
+      refreshLayer();
     } else if (m.op === 7) {   // RequestResponse
       const p = obs.pending.get(m.d.requestId);
       if (!p) return;
@@ -131,13 +131,12 @@ async function setup() {
     await request('SetSourceFilterEnabled', { sourceName: FILM, filterName: FILTER, filterEnabled: true });
     obs.itemId = sceneItemId;
     obs.keyed = await keyedSetup().catch(() => false);
-    if (obs.keyed) await setLayer(false).catch((e) => log(`film over the auditorium failed: ${e.message}`));
     await cleanupLeftovers().catch((e) => log(`leftover check failed: ${e.message}`));
     sent.quad = null;
     sent.film = null;
     setReady(true);
     for (const c of pages) wsSend(c, { obs: true, keyed: obs.keyed });
-    log(`ready: "${FILM}" is item ${sceneItemId} in "${SCENE}"${obs.keyed ? ' (keyed: the auditorium keys out #00ff00; the film goes under it for the screen shots)' : ''}`);
+    log(`ready: "${FILM}" is item ${sceneItemId} in "${SCENE}"${obs.keyed ? ' (film under the keyed auditorium)' : ''}`);
     pump();
   } catch (e) {
     log(`not ready (${e.message}); is the "Moobies 1440p poll" collection loaded?`);
@@ -152,23 +151,33 @@ function setReady(on) {
 // Brief 102: the auditorium's browser source in SCENE has an enabled colour key, and the film item is in SCENE too
 async function keyedSetup() {
   const items = (await request('GetSceneItemList', { sceneName: SCENE })).sceneItems || [];
-  const film = items.find((i) => i.sourceName === FILM), aud = items.find((i) => i.inputKind === 'browser_source');
-  if (!film || !aud) return false;
+  const film = items.find(i => i.sourceName === FILM);
+  if (!film) return false;
+  let aud;
+  for (const item of items.filter(i => i.inputKind === 'browser_source')) {
+    const { inputSettings } = await request('GetInputSettings', { inputName: item.sourceName });
+    const page = inputSettings.is_local_file ? inputSettings.local_file : new URL(inputSettings.url || 'about:blank').pathname;
+    if (!/(?:^|[\\/])auditorium(?:-qa)?\.html$/i.test(page || '')) continue;
+    if (aud) return false; // Multiple auditorium items: preserve the collection's order.
+    aud = item;
+  }
+  if (!aud) return false;
   const { filters } = await request('GetSourceFilterList', { sourceName: aud.sourceName });
-  return filters.some((f) => f.filterEnabled && /color_key|chroma_key/.test(f.filterKind));
+  const keyed = filters.some(f => f.filterEnabled && /color_key|chroma_key/.test(f.filterKind));
+  if (keyed && film.sceneItemIndex > aud.sceneItemIndex) {
+    await request('SetSceneItemIndex', { sceneName: SCENE, sceneItemId: film.sceneItemId, sceneItemIndex: aud.sceneItemIndex });
+  }
+  return keyed;
 }
-// Keyed setup: the film sits UNDER the auditorium while a screen shot plays (the page keys it in, seat backs and heads
-// stay in front of it) and OVER it the rest of the time, as before. Over, the corner-pinned film covers the screen's
-// rim; under, the page's own live screen left a 1 px half-green line along that rim that no small key takes (Chrome
-// resamples the zoomed room; QA 15 Nov, portable OBS). The shots' canvas despills its rim, so under is clean there.
-// Moving the film to the browser source's index puts it just above or just below it.
-async function setLayer(under) {
-  const items = (await request('GetSceneItemList', { sceneName: SCENE })).sceneItems || [];
-  const film = items.find((i) => i.sourceName === FILM), aud = items.find((i) => i.inputKind === 'browser_source');
-  if (!film || !aud) return { skipped: 'film or auditorium item missing' };
-  const isUnder = film.sceneItemIndex < aud.sceneItemIndex;
-  if (isUnder !== under) await request('SetSceneItemIndex', { sceneName: SCENE, sceneItemId: film.sceneItemId, sceneItemIndex: aud.sceneItemIndex });
-  return { film: under ? 'under the auditorium' : 'over the auditorium', moved: isUnder !== under };
+let layerRefresh = Promise.resolve();
+function refreshLayer() {
+  layerRefresh = layerRefresh.then(async () => {
+    if (!obs.ready) return;
+    const keyed = await keyedSetup();
+    if (!obs.ready || obs.keyed === keyed) return;
+    obs.keyed = keyed;
+    for (const c of pages) wsSend(c, { obs: true, keyed });
+  }).catch(e => log('film layer check failed:', e.message));
 }
 // One hard cut to a scene: the transition is a Cut for this one switch and is put back 1.5 s later. A second cut inside
 // those 1.5 s (a double Fly, audit 15 Nov 2026, F1) read our own "Cut" as the current transition and put Cut back for
@@ -207,8 +216,7 @@ async function onShot(socket, m) {
   const reply = (o) => wsSend(socket, { rid: String(m.rid || ''), ...o });
   if (!obs.ready) return reply({ ok: false, error: 'OBS not ready' });
   try {
-    const r = m.shot === 'cut-film' ? await cutToFilm(!!m.dry) : m.shot === 'warm' ? await warmCinema() : m.shot === 'cut-cinema' ? await cutToCinema(!!m.dry)
-      : m.shot === 'layer-under' || m.shot === 'layer-over' ? (obs.keyed ? await setLayer(m.shot === 'layer-under') : { skipped: 'not keyed' }) : null;
+    const r = m.shot === 'cut-film' ? await cutToFilm(!!m.dry) : m.shot === 'warm' ? await warmCinema() : m.shot === 'cut-cinema' ? await cutToCinema(!!m.dry) : null;
     if (!r) return reply({ ok: false, error: `unknown shot request ${m.shot}` });
     log(`shot ${m.shot}: ${JSON.stringify(r)}`);
     reply({ ok: true, ...r });
@@ -442,7 +450,7 @@ server.on('upgrade', (req, socket) => {
   driver = socket;
   wsSend(socket, { obs: obs.ready, keyed: obs.ready && obs.keyed });
   // (Brief 102) the scene may have been rearranged since setup: look again whenever a page connects
-  if (obs.ready) keyedSetup().then((k) => { obs.keyed = k; if (obs.ready) wsSend(socket, { obs: true, keyed: k }); }).catch(() => {});
+  if (obs.ready) refreshLayer();
   log(`page connected (${pages.size} open)`);
   let buf = Buffer.alloc(0);
   socket.on('data', (chunk) => {
@@ -464,7 +472,6 @@ server.on('upgrade', (req, socket) => {
     driver = [...pages].pop() || null;
     want.film = false;
     pump();
-    if (obs.ready && obs.keyed) setLayer(false).catch(() => {});   // (a shot cut short: the film goes back on top)
   };
   socket.on('close', gone);
   socket.on('error', gone);
