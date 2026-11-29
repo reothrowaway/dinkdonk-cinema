@@ -1,6 +1,7 @@
 @echo off
-rem Starts everything the DINK DONK screens need, each in its own window. Anything already running is left alone,
-rem so running this twice is harmless. VLC (the movie) is still yours to open.
+rem Starts the services the DINK DONK screens need (chat relay, standby server, OBS bridge), each in its own window.
+rem Anything already running is left alone, so running this twice is harmless. OBS, the control panel and VLC (the
+rem movie) are yours to open.
 title DINK DONK start-up
 cd /d "%~dp0"
 where node >nul 2>nul || (echo Node.js is not installed: https://nodejs.org/ & pause & exit /b 1)
@@ -19,18 +20,9 @@ call :listening 18790 && (echo OBS bridge          already running) || (
   echo OBS bridge          starting
   start "OBS bridge (:18790)" /d "%~dp0" start-obs-bridge.bat
 )
-tasklist /fi "imagename eq obs64.exe" | findstr /i "obs64.exe" >nul && (
-  echo OBS                 already running - check the scene collection is "Moobies 1440p transitions"
-) || (
-  echo OBS                 starting with "Moobies 1440p transitions"
-  start "" /d "C:\Program Files\obs-studio\bin\64bit" obs64.exe --profile "Angelthump h264 1440p" --collection "Moobies 1440p transitions"
-)
-
-rem give the standby server a moment before opening its control panel
-timeout /t 3 /nobreak >nul
-start "" "http://127.0.0.1:18770/control.html"
+rem OBS and the control panel are opened by hand (owner, 29 Nov 2026): this script only starts the services.
 echo.
-echo Control panel opened. Pick Auditorium and check the director is on.
+echo OBS and the control panel are not opened here. Control panel: http://127.0.0.1:18770/control.html
 echo Phones/tablets only: node lan-proxy.js   (not needed for OBS)
 timeout /t 8 >nul
 exit /b 0
