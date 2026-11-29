@@ -128,3 +128,23 @@ Checked the saved scenes side by side. All 3,033 evaluated geometry objects matc
 Values are median display luma on the same 0–255 scale and sample coordinates as draft 02. The seat tops and both aisle routes read at reduced size. The center upholstery is a little darker than the concept, and the stage cove is more continuous. Over 90,318 screen-interior pixels, the two Blender renders both measured 58–60 gray. Of those pixels, 89,371 matched exactly and the greatest channel difference was one display byte. The geometry check supports a future lights-up/lights-down pair. A page fade with real chat is still unverified.
 
 The final 1920×1080 still took **36.07 s** on the local RTX 3050 with Cycles OptiX, adaptive 64–384 samples at .007, seed 341997, OptiX denoising and AgX Medium High Contrast. The comparison JPEG is 3466×810 and 368,126 bytes. The builder is `roxy3d/build_cinema_moody03.py`. The live checkout's `roxy3d/qa-night/moody-aud-28nov/` contains `render03-delivered.log`, `verify03-delivered.log` and `luma03.json`. The OptiX disk-cache warning recurred and the final render saved successfully.
+
+## Polish 04
+
+29 Nov 2026 (Astra). Open `aud-moody/roxy_cinema_moody04.blend` and select frame 1 for **House lights UP** or frame 2 for **House lights DOWN**. Both timeline markers select the same room and camera. Constant keyframes switch the practical lights, house emission and world lighting. The file opens on frame 1. Rebuild it with `roxy3d/build_cinema_moody04.py` in background Blender. Pass `-- --render up` or `-- --render down` to render a state from the saved scene.
+
+The seven review points are below. RGB values are 9×9 medians in the 1920×1080 stills, except for the narrow bead, which uses the pixel on its crest.
+
+| State and surface | Change | Previous → polish, RGB |
+|---|---|---|
+| Up · right acoustic panel | Reduced and warmed the blue reflection on the wall beyond the right curtain. | At (1600,540), 4/20/48 → 11/12/25. Target 11/12/21. |
+| Up · wainscot bead | Lowered its emission and shifted it toward warm red. | At (520,409), 161/67/40 → 141/43/41. The more directly lit crest at (700,370) went from 175/88/63 to 162/71/62. |
+| Up · entrance landing | Reduced the two approach lights and cooled the spill on the carpet. | At (610,524), 93/59/50 → 66/61/65, compared with draft 14 at 72/59/56. At (630,500) the new 52/44/47 is close to draft 14 at 50/42/42. |
+| Down · right curtain and speaker | A low red light grazes the right pleats and grille. Only those meshes receive the direct light. | Curtain at (1535,515), 1/0/0 → 21/0/0 against the approximate 14/0/1 target. Speaker at (1521,638), 1/0/0 → 7/1/0. |
+| Down · left sconces | Reduced the blue in the four wall washes and their reflections. | At (463,330), 120/16/66 → 119/5/42. |
+| Down · EXIT approach | Three existing tread markers cast amber pools. A little reflected light now reaches the walking surface between them. | At (610,524), 19/0/2 → 29/9/3. At (630,500), 16/0/2 → 24/5/2. |
+| Down · corridor | Broadened and softened the three poster-light pools, reduced their power, and added a red reflection at the door. | Floor at (90,832), 3/60/60 → 9/42/39. Door at (310,658), 1/0/0 → 11/0/0. |
+
+Reopened the final scene and switched 1 → 2 → 1. All 3,033 evaluated geometry objects matched both source files in transforms, mesh positions, topology and face material assignments. Camera projection, exposure and render settings matched as well. All lights added for the down state read zero power on frame 1. Across 90,318 screen-interior pixels, both stills measured 58–60 gray. The largest channel difference from each previous state was one display value.
+
+The final stills are `aud-moody/cinema_moody_up04.png` (39.92 s) and `aud-moody/cinema_moody_down04.png` (42.70 s), rendered at 1920×1080 on the RTX 3050 with Cycles OptiX and adaptive 64–384 samples. One additional down render was needed after the first curtain graze measured 5/0/0. The single up render supplies the upper-right panel. The 2312×1476 comparison `aud-moody/compare04.jpg` is 385,918 bytes and its four labels read at 500 px wide. Claude's independent visual review is next.
