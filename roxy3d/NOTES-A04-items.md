@@ -289,3 +289,22 @@ Claude’s independent comparison and the event checks on the integrated page fo
 **Page handoff.** The current `wearGlasses` mounts its drawing inside `w.em`. The parent receives the seated row’s brightness filter during fades and with the lights down (`auditorium.html`, rowLight and crowd-dark). For that nesting, use the lit glasses row and let the emote apply the lighting once. The dark row is for an independently composited overlay. This was checked in the page source. Claude owns the integrated page check and the vendor size/position adjustment.
 
 **Files and reproduction.** The live checkout’s local `roxy3d/items-d/` holds `items-d-draft02.png`, `items_d02.blend`, five `*-compare02.jpg` sheets and the updated `draft-layers/`. The original scene still hashes to `03e27dddb28a393a0bc08c5589afdde7398257014c7eb1b19063f2bbb1217d5a`. Run [build_items_d02.py](build_items_d02.py) with background Blender using `-- build`, `-- lit` and `-- dark`, then with Pillow/NumPy Python using `--assemble`. The builder reopens draft 01 to create the new scene, stages the output, validates the stock and lens checks, then replaces the candidate sprites in the requested directory. Frames 1 and 2 in the saved scene select house-up and house-down lighting. Final RTX 3050 exposures took **22.08 s lit and 24.79 s dark (46.87 s total)**, excluding startup and assembly. The new art plus the current sheets occupies 3.02 MiB. Measurements and logs are in `roxy3d/qa-night/items-d-29nov/draft02/`.
+
+## Production 01
+
+29 Nov 2026. The approved B03 and C02 scenes supplied seven background Cycles/OptiX passes. The fixture and alternate-menu exposures used 384 samples at 3?. The paired bridge exposures used 512 samples at 2?. Haze and beam angles used 128 at 2?, pigeons used 168 at 3? and TV frames used 200 at 3?. The exports retain the production camera, holdouts, source-specific lighting, stage placements and both display densities.
+
+| Pass | Render time, seconds |
+|---|---:|
+| Fixtures, then alternate menus | 44.31 + 25.46 |
+| Bridge, both exposures | 124.66 |
+| City haze | 24.16 |
+| Searchlights, 25 paired angles | 245.78 |
+| Pigeons, ten four-bird poses | 44.89 |
+| TV, fourteen frames | 29.41 |
+
+The staged and branch copies of `roxy3d/out10titems/` contain 30 image pairs, a placement and animation manifest, and a SHA-256 index. Both copies match byte for byte. Every image decoded to its declared dimensions. The index covers the 60 PNGs and the manifest. Its own SHA-256 is `a94f1c41a090f762562d8fbd8666ea6e815671731a7416f135e64757a6cab6e3`.
+
+The J6 print accepts the original six live date stickers. Each menu has two print states. Each of seven gnome locations has its own lit body and contact shadow for the live NiceMeMe head. Each beam has a separate 5 ? 5 additive atlas. The pigeon sheet has four rows of ten poses and the TV atlas has two rows of seven frames. The bridge pack contains the base and three fallback patches, plus empty replacements for the whole occluder and its two slices. The original and approved clean phase-zero plates provided two observations of the same additive rain. Recomposition matched both references pixel for pixel at each density.
+
+The local owner still is `../standby/roxy3d/items-b/items-prod01-check.jpg`, 1280 ? 720. On the native out10t/full.png composition, 55,260 pixels changed inside the item placements and zero changed outside before resizing and JPEG encoding. Rebuild with `build_items_production.py` for main, alternate, bridge, haze, beams, pigeons and tv, then run `export_lobby_items.py --assemble` with Pillow and NumPy.

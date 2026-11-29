@@ -408,7 +408,7 @@ def build():
     print("Saved",SCENE,flush=True)
 
 
-def render(mode):
+def render(mode, samples=192, minimum=48, threshold=.012):
     if shutil.disk_usage(OUT).free < 2*1024**3:
         raise RuntimeError("BLOCKED disk")
     bpy.ops.wm.open_mainfile(filepath=str(SCENE))
@@ -436,9 +436,9 @@ def render(mode):
         raise RuntimeError("Local OptiX device unavailable")
     for device in prefs.devices:
         device.use=device.type=="OPTIX"
-    sc.cycles.samples=192
-    sc.cycles.adaptive_min_samples=48
-    sc.cycles.adaptive_threshold=.012
+    sc.cycles.samples=samples
+    sc.cycles.adaptive_min_samples=minimum
+    sc.cycles.adaptive_threshold=threshold
     sc.cycles.use_denoising=True
     sc.cycles.seed=1701
     sc.render.resolution_percentage=100

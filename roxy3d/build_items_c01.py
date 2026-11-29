@@ -359,7 +359,7 @@ def configure():
     return sc
 
 
-def expose(label,rect,scale,samples):
+def expose(label,rect,scale,samples,minimum=32,threshold=.018):
     if shutil.disk_usage(OUT).free < 2*1024**3: raise RuntimeError("BLOCKED disk")
     sc=bpy.context.scene
     x,y,w,h=rect
@@ -369,8 +369,8 @@ def expose(label,rect,scale,samples):
     sc.render.border_min_x,sc.render.border_max_x=(x+.05)/1920,(x+w+.05)/1920
     sc.render.border_min_y,sc.render.border_max_y=(1080-y-h+.05)/1080,(1080-y+.05)/1080
     sc.cycles.samples=samples
-    sc.cycles.adaptive_min_samples=min(32,samples)
-    sc.cycles.adaptive_threshold=.018
+    sc.cycles.adaptive_min_samples=min(minimum,samples)
+    sc.cycles.adaptive_threshold=threshold
     sc.render.filepath=str(QA/(label+".png"))
     start=time.perf_counter()
     bpy.ops.render.render(write_still=True)
@@ -490,7 +490,7 @@ def today_panel(key, reference_folder=None):
     return Image.open(audit/("crop-"+source+".png")).crop(tuple((p-origin[i%2])*3 for i,p in enumerate(box)))
 
 
-def patch_bridge(scale,layers):
+def patch_bridge(scale,layers,reviewed_phase=None):
     import numpy as np
     from PIL import Image,ImageFilter
     from PIL.Image import Resampling
@@ -529,8 +529,20 @@ def patch_bridge(scale,layers):
         target=raw[dy:dy+a.shape[0],dx:dx+a.shape[1]]
         alpha=a[:,:,3:]/np.float32(255)
         target[:]=np.rint(a[:,:,:3]*alpha+target*(1-alpha)).astype(np.uint8)
-    rain=Image.open(ROOT/"out10r_work/products/weather/f000.png").convert("RGB").crop(bounds(BRIDGE_RECT))
-    rain=np.asarray(rain.resize((w*scale,h*scale),Resampling.NEAREST)).astype(int)
+    if reviewed_phase:
+        # The approved clean phase and original full plate share the identical
+        # additive rain. Use both observations to recover clipped highlights.
+        def reviewed(plate):
+            return np.asarray(Image.open(reviewed_phase/("bridge-"+plate+suffix+".png")).convert("RGB")).astype(int)
+        clean=reviewed("lit_bg")
+        wet=reviewed("full")
+        rain=np.maximum(wet-clean,np.asarray(get("full")).astype(int)-raw.astype(int))
+        if scale==2:
+            rain=rain.reshape(h,2,w,2,3).max(axis=(1,3)).repeat(2,axis=0).repeat(2,axis=1)
+        assert np.array_equal(np.minimum(clean+rain,255),wet)
+    else:
+        rain=Image.open(ROOT/"out10r_work/products/weather/f000.png").convert("RGB").crop(bounds(BRIDGE_RECT))
+        rain=np.asarray(rain.resize((w*scale,h*scale),Resampling.NEAREST)).astype(int)
     reconstructed=np.uint8(np.minimum(raw.astype(int)+rain,255))
     assert np.array_equal(reconstructed,np.asarray(get("full"))), "Wrong rain phase or foreground order"
     after=Image.fromarray(np.uint8(np.minimum(np.asarray(patches["lit_bg"]).astype(int)+rain,255)))
