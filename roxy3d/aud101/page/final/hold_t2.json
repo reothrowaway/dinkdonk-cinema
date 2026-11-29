@@ -2,11 +2,11 @@
   "files": {
     "hold_t2@2x.png": {
       "path": "00542_hold_t2@2x.png",
-      "sha256": "ee861e1c98b74596a7178ed64a1037a37a0dedda76cc0b88de93682b01342a75"
+      "sha256": "480ee6cba62df3cfea830de042c06db448bfa5203be1068ebf82e7e8cf2a404d"
     },
     "hold_t2.png": {
       "path": "00542_hold_t2.png",
-      "sha256": "ba92ad8f33ce886fa617e917bdbfc4ab80077a569bfe6d063c424cd75a654c73"
+      "sha256": "1928130d2126efd859a01d8a91e22daf40147560e37bd5eae722d36b5dc76ceb"
     },
     "hold_t2_depth.png": {
       "path": "00542_hold_t2_depth.png",
@@ -14,8 +14,8 @@
     }
   },
   "global_frame": 542,
-  "color_seconds": 17.438466722145677,
-  "depth_seconds": 5.046348647214472,
+  "color_seconds": 27.728409461909905,
+  "depth_seconds": 4.90468892082572,
   "size_2x": [
     3840,
     2160
