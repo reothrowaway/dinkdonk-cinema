@@ -242,8 +242,10 @@ password". Never put the password in a file in this repo.
    `Film screen (src)` item in `DinkDonk Cinema`. Corners always go first, so the film never flashes at the
    previous shot's corners.
 
-The bridge also sets the film's layer relative to the auditorium browser. It puts the film underneath a keyed
-auditorium and above an unkeyed one. It checks the order at setup, on page connections and on filter changes.
+The bridge identifies the auditorium browser by its page URL or local file. When the scene contains a single auditorium item with
+an enabled color or chroma key, the bridge puts the film below it. Unkeyed or ambiguous scenes keep their existing
+order. If key detection fails at startup, corner pinning still starts in unkeyed mode. The bridge rechecks at setup,
+on page connections and on filter changes.
 If an update fails (item or filter renamed, another collection), it looks again at most every 2 s. "not ready" in
 the log usually means the expected collection isn't loaded.
 

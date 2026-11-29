@@ -151,7 +151,7 @@ async function setup() {
     }
     await request('SetSourceFilterEnabled', { sourceName: FILM, filterName: FILTER, filterEnabled: true });
     obs.itemId = sceneItemId;
-    obs.keyed = await keyedSetup();
+    obs.keyed = await keyedSetup().catch(() => false);
     await cleanupLeftovers().catch((e) => log(`leftover check failed: ${e.message}`));
     sent.quad = null;
     sent.film = null;
@@ -172,12 +172,22 @@ function setReady(on) {
 // Brief 102: the auditorium's browser source in SCENE has an enabled colour key, and the film item is in SCENE too
 async function keyedSetup() {
   const items = (await request('GetSceneItemList', { sceneName: SCENE })).sceneItems || [];
-  const film = items.find((i) => i.sourceName === FILM), aud = items.find((i) => i.inputKind === 'browser_source');
-  if (!film || !aud) return false;
+  const film = items.find(i => i.sourceName === FILM);
+  if (!film) return false;
+  let aud;
+  for (const item of items.filter(i => i.inputKind === 'browser_source')) {
+    const { inputSettings } = await request('GetInputSettings', { inputName: item.sourceName });
+    const page = inputSettings.is_local_file ? inputSettings.local_file : new URL(inputSettings.url || 'about:blank').pathname;
+    if (!/(?:^|[\\/])auditorium(?:-qa)?\.html$/i.test(page || '')) continue;
+    if (aud) return false; // Multiple auditorium items: preserve the collection's order.
+    aud = item;
+  }
+  if (!aud) return false;
   const { filters } = await request('GetSourceFilterList', { sourceName: aud.sourceName });
   const keyed = filters.some(f => f.filterEnabled && /color_key|chroma_key/.test(f.filterKind));
-  const under = film.sceneItemIndex < aud.sceneItemIndex;
-  if (under !== keyed) await request('SetSceneItemIndex', { sceneName: SCENE, sceneItemId: film.sceneItemId, sceneItemIndex: aud.sceneItemIndex });
+  if (keyed && film.sceneItemIndex > aud.sceneItemIndex) {
+    await request('SetSceneItemIndex', { sceneName: SCENE, sceneItemId: film.sceneItemId, sceneItemIndex: aud.sceneItemIndex });
+  }
   return keyed;
 }
 let layerRefresh = Promise.resolve();

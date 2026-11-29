@@ -169,7 +169,7 @@ tunnel and only cuts seated emotes at the backrest.
 | walkers | `depthZ(u, v, z)` | |
 | `#screenq`, `#preshow` | 70000 | above everything in the world |
 | `#names` | 1, over the whole `#world` (which is its own stacking context at 0) | names, z's, flashlight |
-| `#bubbles` | 86000 | screen space, outside `#cam` |
+| `#bubbles` | 86000 | stage coordinates, under `#names` while the keyed film is visible |
 
 **Banded slices.** Each slice's `pieces[]` cuts it into 64 px horizontal bands trimmed to visible pixels
 (`roxy3d/tools/band-slices.mjs`). Draft 13: 159 slices, 2,332 pieces, plus the same number of dim pieces. The
@@ -377,7 +377,9 @@ The page never plays the film. In the `film` phase it draws the screen quad (`#s
    opens `ws://<host>:18790` and reconnects every 3 s.
 2. The bridge reports whether OBS is ready and whether its auditorium source has a color key. In a keyed collection
    the film sits under the browser. Both room plates have a transparent opening at the layout's screen corners.
-   The camera transforms the opening with the room. In an unkeyed collection the page draws black behind the film.
+   The camera transforms the opening with the room. Speech and tethers share the labels' fixed room-space clip.
+   Their layer cancels the camera transform to keep their size and placement in stage coordinates. In an unkeyed
+   collection the page draws black and the bridge preserves the collection's stacking order.
 3. `sendScreen()` (called on every camera step and phase change) sends
    `{ film, w: innerWidth, h: innerHeight, quad: [[x,y] TL, TR, BR, BL] }` in viewport px, using the same rounded
    numbers as the camera transform plus the letterbox offset. In the keyed room the transmitted quad includes a

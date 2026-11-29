@@ -265,6 +265,7 @@
      outline is a drop-shadow, drawn behind the letters) */
   #names .nm .rbt { filter: drop-shadow(0 1px 1px rgba(0, 0, 0, .95)) drop-shadow(0 0 1.5px rgba(0, 0, 0, .8)); }
   @keyframes rbt { to { background-position: -220% 0; } }
+  #names > #bubbles { transform-origin: 0 0; will-change: transform; }
   #bubbles { position: absolute; left: 0; top: 0; width: 1920px; height: 1080px; z-index: 86000; pointer-events: none; }
   /* the lobby's dialog box: square, plain 90s game style */
   .bub { position: absolute; left: 0; top: 0; max-width: 300px; padding: 5px 10px 6px; border-radius: 3px;
@@ -953,7 +954,12 @@
       }).catch(() => { /* retain the last complete set if a replacement cannot load */ });
     }
   }
-  SB.on('resize', (s) => { scale = s; artTwo = null; applyArtRes(); });
+  let viewportW = 0, viewportH = 0;
+  SB.on('resize', (s) => {
+    scale = s; viewportW = innerWidth; viewportH = innerHeight;
+    recentScreens.length = 0;
+    artTwo = null; applyArtRes();
+  });
 
   // ---------- projection (filled from the layout JSON's camera) ----------
   let K = 0.7071067811875, OX = 890, OY = 370;
@@ -1010,7 +1016,15 @@
       return [+(tl[0] + u * ux + v * vx).toFixed(1), +(tl[1] + u * uy + v * vy).toFixed(1)];
     });
   }
-  let bubbleClipCamera = null;
+  let bubbleCamera = null;
+  function syncBubbleCamera() {
+    if (bubLayer.parentNode !== nameLayer || bubbleCamera === cam.key) return;
+    // The parent clips in room coordinates. Cancel its rounded camera transform
+    // so bubbles and their tethers keep their existing stage coordinates and size.
+    const z = +cam.z.toFixed(4), tx = +(960 - cam.x * cam.z).toFixed(2), ty = +(540 - cam.y * cam.z).toFixed(2);
+    bubLayer.style.transform = `scale(${1 / z}) translate(${-tx}px, ${-ty}px)`;
+    bubbleCamera = cam.key;
+  }
   function outsideScreen(points) {
     // An even-odd path also works when a zoom pushes a corner off the stage.
     return 'path(evenodd, "M-10000 -10000H10000V10000H-10000Z M' + points.map(p => p.join(' ')).join(' L') + 'Z")';
@@ -1038,17 +1052,13 @@
     if (window.DD_SHOTS?.ownsBridge?.()) return;   // a screen shot is playing: it sends the film's corners per frame
     const ws = bridge.ws;
     if (!ws || ws.readyState !== 1 || !bridge.linked || !screenPoly) return;
+    // A frame can see the new viewport before mountStage has fitted the room to it.
+    if (innerWidth !== viewportW || innerHeight !== viewportH) return;
     // the same rounded numbers the camera transform uses, then the stage's fit into the viewport
     const z = +cam.z.toFixed(4), tx = +(960 - cam.x * cam.z).toFixed(2), ty = +(540 - cam.y * cam.z).toFixed(2);
     const ox = (innerWidth - 1920 * scale) / 2, oy = (innerHeight - 1080 * scale) / 2;
     const film = filmOnScreen();
     const aperture = bridge.keyed && film;
-    // Speech is in stage coordinates. Its clip follows the displayed camera even
-    // when two camera positions share the same padded film quad.
-    if (aperture && bubbleClipCamera !== cam.key) {
-      bubLayer.style.clipPath = outsideScreen(screenPoly.map(([x, y]) => [x * z + tx, y * z + ty]));
-      bubbleClipCamera = cam.key;
-    }
     const screen = screenPoly.map(([x, y]) => [+((x * z + tx) * scale + ox).toFixed(1), +((y * z + ty) * scale + oy).toFixed(1)]);
     const quad = aperture ? underlayQuad(screen) : screen;
     const key = `${film} ${innerWidth}x${innerHeight} ${quad.join(' ')}`;
@@ -1061,11 +1071,14 @@
     const aperture = bridge.keyed && filmOnScreen();
     document.documentElement.classList.toggle('film-aperture', aperture);
     CinemaPageLook.setFilmAperture(aperture);
-    if (!aperture) {
-      recentScreens.length = 0;
-      bubbleClipCamera = null;
-      bubLayer.style.clipPath = '';
+    const parent = aperture ? nameLayer : $('stage');
+    if (bubLayer.parentNode !== parent) {
+      parent.appendChild(bubLayer);
+      bubbleCamera = null;
+      if (aperture) syncBubbleCamera();
+      else bubLayer.style.removeProperty('transform');
     }
+    if (!aperture) recentScreens.length = 0;
     $('screenpoly').setAttribute('fill', bridge.linked && filmOnScreen() ? '#000' : Cinema.green === 'off' ? '#00ff00' : Cinema.green);
   }
 
@@ -3087,6 +3100,7 @@
     cullPieces();
     autoPhase(now);
     capBubbles();
+    if (bubOrder.length) syncBubbleCamera();
     // Read all new bubble sizes together after the writes; unchanged bubbles never force layout per frame.
     for (const w of bubOrder) if (w.bub && w.bubbleMeasured !== w.bub) {
       w.bw = w.bub.offsetWidth; w.bh = w.bub.offsetHeight; w.bubbleMeasured = w.bub;
