@@ -4174,3 +4174,5 @@ Produced the lights-up and lights-down plates, depth layers and animated door sh
   server files = local build by SHA-256. Zip (`--base-package dist/pkg-emote/... --out dist/pkg-trim/...`) now
   dist/DinkDonk-Cinema.zip (previous kept as DinkDonk-Cinema-29nov-emote.zip), no shadow-round/sing-along inside;
   smoke test on 18772 with real chat: fresh auditorium 20 walkers in 75 s, lobby 32, panel loads, 0 errors.
+
+29 Nov 2026 (Astra) — Job 07, phase 1 on perf/stutter-60fps-29nov. Reviewed both rooms at 63fa0ff6 and matched the installed OBS 32.2.2 browser plugin to its CEF 127 source. The 17 ranked suspects, timer inventory, trace signatures, A/B switches and off-air behavior are in [NOTES-A07-stutter-audit.md](NOTES-A07-stutter-audit.md). First checks for Claude are foreground fade raster, repeated full-house admission attempts and the 40 ms watchdog in each hidden room. The earlier 0 rAF/s result does not count timer-driven scene updates. Phase 1 used static code and upstream source only. Frequency, GPU impact and visual equivalence of proposed fixes remain for Claude's traces and any requested phase 2 implementation.
