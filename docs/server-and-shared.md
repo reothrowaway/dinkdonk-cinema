@@ -272,8 +272,8 @@ the log usually means the expected collection isn't loaded.
   `http://127.0.0.1:187xx` or `localhost`, the rule the HTTP routes already had): any other website open on this PC
   could connect, become the driver and cut the stream's scene. No `Origin` (OBS, scripts) still passes. Any plain
   HTTP request gets a one-line status (`OBS ready/not ready, n page(s), film on/off`).
-- **Hard cuts** (`hardCut()`, 15 Nov 2026): the cut to the cinema, to the fullscreen film (and in the QA copy back to
-  the lobby) set the transition to Cut, switch, and put the old transition back 1.5 s later. A second cut inside that
+- **Hard cuts** to the cinema, fullscreen film or lobby switch with Cut and restore the previous transition 1.5 s later.
+  The local panel pairs `/warm-lobby` with `/cut-to-lobby` for the return to `DinkDonk Lobby` (`OBS_LOBBY_SCENE` overrides the name). A second cut inside that
   window used to read the bridge's own "Cut" as the transition to restore and leave OBS on Cut for good; the real one
   is now kept until it is restored, also when the switch fails. Two warm-up requests at once (a double Fly) share one
   set-up, so the auditorium is added off-canvas only once. Every OBS request fails after 10 s without an answer, and a

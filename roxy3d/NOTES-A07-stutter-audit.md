@@ -100,3 +100,31 @@ Times are requested intervals. Timers registered during different stages of star
 - On a dual-source cut, mark show/hide, active/inactive, warm request, first restored roster, first correct keyed frame and first moving frame. Count rAF, fallback `frame/tick`, socket/SSE arrivals, report posts and paint separately by renderer. Sample counters at segment boundaries; repeated computed-style reads in a per-frame probe already distorted a previous run (`roxy3d/PROGRESS.md:4128`).
 - Read a missed presentation backward through the compositor/GPU, raster workers and renderer main thread. Trace labels vary by Chromium build/category. CPU samples identify app functions; `UpdateLayoutTree` is often labeled Recalculate Style in DevTools. A long `RasterTask` on a worker establishes raster work, but only its alignment with missed presentation and a matched A/B implicate it. Keep memory/high-resolution tile counts with frame timing. Cross-check recorded image cadence when JS rAF and OBS render-lag statistics disagree.
 - Preserve the wide and close pixel references, mid-fade and reverse fade, occluding seat rows, timed cues, surfaces under glass, animated emotes, film aperture and first fly-through cut. A performance change is a phase 2 decision after trace attribution. The earlier 522.9 ms uncapped outlier did not recur on its immediate repeat (`roxy3d/PROGRESS.md:3499`).
+
+## Phase 2 — warm the lobby before cutting back, 29 Nov 2026
+
+`obs-bridge.js` now handles `POST /warm-lobby` and `POST /cut-to-lobby`. It resolves the lobby browser by page path through nested scenes and groups. The default collection layout is `DinkDonk Lobby` → `Lobby (src)` → `Browser`. Set `OBS_LOBBY_SCENE` for a different top-level name. Both directions share one temporary source reference. The bridge positions it off-canvas before enabling it, remembers its scene and item identity, and removes it after the cut or after two minutes without a cut. Reconnecting checks for leftovers in either direction. Holding a reference on a quick reversal also handles OBS briefly reporting the outgoing source as active.
+
+`control.html` and `control-qa.html` expose **Cut to lobby** on the local Auditorium card. Both wait five seconds between the warm and cut requests and name the live bridge in errors. `docs/owner-workflow.md` describes when to use each panel button. `docs/server-and-shared.md` documents the lobby routes and scene override.
+
+### Lobby frame timing
+
+Private portable OBS, 2560×1440 canvas at 60 fps. Both room pages used real chat on an isolated server and relay. For each trial, the lobby spent 60 seconds hidden with zero animation callbacks. Both paths used the same hard cut. The warmed trial added five seconds of visible off-canvas rendering first. DevTools recorded callback arrival times inside the lobby. “First” is the delay from the OBS program-change notification to the next callback. The frame count, worst gap and late count cover two seconds starting at the first callback after the cut request. Late means over 25 ms at 60 fps or 50 ms at 30 fps.
+
+| Browser source | Return | Lobby walkers after cut | First (ms) | Frames | Worst gap (ms) | Late gaps | Settled worst before hiding (ms) |
+|---|---|---:|---:|---:|---:|---:|---:|
+| 60 fps | Plain | 61 | 9.4 | 47 | 388.1 | 28 | 22.9 |
+| 60 fps | Warmed | 59 | 3.6 | 105 | 49.3 | 14 | 52.8 |
+| 30 fps | Plain | 57 | 5.0 | 45 | 565.5 | 1 | 38.6 |
+| 30 fps | Warmed | 60 | 11.6 | 60 | 38.9 | 0 | 35.3 |
+
+At 60 fps the first cold callback arrived promptly, then the lobby stalled for 388.1 ms. Later gaps included 152.4 and 144.0 ms. At 30 fps the 565.5 ms stall came on the third interval. Warming removed the long stall in both observed returns. The warmed 60 fps trial still missed frame deadlines. These are single pairs with changing live populations. They measure page callbacks. OBS output presentation and on-stream frame timing remain unverified.
+
+After OBS closed, a five-second uncapped headless Edge sample gave 159.8 fps in the settled lobby (48 walkers, p95 8.7 ms, max 14.1 ms) and 68.4 fps in the settled auditorium (126 walkers, p95 18.2 ms, max 133.2 ms). This measures room headroom. OBS program cuts were measured at the two configured browser-source rates above.
+
+### Bridge and panel checks
+
+- Two simultaneous lobby warm requests produced one enabled off-canvas reference at x = 2960. After the cut the temporary item was gone and the nested original remained.
+- Restarting the isolated bridge with a warm item present removed the leftover. The keyed auditorium setup came back ready. An immediate reverse warm acquired `Browser 3`, cut to the cinema and cleaned up.
+- Both panels' actual click handlers reached the private bridge with the destination port redirected by the test harness. They sent the cut 5.041 s and 5.055 s after the warm request, respectively. Both bridges passed `node --check`.
+- Local evidence in this worktree is under `roxy3d/qa-night/job07/`: `samples-{60,30}-{plain,warmed}.json`, `results-{60,30}.json`, `uncapped.json` and the bridge logs. The owner’s OBS and film feed were outside this test.

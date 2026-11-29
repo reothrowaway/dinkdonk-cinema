@@ -144,7 +144,8 @@ is shown a scene (a screenshot or a link), it is always with `everyone=1` and re
    screen of its own.
 3. Switch to the cinema scene: in the control panel (scene Lobby) press **Fly to the auditorium**. The lobby plays the
    ~50 s fly-through with the chatters in it (shared/transition.js), and at the end `obs-bridge.js` cuts OBS to
-   "DinkDonk Cinema" on the matching frame. (Switching by hand still works.) The auditorium source ("Browser 3") must
+   "DinkDonk Cinema" on the matching frame. For a direct switch, use **Cut to cinema** on the Lobby card or **Cut to lobby** on the Auditorium card.
+   Both warm the incoming room for five seconds. Switching by hand in OBS can show a cold room and freeze for about half a second. The auditorium source ("Browser 3") must
    keep "Refresh browser when scene becomes active" **off**, or it reloads and shows black at the cut. Then pick
    **Auditorium** in the panel and check that the director is on.
 4. The auditorium runs its phases: people take their seats, the lights go down, the film shows on the big screen,

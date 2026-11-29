@@ -5,7 +5,8 @@
 // only while the phase is Film. The other things it does, both on the lobby's request during the fly-through: at the
 // start (POST /warm-cinema) it puts the auditorium source off-canvas into the lobby scene so OBS loads it (see
 // warmCinema; removed again after the cut), at the end (POST /cut-to-cinema) it cuts the program to the cinema scene
-// (see cutToCinema). Old managed cinema filters are disabled when OBS connects or changes collection.
+// (see cutToCinema). The panel uses POST /warm-lobby and /cut-to-lobby for the return trip.
+// Old managed cinema filters are disabled when OBS connects or changes collection.
 //
 // Page -> bridge (WebSocket on PORT, text frames of JSON):
 //   { film: true|false, w: <viewport px>, h: <viewport px>, quad: [[x,y] TL, TR, BR, BL] }   (viewport px)
@@ -37,6 +38,7 @@ const CinemaLookDirector = require('./shared/obs-look-director.js');
 const PORT = Number(process.env.OBS_BRIDGE_PORT || 18790);
 const OBS_URL = process.env.OBS_WS || 'ws://127.0.0.1:4455';
 const SCENE = 'DinkDonk Cinema';
+const LOBBY_SCENE = process.env.OBS_LOBBY_SCENE || 'DinkDonk Lobby';
 const FILM = 'Film screen (src)';
 const FILM_SCENE = process.env.OBS_FILM_SCENE || 'Film fullscreen';   // Brief 102: the fullscreen film scene
 const FILTER = 'Corner pin (live)';
@@ -87,6 +89,7 @@ function obsConnect() {
       setup();
       cleanLegacyLooks(ws);
     } else if (m.op === 5 && m.d.eventType === 'CurrentSceneCollectionChanging') {
+      forgetWarm();
       lookGeneration++;
     } else if (m.op === 5 && m.d.eventType === 'CurrentSceneCollectionChanged') {
       setReady(false);
@@ -95,12 +98,13 @@ function obsConnect() {
       cleanLegacyLooks(ws);
     } else if (m.op === 5 && obs.ready && ['SourceFilterEnableStateChanged', 'SourceFilterCreated', 'SourceFilterRemoved'].includes(m.d.eventType)) {
       refreshLayer();
-    } else if (m.op === 7) {   // RequestResponse
+    } else if (m.op === 7 || m.op === 9) {   // RequestResponse or RequestBatchResponse
       const p = obs.pending.get(m.d.requestId);
       if (!p) return;
       obs.pending.delete(m.d.requestId);
-      if (m.d.requestStatus.result) p.resolve(m.d.responseData || {});
-      else p.reject(new Error(`${m.d.requestType}: ${m.d.requestStatus.comment || m.d.requestStatus.code}`));
+      if (m.op === 9) p.resolve(m.d.results);
+      else if (m.d.requestStatus.result) p.resolve(m.d.responseData || {});
+      else p.reject(Object.assign(new Error(`${m.d.requestType}: ${m.d.requestStatus.comment || m.d.requestStatus.code}`), { code: m.d.requestStatus.code }));
     }
   };
   ws.onclose = (ev) => {
@@ -108,6 +112,7 @@ function obsConnect() {
     // 4009 = wrong password: say so instead of retrying silently forever
     log(ev.code === 4009 ? 'OBS refused the password (Tools > WebSocket Server Settings)' : `OBS not reachable at ${OBS_URL}, retrying`);
     obs.ws = null;
+    forgetWarm();
     lookGeneration++;
     setReady(false);
     for (const p of obs.pending.values()) p.reject(new Error('OBS closed'));
@@ -120,15 +125,18 @@ function obsConnect() {
 // (audit 15 Nov 2026, F13) a request OBS never answers fails after 10 s instead of holding its caller (and pump()) for good
 const OBS_TIMEOUT_MS = 10000;
 function request(requestType, requestData = {}) {
+  return sendRequest(6, { requestType, requestData }, requestType);
+}
+function sendRequest(op, data, label) {
   return new Promise((resolve, reject) => {
     if (!obs.ws || obs.ws.readyState !== WebSocket.OPEN) return reject(new Error('OBS not connected'));
     const requestId = String(++obs.seq);
     const timer = setTimeout(() => {
-      if (obs.pending.delete(requestId)) reject(new Error(`${requestType}: no answer from OBS in ${OBS_TIMEOUT_MS / 1000} s`));
+      if (obs.pending.delete(requestId)) reject(new Error(`${label}: no answer from OBS in ${OBS_TIMEOUT_MS / 1000} s`));
     }, OBS_TIMEOUT_MS);
     const done = (fn) => (v) => { clearTimeout(timer); fn(v); };
     obs.pending.set(requestId, { resolve: done(resolve), reject: done(reject) });
-    obs.ws.send(JSON.stringify({ op: 6, d: { requestType, requestId, requestData } }));
+    obs.ws.send(JSON.stringify({ op, d: { ...data, requestId } }));
   });
 }
 
@@ -152,7 +160,7 @@ async function setup() {
     await request('SetSourceFilterEnabled', { sourceName: FILM, filterName: FILTER, filterEnabled: true });
     obs.itemId = sceneItemId;
     obs.keyed = await keyedSetup().catch(() => false);
-    await cleanupLeftovers().catch((e) => log(`leftover check failed: ${e.message}`));
+    await recoverWarm();
     sent.quad = null;
     sent.film = null;
     setReady(true);
@@ -263,84 +271,163 @@ const ownAddresses = () => new Set(['127.0.0.1', '::1', ...Object.values(os.netw
 // active" must be off for a seamless cut; if it is on, the cut still happens and the log says so.
 // {dry: true} only reads what it would do.
 async function cutToCinema(dry) {
-  const items = (await request('GetSceneItemList', { sceneName: SCENE })).sceneItems || [];
-  const aud = items.find((i) => i.inputKind === 'browser_source');
+  const aud = await roomBrowser(SCENE);
   const transitionName = await transitionToRestore();
   const prev = aud ? (await request('GetInputSettings', { inputName: aud.sourceName })).inputSettings || {} : {};
   const refreshOn = !!prev.restart_when_active;
   const plan = { scene: SCENE, auditorium: aud?.sourceName || null, transition: transitionName, refreshOn };
   if (dry) return { dry: true, ...plan };
   if (refreshOn) log(`warning: "${aud.sourceName}" has "Refresh browser when scene becomes active" on: it reloads at the cut`);
-  await hardCut(SCENE, () => unwarm('after the cut'));
+  await cutRoom(SCENE);
   return plan;
 }
 
-// Queue 55: OBS only loads a browser source once its scene is shown, so the evening's first fly-through cut landed on
-// an auditorium still loading (8 Nov: it connected 15 s after the cut). At the flight's start the lobby asks for this:
-// the auditorium source goes into the program (lobby) scene, outside the canvas, which counts as shown, so it loads
-// during the ~50 s flight. The item is removed after the cut (or after 2 min): no lasting scene change, no extra GPU.
-let warm = null;
-let warmTimer = 0;
-// (audit 15 Nov 2026, F1) warm is set only after a few awaited requests: a second request in that gap (a double Fly)
-// added the auditorium twice, and the first copy stayed off-canvas in the lobby scene. A request during the set-up now
-// shares the first one's answer.
-let warming = null;
-function warmCinema() {
-  if (!warming) warming = warmCinemaNow().finally(() => { warming = null; });
-  return warming;
+// Match the page inside the room's scene, including nested scenes and groups.
+async function roomBrowser(target) {
+  const lobby = target === LOBBY_SCENE;
+  const lobbyPage = /(?:^|[\\/])(?:lobby|roxy)(?:-qa)?\.html$/i;
+  const match = lobby ? lobbyPage : /(?:^|[\\/])auditorium(?:-qa)?\.html$/i;
+  const seen = new Set();
+  let cinemaFallback;
+  async function walk(sceneName, group = false) {
+    if (seen.has(sceneName)) return null;
+    seen.add(sceneName);
+    const { sceneItems } = await request(group ? 'GetGroupSceneItemList' : 'GetSceneItemList', { sceneName });
+    for (const item of sceneItems) {
+      if (item.inputKind !== 'browser_source') continue;
+      const { inputSettings: cfg } = await request('GetInputSettings', { inputName: item.sourceName });
+      const page = cfg.is_local_file ? cfg.local_file : URL.canParse(cfg.url) ? new URL(cfg.url).pathname : '';
+      if (match.test(page || '')) return { ...item, home: sceneName };
+      // Older cinema collections can use a custom URL. Exclude an off-canvas lobby reference.
+      if (!lobby && sceneName === target && !lobbyPage.test(page || '')) cinemaFallback ??= { ...item, home: sceneName };
+    }
+    for (const item of sceneItems) {
+      if (!item.isGroup && item.sourceType !== 'OBS_SOURCE_TYPE_SCENE') continue;
+      const found = await walk(item.sourceName, item.isGroup);
+      if (found) return found;
+    }
+    return null;
+  }
+  return await walk(target) || cinemaFallback;
 }
-async function warmCinemaNow() {
-  if (warm) return { already: true };
-  const items = (await request('GetSceneItemList', { sceneName: SCENE })).sceneItems || [];
-  const aud = items.find((i) => i.inputKind === 'browser_source');
-  if (!aud) return { skipped: `no browser source in "${SCENE}"` };
-  const prog = await request('GetCurrentProgramScene');
-  const scene = prog.currentProgramSceneName || prog.sceneName;
-  if (!scene || scene === SCENE) return { skipped: 'the cinema scene is already on' };
-  const active = await request('GetSourceActive', { sourceName: aud.sourceName }).catch(() => ({}));
-  if (active.videoActive) return { skipped: 'the auditorium is already shown' };
-  const { baseWidth = 1920 } = await request('GetVideoSettings');
-  // added hidden, moved off the canvas, then shown: it never flashes over the lobby
-  const { sceneItemId } = await request('CreateSceneItem', { sceneName: scene, sourceName: aud.sourceName, sceneItemEnabled: false });
-  warm = { scene, sceneItemId, source: aud.sourceName };
-  try {
-    await request('SetSceneItemTransform', { sceneName: scene, sceneItemId, sceneItemTransform: { positionX: baseWidth + 400, positionY: 0 } });
-    await request('SetSceneItemEnabled', { sceneName: scene, sceneItemId, sceneItemEnabled: true });
-  } catch (e) { await unwarm('setup failed'); throw e; }
+
+// Both directions share one queue and one owned item. Delayed teardown belongs to that exact warm-up.
+let warm = null, warmTimer, recoveryTimer, warmQueue = Promise.resolve();
+let needsWarmCleanup = true;
+function forgetWarm() {
   clearTimeout(warmTimer);
-  warmTimer = setTimeout(() => unwarm('no cut within 2 min'), 120000);
-  return { warmed: aud.sourceName, scene };
+  clearTimeout(recoveryTimer);
+  warm = null;
+  needsWarmCleanup = true;
 }
-// Leftover warm-ups (owner, 17 Nov 2026): if the bridge stops within the 2 minutes a warm-up lasts, its off-canvas copy
-// of the auditorium stays in that scene, OBS saves it with the collection, and from then on the auditorium renders in
-// the background whenever that scene is on (found in "DinkDonk Lobby" on 16 Nov). When the bridge links up it removes
-// exact matches only: the cinema's own browser source, in another scene, at the warm-up's spot (canvas width + 400, 0).
-async function cleanupLeftovers() {
-  const aud = ((await request('GetSceneItemList', { sceneName: SCENE })).sceneItems || []).find((i) => i.inputKind === 'browser_source');
-  if (!aud) return 0;
-  const { baseWidth = 1920 } = await request('GetVideoSettings');
-  let removed = 0;
-  for (const { sceneName } of (await request('GetSceneList')).scenes || []) {
-    if (sceneName === SCENE || (warm && warm.scene === sceneName)) continue;   // (a warm-up of ours in use right now)
-    for (const it of (await request('GetSceneItemList', { sceneName })).sceneItems || []) {
-      const t = it.sceneItemTransform || {};
-      if (it.sourceName !== aud.sourceName || Math.round(t.positionX) !== baseWidth + 400 || Math.round(t.positionY) !== 0) continue;
-      await request('RemoveSceneItem', { sceneName, sceneItemId: it.sceneItemId });
-      log(`removed a leftover warm-up: "${it.sourceName}" off-canvas in "${sceneName}"`);
-      removed++;
+function queueWarm(fn) {
+  const next = warmQueue.then(fn);
+  warmQueue = next.catch(() => {});
+  return next;
+}
+function recoverWarm() {
+  clearTimeout(recoveryTimer);
+  return queueWarm(cleanupLeftovers).catch(e => {
+    log('warm-up leftover check:', e.message);
+    if (obs.ws?.readyState === WebSocket.OPEN) recoveryTimer = setTimeout(recoverWarm, 3000);
+  });
+}
+function warmCinema() { return queueWarm(() => warmRoom(SCENE)); }
+async function cutRoom(target) {
+  return queueWarm(async () => {
+    const item = warm;
+    await hardCut(target, () => queueWarm(() => unwarm(item)));
+  });
+}
+async function cutToLobby(dry) {
+  const plan = { scene: LOBBY_SCENE, lobby: (await roomBrowser(LOBBY_SCENE))?.sourceName, transition: await transitionToRestore() };
+  if (dry) return { dry: true, ...plan };
+  await cutRoom(LOBBY_SCENE);
+  return plan;
+}
+function expireWarm(item, ms) {
+  clearTimeout(warmTimer);
+  warmTimer = setTimeout(() => queueWarm(() => unwarm(item)).catch(e => log('warm-up cleanup:', e.message)), ms);
+}
+async function unwarm(item) {
+  if (!item || warm !== item) return;
+  const { sceneUuid, sceneItemId } = item;
+  try {
+    const { sceneItems } = await request('GetSceneItemList', { sceneUuid });
+    if (sceneItems.some(i => i.sceneItemId === sceneItemId && i.sourceUuid === item.sourceUuid)) {
+      await request('RemoveSceneItem', { sceneUuid, sceneItemId });
+    }
+  } catch (e) {
+    // 600 means the scene or item was already removed in OBS.
+    if (e.code !== 600) {
+      if (warm === item) expireWarm(item, 3000);
+      throw e;
     }
   }
-  return removed;
+  if (warm === item) { clearTimeout(warmTimer); warm = null; }
 }
-async function unwarm(why) {
-  if (!warm) return;
-  const w = warm;
-  warm = null;
-  clearTimeout(warmTimer);
-  try {
-    await request('RemoveSceneItem', { sceneName: w.scene, sceneItemId: w.sceneItemId });
-    log(`warm-up: "${w.source}" taken out of "${w.scene}" (${why})`);
-  } catch (e) { log(`warm-up: removing "${w.source}" from "${w.scene}" failed (${e.message}): it sits off-canvas there, remove it by hand`); }
+async function warmRoom(target) {
+  if (needsWarmCleanup) await cleanupLeftovers();
+  const { currentProgramSceneName: scene, currentProgramSceneUuid: sceneUuid } = await request('GetCurrentProgramScene');
+  if (scene === target) return { skipped: 'the requested scene is already on' };
+  if (warm?.target === target && warm.sceneUuid === sceneUuid) {
+    expireWarm(warm, 120000);
+    return { already: true };
+  }
+  await unwarm(warm);
+  const source = await roomBrowser(target);
+  if (!source) throw new Error(`No room browser source in "${target}"`);
+  const { sourceName, sourceUuid } = source;
+  // OBS can still report the outgoing browser active just after a cut. Hold our
+  // own reference for the full warm-up even when the director reverses quickly.
+  const { baseWidth } = await request('GetVideoSettings');
+  // Send creation and positioning together. A lost bridge connection cannot interrupt the
+  // client between the two. Keep the item disabled until it is at the cleanup marker.
+  const inputVariables = { sceneItemId: 'sceneItemId' };
+  const results = await sendRequest(8, { executionType: 0, haltOnFailure: true, requests: [
+    { requestType: 'CreateSceneItem', requestData: { sceneUuid, sourceName, sceneItemEnabled: false }, outputVariables: inputVariables },
+    { requestType: 'SetSceneItemTransform', inputVariables, requestData: { sceneUuid, sceneItemTransform: { positionX: baseWidth + 400, positionY: 0 } } },
+    { requestType: 'SetSceneItemEnabled', inputVariables, requestData: { sceneUuid, sceneItemEnabled: true } }
+  ] }, 'warm room').catch(e => {
+    // OBS may have executed the batch even if its response timed out.
+    needsWarmCleanup = true;
+    void recoverWarm();
+    throw e;
+  });
+  const sceneItemId = results[0]?.responseData?.sceneItemId;
+  if (Number.isInteger(sceneItemId)) warm = { target, sceneUuid, sceneItemId, sourceUuid };
+  const failed = results.find(r => !r.requestStatus.result);
+  if (failed) {
+    await unwarm(warm);
+    throw new Error(`${failed.requestType}: ${failed.requestStatus.comment || failed.requestStatus.code}`);
+  }
+  expireWarm(warm, 120000);
+  return { warmed: sourceName, scene };
+}
+
+// A bridge exit can leave an off-canvas reference saved in the collection. Remove only
+// exact matches to a room's browser and warm position outside its home scene.
+async function cleanupLeftovers() {
+  const { scenes } = await request('GetSceneList');
+  const homes = new Map();
+  for (const target of [SCENE, LOBBY_SCENE]) {
+    if (!scenes.some(s => s.sceneName === target)) continue;
+    const source = await roomBrowser(target);
+    if (source) homes.set(source.sourceUuid, source.home);
+  }
+  const { baseWidth } = await request('GetVideoSettings');
+  for (const { sceneName, sceneUuid } of scenes) {
+    const { sceneItems } = await request('GetSceneItemList', { sceneUuid });
+    for (const it of sceneItems) {
+      if (!homes.has(it.sourceUuid) || homes.get(it.sourceUuid) === sceneName) continue;
+      const t = it.sceneItemTransform;
+      if (t?.positionX !== baseWidth + 400 || t.positionY !== 0) continue;
+      if (warm?.sceneUuid === sceneUuid && warm.sceneItemId === it.sceneItemId) continue;
+      await request('RemoveSceneItem', { sceneUuid, sceneItemId: it.sceneItemId });
+      log(`removed a leftover warm-up: "${it.sourceName}" in "${sceneName}"`);
+    }
+  }
+  needsWarmCleanup = false;
 }
 const LOCAL_PAGE = /^http:\/\/(127\.0\.0\.1|localhost):187\d\d$/;   // the standby screens (18770 live, 18771 test)
 function cutRoute(req, res, what = 'cut') {
@@ -368,10 +455,10 @@ function cutRoute(req, res, what = 'cut') {
         return reply(500, { error: e.message });
       }
     }
-    if (what === 'warm') {
+    if (what === 'warm' || what === 'warm-lobby') {
       try {
-        const r = await warmCinema();
-        log(`warm-up (lobby fly-through starts): ${JSON.stringify(r)}`);
+        const r = what === 'warm-lobby' ? await queueWarm(() => warmRoom(LOBBY_SCENE)) : await warmCinema();
+        log(`warm-up: ${JSON.stringify(r)}`);
         return reply(200, r);
       } catch (e) {
         log(`warm-up failed: ${e.message}`);
@@ -379,11 +466,11 @@ function cutRoute(req, res, what = 'cut') {
       }
     }
     try {
-      const r = await cutToCinema(!!b.dry);
-      log(r.dry ? `cut to cinema (dry): ${JSON.stringify(r)}` : `cut to "${SCENE}" (lobby fly-through)`);
+      const r = what === 'lobby' ? await cutToLobby(!!b.dry) : await cutToCinema(!!b.dry);
+      log(`${r.dry ? 'dry cut' : 'cut'} to "${r.scene}"`);
       reply(200, r);
     } catch (e) {
-      log(`cut to cinema failed: ${e.message}`);
+      log(`room cut failed: ${e.message}`);
       reply(500, { error: e.message });
     }
   });
@@ -392,6 +479,8 @@ function cutRoute(req, res, what = 'cut') {
 const server = http.createServer((req, res) => {
   if (req.method === 'POST' && req.url === '/cut-to-cinema') { cutRoute(req, res); return; }
   if (req.method === 'POST' && req.url === '/warm-cinema') { cutRoute(req, res, 'warm'); return; }
+  if (req.method === 'POST' && req.url === '/warm-lobby') { cutRoute(req, res, 'warm-lobby'); return; }
+  if (req.method === 'POST' && req.url === '/cut-to-lobby') { cutRoute(req, res, 'lobby'); return; }
   if (req.method === 'POST' && req.url === '/cut-to-film') { cutRoute(req, res, 'film'); return; }
   res.writeHead(200, { 'Content-Type': 'text/plain; charset=utf-8' });
   res.end(`obs-bridge: OBS ${obs.ready ? 'ready' : 'not ready'}, ${pages.size} page(s), film ${want.film ? 'on' : 'off'}\n`);
