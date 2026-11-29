@@ -1452,12 +1452,12 @@
       const p = new Promise((resolve) => {
         const im = new Image();
         const done = (ok) => { clearTimeout(timer); im.onload = im.onerror = null; resolve(ok); };
-        const timer = setTimeout(() => done(false), 12000);
+        const timer = setTimeout(() => done('slow'), 12000);
         im.onload = () => done(true);
-        im.onerror = () => done(false);
+        im.onerror = () => done('fail');
         im.src = src;
       });
-      p.then((ok) => { if (!ok && emoteChecks.get(src) === p) emoteChecks.delete(src); });
+      p.then((ok) => { if (ok !== true && emoteChecks.get(src) === p) emoteChecks.delete(src); });
       emoteChecks.set(src, p);
     }
     return emoteChecks.get(src);
@@ -1467,9 +1467,17 @@
     if (!src) return;   // no emote CSS: core already shows the name as text
     emoteLoads(src).then((ok) => {
       if (!box.isConnected) return;   // emote changed or the chatter left
-      if (ok) {
+      if (ok === true) {
         if (failedEmotes.has(src)) sprite.style.backgroundImage = `url("${src}")`;
         if (box.firstElementChild !== sprite) box.replaceChildren(sprite);
+        return;
+      }
+      // Slow is not broken (owner, 29 Nov 2026: keep the emote instead of a "?" when a picture loads slowly): the chatter
+      // keeps their emote, which shows as soon as the picture arrives, and the check goes on. A real error gets one
+      // quiet retry after 3 s (under network strain errors are often momentary), then the "?" as before.
+      if (ok === 'slow' || (ok === 'fail' && !box.emQuietRetry?.has(src))) {
+        if (ok === 'fail') (box.emQuietRetry ??= new Set()).add(src);
+        if (tries < 6) setTimeout(() => checkEmote(box, tries + 1, sprite, src), ok === 'fail' ? 3000 : [5, 15, 30, 60, 120, 300][tries] * 1000);
         return;
       }
       failedEmotes.add(src);

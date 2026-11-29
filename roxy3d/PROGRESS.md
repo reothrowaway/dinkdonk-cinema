@@ -4135,3 +4135,15 @@ Produced the lights-up and lights-down plates, depth layers and animated door sh
   files = local build by SHA-256. Zip from `--base-package dist/pkg-lag/DinkDonk-Cinema --out dist/pkg-flick/...`, now
   dist/DinkDonk-Cinema.zip (previous kept as DinkDonk-Cinema-29nov-lag.zip); smoke test on 18772 with real chat:
   fresh room's auditorium 51 walkers in 75 s, lobby 46, 0 console errors. Test servers, relay, portable OBS stopped.
+
+## 29 Nov 2026 (Claude): chatters keep their emote when its picture is slow (both rooms)
+
+- Owner: "Yes, change it" (keep the emote instead of a "?" when a picture loads slowly). The emote check (auditorium
+  avatarLoads/checkAvatar, lobby emoteLoads/checkEmote) now tells slow from broken: no answer in 12 s keeps the emote
+  (Chrome paints it the moment it arrives) and the check goes on (5-300 s); an error gets one quiet retry after 3 s,
+  then the "?" as before (a picture that really can't load never leaves an invisible chatter). lobby/auditorium and
+  their QA copies (lobby-qa stays behind live otherwise).
+- Test (emotetest.mjs: fresh headless Edge, every cdn.destiny.gg request held 16 s or failed, real chat): slow CDN,
+  old auditorium 118 of 119 chatters "?" at 36 s, new 0 (and all emotes shown after the hold, screenshot
+  qa-night/res-keepemote-slow.jpg); old lobby 50-53 "?", new 0; failing CDN, new auditorium 119-120 "?" after the
+  retry. Live pages after promotion: 0 "?" on a slow CDN in both rooms, 0 exceptions.

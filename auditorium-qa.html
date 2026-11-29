@@ -1669,12 +1669,12 @@
       const p = new Promise((resolve) => {
         const im = new Image();
         const done = (ok) => { clearTimeout(timer); im.onload = im.onerror = null; resolve(ok); };
-        const timer = setTimeout(() => done(false), 12000);
+        const timer = setTimeout(() => done('slow'), 12000);
         im.onload = () => done(true);
-        im.onerror = () => done(false);
+        im.onerror = () => done('fail');
         im.src = src;
       });
-      p.then((ok) => { if (!ok && avatarChecks.get(src) === p) avatarChecks.delete(src); });
+      p.then((ok) => { if (ok !== true && avatarChecks.get(src) === p) avatarChecks.delete(src); });
       avatarChecks.set(src, p);
     }
     return avatarChecks.get(src);
@@ -1684,11 +1684,19 @@
     if (!src) return;  // core already supplies a text fallback when no emote CSS is available
     avatarLoads(src).then((ok) => {
       if (!w.em.isConnected) return;
-      if (ok) {
+      if (ok === true) {
         // Chrome keeps a failed CSS background broken for every element of that emote class; an inline copy of the
         // same url is fetched afresh (from the cache the check just filled)
         if (failedAvatars.has(src)) sprite.style.backgroundImage = `url("${src}")`;
         if (w.em.firstElementChild !== sprite) w.em.replaceChildren(sprite);
+        return;
+      }
+      // Slow is not broken (owner, 29 Nov 2026: keep the emote instead of a "?" when a picture loads slowly): the chatter
+      // keeps their emote, which shows as soon as the picture arrives, and the check goes on. A real error gets one
+      // quiet retry after 3 s (under network strain errors are often momentary), then the "?" as before.
+      if (ok === 'slow' || (ok === 'fail' && !w.emQuietRetry?.has(src))) {
+        if (ok === 'fail') (w.emQuietRetry ??= new Set()).add(src);
+        if (tries < 6) setTimeout(() => checkAvatar(w, tries + 1, sprite, src), ok === 'fail' ? 3000 : [5, 15, 30, 60, 120, 300][tries] * 1000);
         return;
       }
       failedAvatars.add(src);
