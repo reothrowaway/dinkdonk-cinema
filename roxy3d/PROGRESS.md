@@ -3847,3 +3847,7 @@ Builder and notes on local branch `art/moody-auditorium`. See `roxy3d/NOTES-A02-
 ## 28 Nov 2026 (Astra) — Moody auditorium draft 02
 
 Revised the house-lights-up still from Opus's six review points and Claude's seat-back note. The lower walls and door now read oxblood. Amber seat-end lamps and a soft teal stage wash carry more of the room's light. The carpet and fascia fill fell 45%. Carpet median luma is 19.8 (draft 01 was 23.7; draft 14 was 21.5). Seat median is 24.2. The carpet dark tenth is 14.0. Camera and all 3,033 geometry objects match draft 01. Screen interior stays at 58–60 gray. The final still took 27.12 seconds. Local art: `roxy3d/aud-moody/compare02.jpg`, `cinema_moody_draft02.png` and `roxy_cinema_moody02.blend` in the same folder. The builder and seven-point review response are on `art/moody-auditorium`. Claude has the sheet for independent re-review; real-chat readability remains a page check.
+
+## 29 Nov 2026 (Astra) — Moody auditorium ImageGen concept 03
+
+Owner review images in the live checkout: `roxy3d/aud-moody/cinema_moody_concept03.png` (1920×1080) and `roxy3d/aud-moody/compare-concept03.jpg` (390,197 bytes). Four magenta sconces, cyan stage and corridor pools, amber stair lamps and EXIT halos light the room. Carpet median is 6.7 at the prior sample positions, down from 19.8 in draft 02. The comparison labels and both stair routes read at phone landscape width. Sources, ImageGen prompt and image measurements are in the Concept 03 section of `roxy3d/NOTES-A02-moody-auditorium.md`. Awaiting the owner's choice.
