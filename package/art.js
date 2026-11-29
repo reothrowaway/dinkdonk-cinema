@@ -54,10 +54,11 @@ function artFiles(standby, fail) {
     // the @2x guesses and provenance-only names may not exist
     if (fs.existsSync(path.join(standby, audArt, rel))) { files.push(audArt + rel); audCount++; }
   }
-  // the lobby -> auditorium fly-through (shared/transition.js): packed video (colour + depth) and its camera table
-  for (const rel of ['roxy3d/fly/transition/transition.webm', 'roxy3d/fly/transition/transition-camera.json']) {
+  // the lobby -> auditorium fly-through (shared/transition.js): packed video, camera table and the layout used to project its cards
+  for (const rel of ['roxy3d/fly/transition/transition.webm', 'roxy3d/fly/transition/transition-camera.json',
+    'roxy3d/qa11/cinema_layout_13.json']) {
     if (!fs.existsSync(path.join(standby, rel))) fail(`fly-through file missing: ${rel}`);
-    files.push(rel);
+    if (!files.includes(rel)) files.push(rel);
   }
   // the auditorium's screen shots T1 / T2 / T3 (Brief 102, shared/aud-shots.js): packed videos, cameras, screen corners,
   // the T2 hold plate and its depth

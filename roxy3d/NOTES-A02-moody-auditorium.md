@@ -172,3 +172,24 @@ node -e "for (const f of Object.keys(require('./roxy3d/qa11/draft15-checksums.js
 ```
 
 Before the owner stopped page QA, the packer re-read the files and verified all 9,977 SHA-256 values. All 9,972 images with occlusion masks matched the draft-14 alpha byte for byte. The camera, 135 seat locations, screen corners, rails, stairs, aisles and walking route matched layout 14. In both delivered plates the 90,318 sampled screen-interior pixels measured 58-60 gray. The surround measured 12/14/17 with lights up and 2/2/3 with lights down. The production measurements are in the art checkout's `roxy3d/qa-night/moody-aud-28nov/production15-verified.json`. The numbered art and its checksum manifest are local for Claude's promotion step.
+
+## Wiring 15
+
+29 Nov 2026 (Astra). Both `auditorium.html` and `auditorium-qa.html` default to 15. Their existing two-digit `?draft=14` override selects the previous layout and plates wherever those assets are installed. For 15, the `baked_house_lights` flag makes the document and stage backgrounds transparent. The existing six-second crossfade blends the opaque full-room plates and their depth and door twins. At its down endpoint the dim plate reaches opacity 1. The existing `has-dim-art` logic excludes the legacy 45% brightness filter. The flag also suppresses the old CSS tread strips, dots, stage cove and EXIT halos already painted in the new plates. Chatters and their carried items still use their existing row lighting. Both pages declare an empty favicon for these OBS sources.
+
+### Files outside the main page
+
+- `auditorium-qa.html` carries the same default and lighting behavior for the QA room.
+- `standby-server.js` and `web/server.js` resolve the seat layout for the local/packaged room and each hosted room, respectively. The page's `DRAFT` setting only selects browser art. Each server had an independent search list of 14 and 13. Both now prefer 15, then fall back to 14 and 13 for older installations. Otherwise the full checkout would seat by 14 and a draft-15 package could silently seat by the fly-through's historical layout 13. The coordinates agree today, but the active layout is the authority for room seat IDs and capacity.
+- `package/art.js` keeps its default-draft discovery and now explicitly includes `roxy3d/qa11/cinema_layout_13.json` for the old fly-through. The flight player fetches that exact file to project seated chatters and the screen. The slim draft-15 layout lists only its own runtime images. Production and packaging scripts are listed under Production 15.
+- The film pin reads the screen corners from the selected room layout. The T1/T2/T3 player reads its existing shot camera and corner tables. The carried-item sprites still come from `roxy3d/out10/`, and auditorium events use the existing room and walker interfaces. These paths required no edits to shared scripts or the OBS bridge.
+
+### Handover at the existing video cuts
+
+Decoded boundary frames from the existing flight and T1/T2/T3 files. The flight ends on the same wide room geometry, with the older purple seats and cooler lighting. The change to crimson seats and the new corridor lighting is visible at the cut to 15. T1 starts close to the screen with some old-room seats and wall visible, then goes to full keyed film. T2 starts on full keyed film and reveals the older room as it pulls back. T2's hold and T3's start match one another. T3 ends wide on the older dim palette, so its return to the crimson sconces and cyan floor pools in 15 is the clearest lighting change. These observations come from decoded frames and layout coordinates. A live OBS cut was outside this pass.
+
+### Verification boundary
+
+Completed the production-file and geometry checks above. `node --check` passed on `standby-server.js`, `web/server.js`, `package/art.js`, and all three inline script blocks in each auditorium page. The isolated room received real Destiny.gg chat via a temporary read-only connection on 18788 while the owner's usual relay on 18765 was offline. The test room reported 135 seats. The package-list command reached the legacy fly-through dependency and stopped because its ignored `transition.webm` was missing in this worktree. End-to-end package inventory and zip execution remain unverified.
+
+The owner stopped browser acceptance and requested an immediate wrap-up. The page console, live sitter occlusion, stair/aisle/corridor walking, moving door, both complete fades, the down endpoint on screen, and the browser's `?draft=14` comparison remain unverified. No review screenshots or recording were delivered. The orchestrator stopped the isolated relay and server. At handoff their ports and the assigned Edge port were idle.
