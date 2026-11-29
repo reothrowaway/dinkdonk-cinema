@@ -3961,3 +3961,18 @@ Produced the lights-up and lights-down plates, depth layers and animated door sh
 - Videos (Astra job 05, `art/moody-videos` 527a6270): first RunPod draft spent $0.27 and showed misplaced lights;
   scenes fixed; blocked: RunPod balance $4.84, the helper needs $5 to launch. The owner allowed skipping the motion,
   flash and rain checks for this job (29 Nov).
+
+## 29 Nov 2026 (Claude): moody auditorium (draft 15) LIVE everywhere
+
+- Owner: "ship it". Merged `art/moody-auditorium` (Astra job 02) as 24ee91e6; live auditorium.html = branch file
+  (same SHA-256); backups in `backups/2026-11-29-pre-auditorium15/`. Default DRAFT '15' (lights-up = moody04 up,
+  lights-down = down04, baked house lights: no page dimming stacked); `?draft=14` keeps the old room. The room
+  servers (standby-server.js, web/server.js) take seats from layout 15 (same seats). Tracked the 9,977 draft-15 files
+  the page loads with the README qa11 recipe (48e59b59, +614 MB in git). On-screen QA was skipped at the owner's word.
+- Hosted: incremental upload + removal of the draft-14 files no longer shipped; healthz ok; 11,935 server files = local
+  build by SHA-256 (0 diffs); build 959 MB.
+- Zip: smoke test on 18772 with real chat through a temporary relay on 18774 (the owner's 18765 is off by design):
+  lobby loads its packs incl. out10titems/out10tpoll; a fresh room's auditorium shows draft 15 and seated 16 of 25;
+  the only console errors are the pages' direct socket to the off 18765. Still: `roxy3d/aud-moody/auditorium15-live-zip.png`.
+- Open: the fly-through and T1-T3 still show the old rooms until Astra job 05's RunPod renders (blocked on credit,
+  $4.84 < $5); batch D auditorium items + projection port re-lit for draft 15.
