@@ -3916,3 +3916,23 @@ Uncapped zooms with Neon rain averaged 269.0 fps in Normal and 276.9 fps in Mood
 29 Nov 2026 — (Astra) Batch D draft 02 took all six Opus art points. Revised the glasses in both light states, golden vendor popcorn and brass lip, the rounded interval ices tray with recessed wells, charcoal handset and two litter materials. The exported dark lenses retain 50% (cyan) and 47% (red) of their lit dominant channels. All 32 vendor stock states are distinct at both resolutions and light states, the sold interval tub exposes only its own well, and all 2,068,495 outside pixels match auditorium draft 14. The local items-d folder holds the new still, five comparisons, scene and updated sprite sheets. See NOTES-A04-items.md under Batch D draft 02. Ready for Claude’s independent review.
 
 29 Nov 2026 - (Astra) Produced the approved lobby batch B/C layers and wired them into both branch lobby pages on art/items-batches. The 30 pairs in out10titems match their staged copies and SHA-256 index. The production composition changed zero pixels outside its placements. Real-chat walker depth, rain over the removed bridge board, the sticker and menu states, active gnome spots, beam and TV animation, and the missing-pack fallback were checked. Six stills were saved before the owner stopped visual QA. The final clean-console pass and independent full pigeon-cycle check on the unmodified pages remain unconfirmed. See NOTES-A04-items.md, Production 01 and Wiring 01. Shipping remains with Claude.
+
+## 29 Nov 2026 (Claude): Blender lobby items LIVE everywhere; retired lobby packs out of git, zip and hosted
+
+- Owner: "ship it". Merged `art/items-batches` (Astra job 04: `roxy3d/out10titems/` + `shared/lobby-items.js` +
+  lobby wiring; payphone, gumball machine, J6 poster, slop boards, gnome body, city haze, searchlights, pigeons,
+  apartment TV, bridge board removed) as db651e92; live lobby.html = the branch file (same SHA-256). Backups in
+  `backups/2026-11-29-pre-lobby-items/`. The owner stopped QA early: the final clean-console check and a full pigeon
+  cycle were skipped at his word (NOTES-A04 "Wiring 01" lists what was and wasn't checked).
+- Merged `chore/retire-old-lobby-packs` (e6cc8643): out10s, out10ps, out10r, out10mist, out10m, out10l, out10p left git
+  (4,063 files), `package/art.js` ships out10 + out10t/tps/tm/tl/tpoll/titems; .gitignore and docs follow.
+- Hosted: new/changed files uploaded, the 4,061 retired files removed on top of a copy of `current`, swap + restart;
+  healthz ok; 12,139 server files = local build by SHA-256 (0 diffs); build 1,010 MB (was 1,352).
+- Zip (1,004 MB, was 1,342): smoke test on 18772 with real chat: lobby loads out10t/titems/tl/tm/tpoll/tps (14 poll
+  layers, item layers present), no errors; a fresh room's auditorium seated 17; panel fine.
+- Moody auditorium draft 15 (Astra job 02, `art/moody-auditorium` 11aa228e): art + wiring committed, on-screen checks
+  skipped at the owner's word; waits for the owner's go. Its standby-server.js / web/server.js edits only add '15' to
+  the seat-layout lookup (needed, same seats).
+- Videos (Astra job 05, `art/moody-videos` 527a6270): first RunPod draft spent $0.27 and showed misplaced lights;
+  scenes fixed; blocked: RunPod balance $4.84, the helper needs $5 to launch. The owner allowed skipping the motion,
+  flash and rain checks for this job (29 Nov).
