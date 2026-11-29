@@ -63,3 +63,20 @@ Reopened the saved scene and checked all 16 slat positions, projector visibility
 Luma is display-referred Rec. 709 on 8-bit sRGB. Measurements use a rectified grid inside the cloth, a central patch and four patches 5% in from the corners. Unlit color uses the visible fabric above the moving hem. Beam figures compare matched camera crops of the same final pose with the shaft and dust enabled and disabled. For the mark check, an outlier is more than five luma below its 5 × 5 median in the face interior. Draft 01 and 02 use the same camera crop for that check.
 
 Rebuild from the saved draft 01 with background Blender and `--python roxy3d/build_lobby_items02.py -- <temporary-directory>` on a fresh output destination. The builder derives the new scene, guards the 2 GiB disk floor before each render, and renders the two beam controls and separate unlit endpoint. The four draft 01 deliverables matched their original SHA-256 hashes. The next step is Claude’s independent review of panel 3 and the strip at room size.
+
+## Draft 03
+
+The projector now casts a narrow, warm cone from the optical pupil to the cloth's left edge. Its elliptical section widens toward the screen, with a soft edge across the lower Dogtober poster. I checked the fixed-camera still at 1280 and 960 wide. The cone can be followed from the lens at both sizes and the poster lettering stays visible through it.
+
+| Beam centerline sample | Luma gain at 1280 | Luma gain at 960 |
+| --- | ---: | ---: |
+| Near lens, 14% of the way to the cloth | +35.0 | +37.9 |
+| Midway, over the poster | +20.8 | +20.8 |
+| Approaching the cloth, 91% | +9.3 | +9.3 |
+| Last sample before the left edge, 95.5% | +6.4 | +6.4 |
+
+Each value is the difference in mean 8-bit display luma between matched beam-on and beam-off crops of frame 16. Both renders keep the lens lit. The 960 samples use the same crops reduced to room scale. The central cloth inset measured 104.7 luma, compared with 107.0 in draft 02 using the same inset.
+
+Dust fell from 26 grains to 13 and emission strength from 0.36 to 0.18. All 13 grains fit inside the cone. Reopening the scene confirmed the beam and dust switch on at frame 16, and all 9,224 other objects retain their transforms and assignments, including the camera and standee. The draft 02 scene matched its starting SHA-256.
+
+The editable scene, room still and three-panel comparison are `lobby_items03.blend`, `lobby-items-draft03.png` and `pollscreen-compare03.jpg` in the live checkout's `roxy3d/lobby-items/`. The first two panels match the decoded draft 02 comparison pixel for pixel. Panel 3 is ready for Claude's room-size review.
