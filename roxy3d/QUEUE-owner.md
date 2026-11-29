@@ -531,6 +531,11 @@ onto real walls; ripples read as ring outlines in a still - check they stay soft
 93. Owner 28 Nov 2026: a Moody look for the auditorium, made with the Astra design workflow (research, ImageGen,
     Blender); he compares it with today's auditorium before anything goes live. Astra job 02, drafts in
     roxy3d/aud-moody/.
+    29 Nov 2026, owner picked: Blender draft 02 = LIGHTS-UP state, draft 03 (concept 03, practical lights only) =
+    LIGHTS-DOWN state of the moody auditorium (same geometry, only the lighting differs). Polish later (review
+    points in review-moody-aud-draft03.md: right curtain folds, less violet sconce wash, warmer rear landing, softer
+    corridor pools; the page must not stack its own lights-down dimming on draft 03). Production renders, layer
+    packs and page wiring wait for the owner's word.
 94. Owner 28 Nov 2026: everything static the page draws should be made in Blender, "so they look like the rest of the
     scene", with animations like the doors (example: the poll screen's roll-out/roll-in and its projector). Audit of
-    the list: roxy3d/lobby-items/page-drawn-audit-28nov.md. Astra job 03, stage A = poll screen + projector.
+    the list: roxy3d/lobby-items/page-drawn-audit-28nov.md. Astra job 03, stage A = poll screen + projector (LIVE everywhere 29 Nov, out10tpoll).
