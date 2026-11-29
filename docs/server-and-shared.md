@@ -15,6 +15,7 @@ the 5 Nov 2026 versions; function names are the stable way to find things.
 | `shared/core.js` | `window.SB`: stage, chat, emotes, flair colors, tokens, stats, commands |
 | `shared/cinema.js` | `window.Cinema`: who walks in, which emote, the dinkdonk.mov "rooms" |
 | `shared/live.js` | `?live=1` auto-reload |
+| `shared/poll-screen.js` | `window.createPollLayers`: the lobby's Blender poll screen and projector (`roxy3d/out10tpoll/`, 29 Nov 2026; see [lobby.md](lobby.md) "Poll screen") |
 | `shared/base.css` | base page, emote and chat-panel styles |
 | `shared/emote-facing.json` | which way each emote looks |
 

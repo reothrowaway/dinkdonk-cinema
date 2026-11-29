@@ -587,6 +587,20 @@ the screen (up to 4x) and automatic follows wait; Wide shot, a follow or rolling
 `?pollscreen=0` leaves it out (and the NEXT SHOWING overlay).
 A projector on a bracket on the corridor's left wall (`PJ`, u 0.1-0.55, v 2.08-2.42) switches on once the cloth is down: lens glow and a light beam (SVG, convex hull of lens + cloth corners); only then the picture fades in, with film grain, a flicker, vignette, warm tint, scratches and dust. While it is down, chatters on their way to a door stop in front of it for 6-14 s (75%, `WATCH_SPOTS`, `pollWatchSteps` at the start of `doorSteps`), and speech bubbles keep off it (a soft rect).
 
+**Blender poll screen (29 Nov 2026, Astra job 03, live everywhere, merge 33d80c00):** in the moody lobby
+(`ART_DIR === 'out10t'`) the case, cloth, slat, pull and the projector are rendered art from `roxy3d/out10tpoll/`
+(`manifest.json`, schema `dinkdonk.pollscreen.layers.v1`, SHA-256 in `checksums.json`), drawn by `shared/poll-screen.js`
+(`window.createPollLayers`, built at the end of `buildPollScreen`):
+- the unroll is a 16-pose sheet (4x4, 252x288 cells at stage (870, 200)), split into 4 depth bands (z 1107, 1202,
+  1297, 1392) so walkers pass in front of or behind the cloth correctly; the page maps the 2.6 s cue onto the poses
+  (`move`), and rolling up runs them backwards;
+- once down, the lit hold layers replace the last pose and the projector's light layers (beam in three pieces, lens,
+  pilot, vents; `plus-lighter`) come on after the unroll (`setProjector` -> `lamp`); the live poll picture is mirrored
+  (MutationObserver) into four clipped panes, one per depth band, mapped onto the cloth's quad (`picture.quad_px`);
+- 1x/2x follow the other art (`applyArtRes` -> `resolution`); the old CSS/SVG hardware is removed only once the pack has
+  loaded, so a missing or invalid pack leaves today's drawing; `?pollscreen=0` and the panel switch hide all of it.
+Source: `roxy3d/lobby-items/lobby_items03.blend`, notes `roxy3d/NOTES-A03-lobby-items.md` (Production 01, Wiring 01).
+
 **Next up (7 Nov 2026):** the newest finished film poll (ours from `/dd/draft.json`, or dinkdonk.mov's latest, whichever ended later) puts its winner on screen 1: LED sign `TITLE / NEXT UP`, door poster, and a `NEXT SHOWING: TITLE · CHAT'S PICK` overlay on the board (`buildNextBoard`). It goes back to the last watched film once the winner shows up in the watch history, or after 12 h.
  Server side: [server-and-shared.md](server-and-shared.md) ("Poll being built / open").
 
