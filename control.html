@@ -17,7 +17,6 @@
 <link rel="stylesheet" href="./concepts/seating-plan/plan.css">
 <link rel="stylesheet" href="./shared/house-notice.css">
 <script src="./shared/house-notice.js"></script>
-<script src="./shared/shadow-round.js"></script>
 <script src="./concepts/cinema-mods/cue-desk.js"></script>
 <script defer src="./concepts/seating-plan/plan.js"></script>
 <style>
@@ -452,8 +451,6 @@
               <label>Shows <select id="screenpick" title="Auto: the pre-show slides take turns, the film comes on with the Film scenes">
                 <option value="auto">Auto (slides, then the film)</option><option value="upnext">Slide: Up next</option>
                 <option value="loading">Slide: The feature will begin shortly</option><option value="audience">Slide: In the audience</option>
-                <option value="chart-flat">Framing chart · Flat 1.85:1</option><option value="chart-scope">Framing chart · Scope 2.39:1</option>
-                <option value="curtain">Close house curtains</option>
                 <option value="notice" disabled>Announcement</option>
                 <option value="film">The film</option></select></label>
             </div>
@@ -494,10 +491,6 @@
             <div class="btns"><label>Break length <select id="break-length"><option value="5">5 minutes</option><option value="10" selected>10 minutes</option><option value="15">15 minutes</option></select></label>
               <button id="break-start">Start break</button><button id="break-end" disabled>End break</button></div>
             <div id="break-status" class="state"></div>
-          </div>
-          <div class="grp aud-only"><div class="grp-l">Audience silhouette</div>
-            <div class="btns"><button id="shadow-start" disabled>Start guessing round</button><button id="shadow-end" disabled>End round</button></div>
-            <div id="shadow-status" class="state" role="status">Waiting for the shared room.</div>
           </div>
           <div class="grp aud-only">
             <div class="grp-l">Floor</div>
@@ -641,18 +634,6 @@
   };
   $('notice-project').onclick = () => aud({cmd:'houseNotice', text:HouseNotice.text($('notice-draft').value)});
   $('notice-withdraw').onclick = () => aud({cmd:'houseNotice', withdraw:true});
-  $('shadow-start').onclick = () => aud({cmd:'shadowRound', action:'start'});
-  $('shadow-end').onclick = () => aud({cmd:'shadowRound', action:'end'});
-  function showShadowState(room) {
-    const show = room?.show, round = show?.shadowRound;
-    const ready = room?.screens > 0 && ShadowRound.allowed(show) && Object.hasOwn(show, 'shadowRound');
-    $('shadow-start').disabled = !ready || !!round || !!show?.singAlongAt;
-    $('shadow-end').disabled = !round;
-    const status = round?.state === 'waiting' ? 'Waiting up to 30 seconds for a seated guest with an emote.' :
-      round ? 'Round in progress. Chat can answer with !guess followed by the emote name.' :
-      ready ? 'The projector uses an emote worn by a seated guest.' : 'Open a shared auditorium in Seating or Lights up with the screen on Auto.';
-    if ($('shadow-status').textContent !== status) $('shadow-status').textContent = status;
-  }
   function showNoticeState(show, onBreak) {
     const message = show?.screen === 'notice' && HouseNotice.text(show.noticeText);
     $('notice-withdraw').disabled = !message;
@@ -774,13 +755,12 @@
       if (!res.ok) throw new Error();
       serverTime = Date.parse(res.headers.get('Date')) || Date.now();
       r = await res.json();
-    } catch { if(request<roomApplied)return; roomApplied=request;updateQuestions(null);breakRoomKnown = false; roomNoticeKnown = false; showShadowState(null); $('roomcard').hidden = true; return; }   // an older server: no shared room
+    } catch { if(request<roomApplied)return; roomApplied=request;updateQuestions(null);breakRoomKnown = false; roomNoticeKnown = false; $('roomcard').hidden = true; return; }   // an older server: no shared room
     if(request<roomApplied)return;
     roomApplied=request;
     $('roomcard').hidden = false;
     const a = r.auditorium;
     updateQuestions(a.questionDesk);
-    showShadowState(a);
     roomNoticeKnown = Object.hasOwn(a.show || {}, 'noticeText');
     if (roomNoticeKnown) showNoticeState(a.show, !!a.show.intermissionUntil);
     breakRoomKnown = Object.hasOwn(a.show || {}, 'intermissionUntil');

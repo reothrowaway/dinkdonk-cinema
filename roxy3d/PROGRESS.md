@@ -4153,3 +4153,19 @@ Produced the lights-up and lights-down plates, depth layers and animated door sh
   75 s, lobby 48, 0 console errors. Test servers and relay stopped.
 - Owner, 29 Nov 2026: tested the screen sync, fades and flicker fixes himself in his OBS - "it works okay". The
   portable-OBS recording of the final T1/T2/T3 is not needed. Open leads stay as logged (twin layers, look cost).
+
+## 29 Nov 2026 (Claude): cinema screen trimmed - quiz, framing charts, house curtains, silhouette game, sing-along removed
+
+- Owner: remove the movie quiz slide, both framing charts, the house curtains, the audience silhouette guessing game
+  and the house organ sing-along from the auditorium screen. Removed from auditorium.html (+QA): their slides, CSS,
+  scripts (shared/shadow-round.js, shared/sing-along.js deleted; concepts/preshow-quiz/deck.js no longer loaded),
+  the screen choices and the rotation (Auto now: Up next, The feature will begin shortly, In the audience; the last
+  rated film with the lights up). control.html (+QA): the two charts and the curtains in the Shows picker, the
+  Audience silhouette group. shared/room.js: SCREENS without charts/curtain, no shadowRound/singAlong commands or
+  state; a saved room drops both and resets a no-longer-offered screen to Auto. shared/discussion.js, web/build.js
+  follow. docs/owner-workflow.md updated. Kept: the standalone quiz page (/concepts/preshow-quiz/), the booth's house
+  organ page, the art files under concepts/cinema-mods/preshow/. Backups: backups/2026-11-29-pre-screen-trim/.
+- Checked on 18771 (new room.js) with real chat: QA and live pages, no quiz/chart/shadow/song/curtain elements, Auto
+  rotation as above, held slides work, an old "curtain" command is ignored, panel picker and groups right, lobby loads,
+  0 errors. The owner's running 18770 still has the old room.js in memory (compatible with the new pages); it loads
+  the new one on its next restart.

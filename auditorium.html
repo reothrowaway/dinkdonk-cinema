@@ -87,56 +87,8 @@
     flex-direction: column; align-items: center; justify-content: center; text-align: center; gap: 18px;
     opacity: 0; transition: opacity .8s; text-shadow: 0 0 3px #d8c39444; }
   .ps-slide.active { opacity: 1; }
-  #house-curtain { position:absolute; left:0; top:0; width:960px; height:540px; transform-origin:0 0;
-    overflow:hidden; pointer-events:none; z-index:70001; visibility:hidden; transition:visibility 0s 3.2s }
-  #house-curtain.closed { visibility:visible; transition-delay:0s }
-  #house-curtain > i { position:absolute; inset-block:0; width:50.12%; background-color:#661722;
-    background-size:100% 100%; transform:scaleX(0); transition:transform 3.2s cubic-bezier(.42,0,.25,1) }
-  #house-curtain.used > i { background-image:linear-gradient(to bottom,#21060b30,transparent 55%,#16030842),url('concepts/cinema-mods/preshow/house-velvet.webp') }
-  #house-curtain > i:first-child { left:0; transform-origin:left; box-shadow:inset -3px 0 5px #120207 }
-  #house-curtain > i:last-child { right:0; transform-origin:right; box-shadow:inset 3px 0 5px #120207 }
-  #house-curtain.closed > i { transform:scaleX(1) }
-  @media (prefers-reduced-motion:reduce) { #house-curtain, #house-curtain > i { transition:none } }
-  #preshow.framing { background: #060708; filter: none }
   #ps-notice { position:absolute; inset:0; z-index:5 }
-  #ps-song { position:absolute; inset:0; width:100%; height:100%; object-fit:contain; background:#191411; z-index:6 }
-  #ps-song.needs-audio { pointer-events:auto; cursor:pointer }
-  #preshow.with-song { filter:none }
-  #preshow.with-song::after, #preshow.with-song > :not(#ps-song) { display:none }
   #preshow.with-notice > :not(#ps-notice) { display:none }
-  #preshow.with-shadow > :not(#ps-shadow) { display:none }
-  #ps-shadow { position:absolute; inset:0; display:grid; grid-template-rows:auto 1fr auto auto; justify-items:center;
-    box-sizing:border-box; padding:30px 48px; background:radial-gradient(ellipse,#fff3c3,#e6c894 72%,#c19769);
-    color:#302a20; text-align:center; gap:6px; border:12px solid #614f3b }
-  #ps-shadow[hidden] { display:none }
-  #shadow-heading { font:700 45px/1.1 Georgia,serif }
-  #shadow-shape { display:grid; place-items:center; align-self:stretch; filter:brightness(0) }
-  #ps-shadow.revealed #shadow-shape { filter:none }
-  #shadow-answer { font:700 43px/1.1 Georgia,serif; overflow-wrap:anywhere; max-width:100% }
-  #shadow-instruction { font:500 26px/1.25 Arial,sans-serif }
-  #preshow.framing::after, #preshow.framing > :not(#ps-chart) { display: none }
-  #ps-chart { position:absolute; top:50%; left:0; transform:translateY(-50%); width:100%; aspect-ratio:1.85;
-    box-shadow:inset 0 0 0 4px #f8f5e9; color:#f8f5e9; text-align:center; font: bold 26px/1.15 Arial,sans-serif;
-    background-color:#17252c; background-image:linear-gradient(#4c5b5e 2px,transparent 2px),linear-gradient(90deg,#4c5b5e 2px,transparent 2px);
-    background-position:center; background-size:48px 48px }
-  #ps-chart[hidden] { display:none }
-  #ps-chart.scope { aspect-ratio:2.39 }
-  #ps-chart::before, #ps-chart::after { position:absolute; content:""; pointer-events:none }
-  #ps-chart::before { inset:2%; border:3px solid #ffbb52 }
-  #ps-chart::after { inset:5%; border:3px dashed #b1e8f4 }
-  #chart-marks { position:absolute; inset:0; display:grid; place-items:center;
-    background:linear-gradient(90deg,transparent calc(50% - 1px),white calc(50% - 1px),white calc(50% + 1px),transparent calc(50% + 1px)),
-    linear-gradient(transparent calc(50% - 1px),white calc(50% - 1px),white calc(50% + 1px),transparent calc(50% + 1px)) }
-  #chart-marks::before { content:""; width:160px; height:160px; border:4px solid white; border-radius:50% }
-  #chart-format, #chart-key { position:absolute; left:50%; transform:translateX(-50%); white-space:nowrap; background:#17252c; padding:1px 12px }
-  #chart-format { top:10%; font-size:40px }
-  #chart-key { bottom:10%; font-size:22px }
-  #ps-quiz { gap: 15px; padding: 32px 46px; }
-  #ps-quiz h2 { font-size: 60px; }
-  #ps-quiz p { width: 100%; font-size: 48px; font-weight: 600; line-height: 1.1; text-wrap: balance; overflow-wrap: anywhere; }
-  #ps-quiz p.earlier { color: #ffd285; }
-  #ps-quiz .earlier::before { content: "✓ "; }
-  #ps-quiz .long-title { font-size: 36px; }
   #ps-ballot { padding: 34px 48px; }
   .ballot-card { box-sizing: border-box; width: 100%; padding: 20px 28px; background: #e8dbaf; color: #2d3026;
     border-block: 8px dotted #544e35; text-shadow: none; }
@@ -419,9 +371,6 @@
         </div>
         <div class="ps-small">Thank you for your patience</div></div>
       <div class="ps-slide"><div class="ps-small">In the audience</div><div id="ps-audience"><div id="ps-credits"></div></div></div>
-      <div class="ps-slide" id="ps-quiz"><h2>Which came out first?</h2>
-        <p></p><span aria-hidden="true">◆</span><p></p>
-      </div>
       <div class="ps-slide" id="ps-ballot"><div class="ballot-card">
         <div class="ps-small">Last rated film</div><h2 id="ps-ballot-title"></h2>
         <strong id="ps-ballot-score"></strong><span id="ps-ballot-count"></span>
@@ -429,15 +378,9 @@
       <section id="ps-break" hidden><h2>Intermission</h2><strong id="ps-break-time"></strong>
         <p id="ps-break-caption">Time remaining</p></section>
       <div id="ps-pops"></div>
-      <video id="ps-song" hidden playsinline preload="none" tabindex="0" aria-label="Save Me a Seat, a house organ sing-along. Activate to enable sound."></video>
       <section class="lantern-slide" id="ps-notice" hidden><div class="lantern-words">
         <small id="ps-notice-label">Announcement</small><strong id="ps-notice-text"></strong></div></section>
-      <section id="ps-shadow" hidden><strong id="shadow-heading"></strong><div id="shadow-shape" aria-hidden="true"></div>
-        <strong id="shadow-answer"></strong><span id="shadow-instruction"></span></section>
-      <div id="ps-chart" hidden><div id="chart-marks"></div><strong id="chart-format"></strong>
-        <span id="chart-key">Solid 2% · Dashed 5%</span></div>
     </div>
-    <div id="house-curtain" hidden aria-hidden="true"><i></i><i></i></div>
   </div>
   <div id="names"></div>
   </div>
@@ -447,13 +390,10 @@
 <script>window.DD_ROOM_PAGE = 'auditorium';   // shared room (web/PLAN-shared-rooms.md); ?room=0 turns it off</script>
 <link rel="stylesheet" href="shared/house-notice.css">
 <script src="shared/house-notice.js"></script>
-<script src="shared/shadow-round.js"></script>
-<script src="shared/sing-along.js"></script>
 <script src="shared/obs-look-director.js"></script>
 <script src="shared/page-look.js"></script>
 <script src="shared/core.js"></script>
 <script src="shared/cinema.js"></script>
-<script src="concepts/preshow-quiz/deck.js"></script>
 <script src="shared/auditorium-items.js"></script>
 <script src="shared/live.js"></script>
 <script src="shared/aud-shots.js"></script>
@@ -557,23 +497,11 @@
   let preshowEvents = null;
   let timedEventsEnabled = true;
   const SLIDES = ['upnext', 'loading', 'audience'];
-  const chartFormats = new Map([['chart-flat', 'FLAT  1.85:1'], ['chart-scope', 'SCOPE  2.39:1']]);
-  const screenChoices = ['auto', ...SLIDES, ...chartFormats.keys(), 'curtain', 'film'];
-  const QUIZ_SLIDE = SLIDES.length, BALLOT_SLIDE = QUIZ_SLIDE + 1;
+  // (owner, 29 Nov 2026: the movie quiz, framing charts, house curtains, silhouette game and organ sing-along are gone)
+  const screenChoices = ['auto', ...SLIDES, 'film'];
+  const BALLOT_SLIDE = SLIDES.length;
   let ballot = null, lastProjectorPhase = '';
   show.intermissionUntil = 0;
-  show.singAlongAt = 0;
-  let songOffset = 0;
-  let songSourceActive = true, songSourceVisible = true;
-  const syncSong = CinemaSingAlong.player($('ps-song'),visible=>$('preshow').classList.toggle('with-song',visible));
-  function drawSong() {
-    const eligible = songSourceActive && songSourceVisible && !document.hidden && !alwaysGreen && !!screenPoly && CinemaSingAlong.allowed({...show,houseOut});
-    syncSong(eligible ? show.singAlongAt : 0,show.singAlongAt+songOffset);
-  }
-  document.addEventListener('visibilitychange',drawSong);
-  window.addEventListener('obsSourceActiveChanged',e=>{ songSourceActive=e.detail?.active!==false; drawSong(); });
-  window.addEventListener('obsSourceVisibleChanged',e=>{ songSourceVisible=e.detail?.visible!==false; drawSong(); });
-  window.addEventListener('pagehide',()=>syncSong(0,0));
   let roomHasBreakClock = false;
   const filmOnScreen = () => !show.intermissionUntil && (show.screen === 'film' || (show.screen === 'auto' && show.phase === 'film'));
   function breakSeconds() {
@@ -588,35 +516,8 @@
     const message = seconds ? 'Time remaining' : 'Please take your seats';
     if (caption.textContent !== message) caption.textContent = message;
   }
-  let shadowOffset = 0, shadowImage = '';
-  const reducedShadow = matchMedia('(prefers-reduced-motion: reduce)');
-  function drawShadow() {
-    const round = show.shadowRound, now = Date.now() - shadowOffset;
-    const visible = round?.state === 'playing' && now < round.end && ShadowRound.allowed(show) && !alwaysGreen && !!screenPoly;
-    const card = $('ps-shadow');
-    card.hidden = !visible;
-    $('preshow').classList.toggle('with-shadow', visible);
-    if (!visible) {
-      if (shadowImage) { $('shadow-shape').replaceChildren(); shadowImage = ''; }
-      return;
-    }
-    const image = SB.emotes?.css ? round.emote : '';
-    if (shadowImage !== image) {
-      const shape = $('shadow-shape');
-      shape.replaceChildren();
-      if (image) shape.append(emoteFit(image, 237, 430));
-      shadowImage = image;
-    }
-    const reveal = now >= round.reveal;
-    card.classList.toggle('revealed', reveal);
-    $('shadow-heading').textContent = reveal ? 'The emote was…' : image ? 'Name that emote' : 'Loading the silhouette…';
-    const hint = now >= round.start + 8000 ? ' · Starts with ' + round.emote[0] : '';
-    const seconds = Math.ceil((round.reveal - now) / 1000);
-    $('shadow-answer').textContent = reveal ? round.emote : seconds + (seconds === 1 ? ' second' : ' seconds') + hint;
-    $('shadow-instruction').textContent = reveal ? (round.winner ? 'Guessed by ' + round.winner + ' · ' : '') + 'Worn by ' + round.wearer :
-      'Type !guess and the emote name in chat';
-  }
   // litter (queue 60, see stepLitter)
+  const reducedMotion = matchMedia('(prefers-reduced-motion: reduce)');
   const LITTER = { DELAY: 10 * 60000, GROW: 25 * 60000, MAX: 140, FULL: 0.6 };
   const LITTER_PREVIEW = q.has('littermin') ? Math.max(0, Number(q.get('littermin')) || 0) * 60000 : null;
   let litterSpots = null, litterList = null, litterSeed = 0, litterShown = 0;
@@ -637,7 +538,7 @@
   // hopping in the middle of it made every lights-up show 21-24 frames a frame late at 60 fps (1-3 without the
   // applause; perf 11 Nov 2026, res/run_audup_11nov.txt). ?clapwait=0: 1.8 s into the fade, as it was.
   const CLAP_WAIT = q.get('clapwait') === '0' ? 1800 : 6200;
-  function applyPhase(snapCurtain = false) {
+  function applyPhase() {
     preshowEvents?.checkPhase();
     // lightsOn: the house lights come up while the film keeps playing (credits); the next phase brings them back
     const down = show.house ? show.house === 'down' : (show.phase === 'dim' || show.phase === 'film') && !show.lightsOn;
@@ -661,8 +562,6 @@
       director.screenAt = wantPush ? performance.now() + (dimmed && filmPush ? 10000 : 0) : 0;
     }
     const green = alwaysGreen || filmOnScreen();
-    drawSong();
-    drawShadow();
     const discussion = !green && !show.intermissionUntil && show.phase==='up' && show.screen==='auto' && show.discussion;
     const notice = !!discussion || (!green && !show.intermissionUntil && show.screen === 'notice' && !!show.noticeText);
     const question = discussion?.question;
@@ -673,27 +572,12 @@
     $('ps-notice').classList.toggle('long', noticeText.length > 56);
     if ($('ps-notice-label').textContent !== noticeLabel) $('ps-notice-label').textContent = noticeLabel;
     if ($('ps-notice-text').textContent !== noticeText) $('ps-notice-text').textContent = noticeText;
-    const curtain = $('house-curtain');
-    const closeCurtain = show.screen === 'curtain' && !show.intermissionUntil && !alwaysGreen;
-    if (closeCurtain) curtain.classList.add('used');
-    curtain.hidden = !screenPoly || alwaysGreen;
-    if (curtain.classList.contains('closed') !== closeCurtain) {
-      curtain.classList.toggle('closed', closeCurtain);
-      if (snapCurtain) curtain.getAnimations({subtree:true}).forEach(animation => animation.finish());
-    }
-    const chart = !green && !show.intermissionUntil && chartFormats.has(show.screen);
-    $('preshow').classList.toggle('framing', chart);
-    $('ps-chart').hidden = !chart;
-    if (chart) {
-      $('ps-chart').classList.toggle('scope', show.screen === 'chart-scope');
-      $('chart-format').textContent = chartFormats.get(show.screen);
-    }
     $('ps-break').hidden = !show.intermissionUntil;
     $('preshow').classList.toggle('on-break', !!show.intermissionUntil);
     drawBreakClock();
     if (show.screen === 'auto' && !green && show.phase === 'up' && lastProjectorPhase !== 'up' && ballot) {
       showSlide(BALLOT_SLIDE);
-    } else if ((green && show.slide >= QUIZ_SLIDE) || (show.slide === BALLOT_SLIDE && show.phase !== 'up')) {
+    } else if ((green && show.slide >= BALLOT_SLIDE) || (show.slide === BALLOT_SLIDE && show.phase !== 'up')) {
       showSlide(0);
     }
     lastProjectorPhase = show.phase;
@@ -941,7 +825,6 @@
   // Up next: the poll winner (said as such); without one, what is downloading (once it is found on Cinemeta); without
   // either, no title is claimed
   let pollFilm = null;
-  let quizHistory = [], quizPairs = [], quizRound = null, quizRevealed = false;
   function updateBallot(data) {
     const ratings = new Map((data?.ratings || []).map(r => [r.id, r]));
     let latest = null;
@@ -963,7 +846,6 @@
     $('ps-ballot-count').textContent = ballot.votes + (ballot.votes === 1 ? ' audience vote' : ' audience votes');
   }
   Cinema.onRooms((rooms, data) => {
-    if (Array.isArray(data?.history)) quizHistory = data.history;
     updateBallot(data);
     const film = upcomingFilm(data);
     const card = film && [...(data?.ratings || []), ...(data?.best || []), ...(data?.worst || [])].find((r) => titleKey(r.title) === titleKey(film.title));
@@ -999,29 +881,10 @@
     if (SEQ_FADE) setTimeout(() => { if (show.slide === i) next.classList.add('active'); }, 400); else next.classList.add('active');
   }
   function holdSlide() { const i = SLIDES.indexOf(show.screen); if (i >= 0) showSlide(i); }
-  function drawQuiz(reveal) {
-    const first = quizRound[0].year < quizRound[1].year ? 0 : 1;
-    const rows = $('ps-quiz').querySelectorAll('p');
-    quizRound.forEach((film, i) => {
-      const row = rows[i];
-      row.textContent = reveal ? film.title + ' · ' + film.year : film.title;
-      row.classList.toggle('earlier', reveal && i === first);
-      row.classList.toggle('long-title', row.textContent.length > 36);
-    });
-    $('ps-quiz').querySelector('h2').textContent = reveal ? 'Earlier release' : 'Which came out first?';
-    quizRevealed = reveal;
-  }
   setInterval(() => {
     if (show.intermissionUntil || show.screen !== 'auto' || alwaysGreen || filmOnScreen()) return;
-    if (show.slide === QUIZ_SLIDE && !quizRevealed && show.phase !== 'up') { drawQuiz(true); return; }
-    let next = show.slide >= QUIZ_SLIDE ? 0 : show.slide + 1;
-    if (next === QUIZ_SLIDE && show.phase === 'up') {
-      next = ballot ? BALLOT_SLIDE : 0;
-    } else if (next === QUIZ_SLIDE) {
-      if (!quizPairs.length && quizHistory.length) quizPairs = CinemaQuizDeck.makeDeck(quizHistory);
-      quizRound = quizPairs.pop();
-      if (quizRound) drawQuiz(false); else next = 0;
-    }
+    let next = show.slide >= BALLOT_SLIDE ? 0 : show.slide + 1;
+    if (next === BALLOT_SLIDE && !(show.phase === 'up' && ballot)) next = 0;   // the last rating: lights up only
     showSlide(next);
   }, 8000);
   function audience() {
@@ -3996,7 +3859,7 @@
     if (director.outro && (director.follow || onScreen(now))) director.outro = false;
     const slow = !director.follow && (onScreen(now) || director.outro);
     if (slow && !director.outro) [tx, ty, tz] = screenShot();
-    const eventCamera = !f && !slow && (!reducedShadow.matches && (!$('ps-shadow').hidden || !$('ps-song').hidden || (show.discussion && !$('ps-notice').hidden)) ? screenShot() : preshowEvents?.camera());
+    const eventCamera = !f && !slow && (!reducedMotion.matches && show.discussion && !$('ps-notice').hidden ? screenShot() : preshowEvents?.camera());
     if (eventCamera) [tx, ty, tz] = eventCamera;
     const fit = (c, half, size) => clamp(c, half, size - half);
     tx = fit(tx, 960 / tz, 1920);
@@ -4237,10 +4100,6 @@
     } else if (screenChoices.includes(s.screen)) { HouseNotice.forget(show); show.screen = s.screen; }
     if (typeof s.litter === 'boolean') show.litter = s.litter;
     const off = Number.isFinite(serverNow) ? Date.now() - serverNow : 0;
-    songOffset = off;
-    show.singAlongAt = Number.isFinite(s.singAlongAt) ? s.singAlongAt : 0;
-    shadowOffset = off;
-    show.shadowRound = s.shadowRound || null;
     show.discussion = s.discussion || null;
     roomHasBreakClock = Object.hasOwn(s, 'intermissionUntil');
     if (roomHasBreakClock) show.intermissionUntil = Number.isFinite(s.intermissionUntil) && s.intermissionUntil > 0 ? s.intermissionUntil + off : 0;
@@ -4255,7 +4114,7 @@
       Object.assign(show, { shot: s.shot, lightsOn: !!s.lightsOn, house: ['down', 'up'].includes(s.house) ? s.house : '', auto: !!s.auto });
       if (houseOut !== !!s.houseOut) { houseOut = !!s.houseOut; nextLeaver = 0; if (houseOut) closeReentryPasses(); }
       roomShow(s, ev.now);
-      applyPhase(true);
+      applyPhase();
     }
     // Apply the projector state at receipt. Seat placement can wait for the art without shifting the room clock.
     if (!L || !seats.length) { pendingSnapshot = {...ev, show:null}; return; }
@@ -4803,7 +4662,7 @@
     }
     litterShown = litterEls.length;
   }
-  setInterval(() => { stepLitter(); if (show.intermissionUntil) drawBreakClock(); if (show.shadowRound) drawShadow(); }, 1000);
+  setInterval(() => { stepLitter(); if (show.intermissionUntil) drawBreakClock(); }, 1000);
 
   // ---------- start ----------
   Cinema.onWalkIn(onMessage);
@@ -4898,7 +4757,6 @@
       // Columns are TL->TR / 960 and TL->BL / 540: all four corners match the layout exactly.
       $('preshow').style.transform = `matrix(${(c.TR[0] - c.TL[0]) / 960}, ${(c.TR[1] - c.TL[1]) / 960}, ${(c.BL[0] - c.TL[0]) / 540}, ${(c.BL[1] - c.TL[1]) / 540}, ${c.TL[0]}, ${c.TL[1]})`;
       $('glowbloom').style.transform = $('preshow').style.transform;
-      $('house-curtain').style.transform = $('preshow').style.transform;
       placeSpill();
       placeAisleLights();
       placeBeam();
@@ -4939,7 +4797,7 @@
       const active = w => walkers.get(w.key) === w && w.sitting && w.seat && w.seen && !w.leaving && !w.out && !w.reeducating;
       preshowEvents = createHouseEvents({
         ready: kind => {
-          if (show.discussion || show.singAlongAt || show.shadowRound?.state === 'playing') return false;
+          if (show.discussion) return false;
           if (!L || !screenPoly || houseOut || shotsActive || director.follow || director.wantNext || director.outro) return false;
           if (kind === 'popcorn-run') return HALL_ON && dark();
           if (kind === 'aisle-vendor') return HALL_ON && show.phase === 'seating';

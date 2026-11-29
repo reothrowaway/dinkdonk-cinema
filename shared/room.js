@@ -28,8 +28,6 @@
 const fs = require('node:fs');
 const path = require('node:path');
 const HouseNotice = require('./house-notice');
-const ShadowRound = require('./shadow-round');
-const SingAlong = require('./sing-along');
 const {createDesk} = require('./discussion');
 
 const LOBBY = { CAP: 40, HARD_CAP: 55, CROWD: 14 };              // lobby.html CAP, HARD_CAP, CROWD
@@ -39,7 +37,7 @@ const AUD = { MAX_QUEUE: 270, QUEUE_QUIET_MS: 10 * 60000 };       // auditorium.
 // them all to the usher at once. While no lobby screen is open, a chatter quiet for this long has gone inside.
 const LOBBY_STALE_MS = 10 * 60000;
 const LITTER_FULL = 0.6;                                           // auditorium litter: its clock starts at 60% seated
-const SCREENS = ['auto', 'upnext', 'loading', 'audience', 'chart-flat', 'chart-scope', 'curtain', 'film'];  // panel picker
+const SCREENS = ['auto', 'upnext', 'loading', 'audience', 'film'];  // panel picker (charts, curtains removed 29 Nov 2026)
 const AVATAR_BLOCK = new Set(['JARVIS']);                          // shared/cinema.js AVATAR_BLOCK
 // auditorium.html YEE_EMOTES: the front ("wheelchair") row is theirs
 const YEE_EMOTES = new Set(['YEE', 'diNoThanks', 'YeeMODS', 'YeeLaugh', 'YeeSmug', 'nathanYee', 'TeddYEE', 'ComfYEE',
@@ -120,7 +118,7 @@ function createRoom({ file = null, layoutFile = null, emoteNames = () => new Set
       lobby: { roster: [], director: freshDirector() },
       auditorium: { roster: [], director: freshDirector(),
         show: { phase: 'seating', shot: 'push', lightsOn: false, house: '', houseOut: false, auto: true,
-          screen: 'auto', noticeText: '', shadowRound: null, singAlongAt: 0, intermissionUntil: 0, litter: true, fullAt: 0 } },
+          screen: 'auto', noticeText: '', intermissionUntil: 0, litter: true, fullAt: 0 } },
     },
   };
   // chat memory (not saved): last emotes and room per nick, like shared/cinema.js
@@ -129,7 +127,6 @@ function createRoom({ file = null, layoutFile = null, emoteNames = () => new Set
   const remember = (map, key, value) => { map.delete(key); map.set(key, value); if (map.size > 4000) map.delete(map.keys().next().value); };
   // latest screen reports, per page: { id, at, chatters } (only the leading screen's)
   const reports = { lobby: null, auditorium: null };
-  let previousShadow = '';
   // room-mode screens: page -> Map(id -> { send, obs, since })
   const subs = { lobby: new Map(), auditorium: new Map() };
   const lead = { lobby: null, auditorium: null };
@@ -180,7 +177,11 @@ function createRoom({ file = null, layoutFile = null, emoteNames = () => new Set
         if (!src) continue;
         if (Array.isArray(src.roster)) state.pages[p].roster = src.roster.filter((e) => e && typeof e.key === 'string');
         if (src.director) Object.assign(state.pages[p].director, src.director, { wantNext: false });
-        if (p === 'auditorium' && src.show) Object.assign(state.pages[p].show, src.show);
+        if (p === 'auditorium' && src.show) {
+          const { shadowRound, singAlongAt, ...show } = src.show;   // (both retired 29 Nov 2026)
+          Object.assign(state.pages[p].show, show);
+          if (!SCREENS.includes(state.pages[p].show.screen) && state.pages[p].show.screen !== 'notice') state.pages[p].show.screen = 'auto';
+        }
       }
       log(`room: loaded ${state.pages.lobby.roster.length} in the lobby, ${state.pages.auditorium.roster.length} in the auditorium`);
     } catch { /* first start */ }
@@ -461,10 +462,6 @@ function createRoom({ file = null, layoutFile = null, emoteNames = () => new Set
     const key = String(nick || '').trim().toLowerCase();
     if (!key) return;
     discussion.purge(key);
-    const show = state.pages.auditorium.show, round = show.shadowRound;
-    if (round?.wearer?.toLowerCase() === key || round?.winner?.toLowerCase() === key) {
-      show.shadowRound = null; emitShow(); changed();
-    }
     for (const page of PAGES) {
       // the pages run their own exit (a janny escort, a fade): the room only forgets them
       const P = state.pages[page];
@@ -486,7 +483,6 @@ function createRoom({ file = null, layoutFile = null, emoteNames = () => new Set
     if (!d || typeof d !== 'object') return;
     if (type === 'MSG') {
       discussion.receive(d.nick,d.data);
-      if (ShadowRound.guess(state.pages.auditorium.show.shadowRound, d.data, d.nick, Date.now())) { emitShow(); changed(); }
       onMessage(d);
     }
     else purge(d.data);
@@ -585,7 +581,7 @@ function createRoom({ file = null, layoutFile = null, emoteNames = () => new Set
       case 'peek': if (page === 'lobby') peek(typeof c.spot === 'string' ? c.spot : 'any'); break;   // (test hook too)   // (no panel button: a test hook, /ctl/cmd {cmd: 'gag'})
       case 'reset':
         P.roster = [];
-        if (page === 'auditorium') { HouseNotice.apply(P.show, {withdraw:true}); P.show.shadowRound = null; P.show.houseOut = false; P.show.fullAt = 0; P.show.intermissionUntil = 0; emitShow(); }
+        if (page === 'auditorium') { HouseNotice.apply(P.show, {withdraw:true}); P.show.houseOut = false; P.show.fullAt = 0; P.show.intermissionUntil = 0; emitShow(); }
         d.wantNext = false;
         emit(page, { t: 'clear' });
         log(`room: ${page} cleared from the panel`);
@@ -626,13 +622,6 @@ function createRoom({ file = null, layoutFile = null, emoteNames = () => new Set
         if (page === 'auditorium') applyShow(c);
         break;
     }
-    if (page === 'auditorium' && P.show.shadowRound && (!ShadowRound.allowed(P.show) || c.cmd === 'runEvent' || (c.cmd === 'screen' && c.value === 'auto'))) {
-      P.show.shadowRound = null; emitShow();
-    }
-    if (page === 'auditorium' && P.show.singAlongAt &&
-        (!SingAlong.allowed(P.show) || ['reset','runEvent'].includes(c.cmd) || (c.cmd==='screen' && SCREENS.includes(c.value)))) {
-      P.show.singAlongAt = 0; emitShow();
-    }
     if (page === 'auditorium') {
       if (c.cmd==='reset' || c.cmd==='runEvent' || (c.cmd==='screen' && SCREENS.includes(c.value))) discussion.close();
       else discussion.reconcile(P.show);
@@ -667,17 +656,6 @@ function createRoom({ file = null, layoutFile = null, emoteNames = () => new Set
       // the panel's cinema screen picker: auto follows the phase (slides, then the film), or one slide / the film held
       case 'screen': if (SCREENS.includes(c.value)) { HouseNotice.forget(s); s.screen = c.value; s.intermissionUntil = 0; emitShow(); } break;
       case 'houseNotice': if (HouseNotice.apply(s, c)) emitShow(); break;
-      case 'shadowRound':
-        if (c.action === 'end') { s.shadowRound = null; emitShow(); }
-        else if (c.action === 'start' && ShadowRound.allowed(s) && !s.shadowRound && !s.singAlongAt) {
-          s.shadowRound = {state:'waiting', end:Date.now() + 30000};
-          emitShow();
-        }
-        break;
-      case 'singAlong':
-        if (c.action==='start' && SingAlong.allowed(s) && !s.singAlongAt) { s.singAlongAt=Date.now(); emitShow(); }
-        else if (c.action==='stop' && s.singAlongAt) { s.singAlongAt=0; emitShow(); }
-        break;
       case 'intermission':
         if ([0, 5, 10, 15].includes(c.minutes)) {
           if (c.minutes && s.intermissionUntil) break;
@@ -741,20 +719,6 @@ function createRoom({ file = null, layoutFile = null, emoteNames = () => new Set
   // once a second: queued chatters quiet for 10 min leave the queue, as in the page
   const timer = setInterval(() => {
     const A = state.pages.auditorium;
-    if (A.show.singAlongAt && (!Number.isFinite(A.show.singAlongAt) || !SingAlong.allowed(A.show) || Date.now()>=A.show.singAlongAt+SingAlong.duration)) {
-      A.show.singAlongAt=0; emitShow(); changed();
-    }
-    const round = A.show.shadowRound;
-    if (round) {
-      const now = Date.now();
-      if (!ShadowRound.allowed(A.show) || now >= round.end) {
-        A.show.shadowRound = null; emitShow(); changed();
-      } else if (round.state === 'waiting') {
-        const players = ShadowRound.candidates(reports.auditorium, A.roster, emoteNames(), now);
-        const nextRound = ShadowRound.begin(players, previousShadow, now);
-        if (nextRound) { A.show.shadowRound = nextRound; previousShadow = nextRound.emote; emitShow(); changed(); }
-      }
-    }
     checkFull();
     if (subs.lobby.size && !stallGag()) peek();   // (only while a lobby screen is watching: nobody would see it otherwise)
     for (const e of [...A.roster]) if (!e.seat && Date.now() - e.last > AUD.QUEUE_QUIET_MS) removeEntry('auditorium', e.key, 'quiet');

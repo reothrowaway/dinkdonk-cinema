@@ -3,7 +3,7 @@ const {randomUUID} = require('node:crypto');
 
 function eligible(show) {
   return show.phase === 'up' && show.screen === 'auto' && !show.houseOut &&
-    !show.intermissionUntil && !show.singAlongAt && !show.shadowRound;
+    !show.intermissionUntil;
 }
 function questionText(value) {
   if (typeof value !== 'string') return '';
