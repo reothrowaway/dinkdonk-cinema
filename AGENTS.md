@@ -10,7 +10,7 @@ runs) a DinkDonk movie night. People in Destiny.gg (DGG) chat become small walke
 
 | Scene | File | Art |
 |---|---|---|
-| Lobby (main screen): a pre-rendered isometric late-90s cinema on a rainy night | `lobby.html` | `roxy3d/out10s/` (base and mist, Brief 96, 13 Nov 2026: claw machine in the arcade's place; `?artdir=out10r` = the one before) with props pack `roxy3d/out10ps/` (jukebox, TV), `roxy3d/out10mist/`, `roxy3d/out10m/` (street marquee), `roxy3d/out10l/` ("Dear Leader" poster), `roxy3d/out10p/` (claw machine, jukebox, TV). Second look, the dark "moody lobby" (Brief 104, 18 Nov 2026): `roxy3d/out10t/` + `out10tps/`, `out10tm/`, `out10tl/`, picked by the panel's "Lobby look" or `?look=moody` (old `?look=gamer` still works) |
+| Lobby (main screen): a pre-rendered isometric late-90s cinema on a rainy night | `lobby.html` | The dark magenta/cyan "moody lobby" (Brief 104, 18 Nov 2026), the only lobby since 28 Nov 2026: `roxy3d/out10t/` (base, mist maps) with its layer packs `out10tps/` (jukebox tubes, TV glow), `out10tm/` (street marquee), `out10tl/` ("Dear Leader" poster). The old normal look `roxy3d/out10s/` (Brief 96) is retired; `?artdir=out10s` still shows it for comparison |
 | Auditorium: seats, lights down and up, the film pinned onto the big screen | `auditorium.html` | `roxy3d/qa11/` (draft 14 = draft 13 + the entrance corridor) |
 
 `roxy.html` and `roxy-qa.html` are **redirect stubs** left over from the old name. Never edit them, and never put
@@ -23,7 +23,7 @@ uses it), [docs/lobby.md](docs/lobby.md), [docs/auditorium.md](docs/auditorium.m
 ## Run and check
 
 ```bash
-node standby-server.js            # serves this folder on http://127.0.0.1:18770 (start-all.bat starts everything)
+node standby-server.js            # serves this folder on http://127.0.0.1:18770 (start-all.bat starts the services; it never opens OBS or the control panel)
 ```
 
 - Lobby: `http://127.0.0.1:18770/lobby.html?everyone=1`
@@ -96,21 +96,25 @@ to fill it, and look at it (screenshot) and at the browser console (it should sh
 
 ## Model assignments for art
 
-**Lobby and auditorium Blender design (owner, 28 Nov 2026).** Assign the design pass to **GPT-6.2 Astra** with
-**high effort** and **normal speed** (default service tier). This applies to both rooms: the lobby and the
-auditorium, their scenes and their props. Astra researches the
-subject, develops the ImageGen concept, builds the editable Blender model, renders the draft and revises it
-after independent visual review. When a lobby or auditorium design request starts in Claude, hand the design brief to Astra.
+**All design and visual work goes to GPT-6.2 Astra (owner, 28 Nov 2026).** Every design or visual job, in both rooms
+and for every item, scene, prop, look, sprite or animation, is Astra's, at **high effort** and **normal speed**
+(default service tier). That includes the Blender work Claude Fable 5.2 used to do (the 12 Nov assignment, now
+retired): blockouts, styled drafts, layer and production renders, art packs. Claude does not do design or Blender work
+itself and does not hand it to Fable. Every design follows one workflow
+([art pipeline](docs/art-pipeline.md#lobby-and-auditorium-prop-redesigns)):
 
-**Other Claude-led Blender work** (outside the lobby and auditorium design pass). The owner’s 12 Nov assignment uses Claude Fable 5.2 at high effort for this work.
-Claude Opus 5.5 handles QA, critiques, checks, packing reviews and page work. Astra
-works on all of it too (see "Working together"). Fable's part is what the Codex CLI
-used to do in Blender: building and editing the scenes from the numbered briefs (`roxy3d/BRIEF-NN-*.md`),
-blockouts, styled drafts, and the layer and production renders. In Claude Code that is a subagent with the model set
-to Fable 5.2 and the effort set to high (Agent tool: `model: "fable"`, `effort: "high"`), given the brief as its task
-and run in the background. It writes only inside `roxy3d/` and reports in `roxy3d/NOTES-NN.md`, exactly as Codex
-did. The read-only second-opinion critique of a draft goes to an Opus 5.5 agent (`model: "opus"`), or is skipped
-when the owner says so. Claude runs Fable’s assigned Blender jobs directly through the Claude Code agent tool.
+1. **Research online first.** Find photos of every part that makes up the item or items, not one picture: for the claw
+   machine that is the cabinet, the claw, the plushies inside and the prize chute, plus the real setting. Start with a
+   Google Images search of the owner's exact words. Link the sources in the notes.
+2. **ImageGen drafts** from those references, framed like the room's fixed camera.
+3. **Blender**: build the selected draft as an editable model and render it from the room's camera and lighting.
+   Show three labeled images: 1. what is there today (original render or page drawing), 2. the ImageGen draft,
+   3. the Blender render.
+4. **Independent review**: a read-only Opus 5.5 agent compares 3 with 2 at the size the item has in its room; Astra
+   fixes and renders again until the review passes.
+
+Claude (Opus 5.5) orchestrates: it writes the briefs (`roxy3d/ASTRA-NN-*.md`), runs the Astra jobs, gets the
+independent reviews, checks the results, wires approved art into the pages and ships it.
 
 A brief states what to change, what must stay the same, the exact deliverable (for example the single draft
 image) and "write only inside roxy3d/". It ends with a STATUS line.
@@ -119,7 +123,7 @@ image) and "write only inside roxy3d/". It ends with a STATUS line.
 
 Owner, 27 Nov 2026: GPT 6.2 Astra (OpenAI) is a full collaborator on the whole project: pages, server, hosting,
 packaging, art, Blender, QA and performance. Both agents can pick up or review each other's work, subject to the
-art assignments above. Claude Code (Opus 5.5, Fable 5.2) and Astra work in the same
+art assignments above. Claude Code (Opus 5.5) and Astra work in the same
 folder on the same PC, often at the same time.
 
 - **Why two agents: even weekly usage** (owner, 28 Nov 2026). The point of working with both is to split the work so

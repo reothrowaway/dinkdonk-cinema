@@ -133,8 +133,8 @@ The header comment lists only some of these. This table is from the actual `q.ge
 
 | Option | Default | Effect | Where |
 |---|---|---|---|
-| `artdir=<name>` | `out10s` | Art pack folder under `roxy3d/` (non `[a-z0-9_-]` stripped), e.g. `out10` (the pack before Brief 95). With `manifest.brief95` the page hides what that pack bakes (`bakedBy95`) | `ART`, `bakedBy95` |
-| `look=moody` | `normal` | The moody lobby (Brief 104, 18 Nov 2026; first called "gamer": `look=gamer` still works and `gamer` stays the stored setting value): the dark magenta/cyan pack `roxy3d/out10t/` with its own layer packs (`manifest.brief104.layer_packs`: `out10tps`, `out10tm`, `out10tl`), mist maps and an indoor chatter tint from `manifest.scene_light`. The panel's "Lobby look" (setting `look`, `shared/settings.js`) overrides the link and reloads the page on change; `artdir=` still wins. The boot waits up to 1.5 s for the panel's settings (`ctl=0`: at once) | `settleLook`, `loadSceneLight`, `sceneLook` |
+| `artdir=<name>` | `out10t` | Art pack folder under `roxy3d/` (non `[a-z0-9_-]` stripped), e.g. `out10` (the pack before Brief 95). With `manifest.brief95` the page hides what that pack bakes (`bakedBy95`) | `ART`, `bakedBy95` |
+| (no `look=`) | moody | One lobby since 28 Nov 2026 (owner): the moody lobby (Brief 104; first called "gamer", so the code's `LOOK` stays `'gamer'`): the dark magenta/cyan pack `roxy3d/out10t/` with its own layer packs (`manifest.brief104.layer_packs`: `out10tps`, `out10tm`, `out10tl`), mist maps and an indoor chatter tint from `manifest.scene_light`. The normal look (`out10s`), the panel's "Lobby look" and the `look` setting are retired; old `look=moody` / `look=gamer` links still load the lobby. `artdir=` still forces a pack | `settleLook`, `loadSceneLight`, `sceneLook` |
 | `art=flat` | off | Skip the art; flat canvas blockout | `loadArt`, :3461 |
 | `marquee=0` | on | Leave out the street marquee (layer pack `roxy3d/out10m/`, 10 Nov 2026) | `MARQ_ON`, `mergeMarquee` |
 | `mqbody=0` | on | The marquee body as its 24 depth slices only. Default: the whole body picture (`out10m/body.png`) lies under the slices, so no thin lines show across the canopy roof where two slices meet at a fractional zoom (11 Nov 2026) | `mergeMarquee` |
@@ -156,7 +156,7 @@ The header comment lists only some of these. This table is from the actual `q.ge
 | `refl=0` | on | Disables the mirrored emote on wet pavement. It follows the actual sprite and meets its feet at rest. | `.figure-ground.wet` |
 | `beams=0` | on | No headlight beams from passing cars in the extra rain (`uHL` in `RAIN2_FS`) | `setHeadlights` |
 | `snark=0` | on | No snarky one-liners from the staff | `.snark` |
-| `bridge=0` | on | No "BRIDGE OUT" road-works board on the street | `.rwboard` |
+| `bridge=1` | off | The "BRIDGE OUT" road-works board's dot text and beacons on the street (owner, 28 Nov 2026: removed by default; its body is still baked into `out10t` until the next lobby render) | `.rwboard` |
 | `leader=0` | on | No "Dear Leader" poster by the box office at all | `LEADER_ON` |
 | `leaderart=0` | on | Use the page-drawn placeholder instead of the rendered poster pack `roxy3d/out10l/` (`leader.json`, loaded after the marquee pack) | `mergeLeader` |
 | `posters=0` | on | No extra lobby posters (the J6 video, the "Dogtober 7th" documentary) | `.pst` |

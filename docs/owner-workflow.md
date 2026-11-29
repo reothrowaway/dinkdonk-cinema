@@ -15,14 +15,14 @@ workflow, including how the AI agents are used. For code details see the other d
 | Chat | a local Destiny.gg relay (the DSA OBS overlay) on port 18765, kept outside this repo |
 | Control | `control.html` in a normal browser: pick the scene, run the director, send commands |
 
-`start-all.bat` starts everything, and anything already running is left alone:
+`start-all.bat` starts the services, and anything already running is left alone:
 
 1. the chat relay (port 18765)
 2. the standby server, `start-standby.bat` (port 18770)
 3. the OBS bridge, `start-obs-bridge.bat` (port 18790)
-4. OBS with the right profile and collection
 
-It then opens the control panel. VLC (the movie) is opened by hand.
+OBS, the control panel (`http://127.0.0.1:18770/control.html`) and VLC (the movie) are opened by hand (owner, 29 Nov
+2026: the script must not open OBS or the control panel).
 
 ### Browser source URLs
 
@@ -144,7 +144,7 @@ is shown a scene (a screenshot or a link), it is always with `everyone=1` and re
 
 ## A movie night
 
-1. Run `start-all.bat`. Check that OBS has loaded the "Moobies 1440p poll" collection.
+1. Run `start-all.bat`, then open OBS yourself with the "Moobies 1440p transitions" collection.
 2. While waiting, show the lobby. Chatters walk in from the street, queue at the box office and snack bar, and talk
    in speech bubbles. The dinkdonk.mov poll goes next to the lobby ("Lobby + Poll setup"); the lobby has no green
    screen of its own.

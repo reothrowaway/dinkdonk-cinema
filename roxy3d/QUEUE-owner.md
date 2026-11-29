@@ -525,3 +525,17 @@ onto real walls; ripples read as ring outlines in a still - check they stay soft
       numpy/scipy/scikit-image/Pillow, Blender 5.2+ and ffmpeg. Read the skill's code before installing it.
     - Open: which picture to start from (Google Images search of his wording first, or his own image).
     - Usual art workflow: one draft still first, Opus critique, full render only on his word; Blender work by Fable.
+92. Owner 28 Nov 2026: one lobby. The moody lobby is the lobby; the normal lobby and the panel's Lobby look are
+    retired; the BRIDGE OUT sign goes. DONE 28 Nov: live everywhere (5c2a6909); the board's body leaves the art with
+    the next lobby render (item 94).
+93. Owner 28 Nov 2026: a Moody look for the auditorium, made with the Astra design workflow (research, ImageGen,
+    Blender); he compares it with today's auditorium before anything goes live. Astra job 02, drafts in
+    roxy3d/aud-moody/.
+    29 Nov 2026, owner picked: Blender draft 02 = LIGHTS-UP state, draft 03 (concept 03, practical lights only) =
+    LIGHTS-DOWN state of the moody auditorium (same geometry, only the lighting differs). Polish later (review
+    points in review-moody-aud-draft03.md: right curtain folds, less violet sconce wash, warmer rear landing, softer
+    corridor pools; the page must not stack its own lights-down dimming on draft 03). Production renders, layer
+    packs and page wiring wait for the owner's word.
+94. Owner 28 Nov 2026: everything static the page draws should be made in Blender, "so they look like the rest of the
+    scene", with animations like the doors (example: the poll screen's roll-out/roll-in and its projector). Audit of
+    the list: roxy3d/lobby-items/page-drawn-audit-28nov.md. Astra job 03, stage A = poll screen + projector (LIVE everywhere 29 Nov, out10tpoll).
