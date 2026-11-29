@@ -4046,3 +4046,14 @@ Produced the lights-up and lights-down plates, depth layers and animated door sh
 - Checked on test server 18772 with real chat (57 walkers), headless Edge GPU off: 15 of 15 state checks after a fix
   (Movie left a stale push flag: applyPhase after it), panel clicks Film then Credits, 0 console errors on both pages.
   Screenshots in the session scratchpad. Not done: live promotion (waits for the owner), OBS check, perf pass.
+- PROMOTED (owner OK, 29 Nov 2026): control.html + auditorium.html + shared/room.js + docs, a098fc26, pushed. Live
+  files backed up in backups/panel-regroup-29nov/live/. Hosted: deployed, healthz ok, 11,964 files = local build by
+  SHA-256. Zip: rebuilt with --base-package (Desktop/customchat, the relay source, is gone) into dist/pkg-panel/ and
+  moved to dist/DinkDonk-Cinema.zip (961 MB, sha256 67d74f70...). Smoke test on 18775 with real chat: fresh room seated
+  26 in 40 s, Film and Credits states right, all new cards present, 0 console errors on both pages.
+- Incident: a first plain `node package/build.js` tried to delete dist/DinkDonk-Cinema/ while the lag session's relay
+  (18774) runs from its chat-relay/ folder; EPERM stopped it but the folder's files were gone. chat-relay/ was restored
+  from the 16:19 zip (27 files); other files in that old extracted folder may be missing, so treat dist/DinkDonk-Cinema/
+  as stale (the current extracted package is dist/pkg-panel/DinkDonk-Cinema/). The relay process kept running.
+- The live server 18770, relay 18765 and OBS bridge 18790 were already down when this session started; not restarted.
+  When 18770 starts again it loads the new room.js. Not done: OBS check of the panel, perf pass.
