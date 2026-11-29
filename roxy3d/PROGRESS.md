@@ -4014,3 +4014,16 @@ Produced the lights-up and lights-down plates, depth layers and animated door sh
   The owner saw the flicker BEFORE the items merge, so his original report may be something else (the cinema filter
   director changes the look every 30 s; OBS-specific load). Open: ask the owner which room/moment.
 - Recreated `roxy3d/qa-night/rec/` (the portable QA OBS records there; it went with the 29 Nov clean-up).
+
+## 29 Nov 2026 (Claude): moody fly-through and T1/T2/T3 LIVE everywhere
+
+- Astra job 05 rendered the finals on RunPod (EU-RO-1, RTX 4090s, 4 workers each): total spend $5.38 of the owner's
+  $10 ($1.25 drafts incl. a stopped first try, $4.13 finals); zero pods and volumes left. The owner waived the motion,
+  flash and rain checks for this job; the drafts' cut sheet matched the pages at all 7 cuts.
+- Owner: "ship it". Promoted `fly/transition-v11/` -> `fly/transition/` (transition.webm, camera table; on disk only,
+  the folder is not in git) and `aud111/page/final/` -> `aud101/page/final/` (T1-T3 webm, hold plate; camera tables and
+  screen corners byte-identical). Merged `art/moody-videos` (scenes fly/v11, aud111 and scripts; notes
+  NOTES-A05-moody-videos.md) as 65a12112, shots bf9d82db. Backups: backups/2026-11-29-pre-moody-videos/.
+- Hosted: 7 changed files, healthz ok, 11,964 files = local by SHA-256. Zip (961 MB) holds the new videos; smoke test
+  with real chat: lobby clean, auditorium 15 of 35 seated, no new errors. Not done (owner skipped recordings): the
+  portable-OBS recording of the new transition.
