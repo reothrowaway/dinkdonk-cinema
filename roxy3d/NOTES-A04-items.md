@@ -1,0 +1,91 @@
+# Batch B · Five Blender items for the moody lobby
+
+29 Nov 2026 · Astra · Draft 01 for Claude's independent review
+
+The editable scene, five comparison sheets, the 1280 × 720 lobby still and the transparent review layers are in the live checkout's local `roxy3d/items-b/`. The builder is [build_items_b01.py](build_items_b01.py) on branch `art/items-batches`. The working images and render measurements are in the live checkout's `roxy3d/qa-night/items-b-28nov/`.
+
+## What the reviewer is seeing
+
+Each left panel is a crop of a real page capture. The payphone, gumball, poster and menus use Claude's audit PNGs. A chat bubble crossed the payphone during the audit. The middle panel therefore uses the same crop of the unobstructed wide shot as its design reference. The audit's wide shot put the gnome behind the bench. For that sheet, A03's real-chat `today.png` shows the same CSS body clearly at floor spot 5. The middle panels are separate ImageGen drafts. Each right panel shows modeled geometry, cropped from the original dimetric camera. Only the gnome's emote head is composited over its body.
+
+Google Images searches began with the five brief headings. The direct Google requests returned no usable image thumbnails. Component image searches, manufacturers' galleries, period photographs and the original audit supplied the references below. The 1998 Canton Cinema lobby photo and the first-generation concession photo show the service environment. [Canton Cinema 6, August 1998](https://archive.cantonpl.org/observer/1998/08_Aug%201998/08-09-1998.pdf) · [PVR concession history, pp. 26–27](https://archives.nseindia.com/corporate/BR_PVR_2021_2022_20220800084.pdf)
+
+The four fixture prompts shared this opening. “Make one refined Blender-buildable art concept for this exact crop of a pre-rendered isometric cinema. Image 1 is the edit target. Keep camera, crop, scale and surrounding room fixed.” The gnome used its own complete prompt.
+
+## Payphone
+
+The AT&T brochure identifies the single-slot instrument and its mounting options. The 1D2 restoration pictures show the receiver, hook, cord, keypad, housing, instruction cards, coin hardware and wall-mounting studs. Bell System Memorial also shows the enclosure and wall plate. [AT&T public telephone brochure](https://www.telephonecollectors.info/index.php/browse/document-repository/catalogs-manuals/western-electric-bell-system/marketing-documents-by-date/13147-att-public-telephones-brochure-circa-1984/file) · [1D2 restoration and mounting](https://github.com/jcs/payphone) · [Bell System Memorial photographs](https://memorial.bellsystem.com/telephones-payphones.html) · [Instruction-card examples](https://payphonehistory.com/payphone-instruction-cards)
+
+**Concept prompt.** Refine only the payphone within its existing exact outline. Period US Western Electric 1D2: satin stainless housing, narrow black wall backboard and shallow flat-top dark hood/side cheeks, black left handset, flexible armored cord with U loop, 3x4 keypad on right, single coin slot, pale upper card and lower return flap. Preserve the dull warm key and cyan reflected rim. Readable industrial surfaces.
+
+The model has folded hood panels, a separate backplate and gasket, twelve numbered keys, two receiver cups, a curved grip, hook, ribbed cord, slot bezel, printed card and return flap. It sits on the ticket-wall plaster at world X 3.106. The real wall light leaves the cheek and handset darker than the concept. The cyan streak on the outside of the hood comes from the room.
+
+## Gumball machine
+
+The exploded parts reference identifies the globe seals, spinning mechanism, cap lock and dispensing wheel. The assembled counter machine and accessory stand establish how the cast body sits on the counter with its foot exposed. The parts catalog also shows the candy colors. [Carousel replacement parts and diagram](https://www.gumball.com/collections/carousel-gumball-machine-parts) · [Lid, globe, coin mechanism and rod sequence](https://www.gumball.com/pages/top-lid-carousel-gumball-machine-adjust-center-rod) · [Complete machine and optional pedestal](https://www.gumball.com/products/original-king-carousel-and-stand)
+
+**Concept prompt.** Refine only this 1990s counter gumball vendor, clear round glass globe with loose colored balls in its lower half and air above. Cherry-red enamel low dome with lock, cast tapered red foot on the counter, silver coin crank and separate downturned chute. Match the existing size, subdued pink and cyan reflections and three-quarter angle. Keep its feet on the counter.
+
+The glass shell reflects the actual fixtures. Individual candy meshes occupy staggered layers with an air gap above them. The assembled red foot rests on the granite at Z 0.600. The machine has a gasket, locking lid, coin entrance, crank, throat, flap and captive screws. Its bright register-side reflections and warm red cap differ from the darker burgundy concept.
+
+## The J6 Video
+
+The case references show the metal edge, protected paper insert and coming-attractions dater. The cassette shell, reel windows and recessed label provided the shallow printed motif. The wording and timing come directly from the page. [Bass poster cases](https://www.bassind.com/graphic-display-systems/movie-theater-displays/poster-cases/) · [Vista corridor installation](https://www.fastsigns.com/sub/57608/documents/catalog/Catalog_-web-compressed.pdf) · [VHS cassette photographs](https://www.sandiego.gov/sites/default/files/vhs_guide.pdf)
+
+**Concept prompt.** Replace only the printed insert in the left wall frame. A sober 1990s documentary teaser on midnight navy paper with a restrained blind-embossed analog VHS cassette silhouette in upper middle, small gold COMING SOON, condensed ivory THE J6 / VIDEO low in the frame, a small footer A DESTINY PRODUCTION. Leave a dark band for runtime date stickers. Dark metal rim, restrained pink picture-light glint. Foreground projector and restroom partition overlap at precisely the existing edges. Remove the old stickers from this insert.
+
+The insert uses editable Blender type, a shallow cassette relief and a narrow metal lip inside the existing frame. The projector really sits in front. I moved COMING SOON below the cassette so it remains visible. The runtime polygon cuts the bottom-left corner along the restroom wall. **Keep the six stickers live** on a transparent, clipped version of the current `.pst` parent. The render already contains the permanent print. Its blank band accepts the original 2024, SPRING, SOON, 2026, SOON™ and AFTER HL3 stack on the existing three-minute clock. The proof shows bare paper for review.
+
+## Concession menu boards
+
+First-generation cinema concessions establish the menu placement. The sign maker's gallery shows the physically separate letters, tracks, lightbox faces and dark perimeter cases. [Cinema concession history](https://archives.nseindia.com/corporate/BR_PVR_2021_2022_20220800084.pdf) · [Goodwin & Goodwin cinema signs and menu lightboxes](https://www.goodwinandgoodwin.com/sign-gallery/cinema-signs/)
+
+**Concept prompt.** Refine only the two long diagonal concession menu strips. Thin bronze-black metal cases, amber-white opal acrylic lightbox, two very fine translucent retaining tracks with dark individual condensed changeable letters. First board POLITICS SLOP  $2.75; second board DRAMA SLOP  $5.25. Keep the exact positions, sizes, common perspective, and room. No additional copy. Match the existing warm pink counter spill.
+
+Both boards have an editable case, diffuser, retaining tracks and two editable lettering objects. The title curves change together at frame 481, twenty seconds into the 24 fps timeline. The four lit images exist separately. They retain the page's POLITICS SLOP $2.75 / CODE DESTINY: 0% OFF and DRAMA SLOP $5.25 / NOTHINGBURGERS $3.50. The physical rails are finer at stream size than the ImageGen version.
+
+## Garden gnome
+
+Workshop photos show fired and painted clay. The standing-gnome photograph shows a belted tunic and boots. The manufacturer's Fritz figure is a further reference for the hands-in-pockets pose and feet. [Griebel workshop sequence](https://www.etta-bengen.de/media/Welt.pdf) · [Historical ceramic figures](https://www.usti.cz/images/turistum/tiskoviny/2015_brozura_lokalni_znacky_CZ_ENG.pdf) · [Griebel standing garden figures](https://zwergstatt-graefenroda.de/kategorie/alle/gartenzwerge/)
+
+**Concept prompt.** Make a design draft over this precise fixed isometric camera crop. Preserve the original existing flat emote face and yellow-green pointed hat pixel for pixel, and keep the boot soles on the exact same spot. Replace only the blue CSS body with a tiny, real hand-painted cast ceramic garden gnome torso. Cobalt blue flared work coat, folded lapels, two arms with hands tucked into the coat pockets, a dark brown belt with squat brass rectangular buckle, two individually modeled rounded dark chestnut boot toes on a very thin clay foot base and a soft contact shadow. Body still only 17 pixels high under the original 24px emote at stage scale. Keep it short, stout, benign; match the current proportions. Magenta light from above right and dark blue fill from left. Preserve all floor crop, isometric angle, existing head and position. No added text.
+
+The seven placements share mesh data. Each receives its own lighting from the 104 scene, from the bright floor pool to the shadow behind the claw machine. The handoff includes seven separately lit headless bodies. The draft shows the original 27 × 30 NiceMeMe PNG at the page's 24 px head height on spot 5. Its lower four pixels overlap the coat as in the page. The boots, sleeve glints and buckle read at room scale. The small pocket details are easiest to see enlarged. [DGG emote](https://cdn.destiny.gg/4.68.0/emotes/5fad994ca9712.png)
+
+## Layer placement
+
+All coordinates below are CSS stage pixels on the 1920 × 1080 stage. The `draft-layers/` files use straight RGBA. Each has a 1× PNG and an `@2x.png` at twice the listed dimensions. The rectangles include antialiasing and shadow margins. Place the PNG at the listed top-left without skew or brightness filters, which the Blender camera and materials already supply.
+
+| File stem | Top-left | Size | Depth and behavior |
+|---|---:|---:|---|
+| `payphone` | 794, 483 | 50 × 75 | 1792, original 40 px fixture anchored at 799, 490 |
+| `gumball` | 1165, 645 | 41 × 64 | 2343, original 33 px fixture anchored at 1169, 650 |
+| `j6` | 761, 261 | 59 × 99 | Same stacking context as `#lifefx` (3), immediately below live stickers. Projector holdout and lower-left cut included |
+| `soda`, `soda-alternate` | 1178, 590 | 112 × 76 | Original 105 × 14.5 face at 1181.5, 594, slope +0.5 |
+| `nachos`, `nachos-alternate` | 1295, 648 | 116 × 78 | Original 109 × 14.5 face at 1298.5, 652.5, slope +0.5 |
+
+For the menu swap, keep `buildSlop`'s existing horizontal clipping per `partition_right.depth_slices` and `sl.z_index + 1`. The five SODA slices use 1904, 2000, 2096, 2191 and 2287. The six NACHOS slices use 2000, 2096, 2191, 2287, 2382 and 2478. This preserves the clerks' foreground depth. The clock selects the regular or alternate pair every 20 seconds.
+
+| File stem | Page spot (u, v) | Top-left | Size | Walker depth |
+|---|---|---:|---:|---:|
+| `gnome-1` | 12.2, 6.1 | 1249, 874 | 34 × 32 | 2830 |
+| `gnome-2` | 10.55, 8.45 | 1009, 895 | 34 × 32 | 2900 |
+| `gnome-3` | 10.6, 5.6 | 1183, 811 | 34 × 32 | 2620 |
+| `gnome-4` | 12.6, 4.35 | 1378, 834 | 34 × 32 | 2695 |
+| `gnome-5` | 9.2, 5.6 | 1099, 769 | 34 × 32 | 2480 |
+| `gnome-6` | 11.6, 7.6 | 1123, 901 | 34 × 32 | 2920 |
+| `gnome-7` | 8.0, 1.2 | 1291, 601 | 34 × 32 | 1920 |
+
+Gnome files contain the complete figure below the neck, including the contact shadow. Position the same live head at the existing fractional spot anchor and keep the current room occluders. Spot 4's floor Y is 858.5. Its PNG origin rounds to the nearest stage pixel.
+
+## Render and reproduction
+
+The builder opens `lobby104/bundle104/bundle/pipe/scene.blend` read-only, adds the geometry to the interior receiver sets, packs the two typefaces and saves `items_b01.blend`. The saved scene opens with one visible gnome and the first pair of board lines. It retains the room geometry, original orthographic camera and light rigs. In the layer renders, the room stays available for lighting and reflections. The projector masks the paper. The transparent contact shadows under the loose props are modeled penumbras.
+
+The two local OptiX draft exposures use 3× stage sampling, up to 192 Cycles samples, 48 minimum and a 0.012 adaptive threshold. The final still composites the five items over the approved 104d frame-zero weather image. The plate's SHA-256 is `7f5263d867340ad7e2a8d5038ad067da7b065e1d6aeed549b9996c375d5348a1`. This retains the approved room, rain, marquee and TV. Enlarged room backgrounds in the comparison sheets inherit the plate's 720p resolution.
+
+To reproduce, run Blender in background mode with `--factory-startup --python-exit-code 1 -P roxy3d/build_items_b01.py -- build`, then use `main` and `alternate` as the last argument, following the brief's disk, GPU and usage checks before each render. Finally, run the same script with a Pillow-enabled Python and `--assemble`. The latter uses the retained ImageGen concept JPEGs and DGG emote from the QA directory, the original audit crops and A03's gnome capture.
+
+The saved scene rendered the final main exposure in 19.46 seconds and the alternate menus in 11.78 seconds on the local RTX 3050. Internal checks found a missing poster header behind the projector, a stray globe edge in the SODA crop and an indistinct gnome collar. The final revision moves the header below the cassette, masks the menu diagonals, strengthens the collar and gives the payphone cord a larger transparent margin. All fourteen 1×/2× pairs have transparent borders. The alternate boards have different lettering, all seven body images differ, and the finished still matches the approved weather plate pixel for pixel outside the item rectangles.
+
+Claude's independent comparison is the next review step. Page integration, production rendering and delivery to the hosted lobby or zip await the owner's review.
