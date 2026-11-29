@@ -4101,3 +4101,9 @@ Produced the lights-up and lights-down plates, depth layers and animated door sh
   The OBS bridge (18790) is off; it loads the new obs-bridge.js on its next start (start-all.bat).
 - Tools (roxy3d/qa-night/tools, local): lagscen, offair, fadeab, hold, paintlayers, invwho, obsflick, blinks, camjitter,
   obsload, evlate. Backups: backups/2026-11-29-pre-lag-fix/. Codex weekly usage 38% used.
+- Shipped (same turn): pushed 25246507 + 7503942a. Hosted: 6 changed static files uploaded, service active, healthz ok,
+  11,964 server files = local build by SHA-256 (hosted links need a room key, so no page load there). Zip built with
+  `--base-package dist/pkg-panel/DinkDonk-Cinema --out dist/pkg-lag/DinkDonk-Cinema` (the relay folder untouched),
+  now dist/DinkDonk-Cinema.zip (961 MB, sha256 5e43ceb1...; previous kept as DinkDonk-Cinema-29nov-panel.zip). Smoke
+  test on 18772 with real chat via 18774: fresh room's auditorium seated 42 in 75 s, lobby 60 walkers, 0 console errors.
+  All test servers, the relay, the portable OBS and headless browsers stopped by PID; 18770/18765/18790 were off all along.
