@@ -4221,3 +4221,20 @@ Produced the lights-up and lights-down plates, depth layers and animated door sh
   GPU). The GPU sits at ~1,000 of 2,100 MHz under this bursty load; NVIDIA "Prefer maximum performance" for obs64.exe
   is untested (driver setting, owner's call). Chat during the runs: ~80 messages/min (measured on the relay); a
   movie-night burst of several hundred a minute was not available to test.
+
+## 30 Nov 2026 (Claude, perf session): the 60 fps stutter fixes LIVE everywhere
+
+- Owner: "Promote it". Live = the QA changes applied to the live files (diffs live vs QA are only the usual QA-only
+  lines): `auditorium.html` (walker containment, named glasses rule, fade-start split, litter by rows), `lobby.html`
+  (walker containment), `shared/aud-shots.js` (Astra's shot prep + `t3warm`), `shared/transition.js` (Astra's fly-through
+  prep). `obs-bridge.js` and `control.html` (Cut to lobby) came with the branch. Commits 1687998f + 1f12da59 (docs rows
+  for the new switches), main fast-forwarded and pushed. Backups: `backups/2026-11-30-pre-perf60/`.
+- Checked before going live (portable OBS 60 synced, test server 18773 from the branch, real chat via 18774): live
+  auditorium with 132 seated 29 late frames in the full scenario (QA copy 30-65, before 89-90), 0 errors; live lobby
+  2 late, 0 errors.
+- The owner's 18770, 18765 and 18790 were off; the bridge loads the new obs-bridge.js (Cut to lobby) on its next start.
+- Hosted: the 10 changed files uploaded, service active, healthz ok, 11,960 server files = local build by SHA-256.
+- Zip: `--base-package dist/pkg-trim/... --out dist/pkg-perf/...`, now dist/DinkDonk-Cinema.zip (961 MB, sha256
+  11b05aa7...; previous kept as DinkDonk-Cinema-29nov-trim.zip). Smoke test on 18772 with real chat (new
+  `qa-night/tools/smokepkg.mjs`, headless Edge attached before load): fresh room's auditorium seated 7 (first by 35 s),
+  lobby 19 walkers, 0 errors; panel 0 errors apart from a missing favicon.
