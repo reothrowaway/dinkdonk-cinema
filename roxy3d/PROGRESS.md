@@ -4180,3 +4180,43 @@ Produced the lights-up and lights-down plates, depth layers and animated door sh
 29 Nov 2026 (Astra) — Job 07 phase 2 on `perf/stutter-60fps-29nov`. The local Auditorium card now warms the nested lobby browser for five seconds before cutting back. Both directions share one temporary OBS item and recover it on bridge restart. After 60 seconds hidden with real chat, the largest lobby frame gap fell from 388.1 to 49.3 ms at 60 fps and from 565.5 to 38.9 ms at 30 fps. Verified both panel handlers, duplicate warm requests, restart cleanup, the reverse cut and keyed startup in private portable OBS. [Phase 2 measurements](NOTES-A07-stutter-audit.md#phase-2--warm-the-lobby-before-cutting-back-29-nov-2026) include settled baselines and uncapped headroom. The 60 fps run still had late frames. The account of the cut uses page callbacks. Stream output and added GPU memory were not measured. Branch only.
 
 29 Nov 2026 (Astra) - Job 07 phase 3, branch `perf/stutter-60fps-29nov`. The bridge and both panels protect the active warm-up on conflicting cuts. Cleanup failure and short OBS replies have explicit handling (3a, `d60a6c1e`). The QA room scripts now prepare shaders, video and emote atlases before the transition, use CPU decoded frames and slice atlas work. T1 frame 32 and flight frame 185 matched the original at every RGBA pixel. In real-chat OBS the largest 60 fps fly-start gap fell from 183.3 to 33.4 ms (34 to 2 missed intervals). The final Film-start comparison was 100.0 to 100.1 ms (43 to 53 missed), despite verifying that shader setup and 134 cell uploads moved to seating. At 30 fps the fly-start gap fell from 66.7 to 33.4 ms and the Film-start gap rose from 66.7 to 99.9 ms. Uncapped, the fly-start maximum fell from 210.5 to 21.3 ms. The recording still had a 550.1 ms gap near T3 start. Early prep holds the same full-size textures earlier. Incremental GPU memory was not isolated. [Phase 3 measurements and open issues](NOTES-A07-stutter-audit.md#phase-3---bridge-review-and-transition-preparation-29-nov-2026). Local 1080p60 recordings are `qa-night/job07/phase3-video/lobby-60.mp4` and `auditorium-60.mp4` in the same folder. Renderer changes remain in QA on this branch.
+
+## 29-30 Nov 2026 (Claude, perf session): 60 fps stutter pass, both rooms, and "OBS keeps both rooms loaded"
+
+- Owner: research every stutter at 60 fps in both rooms; maybe OBS keeps both rooms loaded and active. Branch
+  `perf/stutter-60fps-29nov` (worktree `../standby-perf60`) holds everything; per the 27 Nov rule nothing is promoted
+  to live, hosted or the zip until the owner says so. Astra job 07 (Codex session 01a2291c-755d-7372-b2cd-271a8c146d01):
+  phase 1 audit, phase 2 lobby warm-up, phase 3 review fixes + shot/fly prep (entries above).
+- Bench: test room 18771 (main) / 18772 (branch) with the full-house record (120 seated, 61 waiting, ~50-60 in the
+  lobby), private real-chat relay 18774, portable QA OBS 2560x1440 @ 60 (synced) and custom 30, test bridge 18773 with
+  real cuts to "Film fullscreen"; the owner's live room settings copied in (lobby look 5, auditorium look 4, director
+  off, RPG bubbles). Tools (local, roxy3d/qa-night/tools): stut60 (scripted census + GPU clock, TRACE/REC), stutwhy
+  (why each late frame was late; GPUTOP), stutuncap (uncapped leg), shotsbridge (T1/T2/T3 with the bridge), showhitch,
+  obsprof, layprobe, rafprobe, offpages, pixcheck/pix3, fadeparts.
+- Lesson: the first baselines (909/386 late) ran while Astra's job ran; they don't count. Timing and Astra jobs take
+  turns via the WORKING-ON GPU line.
+- Both rooms loaded: the off-program room is hidden by OBS (document hidden, rAF 0, timers ~1/s), also when never shown
+  since start; ~2 ms/s CPU, ~300-450 MB VRAM each; interleaved runs with/without two extra hidden pages: inside the
+  spread. The real cost is SHOWING a hidden room: it freezes while the GPU re-uploads and re-rasters (auditorium
+  450-600 ms, lobby 240-400 ms). The panel's Cut to cinema already warms first; Cut to lobby now too (Astra phase 2);
+  a scene switched by hand in OBS still freezes.
+- Fixes on the branch (QA copies, each with a ?name=0 switch):
+  - wcontain (both rooms): `.w { contain: layout size }`. DGG's REE emote animates `left`; every such change re-laid
+    out #world's ~4,900 positioned pieces: auditorium Layout 2.2 -> 0.1 ms per frame (lobby ~0.5 ms, 21-61 -> 12-14
+    passes/s). Frozen-page A/B: only animated content differs; lobby walker geometry identical.
+  - Glasses rule names the face parts instead of `> :not(.aud-glasses)`: the crowd-dark flip at each fade's end no
+    longer restyles ~6,900 elements (15-19 -> 3-5 ms); computed filters of all 128 emotes identical lit and dark.
+  - fadesplit: a fade's first frame keeps the row cadence (whole-room first update ~17 ms, legacy). litterrows: litter
+    fades by rows (all ~140 pieces every 8th frame before). Blink scan of recorded fades: no new one-frame flicker.
+  - t3warm: the room under the shot canvas comes back at T2's start (during the warm-up, film fullscreen on program)
+    instead of T3's: T3 worst on-air gap 501-566 -> 24-54 ms at 60, 332 -> 40 ms at 30.
+  - Astra phase 3: shot/fly prep before playback (cpuFrames, asyncShaders, primeBuffer, sliceAtlas, earlyPrep): fly
+    start 34 -> 2 missed intervals at 60; Film phase start without bridge 53 drops/167 ms -> 12/33 ms.
+- Results (portable OBS, real chat): auditorium full scenario at 60, interleaved: 30/65 vs 89/90 late per 110 s run;
+  at 30: 0 late both. Uncapped (headless): settled 226 vs 204 fps, zooms ~210 vs ~185, fades 120-158 vs 110-146.
+  Shot sequence with the bridge: Film start 68 vs 165 ms worst at 60 (85 vs 229 at 30), T3 as above. Lobby natural
+  3 min at 60: 3 (QA) vs 5 (live) late; auditorium natural 3 min: 2 vs 0; zoom cycles 0; look changes every 5 s: 0-1.
+- Left at 60 fps: mid-fade GPU-process raster (~400-650 ms/s on CrGpuMain during a fade vs ~160 at rest; no single
+  part dominates): 2-4 late per 8 s fade. Film start with the bridge: ~70 ms worst (OBS colour key + film share the
+  GPU). The GPU sits at ~1,000 of 2,100 MHz under this bursty load; NVIDIA "Prefer maximum performance" for obs64.exe
+  is untested (driver setting, owner's call). Not tested: heavy chat bursts (chat was quiet Sunday night).
