@@ -4219,4 +4219,5 @@ Produced the lights-up and lights-down plates, depth layers and animated door sh
 - Left at 60 fps: mid-fade GPU-process raster (~400-650 ms/s on CrGpuMain during a fade vs ~160 at rest; no single
   part dominates): 2-4 late per 8 s fade. Film start with the bridge: ~70 ms worst (OBS colour key + film share the
   GPU). The GPU sits at ~1,000 of 2,100 MHz under this bursty load; NVIDIA "Prefer maximum performance" for obs64.exe
-  is untested (driver setting, owner's call). Not tested: heavy chat bursts (chat was quiet Sunday night).
+  is untested (driver setting, owner's call). Chat during the runs: ~80 messages/min (measured on the relay); a
+  movie-night burst of several hundred a minute was not available to test.
