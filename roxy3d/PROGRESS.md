@@ -4291,3 +4291,17 @@ full room record ~130 seated) / 18775 (fresh room); no Astra GPU window during m
   with dozers' sleep lids (~6,870 -> ~7,500, flat from minute 20). No slow-down over an hour.
 - Left at 60: the lights fades (GPU-bound; NVIDIA "Prefer maximum performance" for obs64.exe still untested, owner's
   call), ~67 ms at the fly start, ~33 ms at the door, the first show without the panel warm-up.
+
+## 30 Nov 2026 (Claude, perf session): the second round LIVE everywhere
+
+- Owner: "Promote it". Live = the branch's QA changes applied to `auditorium.html`, `shared/aud-shots.js`,
+  `shared/transition.js` (live vs QA: only the usual QA-only lines; every live script tag checked). 68ef6d94 + docs
+  c2bc286c, main pushed. Backups: `backups/2026-11-30-pre-perf60-round2/`.
+- Checked on the live files (portable OBS 60, test server 18773, real chat via 18774): fly-through played, cards drawn,
+  0 page errors (4 late while recording); screen shots T1/T2/T3 render (hold plate + cards), 0 errors. T2 out of the
+  film without the bridge: 4-5 late (worst 100-150 ms) vs 3-4 (83-150) with `?bitmapPrep=0&emoteprobe=0`: no change.
+  Recordings sent to the owner: `qa-night/rec/2026-11-30 14-37-42.mp4` (fly), `14-40-09.mp4` (shots).
+- Hosted: the 6 changed files uploaded, service active, healthz ok, 11,960 server files = local build by SHA-256.
+- Zip: `--base-package dist/pkg-trim/... --out dist/pkg-perf3/...`, now dist/DinkDonk-Cinema.zip (sha256 d1146ceb...;
+  previous kept as DinkDonk-Cinema-30nov-perf1.zip). Smoke test on 18772 with real chat: fresh auditorium seated 20
+  (first by 35 s), lobby 35 walkers, 0 errors (panel: missing favicon only).
