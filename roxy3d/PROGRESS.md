@@ -4323,3 +4323,16 @@ full room record ~130 seated) / 18775 (fresh room); no Astra GPU window during m
   both are back to the driver default (obs64.exe power mode "not set", obs-browser-page.exe no profile), checked. The
   owner's OBS was not running during the test.
 - Verdict: worth it only for 60 fps output; for the owner's 30 fps stream it changes nothing and costs ~6 W.
+
+## 30 Nov 2026 (Claude, perf session): NVIDIA "Prefer maximum performance" for OBS turned ON (owner's call)
+
+- Owner: "Do the Nvidia thing anyways". Set with `qa-night/tools/nvpower.ps1` (NVAPI, no admin, no GUI driven):
+  obs-browser-page.exe added to NVIDIA's "Open Broadcaster Software" profile (holds obs64.exe), power management mode
+  1 (prefer maximum performance) on that profile. Read back: obs64.exe 1, obs-browser-page.exe in the profile, 1.
+  Global profile untouched (not set).
+- Check: portable QA OBS open, idle: P0, 1,492 MHz, 9.4 W (was P8, 210 MHz, 3.2 W before it started); after closing it
+  by PID: P8, 210 MHz again. The setting follows the exe names, so the owner's OBS gets it at its next start.
+- Expected effect (from the test above): ~25% fewer late frames in 60 fps fades, none at 30 fps; ~6 W more while OBS
+  runs. Undo: `powershell -NoProfile -ExecutionPolicy Bypass -File roxy3d/qa-night/tools/nvpower.ps1 -Exe obs64.exe
+  -Clear`, then `... -Exe obs64.exe -RemoveApp obs-browser-page.exe` (or NVIDIA Control Panel > Manage 3D settings >
+  Program settings > OBS > Power management mode). A driver update may reset it.
