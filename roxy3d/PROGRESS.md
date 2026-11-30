@@ -4305,3 +4305,21 @@ full room record ~130 seated) / 18775 (fresh room); no Astra GPU window during m
 - Zip: `--base-package dist/pkg-trim/... --out dist/pkg-perf3/...`, now dist/DinkDonk-Cinema.zip (sha256 d1146ceb...;
   previous kept as DinkDonk-Cinema-30nov-perf1.zip). Smoke test on 18772 with real chat: fresh auditorium seated 20
   (first by 35 s), lobby 35 walkers, 0 errors (panel: missing favicon only).
+
+## 30 Nov 2026 (Claude, perf session): NVIDIA "Prefer maximum performance" for OBS, tested and put back
+
+- Owner: "you can explore the gpu performance thing". The RTX 3050 Laptop GPU ran fades at ~900-1,500 MHz of 2,100 with
+  no power or thermal limit active (nvidia-smi counters 0): the driver picks low clocks for bursty load.
+- The setting was changed through the driver's own NVAPI (local tool `qa-night/tools/nvpower.ps1`, no admin needed, the
+  same store the NVIDIA Control Panel edits; no GUI driven). obs64.exe sits in NVIDIA's predefined profile "Open
+  Broadcaster Software"; OBS's browser process (obs-browser-page.exe, where the pages are drawn) had no profile.
+- Power mode 1 on obs64.exe only: clocks unchanged under load (the drawing is in obs-browser-page.exe). With
+  obs-browser-page.exe added to the profile: the card stays at P0 >= 1,492 MHz while OBS runs (never boosted to 2,100).
+- Portable OBS, live auditorium, ~133 seated, real chat, `SCEN=fadeswide` (6 wide fades, fresh OBS per setting,
+  alternating): at 60 fps, late frames default 33, 65, 45, 19, 25 vs max 27, 54, 32, 13, 16 (each max run below its
+  default neighbour, ~25% fewer); at 30 fps 0 late either way. Power: +3-4 W during fades at 60, +6 W at 30
+  (8 -> 14 W), +6 W with OBS idle (3.9 -> 9.7 W). Uncapped leg not applicable (headless Edge is not in the OBS profile).
+- My first write had a wrong struct offset and briefly stored 0 (Adaptive) on the OBS profile; corrected. At the end
+  both are back to the driver default (obs64.exe power mode "not set", obs-browser-page.exe no profile), checked. The
+  owner's OBS was not running during the test.
+- Verdict: worth it only for 60 fps output; for the owner's 30 fps stream it changes nothing and costs ~6 W.
