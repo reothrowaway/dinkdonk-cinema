@@ -24,6 +24,12 @@
 (() => {
   'use strict';
   const q = new URLSearchParams(location.search);
+  const cpuFrames = q.get('cpuFrames') !== '0';
+  const asyncShaders = q.get('asyncShaders') !== '0';
+  const primeBuffer = q.get('primeBuffer') !== '0';
+  const sliceAtlas = q.get('sliceAtlas') !== '0';
+  const earlyPrep = q.get('earlyPrep') !== '0';
+  const t3warm = q.get('t3warm') !== '0';   // (perf 29 Nov: the room is shown again at T2's start, see startT2)
   const BASE = (q.get('shotsdir') || 'roxy3d/aud101/page/final/').replace(/\/?$/, '/');
   const ZPP = 73.48469228349535, XPP = 84.8528137423857;   // page z px / horizontal px per world unit, at K = 1
   const TOL = Number(q.get('shottol') ?? 0.35);
@@ -171,21 +177,37 @@
       if (a < 0.01) discard;
       o = vec4(rgb * a, a);
     }`;
-  function compile(vs, fs) {
+  async function compile(vs, fs) {
+    const parallel = asyncShaders && gl.getExtension('KHR_parallel_shader_compile');
     const p = gl.createProgram();
     for (const [type, src] of [[gl.VERTEX_SHADER, vs], [gl.FRAGMENT_SHADER, fs]]) {
       const s = gl.createShader(type);
       gl.shaderSource(s, src);
       gl.compileShader(s);
-      if (!gl.getShaderParameter(s, gl.COMPILE_STATUS)) throw new Error(gl.getShaderInfoLog(s));
+      if (!asyncShaders && !gl.getShaderParameter(s, gl.COMPILE_STATUS)) throw new Error(gl.getShaderInfoLog(s));
       gl.attachShader(p, s);
     }
     gl.linkProgram(p);
+    if (parallel) {
+      while (!gl.getProgramParameter(p, parallel.COMPLETION_STATUS_KHR)) {
+        if (gl.isContextLost()) throw new Error('WebGL context lost during compile');
+        await new Promise(r => setTimeout(r, 16));
+      }
+    }
     if (!gl.getProgramParameter(p, gl.LINK_STATUS)) throw new Error(gl.getProgramInfoLog(p));
     p.loc = {};
     const n = gl.getProgramParameter(p, gl.ACTIVE_UNIFORMS);
     for (let i = 0; i < n; i++) { const u = gl.getActiveUniform(p, i); p.loc[u.name.replace(/\[0\]$/, '')] = gl.getUniformLocation(p, u.name); }
     return p;
+  }
+  function primeVideo(v) {
+    if (!primeBuffer) return;
+    v.addEventListener('loadeddata', () => {
+      if (!gl || gl.isContextLost()) return;
+      gl.activeTexture(gl.TEXTURE0);
+      gl.bindTexture(gl.TEXTURE_2D, videoTex);
+      gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, gl.RGBA, gl.UNSIGNED_BYTE, v);
+    }, { once: true });
   }
   function tex(mip = false) {
     const t = gl.createTexture();
@@ -207,9 +229,13 @@
       stage.append(canvas);
       gl = canvas.getContext('webgl2', { premultipliedAlpha: true, alpha: false, antialias: false });
       if (!gl) throw new Error('no WebGL2');
+      if (primeBuffer) {
+        resize();
+        gl.clear(gl.COLOR_BUFFER_BIT);
+        if (gl.checkFramebufferStatus(gl.FRAMEBUFFER) !== gl.FRAMEBUFFER_COMPLETE) throw new Error('Incomplete drawing buffer');
+      }
       gl.pixelStorei(gl.UNPACK_COLORSPACE_CONVERSION_WEBGL, gl.NONE);
-      bgProg = compile(BG_VS, BG_FS);
-      cardProg = compile(VS, FS);
+      [bgProg, cardProg] = await Promise.all([compile(BG_VS, BG_FS), compile(VS, FS)]);
       videoTex = tex(); holdTex = tex(true); holdDepthTex = tex(); atlasTex = tex(); labelTex = tex();
       bgBuf = gl.createBuffer();
       gl.bindBuffer(gl.ARRAY_BUFFER, bgBuf);
@@ -236,6 +262,7 @@
       for (const s of SHOTS) {
         const v = document.createElement('video');
         v.muted = true; v.playsInline = true; v.preload = 'auto'; v.crossOrigin = 'anonymous';
+        primeVideo(v);
         v.src = BASE + meta[s].packing.video;
         // full size under the canvas, shown only while it plays: Chrome pauses muted video it thinks nobody sees
         v.style.cssText = 'position:absolute;left:0;top:0;width:1920px;height:1080px;object-fit:fill;z-index:89999;display:none;pointer-events:none';
@@ -261,7 +288,7 @@
   }
   const stageScale = () => { const r = document.getElementById('stage').getBoundingClientRect(); return r.width / 1920 || 1; };
   function resize() {
-    const r = canvas.getBoundingClientRect();
+    const r = (canvas.style.display === 'none' ? document.getElementById('stage') : canvas).getBoundingClientRect();
     const s = Math.min(2, Math.max(1, (r.width / 1920) * (devicePixelRatio || 1)));
     const w = Math.round(1920 * s), h = Math.round(1080 * s);
     if (canvas.width !== w || canvas.height !== h) { canvas.width = w; canvas.height = h; }
@@ -276,7 +303,9 @@
   let labCanvas = null, lctx = null, labDirty = false;
   const emoteInfo = new Map();   // key -> info | 'pending' | null
   const labels = new Map();      // nick|color|rainbow -> { i, w, used }
+  let acceleratedAtlas = false;
   function initAtlas() {
+    acceleratedAtlas = false;
     atlasCanvas = document.createElement('canvas');
     atlasCanvas.width = atlasCanvas.height = ATLAS;
     actx = atlasCanvas.getContext('2d', { willReadFrequently: true });
@@ -323,7 +352,7 @@
         const { image } = await dec.decode({ frameIndex: i });
         const c = document.createElement('canvas');
         c.width = image.displayWidth; c.height = image.displayHeight;
-        c.getContext('2d').drawImage(image, 0, 0);
+        c.getContext('2d', { willReadFrequently: cpuFrames }).drawImage(image, 0, 0);
         out.push({ src: c, ms: Math.max(20, ((image.duration || 100000) / 1000) * step) });
         image.close();
       }
@@ -428,13 +457,38 @@
     return at;
   }
   // key: an emote name, or 'img:<url>' for a carried item; margins: emotes get room for their CSS transforms
+  const atlasJobs = [];
+  function enqueue(job) {
+    atlasJobs.push(job);
+    if (atlasJobs.length === 1) requestAnimationFrame(drainAtlas);
+  }
+  function drainAtlas() {
+    const deadline = performance.now() + 3.5;
+    do {
+      try {
+        if (atlasJobs[0].next().done) atlasJobs.shift();
+      } catch (e) {
+        atlasJobs.shift();
+        console.warn('[shots] atlas cell:', e.message);
+      }
+    } while (atlasJobs.length && performance.now() < deadline);
+    if (atlasJobs.length) requestAnimationFrame(drainAtlas);
+  }
   function ensure(key) {
     if (emoteInfo.has(key)) return;
     emoteInfo.set(key, 'pending');
     const item = key.startsWith('img:');
     const sleeper = key.startsWith('sleep:') ? key.slice(6) : null;   // a dozing chatter's emote: still, eyes closed
     const limit = (p, ms) => Promise.race([p, new Promise((r) => setTimeout(() => r(null), ms))]);
-    limit((item ? plainFrames(key.slice(4)) : emoteFrames(sleeper || key, !!sleeper)).catch(() => null), 6000).then((job) => {
+    if (sliceAtlas) enqueue(sample()); else sample().next();
+    function* sample() {
+      limit((item ? plainFrames(key.slice(4)) : emoteFrames(sleeper || key, !!sleeper)).catch(() => null), 6000).then(job => {
+        const cells = pack(job);
+        if (sliceAtlas) enqueue(cells);
+        else for (const _ of cells) { /* drain synchronously for A/B */ }
+      });
+    }
+    function* pack(job) {
       const w = job?.w || 40, h = job?.h || 30;
       const mx = item ? 0.02 : MX, mt = item ? 0.02 : MT;
       const boxH = item ? Math.min(EBH, h * 2) : EBH, boxW = boxH * w / h;
@@ -445,6 +499,15 @@
         const at = place(cellW, cellH);
         if (!at) { atlasFull = true; break; }
         const [cx, cy] = at, bx = cx + boxW * mx, by = cy + boxH * mt;
+        if (cpuFrames && !acceleratedAtlas && fr?.src instanceof HTMLCanvasElement) {
+          // The original GPU-decoded canvas switches Chromium's atlas rasterizer at this cell.
+          // Preserve its texture filtering with one tiny GPU draw. The cell clears it below.
+          const marker = document.createElement('canvas');
+          marker.width = marker.height = 8;
+          marker.getContext('2d', { willReadFrequently: false }).fillRect(0, 0, 1, 1);
+          actx.drawImage(marker, cx, cy);
+          acceleratedAtlas = true;
+        }
         actx.save();
         actx.clearRect(cx, cy, cellW, cellH);
         actx.beginPath(); actx.rect(cx, cy, cellW, cellH); actx.clip();
@@ -472,16 +535,30 @@
         actx.restore();
         gl.bindTexture(gl.TEXTURE_2D, atlasTex);
         gl.pixelStorei(gl.UNPACK_PREMULTIPLY_ALPHA_WEBGL, true);
-        gl.texSubImage2D(gl.TEXTURE_2D, 0, cx, cy, gl.RGBA, gl.UNSIGNED_BYTE, actx.getImageData(cx, cy, cellW, cellH));
+        if (acceleratedAtlas) {
+          // Copy just this cell into WebGL, without a synchronous readback of the rasterized atlas.
+          gl.pixelStorei(gl.UNPACK_SKIP_PIXELS, cx);
+          gl.pixelStorei(gl.UNPACK_SKIP_ROWS, cy);
+          try {
+            gl.texSubImage2D(gl.TEXTURE_2D, 0, cx, cy, cellW, cellH, gl.RGBA, gl.UNSIGNED_BYTE, atlasCanvas);
+          } finally {
+            gl.pixelStorei(gl.UNPACK_SKIP_PIXELS, 0);
+            gl.pixelStorei(gl.UNPACK_SKIP_ROWS, 0);
+          }
+        } else {
+          const pixels = actx.getImageData(cx, cy, cellW, cellH);
+          gl.texSubImage2D(gl.TEXTURE_2D, 0, cx, cy, gl.RGBA, gl.UNSIGNED_BYTE, pixels);
+        }
         gl.pixelStorei(gl.UNPACK_PREMULTIPLY_ALPHA_WEBGL, false);
         mipDirty = true;
         const ms = fr?.ms || 1000;
         info.frames.push({ u0: (cx + 0.5) / ATLAS, v0: (cy + 0.5) / ATLAS, u1: (cx + cellW - 0.5) / ATLAS, v1: (cy + cellH - 0.5) / ATLAS, ms });
         info.total += ms;
+        yield;
       }
       if (atlasFull) console.warn('[shots] emote atlas full: later emotes keep one frame or none');
       emoteInfo.set(key, info.frames.length && (job || !item) ? info : null);
-    });
+    }
   }
   // dozing chatters (the page's figures: asleep) get their own atlas entry: still frame with the lids
   const emKey = (f) => (f.asleep ? `sleep:${f.em}` : f.em);
@@ -844,7 +921,7 @@
       const fadeEnd = performance.now() + 1700;
       for (const f of P.figures()) { ensure(emKey(f)); for (const it of f.items) ensure(`img:${it.src}`); }
       const until = performance.now() + 2500;
-      await new Promise((r) => {
+      if (!sliceAtlas) await new Promise((r) => {
         const tick = () => {
           const pending = [...emoteInfo.values()].some((i) => i === 'pending');
           if (!pending || performance.now() > until || !isCurrent(my)) r(); else setTimeout(tick, 100);
@@ -869,6 +946,11 @@
   async function startT2() {
     const my = ++gen;
     state = 't2wait'; note = 'T2: bringing the auditorium back in OBS';
+    // (perf 29 Nov 2026, 60 fps) The room under the canvas comes back NOW, at the wide shot T3 ends on, instead of at
+    // T3's start: shown again, the hidden room re-rasterised everything in one go (the GPU busy ~80-100 ms, up to 550 ms
+    // in a recording) while T3's camera should already be moving. Here that happens during the warm-up, while OBS still
+    // shows the fullscreen film; the shot canvas covers the room from now to T3's end as before. ?t3warm=0: as before.
+    if (t3warm) { const P = page(); P?.camera('wide'); P?.camHidden(false); }
     try {
       clearInterval(filmTimer);
       const v = videos.T2;
@@ -951,7 +1033,15 @@
   // get the videos and the emote atlas ready while the film plays, so T1 starts at once
   setInterval(() => {
     const P = page();
-    if (state !== 'idle' || !P?.filmReady || P.filmReady() !== true) return;
-    prepare().then(() => { for (const f of P.figures()) { ensure(emKey(f)); for (const it of f.items) ensure(`img:${it.src}`); } }).catch(() => {});
+    if (state !== 'idle' || !P?.filmReady) return;
+    const film = P.filmReady() === true;
+    if (!film && (!earlyPrep || document.hidden || !document.querySelector('.w.sit'))) return;
+    prepare().then(() => {
+      if (!film && !window.SB?.emotes.css) return;
+      for (const f of P.figures()) {
+        ensure(emKey(f));
+        for (const it of f.items) ensure(`img:${it.src}`);
+      }
+    }).catch(() => {});
   }, 3000);
 })();

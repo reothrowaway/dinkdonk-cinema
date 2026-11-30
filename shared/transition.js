@@ -24,6 +24,11 @@
 (() => {
   'use strict';
   const q = new URLSearchParams(location.search);
+  const cpuFrames = q.get('cpuFrames') !== '0';
+  const asyncShaders = q.get('asyncShaders') !== '0';
+  const primeBuffer = q.get('primeBuffer') !== '0';
+  const sliceAtlas = q.get('sliceAtlas') !== '0';
+  const earlyPrep = q.get('earlyPrep') !== '0';
   const BASE = 'roxy3d/fly/transition/';
   const ZPP = 73.48469228349535;            // page z px per world unit (mapping.json)
   // Each chatter is one upright quad CARD_W x CARD_H world units: the emote stands at the bottom centre at its lobby size
@@ -105,18 +110,34 @@
     precision highp float; uniform sampler2D uVid; in vec2 vUv; out vec4 o;
     void main() { o = vec4(texture(uVid, vUv).rgb, 1.0); }`;
 
-  function compile(vs, fs) {
+  async function compile(vs, fs) {
+    const parallel = asyncShaders && gl.getExtension('KHR_parallel_shader_compile');
     const p = gl.createProgram();
     for (const [type, src] of [[gl.VERTEX_SHADER, vs], [gl.FRAGMENT_SHADER, fs]]) {
       const s = gl.createShader(type);
       gl.shaderSource(s, src);
       gl.compileShader(s);
-      if (!gl.getShaderParameter(s, gl.COMPILE_STATUS)) throw new Error(gl.getShaderInfoLog(s));
+      if (!asyncShaders && !gl.getShaderParameter(s, gl.COMPILE_STATUS)) throw new Error(gl.getShaderInfoLog(s));
       gl.attachShader(p, s);
     }
     gl.linkProgram(p);
+    if (parallel) {
+      while (!gl.getProgramParameter(p, parallel.COMPLETION_STATUS_KHR)) {
+        if (gl.isContextLost()) throw new Error('WebGL context lost during compile');
+        await new Promise(r => setTimeout(r, 16));
+      }
+    }
     if (!gl.getProgramParameter(p, gl.LINK_STATUS)) throw new Error(gl.getProgramInfoLog(p));
     return p;
+  }
+  function primeVideo(v) {
+    if (!primeBuffer) return;
+    v.addEventListener('loadeddata', () => {
+      if (!gl || gl.isContextLost()) return;
+      gl.activeTexture(gl.TEXTURE0);
+      gl.bindTexture(gl.TEXTURE_2D, videoTex);
+      gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, gl.RGBA, gl.UNSIGNED_BYTE, v);
+    }, { once: true });
   }
   function tex() {
     const t = gl.createTexture();
@@ -128,7 +149,7 @@
     return t;
   }
 
-  function setup() {
+  async function setup() {
     const stage = document.getElementById('stage');
     canvas = document.createElement('canvas');
     canvas.id = 'flyqa';
@@ -138,10 +159,13 @@
       'background:rgba(0,0,0,.55);padding:4px 8px;border-radius:3px;pointer-events:none';
     stage.append(canvas, hud);
     gl = canvas.getContext('webgl2', { premultipliedAlpha: true, alpha: false, antialias: true });
-    if (!gl) { console.warn('[fly] no WebGL2'); return false; }
-    prog = compile(VS, FS);
-    bgProg = compile(BG_VS, BG_FS);
-    scrProg = compile(SCR_VS, SCR_FS);
+    if (!gl) throw new Error('no WebGL2');
+    if (primeBuffer) {
+      resize();
+      gl.clear(gl.COLOR_BUFFER_BIT);
+      if (gl.checkFramebufferStatus(gl.FRAMEBUFFER) !== gl.FRAMEBUFFER_COMPLETE) throw new Error('Incomplete drawing buffer');
+    }
+    [prog, bgProg, scrProg] = await Promise.all([compile(VS, FS), compile(BG_VS, BG_FS), compile(SCR_VS, SCR_FS)]);
     scrBuf = gl.createBuffer();
     videoTex = tex();
     atlasTex = tex();
@@ -155,6 +179,7 @@
     video.playsInline = true;
     video.preload = 'auto';
     video.crossOrigin = 'anonymous';
+    primeVideo(video);
     video.src = `${BASE}transition.webm`;
     video.addEventListener('ended', finish);
     // in the page (tiny, nearly invisible): a detached video may never present frames, so no frame callbacks
@@ -167,7 +192,7 @@
   }
 
   function resize() {
-    const r = canvas.getBoundingClientRect();
+    const r = (canvas.style.display === 'none' ? document.getElementById('stage') : canvas).getBoundingClientRect();
     const s = Math.min(2, Math.max(1, (r.width / 1920) * (devicePixelRatio || 1)));
     const w = Math.round(1920 * s), h = Math.round(1080 * s);
     if (canvas.width !== w || canvas.height !== h) { canvas.width = w; canvas.height = h; }
@@ -340,7 +365,7 @@
         const { image } = await dec.decode({ frameIndex: i });
         const c = document.createElement('canvas');
         c.width = image.displayWidth; c.height = image.displayHeight;
-        c.getContext('2d').drawImage(image, 0, 0);
+        c.getContext('2d', { willReadFrequently: cpuFrames }).drawImage(image, 0, 0);
         out.push({ src: c, ms: Math.max(20, ((image.duration || 100000) / 1000) * step) });
         image.close();
       }
@@ -405,7 +430,7 @@
           const { image } = await dec.decode({ frameIndex: i });
           const c = document.createElement('canvas');
           c.width = image.displayWidth; c.height = image.displayHeight;
-          c.getContext('2d').drawImage(image, 0, 0);
+          c.getContext('2d', { willReadFrequently: cpuFrames }).drawImage(image, 0, 0);
           frames.push({ src: c, ms: Math.max(20, ((image.duration || 100000) / 1000) * step) });
           image.close();
         }
@@ -452,20 +477,29 @@
 
   // emote name -> { boxW, boxH, cellW, cellH (atlas px), frames: [{ u0, v0, u1, v1, ms }], total }
   let emoteInfo = new Map();
-  async function drawAtlas(list) {
+  let reusableNames;
+  async function packEmotes(names, prewarm) {
     const c = document.createElement('canvas');
     c.width = c.height = ATLAS;
     const x = c.getContext('2d');
-    const lc = document.createElement('canvas');
-    lc.width = lc.height = LAB_ATLAS;
-    const y = lc.getContext('2d');
     emoteInfo = new Map();
-    const names = [...new Set(list.map((cd) => cd.em || '?'))];
     // each emote gets 5 s (a slow GIF must not hold up the transition); a late one falls back to the text pill
     const limit = (p, ms) => Promise.race([p, new Promise((r) => setTimeout(() => r(null), ms))]);
     const t0 = performance.now();
     console.log(`[fly] sampling ${names.length} emotes`);
-    const jobs = await Promise.all(names.map((n) => (n === '?' ? null : limit(emoteFrames(n).catch((e) => { console.warn('[fly] emote', n, e); return null; }), 5000))));
+    const pending = [];
+    let deadline = performance.now() + 3.5;
+    for (const name of names) {
+      if (sliceAtlas && performance.now() >= deadline) {
+        await new Promise(requestAnimationFrame);
+        deadline = performance.now() + 3.5;
+      }
+      pending.push(name === '?' ? null : limit(emoteFrames(name).catch(e => {
+        console.warn('[fly] emote', name, e);
+        return null;
+      }), 5000));
+    }
+    const jobs = await Promise.all(pending);
     console.log(`[fly] sampled in ${Math.round(performance.now() - t0)} ms, ${jobs.filter((j) => j && j.frames.length > 1).length} animated`);
     let px = 0, py = 0, rowH = 0, full = false;
     const place = (cw, ch) => {
@@ -475,7 +509,8 @@
       px += cw; rowH = Math.max(rowH, ch);
       return at;
     };
-    names.forEach((name, ni) => {
+    deadline = performance.now() + 3.5;
+    for (const [ni, name] of names.entries()) {
       const job = jobs[ni];
       const w = job?.w || 40, h = job?.h || 30;
       // the lobby's size: 50 px tall, wide emotes fitted into 74 px (lobby setEmote); page px -> world -> atlas px
@@ -485,6 +520,10 @@
       const info = { boxW, boxH, cellW, cellH, frames: [], total: 0 };
       const list2 = job?.frames?.length ? job.frames : [null];
       for (const fr of (full ? list2.slice(0, 1) : list2)) {
+        if (sliceAtlas && performance.now() >= deadline) {
+          await new Promise(requestAnimationFrame);
+          deadline = performance.now() + 3.5;
+        }
         const at = place(cellW, cellH);
         if (!at) { full = true; break; }
         const [cx, cy] = at, bx = cx + boxW * MX, by = cy + boxH * MT;
@@ -518,15 +557,36 @@
         info.total += ms;
       }
       if (info.frames.length) emoteInfo.set(name, info);
-    });
+    }
     if (full) console.warn('[fly] emote atlas full: some emotes keep one frame');
-    list.forEach((cd, i) => {
+    gl.bindTexture(gl.TEXTURE_2D, atlasTex);
+    gl.pixelStorei(gl.UNPACK_PREMULTIPLY_ALPHA_WEBGL, true);
+    gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, gl.RGBA, gl.UNSIGNED_BYTE, c);
+    gl.pixelStorei(gl.UNPACK_PREMULTIPLY_ALPHA_WEBGL, false);
+    gl.generateMipmap(gl.TEXTURE_2D);
+    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR_MIPMAP_LINEAR);
+    reusableNames = prewarm && !full ? new Set(names.filter((n,i) => n === '?' || jobs[i])) : null;
+  }
+  async function drawAtlas(list, prewarm = false) {
+    const names = [...new Set(list.map((cd) => cd.em || '?'))];
+    if (!reusableNames || !names.every(name => reusableNames.has(name))) await packEmotes(names, prewarm);
+    if (prewarm) return;
+    reusableNames = null;
+    const lc = document.createElement('canvas');
+    lc.width = lc.height = LAB_ATLAS;
+    const y = lc.getContext('2d');
+    let deadline = performance.now() + 3.5;
+    for (const [i, cd] of list.entries()) {
+      if (sliceAtlas && performance.now() >= deadline) {
+        await new Promise(requestAnimationFrame);
+        deadline = performance.now() + 3.5;
+      }
       cd.phase = Math.random() * 60000;
       const info = emoteInfo.get(cd.em || '?');
       cd.headH = info ? info.boxH / EPXU : 0.68;                       // world height of the emote (label anchor)
       cd.label = cd.tag !== 'staff' && cd.age < NAME_RECENT;          // staff names are hidden in the lobby too
       cd.nameA = undefined;
-      if (!cd.label) return;
+      if (!cd.label) continue;
       const col = cd.color || (window.SB?.nickColor ? SB.nickColor(cd.nick) : '#9cf');
       // name label: 14 px Oswald on a dark pill (.w .nm), at 2x
       const lx = (i % LAB_COLS) * LAB_W, ly = Math.floor(i / LAB_COLS) * LAB_H;
@@ -544,15 +604,11 @@
       } else y.fillStyle = col;
       y.fillText(cd.nick, lx + LAB_W / 2, ly + LAB_H / 2 + 1, LAB_W - 24);
       y.shadowBlur = 0;
-    });
+    }
     gl.bindTexture(gl.TEXTURE_2D, labelTex);
     gl.pixelStorei(gl.UNPACK_PREMULTIPLY_ALPHA_WEBGL, true);
     gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, gl.RGBA, gl.UNSIGNED_BYTE, lc);
-    gl.bindTexture(gl.TEXTURE_2D, atlasTex);
-    gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, gl.RGBA, gl.UNSIGNED_BYTE, c);
     gl.pixelStorei(gl.UNPACK_PREMULTIPLY_ALPHA_WEBGL, false);
-    gl.generateMipmap(gl.TEXTURE_2D);
-    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR_MIPMAP_LINEAR);
     console.log(`[fly] ${emoteInfo.size} emotes, ${[...emoteInfo.values()].reduce((s, i) => s + i.frames.length, 0)} frames in the atlas`);
   }
   // the chatter's current frame (own phase, looping)
@@ -1120,6 +1176,23 @@
   // set before the first await: a second 'fly' during the ~1.5 s set-up below started a second flight (two atlases, two
   // frame loops, two OBS warm-ups and cuts; audit 15 Nov 2026, F1)
   let preparing = false;
+  let flightSetup, idleAtlas;
+  function prepareFlight() {
+    flightSetup ||= (async () => {
+      [meta, layout] = await Promise.all([
+        fetch(BASE + 'transition-camera.json', { cache: 'no-store' }).then(r => r.json()),
+        fetch('roxy3d/qa11/cinema_layout_13.json', { cache: 'no-store' }).then(r => r.json())
+      ]);
+      return setup();
+    })().catch(e => {
+      flightSetup = null;
+      gl?.getExtension('WEBGL_lose_context')?.loseContext();
+      canvas?.remove(); hud?.remove(); video?.remove();
+      gl = null;
+      throw e;
+    });
+    return flightSetup;
+  }
   async function play(opts = {}) {
     if (playing || preparing) return;
     preparing = true;
@@ -1135,13 +1208,8 @@
         .then((r) => r.text()).then((t) => console.log('[fly] bridge warm-up:', t)).catch((err) => console.warn('[fly] warm-up failed:', err.message || err));
     }
     try {
-      if (!meta) {
-        [meta, layout] = await Promise.all([
-          fetch(`${BASE}transition-camera.json`, { cache: 'no-store' }).then((r) => r.json()),
-          fetch('roxy3d/qa11/cinema_layout_13.json', { cache: 'no-store' }).then((r) => r.json()),
-        ]);
-      }
-      if (!gl && !setup()) return;
+      if (!await prepareFlight()) return;
+      if (idleAtlas) await idleAtlas;
       window.DD_FLY?.wide?.();
       await new Promise((r) => setTimeout(r, 1200));   // let the lobby camera settle on the wide shot (frame 1 = it)
       cards = await gatherCards();
@@ -1187,6 +1255,15 @@
   window.DD_FLY_SCREEN = (o = {}) => scr && { phase: scr.phase, pick: scr.pick, film: scr.film, seq: scr.seq, slide: scr.slide,
     download: scr.download?.available ? { name: scr.download.name, progress: scr.download.progress } : null, rollN: scr.rollN, last: scr.last,
     png: o.png && scr.canvases ? Object.fromEntries(Object.entries(scr.canvases).map(([k, c]) => [k, c.toDataURL()])) : undefined };
+  if (earlyPrep) setTimeout(() => {
+    const idle = () => {
+      if (preparing || playing || document.hidden) return;
+      idleAtlas = (async () => {
+        if (await prepareFlight() && window.SB?.emotes.css) await drawAtlas(await gatherCards(), true);
+      })().catch(e => console.warn('[fly] idle preparation:', e.message));
+    };
+    if (window.requestIdleCallback) requestIdleCallback(idle, { timeout: 3000 }); else idle();
+  }, 10000);
   const first = Number(q.get('fly'));
   if (first > 0) repeatTimer = setTimeout(play, first * 1000);
 })();
