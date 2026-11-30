@@ -1156,8 +1156,44 @@
   const KEEPWARM = new URLSearchParams(location.search).get('keepwarm') !== '0';
   const WARM_AGE = 18000, WARM_TICK = 8;
   const warm = { at: 0, i: 0, spread: false, touched: 0, stale: 0 };
+  // (perf 30 Nov 2026, 60 fps) The door's sheets stay decoded too. Every entrance after a quiet half minute (a newcomer,
+  // the usher with the interval ices, the vendor) brought the door's lit sheet and its dim twin (1608 x 1736 each at 2x)
+  // back in one raster task: 24 + 17 ms of decoding, one 40-50 ms frame at 60 fps (trace 30 Nov, interval ices). So a
+  // copy of the door at frame 0 (its lit and its dim sheet, side by side, each at DIM_WARM like a piece's twin) rests on
+  // the door, hidden while the real door plays, and is redrawn every WARM_AGE / 2 like the pieces.
+  // Opt-in (?doorwarm=1): it removes the door's decodes (2 -> 0 in the cold-door trace) but OBS frames at the door stayed
+  // within noise, and the copy changes up to 3/255 in ~0.1% of the door's pixels (two captures of one state: up to 2-3).
+  const DOORWARM = new URLSearchParams(location.search).get('doorwarm') === '1';
+  const doorWarm = { el: null, dim: null, lit: '', dimSrc: '', at: 0, nudge: false };
+  function warmDoor(now) {
+    if (!DOORWARM || !door) return;
+    if (!doorWarm.el) {
+      // two siblings, each at DIM_WARM on its own (the lit sheet's frame 0 and its dim twin's), like a piece and its twin
+      const sheet = () => {
+        const el = h('div', 'sheet');
+        Object.assign(el.style, { width: `${door.frame_width}px`, height: `${door.frame_height}px`,
+          backgroundSize: `${door.columns * door.frame_width}px ${(door.rows || Math.ceil(door.frames / door.columns)) * door.frame_height}px`,
+          transform: `translate(${door.x}px, ${door.y}px)`, zIndex: String(door.z_index), opacity: String(DIM_WARM), pointerEvents: 'none' });
+        world.append(el);
+        return el;
+      };
+      doorWarm.el = sheet();
+      if (layers?.dim?.door_file) doorWarm.dim = sheet();
+    }
+    const lit = `url("${ART}${doorFile || door.file}")`, dimSrc = dimDoorFile ? `url("${dimDoorFile}")` : '';
+    if (doorWarm.lit !== lit) { doorWarm.lit = lit; doorWarm.el.style.backgroundImage = lit; }
+    if (doorWarm.dim && doorWarm.dimSrc !== dimSrc) { doorWarm.dimSrc = dimSrc; doorWarm.dim.style.backgroundImage = dimSrc; }
+    const hide = doorShot ? 'hidden' : '';
+    const both = doorWarm.dim ? [doorWarm.el, doorWarm.dim] : [doorWarm.el];
+    if (doorWarm.el.style.visibility !== hide) for (const el of both) el.style.visibility = hide;
+    if (now - doorWarm.at > WARM_AGE / 2) {
+      doorWarm.at = now; doorWarm.nudge = !doorWarm.nudge;
+      for (const el of both) el.style.opacity = String(doorWarm.nudge ? DIM_WARM + 0.0002 : DIM_WARM);
+    }
+  }
   function keepWarm() {
     const now = performance.now();
+    warmDoor(now);
     if (dimClock.fading) { warm.spread = true; return; }   // a fade draws the whole room at every step
     if (!KEEPWARM || now < warm.at) return;
     warm.at = now + 250;

@@ -30,6 +30,16 @@
   const sliceAtlas = q.get('sliceAtlas') !== '0';
   const earlyPrep = q.get('earlyPrep') !== '0';
   const t3warm = q.get('t3warm') !== '0';   // (perf 29 Nov: the room is shown again at T2's start, see startT2)
+  // (perf 30 Nov 2026, 60 fps) The hold plate and its depth tiles are decoded off the main thread (createImageBitmap from
+  // the file): uploading the freshly loaded 4K <img> decoded it on the main thread first, one 97 ms task a few seconds
+  // after the room was first shown (early prep; fresh room, portable OBS at 60). Same texels (texHash). Not used for the
+  // emote atlas: Chrome scales an ImageBitmap with a different filter than an <img> (cards would change at their edges).
+  // ?bitmapPrep=0: as before.
+  const bitmapPrep = q.get('bitmapPrep') !== '0' && typeof createImageBitmap === 'function';
+  const bitmapOf = (src, opts) => fetch(src).then((r) => { if (!r.ok) throw new Error(`${src}: ${r.status}`); return r.blob(); })
+    .then((b) => createImageBitmap(b, opts));
+  // the hold plate and its depth tiles as the <img> path uploaded them: not premultiplied, no colour conversion
+  const RAW = { premultiplyAlpha: 'none', colorSpaceConversion: 'none' };
   const BASE = (q.get('shotsdir') || 'roxy3d/aud101/page/final/').replace(/\/?$/, '/');
   const ZPP = 73.48469228349535, XPP = 84.8528137423857;   // page z px / horizontal px per world unit, at K = 1
   const TOL = Number(q.get('shottol') ?? 0.35);
@@ -220,6 +230,7 @@
   }
 
   let prepP = null;
+  const texSize = {};
   function prepare() {
     prepP ||= (async () => {
       const stage = document.getElementById('stage');
@@ -251,14 +262,24 @@
       const sc = hc.screen_corners_1x;
       hold = { cam: { type: 'PERSP', view: hc.view, proj: hc.proj, near: hc.near, far: hc.far, eye: hc.eye }, corners: [sc.TL, sc.TR, sc.BR, sc.BL] };
       const img = (src) => new Promise((res, rej) => { const i = new Image(); i.onload = () => res(i); i.onerror = () => rej(new Error(src)); i.src = BASE + src; });
-      const [plate, depth] = await Promise.all([img(devicePixelRatio * stageScale() > 1.3 ? 'hold_t2@2x.png' : 'hold_t2.png'), img('hold_t2_depth_tiles.png')]);
-      gl.bindTexture(gl.TEXTURE_2D, holdTex);
-      gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, gl.RGBA, gl.UNSIGNED_BYTE, plate);
-      gl.generateMipmap(gl.TEXTURE_2D);
-      gl.bindTexture(gl.TEXTURE_2D, holdDepthTex);
-      gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.NEAREST);
-      gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, gl.NEAREST);
-      gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, gl.RGBA, gl.UNSIGNED_BYTE, depth);
+      const plateFile = devicePixelRatio * stageScale() > 1.3 ? 'hold_t2@2x.png' : 'hold_t2.png';
+      // a file that decodes as an <img> but not as a bitmap still loads (that file only); a missing file fails the prep as before
+      const pic = (file) => (bitmapPrep ? bitmapOf(BASE + file, RAW).catch(() => img(file)) : img(file));
+      const loaded = await Promise.allSettled([pic(plateFile), pic('hold_t2_depth_tiles.png')]);
+      const [plate, depth] = loaded.map((r) => r.value);
+      try {
+        const failed = loaded.find((r) => r.status === 'rejected');
+        if (failed) throw failed.reason;
+        gl.bindTexture(gl.TEXTURE_2D, holdTex);
+        gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, gl.RGBA, gl.UNSIGNED_BYTE, plate);
+        gl.generateMipmap(gl.TEXTURE_2D);
+        gl.bindTexture(gl.TEXTURE_2D, holdDepthTex);
+        gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.NEAREST);
+        gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, gl.NEAREST);
+        gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, gl.RGBA, gl.UNSIGNED_BYTE, depth);
+        texSize.hold = [plate.naturalWidth || plate.width, plate.naturalHeight || plate.height];   // (QA texHash)
+        texSize.depth = [depth.naturalWidth || depth.width, depth.naturalHeight || depth.height];
+      } finally { for (const b of [plate, depth]) if (b instanceof ImageBitmap) b.close(); }
       for (const s of SHOTS) {
         const v = document.createElement('video');
         v.muted = true; v.playsInline = true; v.preload = 'auto'; v.crossOrigin = 'anonymous';
@@ -360,9 +381,71 @@
       return out;
     } catch { return null; }
   }
+  // (perf 30 Nov 2026, 60 fps) Emotes are sampled in a small hidden iframe that carries the page's stylesheets, not in
+  // the page: each computed-style read and getAnimations() on a probe in the page first brought the whole room's style
+  // up to date (~4,900 pieces that change every frame). A full house's first prep spent 105 ms in getAnimations and 75 ms
+  // in style reads, single atlas steps up to ~35 ms (CPU profile, 30 Nov). The iframe holds nothing else. Same
+  // stylesheets in the same order; its body copies the page body's children as empty shells (tag, id, classes), since
+  // DGG's CSS has sibling rules (:only-child, :last-of-type, +); the iframe itself hangs off <html>, not <body>, so the
+  // page's own body is unchanged. Used once every copied stylesheet has loaded without an error; until then, after an
+  // error, or when it finds no picture, sampling happens in the page as before (synchronously, in the same budget).
+  // Same values (DD_SHOTS.probeCheck). Rebuilt when the page's stylesheets change.
+  // ?emoteprobe=0: in the page, as before.
+  const PROBE = q.get('emoteprobe') !== '0';
+  let probe = null;   // { key, frame, doc, ready, failed }
+  const sheetKey = () => [...document.styleSheets].map((sh) => sh.href || `style:${sh.ownerNode?.textContent?.length ?? '?'}`).join('|');
+  // the probe's document once every stylesheet in it has loaded without an error; null meanwhile (or after an error, or
+  // with ?emoteprobe=0): the caller then samples in the page as before, synchronously, inside the atlas's frame budget
+  function probeReady() {
+    if (!PROBE) return null;
+    const key = sheetKey();
+    if (probe?.key !== key) buildProbe(key);
+    return probe.ready && !probe.failed && probe.frame.isConnected ? probe.doc : null;
+  }
+  function buildProbe(key) {
+    probe?.frame?.remove();
+    const f = document.createElement('iframe');
+    f.setAttribute('aria-hidden', 'true'); f.tabIndex = -1;
+    f.style.cssText = 'position:absolute;left:-9999px;top:0;width:64px;height:64px;border:0;visibility:hidden;pointer-events:none';
+    document.documentElement.append(f);
+    const d = f.contentDocument;
+    d.open(); d.write('<!doctype html><html><head></head><body></body></html>'); d.close();
+    const p = { key, frame: f, doc: d, ready: false, failed: false };
+    const waits = [];
+    for (const sh of document.styleSheets) {
+      const n = sh.ownerNode;
+      if (!n) continue;
+      let c;
+      if (n.tagName === 'LINK') {
+        c = d.createElement('link'); c.rel = 'stylesheet'; c.href = n.href;
+        waits.push(new Promise((r) => { c.onload = r; c.onerror = () => { p.failed = true; r(); }; }));
+      } else { c = d.createElement('style'); c.textContent = n.textContent; }
+      if (n.media) c.media = n.media;
+      d.head.append(c);
+    }
+    Promise.all(waits).then(() => { p.ready = true; });
+    probe = p;
+  }
+  const bodySig = () => [...document.body.children].map((e) => `${e.tagName}#${e.id}.${e.className}`).join(',');
+  function syncShells(d) {
+    const sig = bodySig();
+    if (d.shellSig === sig) return;
+    d.body.replaceChildren(...[...document.body.children].map((e) => {
+      const c = d.createElement(e.tagName);
+      if (e.id) c.id = e.id;
+      if (typeof e.className === 'string' && e.className) c.className = e.className;
+      return c;
+    }));
+    d.shellSig = sig;
+  }
   // still = the sleeping look (SB.sleepEmote): DGG's resting frame, no animation, no transform of its own
-  async function sampleEmote(name, still = false) {
-    const el = document.createElement('span');
+  async function sampleEmote(name, still = false, inPage = false) {
+    const d = inPage ? null : probeReady();
+    if (d) { syncShells(d); const r = sampleIn(d, name, still); if (r) return r; }
+    return sampleIn(document, name, still);
+  }
+  function sampleIn(doc, name, still) {
+    const el = doc.createElement('span');
     el.className = `emote ${name}`;
     el.style.cssText = 'position:absolute;left:-9999px;top:0';
     if (still) {
@@ -370,9 +453,9 @@
       const bg = window.SB?.sleepInfo?.(name)?.bg;
       if (bg) el.style.backgroundPosition = bg;
     }
-    document.body.append(el);
+    doc.body.append(el);
     try {
-      const cs = getComputedStyle(el);
+      const cs = doc.defaultView.getComputedStyle(el);
       const w = parseFloat(cs.width), h = parseFloat(cs.height);
       const url = /url\(["']?([^"')]+)["']?\)/.exec(cs.backgroundImage)?.[1];
       if (!url || !(w > 1) || !(h > 1)) return null;
@@ -1028,10 +1111,22 @@
     },
     hide: () => { if (canvas) canvas.style.display = 'none'; for (const s of SHOTS) if (videos[s]) videos[s].style.display = 'none'; },
     atlas: () => ({ emotes: emoteInfo.size, full: atlasFull, labels: labels.size }),
+    // QA: FNV-1a of the hold plate / its depth tiles as uploaded (level 0, read back through a framebuffer)
+    texHash: async (which = 'hold') => { await prepare(); const [W, H] = texSize[which]; const fb = gl.createFramebuffer();
+      gl.bindFramebuffer(gl.FRAMEBUFFER, fb); gl.framebufferTexture2D(gl.FRAMEBUFFER, gl.COLOR_ATTACHMENT0, gl.TEXTURE_2D, which === 'depth' ? holdDepthTex : holdTex, 0);
+      const d = new Uint8Array(W * H * 4); gl.readPixels(0, 0, W, H, gl.RGBA, gl.UNSIGNED_BYTE, d); gl.bindFramebuffer(gl.FRAMEBUFFER, null); gl.deleteFramebuffer(fb);
+      let h = 2166136261; for (let i = 0; i < d.length; i++) h = Math.imul(h ^ d[i], 16777619) >>> 0; return `${W}x${H}:${h.toString(16)}`; },
     sizes: () => lastSizes.slice().sort((a, b) => b - a),
+    // QA: sample every emote name (and its still) in the page and in the probe iframe; the names whose results differ
+    probeCheck: (names = [...(window.SB?.emotes.names || [])]) => { const d = probeReady(); if (!d) return { error: 'probe not ready', failed: !!probe?.failed };
+      const bad = []; let n = 0, empty = 0; syncShells(d);
+      for (const nm of names) for (const still of [false, true]) { n++; const a = sampleIn(document, nm, still), b = sampleIn(d, nm, still);
+        if (!a && !b) { empty++; continue; } if (JSON.stringify(a) !== JSON.stringify(b)) bad.push({ nm, still, page: JSON.stringify(a).slice(0, 200), probe: JSON.stringify(b).slice(0, 200) }); }
+      return { checked: n, bothEmpty: empty, compared: n - empty, differ: bad.length, probeIsIframe: d !== document, bad: bad.slice(0, 10) }; },
   };
   // get the videos and the emote atlas ready while the film plays, so T1 starts at once
-  setInterval(() => {
+  setInterval(prepTick, 3000);
+  function prepTick() {
     const P = page();
     if (state !== 'idle' || !P?.filmReady) return;
     const film = P.filmReady() === true;
@@ -1043,5 +1138,5 @@
         for (const it of f.items) ensure(`img:${it.src}`);
       }
     }).catch(() => {});
-  }, 3000);
+  }
 })();
