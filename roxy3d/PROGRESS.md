@@ -4244,3 +4244,50 @@ Produced the lights-up and lights-down plates, depth layers and animated door sh
   by SHA-256. Zip rebuilt (sha256 57ea7ffe...), smoke test on 18772: auditorium seated 12 (first by 40 s), lobby 24,
   0 errors. While swapping package folders I deleted `dist/pkg-perf/DinkDonk-Cinema/chat-relay`'s files under
   Astra's running relay (18784 kept running); restored from the identical rebuild the same minute.
+
+## 30 Nov 2026 (Claude, perf session): second round - events, first show, cold art, Astra jobs 08-09
+
+Branch `perf/stutter-60fps-30nov` (worktree `../standby-perf60`, QA only, waits for the owner like the 27 Nov rule says).
+All timing: portable OBS 2560x1440 at synced 60, real chat via 18774, test servers 18771 (live files) / 18773 (branch,
+full room record ~130 seated) / 18775 (fresh room); no Astra GPU window during my timing (WORKING-ON lines).
+
+- Timed events at 60 (new `qa-night/tools/evcen.mjs`, start/end from the screen's own report, what the panel shows):
+  lobby's 9 events 0-1 late each (Glyph Cascade stayed "waiting" on its cast check); auditorium: beach ball 0,
+  popcorn pass 0, popcorn run 1, aisle vendor 1-5 (a 3-frame cluster at ~8.3 s in 2 of 4 runs), interval ices 2-4.
+- Walk-ins (fresh room filling from real chat, 150 s, `SCEN=walkin`): 7 late, 6 of them one burst ~36 s after load
+  = the shots' early prep (aud-shots), not the walking.
+- First show of a hidden room (new `firstshow.mjs`; OBS loads both rooms and hides the one off program, so the
+  auditorium's first Cut is its first visible second): first frame after 330-500 ms (GPU redraw of every tile, 204 ms
+  commit wait), then the dim set's 2,332 twin `src`s in one 102 ms microtask burst (decode() does not settle while
+  hidden; known since 9 Nov, the bridge warm-up hides it), the prep's 27 ms tick and a 99 ms shader-status wait.
+  From 6 s after the cut: 0 late in every variant, so the panel's 5 s warm-up covers it. A prep delay after showing
+  (`prepafter`) measured no better: dropped.
+- Fixes on the branch (QA, each with a switch, default on):
+  - `?emoteprobe` (aud-shots-qa.js, transition-qa.js): emotes sampled in a hidden iframe with the page's stylesheets
+    and a shell copy of the body's children (DGG's sibling selectors) instead of in the room; synchronous, inside the
+    atlas's 3.5 ms budget, and only once every copied stylesheet loaded without an error (the page otherwise, as
+    before). drainAtlas in a full house's first prep 729 -> 253 ms (CPU profile). Equal for all 652 auditorium / 326
+    lobby samples (0 empty). Fly start (final version): 60 fps 2-3 late -> 2, 30 fps 1 either way, uncapped: within
+    noise (the prep it speeds up mostly runs before the flight).
+  - `?bitmapPrep` (aud-shots-qa.js): the hold plate + depth tiles via createImageBitmap (per-file <img> fallback,
+    closed in a finally): the 97 ms main-thread load task is gone, texture hashes identical (3840x2160, 1920x1080,
+    1920x540). Not for emote sheets: an ImageBitmap drawn smaller is filtered differently from an <img>.
+  - First show with both (30 fps, hidden 30 s then a cut): after the first 2 s, 1-3 late (worst 67-106 ms) -> 0
+    (worst 39-40); the prep is done by ~1.5 s, inside the panel's 5 s warm-up.
+  - `?doorwarm=1` (auditorium-qa.html, opt-in): door sheet + dim twin kept decoded by two DIM_WARM copies (the ices'
+    50 ms frame was 24 + 17 ms of door decodes in one raster task). Cold-door test: decodes 2 -> 0; OBS frames at
+    the door within noise; up to 3/255 in ~0.1% of the door box. Left off.
+- Astra job 08 (`perf/fade-raster-30nov`, session 01a22bf7-7ce8-7740-b02c-43dadeb4b0da, 9aa973a2): fade raster
+  breakdown (a fade doubles the tiles re-rastered; one row update = 150 raster tasks, 723 saveLayers) and three
+  scheduling switches (blocks / pairs / offset pairs, default off, pixel-checked). Timed at 60 (fades scenario, 4
+  fades): A 32, 31, 36, 30 late; offset pairs 35, 40; pairs 35, 39. No gain: left off. The fade at 60 stays GPU-bound.
+- Mistake: my new `qa-night/tools/soak.mjs` overwrote the 8-9 Nov local soak tool of the same name (untracked, used by
+  `runfinal.sh`); its results in `res/soak*.txt` are kept. The new one logs late frames, heap, DOM per minute.
+- Astra job 09 (read-only review, session 01a22c70-d769-7c03-9875-2b839ba9e0a3): two of my pixel tools could report a
+  match without comparing (fixed, reruns above), probe failure/budget issues, door copy structure, bitmap failure path:
+  all fixed in b2079f1f (roxy3d/NOTES-A09-review.md + my follow-up).
+- Soak 60 min @60, live auditorium, full room, real chat, director on (`soak.mjs`): 0-4 late/min in the first 12 min,
+  0-1/min from minute 27 to 60 (13-26 overlapped my own headless checks: not counted); heap 6-13 MB, DOM grows only
+  with dozers' sleep lids (~6,870 -> ~7,500, flat from minute 20). No slow-down over an hour.
+- Left at 60: the lights fades (GPU-bound; NVIDIA "Prefer maximum performance" for obs64.exe still untested, owner's
+  call), ~67 ms at the fly start, ~33 ms at the door, the first show without the panel warm-up.
