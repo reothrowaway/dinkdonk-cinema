@@ -78,6 +78,11 @@ after.
 | `doze=<s>` | `600` | testing: quiet seconds before a seated chatter nods off (10-7200; actual is ×0.8-1.6) | `DOZE` |
 | `breath=<n>` / `breath=off` | by zoom | Steps of a sleeper's breathing squash each way. Default (24 Nov 2026): 2 in the wide shot, 8 once the camera is closer than 1.25x. `8` = as before at any zoom; `off` = no breathing | `BREATH`, `breathZoom` |
 | `animlayer=0` | on | No own layer for chatters whose emote animates (see Performance notes) | `ANIMLAYER`, `animLayers()` |
+| `wcontain=0` | on | Chatters are not their own layout boundary. Default (30 Nov 2026): `.w { contain: layout size }`, so an emote that animates its position (DGG's REE) no longer re-lays out the ~4,900 pieces of the hall every frame (2.2 ms -> 0.1 ms) | `.w` CSS |
+| `fadesplit=0` | on | A lights fade's first frame takes the whole room at once again. Default (30 Nov 2026): the first frame keeps the row cadence (one late frame less at every fade start at 60 fps) | `FADESPLIT`, `stepDim` |
+| `litterrows=0` | on | Litter dims all at once on one band's turn again. Default (30 Nov 2026): litter takes the screen rows' turns like the seats | `LITTERROWS`, `stepDim` |
+| `t3warm=0` | on | The hall is shown again at T3's start, as before. Default (30 Nov 2026): at T2's start, so T3 starts without a 0.3-0.6 s freeze (`shared/aud-shots.js`) | `t3warm`, `startT2` |
+| `cpuFrames=0`, `asyncShaders=0`, `primeBuffer=0`, `sliceAtlas=0`, `earlyPrep=0` | on | The screen shots' (`shared/aud-shots.js`) and the fly-through's (`shared/transition.js`) old preparation: GPU readbacks, blocking shader compiles, no early video texture or atlas. Default (30 Nov 2026, Astra job 07): prepared ahead of playback | `aud-shots.js`, `transition.js` |
 | `chatty=<n>` | `3` | messages within a minute that get the phone out in the dark (2-20) | `CHATTY` |
 | `kick=<0-1>` | `0.5` | chance an usher visit ends in a kick | `KICK` |
 | `phones=<0-1>` | `0.3` | share of chatters who carry a phone (not in the header comment) | `PHONE_SHARE` |
