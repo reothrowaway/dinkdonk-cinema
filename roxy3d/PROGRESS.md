@@ -4238,3 +4238,9 @@ Produced the lights-up and lights-down plates, depth layers and animated door sh
   11b05aa7...; previous kept as DinkDonk-Cinema-29nov-trim.zip). Smoke test on 18772 with real chat (new
   `qa-night/tools/smokepkg.mjs`, headless Edge attached before load): fresh room's auditorium seated 7 (first by 35 s),
   lobby 19 walkers, 0 errors; panel 0 errors apart from a missing favicon.
+- Fix (same morning, 46ca2f0d): the promotion patch carried the QA page's own script tag, so the live auditorium loaded
+  `shared/aud-shots-qa.js` (same code as `aud-shots.js`, only comments differ). Live loads `shared/aud-shots.js` again
+  (checked: 200, `DD_SHOTS` present, 132 walkers, 0 errors). Hosted: auditorium.html uploaded, 11,960 files = local
+  by SHA-256. Zip rebuilt (sha256 57ea7ffe...), smoke test on 18772: auditorium seated 12 (first by 40 s), lobby 24,
+  0 errors. While swapping package folders I deleted `dist/pkg-perf/DinkDonk-Cinema/chat-relay`'s files under
+  Astra's running relay (18784 kept running); restored from the identical rebuild the same minute.
