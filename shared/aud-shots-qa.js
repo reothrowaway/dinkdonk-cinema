@@ -29,6 +29,7 @@
   const primeBuffer = q.get('primeBuffer') !== '0';
   const sliceAtlas = q.get('sliceAtlas') !== '0';
   const earlyPrep = q.get('earlyPrep') !== '0';
+  const t3warm = q.get('t3warm') !== '0';   // (perf 29 Nov: the room is shown again at T2's start, see startT2)
   const BASE = (q.get('shotsdir') || 'roxy3d/aud101/page/final/').replace(/\/?$/, '/');
   const ZPP = 73.48469228349535, XPP = 84.8528137423857;   // page z px / horizontal px per world unit, at K = 1
   const TOL = Number(q.get('shottol') ?? 0.35);
@@ -945,6 +946,11 @@
   async function startT2() {
     const my = ++gen;
     state = 't2wait'; note = 'T2: bringing the auditorium back in OBS';
+    // (perf 29 Nov 2026, 60 fps) The room under the canvas comes back NOW, at the wide shot T3 ends on, instead of at
+    // T3's start: shown again, the hidden room re-rasterised everything in one go (the GPU busy ~80-100 ms, up to 550 ms
+    // in a recording) while T3's camera should already be moving. Here that happens during the warm-up, while OBS still
+    // shows the fullscreen film; the shot canvas covers the room from now to T3's end as before. ?t3warm=0: as before.
+    if (t3warm) { const P = page(); P?.camera('wide'); P?.camHidden(false); }
     try {
       clearInterval(filmTimer);
       const v = videos.T2;
