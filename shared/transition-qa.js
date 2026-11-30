@@ -374,14 +374,63 @@
       return out;
     } catch { return null; }
   }
+  // (perf 30 Nov 2026, 60 fps) Emotes are sampled in a small hidden iframe that carries the page's stylesheets, not in
+  // the page: each computed-style read and getAnimations() on a probe in the page first brought the whole room's style
+  // up to date (~4,900 pieces that change every frame). In the auditorium's shots a full house's first prep spent 105 ms in
+  // getAnimations and 75 ms in style reads (CPU profile, 30 Nov); the fly-through samples the same way. The iframe holds nothing else. Same
+  // stylesheets in the same order; its body copies the page body's children as empty shells (tag, id, classes), since
+  // DGG's CSS has sibling rules (:only-child, :last-of-type, +); the iframe itself hangs off <html>, not <body>, so the
+  // page's own body is unchanged. Same values (DD_FLY_PROBECHECK). Rebuilt when the page's stylesheets change.
+  // ?emoteprobe=0: in the page, as before.
+  const PROBE = q.get('emoteprobe') !== '0';
+  let probe = null;   // { key, frame, doc: Promise<Document> }
+  const sheetKey = () => [...document.styleSheets].map((sh) => sh.href || `style:${sh.ownerNode?.textContent?.length ?? '?'}`).join('|');
+  function probeDoc() {
+    if (!PROBE) return Promise.resolve(document);
+    const key = sheetKey();
+    if (probe?.key === key) return probe.doc;
+    probe?.frame?.remove();
+    const f = document.createElement('iframe');
+    f.setAttribute('aria-hidden', 'true'); f.tabIndex = -1;
+    f.style.cssText = 'position:absolute;left:-9999px;top:0;width:64px;height:64px;border:0;visibility:hidden;pointer-events:none';
+    document.documentElement.append(f);
+    const d = f.contentDocument;
+    d.open(); d.write('<!doctype html><html><head></head><body></body></html>'); d.close();
+    const waits = [];
+    for (const sh of document.styleSheets) {
+      const n = sh.ownerNode;
+      if (!n) continue;
+      let c;
+      if (n.tagName === 'LINK') { c = d.createElement('link'); c.rel = 'stylesheet'; c.href = n.href; waits.push(new Promise((r) => { c.onload = c.onerror = r; })); }
+      else { c = d.createElement('style'); c.textContent = n.textContent; }
+      if (n.media) c.media = n.media;
+      d.head.append(c);
+    }
+    probe = { key, frame: f, doc: Promise.all(waits).then(() => d) };
+    return probe.doc;
+  }
+  const bodySig = () => [...document.body.children].map((e) => `${e.tagName}#${e.id}.${e.className}`).join(',');
+  function syncShells(d) {
+    const sig = bodySig();
+    if (d.shellSig === sig) return;
+    d.body.replaceChildren(...[...document.body.children].map((e) => {
+      const c = d.createElement(e.tagName);
+      if (e.id) c.id = e.id;
+      if (typeof e.className === 'string' && e.className) c.className = e.className;
+      return c;
+    }));
+    d.shellSig = sig;
+  }
   // the CSS state of the emote box at each sample time: [{ pos, bs, tf, op, ms }], plus box size and transform origin
-  async function sampleEmote(name) {
-    const el = document.createElement('span');
+  async function sampleEmote(name, inPage = false) {
+    const doc = inPage ? document : await probeDoc();
+    if (doc !== document) syncShells(doc);
+    const el = doc.createElement('span');
     el.className = `emote ${name}`;
     el.style.cssText = 'position:absolute;left:-9999px;top:0';
-    document.body.append(el);
+    doc.body.append(el);
     try {
-      const cs = getComputedStyle(el);
+      const cs = doc.defaultView.getComputedStyle(el);
       const w = parseFloat(cs.width), h = parseFloat(cs.height);
       const url = /url\(["']?([^"')]+)["']?\)/.exec(cs.backgroundImage)?.[1];
       if (!url || !(w > 1) || !(h > 1)) return null;
@@ -1240,6 +1289,10 @@
   addEventListener('keydown', (e) => { if (e.key.toLowerCase() === 't' && !e.repeat) play(); });
   window.DD_FLY_PLAY = play;
   // QA: which chatters have animated emotes, and how many frames
+  // QA: every emote name sampled in the page and in the probe iframe; the names whose results differ
+  window.DD_FLY_PROBECHECK = async (names = [...(window.SB?.emotes.names || [])]) => { const bad = [];
+    for (const nm of names) { const a = JSON.stringify(await sampleEmote(nm, true)), b = JSON.stringify(await sampleEmote(nm)); if (a !== b) bad.push({ nm, page: a.slice(0, 200), probe: b.slice(0, 200) }); }
+    return { checked: names.length, differ: bad.length, bad: bad.slice(0, 10) }; };
   window.DD_FLY_ANIMATED = () => cards.filter((c) => (emoteInfo.get(c.em || '?')?.frames.length || 0) > 1).map((c) => ({ nick: c.nick, part: c.part, em: c.em, frames: emoteInfo.get(c.em).frames.length, ms: Math.round(emoteInfo.get(c.em).total) }));
   // QA: where each card is now (live part A: lobby spot + step-aside, visibility, hop)
   window.DD_FLY_CARDS = () => cards.map((c) => ({ id: c.id, nick: c.nick, part: c.part, p: c.p.map((x) => +x.toFixed(3)),
