@@ -263,18 +263,23 @@
       hold = { cam: { type: 'PERSP', view: hc.view, proj: hc.proj, near: hc.near, far: hc.far, eye: hc.eye }, corners: [sc.TL, sc.TR, sc.BR, sc.BL] };
       const img = (src) => new Promise((res, rej) => { const i = new Image(); i.onload = () => res(i); i.onerror = () => rej(new Error(src)); i.src = BASE + src; });
       const plateFile = devicePixelRatio * stageScale() > 1.3 ? 'hold_t2@2x.png' : 'hold_t2.png';
-      const [plate, depth] = await Promise.all(bitmapPrep ? [bitmapOf(BASE + plateFile, RAW), bitmapOf(BASE + 'hold_t2_depth_tiles.png', RAW)]
-        : [img(plateFile), img('hold_t2_depth_tiles.png')]);
-      gl.bindTexture(gl.TEXTURE_2D, holdTex);
-      gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, gl.RGBA, gl.UNSIGNED_BYTE, plate);
-      gl.generateMipmap(gl.TEXTURE_2D);
-      gl.bindTexture(gl.TEXTURE_2D, holdDepthTex);
-      gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.NEAREST);
-      gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, gl.NEAREST);
-      gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, gl.RGBA, gl.UNSIGNED_BYTE, depth);
-      texSize.hold = [plate.naturalWidth || plate.width, plate.naturalHeight || plate.height];   // (QA texHash)
-      texSize.depth = [depth.naturalWidth || depth.width, depth.naturalHeight || depth.height];
-      if (bitmapPrep) { plate.close(); depth.close(); }
+      // a file that decodes as an <img> but not as a bitmap still loads (that file only); a missing file fails the prep as before
+      const pic = (file) => (bitmapPrep ? bitmapOf(BASE + file, RAW).catch(() => img(file)) : img(file));
+      const loaded = await Promise.allSettled([pic(plateFile), pic('hold_t2_depth_tiles.png')]);
+      const [plate, depth] = loaded.map((r) => r.value);
+      try {
+        const failed = loaded.find((r) => r.status === 'rejected');
+        if (failed) throw failed.reason;
+        gl.bindTexture(gl.TEXTURE_2D, holdTex);
+        gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, gl.RGBA, gl.UNSIGNED_BYTE, plate);
+        gl.generateMipmap(gl.TEXTURE_2D);
+        gl.bindTexture(gl.TEXTURE_2D, holdDepthTex);
+        gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.NEAREST);
+        gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, gl.NEAREST);
+        gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, gl.RGBA, gl.UNSIGNED_BYTE, depth);
+        texSize.hold = [plate.naturalWidth || plate.width, plate.naturalHeight || plate.height];   // (QA texHash)
+        texSize.depth = [depth.naturalWidth || depth.width, depth.naturalHeight || depth.height];
+      } finally { for (const b of [plate, depth]) if (b instanceof ImageBitmap) b.close(); }
       for (const s of SHOTS) {
         const v = document.createElement('video');
         v.muted = true; v.playsInline = true; v.preload = 'auto'; v.crossOrigin = 'anonymous';
@@ -382,15 +387,22 @@
   // in style reads, single atlas steps up to ~35 ms (CPU profile, 30 Nov). The iframe holds nothing else. Same
   // stylesheets in the same order; its body copies the page body's children as empty shells (tag, id, classes), since
   // DGG's CSS has sibling rules (:only-child, :last-of-type, +); the iframe itself hangs off <html>, not <body>, so the
-  // page's own body is unchanged. Same values (DD_SHOTS.probeCheck). Rebuilt when the page's stylesheets change.
+  // page's own body is unchanged. Used once every copied stylesheet has loaded without an error; until then, after an
+  // error, or when it finds no picture, sampling happens in the page as before (synchronously, in the same budget).
+  // Same values (DD_SHOTS.probeCheck). Rebuilt when the page's stylesheets change.
   // ?emoteprobe=0: in the page, as before.
   const PROBE = q.get('emoteprobe') !== '0';
-  let probe = null;   // { key, frame, doc: Promise<Document> }
+  let probe = null;   // { key, frame, doc, ready, failed }
   const sheetKey = () => [...document.styleSheets].map((sh) => sh.href || `style:${sh.ownerNode?.textContent?.length ?? '?'}`).join('|');
-  function probeDoc() {
-    if (!PROBE) return Promise.resolve(document);
+  // the probe's document once every stylesheet in it has loaded without an error; null meanwhile (or after an error, or
+  // with ?emoteprobe=0): the caller then samples in the page as before, synchronously, inside the atlas's frame budget
+  function probeReady() {
+    if (!PROBE) return null;
     const key = sheetKey();
-    if (probe?.key === key) return probe.doc;
+    if (probe?.key !== key) buildProbe(key);
+    return probe.ready && !probe.failed && probe.frame.isConnected ? probe.doc : null;
+  }
+  function buildProbe(key) {
     probe?.frame?.remove();
     const f = document.createElement('iframe');
     f.setAttribute('aria-hidden', 'true'); f.tabIndex = -1;
@@ -398,18 +410,21 @@
     document.documentElement.append(f);
     const d = f.contentDocument;
     d.open(); d.write('<!doctype html><html><head></head><body></body></html>'); d.close();
+    const p = { key, frame: f, doc: d, ready: false, failed: false };
     const waits = [];
     for (const sh of document.styleSheets) {
       const n = sh.ownerNode;
       if (!n) continue;
       let c;
-      if (n.tagName === 'LINK') { c = d.createElement('link'); c.rel = 'stylesheet'; c.href = n.href; waits.push(new Promise((r) => { c.onload = c.onerror = r; })); }
-      else { c = d.createElement('style'); c.textContent = n.textContent; }
+      if (n.tagName === 'LINK') {
+        c = d.createElement('link'); c.rel = 'stylesheet'; c.href = n.href;
+        waits.push(new Promise((r) => { c.onload = r; c.onerror = () => { p.failed = true; r(); }; }));
+      } else { c = d.createElement('style'); c.textContent = n.textContent; }
       if (n.media) c.media = n.media;
       d.head.append(c);
     }
-    probe = { key, frame: f, doc: Promise.all(waits).then(() => d) };
-    return probe.doc;
+    Promise.all(waits).then(() => { p.ready = true; });
+    probe = p;
   }
   const bodySig = () => [...document.body.children].map((e) => `${e.tagName}#${e.id}.${e.className}`).join(',');
   function syncShells(d) {
@@ -425,8 +440,11 @@
   }
   // still = the sleeping look (SB.sleepEmote): DGG's resting frame, no animation, no transform of its own
   async function sampleEmote(name, still = false, inPage = false) {
-    const doc = inPage ? document : await probeDoc();
-    if (doc !== document) syncShells(doc);
+    const d = inPage ? null : probeReady();
+    if (d) { syncShells(d); const r = sampleIn(d, name, still); if (r) return r; }
+    return sampleIn(document, name, still);
+  }
+  function sampleIn(doc, name, still) {
     const el = doc.createElement('span');
     el.className = `emote ${name}`;
     el.style.cssText = 'position:absolute;left:-9999px;top:0';
@@ -1100,10 +1118,11 @@
       let h = 2166136261; for (let i = 0; i < d.length; i++) h = Math.imul(h ^ d[i], 16777619) >>> 0; return `${W}x${H}:${h.toString(16)}`; },
     sizes: () => lastSizes.slice().sort((a, b) => b - a),
     // QA: sample every emote name (and its still) in the page and in the probe iframe; the names whose results differ
-    probeCheck: async (names = [...(window.SB?.emotes.names || [])]) => { const bad = []; let n = 0;
-      for (const nm of names) for (const still of [false, true]) { n++; const a = JSON.stringify(await sampleEmote(nm, still, true)), b = JSON.stringify(await sampleEmote(nm, still));
-        if (a !== b) bad.push({ nm, still, page: a.slice(0, 200), probe: b.slice(0, 200) }); }
-      return { checked: n, differ: bad.length, bad: bad.slice(0, 10) }; },
+    probeCheck: (names = [...(window.SB?.emotes.names || [])]) => { const d = probeReady(); if (!d) return { error: 'probe not ready', failed: !!probe?.failed };
+      const bad = []; let n = 0, empty = 0; syncShells(d);
+      for (const nm of names) for (const still of [false, true]) { n++; const a = sampleIn(document, nm, still), b = sampleIn(d, nm, still);
+        if (!a && !b) { empty++; continue; } if (JSON.stringify(a) !== JSON.stringify(b)) bad.push({ nm, still, page: JSON.stringify(a).slice(0, 200), probe: JSON.stringify(b).slice(0, 200) }); }
+      return { checked: n, bothEmpty: empty, compared: n - empty, differ: bad.length, probeIsIframe: d !== document, bad: bad.slice(0, 10) }; },
   };
   // get the videos and the emote atlas ready while the film plays, so T1 starts at once
   setInterval(prepTick, 3000);

@@ -380,15 +380,22 @@
   // getAnimations and 75 ms in style reads (CPU profile, 30 Nov); the fly-through samples the same way. The iframe holds nothing else. Same
   // stylesheets in the same order; its body copies the page body's children as empty shells (tag, id, classes), since
   // DGG's CSS has sibling rules (:only-child, :last-of-type, +); the iframe itself hangs off <html>, not <body>, so the
-  // page's own body is unchanged. Same values (DD_FLY_PROBECHECK). Rebuilt when the page's stylesheets change.
+  // page's own body is unchanged. Used once every copied stylesheet has loaded without an error; until then, after an
+  // error, or when it finds no picture, sampling happens in the page as before (synchronously, in the same budget).
+  // Same values (DD_FLY_PROBECHECK). Rebuilt when the page's stylesheets change.
   // ?emoteprobe=0: in the page, as before.
   const PROBE = q.get('emoteprobe') !== '0';
-  let probe = null;   // { key, frame, doc: Promise<Document> }
+  let probe = null;   // { key, frame, doc, ready, failed }
   const sheetKey = () => [...document.styleSheets].map((sh) => sh.href || `style:${sh.ownerNode?.textContent?.length ?? '?'}`).join('|');
-  function probeDoc() {
-    if (!PROBE) return Promise.resolve(document);
+  // the probe's document once every stylesheet in it has loaded without an error; null meanwhile (or after an error, or
+  // with ?emoteprobe=0): the caller then samples in the page as before, synchronously, inside the atlas's frame budget
+  function probeReady() {
+    if (!PROBE) return null;
     const key = sheetKey();
-    if (probe?.key === key) return probe.doc;
+    if (probe?.key !== key) buildProbe(key);
+    return probe.ready && !probe.failed && probe.frame.isConnected ? probe.doc : null;
+  }
+  function buildProbe(key) {
     probe?.frame?.remove();
     const f = document.createElement('iframe');
     f.setAttribute('aria-hidden', 'true'); f.tabIndex = -1;
@@ -396,18 +403,21 @@
     document.documentElement.append(f);
     const d = f.contentDocument;
     d.open(); d.write('<!doctype html><html><head></head><body></body></html>'); d.close();
+    const p = { key, frame: f, doc: d, ready: false, failed: false };
     const waits = [];
     for (const sh of document.styleSheets) {
       const n = sh.ownerNode;
       if (!n) continue;
       let c;
-      if (n.tagName === 'LINK') { c = d.createElement('link'); c.rel = 'stylesheet'; c.href = n.href; waits.push(new Promise((r) => { c.onload = c.onerror = r; })); }
-      else { c = d.createElement('style'); c.textContent = n.textContent; }
+      if (n.tagName === 'LINK') {
+        c = d.createElement('link'); c.rel = 'stylesheet'; c.href = n.href;
+        waits.push(new Promise((r) => { c.onload = r; c.onerror = () => { p.failed = true; r(); }; }));
+      } else { c = d.createElement('style'); c.textContent = n.textContent; }
       if (n.media) c.media = n.media;
       d.head.append(c);
     }
-    probe = { key, frame: f, doc: Promise.all(waits).then(() => d) };
-    return probe.doc;
+    Promise.all(waits).then(() => { p.ready = true; });
+    probe = p;
   }
   const bodySig = () => [...document.body.children].map((e) => `${e.tagName}#${e.id}.${e.className}`).join(',');
   function syncShells(d) {
@@ -423,8 +433,11 @@
   }
   // the CSS state of the emote box at each sample time: [{ pos, bs, tf, op, ms }], plus box size and transform origin
   async function sampleEmote(name, inPage = false) {
-    const doc = inPage ? document : await probeDoc();
-    if (doc !== document) syncShells(doc);
+    const d = inPage ? null : probeReady();
+    if (d) { syncShells(d); const r = sampleIn(d, name); if (r) return r; }
+    return sampleIn(document, name);
+  }
+  function sampleIn(doc, name) {
     const el = doc.createElement('span');
     el.className = `emote ${name}`;
     el.style.cssText = 'position:absolute;left:-9999px;top:0';
@@ -1290,9 +1303,10 @@
   window.DD_FLY_PLAY = play;
   // QA: which chatters have animated emotes, and how many frames
   // QA: every emote name sampled in the page and in the probe iframe; the names whose results differ
-  window.DD_FLY_PROBECHECK = async (names = [...(window.SB?.emotes.names || [])]) => { const bad = [];
-    for (const nm of names) { const a = JSON.stringify(await sampleEmote(nm, true)), b = JSON.stringify(await sampleEmote(nm)); if (a !== b) bad.push({ nm, page: a.slice(0, 200), probe: b.slice(0, 200) }); }
-    return { checked: names.length, differ: bad.length, bad: bad.slice(0, 10) }; };
+  window.DD_FLY_PROBECHECK = (names = [...(window.SB?.emotes.names || [])]) => { const d = probeReady(); if (!d) return { error: 'probe not ready', failed: !!probe?.failed };
+    const bad = []; let empty = 0; syncShells(d);
+    for (const nm of names) { const a = sampleIn(document, nm), b = sampleIn(d, nm); if (!a && !b) { empty++; continue; } if (JSON.stringify(a) !== JSON.stringify(b)) bad.push({ nm, page: JSON.stringify(a).slice(0, 200), probe: JSON.stringify(b).slice(0, 200) }); }
+    return { checked: names.length, bothEmpty: empty, compared: names.length - empty, differ: bad.length, probeIsIframe: d !== document, bad: bad.slice(0, 10) }; };
   window.DD_FLY_ANIMATED = () => cards.filter((c) => (emoteInfo.get(c.em || '?')?.frames.length || 0) > 1).map((c) => ({ nick: c.nick, part: c.part, em: c.em, frames: emoteInfo.get(c.em).frames.length, ms: Math.round(emoteInfo.get(c.em).total) }));
   // QA: where each card is now (live part A: lobby spot + step-aside, visibility, hop)
   window.DD_FLY_CARDS = () => cards.map((c) => ({ id: c.id, nick: c.nick, part: c.part, p: c.p.map((x) => +x.toFixed(3)),
