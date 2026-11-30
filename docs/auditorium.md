@@ -83,6 +83,9 @@ after.
 | `litterrows=0` | on | Litter dims all at once on one band's turn again. Default (30 Nov 2026): litter takes the screen rows' turns like the seats | `LITTERROWS`, `stepDim` |
 | `t3warm=0` | on | The hall is shown again at T3's start, as before. Default (30 Nov 2026): at T2's start, so T3 starts without a 0.3-0.6 s freeze (`shared/aud-shots.js`) | `t3warm`, `startT2` |
 | `cpuFrames=0`, `asyncShaders=0`, `primeBuffer=0`, `sliceAtlas=0`, `earlyPrep=0` | on | The screen shots' (`shared/aud-shots.js`) and the fly-through's (`shared/transition.js`) old preparation: GPU readbacks, blocking shader compiles, no early video texture or atlas. Default (30 Nov 2026, Astra job 07): prepared ahead of playback | `aud-shots.js`, `transition.js` |
+| `emoteprobe=0` | on | Emotes for the screen shots are sampled in the room again. Default (30 Nov 2026): in a small hidden iframe with the page's stylesheets and a shell copy of the body's children, used once all its stylesheets loaded without an error (the room otherwise); same values, ~65% less main-thread time for a full house's first prep (`shared/aud-shots.js`) | `PROBE`, `probeReady` |
+| `bitmapPrep=0` | on | The T2 hold plate and its depth tiles are uploaded from an `<img>` again. Default (30 Nov 2026): decoded with createImageBitmap off the main thread (a 97 ms task less, the same texels; a file that fails as a bitmap uses the `<img>` path) | `bitmapPrep` |
+| `doorwarm=1` | off | Keeps the entrance door's lit and dim sheets decoded with two copies at 0.5% on the door (removes their decoding on a cold entrance; no measurable OBS gain, up to 3/255 on the door, so opt-in; 30 Nov 2026) | `DOORWARM`, `warmDoor` |
 | `chatty=<n>` | `3` | messages within a minute that get the phone out in the dark (2-20) | `CHATTY` |
 | `kick=<0-1>` | `0.5` | chance an usher visit ends in a kick | `KICK` |
 | `phones=<0-1>` | `0.3` | share of chatters who carry a phone (not in the header comment) | `PHONE_SHARE` |
