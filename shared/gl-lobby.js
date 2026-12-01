@@ -7,30 +7,39 @@
   const rect = (x, y, w, h) => [[x,y], [x+w,y], [x+w,y+h], [x,y+h]];
   const unit = rect(0, 0, 1, 1);
   const px = parseFloat;
+  const slots = 8;
+  const stride = 13;
   const vertex = `#version 300 es
     in vec4 point;
+    in vec3 style;
+    in vec3 gain;
+    in vec3 lift;
     uniform vec4 bounds;
     out vec2 uv;
+    flat out vec3 material;
+    flat out vec3 lightGain;
+    flat out vec3 lightLift;
     void main() {
       vec2 p = (point.xy - bounds.xy) / bounds.zw;
       gl_Position = vec4(p * vec2(2., -2.) + vec2(-1., 1.), 0., 1.);
-      uv = point.zw;
+      uv = point.zw; material=style; lightGain=gain; lightLift=lift;
     }`;
   const fragment = `#version 300 es
     precision highp float;
     in vec2 uv;
-    uniform sampler2D art;
-    uniform float alpha;
-    uniform vec3 gain;
-    uniform vec3 lift;
-    uniform bool shadow;
-    uniform bool additive;
+    flat in vec3 material;
+    flat in vec3 lightGain;
+    flat in vec3 lightLift;
+    uniform sampler2D art[${slots}];
     out vec4 color;
     void main() {
-      color = shadow ? vec4(0., 0., 0., .55 * max(0., 1. - length(2.*uv-1.))) : texture(art, uv);
-      color.rgb = clamp(color.rgb*gain + lift*color.a, vec3(0.), vec3(color.a));
-      color *= alpha;
-      if (additive) color.a=0.;
+      int slot=int(material.x);
+      if (slot<0) color=vec4(0.,0.,0.,.55*max(0.,1.-length(2.*uv-1.)));
+      ${Array.from({length:slots},(_,i)=>'else if (slot=='+i+') color=texture(art['+i+'],uv);').join('\n')}
+      color.rgb=clamp(color.rgb*lightGain+lightLift*color.a,vec3(0.),vec3(color.a));
+      color*=material.y;
+      if (material.z<0.) color.rgb=.84*mix(vec3(dot(color.rgb,vec3(.213,.715,.072))),color.rgb,.9);
+      if (material.z>0.) color.a=0.;
     }`;
 
   function create(cam, world, pieces) {
@@ -50,13 +59,16 @@
     if (!gl.getProgramParameter(program, gl.LINK_STATUS)) throw Error(gl.getProgramInfoLog(program));
     gl.useProgram(program);
     const loc = name => gl.getUniformLocation(program, name);
-    const bounds = loc('bounds'), alpha = loc('alpha'), shadow = loc('shadow');
-    const additive = loc('additive');
-    const gain = loc('gain'), lift = loc('lift');
-    gl.bindBuffer(gl.ARRAY_BUFFER, gl.createBuffer());
-    const point = gl.getAttribLocation(program, 'point');
-    gl.enableVertexAttribArray(point);
-    gl.vertexAttribPointer(point, 4, gl.FLOAT, false, 0, 0);
+    const bounds=loc('bounds');
+    gl.uniform1iv(loc('art[0]'),Int32Array.from({length:slots},(_,i)=>i));
+    const roomVao=gl.createVertexArray(), roomBuffer=gl.createBuffer();
+    gl.bindVertexArray(roomVao);
+    gl.bindBuffer(gl.ARRAY_BUFFER,roomBuffer);
+    for (const [name,n,offset] of [['point',4,0],['style',3,4],['gain',3,7],['lift',3,10]]) {
+      const attrib=gl.getAttribLocation(program,name);
+      gl.enableVertexAttribArray(attrib);
+      gl.vertexAttribPointer(attrib,n,gl.FLOAT,false,stride*4,offset*4);
+    }
     gl.enable(gl.BLEND);
     gl.blendFunc(gl.ONE, gl.ONE_MINUS_SRC_ALPHA);
     const emotes = GLEmotes.create(gl, {cellH:96, tag:'gl-lobby'});
@@ -158,8 +170,55 @@
     // Pack the changed runs into a shared drawing buffer. One bitmap transfer
     // per shelf-packed page avoids resizing a WebGL swapchain for every hand,
     // wall or moving emote. Canvas2D only copies completed GPU pixels 1:1.
+    let vertices=new Float32Array(4096*stride);
+    const white=[1,1,1], black=[0,0,0];
+    function drawBatch(p) {
+      let n=0;
+      const handles=[];
+      function submit() {
+        if (!n) return;
+        for (let i=0;i<handles.length;i++) {
+          gl.activeTexture(gl.TEXTURE0+i);
+          gl.bindTexture(gl.TEXTURE_2D,handles[i]);
+        }
+        gl.bufferData(gl.ARRAY_BUFFER,vertices,gl.STREAM_DRAW,0,n);
+        gl.drawArrays(gl.TRIANGLES,0,n/stride);
+        calls++; n=0; handles.length=0;
+      }
+      const limitX=p.x+p.w, limitY=p.y+p.h;
+      for (const q of p.batch) {
+        const xy=q.xy;
+        if (xy.every(v=>v[0]<=p.x) || xy.every(v=>v[1]<=p.y) ||
+            xy.every(v=>v[0]>=limitX) || xy.every(v=>v[1]>=limitY)) continue;
+        let slot=-1;
+        if (q.tex) {
+          slot=handles.indexOf(q.tex.handle);
+          if (slot<0) {
+            if (handles.length===slots) submit();
+            slot=handles.push(q.tex.handle)-1;
+          }
+        }
+        const g=q.light?.gain || white, l=q.light?.lift || black;
+        const required=n+(xy.length-2)*3*stride;
+        if (required>vertices.length) {
+          const larger=new Float32Array(Math.max(vertices.length*2,required));
+          larger.set(vertices); vertices=larger;
+        }
+        for (let i=1;i<xy.length-1;i++) for (const j of [0,i,i+1]) {
+          vertices[n++]=xy[j][0]; vertices[n++]=xy[j][1]; vertices[n++]=q.uv[j][0]; vertices[n++]=q.uv[j][1];
+          vertices[n++]=slot; vertices[n++]=q.opacity; vertices[n++]=q.add ? 1 : q.night ? -1 : 0;
+          vertices[n++]=g[0]; vertices[n++]=g[1]; vertices[n++]=g[2];
+          vertices[n++]=l[0]; vertices[n++]=l[1]; vertices[n++]=l[2];
+        }
+      }
+      submit();
+      gl.activeTexture(gl.TEXTURE0);
+    }
     function paintDirty() {
       if (!dirty.length) return;
+      gl.useProgram(program); gl.bindVertexArray(roomVao); gl.bindBuffer(gl.ARRAY_BUFFER,roomBuffer);
+      for (let i=0;i<slots;i++) { gl.activeTexture(gl.TEXTURE0+i); gl.bindTexture(gl.TEXTURE_2D,emotes.tex); }
+      gl.activeTexture(gl.TEXTURE0);
       const extent = key => Math.ceil(Math.max(2048,...dirty.map(p=>p[key]))/256)*256;
       const W = extent('width'), H = extent('height');
       if (Math.max(W,H)>maxTexture) throw Error('Projected viewport exceeds the GL texture limit');
@@ -194,17 +253,7 @@
         gl.enable(gl.SCISSOR_TEST);
         gl.scissor(x,H-y-p.height,p.width,p.height);
         gl.uniform4f(bounds,p.x,p.y,p.w,p.h);
-        for (const q of p.batch) {
-          gl.bindTexture(gl.TEXTURE_2D, q.tex?.handle || emotes.tex);
-          gl.uniform1i(shadow, !q.tex);
-          gl.uniform1i(additive, !!q.add);
-          gl.uniform3fv(gain, q.light?.gain || [1,1,1]);
-          gl.uniform3fv(lift, q.light?.lift || [0,0,0]);
-          gl.uniform1f(alpha, q.opacity);
-          gl.bufferData(gl.ARRAY_BUFFER, new Float32Array(q.xy.flatMap((point,i)=>[...point,...q.uv[i]])), gl.STREAM_DRAW);
-          gl.drawArrays(gl.TRIANGLE_FAN,0,q.xy.length);
-          calls++;
-        }
+        drawBatch(p);
         page.push(p);
         x+=p.width;
         row=Math.max(row,p.height);
@@ -337,44 +386,67 @@
     // directly into the same run as the walls. A visible name ends that run.
     // For doors, reflections and compound fades the local path below leaves
     // those CSS compositing operations at the original figure's depth.
-    function worldActor(w, now, counts) {
-      const box = w.em, sprite = box?.firstElementChild;
-      if (!sprite?.classList.contains('emote') || w.out || w.rare || w.thru || w.wet ||
-          w.el.children.length!==3 || !/^w(?: staff)?$/.test(w.el.className) ||
-          (w.el.style.opacity && +w.el.style.opacity!==1) || w.bod.style.filter ||
-          !w.tEl || !w.tBod || sprite.getAnimations().length || w.bod.getAnimations().length ||
-          (box.style.transform && box.style.transform!=='scaleX(-1)')) return null;
-      const items = [...w.bod.children].filter(el=>el!==box && !el.classList.contains('gl-lobby-output'));
-      if (items.some(el=>el.tagName!=='IMG' || !el.classList.contains('item'))) return null;
-      const info = emotes.info(w.emName);
-      if (!info || info==='pending') return null;
-      const cell = emotes.frameOf(info,0,now);
-      const root = new DOMMatrix(w.tEl), body = root.multiply(new DOMMatrix(w.tBod));
-      const transform = (corners,m)=>corners.map(([x,y])=>[m.a*x+m.c*y+m.e,m.b*x+m.d*y+m.f]);
-      const W = px(box.style.width), H = px(box.style.height), sw = px(w.sh.style.width)||38, k=+w.shS;
-      const shade = quad(null,transform(rect(-sw*k/2,-7*k,sw*k,14*k),root),unit,k);
-      const uv = rect(cell.u0,cell.v0,cell.u1-cell.u0,cell.v1-cell.v0);
-      const {mx,mt}=info;
-      const card = quad(atlas,transform(rect(-W*(.5+mx),-H*(1+mt),W*(1+2*mx),H*(1+mt)),body),
-        box.dataset.flip==='true' ? [uv[1],uv[0],uv[3],uv[2]] : uv);
-      card.light = sceneLight(w.lt);
-      const result = [shade,card];
-      for (const im of items) {
-        if (im.style.display==='none') continue;
-        const tex = texture(im);
-        if (!tex) return null;
-        result.push(quad(tex,transform(rect(...['left','top','width','height'].map(k=>px(im.style[k]))),body)));
+    function bodyCards(w,now,animated) {
+      const box=w.em, sprite=box?.firstElementChild;
+      if (!box || w.rare || box.children.length!==1 || !sprite?.classList.contains('emote')) return null;
+      const parts=[];
+      for (const el of w.bod.children) {
+        if (el.classList.contains('gl-lobby-output')) continue;
+        const cs=getComputedStyle(el);
+        if (cs.display==='none' || cs.visibility==='hidden' || cs.opacity==='0') continue;
+        let q;
+        if (el===box) {
+          if (animated || sprite.getAnimations().length) {
+            q=liveCell(w,sprite,animated,true);
+            if (!q) return null;
+            q.xy=matrixQuad(q.xy,elementMatrix(cs));
+          } else {
+            const info=emotes.info(w.emName);
+            if (!info || info==='pending') return null;
+            const f=emotes.frameOf(info,0,now), W=px(cs.width), H=px(cs.height);
+            q=quad(atlas,matrixQuad(rect(-W*info.mx,-H*info.mt,W*(1+2*info.mx),H*(1+info.mt)),elementMatrix(cs)),
+              rect(f.u0,f.v0,f.u1-f.u0,f.v1-f.v0));
+          }
+          q.light=sceneLight(w.lt);
+          if (w.out && !w.lt) q.night=true;
+        } else if (el.tagName==='IMG') q=artCard(el,cs,el,unit);
+        else if (el.classList.contains('sheet')) q=backgroundCard(el,cs);
+        if (!q) return null;
+        parts.push(q);
       }
-      cover(w.sh);
-      cover(w.ground);
-      counts.emotes++;
-      counts.worldActors++;
-      counts.items += result.length-2;
-      return result;
+      return parts.length ? parts : null;
+    }
+    const cardKey=q=>[q.tex?.id,q.xy,q.uv,q.opacity,q.light?.gain,q.light?.lift,q.night].join();
+    function worldActor(w,now,counts,animated) {
+      if (!w.tEl || !w.tBod || w.el.children.length!==3 || !/^w(?: (?:out|staff))*$/.test(w.el.className)) return null;
+      const parts=bodyCards(w,now,animated);
+      if (!parts) return null;
+      const root=new DOMMatrix(w.tEl), body=root.multiply(new DOMMatrix(w.tBod));
+      if (w.thru || w.wet || w.bod.style.filter || w.bod.getAnimations().length ||
+          (w.el.style.opacity && +w.el.style.opacity!==1)) {
+        // Keep the native contact line, doorway mask and compound fade on the
+        // parent. All the wearables share one local surface inside that group.
+        const oldDensity=density;
+        density*=Math.max(1,Math.hypot(body.a,body.b),Math.hypot(body.c,body.d));
+        present(w.bod,w.bod,w.bod.firstElementChild?.classList.contains('gl-lobby-output') ?
+          w.bod.firstElementChild.nextElementSibling : w.bod.firstElementChild,parts,
+          parts.map(cardKey).join('|')+'@'+density);
+        density=oldDensity;
+        for (const el of w.bod.children) if (!el.classList.contains('gl-lobby-output')) cover(el);
+        counts.localBodies++; counts.emotes++; counts.items+=parts.length-1;
+        return false;
+      }
+      for (const q of parts) q.xy=matrixQuad(q.xy,body);
+      const sw=px(w.sh.style.width)||38, k=+w.shS;
+      parts.unshift(quad(null,matrixQuad(rect(-sw*k/2,-7*k,sw*k,14*k),root),unit,k));
+      cover(w.sh); cover(w.ground);
+      counts.emotes++; counts.worldActors++; counts.items+=parts.length-2;
+      return parts;
     }
     function sourceImage(url) {
       if (!sheets.has(url)) {
         const im = new Image();
+        if (new URL(url,location.href).origin!==location.origin) im.crossOrigin='anonymous';
         im.src = url;
         sheets.set(url,im);
       }
@@ -384,7 +456,7 @@
     // The shared probe samples a bare .emote. The lobby's wearable has extra
     // scoped :hover keyframes and --sb-k. Use its actual CSS cell, preserving
     // the live element's rotation, scale, transform-origin and pseudo-elements.
-    function liveCell(w, sprite, animated) {
+    function liveCell(w, sprite, animated, asCard = false) {
       const cs = getComputedStyle(sprite);
       const url = /^url\(["']?(.*?)["']?\)$/.exec(cs.backgroundImage)?.[1];
       if (!url) return false;
@@ -422,6 +494,14 @@
       if (left>=right || top>=bottom) return false;
       const xy = rect(left,top,right-left,bottom-top);
       const uv = rect((x+left)/bw,(y+top)/bh,(right-left)/bw,(bottom-top)/bh);
+      if (asCard) {
+        if (cs.filter!=='none' || cs.rotate!=='none' || cs.scale!=='none' || cs.translate!=='none') return null;
+        for (const pseudo of ['::before','::after']) {
+          const ps=getComputedStyle(sprite,pseudo);
+          if (ps.display!=='none' && !['normal','none'].includes(ps.content)) return null;
+        }
+        return quad(t,matrixQuad(xy,elementMatrix(cs)),uv,+cs.opacity);
+      }
       const baseDensity = density;
       const matrix = cs.transform==='none' ? null : new DOMMatrix(cs.transform);
       if (matrix) density *= Math.max(1,Math.hypot(matrix.a,matrix.b),Math.hypot(matrix.c,matrix.d));
@@ -576,7 +656,95 @@
       return artCard(el,cs,image.cv,unit,null,image.version);
     }
 
+    const lettering=new Map();
+    document.fonts?.addEventListener('loadingdone',()=>lettering.clear());
+    function labelImage(key,w,h,paint) {
+      let entry=lettering.get(key);
+      const k=Math.max(2,Math.ceil(density));
+      if (!entry || entry.k<k) {
+        const cv=document.createElement('canvas');
+        cv.width=Math.ceil(w*k); cv.height=Math.ceil(h*k);
+        const ctx=cv.getContext('2d');
+        ctx.scale(k,k); paint(ctx);
+        entry={cv,k,frame};
+        lettering.set(key,entry);
+      }
+      entry.frame=frame;
+      return entry.cv;
+    }
+    function cssText(ctx,cs,text,x,y,h) {
+      ctx.font=cs.fontWeight+' '+cs.fontSize+' '+cs.fontFamily;
+      ctx.fillStyle=cs.color;
+      ctx.letterSpacing=cs.letterSpacing==='normal' ? '0px' : cs.letterSpacing;
+      ctx.textAlign='center';
+      const m=ctx.measureText(text);
+      ctx.fillText(text,x,y+(h+m.fontBoundingBoxAscent-m.fontBoundingBoxDescent)/2);
+    }
+    function nameCard(w) {
+      const el=w.nm, cs=getComputedStyle(el);
+      if (cs.display==='none' || cs.opacity==='0') return [];
+      if (el.children.length) return null;  // moving rainbow glyphs
+      const wdt=px(cs.width)+(cs.boxSizing==='border-box' ? 0 : 8), h=15;
+      const key=['name',el.textContent,wdt,cs.color,cs.fontFamily,cs.fontWeight].join('|');
+      const im=labelImage(key,wdt+8,h+8,ctx=>{
+        ctx.fillStyle=cs.backgroundColor;
+        ctx.beginPath(); ctx.roundRect(4,4,wdt,h,2); ctx.fill();
+        ctx.shadowColor='#000'; ctx.shadowBlur=2*Math.max(2,Math.ceil(density));
+        ctx.shadowOffsetY=Math.max(2,Math.ceil(density));
+        cssText(ctx,cs,el.textContent,4+wdt/2,4,14);
+      });
+      const root=new DOMMatrix(w.tEl);
+      const xy=matrixQuad(rect(-wdt/2-4,3,wdt+8,h+8),root);
+      cover(el);
+      return [quad(texture(im),xy,unit,+cs.opacity)];
+    }
+    function marqueeCard(el,cs) {
+      if (el.children.length!==2 || el.classList.contains('victory-marquee')) return null;
+      const [a,b]=el.children;
+      const W=640,H=116;
+      const key=['marquee',a.textContent,b.textContent,a.style.fontSize,b.style.fontSize].join('|');
+      const im=labelImage(key,W,H,ctx=>{
+        const lines=[a,b].map(child=>[child,getComputedStyle(child)]);
+        const heights=lines.map(([,style])=>px(style.lineHeight));
+        let y=(H-heights[0]-heights[1]-4)/2;
+        for (const [i,[child,style]] of lines.entries()) {
+          cssText(ctx,style,child.textContent.toUpperCase(),W/2,y,heights[i]); y+=heights[i]+4;
+        }
+      });
+      const [left,right]=el._glBand || [];
+      if (left==null) return null;
+      return artCard(el,cs,im,rect(left/W,0,(right-left)/W,1),[left,0,right-left,H]);
+    }
+    function posterCard(el,cs) {
+      const im=el.querySelector('img'), ph=el.querySelector('.ph');
+      if (!im || !ph || el.children.length!==2) return null;
+      if (im.complete && im.naturalWidth && im.style.display!=='none') {
+        const r=im.naturalWidth/im.naturalHeight, view=100/150;
+        const w=Math.min(1,view/r), h=Math.min(1,r/view);
+        const src=im.currentSrc || im.src;
+        if (new URL(src,location.href).origin!==location.origin && !im.crossOrigin) return null;
+        return artCard(el,cs,im,rect((1-w)/2,(1-h)/2,w,h));
+      }
+      const style=getComputedStyle(ph), title=ph.textContent;
+      const image=labelImage('poster|'+title,100,150,ctx=>{
+        ctx.fillStyle=cs.backgroundColor; ctx.fillRect(0,0,100,150);
+        ctx.font=style.fontWeight+' '+style.fontSize+' '+style.fontFamily;
+        const lines=[]; let line='';
+        for (const word of title.trim().split(/\s+/)) {
+          const next=line ? line+' '+word : word;
+          if (line && ctx.measureText(next).width>88) { lines.push(line); line=word; } else line=next;
+        }
+        lines.push(line);
+        const h=px(style.lineHeight);
+        lines.forEach((value,i)=>cssText(ctx,style,value,50,(150-lines.length*h)/2+i*h,h));
+      });
+      return artCard(el,cs,image,unit);
+    }
+
     function layerCard(el,cs) {
+      if (el._glBand) return marqueeCard(el,cs);
+      if (el.classList.contains('led')) return artCard(el,cs,el,unit,null,el._glVersion || 0);
+      if (el.classList.contains('poster')) return posterCard(el,cs);
       if (el._glLoop) {
         const l=el._glLoop, {columns,w,h,frames}=l.p, rows=Math.ceil(frames/columns);
         if (l.frame<0) return null;
@@ -610,7 +778,7 @@
 
     function draw(now, figures, scale) {
       if (failed) return;
-      const start = performance.now(), counts = {roomCards:0,emotes:0,liveCells:0,worldActors:0,nativeAnimated:0,items:0,placements:0,wallTops:0};
+      const start = performance.now(), counts = {roomCards:0,localBodies:0,emotes:0,liveCells:0,worldActors:0,nativeAnimated:0,items:0,placements:0,wallTops:0};
       const view = cam.getBoundingClientRect(), k = view.width / 1920;
       if (!(k>0)) return;
       // Round up in quarter steps to avoid reallocating on every spring step.
@@ -633,7 +801,7 @@
       const order = nodes.filter(el=>!el.classList.contains('gl-lobby-output'))
         .map(el=>({el, z: Number(el.style.zIndex || getComputedStyle(el).zIndex)||0}));
       order.sort((a,b)=>a.z-b.z); // stable tree order breaks CSS depth ties
-      const breaks = {};
+      const breaks = {}, retained = {};
       let run = [], keys = [], anchor = null, blend, zi;
       function flush(reason) {
         if (!run.length) return;
@@ -659,15 +827,21 @@
           const w = actors.get(el);
           const animated = w && animatedImage(w,now);
           if (animated) counts.nativeAnimated++;
-          const body = w && !animated && worldActor(w,now,counts);
+          const body = w && worldActor(w,now,counts,animated);
           if (body) {
             if (!anchor) { anchor=el; blend='normal'; zi=String(z); }
             run.push(...body);
-            for (const q of body) keys.push([q.tex?.id,q.uv[0],q.xy,q.opacity,w.lt].join());
-            if (!w.staff && getComputedStyle(w.nm).opacity!=='0') flush('walker name');
+            for (const q of body) keys.push(cardKey(q));
+            const name=nameCard(w);
+            if (!name) flush('walker name');
+            else for (const q of name) { run.push(q); keys.push([q.tex.id,q.xy,q.opacity].join()); }
           } else {
+            if (frozen) {
+              const kind=w ? (body===false ? 'grouped actor' : 'special actor') : el.id || el.classList[0] || el.dataset.item || el.tagName;
+              retained[kind]=(retained[kind] || 0)+1;
+            }
             flush(w ? 'local actor' : el.id || el.classList[0] || el.tagName);
-            if (w) {
+            if (w && body!==false) {
               const worldDensity = density;
               if (w.tEl && w.tBod) {
                 const matrix = new DOMMatrix(w.tEl).multiply(new DOMMatrix(w.tBod));
@@ -707,6 +881,7 @@
           marked.delete(el);
         }
       }
+      for (const [key,label] of lettering) if (frame-label.frame>180) lettering.delete(key);
       let bytes = 0;
       for (const [url,a] of animations) {
         if (a.frame===frame) bytes+=a.tex?.bytes || 0;
@@ -722,7 +897,7 @@
         const reason='actor '+(owner.classList[0] || owner.tagName);
         breaks[reason]=(breaks[reason] || 0)+1;
       }
-      stats = {frame,breaks,...counts,sprites:cards,drawCalls:calls,ms:performance.now()-start,
+      stats = {frame,breaks,retained,...counts,sprites:cards,drawCalls:calls,ms:performance.now()-start,
         textureMiB:(bytes + (4096**2*4*4/3))/1048576,bitmapMiB:displayBytes/1048576,
         scratchMiB:buffer.width*buffer.height*4/1048576, presenters:outputs.size, density, atlas:emotes.stats()};
     }

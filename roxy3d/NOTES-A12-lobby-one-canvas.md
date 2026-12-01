@@ -34,3 +34,16 @@ The sheet and image draws now include independently sorted vehicle slices, roofs
 | Close | 109 | 287 (100–387) | 11.0 / 64.0 | 629.7 / 158.3 | 0.416% / 4.027% |
 
 Local evidence is in `cache/a12/vehicles` (41 frozen walkers, 2,789 and 2,866 sampled frames). Vehicles and door sheets accounted for zero remaining breaks on that freeze. Individual bus-light and door-state permutations remain unscored. During the run the active decode and 3D engines belonged to headless Edge. The sole reported page warning was the idle fly-through camera resource.
+
+## Text, actors and submission
+
+Marquee depth bands share a single lettering texture per text/font/density. Each band samples its own interval. Ordinary name pills draw in actor order and follow the live opacity transition. LED canvases upload on content or scroll-cell changes. Poster placeholders wrap their title. The three current TMDB cover images did not grant cross-origin texture access, so those covers keep their native placement. A failed trial identified this restriction. The checked path leaves a remote image loaded without CORS in its original element. Rainbow names retain their CSS animation.
+
+Ordinary live emote cells, including animated sheets, sort in the world. The common reflected, clipped or fading actor combines its wearables on one local body canvas, preserving the original group effect. The room batches up to eight textures per GL draw. The live sprites retain the camera and local transform backing density.
+
+| Camera | Frozen presenters | Live GL draws median (range) | Renderer ms median / worst | Textures / bitmaps MiB | A/A / A/B above 8 |
+|---|---:|---:|---:|---:|---:|
+| Wide | 25 | 49 (31–68) | 10.5 / 43.5 | 637.9 / 32.7 | 0.309% / 0.993% |
+| Close | 25 | 42 (21–57) | 9.2 / 45.0 | 639.3 / 115.9 | 0.783% / 4.806% |
+
+Local evidence is in `cache/a12/text-fixed` (38 frozen walkers, 3,201 and 3,872 sampled frames). Marquee lettering accounted for zero remaining breaks. Six grouped bodies and one special figure still required local presentation. The close comparison retains the crowd and room silhouettes. Its pixel difference includes independent emote playback, text rasterization and source art resampling. The run probed the remote covers and logged the CORS refusals; the subsequent guard skips those attempts.

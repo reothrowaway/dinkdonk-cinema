@@ -1272,6 +1272,7 @@
       const key = `${l.lines.join('|')}|${offs.join(',')}`;
       if (key === l.key) continue;
       l.key = key;
+      if (glPieces) l.cv._glVersion=(l.cv._glVersion || 0)+1;
       const g = l.g;
       g.clearRect(0, 0, l.cv.width, l.cv.height);
       l.data.forEach((d, row) => {
@@ -7062,6 +7063,7 @@ void main() {
         clipPath: `inset(0 ${((1 - b) * W).toFixed(2)}px 0 ${(a * W).toFixed(2)}px)` });
       el.append(h('div', 'mq1', ''), h('div', 'mq2', ''));
       world.append(el);
+      if (glPieces) el._glBand=[+(a*W).toFixed(2),W-+((1-b)*W).toFixed(2)];
       MARQ.bands.push(el);
     }
     document.fonts?.ready.then(() => { MARQ.key = ''; showMarquee(); });   // re-fit once the board font is in
