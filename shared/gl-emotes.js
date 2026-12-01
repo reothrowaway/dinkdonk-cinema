@@ -105,15 +105,16 @@
     }));
     d.shellSig = sig;
   }
-  function sampleEmote(name, still = false) {
+  function sampleEmote(name, still = false, pos = null) {
     const d = probeReady();
-    if (d) { syncShells(d); const r = sampleIn(d, name, still); if (r) return r; }
-    return sampleIn(document, name, still);
+    if (d) { syncShells(d); const r = sampleIn(d, name, still, pos); if (r) return r; }
+    return sampleIn(document, name, still, pos);
   }
-  function sampleIn(doc, name, still) {
+  function sampleIn(doc, name, still, pos = null) {
     const el = doc.createElement('span');
     el.className = `emote ${name}`;
     el.style.cssText = 'position:absolute;left:-9999px;top:0';
+    if (pos) el.style.backgroundPosition = pos;   // (as the page sets it inline: an animation would still win)
     if (still) {
       el.style.animation = 'none';
       const bg = window.SB?.sleepInfo?.(name)?.bg;
@@ -162,9 +163,9 @@
     const w = frames[0].src.naturalWidth || frames[0].src.width, h = frames[0].src.naturalHeight || frames[0].src.height;
     return { w, h, origin: [w / 2, h / 2], frames: frames.map((f) => ({ src: f.src, sx: 0, sy: 0, sw: w, sh: h, tf: 'none', op: 1, ms: f.ms })) };
   }
-  async function emoteFrames(name, still = false) {
+  async function emoteFrames(name, still = false, pos = null) {
     if (LOCAL_IMG[name]) return plainFrames(LOCAL_IMG[name], still ? null : 'image/webp');
-    const s = sampleEmote(name, still);
+    const s = sampleEmote(name, still, pos);
     if (!s) return null;
     const src = await proxied(s.url);
     if (!src) return null;
@@ -241,8 +242,11 @@
       infos.set(key, 'pending');
       const item = key.startsWith('img:');
       const sleeper = key.startsWith('sleep:') ? key.slice(6) : null;
+      // 'pos:<name>@<background-position>': a fixed cell of the sheet (the page's gold WEOW / purple Cabge)
+      const at = key.startsWith('pos:') ? key.indexOf('@') : -1;
+      const posName = at > 0 ? key.slice(4, at) : null, pos = at > 0 ? key.slice(at + 1) : null;
       const limit = (p, ms) => Promise.race([p, new Promise((r) => setTimeout(() => r(null), ms))]);
-      limit((item ? plainFrames(key.slice(4)) : emoteFrames(sleeper || key, !!sleeper)).catch(() => null), 6000)
+      limit((item ? plainFrames(key.slice(4)) : emoteFrames(sleeper || posName || key, !!sleeper, pos)).catch(() => null), 6000)
         .then((job) => enqueue(pack(job)));
       function* pack(job) {
         const w = job?.w || 40, h = job?.h || 30;
@@ -301,6 +305,31 @@
       if (v === undefined) ensure(key);
       return v;
     }
+    // a picture drawn by the page with Canvas 2D (text cards, emoji, small CSS-drawn props): w x h stage px drawn at
+    // `scale` px per stage px, packed once under `key` (no margins), uploaded at once; draw(ctx) works in stage px
+    function custom(key, w, h, scale, draw) {
+      const v = infos.get(key);
+      if (v !== undefined) return v;
+      const cw = Math.ceil(w * scale), ch = Math.ceil(h * scale);
+      const at = place(cw, ch);
+      if (!at) { full = true; infos.set(key, null); return null; }
+      const [cx, cy] = at;
+      ctx.save();
+      ctx.clearRect(cx, cy, cw, ch);
+      ctx.beginPath(); ctx.rect(cx, cy, cw, ch); ctx.clip();
+      ctx.translate(cx, cy); ctx.scale(scale, scale);
+      try { draw(ctx); } finally { ctx.restore(); }
+      const pixels = ctx.getImageData(cx, cy, cw, ch);
+      gl.bindTexture(gl.TEXTURE_2D, tex);
+      gl.pixelStorei(gl.UNPACK_PREMULTIPLY_ALPHA_WEBGL, true);
+      gl.texSubImage2D(gl.TEXTURE_2D, 0, cx, cy, gl.RGBA, gl.UNSIGNED_BYTE, pixels);
+      gl.pixelStorei(gl.UNPACK_PREMULTIPLY_ALPHA_WEBGL, false);
+      mipDirty = true;
+      const inf = { mx: 0, mt: 0, w, h, total: 1000,
+        frames: [{ u0: (cx + 0.5) / ATLAS, v0: (cy + 0.5) / ATLAS, u1: (cx + cw - 0.5) / ATLAS, v1: (cy + ch - 0.5) / ATLAS, ms: 1000 }] };
+      infos.set(key, inf);
+      return inf;
+    }
     function frameOf(inf, phase, now) {
       if (inf.frames.length === 1) return inf.frames[0];
       let t = (now + phase) % inf.total;
@@ -325,7 +354,7 @@
         return [n, w * h];
       });
     }
-    return { tex, info, ensure, frameOf, flushMips, cellCoverage, stats: () => ({ entries: infos.size, full, used: ay + rowH }) };
+    return { tex, info, ensure, custom, frameOf, flushMips, cellCoverage, stats: () => ({ entries: infos.size, full, used: ay + rowH }) };
   }
   window.GLEmotes = { create, sample: (name, still) => sampleEmote(name, still), frames: (name) => emoteFrames(name).then((j) => j && { w: j.w, h: j.h, frames: j.frames.map((f) => ({ sx: f.sx, sy: f.sy, sw: f.sw, sh: f.sh, nw: f.src.naturalWidth || f.src.width, nh: f.src.naturalHeight || f.src.height, tf: f.tf, op: f.op })) }) };
 })();

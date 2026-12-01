@@ -56,11 +56,28 @@
     ${STAGE}
     void main() {
       vec4 c;
-      if (vMisc.w > 1.5) {   // a lit/dark tile pair (the item sheets' two rows), mixed by the house level: plus-lighter of
+      if (vMisc.w > 1.5 && vMisc.w < 2.5) {   // a lit/dark tile pair (the item sheets' two rows), mixed by the house level: plus-lighter of
         // lit x (1 - h) and dark x h inside the tile, as the page's .aud-up / .aud-down
         if (vLocal.y > vClip.x + vClip.y * (vLocal.x - vClip.z)) discard;
         c = texture(uAtlas, vUv) * (1.0 - vExtra.y) + texture(uAtlas, vUv + vec2(0.0, vExtra.x)) * vExtra.y;
         c.rgb *= vMisc.z;
+      } else if (vMisc.w > 2.5) {   // procedural glows, vUv 0..1 over their box
+        float r = length(vUv * 2.0 - 1.0);
+        bool gold = vMisc.w < 3.5 || (vMisc.w > 4.5 && vMisc.w < 5.5);
+        if (vMisc.w < 4.5) {   // aura: radial-gradient(closest-side, c0, c1 50%, c2 0) (the page's .w .aura)
+          vec4 c0 = gold ? vec4(1.0, 0.839, 0.353, 0.5) : vec4(0.784, 0.549, 1.0, 0.5);
+          vec4 c1 = gold ? vec4(1.0, 0.745, 0.196, 0.34) : vec4(0.627, 0.353, 0.941, 0.34);
+          vec4 c2 = gold ? vec4(1.0, 0.667, 0.118, 0.0) : vec4(0.549, 0.235, 0.902, 0.0);
+          vec4 s = r < 0.5 ? mix(c0, c1, r / 0.5) : mix(c1, c2, clamp((r - 0.5) / 0.5, 0.0, 1.0));
+          c = vec4(s.rgb * s.a, s.a);
+        } else {   // sparkle: a 4 px dot with a 5 px glow (box-shadow 0 0 5px 2px), vUv over a 14 px box
+          vec3 core = gold ? vec3(1.0, 0.984, 0.878) : vec3(0.965, 0.925, 1.0);
+          vec3 glow = gold ? vec3(1.0, 0.863, 0.431) : vec3(0.784, 0.588, 1.0);
+          float d = r * 7.0;   // px from the centre
+          float a = d < 2.0 ? 1.0 : 0.9 * exp(-pow(max(d - 2.0, 0.0) / 2.5, 2.0));
+          vec3 col = d < 2.0 ? core : glow;
+          c = vec4(col * a, a);
+        }
       } else if (vMisc.w > 0.5) {   // contact shadow: radial-gradient(closest-side, rgba(0,0,0,.5), transparent)
         float r = length(vUv * 2.0 - 1.0);
         c = vec4(0.0, 0.0, 0.0, 0.5 * clamp(1.0 - r, 0.0, 1.0));

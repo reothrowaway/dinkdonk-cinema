@@ -53,7 +53,7 @@
   #bg, #bg-dim { position: absolute; left: 0; top: 0; width: 1920px; height: 1080px; }
   /* WebGL rooms (experimental, ?glroom=1): the canvas under #cam draws the room and the chatters' bodies */
   #stage.glroom #bg, #stage.glroom #bg-dim, #stage.glroom .w, #stage.glroom .sheet, #stage.glroom .slice,
-  #stage.glroom .litter { visibility: hidden; }
+  #stage.glroom .litter, #stage.glroom .passing-popcorn, #stage.glroom .seat-pass, #stage.glroom .lost-glasses { visibility: hidden; }
   .slice, .sheet { position: absolute; pointer-events: none; }
   .sheet { left: 0; top: 0; }
   #screenq { position: absolute; left: 0; top: 0; width: 1920px; height: 1080px; pointer-events: none; display: none; z-index: 70000; }
@@ -1619,6 +1619,22 @@
     }
     return out;
   }
+  // small CSS-drawn props as canvas pictures in the atlas (4 px per stage px: sharp at a 3x zoom on 1440p), placed by the
+  // same box + CSS transform + transform-origin the page gives their element
+  const GL_PX = 4;
+  const glPic = (key, w, h, draw) => glRoom.emotes.custom(key, w, h, GL_PX, draw);
+  function glBox(pic, parent, x, y, w, h, tf, ox, oy, toStage, base) {
+    if (!pic) return null;
+    const m = new DOMMatrix(parent).translate(x + ox * w, y + oy * h).multiply(tf && tf !== 'none' ? new DOMMatrix(tf) : new DOMMatrix()).translate(-ox * w, -oy * h);
+    const pt = (a, b) => { const p = m.transformPoint(new DOMPoint(a, b)); return toStage(p.x, p.y); };
+    return { ...base, quad: [pt(0, 0), pt(w, 0), pt(0, h), pt(w, h)], uv: pic.frames[0] };
+  }
+  const rrect = (c, x, y, w, h, r) => { c.beginPath(); c.roundRect(x, y, w, h, r); c.fill(); };
+  const drawLostGlasses = (c) => {   // .lost-glasses: two 16 x 13 lens frames (3 px border, radius 4 4 7 7) and the bridge
+    for (const lx of [0, 16]) { c.fillStyle = '#f1ae5c'; rrect(c, lx, 0, 16, 13, [4, 4, 7, 7]); c.fillStyle = '#293541'; rrect(c, lx + 3, 3, 10, 7, [1, 1, 4, 4]); }
+    c.fillStyle = '#f1ae5c'; c.fillRect(12, 3, 8, 3);
+  };
+  const easeInOut = (t) => t * t * (3 - 2 * t);
   function glDraw(now) {
     if (!glRoom.ready) return;
     glMiss.clear(); glSkip.length = 0;
@@ -1641,7 +1657,28 @@
         const k = 1 - Math.min(g.lift, 18) / 36, hw = 14 * k, hh = 5 * k;
         out.push({ kind: 1, z: g.zi, alpha: k * w.alpha, quad: [[g.x - hw, g.y - hh], [g.x + hw, g.y - hh], [g.x - hw, g.y + hh], [g.x + hw, g.y + hh]] });
       }
-      const key = w.dozing ? `sleep:${w.emName}` : w.emName;
+      const same = (x, y) => [x, y];
+      const elM = new DOMMatrix().translate(ox, oy);                                     // .w (feet, lifted)
+      const bodM = new DOMMatrix(elM).rotate(g.tilt || 0).scale(kx, ky);                 // .bod
+      // golden WEOW / purple Cabge: the pulsing aura behind the emote (.aura: 1.5 s alternate, scale .84-1.12, opacity
+      // .68-1 x --ad (.55 with the lights down)) and its four twinkling sparkles (1.2 s, scale .2-1, opacity 0-1)
+      if (w.aura && w.rare) {
+        const d = Math.round(w.emH * 2.5), p = (now % 3000) / 1500, e = easeInOut(p > 1 ? 2 - p : p);
+        const ad = $('stage').classList.contains('lights-down') ? 0.55 : 1, s = 0.84 + 0.28 * e;
+        const auraM = new DOMMatrix(elM).translate(0, -w.emH / 2).scale(s).translate(-d / 2, -d / 2);
+        const pt = (m, a, b) => { const q = m.transformPoint(new DOMPoint(a, b)); return [q.x, q.y]; };
+        const gold = w.rare === 'gold';
+        out.push({ kind: gold ? 3 : 4, z: g.zi, alpha: w.alpha * (0.68 + 0.32 * e) * ad, quad: [pt(auraM, 0, 0), pt(auraM, d, 0), pt(auraM, 0, d), pt(auraM, d, d)] });
+        for (const [fx, fy, dl] of [[0.11, 0.24, 0], [0.77, 0.18, 0.4], [0.84, 0.63, 0.8], [0.18, 0.74, 0.2]]) {
+          const q = (((now / 1000 + dl) % 1.2) / 1.2), tw = easeInOut(q < 0.5 ? q * 2 : 2 - q * 2), k = 0.2 + 0.8 * tw;
+          const c = [fx * d + 2, fy * d + 2], hw = 7 * k;
+          const m = new DOMMatrix(auraM).translate(c[0], c[1]);
+          out.push({ kind: gold ? 5 : 6, z: g.zi, alpha: w.alpha * tw * ad, quad: [pt(m, -hw, -hw), pt(m, hw, -hw), pt(m, -hw, hw), pt(m, hw, hw)] });
+        }
+      }
+      // (a rare chatter wears DGG's own gold/purple cell of the sheet: the page sets it on the face; the atlas samples it)
+      const face = w.rare ? w.em.firstElementChild : null;
+      const key = w.dozing ? `sleep:${w.emName}` : face?.style.backgroundPosition ? `pos:${w.emName}@${face.style.backgroundPosition}` : w.emName;
       const inf = E.info(key);
       if (!inf || inf === 'pending') glMiss.add(key);
       if (inf && inf !== 'pending') {
@@ -1665,7 +1702,7 @@
         }
       }
       for (const im of [w.item, w.cap]) {
-        if (!im || im.style.display === 'none' || !im.litSrc) continue;
+        if (!im || im.style.display === 'none' || im.style.visibility === 'hidden' || !im.litSrc) continue;
         const it = [im.style.left, im.style.top, im.style.width, im.style.height].map(parseFloat);
         if (!it.every(Number.isFinite)) continue;
         const ii = E.info(`img:${new URL(im.litSrc, location.href).href}`);
@@ -1675,6 +1712,39 @@
         out.push({ z: g.zi, alpha: w.alpha, bright: 1 - 0.5 * emo, quad: [toStage(L, T), toStage(R, T), toStage(L, B), toStage(R, B)], uv: f });
       }
       out.push(...glCarried(w, { z: g.zi, alpha: w.alpha }));   // (guests get served cups too)
+      // the beach ball's raised arms (concepts/cinema-mods/preshow/beach-ball.js): a 6 px arm with a 1 px outline, its ✋
+      for (const arm of w.bod.getElementsByClassName('beach-volley-hand')) {
+        const op = parseFloat(arm.style.opacity);
+        if (!(op > 0.002)) continue;
+        const ah = parseFloat(arm.style.height), al = parseFloat(arm.style.left), at = parseFloat(arm.style.top);
+        if (!Number.isFinite(ah + al + at)) continue;
+        const L = Math.round(ah);
+        const armPic = glPic(`arm:${L}`, 8, L + 2, (c) => { c.fillStyle = '#41372c'; rrect(c, 0, 0, 8, L + 2, 5); c.fillStyle = '#e4b569'; rrect(c, 1, 1, 6, L, 4); });
+        const base = { z: g.zi, alpha: w.alpha * op };
+        const a = glBox(armPic, bodM, al - 1, at - 1, 8, ah + 2, arm.style.transform, 4 / 8, (ah + 1) / (ah + 2), same, base);
+        if (a) out.push(a);
+        // the palm: left 50%, top 0 of the arm, translate(-50%, -70%), 19 px emoji, inside the arm's own transform
+        const armM = new DOMMatrix(bodM).translate(al + 3, at + ah).multiply(new DOMMatrix(arm.style.transform || 'none')).translate(-3, -ah);
+        const palm = glPic('palm', 22, 22, (c) => { c.font = '19px/1 "Segoe UI Emoji", sans-serif'; c.textAlign = 'center'; c.textBaseline = 'middle'; c.fillText('✋', 11, 12); });
+        const p = glBox(palm, armM, 3 - 11, -0.7 * 22, 22, 22, '', 0, 0, same, base);
+        if (p) out.push(p);
+      }
+      // found glasses held up (.lost-glasses.in-hand, its show animation read from the computed transform) with the row tag
+      for (const lg of w.bod.getElementsByClassName('lost-glasses')) {
+        const tf = getComputedStyle(lg).transform;
+        const pic = glPic('lost-glasses', 32, 14, drawLostGlasses);
+        const b = glBox(pic, bodM, 8, -36, 32, 14, tf, 0.5, 12 / 14 * 0.5, same, { z: g.zi, alpha: w.alpha });
+        if (b) out.push(b);
+        const tag = lg.querySelector('.lost-tag')?.textContent;
+        if (tag) {
+          const tagPic = glPic(`lost-tag:${tag}`, 10 + tag.length * 8.4, 20, (c) => {
+            c.fillStyle = '#f1ddad'; c.fillRect(0, 0, 10 + tag.length * 8.4, 18); c.fillStyle = '#ac7950'; c.fillRect(0, 0, 2, 18);
+            c.fillStyle = '#302a21'; c.font = 'bold 14px/1 monospace'; c.textBaseline = 'top'; c.fillText(tag, 7, 2); });
+          const lm = new DOMMatrix(bodM).translate(8 + 16, -36 + 6).multiply(new DOMMatrix(tf === 'none' ? undefined : tf)).translate(-16, -6);
+          const t = glBox(tagPic, lm, 10, 12 - 12 - 18, 10 + tag.length * 8.4, 18, '', 0, 0, same, { z: g.zi, alpha: w.alpha });
+          if (t) out.push(t);
+        }
+      }
       // a phone in the hand (.phone.on with its Blender tile: 29 x 29 at -12, -12 from the 1 px border box)
       if (w.phone?.classList.contains('on') && w.phone.dataset.audPhone === 'ready') {
         const px = parseFloat(w.phone.style.left), py = parseFloat(w.phone.style.top);
@@ -1699,6 +1769,39 @@
       if (!t) continue;
       if (p.flip) { const [a, b, c, d] = t.quad; t.quad = [b, a, d, c]; }
       list.push({ zi, out: [t] });
+    }
+    // props placed straight in the room at their own depth: the popcorn bucket being passed along a row (popcorn-pass.js:
+    // translate + scale about 50% 80%), a held seat's pass card (bold 10 px Courier, translate(-50%, -100%) rotate(-8deg)),
+    // glasses left on the floor (rotate(-12deg))
+    for (const el of world.children) {
+      const cl = el.classList;
+      if (!cl.contains('passing-popcorn') && !cl.contains('seat-pass') && !cl.contains('lost-glasses')) continue;
+      const zi = parseInt(el.style.zIndex, 10);
+      if (!Number.isFinite(zi)) continue;
+      let s = null;
+      if (cl.contains('passing-popcorn')) {
+        const src = el.getAttribute('src'), bw = parseFloat(el.style.width), bh = parseFloat(el.style.height);
+        const inf = src && glRoom.emotes.info(`img:${new URL(src, location.href).href}`);
+        if (!inf || inf === 'pending' || !Number.isFinite(bw + bh)) continue;
+        s = glBox(inf, new DOMMatrix(), -bw * inf.mx, -bh * inf.mt, bw * (1 + 2 * inf.mx), bh * (1 + inf.mt), el.style.transform, 0.5, (0.8 + inf.mt) / (1 + inf.mt), same, { z: zi, alpha: 1 });
+      } else if (cl.contains('seat-pass')) {
+        const text = el.textContent || 'HELD', tw = 6.02 * text.length, bw = tw + 10, bh = 16;
+        const pic = glPic(`pass:${text}`, bw + 4, bh + 5, (c) => {
+          c.translate(2, 1);
+          c.shadowColor = '#1e1423'; c.shadowBlur = 2 * GL_PX; c.shadowOffsetY = 1 * GL_PX;
+          c.fillStyle = '#6d4d26'; rrect(c, 0, 0, bw, bh, 2); c.shadowColor = 'transparent';
+          c.fillStyle = '#f3d899'; rrect(c, 1, 1, bw - 2, bh - 2, 1.5);
+          c.fillStyle = '#392813'; c.font = 'bold 10px/1 "Courier New", monospace'; c.textBaseline = 'middle'; c.fillText(text, 5, bh / 2 + 0.5);
+        });
+        const x = parseFloat(el.style.left), y = parseFloat(el.style.top);
+        // (the card's box is bw x bh; the picture adds 2 px left/right and 1/4 px top/bottom for its shadow)
+        const m = new DOMMatrix().translate(x, y).translate(-bw / 2, -bh).translate(bw / 2, bh / 2).rotate(-8).translate(-bw / 2, -bh / 2);
+        s = glBox(pic, m, -2, -1, bw + 4, bh + 5, '', 0, 0, same, { z: zi, alpha: 1 });
+      } else {
+        const x = parseFloat(el.style.left), y = parseFloat(el.style.top);
+        s = glBox(glPic('lost-glasses', 32, 14, drawLostGlasses), new DOMMatrix(), x, y, 32, 14, el.style.transform, 0.5, 6 / 14, same, { z: zi, alpha: 1 });
+      }
+      if (s) list.push({ zi, out: [s] });
     }
     // the entrance door while it plays: its sheet's current frame (lit, then the dim twin at the room's fade over it, as the
     // page's .sheet and its .dim-art child), at its z; meanwhile the closed door is cut out of the static slices
