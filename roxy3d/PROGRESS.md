@@ -4336,3 +4336,11 @@ full room record ~130 seated) / 18775 (fresh room); no Astra GPU window during m
   runs. Undo: `powershell -NoProfile -ExecutionPolicy Bypass -File roxy3d/qa-night/tools/nvpower.ps1 -Exe obs64.exe
   -Clear`, then `... -Exe obs64.exe -RemoveApp obs-browser-page.exe` (or NVIDIA Control Panel > Manage 3D settings >
   Program settings > OBS > Power management mode). A driver update may reset it.
+
+## 1 Dec 2026 (Claude): unpromoted branches retired (owner's call)
+
+- Owner: "you can retire those". Deleted the branches `perf/fade-raster-30nov` (Astra job 08, no gain; also removed from
+  GitHub), `feature/standalone-movie-poll` (29 Nov) and `pr-1` (local copy of GitHub PR #1 by dggTrivia), plus the
+  worktrees `../standby-fade` and `../standby-standalone-poll` (both clean). Each tip is kept as a local tag (not
+  pushed): `archive/perf-fade-raster-30nov` 9aa973a2, `archive/standalone-movie-poll` cb79ed19, `archive/pr-1` b713a6f8.
+  `git switch -c <name> archive/<name>` brings one back. The GitHub pull request itself is still open.
