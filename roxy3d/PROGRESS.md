@@ -4344,3 +4344,32 @@ full room record ~130 seated) / 18775 (fresh room); no Astra GPU window during m
   worktrees `../standby-fade` and `../standby-standalone-poll` (both clean). Each tip is kept as a local tag (not
   pushed): `archive/perf-fade-raster-30nov` 9aa973a2, `archive/standalone-movie-poll` cb79ed19, `archive/pr-1` b713a6f8.
   `git switch -c <name> archive/<name>` brings one back. The GitHub pull request itself is still open.
+
+## 1 Dec 2026 (Claude + Astra jobs 10-11): WebGL rooms, experimental (branch `experimental/webgl-rooms`)
+
+- Owner: rewrite how both rooms are drawn as WebGL, on an experimental branch, Claude and Astra in parallel. Plan in
+  `roxy3d/WEBGL-ROOMS-PLAN.md`. Claude: shared core + auditorium (worktree `../standby-webgl`); Astra: lobby (branch
+  `experimental/webgl-lobby`, worktree `../standby-webgl-lobby`). Nothing reaches main, hosted or the zip until the owner says so.
+- Core: `shared/gl-room.js` (one WebGL2 canvas under `#cam`: lit/dim plate mixed by the fade, sprites at their z, the
+  page's camera at device resolution), `shared/gl-emotes.js` (the shots' emote atlas as a factory),
+  `roxy3d/tools/room-depth.mjs` (the auditorium's 159 depth slices baked into one depth map: z_index + alpha per pixel;
+  `--check`: every opaque slice pixel equals the plate, 0 of 3.9 M differ at 2x).
+- Auditorium (`auditorium-qa.html?glroom=1`, default off): plate, crowd (shadow, emote, backrest cut, items, caps, 3-D
+  glasses, phones), litter, the entrance door (sheet + dim twin, slice cut-out), staff trays (vendor, ices, serving:
+  placed by their own screen transform). HTML that stays on top: names, bubbles, screen slides, glow/beam/dust.
+  `?glab=1` + `DD_GLAB` freezes one moment and shows either drawing (`qa-night/tools/glab.mjs`, `gldiff.mjs`).
+- Picture: full house (135), wide, same frozen moment: 3.1-3.4 % of pixels differ by more than 8/255, mostly animated
+  emotes on a different frame; door mid-swing and the aisle vendor match by eye.
+- Speed, uncapped headless 2560x1440, full house (stutuncap): settled 180 -> 282 fps; lights down 111 -> 218 fps (worst
+  118 -> 23 ms); lights up + zoom 96 -> 216 fps (worst 88 -> 17 ms); zoom cycles 175-183 -> 228-296 fps. Not yet
+  timed in the portable OBS at 60/30; the GL room does not draw everything yet (below).
+- Found on the way: the emote sampler (also in live `shared/aud-shots.js` and `shared/transition.js`) split background
+  positions on spaces; Chrome reports NOTHINGBURGER's last frame as `calc(0% - 567px)`, so its cell came out empty
+  (invisible wearer in the shots and the fly-through, likely). Fixed in `gl-emotes.js` only; main untouched.
+- Astra job 10 (session 01a2335a-715e-7123-891d-ce386a4f9b74): lobby inventory, `roxy3d/NOTES-A10-lobby-inventory.md`
+  on its branch. Key point taken: the lobby's front glass and stacked translucent pieces need a sorted quad list, not a
+  depth map; ~575 MiB of art at 2x (marquee ~247 MiB). Astra job 11 (session 01a2336e-7b19-7791-b217-7f6d1b874b9f):
+  lobby phase 2a (plate, occluders, walkers) in its own `shared/gl-lobby.js`, running.
+- Open (auditorium): gold/purple aura, sleepers' z's, seat pass, festival mic, lost glasses, floats, crowd reactions,
+  timed events' own props (beach ball, popcorn pass), aisle lamps, glow/beam/dust and the cinema look in GL (or kept
+  as HTML), the shots and fly-through handing over to the GL room, then OBS timing at 60/30 and the hidden-room first show.
