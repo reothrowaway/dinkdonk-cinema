@@ -80,3 +80,14 @@ Each wet actor owns a reusable framebuffer. The camera reads the director transf
 | Close | 4 | 38 (28–46) | 7.5 / 36.0 | 748.3 / 32.8 | 0.267% / 8.053% |
 
 Local evidence is in `cache/a12/final` (36 frozen walkers, 3,892 and 4,452 frames). Live presenter counts varied from 4–13 wide and 5–14 close. Framebuffer checking still consumed 0.87 seconds of the six-second profile when swinging props repeatedly changed attachment dimensions. The freeze retained visible room layout and signage. The difference image is most pronounced in rain, animated faces and actor edges. The isolated feature check in `cache/a12/poll-fallback` opened four native picture panes over ten GL hardware sheets and restored the full-width 3,840-pixel source after deliberate loss. No overlapping render job was observed.
+
+## Street stickers, empty layers and attachment capacity
+
+The baked J6 poster and its changing date stickers now share the room draw list. Transparent sky, hanging-sign and effects containers no longer create a break when their drawing helpers are hidden. Wet walkers retain their texture capacity across small changes. Fixed loops and LED/video surfaces cache their stage geometry.
+
+| Camera | Frozen presenters | Live GL draws median (range) | Renderer ms median / worst | Textures / bitmaps MiB | A/A / A/B above 8 |
+|---|---:|---:|---:|---:|---:|
+| Wide | 7 | 50 (38–61) | 8.6 / 38.0 | 725.2 / 18.4 | 0.267% / 4.887% |
+| Close | 7 | 36 (25–46) | 7.3 / 36.4 | 726.9 / 62.0 | 0.606% / 8.210% |
+
+Local evidence is in `cache/a12/street` (32 frozen walkers, 3,599 and 4,508 frames). Live presenter counts were 6–14 wide and 4–13 close. The remaining boundaries on this freeze were three remote posters sharing one boundary, five native actors and the room effects layer. The main canvas used 8.4 / 15.6 MiB of backing storage. Framebuffer checking fell to 0.18 seconds of six sampled seconds. In the first GL uncapped run (`cache/a12/uncap-gl`), wide averaged 69.4 fps and the worst return-to-wide frame took 188.3 ms. Zooming could resize the shared drawing buffer on successive frames. No other GPU job was observed.

@@ -500,9 +500,12 @@
         x=Math.floor(x)-1; y=Math.floor(y)-1; r=Math.ceil(r)+1; b=Math.ceil(b)+1;
         // Grow in small blocks so a swinging hand does not continually resize
         // its color attachment. The padded edge is transparent.
-        const width=Math.ceil((r-x)*k/16)*16, height=Math.ceil((b-y)*k/16)*16;
+        const neededW=Math.ceil((r-x)*k), neededH=Math.ceil((b-y)*k);
+        if (!neededW || !neededH || Math.max(neededW,neededH)>maxTexture) return null;
+        const shrink=target.density>k*1.75;
+        const width=Math.min(maxTexture,Math.max(shrink ? 0 : target.w,Math.ceil(neededW/64)*64));
+        const height=Math.min(maxTexture,Math.max(shrink ? 0 : target.h,Math.ceil(neededH/64)*64));
         r=x+width/k; b=y+height/k;
-        if (!width || !height || Math.max(width,height)>maxTexture) return null;
         gl.activeTexture(gl.TEXTURE0); gl.bindTexture(gl.TEXTURE_2D,target.handle);
         gl.bindFramebuffer(gl.FRAMEBUFFER,target.fbo);
         if (width!==target.w || height!==target.h) {
@@ -650,13 +653,20 @@
     function artCard(el, cs, im, uv, crop, version) {
       const tex=texture(im,version);
       if (!tex) return null;
+      // Packed loops, poll sheets and LED/video canvases have fixed stage
+      // geometry. Sheet playback and video frames change only their UVs.
+      const fixed=!crop && (el._glLoop || el._glSource || el.tagName==='VIDEO' ||
+        el.classList.contains('led') || el.classList.contains('poll-render-layer'));
+      let geom=geomCache.get(el);
+      const signature=fixed && [el.className,el.style.left,el.style.top,el.style.width,el.style.height,
+        el.style.transform,el.style.transformOrigin].join('|');
+      if (fixed && geom?.signature===signature) return quad(tex,geom.xy,uv,Number(cs.opacity));
       const W=px(cs.width), H=px(cs.height);
       if (!(W>0 && H>0)) return null;
       const clip=crop || [0,0,W,H];
       const key=[W,H,cs.left,cs.top,cs.marginLeft,cs.marginTop,cs.transform,cs.transformOrigin,...clip].join();
-      let geom=geomCache.get(el);
       if (geom?.key!==key) {
-        geom={key,xy:matrixQuad(rect(...clip),elementMatrix(cs))};
+        geom={key,signature,xy:matrixQuad(rect(...clip),elementMatrix(cs))};
         geomCache.set(el,geom);
       }
       return quad(tex,geom.xy,uv,Number(cs.opacity));
@@ -894,6 +904,30 @@
     // Rendered night-life overlays are all in the same early camera layer.
     // Keep an unconverted sticker or fallback drawing in its exact slot.
     function streetCards(el,cs) {
+      if (el.classList.contains('items-j6') && document.body.classList.contains('lobby-items-ready')) {
+        const stickers=[...el.querySelectorAll('.stk')].filter(s=>s.style.display!=='none');
+        const key='j6|'+stickers.map(s=>s.textContent).join('|');
+        const w=px(cs.width), h=px(cs.height);
+        const im=labelImage(key,w,h,ctx=>{
+          ctx.beginPath();
+          for (const [i,[x,y]] of [[0,0],[47.2,0],[47.2,64],[22.3,64],[0,42.4]].entries()) {
+            if (i===0) ctx.moveTo(x,y); else ctx.lineTo(x,y);
+          }
+          ctx.closePath(); ctx.clip();
+          for (const sticker of stickers) {
+            const st=getComputedStyle(sticker), m=elementMatrix(st);
+            const sw=px(st.width)+(st.boxSizing==='border-box' ? 0 : px(st.paddingLeft)+px(st.paddingRight));
+            const sh=px(st.height);
+            ctx.save(); ctx.transform(m.a,m.b,m.c,m.d,m.e,m.f);
+            ctx.fillStyle=st.backgroundColor; ctx.shadowColor='rgba(0,0,0,.5)';
+            ctx.shadowOffsetY=.5; ctx.shadowBlur=1; ctx.fillRect(0,0,sw,sh);
+            ctx.shadowColor='transparent'; cssText(ctx,st,sticker.textContent,sw/2,0,sh);
+            ctx.restore();
+          }
+        });
+        const q=artCard(el,cs,im,unit);
+        return q && [q];
+      }
       if (el.dataset.item) { const q=backgroundCard(el,cs); return q && [q]; }
       if (!el.classList.contains('artov')) return null;
       const m=elementMatrix(cs), result=[];
@@ -956,8 +990,18 @@
         return artCard(el,cs,im,unit);
       }
       if (el.id==='lifefx') return streetLayer(el);
+      if (el.id==='hang' || el.id==='skyfx' || el.id==='fx') {
+        // The packed lobby hides its original drawing helpers one at a time.
+        // An empty, transparent container paints nothing at this depth.
+        const empty=Array.from(el.children).every(child=>{
+          const style=getComputedStyle(child);
+          return style.display==='none' || style.opacity==='0';
+        });
+        return empty ? [] : null;
+      }
       if (el.classList.contains('rendered-gnome')) return gnomeCards(el,cs);
       if (['paper','splash','wetprint','doorglow'].includes(el.classList[0])) return streetMark(el,cs);
+      if (cs.mixBlendMode==='screen') return null;
       if (el._glDry) {
         const {im,x,y,w,h,mask}=el._glDry;
         const stencil=sourceImage(mask);
@@ -1019,6 +1063,7 @@
     let lastTransform, cameraMatrix;
     function draw(now, figures, scale) {
       if (failed) return;
+      if (gl.isContextLost()) { disable(); return; }
       const start = performance.now(), counts = {roomCards:0,localBodies:0,emotes:0,liveCells:0,worldActors:0,nativeAnimated:0,items:0,placements:0,wallTops:0};
       // mountStage centers a scaled 1920x1080 stage. Read the transform the
       // director just wrote without forcing layout of the whole crowd.
@@ -1068,6 +1113,7 @@
         if (!p) {
           const layer=layerCard(el,cs);
           if (layer) {
+            if (Array.isArray(layer) && !layer.length) continue;
             if (!anchor) { anchor=el; blend='normal'; zi=String(z); }
             for (const q of Array.isArray(layer) ? layer : [layer]) {
               q.add ||= cs.mixBlendMode==='plus-lighter';

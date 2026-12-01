@@ -89,7 +89,7 @@ try {
     await send('Page.navigate',{url:url+'&glroom=1&glab=1&mist=2'});
     for (let i=0;i<60;i++) {
       await sleep(500);
-      if (await ev('window.DD_GLAB?.stats().direct && document.querySelector("#mist").hasAttribute("data-gl-cover")')) break;
+      if (await ev('window.DD_GLAB?.stats().direct && DD_GLAB.stats().walkers>0 && document.body.classList.contains("lobby-items-ready") && document.querySelector("#mist").hasAttribute("data-gl-cover")')) break;
     }
     evidence.features=await ev(`({
       mist:document.querySelector('#mist').hasAttribute('data-gl-cover'),
@@ -121,6 +121,8 @@ try {
       if (evidence.poll.panes!==4 || !evidence.poll.sheets) throw Error('Open poll failed');
       await shot('open-poll');
     } finally { await setPoll(originalOpen); }
+    phase='context-loss';
+    if (!await ev("DD_GLAB.stats().ready && document.querySelector('#stage').classList.contains('gl-lobby')")) throw Error('GL lost before intentional loss');
     await ev(`DD_GLAB.loseContext()`);
     await sleep(4000);
     evidence.fallback=await ev(`({
@@ -131,11 +133,42 @@ try {
       walkers:document.querySelectorAll('.w').length
     })`);
     if (!evidence.fallback.dom || evidence.fallback.outputs || !evidence.fallback.plate || evidence.fallback.rain==='none') throw Error('Context fallback failed');
+    phase='ordinary-context-loss';
+    await send('Page.addScriptToEvaluateOnNewDocument',{source:`
+      const getContext=OffscreenCanvas.prototype.getContext;
+      OffscreenCanvas.prototype.getContext=function(type,...args) {
+        const ctx=getContext.call(this,type,...args);
+        if (type==='webgl2' && ctx) window.__testRoomContext=ctx;
+        return ctx;
+      };`});
+    await send('Page.navigate',{url:url+'&glroom=1&mist=2'});
+    for (let i=0;i<60;i++) {
+      await sleep(500);
+      if (await ev("!!window.__testRoomContext && !!document.querySelector('#rain2[data-gl-cover]') && !!document.querySelector('#mist[data-gl-cover]')")) break;
+    }
+    await ev("if (!document.querySelector('#stage.gl-lobby') || window.DD_GLAB) throw Error('Ordinary GL unavailable'); __testRoomContext.getExtension('WEBGL_lose_context').loseContext()");
+    for (let i=0;i<45;i++) {
+      await sleep(500);
+      evidence.ordinaryFallback=await ev(`({
+        dom:!document.querySelector('#stage.gl-lobby'), outputs:document.querySelectorAll('.gl-lobby-output').length,
+        activeWeather:['mist','rain2'].filter(id=>{
+          const cv=document.getElementById(id);
+          if (cv._glWeather || getComputedStyle(cv).display==='none') return false;
+          const ctx=cv.getContext('webgl');
+          return ctx && ctx.getParameter(ctx.CURRENT_PROGRAM);
+        }),
+        plate:document.querySelector('#bgimg').naturalWidth,walkers:document.querySelectorAll('.w').length
+      })`);
+      const state=evidence.ordinaryFallback;
+      if (state.dom && !state.outputs && state.activeWeather.length===2 && state.walkers && state.plate===3840) break;
+      if (i===44) throw Error('Ordinary native weather failed to recover');
+    }
   } else {
   phase='default';
   await send('Page.navigate',{url});
   await sleep(12000);
   evidence.defaultView=await ev('({glab:!!window.DD_GLAB,outputs:document.querySelectorAll(".gl-lobby-output").length,plate:document.querySelector("#bgimg").naturalWidth})');
+  if (evidence.defaultView.glab || evidence.defaultView.outputs || !evidence.defaultView.plate) throw Error('Default native lobby failed');
   phase='gl-only';
   await send('Page.navigate',{url:url+'&glroom=1'});
   await sleep(12000);
