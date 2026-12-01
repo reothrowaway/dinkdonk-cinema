@@ -4373,3 +4373,18 @@ full room record ~130 seated) / 18775 (fresh room); no Astra GPU window during m
 - Open (auditorium): gold/purple aura, sleepers' z's, seat pass, festival mic, lost glasses, floats, crowd reactions,
   timed events' own props (beach ball, popcorn pass), aisle lamps, glow/beam/dust and the cinema look in GL (or kept
   as HTML), the shots and fly-through handing over to the GL room, then OBS timing at 60/30 and the hidden-room first show.
+
+## 1 Dec 2026 (Claude + Astra job 12): WebGL rooms, first OBS timing; the lobby is slower in WebGL
+
+- Owner: hand-rolled WebGL2, no engine library (PixiJS considered). Recorded in `roxy3d/WEBGL-ROOMS-PLAN.md` with the
+  OBS probe: WebGL2 is the only GPU path in OBS 32.2.2 here (WebGPU: no adapter); WebGL2 in a worker works.
+- Auditorium: every prop inside or between room layers now in GL (aura + sparkles, gold/purple cells, beach-ball arms,
+  passed popcorn, seat pass, lost glasses), each checked against the DOM on a frozen frame.
+- Portable OBS, 2560x1440, full house 135, real chat, NVIDIA max-perf on (owner, 30 Nov), stut60 scenario (zooms, two
+  fades each way, zoom during the dark): **60 fps: DOM 6 late, GL 1 late; 30 fps: 0 and 0.** GPU load at 30: DOM 11-17%,
+  GL 10-13%.
+- Astra job 12 (session 01a233c5-1834-7250-aa43-97e12a6ee8e6, `experimental/webgl-lobby` b31688c6): lobby presenters
+  147 -> 3, renderer 6.5 / 5.8 ms median wide / close; pixels vs DOM 0.71% wide, 6.33% close (A/A 0.13 / 0.17%). But
+  uncapped headless the **GL lobby is slower: 91 vs 296 fps settled, 60-79 vs 268-355 during zooms (worst 162 ms)**: it
+  redraws everything each frame, uploads both videos and reruns the weather passes every frame, and builds its list in
+  script; the DOM lobby keeps static tiles and plays video without copies. Codex weekly 61% after the job.
