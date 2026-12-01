@@ -1,0 +1,224 @@
+/* WebGL rooms (experimental, 1 Dec 2026; roxy3d/WEBGL-ROOMS-PLAN.md): one WebGL2 canvas draws a pre-rendered room
+ * and everyone in it, in place of the page's background <img>s, its depth-slice pieces and their dim twins, and the
+ * chatters' bodies.
+ *
+ *   const room = GLRoom.create(stageEl, { scale: () => SB stage scale });
+ *   await room.load({ lit, dim, depth })     // URLs; depth = roxy3d/tools/room-depth.mjs output (z_index + alpha)
+ *   room.draw({ cam: { x, y, z }, fade, sprites })   // once per page frame
+ *
+ * Coordinates are the page's: stage px of the 1920 x 1080 layout; the camera is the page's own (#cam's
+ * translate(960 - x*z, 540 - y*z) scale(z)). The canvas is sized to the pixels it covers (stage scale x
+ * devicePixelRatio) and the camera is applied here, so a close-up samples the 2x textures directly (rule 3).
+ *
+ * The plate: lit and dim pictures mixed by `fade` (the lights). Occlusion: the depth map holds, per pixel, the
+ * z_index of the nearest pre-rendered slice and its alpha; the page draws a slice piece over a chatter whose z is
+ * lower (cullPieces: piece.z > walker z), and since every slice's pixels are the plate's own pixels (checked by
+ * room-depth.mjs --check: 0 of 3.9 M differ at 2x), covering a sprite there = letting the plate show through by the
+ * slice's alpha. Same result as the DOM's piece over walker over plate.
+ *
+ * A sprite: { quad: [[x, y] x 4] (TL, TR, BL, BR in stage px), uv: { u0, v0, u1, v1 } (atlas, flip by swapping),
+ *   z (z_index), alpha, bright (brightness multiplier), local: [[lx, ly] x 4] + clip: [edge, slope, cx] (hidden where
+ *   ly > edge + slope * (lx - cx): the seated backrest cut, in the emote's own px; omit for none), kind: 0 atlas |
+ *   1 contact shadow (soft ellipse) }. Drawn in array order (the caller sorts by z like the page's z-index).
+ */
+(() => {
+  'use strict';
+  const VS_FULL = `#version 300 es
+    in vec2 aPos; void main() { gl_Position = vec4(aPos, 0.0, 1.0); }`;
+  const STAGE = `
+    uniform vec3 uCam; uniform vec2 uCanvas;
+    vec2 stageAt(vec2 frag) { vec2 s = vec2(frag.x, uCanvas.y - frag.y) / uCanvas * vec2(1920.0, 1080.0);
+      return (s - vec2(960.0, 540.0)) / uCam.z + uCam.xy; }`;
+  const FS_PLATE = `#version 300 es
+    precision highp float; out vec4 o;
+    uniform sampler2D uLit, uDim; uniform float uFade;
+    ${STAGE}
+    void main() {
+      vec2 uv = stageAt(gl_FragCoord.xy) / vec2(1920.0, 1080.0);
+      vec3 c = mix(texture(uLit, uv).rgb, texture(uDim, uv).rgb, uFade);
+      o = vec4(c, 1.0);
+    }`;
+  const VS_SPRITE = `#version 300 es
+    in vec2 aPos; in vec2 aUv; in vec2 aLocal; in vec4 aMisc; in vec3 aClip; in vec2 aExtra;
+    uniform vec3 uCam;
+    out vec2 vUv; out vec2 vLocal; flat out vec4 vMisc; flat out vec3 vClip; flat out vec2 vExtra;
+    void main() {
+      vec2 s = (aPos - uCam.xy) * uCam.z + vec2(960.0, 540.0);
+      gl_Position = vec4(s.x / 960.0 - 1.0, 1.0 - s.y / 540.0, 0.0, 1.0);
+      vUv = aUv; vLocal = aLocal; vMisc = aMisc; vClip = aClip; vExtra = aExtra;
+    }`;
+  // vMisc: z_index, alpha, brightness, kind
+  const FS_SPRITE = `#version 300 es
+    precision highp float; out vec4 o;
+    uniform sampler2D uAtlas; uniform highp usampler2D uDepth; uniform vec2 uDepthSize;
+    in vec2 vUv; in vec2 vLocal; flat in vec4 vMisc; flat in vec3 vClip; flat in vec2 vExtra;
+    ${STAGE}
+    void main() {
+      vec4 c;
+      if (vMisc.w > 1.5) {   // a lit/dark tile pair (the item sheets' two rows), mixed by the house level: plus-lighter of
+        // lit x (1 - h) and dark x h inside the tile, as the page's .aud-up / .aud-down
+        if (vLocal.y > vClip.x + vClip.y * (vLocal.x - vClip.z)) discard;
+        c = texture(uAtlas, vUv) * (1.0 - vExtra.y) + texture(uAtlas, vUv + vec2(0.0, vExtra.x)) * vExtra.y;
+        c.rgb *= vMisc.z;
+      } else if (vMisc.w > 0.5) {   // contact shadow: radial-gradient(closest-side, rgba(0,0,0,.5), transparent)
+        float r = length(vUv * 2.0 - 1.0);
+        c = vec4(0.0, 0.0, 0.0, 0.5 * clamp(1.0 - r, 0.0, 1.0));
+      } else {
+        if (vLocal.y > vClip.x + vClip.y * (vLocal.x - vClip.z)) discard;
+        c = texture(uAtlas, vUv);
+        c.rgb *= vMisc.z;
+      }
+      vec2 p = stageAt(gl_FragCoord.xy);
+      ivec2 t = clamp(ivec2(p * uDepthSize / vec2(1920.0, 1080.0)), ivec2(0), ivec2(uDepthSize) - 1);
+      uvec4 d = texelFetch(uDepth, t, 0);
+      float roomZ = float(d.r * 256u + d.g);
+      float cover = roomZ > vMisc.x ? float(d.b) / 255.0 : 0.0;
+      float k = vMisc.y * (1.0 - cover);
+      if (c.a * k < 0.002) discard;
+      o = c * k;
+    }`;
+  const FLOATS = 2 + 2 + 2 + 4 + 3 + 2;   // aPos, aUv, aLocal, aMisc, aClip, aExtra
+  const NOCLIP = [1e9, 0, 0];
+
+  function create(stage, { scale = () => 1, before = null, zIndex = 0 } = {}) {
+    const canvas = document.createElement('canvas');
+    canvas.id = 'glroom';
+    canvas.style.cssText = `position:absolute;left:0;top:0;width:1920px;height:1080px;pointer-events:none;z-index:${zIndex}`;
+    stage.insertBefore(canvas, before || stage.firstChild);
+    const gl = canvas.getContext('webgl2', { premultipliedAlpha: true, alpha: false, antialias: false, depth: false, stencil: false });
+    if (!gl) throw new Error('no WebGL2');
+    gl.pixelStorei(gl.UNPACK_COLORSPACE_CONVERSION_WEBGL, gl.NONE);
+    const compile = (vs, fs) => {
+      const p = gl.createProgram();
+      for (const [type, src] of [[gl.VERTEX_SHADER, vs], [gl.FRAGMENT_SHADER, fs]]) {
+        const s = gl.createShader(type);
+        gl.shaderSource(s, src); gl.compileShader(s);
+        if (!gl.getShaderParameter(s, gl.COMPILE_STATUS)) throw new Error(gl.getShaderInfoLog(s));
+        gl.attachShader(p, s);
+      }
+      gl.linkProgram(p);
+      if (!gl.getProgramParameter(p, gl.LINK_STATUS)) throw new Error(gl.getProgramInfoLog(p));
+      p.loc = {};
+      const n = gl.getProgramParameter(p, gl.ACTIVE_UNIFORMS);
+      for (let i = 0; i < n; i++) { const u = gl.getActiveUniform(p, i); p.loc[u.name] = gl.getUniformLocation(p, u.name); }
+      return p;
+    };
+    const plateProg = compile(VS_FULL, FS_PLATE), spriteProg = compile(VS_SPRITE, FS_SPRITE);
+    const fullBuf = gl.createBuffer();
+    gl.bindBuffer(gl.ARRAY_BUFFER, fullBuf);
+    gl.bufferData(gl.ARRAY_BUFFER, new Float32Array([-1, -1, 1, -1, -1, 1, 1, 1]), gl.STATIC_DRAW);
+    const plateVao = gl.createVertexArray();
+    gl.bindVertexArray(plateVao);
+    const aPos0 = gl.getAttribLocation(plateProg, 'aPos');
+    gl.enableVertexAttribArray(aPos0);
+    gl.vertexAttribPointer(aPos0, 2, gl.FLOAT, false, 0, 0);
+    const spriteBuf = gl.createBuffer();
+    const spriteVao = gl.createVertexArray();
+    gl.bindVertexArray(spriteVao);
+    gl.bindBuffer(gl.ARRAY_BUFFER, spriteBuf);
+    let off = 0;
+    for (const [name, n] of [['aPos', 2], ['aUv', 2], ['aLocal', 2], ['aMisc', 4], ['aClip', 3], ['aExtra', 2]]) {
+      const loc = gl.getAttribLocation(spriteProg, name);
+      if (loc >= 0) { gl.enableVertexAttribArray(loc); gl.vertexAttribPointer(loc, n, gl.FLOAT, false, FLOATS * 4, off * 4); }
+      off += n;
+    }
+    gl.bindVertexArray(null);
+    const emotes = window.GLEmotes.create(gl, { cellH: 128, tag: 'glroom' });
+
+    const tex = (filter, mip) => {
+      const t = gl.createTexture();
+      gl.bindTexture(gl.TEXTURE_2D, t);
+      gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, mip ? gl.LINEAR_MIPMAP_LINEAR : filter);
+      gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, filter);
+      gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE);
+      gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE);
+      return t;
+    };
+    const T = { lit: tex(gl.LINEAR, true), dim: tex(gl.LINEAR, true), depth: tex(gl.NEAREST, false) };
+    let ready = false, depthSize = [1920, 1080];
+    const bitmap = (url) => fetch(url).then((r) => { if (!r.ok) throw new Error(`${url}: ${r.status}`); return r.blob(); })
+      .then((b) => createImageBitmap(b, { premultiplyAlpha: 'none', colorSpaceConversion: 'none' }));
+    async function load({ lit, dim, depth }) {
+      const [bl, bd, bz] = await Promise.all([bitmap(lit), dim ? bitmap(dim) : null, bitmap(depth)]);
+      try {
+        gl.bindTexture(gl.TEXTURE_2D, T.lit);
+        gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, gl.RGBA, gl.UNSIGNED_BYTE, bl);
+        gl.generateMipmap(gl.TEXTURE_2D);
+        gl.bindTexture(gl.TEXTURE_2D, T.dim);
+        gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, gl.RGBA, gl.UNSIGNED_BYTE, bd || bl);
+        gl.generateMipmap(gl.TEXTURE_2D);
+        // the depth map as integers (R = z_index high byte, G = low byte, B = alpha): no filtering, no rounding
+        const c = new OffscreenCanvas(bz.width, bz.height), cx = c.getContext('2d', { willReadFrequently: true });
+        cx.drawImage(bz, 0, 0);
+        const px = cx.getImageData(0, 0, bz.width, bz.height).data;
+        gl.bindTexture(gl.TEXTURE_2D, T.depth);
+        gl.pixelStorei(gl.UNPACK_ALIGNMENT, 1);
+        gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA8UI, bz.width, bz.height, 0, gl.RGBA_INTEGER, gl.UNSIGNED_BYTE, new Uint8Array(px.buffer));
+        gl.pixelStorei(gl.UNPACK_ALIGNMENT, 4);
+        depthSize = [bz.width, bz.height];
+      } finally { for (const b of [bl, bd, bz]) b?.close?.(); }
+      ready = true;
+    }
+    function resize() {
+      const k = Math.max(0.25, scale() * (devicePixelRatio || 1));
+      const w = Math.round(1920 * k), h = Math.round(1080 * k);
+      if (canvas.width !== w || canvas.height !== h) { canvas.width = w; canvas.height = h; }
+    }
+    let data = new Float32Array(FLOATS * 6 * 512);
+    const stats = { sprites: 0, ms: 0 };
+    function draw({ cam, fade = 0, sprites = [] }) {
+      if (!ready || gl.isContextLost()) return false;
+      const t0 = performance.now();
+      resize();
+      gl.viewport(0, 0, canvas.width, canvas.height);
+      gl.disable(gl.BLEND);
+      gl.useProgram(plateProg);
+      gl.uniform3f(plateProg.loc.uCam, cam.x, cam.y, cam.z);
+      gl.uniform2f(plateProg.loc.uCanvas, canvas.width, canvas.height);
+      gl.uniform1f(plateProg.loc.uFade, fade);
+      gl.activeTexture(gl.TEXTURE0); gl.bindTexture(gl.TEXTURE_2D, T.lit); gl.uniform1i(plateProg.loc.uLit, 0);
+      gl.activeTexture(gl.TEXTURE1); gl.bindTexture(gl.TEXTURE_2D, T.dim); gl.uniform1i(plateProg.loc.uDim, 1);
+      gl.bindVertexArray(plateVao);
+      gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4);
+      // sprites
+      let n = 0;
+      const need = sprites.length * 6 * FLOATS;
+      if (data.length < need) data = new Float32Array(need * 1.5 | 0);
+      let o = 0;
+      for (const s of sprites) {
+        const uv = s.uv || { u0: 0, v0: 0, u1: 1, v1: 1 };
+        const U = [[uv.u0, uv.v0], [uv.u1, uv.v0], [uv.u0, uv.v1], [uv.u1, uv.v1]];
+        const loc = s.local || U;
+        const clip = s.clip || NOCLIP;
+        for (const k of [0, 1, 2, 2, 1, 3]) {
+          const p = s.quad[k];
+          data[o++] = p[0]; data[o++] = p[1]; data[o++] = U[k][0]; data[o++] = U[k][1]; data[o++] = loc[k][0]; data[o++] = loc[k][1];
+          data[o++] = s.z; data[o++] = s.alpha ?? 1; data[o++] = s.bright ?? 1; data[o++] = s.kind || 0;
+          data[o++] = clip[0]; data[o++] = clip[1]; data[o++] = clip[2];
+          data[o++] = s.dv || 0; data[o++] = s.house || 0;
+        }
+        n++;
+      }
+      if (n) {
+        emotes.flushMips();
+        gl.enable(gl.BLEND);
+        gl.blendFunc(gl.ONE, gl.ONE_MINUS_SRC_ALPHA);
+        gl.useProgram(spriteProg);
+        gl.uniform3f(spriteProg.loc.uCam, cam.x, cam.y, cam.z);
+        gl.uniform2f(spriteProg.loc.uCanvas, canvas.width, canvas.height);
+        gl.uniform2f(spriteProg.loc.uDepthSize, depthSize[0], depthSize[1]);
+        gl.activeTexture(gl.TEXTURE0); gl.bindTexture(gl.TEXTURE_2D, emotes.tex); gl.uniform1i(spriteProg.loc.uAtlas, 0);
+        gl.activeTexture(gl.TEXTURE1); gl.bindTexture(gl.TEXTURE_2D, T.depth); gl.uniform1i(spriteProg.loc.uDepth, 1);
+        gl.bindVertexArray(spriteVao);
+        gl.bindBuffer(gl.ARRAY_BUFFER, spriteBuf);
+        gl.bufferData(gl.ARRAY_BUFFER, data.subarray(0, o), gl.STREAM_DRAW);
+        gl.drawArrays(gl.TRIANGLES, 0, n * 6);
+      }
+      gl.bindVertexArray(null);
+      stats.sprites = n; stats.ms = performance.now() - t0;
+      return true;
+    }
+    return { canvas, gl, emotes, load, draw, get ready() { return ready; }, stats };
+  }
+  window.GLRoom = { create };
+})();
