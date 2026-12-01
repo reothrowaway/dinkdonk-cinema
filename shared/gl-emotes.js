@@ -174,12 +174,29 @@
     if (!gif && !base) return null;
     const rect = (im, smp) => {
       const nw = im.naturalWidth || im.width, nh = im.naturalHeight || im.height;
-      const bs = smp.bs.split(',')[0].trim().split(/\s+/), pos = smp.pos.split(',')[0].trim().split(/\s+/);
+      // (values split at top-level spaces and commas only: Chrome reports an animated position as `calc(0% - 567px) 50%`;
+      // split on every space, NOTHINGBURGER's last frame came out NaN and its cell stayed empty, 1 Dec 2026)
+      const parts = (str) => { const out = []; let d = 0, cur = ''; for (const ch of String(str)) {
+        if (ch === '(') d++; else if (ch === ')') d--;
+        if (!d && (ch === ',')) break;
+        if (!d && /\s/.test(ch)) { if (cur) out.push(cur); cur = ''; } else cur += ch; }
+        if (cur) out.push(cur); return out; };
+      const bs = parts(smp.bs), pos = parts(smp.pos);
       let kx = 1, ky = 1;
       if (bs[0] && bs[0] !== 'auto' && parseFloat(bs[0])) { kx = parseFloat(bs[0]) / nw; ky = bs[1] && bs[1] !== 'auto' ? parseFloat(bs[1]) / nh : kx; }
-      const off = (v, box, size) => (v?.endsWith('%') ? (parseFloat(v) / 100) * (box - size) : parseFloat(v) || 0);
+      // a length, a percentage (of box - picture, as CSS positions do) or a calc() sum of them
+      const off = (v, box, size) => {
+        if (!v) return 0;
+        let sum = 0;
+        for (const [, sign, num, unit] of v.replace(/\s+/g, '').matchAll(/([+-]?)(\d*\.?\d+(?:e[+-]?\d+)?)(%|px)?/gi)) {
+          const n = (sign === '-' ? -1 : 1) * parseFloat(num);
+          sum += unit === '%' ? (n / 100) * (box - size) : n;
+        }
+        return sum;
+      };
       const px = off(pos[0], s.w, nw * kx), py = off(pos[1] ?? pos[0], s.h, nh * ky);
-      const wrap = (v, n, cell) => (s.samples.length > 1 && cell < n - 0.5 ? ((v % n) + n) % n : v);
+      // (a stepped sheet wraps round like the page's repeating background; so does a box that lands wholly outside the picture)
+      const wrap = (v, n, cell) => ((s.samples.length > 1 && cell < n - 0.5) || v >= n || v + cell <= 0 ? ((v % n) + n) % n : v);
       return { sx: wrap(-px / kx, nw, s.w / kx), sy: wrap(-py / ky, nh, s.h / ky), sw: s.w / kx, sh: s.h / ky };
     };
     const frames = gif
@@ -296,7 +313,19 @@
       gl.generateMipmap(gl.TEXTURE_2D);
       mipDirty = false;
     }
-    return { tex, info, ensure, frameOf, flushMips, stats: () => ({ entries: infos.size, full, used: ay + rowH }) };
+    // (QA) how much shows in each frame of an entry's cells: [opaque-ish pixels, total pixels]
+    function cellCoverage(key) {
+      const inf = infos.get(key);
+      if (!inf || typeof inf !== 'object') return inf ?? 'none';
+      return inf.frames.map((f) => {
+        const x = Math.round(f.u0 * ATLAS), y = Math.round(f.v0 * ATLAS), w = Math.round((f.u1 - f.u0) * ATLAS), h = Math.round((f.v1 - f.v0) * ATLAS);
+        const d = ctx.getImageData(x, y, w, h).data;
+        let n = 0;
+        for (let i = 3; i < d.length; i += 4) if (d[i] > 20) n++;
+        return [n, w * h];
+      });
+    }
+    return { tex, info, ensure, frameOf, flushMips, cellCoverage, stats: () => ({ entries: infos.size, full, used: ay + rowH }) };
   }
-  window.GLEmotes = { create };
+  window.GLEmotes = { create, sample: (name, still) => sampleEmote(name, still), frames: (name) => emoteFrames(name).then((j) => j && { w: j.w, h: j.h, frames: j.frames.map((f) => ({ sx: f.sx, sy: f.sy, sw: f.sw, sh: f.sh, nw: f.src.naturalWidth || f.src.width, nh: f.src.naturalHeight || f.src.height, tf: f.tf, op: f.op })) }) };
 })();

@@ -51,6 +51,7 @@
   const FS_SPRITE = `#version 300 es
     precision highp float; out vec4 o;
     uniform sampler2D uAtlas; uniform highp usampler2D uDepth; uniform vec2 uDepthSize;
+    uniform sampler2D uCut; uniform vec4 uCutRect; uniform float uCutOn;
     in vec2 vUv; in vec2 vLocal; flat in vec4 vMisc; flat in vec3 vClip; flat in vec2 vExtra;
     ${STAGE}
     void main() {
@@ -73,6 +74,11 @@
       uvec4 d = texelFetch(uDepth, t, 0);
       float roomZ = float(d.r * 256u + d.g);
       float cover = roomZ > vMisc.x ? float(d.b) / 255.0 : 0.0;
+      // a moving door: the closed door's pixels are cut out of the static slices (the page's doorCutout mask)
+      if (uCutOn > 0.5 && cover > 0.0) {
+        vec2 q = (p - uCutRect.xy) / uCutRect.zw;
+        if (all(greaterThanEqual(q, vec2(0.0))) && all(lessThan(q, vec2(1.0)))) cover *= 1.0 - texture(uCut, q).a;
+      }
       float k = vMisc.y * (1.0 - cover);
       if (c.a * k < 0.002) discard;
       o = c * k;
@@ -159,6 +165,23 @@
       } finally { for (const b of [bl, bd, bz]) b?.close?.(); }
       ready = true;
     }
+    // pictures a sprite can draw from instead of the emote atlas (sprite.tex): loaded once per URL, mipmapped
+    const textures = new Map();
+    function texture(url) {
+      let e = textures.get(url);
+      if (e) return e;
+      e = { url, tex: null, w: 0, h: 0, ready: false, failed: false };
+      textures.set(url, e);
+      // (premultiplied like the atlas: the sprite shader and the blend expect it; ImageBitmaps ignore UNPACK_PREMULTIPLY)
+      fetch(url).then((r) => { if (!r.ok) throw new Error(`${url}: ${r.status}`); return r.blob(); })
+        .then((bl) => createImageBitmap(bl, { premultiplyAlpha: 'premultiply', colorSpaceConversion: 'none' })).then((b) => {
+        e.tex = tex(gl.LINEAR, true);
+        gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, gl.RGBA, gl.UNSIGNED_BYTE, b);
+        gl.generateMipmap(gl.TEXTURE_2D);
+        e.w = b.width; e.h = b.height; b.close(); e.ready = true;
+      }).catch(() => { e.failed = true; });
+      return e;
+    }
     function resize() {
       const k = Math.max(0.25, scale() * (devicePixelRatio || 1));
       const w = Math.round(1920 * k), h = Math.round(1080 * k);
@@ -166,9 +189,10 @@
     }
     let data = new Float32Array(FLOATS * 6 * 512);
     const stats = { sprites: 0, ms: 0 };
-    function draw({ cam, fade = 0, sprites = [] }) {
+    function draw({ cam, fade = 0, sprites = [], cut = null }) {
       if (!ready || gl.isContextLost()) return false;
       const t0 = performance.now();
+      stats.draws = 1;
       resize();
       gl.viewport(0, 0, canvas.width, canvas.height);
       gl.disable(gl.BLEND);
@@ -207,18 +231,29 @@
         gl.uniform3f(spriteProg.loc.uCam, cam.x, cam.y, cam.z);
         gl.uniform2f(spriteProg.loc.uCanvas, canvas.width, canvas.height);
         gl.uniform2f(spriteProg.loc.uDepthSize, depthSize[0], depthSize[1]);
-        gl.activeTexture(gl.TEXTURE0); gl.bindTexture(gl.TEXTURE_2D, emotes.tex); gl.uniform1i(spriteProg.loc.uAtlas, 0);
         gl.activeTexture(gl.TEXTURE1); gl.bindTexture(gl.TEXTURE_2D, T.depth); gl.uniform1i(spriteProg.loc.uDepth, 1);
+        const cutOn = !!(cut?.entry?.ready);
+        gl.uniform1f(spriteProg.loc.uCutOn, cutOn ? 1 : 0);
+        if (cutOn) gl.uniform4f(spriteProg.loc.uCutRect, cut.x, cut.y, cut.w, cut.h);
+        gl.activeTexture(gl.TEXTURE2); gl.bindTexture(gl.TEXTURE_2D, cutOn ? cut.entry.tex : emotes.tex); gl.uniform1i(spriteProg.loc.uCut, 2);
+        gl.uniform1i(spriteProg.loc.uAtlas, 0);
         gl.bindVertexArray(spriteVao);
         gl.bindBuffer(gl.ARRAY_BUFFER, spriteBuf);
         gl.bufferData(gl.ARRAY_BUFFER, data.subarray(0, o), gl.STREAM_DRAW);
-        gl.drawArrays(gl.TRIANGLES, 0, n * 6);
+        // one draw per run of sprites that share a picture (the atlas, or a sprite's own texture)
+        gl.activeTexture(gl.TEXTURE0);
+        let from = 0, cur;
+        for (let i = 0; i <= n; i++) {
+          const t = i < n ? (sprites[i].tex?.ready ? sprites[i].tex.tex : emotes.tex) : null;
+          if (i && t !== cur) { gl.bindTexture(gl.TEXTURE_2D, cur); gl.drawArrays(gl.TRIANGLES, from * 6, (i - from) * 6); from = i; stats.draws++; }
+          cur = t;
+        }
       }
       gl.bindVertexArray(null);
       stats.sprites = n; stats.ms = performance.now() - t0;
       return true;
     }
-    return { canvas, gl, emotes, load, draw, get ready() { return ready; }, stats };
+    return { canvas, gl, emotes, load, draw, texture, get ready() { return ready; }, stats };
   }
   window.GLRoom = { create };
 })();

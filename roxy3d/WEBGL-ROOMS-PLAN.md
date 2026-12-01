@@ -56,3 +56,16 @@ the room, the shots and the fly-through.
 
 GPU memory estimate (auditorium): lit + dim plates at 2x with mips ~90 MB, depth map ~33 MB, door sheets ~22 MB,
 emote atlas 16-64 MB. Today the same pictures live in Chrome's image cache and tiles.
+
+## Decisions
+
+- **Hand-rolled WebGL2, no engine library** (owner, 1 Dec 2026, after a look at PixiJS v8, regl and TWGL). Both rooms
+  keep their own renderers (`shared/gl-room.js`, `shared/gl-lobby.js`) and share `shared/gl-emotes.js`.
+- **WebGL2 is the only GPU path in OBS** (probe in the portable OBS 32.2.2, Chrome 127, RTX 3050, 1 Dec 2026): WebGPU
+  has `navigator.gpu` but no adapter; WebGL2 has 16 texture units, 2,048-layer texture arrays, S3TC and BPTC (BC7)
+  compressed textures, and works in a worker through OffscreenCanvas.
+- **Goal: one canvas per room.** Anything still HTML between WebGL layers forces split canvases (the lobby's phase 2a
+  needed 122 presenters, 6-9 ms of script a frame); it moves into WebGL. HTML stays only where it is above the whole
+  picture (speech bubbles, controls).
+- **Worth testing once each room is one canvas:** rendering in a worker (OffscreenCanvas) so chat and DOM work cannot
+  hold a frame; BC7 textures for the big art (about a quarter of the memory, no PNG decode on a cut), only after a pixel A/B.
