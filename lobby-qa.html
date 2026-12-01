@@ -7400,7 +7400,9 @@ void main() {
         } else el.style.backgroundSize = `${p.columns * p.w}px ${rows * p.h}px`;
         world.append(el);
         const br = LOOPCV === 2 && ADDGL && p.blend !== 'source-over' ? sheet.getContext('bitmaprenderer') : null;
-        propLoops.push({ el, p, frame: -1, g: LOOPCV === 1 ? el.getContext('2d') : LOOPCV === 2 && !br ? sheet.getContext('2d') : null, br, sheet, bmp: null });
+        const loopState = { el, p, frame: -1, g: LOOPCV === 1 ? el.getContext('2d') : LOOPCV === 2 && !br ? sheet.getContext('2d') : null, br, sheet, bmp: null };
+        propLoops.push(loopState);
+        if (glPieces) el._glLoop=loopState;
         if (/^wet_entrance_neon/.test(p.name || '')) NEON_PINK.push(el);   // dark while the pink neon dips (Brief 96)
       }
     }
@@ -7531,6 +7533,7 @@ void main() {
     cv.className = im.className; cv.width = 1; cv.height = 1; cv.dataset.add = '1';
     const br = cv.getContext('bitmaprenderer');
     im._add = cv;
+    if (glPieces) cv._glSource=im;
     im.addEventListener('load', () => {
       const b = additive(im, im.naturalWidth, im.naturalHeight);
       if (!b) { cv.remove(); im.style.visibility = ''; return; }   // as before: the blended <img>

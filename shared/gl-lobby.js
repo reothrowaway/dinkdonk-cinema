@@ -24,11 +24,13 @@
     uniform vec3 gain;
     uniform vec3 lift;
     uniform bool shadow;
+    uniform bool additive;
     out vec4 color;
     void main() {
       color = shadow ? vec4(0., 0., 0., .55 * max(0., 1. - length(2.*uv-1.))) : texture(art, uv);
       color.rgb = clamp(color.rgb*gain + lift*color.a, vec3(0.), vec3(color.a));
       color *= alpha;
+      if (additive) color.a=0.;
     }`;
 
   function create(cam, world, pieces) {
@@ -49,6 +51,7 @@
     gl.useProgram(program);
     const loc = name => gl.getUniformLocation(program, name);
     const bounds = loc('bounds'), alpha = loc('alpha'), shadow = loc('shadow');
+    const additive = loc('additive');
     const gain = loc('gain'), lift = loc('lift');
     gl.bindBuffer(gl.ARRAY_BUFFER, gl.createBuffer());
     const point = gl.getAttribLocation(program, 'point');
@@ -85,12 +88,15 @@
     }
     buffer.addEventListener('webglcontextlost', disable);
 
-    function texture(im) {
-      if (!im?.complete || !im.naturalWidth || Math.max(im.naturalWidth,im.naturalHeight)>maxTexture) return null;
-      const key = im.currentSrc || im.src;
+    function texture(im, version = 0) {
+      if (!im) return null;
+      const image = im instanceof HTMLImageElement;
+      const w = image ? im.naturalWidth : im.width, h = image ? im.naturalHeight : im.height;
+      if ((image && !im.complete) || !w || !h || Math.max(w,h)>maxTexture) return null;
+      const key = image ? im.currentSrc || im.src : im;
       let t = textures.get(key);
-      if (!t) {
-        const handle = gl.createTexture();
+      if (!t || t.version !== version) {
+        const handle = t?.handle || gl.createTexture();
         gl.bindTexture(gl.TEXTURE_2D, handle);
         gl.pixelStorei(gl.UNPACK_PREMULTIPLY_ALPHA_WEBGL, true);
         gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, gl.RGBA, gl.UNSIGNED_BYTE, im);
@@ -99,7 +105,7 @@
         gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, gl.LINEAR);
         gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE);
         gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE);
-        t = {handle, id:++serial, bytes:im.naturalWidth * im.naturalHeight * 4};
+        t = {handle, id:++serial, bytes:w*h*4, version};
         textures.set(key, t);
       }
       seen.add(key);
@@ -178,16 +184,20 @@
         if (x+p.width>W) { x=0; y+=row; row=0; }
         if (y+p.height>H) submit();
         if (!page.length) {
+          gl.disable(gl.SCISSOR_TEST);
           gl.clearColor(0,0,0,0);
           gl.clear(gl.COLOR_BUFFER_BIT);
         }
         p.sx=x;
         p.sy=y;
         gl.viewport(x,H-y-p.height,p.width,p.height);
+        gl.enable(gl.SCISSOR_TEST);
+        gl.scissor(x,H-y-p.height,p.width,p.height);
         gl.uniform4f(bounds,p.x,p.y,p.w,p.h);
         for (const q of p.batch) {
           gl.bindTexture(gl.TEXTURE_2D, q.tex?.handle || emotes.tex);
           gl.uniform1i(shadow, !q.tex);
+          gl.uniform1i(additive, !!q.add);
           gl.uniform3fv(gain, q.light?.gain || [1,1,1]);
           gl.uniform3fv(lift, q.light?.lift || [0,0,0]);
           gl.uniform1f(alpha, q.opacity);
@@ -486,9 +496,96 @@
       }
     }
 
+    function matrixQuad(xy, m) {
+      return xy.map(([x,y])=>[m.a*x+m.c*y+m.e,m.b*x+m.d*y+m.f]);
+    }
+
+    // Local CSS pixel coordinates, including border-box transform origin.
+    function elementMatrix(cs) {
+      const x=(px(cs.left)||0)+(px(cs.marginLeft)||0);
+      const y=(px(cs.top)||0)+(px(cs.marginTop)||0);
+      const m=new DOMMatrix().translateSelf(x,y);
+      if (cs.transform==='none') return m;
+      const [ox,oy]=cs.transformOrigin.split(' ').map(px);
+      return m.translateSelf(ox,oy).multiplySelf(new DOMMatrix(cs.transform)).translateSelf(-ox,-oy);
+    }
+
+    function backgroundSource(el) {
+      const value=el.style.backgroundImage;
+      if (!value.startsWith('url("') || !value.endsWith('")')) return null;
+      return sourceImage(value.slice(5,-2));
+    }
+
+    const geomCache=new WeakMap();
+    function artCard(el, cs, im, uv, crop, version) {
+      const tex=texture(im,version);
+      if (!tex) return null;
+      const W=px(cs.width), H=px(cs.height);
+      if (!(W>0 && H>0)) return null;
+      const clip=crop || [0,0,W,H];
+      const key=[W,H,cs.left,cs.top,cs.marginLeft,cs.marginTop,cs.transform,cs.transformOrigin,...clip].join();
+      let geom=geomCache.get(el);
+      if (geom?.key!==key) {
+        geom={key,xy:matrixQuad(rect(...clip),elementMatrix(cs))};
+        geomCache.set(el,geom);
+      }
+      return quad(tex,geom.xy,uv,Number(cs.opacity));
+    }
+
+    function backgroundCard(el,cs) {
+      const im=backgroundSource(el);
+      const w=px(cs.width), h=px(cs.height);
+      const [bw,bh]=el.style.backgroundSize.split(' ').map(px);
+      if (!im || !bw || !bh) return null;
+      let left=0, right=0;
+      if (cs.clipPath!=='none') {
+        const match=/^inset\(([^)]+)\)$/.exec(cs.clipPath);
+        if (!match) return null;
+        const values=match[1].split(' ');
+        if (!values.every(v=>/^[\d.]+px$/.test(v))) return null;
+        const [top,r=top,b=top,l=r]=values.map(px);
+        if (top || b) return null;
+        right=r; left=l;
+      }
+      const x=-(px(el.style.backgroundPositionX)||0)+left;
+      const y=-(px(el.style.backgroundPositionY)||0);
+      return artCard(el,cs,im,rect(x/bw,y/bh,(w-left-right)/bw,h/bh),[left,0,w-left-right,h]);
+    }
+
+    function layerCard(el,cs) {
+      if (el._glLoop) {
+        const l=el._glLoop, {columns,w,h,frames}=l.p, rows=Math.ceil(frames/columns);
+        if (l.frame<0) return null;
+        const im=l.bmp || backgroundSource(el);
+        const q=artCard(el,cs,im,rect((l.frame%columns)/columns,Math.floor(l.frame/columns)/rows,1/columns,1/rows));
+        if (q) q.add=l.p.blend!=='source-over';
+        return q;
+      }
+      if (el._glSource) {
+        const q=artCard(el,cs,el._glSource,unit);
+        if (q) q.add=true;
+        return q;
+      }
+      if (el.dataset.item) return backgroundCard(el,cs);
+      if (el.tagName==='IMG' && (el.classList.contains('item') || el.classList.contains('prop') ||
+          (el.classList.contains('layer') && el!==plate))) {
+        if (cs.transformStyle==='preserve-3d' || cs.clipPath!=='none' || el.classList.contains('items-fixture')) return null;
+        return artCard(el,cs,el,unit);
+      }
+      if (el.classList.contains('pigeon')) {
+        const bird=el.querySelector('[data-item="pigeon-fly"]');
+        if (!bird) return null;
+        const q=backgroundCard(bird,getComputedStyle(bird));
+        if (q) q.xy=matrixQuad(q.xy,elementMatrix(cs));
+        return q;
+      }
+      return null;
+    }
+    const plate=document.getElementById('bgimg');
+
     function draw(now, figures, scale) {
       if (failed) return;
-      const start = performance.now(), counts = {emotes:0,liveCells:0,worldActors:0,nativeAnimated:0,items:0,placements:0,wallTops:0};
+      const start = performance.now(), counts = {roomCards:0,emotes:0,liveCells:0,worldActors:0,nativeAnimated:0,items:0,placements:0,wallTops:0};
       const view = cam.getBoundingClientRect(), k = view.width / 1920;
       if (!(k>0)) return;
       // Round up in quarter steps to avoid reallocating on every spring step.
@@ -521,13 +618,24 @@
       }
       for (const {el,z} of order) {
         const p = pieces.get(el);
+        const cs = getComputedStyle(el);
+        if (cs.display==='none' || cs.opacity==='0' || cs.visibility==='hidden' && !el.children.length) continue;
         if (!p) {
+          const layer=layerCard(el,cs);
+          if (layer) {
+            layer.add ||= cs.mixBlendMode==='plus-lighter';
+            if (!anchor) { anchor=el; blend='normal'; zi=String(z); }
+            run.push(layer);
+            keys.push([layer.tex.id,layer.xy,layer.uv,layer.opacity,layer.add].join());
+            cover(el);
+            counts.roomCards++;
+            continue;
+          }
           const w = actors.get(el);
           const animated = w && animatedImage(w,now);
           if (animated) counts.nativeAnimated++;
           const body = w && !animated && worldActor(w,now,counts);
           if (body) {
-            if (anchor && (anchor.parentNode!==world || blend!=='normal')) flush('parent or blend');
             if (!anchor) { anchor=el; blend='normal'; zi=String(z); }
             run.push(...body);
             for (const q of body) keys.push([q.tex?.id,q.uv[0],q.xy,q.opacity,w.lt].join());
@@ -546,15 +654,18 @@
           }
           continue;
         }
-        const t = texture(p.im), cs = getComputedStyle(el);
+        const t = texture(p.im);
         if (!t || cs.display === 'none' || cs.visibility === 'hidden' || Number(cs.opacity) === 0) {
-          reveal(el);
+          flush('asset fallback'); reveal(el);
           continue;
         }
-        if (anchor && (anchor.parentNode !== el.parentNode || blend !== cs.mixBlendMode || blend !== 'normal')) flush('parent or blend');
-        if (!anchor) { anchor=el; blend=cs.mixBlendMode; zi=String(z); }
-        for (const shape of p.shapes) run.push(quad(t,shape.xy,shape.uv,Number(cs.opacity)));
-        keys.push([p.id,t.id,cs.opacity].join());
+        if (!anchor) { anchor=el; blend='normal'; zi=String(z); }
+        for (const shape of p.shapes) {
+          const q=quad(t,shape.xy,shape.uv,Number(cs.opacity));
+          q.add=cs.mixBlendMode==='plus-lighter';
+          run.push(q);
+        }
+        keys.push([p.id,t.id,cs.opacity,cs.mixBlendMode].join());
         cover(el);
         if (p.top) counts.wallTops++; else counts.placements++;
       }
