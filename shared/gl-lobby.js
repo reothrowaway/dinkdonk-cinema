@@ -42,7 +42,7 @@
       if (material.z>0.) color.a=0.;
     }`;
 
-  function create(cam, world, pieces) {
+  function create(cam, world, pieces, onFallback) {
     const buffer = new OffscreenCanvas(1, 1);
     const gl = buffer.getContext('webgl2', { alpha:true, premultipliedAlpha:true, depth:false, stencil:false, antialias:true });
     if (!gl) throw Error('WebGL2 unavailable');
@@ -91,19 +91,23 @@
     const cover = el => mark(el,'data-gl-cover');
     const reveal = el => el.removeAttribute('data-gl-cover');
     function disable() {
+      if (failed) return;
       failed = true;
       stage.classList.remove('gl-lobby');
       for (const {canvas} of outputs.values()) canvas.remove();
       outputs.clear();
       for (const a of animations.values()) releaseAnimation(a);
       animations.clear();
+      onFallback?.();
     }
     buffer.addEventListener('webglcontextlost', disable);
 
     function texture(im, version = 0) {
       if (!im) return null;
       const image = im instanceof HTMLImageElement;
-      const w = image ? im.naturalWidth : im.width, h = image ? im.naturalHeight : im.height;
+      const video=im instanceof HTMLVideoElement;
+      const w=image ? im.naturalWidth : video ? im.videoWidth : im.width;
+      const h=image ? im.naturalHeight : video ? im.videoHeight : im.height;
       if ((image && !im.complete) || !w || !h || Math.max(w,h)>maxTexture) return null;
       const key = image ? im.currentSrc || im.src : im;
       let t = textures.get(key);
@@ -111,13 +115,14 @@
         const handle = t?.handle || gl.createTexture();
         gl.bindTexture(gl.TEXTURE_2D, handle);
         gl.pixelStorei(gl.UNPACK_PREMULTIPLY_ALPHA_WEBGL, true);
-        gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, gl.RGBA, gl.UNSIGNED_BYTE, im);
+        if (t && t.w===w && t.h===h) gl.texSubImage2D(gl.TEXTURE_2D,0,0,0,gl.RGBA,gl.UNSIGNED_BYTE,im);
+        else gl.texImage2D(gl.TEXTURE_2D,0,gl.RGBA,gl.RGBA,gl.UNSIGNED_BYTE,im);
         gl.pixelStorei(gl.UNPACK_PREMULTIPLY_ALPHA_WEBGL, false);
         gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR);
         gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, gl.LINEAR);
         gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE);
         gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE);
-        t = {handle, id:++serial, bytes:w*h*4, version};
+        t = {handle, id:++serial, bytes:w*h*4, w,h,version};
         textures.set(key, t);
       }
       seen.add(key);
@@ -741,7 +746,87 @@
       return artCard(el,cs,image,unit);
     }
 
+    const weatherPasses=new Map();
+    const weatherUV=[[0,1],[1,1],[1,0],[0,0]];
+    const weatherXY=rect(0,0,1920,1080);
+    function makeWeatherPass(state) {
+      // Keep exactly the legacy pixel coordinates and shader arithmetic. The
+      // output texture has the native pass dimensions and lives on this GL context.
+      const pr=gl.createProgram();
+      const vs='#version 300 es\nvoid main(){ vec2 p=vec2((gl_VertexID<<1)&2,gl_VertexID&2); gl_Position=vec4(p*2.-1.,0.,1.); }';
+      const fs='#version 300 es\n'+state.fs.replace('precision highp float;','precision highp float; out vec4 weatherColor;')
+        .replaceAll('texture2D(','texture(').replaceAll('gl_FragColor','weatherColor');
+      for (const [type,src] of [[gl.VERTEX_SHADER,vs],[gl.FRAGMENT_SHADER,fs]]) {
+        const shader=gl.createShader(type); gl.shaderSource(shader,src); gl.compileShader(shader);
+        if (!gl.getShaderParameter(shader,gl.COMPILE_STATUS)) throw Error(gl.getShaderInfoLog(shader));
+        gl.attachShader(pr,shader); gl.deleteShader(shader);
+      }
+      gl.linkProgram(pr);
+      if (!gl.getProgramParameter(pr,gl.LINK_STATUS)) throw Error(gl.getProgramInfoLog(pr));
+      gl.useProgram(pr);
+      const uniforms={};
+      for (const name of ['uRes','uT','uMode','uGain','uV','uVid','uW','uS','uHL[0]']) uniforms[name]=gl.getUniformLocation(pr,name);
+      gl.uniform2f(uniforms.uRes,1920,1080);
+      const maps=[];
+      let bytes=1920*1080*4;
+      for (const [name,im] of Object.entries(state.texs)) {
+        const handle=gl.createTexture(); gl.bindTexture(gl.TEXTURE_2D,handle);
+        gl.texImage2D(gl.TEXTURE_2D,0,gl.RGB,gl.RGB,gl.UNSIGNED_BYTE,im);
+        for (const [key,val] of [[gl.TEXTURE_MIN_FILTER,gl.LINEAR],[gl.TEXTURE_MAG_FILTER,gl.LINEAR],
+          [gl.TEXTURE_WRAP_S,gl.CLAMP_TO_EDGE],[gl.TEXTURE_WRAP_T,gl.CLAMP_TO_EDGE]]) gl.texParameteri(gl.TEXTURE_2D,key,val);
+        gl.uniform1i(gl.getUniformLocation(pr,name),maps.length);
+        maps.push(handle); bytes+=(im.naturalWidth||im.width)*(im.naturalHeight||im.height)*3;
+      }
+      gl.uniform1i(uniforms.uV,3);
+      const handle=gl.createTexture();
+      gl.bindTexture(gl.TEXTURE_2D,handle);
+      gl.texStorage2D(gl.TEXTURE_2D,1,gl.RGBA8,1920,1080);
+      gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_MIN_FILTER,gl.LINEAR);
+      gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_MAG_FILTER,gl.LINEAR);
+      const fbo=gl.createFramebuffer(); gl.bindFramebuffer(gl.FRAMEBUFFER,fbo);
+      gl.framebufferTexture2D(gl.FRAMEBUFFER,gl.COLOR_ATTACHMENT0,gl.TEXTURE_2D,handle,0);
+      if (gl.checkFramebufferStatus(gl.FRAMEBUFFER)!==gl.FRAMEBUFFER_COMPLETE) throw Error('Weather framebuffer incomplete');
+      return {pr,uniforms,maps,fbo,bytes,version:-1,tex:{handle,id:++serial}};
+    }
+    function weatherCard(state,opacity) {
+      let pass=weatherPasses.get(state);
+      if (!pass) { pass=makeWeatherPass(state); weatherPasses.set(state,pass); }
+      const fg=state.fg?.readyState>=2 && texture(state.fg,state.videoVersion);
+      if (state.version!==pass.version) {
+        const {pr,uniforms:u,maps,fbo}=pass;
+        gl.bindFramebuffer(gl.FRAMEBUFFER,fbo); gl.useProgram(pr); gl.bindVertexArray(null);
+        gl.disable(gl.BLEND); gl.disable(gl.SCISSOR_TEST); gl.viewport(0,0,1920,1080);
+        for (let i=0;i<maps.length;i++) { gl.activeTexture(gl.TEXTURE0+i); gl.bindTexture(gl.TEXTURE_2D,maps[i]); }
+        if (u.uVid) {
+          gl.activeTexture(gl.TEXTURE3); gl.bindTexture(gl.TEXTURE_2D,fg?.handle || emotes.tex);
+          gl.uniform1f(u.uVid,fg ? 1 : 0); gl.uniform1f(u.uS,state.clock || 0);
+          const wt=state.weights || [0,0,0,0]; gl.uniform4f(u.uW,wt[0],wt[1],wt[2],wt[3]);
+          if (state.lamps) gl.uniform4fv(u['uHL[0]'],state.lamps);
+        }
+        gl.uniform1i(u.uMode,state.mode); gl.uniform1f(u.uGain,state.gain); gl.uniform1f(u.uT,state.time);
+        gl.drawArrays(gl.TRIANGLES,0,3); calls++;
+        gl.bindFramebuffer(gl.FRAMEBUFFER,null); gl.enable(gl.BLEND); gl.activeTexture(gl.TEXTURE0);
+        pass.tex.id=++serial; pass.version=state.version;
+      }
+      return quad(pass.tex,weatherXY,weatherUV,opacity);
+    }
+    const mediaFrames=new WeakMap();
+    function videoCard(el,cs) {
+      if (el.readyState<2) return null;
+      let clock=mediaFrames.get(el);
+      if (!clock) {
+        clock={n:0}; mediaFrames.set(el,clock);
+        const next=()=>{ clock.n++; if (!failed) el.requestVideoFrameCallback(next); };
+        el.requestVideoFrameCallback?.(next);
+      }
+      const version=el.requestVideoFrameCallback ? clock.n : el.getVideoPlaybackQuality().totalVideoFrames;
+      return artCard(el,cs,el,unit,null,version);
+    }
+
     function layerCard(el,cs) {
+      if (el._glWeather) return weatherCard(el._glWeather,+cs.opacity);
+      if (el.id==='rain' && el._glRain) return artCard(el,cs,el,unit,null,el._glVersion);
+      if (el.tagName==='VIDEO' && (el.id==='loop' || el.id==='rainfg')) return videoCard(el,cs);
       if (el._glBand) return marqueeCard(el,cs);
       if (el.classList.contains('led')) return artCard(el,cs,el,unit,null,el._glVersion || 0);
       if (el.classList.contains('poster')) return posterCard(el,cs);
@@ -811,6 +896,7 @@
       }
       for (const {el,z} of order) {
         const p = pieces.get(el);
+        if (el.id==='rain' && !el._glRain) continue;
         const cs = getComputedStyle(el);
         if (cs.display==='none' || cs.opacity==='0' || cs.visibility==='hidden' && !el.children.length) continue;
         if (!p) {
@@ -883,6 +969,7 @@
       }
       for (const [key,label] of lettering) if (frame-label.frame>180) lettering.delete(key);
       let bytes = 0;
+      for (const pass of weatherPasses.values()) bytes+=pass.bytes;
       for (const [url,a] of animations) {
         if (a.frame===frame) bytes+=a.tex?.bytes || 0;
         else { releaseAnimation(a); animations.delete(url); }

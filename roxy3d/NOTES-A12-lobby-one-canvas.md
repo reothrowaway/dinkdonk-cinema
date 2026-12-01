@@ -47,3 +47,14 @@ Ordinary live emote cells, including animated sheets, sort in the world. The com
 | Close | 25 | 42 (21–57) | 9.2 / 45.0 | 639.3 / 115.9 | 0.783% / 4.806% |
 
 Local evidence is in `cache/a12/text-fixed` (38 frozen walkers, 3,201 and 3,872 sampled frames). Marquee lettering accounted for zero remaining breaks. Six grouped bodies and one special figure still required local presentation. The close comparison retains the crowd and room silhouettes. Its pixel difference includes independent emote playback, text rasterization and source art resampling. The run probed the remote covers and logged the CORS refusals; the subsequent guard skips those attempts.
+
+## Light loop and weather
+
+The room GL context uploads decoded light-loop and foreground video frames, runs the existing 1920×1080 weather shaders into color attachments, then samples those results at their authored depths. GL-only mode skips the standalone weather contexts. Comparison mode retains the native shader for the DOM reference. Loss of the room context restores native video and weather. The procedural rain fallback uses its original 2D source.
+
+| Camera | Frozen presenters | Live GL draws median (range) | Renderer ms median / worst | Textures / bitmaps MiB | A/A / A/B above 8 |
+|---|---:|---:|---:|---:|---:|
+| Wide | 36 | 47 (30–62) | 9.5 / 48.8 | 671.9 / 43.4 | 0.236% / 1.157% |
+| Close | 36 | 44 (30–57) | 10.4 / 45.8 | 673.3 / 139.2 | 0.985% / 4.815% |
+
+Local evidence is in `cache/a12/weather` (38 frozen walkers, 3,477 and 3,396 sampled frames). Neither the light loop nor rain broke a run. This freeze had ten compound local bodies. Rain was active and mist was at its default off setting. Both camera runs recorded all renderer frames and the existing fly-through warning.

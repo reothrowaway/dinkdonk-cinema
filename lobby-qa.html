@@ -569,6 +569,8 @@
   const glScripts = glPieces && Promise.all([import('./shared/gl-emotes.js'),import('./shared/gl-lobby.js')])
     .catch(error => { glPieces=null; console.warn('[lobby] WebGL scripts unavailable',error); });
   let glLobby = null, glFrozen = false, glView = true, frozenTime = 0, holdFrames;
+  let rendererStarted;
+  const rendererReady=glPieces && new Promise(resolve=>{ rendererStarted=resolve; });
   let pausedAnimations = [], pausedVideos = [];
   const heldRoomEvents = glPieces && q.get('glab') === '1' ? [] : null;
   const duringLiveFrame = fn => heldRoomEvents ? (...args) => {
@@ -607,6 +609,10 @@
     },
     view(mode) {
       glView = mode === 'gl';
+      if (!glView) for (const layer of [mist,rain2]) if (layer?.state && layer.gl) {
+        if (layer.fg?.readyState>=2) uploadNativeFg(layer);
+        drawNativeWeather(layer,layer.state.time);
+      }
       $('stage').classList.toggle('gl-lobby', glView && !!glLobby?.stats().ready);
     },
     aim(x,y,z) {
@@ -3813,8 +3819,9 @@
   });
   const building = [P(0, 9.05), P(0, 9.05, WALL), P(0, 0, WALL), P(13, 0, WALL), P(13, 0), P(13, 9.05)].map(([x, y]) => [x / 2, y / 2]);
   let rainOn = true;   // off while the pre-rendered light loop (which has its own rain) is playing
-  function setRain(on) { rainOn = on; if (!on) rctx.clearRect(0, 0, 960, 540); }
+  function setRain(on) { rainOn = on; if (glPieces) $('rain')._glRain=on; if (!on) rctx.clearRect(0, 0, 960, 540); }
   function drawRain(dt) {
+    if (glPieces) { $('rain')._glRain=true; $('rain')._glVersion=($('rain')._glVersion||0)+1; }
     rctx.clearRect(0, 0, 960, 540);
     rctx.save();
     rctx.beginPath();
@@ -4867,8 +4874,9 @@
     if (style !== undefined) MIST = clamp(Math.round(Number(style)) || 0, 0, 4);
     if (gain !== undefined) MIST_GAIN = clamp(Number(gain) || 1, 0.1, 4);
     if (!mist) { if (MIST) startMist(); return; }
-    mist.gl.uniform1i(mist.gl.getUniformLocation(mist.pr, 'uMode'), MIST);
-    mist.gl.uniform1f(mist.gl.getUniformLocation(mist.pr, 'uGain'), MIST_GAIN);
+    if (mist.state) Object.assign(mist.state,{mode:MIST,gain:MIST_GAIN});
+    mist.gl?.uniform1i(mist.gl.getUniformLocation(mist.pr, 'uMode'), MIST);
+    mist.gl?.uniform1f(mist.gl.getUniformLocation(mist.pr, 'uGain'), MIST_GAIN);
     $('mist').style.display = MIST ? 'block' : 'none';
   }
   const MIST_FS = `
@@ -4980,7 +4988,8 @@ void main() {
   col *= uGain;
   gl_FragColor = vec4(col, clamp(max(col.r, max(col.g, col.b)), 0.0, 1.0));
 }`;
-  function setupMist([c, r, l, hgt]) {
+  async function setupMist([c, r, l, hgt]) {
+    if (rendererReady) await rendererReady;
     mist = glLayer($('mist'), MIST_FS, { uC: c, uR: r, uL: l, uH: hgt }, MIST, MIST_GAIN);
     if (mist && !MIST) $('mist').style.display = 'none';   // switched off again while the passes loaded
   }
@@ -4989,6 +4998,9 @@ void main() {
   function glLayer(cv, fs, texs, mode, gain) {
     cv.width = 1920;
     cv.height = 1080;
+    const state=glLobby ? {fs,texs,mode,gain,time:0,version:0,videoVersion:0} : null;
+    cv._glWeather=state;
+    if (state && !window.DD_GLAB) { cv.style.display='block'; return {state}; }
     const gl = cv.getContext('webgl', { premultipliedAlpha: true, alpha: true, antialias: false });
     if (!gl) { console.warn(`[lobby] ${cv.id}: no WebGL`); return null; }
     const sh = (type, src) => {
@@ -5024,10 +5036,18 @@ void main() {
     gl.uniform1f(gl.getUniformLocation(pr, 'uGain'), gain);
     gl.viewport(0, 0, 1920, 1080);
     cv.style.display = 'block';
-    return { gl, pr, uT: gl.getUniformLocation(pr, 'uT') };
+    return { gl, pr, uT: gl.getUniformLocation(pr, 'uT'), state };
   }
   function drawGL(layer, t, wrap) {
-    layer.gl.uniform1f(layer.uT, (t / 1000) % wrap);
+    const time=(t/1000)%wrap;
+    if (layer.state) {
+      layer.state.time=time; layer.state.version++;
+      if (glView) return;
+    }
+    drawNativeWeather(layer,time);
+  }
+  function drawNativeWeather(layer,time) {
+    layer.gl.uniform1f(layer.uT,time);
     layer.gl.drawArrays(layer.gl.TRIANGLES, 0, 3);
   }
 
@@ -5081,7 +5101,8 @@ void main() {
   function setRain2(style, gain) {
     if (gain !== undefined) {
       RAIN2_GAIN = clamp(Number(gain) || 1, 0.1, 4);
-      if (rain2) rain2.gl.uniform1f(rain2.gl.getUniformLocation(rain2.pr, 'uGain'), RAIN2_GAIN);
+      if (rain2?.state) rain2.state.gain=RAIN2_GAIN;
+      if (rain2?.gl) rain2.gl.uniform1f(rain2.gl.getUniformLocation(rain2.pr, 'uGain'), RAIN2_GAIN);
     }
     if (style === undefined) return;
     const s = clamp(Math.round(Number(style)), 0, 5);
@@ -5104,7 +5125,8 @@ void main() {
     if (rain2Started) return;
     rain2Started = true;
     const load = (f) => new Promise((ok, no) => { const im = new Image(); im.onload = () => ok(im); im.onerror = no; im.src = MIST_DIR + f; });
-    Promise.all([...['light.png', 'catch.png', 'height.png'].map(load), marqReady]).then(([light, ctch0, hgt]) => {
+    Promise.all([...['light.png', 'catch.png', 'height.png'].map(load), marqReady]).then(async ([light, ctch0, hgt]) => {
+      if (rendererReady) await rendererReady;
       // red = the extra rain may fall here, green = the baked foreground rain (rain_fg) shows here
       const m = document.createElement('canvas');
       m.width = 1920;
@@ -5189,7 +5211,7 @@ void main() {
       lg.putImageData(ld, 0, 0);
       ag.drawImage(lit, 0, 0);
       rain2 = glLayer($('rain2'), RAIN2_FS, { uL: airL, uC: ctch, uM: m }, 0, RAIN2_GAIN);
-      if (rain2) {
+      if (rain2?.gl) {
         rain2.uW = rain2.gl.getUniformLocation(rain2.pr, 'uW');
         rain2.uS = rain2.gl.getUniformLocation(rain2.pr, 'uS');
         rain2.uHL = rain2.gl.getUniformLocation(rain2.pr, 'uHL[0]');
@@ -5209,8 +5231,8 @@ void main() {
           $('rain2').style.display = 'none';
         }, { once: true });
         gl.uniform1f(rain2.uVid, 0);
-        fgToRain2();
       }
+      if (rain2) fgToRain2();
     }).catch((e) => console.warn('[lobby] extra rain: passes missing', e));
   }
   // The baked foreground rain (rain_fg video) is added in the extra-rain pass instead of as its own plus-lighter
@@ -5223,7 +5245,8 @@ void main() {
     if (!rain2 || rain2.fg === fgPlaying) return;
     rain2.fg = fgPlaying;
     rain2.fgT = -1;
-    rain2.gl.uniform1f(rain2.uVid, fgPlaying ? 1 : 0);
+    if (rain2.state) rain2.state.fg=fgPlaying;
+    rain2.gl?.uniform1f(rain2.uVid, fgPlaying ? 1 : 0);
     if (fgPlaying) { fgPlaying.style.opacity = '0'; fgPlaying.style.mixBlendMode = 'normal'; }
     // the browser's own "new frame is ready" signal (OBS's Chromium has it too); else the frame number (uploadFg)
     const v = fgPlaying;
@@ -5245,10 +5268,21 @@ void main() {
       if (f === rain2.fgT) return false;
       rain2.fgT = f;
     }
-    const gl = rain2.gl;
-    gl.activeTexture(gl.TEXTURE3);
-    gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGB, gl.RGB, gl.UNSIGNED_BYTE, v);
+    if (rain2.state) rain2.state.videoVersion++;
+    if (rain2.gl && (!rain2.state || !glView)) uploadNativeFg(rain2);
     return true;
+  }
+  function uploadNativeFg(layer) {
+    const gl=layer.gl;
+    gl.activeTexture(gl.TEXTURE3);
+    gl.texImage2D(gl.TEXTURE_2D,0,gl.RGB,gl.RGB,gl.UNSIGNED_BYTE,layer.fg);
+  }
+  function restoreNativeWeather() {
+    glLobby=null;
+    if (fgPlaying) { fgPlaying.style.opacity=''; fgPlaying.style.mixBlendMode=''; }
+    if (mist?.state) { mist=null; mistStarted=false; if (MIST) startMist(); }
+    if (rain2?.state) { rain2=null; rain2Started=false; if (RAIN2 || fgPlaying) startRain2(); }
+
   }
   function stepWeather(dt) {
     const w = weather;
@@ -5270,7 +5304,8 @@ void main() {
     }
     const f = w.fade * w.fade * (3 - 2 * w.fade);
     const m = w.from.map((a, i) => a + (w.to[i] - a) * f);
-    rain2.gl.uniform4f(rain2.uW, m[0], m[1], m[2], m[3]);
+    if (rain2.state) rain2.state.weights=m;
+    rain2.gl?.uniform4f(rain2.uW, m[0], m[1], m[2], m[3]);
     rainSpeed = rainSpeedFixed ?? m[4];
   }
   // Headlights in the rain (queue 63, L8): the front lamps of up to four vehicles on screen go to the extra-rain shader
@@ -5278,7 +5313,7 @@ void main() {
   const BEAMS_ON = q.get('beams') !== '0';
   const hlBuf = new Float32Array(16);
   function setHeadlights() {
-    if (!rain2.uHL) return;
+    if (!rain2.uHL && !rain2.state) return;
     hlBuf.fill(0);
     if (BEAMS_ON) {
       let n = 0;
@@ -5291,7 +5326,8 @@ void main() {
         n++;
       }
     }
-    rain2.gl.uniform4fv(rain2.uHL, hlBuf);
+    if (rain2.state) rain2.state.lamps=hlBuf;
+    rain2.gl?.uniform4fv(rain2.uHL, hlBuf);
   }
   const RAIN2_FS = `
 precision highp float;
@@ -6719,7 +6755,8 @@ void main() {
     if (rain2) {
       stepWeather(dt);
       rainClock = (rainClock + dt * rainSpeed) % 1000;
-      rain2.gl.uniform1f(rain2.uS, rainClock);
+      if (rain2.state) rain2.state.clock=rainClock;
+      rain2.gl?.uniform1f(rain2.uS, rainClock);
       setHeadlights();
       // stepped like the baked rain (24 fps loops); the canvas keeps its last frame between steps
       const tq = RAIN2_FPS ? Math.floor(t * RAIN2_FPS / 1000) * 1000 / RAIN2_FPS : t;
@@ -8274,10 +8311,11 @@ void main() {
     SB.mountStage($('stage'), { cover: FIT_COVER });
     if (art && glPieces) {
       try {
-        glLobby = GLLobby.create($('cam'),world,glPieces);
+        glLobby = GLLobby.create($('cam'),world,glPieces,restoreNativeWeather);
         $('stage').classList.toggle('gl-lobby',glView);
       } catch (error) { console.warn('[lobby] WebGL fallback', error); }
     }
+    rendererStarted?.();
     if (!art) document.fonts?.ready.then(() => { redrawBg(); redrawProps(); });
     requestAnimationFrame(loop);
     SB.start();
