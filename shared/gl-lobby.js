@@ -1,7 +1,7 @@
 // Experimental lobby renderer. One GL context paints contiguous runs of the CSS
 // paint order. Bitmap presenters let a retained HTML layer sit *between* runs.
-// Only the changed runs are repainted. Actor-local presenters also preserve the
-// browser's door clips, rare filters, street reflections and compound opacity.
+// The largest run presents directly. Changed auxiliary runs preserve native
+// depth, door clips and compound opacity. Wet reflections share the room GL.
 (() => {
   'use strict';
   const rect = (x, y, w, h) => [[x,y], [x+w,y], [x+w,y+h], [x,y+h]];
@@ -134,7 +134,7 @@
         t = {handle, id:++serial, bytes:w*h*4, w,h,version};
         textures.set(key, t);
       }
-      seen.add(key);
+      t.lastUsed=frame; seen.add(key);
       return t;
     }
 
@@ -483,40 +483,42 @@
       return parts.length ? parts : null;
     }
     const cardKey=q=>[q.tex?.id,q.xy,q.uv,q.opacity,q.light?.gain,q.light?.lift,q.night,q.add,q.mirrorAt].join();
-    const bodies=new Map(), actorFbo=gl.createFramebuffer();
+    const bodies=new Map();
     function bodyTexture(w,parts,k) {
       // Composite the actual body before mirroring. Held items obscure the
       // emote once, including during the reflected gradient.
-      const key=k+'|'+parts.map(cardKey).join('|');
       let target=bodies.get(w);
       if (!target) {
-        target={handle:gl.createTexture(),w:0,h:0}; bodies.set(w,target);
+        target={handle:gl.createTexture(),fbo:gl.createFramebuffer(),w:0,h:0}; bodies.set(w,target);
       }
       target.frame=frame;
-      if (target.key!==key) {
+      if (target.density!==k || !sameBatch(target.parts,parts)) {
         let x=Infinity,y=Infinity,r=-Infinity,b=-Infinity;
         for (const q of parts) for (const v of q.xy) {
           x=Math.min(x,v[0]);y=Math.min(y,v[1]);r=Math.max(r,v[0]);b=Math.max(b,v[1]);
         }
         x=Math.floor(x)-1; y=Math.floor(y)-1; r=Math.ceil(r)+1; b=Math.ceil(b)+1;
-        const width=Math.ceil((r-x)*k), height=Math.ceil((b-y)*k);
+        // Grow in small blocks so a swinging hand does not continually resize
+        // its color attachment. The padded edge is transparent.
+        const width=Math.ceil((r-x)*k/16)*16, height=Math.ceil((b-y)*k/16)*16;
+        r=x+width/k; b=y+height/k;
         if (!width || !height || Math.max(width,height)>maxTexture) return null;
         gl.activeTexture(gl.TEXTURE0); gl.bindTexture(gl.TEXTURE_2D,target.handle);
+        gl.bindFramebuffer(gl.FRAMEBUFFER,target.fbo);
         if (width!==target.w || height!==target.h) {
           gl.texImage2D(gl.TEXTURE_2D,0,gl.RGBA,width,height,0,gl.RGBA,gl.UNSIGNED_BYTE,null);
           for (const [name,val] of [[gl.TEXTURE_MIN_FILTER,gl.LINEAR],[gl.TEXTURE_MAG_FILTER,gl.LINEAR],
             [gl.TEXTURE_WRAP_S,gl.CLAMP_TO_EDGE],[gl.TEXTURE_WRAP_T,gl.CLAMP_TO_EDGE]]) gl.texParameteri(gl.TEXTURE_2D,name,val);
+          gl.framebufferTexture2D(gl.FRAMEBUFFER,gl.COLOR_ATTACHMENT0,gl.TEXTURE_2D,target.handle,0);
+          if (gl.checkFramebufferStatus(gl.FRAMEBUFFER)!==gl.FRAMEBUFFER_COMPLETE) throw Error('Actor framebuffer incomplete');
           target.w=width; target.h=height;
         }
-        gl.bindFramebuffer(gl.FRAMEBUFFER,actorFbo);
-        gl.framebufferTexture2D(gl.FRAMEBUFFER,gl.COLOR_ATTACHMENT0,gl.TEXTURE_2D,target.handle,0);
-        if (gl.checkFramebufferStatus(gl.FRAMEBUFFER)!==gl.FRAMEBUFFER_COMPLETE) throw Error('Actor framebuffer incomplete');
         bindRoom(); gl.disable(gl.SCISSOR_TEST); gl.viewport(0,0,width,height);
         gl.clearColor(0,0,0,0); gl.clear(gl.COLOR_BUFFER_BIT);
         gl.uniform4f(bounds,x,y,r-x,b-y);
         drawBatch({batch:parts,x,y,w:r-x,h:b-y});
         gl.bindFramebuffer(gl.FRAMEBUFFER,null);
-        target.xy=rect(x,y,r-x,b-y); target.key=key; target.id=++serial;
+        target.xy=rect(x,y,r-x,b-y); target.parts=parts; target.density=k; target.id=++serial;
       }
       return quad(target,target.xy,weatherUV);
     }
@@ -882,7 +884,7 @@
           const glow=ctx.createRadialGradient(1,1,0,1,1,1);
           const door=cls==='doorglow';
           glow.addColorStop(0,door?'rgba(255,196,120,.55)':'rgba(170,195,235,.32)');
-          glow.addColorStop(door?.55:.7,door?'rgba(255,150,80,.18)':'rgba(120,150,200,.12)');
+          glow.addColorStop(door ? .55 : .7,door?'rgba(255,150,80,.18)':'rgba(120,150,200,.12)');
           glow.addColorStop(1,'transparent');ctx.fillStyle=glow;ctx.fillRect(0,0,2,2);
         }
       });
@@ -1014,10 +1016,19 @@
       return p.style;
     }
 
+    let lastTransform, cameraMatrix;
     function draw(now, figures, scale) {
       if (failed) return;
       const start = performance.now(), counts = {roomCards:0,localBodies:0,emotes:0,liveCells:0,worldActors:0,nativeAnimated:0,items:0,placements:0,wallTops:0};
-      const view = cam.getBoundingClientRect(), k = view.width / 1920;
+      // mountStage centers a scaled 1920x1080 stage. Read the transform the
+      // director just wrote without forcing layout of the whole crowd.
+      if (cam.style.transform!==lastTransform) {
+        lastTransform=cam.style.transform;
+        cameraMatrix=new DOMMatrix(lastTransform || undefined);
+      }
+      const k=scale*cameraMatrix.a;
+      const view={left:(innerWidth-1920*scale)/2+scale*cameraMatrix.e,
+        top:(innerHeight-1080*scale)/2+scale*cameraMatrix.f};
       if (!(k>0)) return;
       // Round up in quarter steps to avoid reallocating on every spring step.
       density = Math.ceil(Math.max(k,scale)*devicePixelRatio*4)/4;
@@ -1124,7 +1135,7 @@
       for (const [key,label] of lettering) if (frame-label.frame>180) lettering.delete(key);
       let bytes = 0;
       for (const [w,target] of bodies) {
-        if (frame-target.frame>120) { gl.deleteTexture(target.handle); bodies.delete(w); }
+        if (frame-target.frame>120) { gl.deleteFramebuffer(target.fbo); gl.deleteTexture(target.handle); bodies.delete(w); }
         else bytes+=target.w*target.h*4;
       }
       for (const pass of weatherPasses.values()) bytes+=pass.bytes;
@@ -1132,9 +1143,14 @@
         if (a.frame===frame) bytes+=a.tex?.bytes || 0;
         else { releaseAnimation(a); animations.delete(url); }
       }
+      // A blink or traffic step may hide an otherwise frequently used sheet.
+      // Keep at most 32 MiB of idle image textures for half a second at 60 Hz.
+      let idleBytes=0;
       for (const [key,t] of textures) {
         if (seen.has(key)) bytes+=t.bytes;
-        else { gl.deleteTexture(t.handle); textures.delete(key); }
+        else if (typeof key==='string' && frame-t.lastUsed<30 && idleBytes+t.bytes<=32*1048576) {
+          idleBytes+=t.bytes; bytes+=t.bytes;
+        } else { gl.deleteTexture(t.handle); textures.delete(key); }
       }
       const displayBytes = [...outputs.values()].reduce((s,o)=>s+(o===primary?0:o.canvas.width*o.canvas.height*4),0);
       if (frozen) for (const [owner,out] of outputs) {

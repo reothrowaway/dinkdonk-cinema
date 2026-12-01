@@ -69,3 +69,14 @@ The largest run renders directly into the compositor-facing WebGL canvas. Other 
 | Close | 11 | 40 (28–49) | 9.4 / 36.1 | 755.0 / 63.7 | 1.401% / 6.138% |
 
 Local evidence is in `cache/a12/compositor-ok` (35 frozen walkers, 3,130 wide and 3,728 close frames). One GL canvas and ten auxiliary presenters remained. Two grouped bodies, two special actors, the native sky, poster group and hanging artwork separated the picture. The bitmap column excludes the primary drawing buffer. A discarded direct-copy prototype took 15.2 / 13.2 ms median. The six-second profile of the revised renderer spent 1.61 seconds checking a reflection framebuffer. No competing GPU job was observed.
+
+## Reflection attachment and camera layout
+
+Each wet actor owns a reusable framebuffer. The camera reads the director transform and stage fit directly, avoiding a room layout read. Recently hidden image sheets may use up to 32 MiB to avoid re-uploading a blinking prop.
+
+| Camera | Frozen presenters | Live GL draws median (range) | Renderer ms median / worst | Textures / bitmaps MiB | A/A / A/B above 8 |
+|---|---:|---:|---:|---:|---:|
+| Wide | 4 | 47 (39–54) | 8.1 / 58.2 | 746.3 / 12.4 | 0.291% / 4.672% |
+| Close | 4 | 38 (28–46) | 7.5 / 36.0 | 748.3 / 32.8 | 0.267% / 8.053% |
+
+Local evidence is in `cache/a12/final` (36 frozen walkers, 3,892 and 4,452 frames). Live presenter counts varied from 4–13 wide and 5–14 close. Framebuffer checking still consumed 0.87 seconds of the six-second profile when swinging props repeatedly changed attachment dimensions. The freeze retained visible room layout and signage. The difference image is most pronounced in rain, animated faces and actor edges. The isolated feature check in `cache/a12/poll-fallback` opened four native picture panes over ten GL hardware sheets and restored the full-width 3,840-pixel source after deliberate loss. No overlapping render job was observed.

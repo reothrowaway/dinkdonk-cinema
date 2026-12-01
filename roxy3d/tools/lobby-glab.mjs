@@ -97,6 +97,30 @@ try {
       ready:DD_GLAB.stats().ready, walkers:DD_GLAB.stats().walkers
     })`);
     if (!evidence.features.mist || !evidence.features.rain) throw Error('Shared weather did not start');
+    evidence.nativeLayers=await ev(`Object.fromEntries(['skyfx','lifefx','hang','fx'].map(id=>[id,
+      [...document.getElementById(id).children].filter(e=>!e.classList.contains('gl-lobby-output') &&
+        getComputedStyle(e).display!=='none' && getComputedStyle(e).opacity!=='0')
+        .map(e=>[e.className,e.dataset.item,e.hasAttribute('data-gl-cover')])]))`);
+    const draftUrl='http://127.0.0.1:18781/dd/draft.json';
+    const originalOpen=!!(await (await fetch(draftUrl)).json()).screen?.open;
+    const setPoll=async on=>{
+      const response=await fetch('http://127.0.0.1:18781/ctl/cmd',{method:'POST',
+        headers:{'content-type':'application/json'},body:JSON.stringify({cmd:'pollscreen',page:'lobby',on})});
+      if (!response.ok) throw Error('Poll control '+response.status);
+    };
+    try {
+      await setPoll(true);
+      for (let i=0;i<30;i++) {
+        await sleep(500);
+        evidence.poll=await ev(`({
+          panes:document.querySelectorAll('.poll-render-picture:not([hidden])').length,
+          sheets:document.querySelectorAll('.poll-render-layer:not([hidden])[data-gl-cover]').length
+        })`);
+        if (evidence.poll.panes===4 && evidence.poll.sheets) break;
+      }
+      if (evidence.poll.panes!==4 || !evidence.poll.sheets) throw Error('Open poll failed');
+      await shot('open-poll');
+    } finally { await setPoll(originalOpen); }
     await ev(`DD_GLAB.loseContext()`);
     await sleep(4000);
     evidence.fallback=await ev(`({
