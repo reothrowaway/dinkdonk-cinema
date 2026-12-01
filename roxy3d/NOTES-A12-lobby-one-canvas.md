@@ -23,3 +23,14 @@ The renderer samples the source sheet at the loop clock's actual frame, shares r
 | Close | 128 | 256 (51–358) | 16.45 / 59.4 | 582.4 / 158.8 | 1.156% / 3.684% |
 
 Local evidence is in `cache/a12/art` (38 frozen walkers, 1,852 and 1,902 sampled frames). Prop loops and menu slices ceased breaking runs. Longer runs now redraw static neighbors when a sheet advances, increasing submission cost. The frozen frame retained 76 actor-local canvases. The existing fly-through warning persisted. No competing test or Blender job was listed.
+
+## Traffic and doors
+
+The sheet and image draws now include independently sorted vehicle slices, roofs, indicator/brake/road lights, moving spray and wake, the cat and one-shot screen, stall and WC door cells. Each moving sheet follows its existing CSS transform, crop, opacity and depth. The glass-leaf adapter draws the five authored SVG paths on a density-matched texture when the shape changes. The page hardcodes the front leaves off, so the real-crowd run did not exercise them.
+
+| Camera | Frozen presenters | Live GL draws median (range) | Renderer ms median / worst | Textures / bitmaps MiB | A/A / A/B above 8 |
+|---|---:|---:|---:|---:|---:|
+| Wide | 109 | 294 (97–381) | 10.9 / 47.5 | 629.7 / 39.5 | 0.133% / 0.730% |
+| Close | 109 | 287 (100–387) | 11.0 / 64.0 | 629.7 / 158.3 | 0.416% / 4.027% |
+
+Local evidence is in `cache/a12/vehicles` (41 frozen walkers, 2,789 and 2,866 sampled frames). Vehicles and door sheets accounted for zero remaining breaks on that freeze. Individual bus-light and door-state permutations remain unscored. During the run the active decode and 3D engines belonged to headless Edge. The sole reported page warning was the idle fly-through camera resource.

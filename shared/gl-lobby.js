@@ -552,6 +552,30 @@
       return artCard(el,cs,im,rect(x/bw,y/bh,(w-left-right)/bw,h/bh),[left,0,w-left-right,h]);
     }
 
+    const glassImages=new WeakMap();
+    function glassCard(el,cs) {
+      const b=el.viewBox.baseVal;
+      const shape=el.lastElementChild.getAttribute('d');
+      let image=glassImages.get(el);
+      if (!image || image.shape!==shape || image.density!==density) {
+        const cv=image?.cv || document.createElement('canvas');
+        cv.width=Math.ceil(b.width*density); cv.height=Math.ceil(b.height*density);
+        const ctx=cv.getContext('2d');
+        ctx.setTransform(cv.width/b.width,0,0,cv.height/b.height,-b.x*cv.width/b.width,-b.y*cv.height/b.height);
+        for (const path of el.children) {
+          const d=new Path2D(path.getAttribute('d')), style=getComputedStyle(path);
+          if (style.fill!=='none') { ctx.fillStyle=style.fill; ctx.fill(d); }
+          if (style.stroke!=='none') {
+            ctx.strokeStyle=style.stroke; ctx.lineWidth=px(style.strokeWidth);
+            ctx.lineCap=style.strokeLinecap; ctx.lineJoin=style.strokeLinejoin; ctx.stroke(d);
+          }
+        }
+        image={cv,density,shape,version:(image?.version || 0)+1};
+        glassImages.set(el,image);
+      }
+      return artCard(el,cs,image.cv,unit,null,image.version);
+    }
+
     function layerCard(el,cs) {
       if (el._glLoop) {
         const l=el._glLoop, {columns,w,h,frames}=l.p, rows=Math.ceil(frames/columns);
@@ -566,8 +590,9 @@
         if (q) q.add=true;
         return q;
       }
-      if (el.dataset.item) return backgroundCard(el,cs);
-      if (el.tagName==='IMG' && (el.classList.contains('item') || el.classList.contains('prop') ||
+      if (el.classList.contains('frontdoor')) return glassCard(el,cs);
+      if (el.dataset.item && el.tagName==='DIV' || el.classList.contains('sheet')) return backgroundCard(el,cs);
+      if (el.tagName==='IMG' && (el.classList.contains('veh') || el.classList.contains('item') || el.classList.contains('prop') ||
           (el.classList.contains('layer') && el!==plate))) {
         if (cs.transformStyle==='preserve-3d' || cs.clipPath!=='none' || el.classList.contains('items-fixture')) return null;
         return artCard(el,cs,el,unit);
