@@ -30,6 +30,11 @@
   #stage { background: #0b0a12; font-family: Oswald, 'Arial Narrow', Arial, sans-serif; color: #fff; }
   .layer { position: absolute; left: 0; top: 0; pointer-events: none; }
   #world { position: absolute; left: 0; top: 0; width: 1920px; height: 1080px; }
+  .gl-lobby-output { position: absolute; pointer-events: none; }
+  #stage:not(.gl-lobby) .gl-lobby-output { display: none !important; }
+  #stage.gl-lobby [data-gl-cover] { filter: opacity(0) !important; }
+  #stage.gl-lobby [data-gl-fill] { background-size: 0 0 !important; }
+  #stage.gl-lobby [data-gl-cell] { background-clip: text !important; }
   .prop { position: absolute; pointer-events: none; }
 
   .w { position: absolute; left: 0; top: 0; will-change: transform, opacity; }
@@ -560,6 +565,58 @@
   const clamp = (x, a, b) => Math.min(b, Math.max(a, x));
   const rand = (a, b) => a + Math.random() * (b - a);
   const q = new URLSearchParams(location.search);
+  let glPieces = q.get('glroom') === '1' ? new Map() : null;
+  const glScripts = glPieces && Promise.all([import('./shared/gl-emotes.js'),import('./shared/gl-lobby.js')])
+    .catch(error => { glPieces=null; console.warn('[lobby] WebGL scripts unavailable',error); });
+  let glLobby = null, glFrozen = false, glView = true, frozenTime = 0, holdFrames;
+  let pausedAnimations = [], pausedVideos = [];
+  const heldRoomEvents = glPieces && q.get('glab') === '1' ? [] : null;
+  const duringLiveFrame = fn => heldRoomEvents ? (...args) => {
+    if (glFrozen) heldRoomEvents.push(() => fn(...args));
+    else fn(...args);
+  } : fn;
+  function glPiece(el, im, shapes, top = false) {
+    glPieces.set(el, {id:glPieces.size+1, im, shapes, top});
+  }
+  function drawLobbyGL(t) {
+    try { glLobby.draw(t, [...figures,...Object.values(staff)], scale); }
+    catch (error) {
+      glLobby.disable();
+      glLobby = null;
+      console.warn('[lobby] WebGL fallback', error);
+    }
+  }
+  if (glPieces && q.get('glab') === '1') window.DD_GLAB = {
+    freeze(on) {
+      if (!!on === glFrozen) return;
+      glFrozen = !!on;
+      holdFrames?.(glFrozen);
+      glLobby?.freeze(glFrozen);
+      if (glFrozen) {
+        frozenTime = performance.now();
+        pausedAnimations = document.getAnimations().filter(a => a.playState === 'running');
+        pausedVideos = [...document.querySelectorAll('video')].filter(v => !v.paused);
+        pausedAnimations.forEach(a => a.pause());
+        pausedVideos.forEach(v => v.pause());
+      } else {
+        pausedAnimations.forEach(a => { if (a.playState === 'paused') a.play(); });
+        pausedVideos.forEach(v => { if (v.isConnected) v.play().catch(()=>{}); });
+        last = performance.now();
+        for (const apply of heldRoomEvents.splice(0)) apply();
+      }
+    },
+    view(mode) {
+      glView = mode === 'gl';
+      $('stage').classList.toggle('gl-lobby', glView && !!glLobby?.stats().ready);
+    },
+    camera(x,y,z) {
+      if (!glFrozen || ![x,y,z].every(Number.isFinite) || z<1 || z>10) return;
+      Object.assign(cam,{x,y,z,vx:0,vy:0,vz:0});
+      stepCamera(0);
+      if (glLobby) drawLobbyGL(frozenTime);
+    },
+    stats: () => ({ready:false,...glLobby?.stats(),walkers:walkers.size,zoom:cam.z,registered:glPieces?.size || 0}),
+  };
   if (q.get('wcontain') === '0') document.getElementById('stage')?.classList.add('no-wcontain');   // (perf 29 Nov: see .w CSS)
   // out = pass 1 (islands), out2 = counters on the walls + light loop, out3 = out2 + vehicles + lit_bg,
   // out4 = out3 + calmer carpet, warm light at the service points, prop loops,
@@ -1309,11 +1366,11 @@
       }
     });
   }
-  Cinema.onRooms((list, data) => {
+  Cinema.onRooms(duringLiveFrame((list, data) => {
     rooms = list;
     ddData = data || ddData;
     applyRooms(list);
-  });
+  }));
 
   // ---------- walkers ----------
   let lobbyEvents;
@@ -2288,15 +2345,15 @@
     w.gone = true;
   }
 
-  Cinema.onWalkIn(spawn);
-  Cinema.onPurge((nick) => {
+  Cinema.onWalkIn(duringLiveFrame(spawn));
+  Cinema.onPurge(duringLiveFrame((nick) => {
     const key = nick.toLowerCase();
     for (const w of [...figures]) if (w.key === key) removeWalker(w);
-  });
-  Cinema.onCombo(({ emote }) => {   // everyone wearing the combo emote jumps (no floating badge)
+  }));
+  Cinema.onCombo(duringLiveFrame(({ emote }) => {   // everyone wearing the combo emote jumps (no floating badge)
     const t = performance.now();
     combo = { emote, start: t, until: t + 2600 };
-  });
+  }));
 
   // ---------- chat-driven street and lobby bits (queue 64: L16, L17, L22) ----------
   // A combo here is three chatters posting the same emote in a row (then every third more).
@@ -2382,13 +2439,13 @@
     }
     return true;
   }
-  Cinema.onCombo(({ emote, count }) => {
+  Cinema.onCombo(duringLiveFrame(({ emote, count }) => {
     if (!CHATFX_ON || count < 3 || count % 3) return;
     const now = performance.now();
     if (emote === 'DinkDonk' && now - fxAt.bell > 2500) { fxAt.bell = now; ringBell(); setTimeout(ringBell, 520); breakingNews(); }
     else if (/^(WEEWOO|ALARMA)$/.test(emote) && now - fxAt.siren > 60000 && VEH) { fxAt.siren = now; callSiren(); }
     else if (/^(ASLAN|ComfyCat|MotherFuckinGame)$/.test(emote) && now - fxAt.cat > 20000 && petCat()) fxAt.cat = now;
-  });
+  }));
   window.__chatfx = { ringBell, callSiren, petCat };   // test hooks (these only fire on real chat combos otherwise)
 
   // ---------- traffic: pre-rendered vehicles (manifest "vehicles") ----------
@@ -3270,7 +3327,7 @@
     j.plan = [...[...from, HUB, L.gateIn || G, G, J].map((to) => ({ to })), { call: (x) => { x.alphaT = 0; dropBubble(x); } }, { alpha: 0 },
       { call: (x) => { jannies.delete(x.key); removeWalker(x); } }];
   }
-  SB.on('msg', onModMessage);
+  SB.on('msg', duringLiveFrame(onModMessage));
 
   function stepJanitor(dt) {
     stepMopper(dt);
@@ -6545,7 +6602,7 @@ void main() {
     }
     enforceCap();
   }
-  Cinema.onRoom((ev) => {
+  Cinema.onRoom(duringLiveFrame((ev) => {
     const key = String(ev.nick || '').toLowerCase();
     switch (ev.t) {
       case 'snapshot': applySnapshot(ev); break;
@@ -6564,7 +6621,7 @@ void main() {
       case 'remove': if (ev.why !== 'left' && ev.why !== 'home' && ev.why !== 'kicked') removeNick(key); break;
       default: break;
     }
-  });
+  }));
 
   // in the room this screen reports under its room id: the room takes chatters' places from the leading screen's report
   const pageId = Cinema.room?.page ? Cinema.room.id : Math.random().toString(36).slice(2, 8);
@@ -6572,7 +6629,8 @@ void main() {
     let alive = true;
     let statePending = false;   // one post at a time, 3.5 s at most (as the auditorium): slow posts never pile up
     const es = new EventSource(`/ctl/events?page=lobby&id=${pageId}`);
-    es.onmessage = (e) => { try { control(JSON.parse(e.data)); } catch (error) { console.error('[lobby] control', error); } };
+    const applyControl = duringLiveFrame(control);
+    es.onmessage = (e) => { try { applyControl(JSON.parse(e.data)); } catch (error) { console.error('[lobby] control', error); } };
     const postState = () => {
       if (!alive || statePending) return;
       const f = director.follow;
@@ -6604,6 +6662,7 @@ void main() {
     for (const k in staff) { const w = staff[k]; if (w.bub && !w.bubW) { w.bubW = w.bub.offsetWidth || 160; w.bubH = w.bub.offsetHeight || 50; } }
   }
   function frame(t) {
+    if (glFrozen) return;
     measurePending();
     const dt = clamp((t - last) / 1000, 0, 0.1);
     last = t;
@@ -6673,6 +6732,7 @@ void main() {
         if (tq !== rain2.lastT || fgNew) { rain2.lastT = tq; drawGL(rain2, tq, 1000); }
       }
     }
+    if (glLobby) drawLobbyGL(t);
   }
   // an exception in one subsystem must never stop the screen: the next frame is always scheduled
   function loop(t) {
@@ -7122,7 +7182,7 @@ void main() {
     let stuck = 0;
     const timer = setInterval(() => {
       if (state === 'dead') return;
-      if (state !== 'ok' || document.hidden) return;
+      if (state !== 'ok' || document.hidden || glFrozen) return;
       if (video.currentTime === lastT) {
         if (++stuck % 3 === 0) video.play().catch(() => {});
         if (stuck >= 9) dead();
@@ -7149,6 +7209,10 @@ void main() {
     const lit = m.lit_bg_dry || m.lit_bg || m.full;
     const wantLoop = !!m.light_loop && q.get('loop') !== '0';
     SB.cacheArtPlate($('bgimg'));
+    if (glPieces) {
+      const plate = $('bgimg');
+      glPiece(plate.nextElementSibling, plate, [{xy:GLLobby.rect(0,0,1920,1080)}]);
+    }
     artImgs.push([$('bgimg'), wantLoop ? m.base || m.bg : (m.light_loop && lit) || m.bg || m.base]);
     if (wantLoop) {
       // One foreground rain at a time: the rain_fg video while both videos run, else the procedural rain.
@@ -7219,6 +7283,7 @@ void main() {
         box.append(im);
         SB.cacheArtPlate(im, x0, y0, bw, bh);
         artImgs.push([im, topFile]);
+        if (glPieces) glPiece(box,im,[{xy:g, uv:g.map(([x,y])=>[x/1920,y/1080])}],true);
       }
       world.append(box);
     };
@@ -7244,6 +7309,12 @@ void main() {
         // the box office; only its lit top cap is kept
         if (/occ_restroom_side_wall_01\.png$/.test(s.file) && s.w === 159 && s.h === 99) im.style.clipPath = 'polygon(0 0, 159px 0, 159px 10px, 143px 10px, 143px 99px, 0 99px)';
         if (s.mqfade || /^glass_(left|right)/.test(o.name || '')) im.classList.add('mqfade');   // the marquee's canopy and the front glass (see-through when zoomed in)
+        if (glPieces) {
+          const parts = im.style.clipPath ? [[0,0,159,10],[0,10,143,89]] : [[0,0,s.w,s.h]];
+          glPiece(im,im,parts.map(([x,y,w,h])=>({
+            xy:GLLobby.rect(s.x+x,s.y+y,w,h), uv:GLLobby.rect(x/s.w,y/s.h,w/s.w,h/s.h)
+          })));
+        }
         world.append(im);
         if (o.name === 'bridge_board') im.classList.add('items-bridge');
         artImgs.push([im, s.file]);
@@ -8170,6 +8241,10 @@ void main() {
   // ===== end POLL SCREEN ==================================================================================
 
   (async () => {
+    if (glScripts) {
+      await glScripts;
+      if (glPieces && window.DD_GLAB) holdFrames = GLLobby.comparisonClock();
+    }
     await lookReady;   // the lobby look (panel or ?look=) picks the art folder
     art = await loadArt();
     useLayout(Number(q.get('layout')) || (LAYOUTS[art?.layout] ? art.layout : 1));   // ?layout= forces one (testing)
@@ -8188,6 +8263,12 @@ void main() {
       shots.forEach((sh) => sheetStyle(sh.el, sh.spec));
     });
     SB.mountStage($('stage'), { cover: FIT_COVER });
+    if (art && glPieces) {
+      try {
+        glLobby = GLLobby.create($('cam'),world,glPieces);
+        $('stage').classList.toggle('gl-lobby',glView);
+      } catch (error) { console.warn('[lobby] WebGL fallback', error); }
+    }
     if (!art) document.fonts?.ready.then(() => { redrawBg(); redrawProps(); });
     requestAnimationFrame(loop);
     SB.start();

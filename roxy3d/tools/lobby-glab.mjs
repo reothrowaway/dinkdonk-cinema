@@ -1,0 +1,153 @@
+// From the experimental worktree: node roxy3d/tools/lobby-glab.mjs <output-directory>
+// Uses only the A11 server, relay and an isolated headless Edge on the Astra ports.
+import { spawn } from 'node:child_process';
+import { mkdir, mkdtemp, rm, writeFile } from 'node:fs/promises';
+import { resolve, join, dirname, basename } from 'node:path';
+import { tmpdir } from 'node:os';
+import { once } from 'node:events';
+import { setTimeout as sleep } from 'node:timers/promises';
+import net from 'node:net';
+
+const out = resolve(process.argv[2] || 'cache/a11');
+await mkdir(out,{recursive:true});
+const port = 18782;
+const probe = net.createServer();
+probe.listen(port,'127.0.0.1');
+await once(probe,'listening');
+await new Promise(r=>probe.close(r));
+const profile = await mkdtemp(join(tmpdir(),'edge-lobby-glab-'));
+const edge = spawn('C:/Program Files (x86)/Microsoft/Edge/Application/msedge.exe', [
+  '--headless=new','--ignore-gpu-blocklist','--enable-gpu-rasterization','--hide-scrollbars','--no-first-run',
+  '--disable-renderer-backgrounding','--disable-background-timer-throttling','--disable-back-forward-cache',
+  '--remote-debugging-port='+port,'--user-data-dir='+profile,'about:blank'
+], {stdio:['ignore','ignore','pipe'],windowsHide:true});
+let diagnostics='';
+edge.stderr.on('data', chunk=>{diagnostics=(diagnostics+chunk).slice(-2000);});
+const ended = once(edge,'exit');
+const evidence = {errors:[],failedResources:[],captures:{},liveSamples:{}};
+let ws, session, closeBrowser, phase = 'startup';
+try {
+  let version;
+  for (let i=0;i<100 && !version;i++) {
+    if (edge.exitCode!==null) throw Error('Edge exited '+edge.exitCode+' '+diagnostics);
+    await sleep(200);
+    try { version=await (await fetch('http://127.0.0.1:'+port+'/json/version')).json(); } catch {}
+  }
+  if (!version) throw Error('Headless Edge did not expose CDP');
+  ws = new WebSocket(version.webSocketDebuggerUrl);
+  await new Promise((ok,fail)=>{ws.onopen=ok;ws.onerror=fail;});
+  let id=0;
+  const pending = new Map();
+  ws.onmessage = ({data})=>{
+    const m=JSON.parse(data);
+    if (m.id) { pending.get(m.id)?.(m); pending.delete(m.id); }
+    if (m.method==='Runtime.exceptionThrown') evidence.errors.push([phase,m.params.exceptionDetails.exception?.description || m.params.exceptionDetails.text]);
+    if (m.method==='Runtime.consoleAPICalled' && ['error','warning'].includes(m.params.type))
+      evidence.errors.push([phase,m.params.type,m.params.args.map(a=>a.value ?? a.description).join(' ')]);
+    if (m.method==='Log.entryAdded' && m.params.entry.level==='error')
+      evidence.failedResources.push([phase,m.params.entry.url,m.params.entry.text]);
+  };
+  function send(method,params={},sessionId=session) {
+    const n=++id;
+    return new Promise((ok,fail)=>{
+      const timer=setTimeout(()=>{pending.delete(n);fail(Error(method+' timeout'));},60000);
+      pending.set(n,m=>{clearTimeout(timer);m.error?fail(Error(JSON.stringify(m.error))):ok(m.result);});
+      ws.send(JSON.stringify({id:n,method,params,sessionId:sessionId || undefined}));
+    });
+  }
+  const {targetInfos}=await send('Target.getTargets');
+  closeBrowser=async ()=>{
+    const {processInfo}=await send('SystemInfo.getProcessInfo',{},null);
+    evidence.browserPids=processInfo.map(p=>p.id);
+    await send('Browser.close',{},null);
+  };
+  const page=targetInfos.find(t=>t.type==='page');
+  ({sessionId:session}=await send('Target.attachToTarget',{targetId:page.targetId,flatten:true}));
+  const ev=async expression=>{
+    const r=await send('Runtime.evaluate',{expression,returnByValue:true,awaitPromise:true});
+    if(r.exceptionDetails) throw Error(r.exceptionDetails.exception?.description || r.exceptionDetails.text);
+    return r.result.value;
+  };
+  const shot=async name=>{
+    const {data}=await send('Page.captureScreenshot',{format:'png'});
+    await writeFile(join(out,name+'.png'),Buffer.from(data,'base64'));
+  };
+  await send('Page.enable');
+  await send('Runtime.enable');
+  await send('Log.enable');
+  await send('Emulation.setDeviceMetricsOverride',{width:1920,height:1080,deviceScaleFactor:1,mobile:false});
+  const url = 'http://127.0.0.1:18781/lobby-qa.html?everyone=1&relay=127.0.0.1:18784&events=0&flybridge=127.0.0.1:18783';
+  phase='default';
+  await send('Page.navigate',{url});
+  await sleep(12000);
+  evidence.defaultView=await ev('({glab:!!window.DD_GLAB,outputs:document.querySelectorAll(".gl-lobby-output").length,plate:document.querySelector("#bgimg").naturalWidth})');
+  phase='gl-only';
+  await send('Page.navigate',{url:url+'&glroom=1'});
+  await sleep(12000);
+  evidence.glOnly=await ev('({glab:!!window.DD_GLAB,visible:document.querySelector("#stage").classList.contains("gl-lobby"),outputs:document.querySelectorAll(".gl-lobby-output").length})');
+  if (!evidence.glOnly.visible || !evidence.glOnly.outputs || evidence.glOnly.glab) throw Error('GL-only smoke failed');
+  phase='gl';
+  await send('Page.navigate',{url:url+'&glroom=1&glab=1'});
+  for(let i=0;i<45;i++) {
+    await sleep(2000);
+    if(await ev('window.DD_GLAB?.stats().ready && DD_GLAB.stats().walkers>0 && DD_GLAB.stats().emotes>0')) break;
+  }
+  console.log('Warm lobby',await ev('window.DD_GLAB?.stats()'));
+  for (const [name,cam] of [['close',[890,575,2.4]],['wide',[960,540,1]]]) {
+    await ev('__doors.look('+cam.join(',')+')');
+    await sleep(12000);
+    const samples=[];
+    for (let i=0;i<8;i++) {
+      samples.push(await ev('DD_GLAB.stats()'));
+      await sleep(200);
+    }
+    evidence.liveSamples[name]=samples;
+  }
+  await ev('CinemaPageLook.update({filterDirector:false,cinemaFilter:"off"}); DD_GLAB.freeze(true)');
+  await sleep(500);
+  const frozenRoster=await ev('JSON.stringify(DD_FLY.figures().map(w=>w.id))');
+  for(const [name, camera] of [['wide',[960,540,1]],['close',[890,575,2.4]]]) {
+    await ev('DD_GLAB.camera('+camera.join(',')+'); DD_GLAB.view("dom")');
+    const stats=await ev('DD_GLAB.stats()');
+    if(!stats.ready) throw Error('GL room unavailable: '+JSON.stringify(stats));
+
+    await sleep(350);
+    await shot(name+'-dom');
+    await sleep(400);
+    await shot(name+'-aa');
+    await ev('DD_GLAB.view("gl")');
+    await sleep(350);
+    await shot(name+'-gl');
+    if (await ev('JSON.stringify(DD_FLY.figures().map(w=>w.id))')!==frozenRoster) throw Error('Frozen roster changed');
+    evidence.captures[name]={stats,room:await ev(`({
+      camera:document.querySelector('#cam').style.transform,
+      plate:document.querySelector('#bgimg').currentSrc.split('/').pop(),
+      filter:document.querySelector('#stage').dataset.cinemaFilter,
+      loop:document.querySelector('#loop').readyState,
+      sheetPositions:[...document.querySelectorAll('.w [data-gl-cell]')].map(e=>{
+        const cs=getComputedStyle(e);
+        return [e.className,cs.backgroundPositionX,cs.backgroundPositionY];
+      }),
+      anchors:[...document.querySelectorAll('.w .em')].map(e=>{
+        const r=e.getBoundingClientRect();
+        return [e.firstElementChild?.className,r.x,r.y,r.width,r.height];
+      }),
+      textBodies:document.querySelectorAll('.w .em > .sb-emote-text').length,
+      playing:document.querySelector('#stage').classList.contains('gl-lobby')
+    })`)};
+
+    console.log(name,JSON.stringify(stats));
+  }
+  await ev('DD_GLAB.freeze(false); DD_GLAB.view("gl")');
+} finally {
+  if (closeBrowser && ws.readyState===WebSocket.OPEN) await closeBrowser().catch(()=>{});
+  ws?.close();
+  await Promise.race([ended,sleep(1500)]);
+  if(edge.exitCode===null && edge.signalCode===null) edge.kill();
+  await ended;
+  await writeFile(join(out,'run.json'),JSON.stringify(evidence,null,2));
+  if (dirname(profile)===resolve(tmpdir()) && /^edge-lobby-glab-[a-zA-Z0-9]+$/.test(basename(profile))) {
+    await rm(profile,{recursive:true,force:true,maxRetries:4,retryDelay:200}).catch(()=>{});
+  }
+  console.log('Errors',evidence.errors);
+}
