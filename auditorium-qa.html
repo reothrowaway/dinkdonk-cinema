@@ -1541,19 +1541,38 @@
     const two = (f1, f2) => ART + (f2 || f1);
     glRoom.load({ lit: two(layers.image, layers.image_2x), dim: layers.dim ? two(layers.dim.image, layers.dim.image_2x) : null,
       depth: ART + (layers.image_2x || layers.image).replace(/(@2x)?\.png$/, (m, t) => `_depth${t || ''}.png`) })
-      .then(() => { $('stage').classList.add('glroom'); console.log('[auditorium] glroom ready'); })
+      .then(() => {
+        $('stage').classList.add('glroom'); console.log('[auditorium] glroom ready');
+        // the door's pictures ahead of the first arrival (2x and 1x: the page picks one by resolution)
+        const abs = (f) => f && glRoom.texture(new URL(ART + f, location.href).href);
+        if (door) [door.file, door.file_2x, layers.dim?.door_file, layers.dim?.door_file_2x, door.static_slice_cutout?.file_2x || door.static_slice_cutout?.file].forEach(abs);
+      })
       .catch((e) => { console.error('[auditorium] glroom load', e); glRoom = null; });
   }
   // QA: DD_GLAB.freeze(true) stops the room (its clock and every CSS animation), view('dom' | 'gl') shows either drawing
   // of that moment (the WebGL one redrawn at the frozen time), stats() the renderer's numbers
   if (GLAB) window.DD_GLAB = {
-    freeze(on) { glab.frozen = !!on; glab.at = performance.now(); for (const a of document.getAnimations()) on ? a.pause() : a.play(); },
+    freeze(on) {
+      glab.frozen = !!on; glab.at = performance.now(); for (const a of document.getAnimations()) on ? a.pause() : a.play();
+      // hold the cinema look too (its director changes it on its own timer): pin the one on screen now
+      if (on) { const f = $('stage').dataset.cinemaFilter; window.CinemaPageLook?.update({ filterDirector: false, cinemaFilter: f ?? 'off' }); }
+    },
     view(mode) {
       const gl = mode === 'gl';
       $('stage').classList.toggle('glroom', gl);
       if (glRoom) { glRoom.canvas.style.visibility = gl ? '' : 'hidden'; if (gl) glDraw(glab.at); }
     },
-    stats: () => ({ ready: !!glRoom?.ready, ...(glRoom?.stats || {}), atlas: glRoom?.emotes.stats(), walkers: walkers.size, missing: [...glMiss] }),
+    // (QA) what the canvas knows about the walkers wearing an emote
+    cells: (key) => glRoom?.emotes.cellCoverage(key),
+    who: (em) => [...walkers.values()].filter((w) => w.emName === em).map((w) => ({ key: w.key, g: w.g, emW: w.emW, emH: w.emH,
+      alpha: w.alpha, dozing: !!w.dozing, info: glRoom?.emotes.info(w.dozing ? `sleep:${em}` : em),
+      sprites: (w.glOut || []).map((s) => ({ kind: s.kind, z: s.z, alpha: s.alpha, bright: s.bright, quad: s.quad.map((p) => p.map(Math.round)), clip: s.clip, local: s.local })) })),
+    // (QA) play the entrance door and freeze ms later, mid-swing
+    door(ms = 350) { playDoor(); return new Promise((r) => setTimeout(() => { this.freeze(true); r(!!doorShot); }, ms)); },
+    stats: () => ({ ready: !!glRoom?.ready, ...(glRoom?.stats || {}), atlas: glRoom?.emotes.stats(), walkers: walkers.size, missing: [...glMiss], skipped: [...glSkip],
+      // world elements outside the walkers that the page shows (QA: what the canvas does not draw)
+      extra: [...document.querySelectorAll('#world > *')].filter((e) => !e.matches('.w,.slice,.litter,#bg,#bg-dim,.sheet') && getComputedStyle(e).display !== 'none')
+        .map((e) => `${e.tagName}#${e.id}.${typeof e.className === 'string' ? e.className : e.className.baseVal}`) }),
   };
   const glPhase = new Map();
   const glMiss = new Set();   // (QA: emotes not drawn this frame because the atlas has none for them yet)
@@ -1572,15 +1591,19 @@
       quad: [toStage(x, y), toStage(x + w, y), toStage(x, y + h), toStage(x + w, y + h)],
       uv: { u0: iu0 + cu * col + e, v0: iv0 + e, u1: iu0 + cu * (col + 1) - e, v1: iv0 + half - e } };
   }
+  const glSkip = [];   // (QA: walkers not drawn this frame, and why)
   function glDraw(now) {
     if (!glRoom.ready) return;
-    glMiss.clear();
+    glMiss.clear(); glSkip.length = 0;
     const E = glRoom.emotes;
     const emo = emoFade.level;
     const list = [];
     for (const w of walkers.values()) {
       const g = w.g;
-      if (!g || !w.em || w.passStage === 'outside' || !(w.alpha > 0.002)) continue;
+      if (!g || !w.em || w.passStage === 'outside' || !(w.alpha > 0.002)) {
+        if (GLAB) glSkip.push(`${w.key}:${!g ? 'no-g' : !w.em ? 'no-em' : w.passStage === 'outside' ? 'outside' : 'alpha ' + w.alpha}`);
+        continue;
+      }
       const out = [];
       const ox = g.x, oy = g.y - g.lift;
       const rot = (g.tilt || 0) * Math.PI / 180, cs = Math.cos(rot), sn = Math.sin(rot);
@@ -1631,6 +1654,7 @@
         if (t) out.push(t);
       }
       if (out.length) list.push({ zi: g.zi, out });
+      if (GLAB) w.glOut = out;
     }
     // litter on the floor (Blender tiles, audItems.litter): its own depth, mirrored by half, faded in and swept by opacity;
     // the dark room's CSS (.crowd-dark .litter:not(.baked): brightness(.42) saturate(.8)) as brightness only (TODO saturate)
@@ -1648,12 +1672,31 @@
       if (p.flip) { const [a, b, c, d] = t.quad; t.quad = [b, a, d, c]; }
       list.push({ zi, out: [t] });
     }
+    // the entrance door while it plays: its sheet's current frame (lit, then the dim twin at the room's fade over it, as the
+    // page's .sheet and its .dim-art child), at its z; meanwhile the closed door is cut out of the static slices
+    let cut = null;
+    if (doorShot && door) {
+      const urlOf = (el) => /url\(["']?([^"')]+)["']?\)/.exec(el?.style.backgroundImage || '')?.[1];
+      const pos = (doorShot.el.style.backgroundPosition || '0px 0px').split(/\s+/).map(parseFloat);
+      const cols = door.columns, rows = door.rows || Math.ceil(door.frames / cols);
+      const u0 = -pos[0] / (cols * door.frame_width), v0 = -pos[1] / (rows * door.frame_height);
+      const uv = { u0, v0, u1: u0 + 1 / cols, v1: v0 + 1 / rows };
+      const quad = [[door.x, door.y], [door.x + door.frame_width, door.y], [door.x, door.y + door.frame_height], [door.x + door.frame_width, door.y + door.frame_height]];
+      const out = [];
+      for (const [el, alpha] of [[doorShot.el, 1], [doorShot.dim, +(doorShot.dim?.style.opacity || 0)]]) {
+        const src = urlOf(el), t = src && glRoom.texture(new URL(src, location.href).href);
+        if (t?.ready && alpha > 0.002) out.push({ tex: t, z: door.z_index, alpha, quad, uv });
+      }
+      if (out.length) list.push({ zi: door.z_index, out });
+      const c = door.static_slice_cutout;
+      if (c) cut = { entry: glRoom.texture(new URL(ART + (c.file_2x || c.file), location.href).href), x: c.x, y: c.y, w: c.w, h: c.h };
+    }
     list.sort((a, b) => a.zi - b.zi);
     const sprites = [];
     for (const e of list) sprites.push(...e.out);
     // the camera as #cam draws it (rounded the same way)
     const z = +cam.z.toFixed(4), tx = +(960 - cam.x * cam.z).toFixed(2), ty = +(540 - cam.y * cam.z).toFixed(2);
-    glRoom.draw({ cam: { x: (960 - tx) / z, y: (540 - ty) / z, z }, fade: layers?.dim ? +dimFade.bgText : 0, sprites });
+    glRoom.draw({ cam: { x: (960 - tx) / z, y: (540 - ty) / z, z }, fade: layers?.dim ? +dimFade.bgText : 0, sprites, cut });
   }
 
   // The closed door is also in the static depth slices; while the door moves, those pixels are cut out of
