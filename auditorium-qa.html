@@ -51,6 +51,9 @@
   #cam { position: absolute; left: 0; top: 0; width: 1920px; height: 1080px; transform-origin: 0 0; will-change: transform; }
   #names { position: absolute; left: 0; top: 0; width: 1920px; height: 1080px; z-index: 1; pointer-events: none; }
   #bg, #bg-dim { position: absolute; left: 0; top: 0; width: 1920px; height: 1080px; }
+  /* WebGL rooms (experimental, ?glroom=1): the canvas under #cam draws the room and the chatters' bodies */
+  #stage.glroom #bg, #stage.glroom #bg-dim, #stage.glroom .w, #stage.glroom .sheet, #stage.glroom .slice,
+  #stage.glroom .litter { visibility: hidden; }
   .slice, .sheet { position: absolute; pointer-events: none; }
   .sheet { left: 0; top: 0; }
   #screenq { position: absolute; left: 0; top: 0; width: 1920px; height: 1080px; pointer-events: none; display: none; z-index: 70000; }
@@ -408,6 +411,8 @@
 <script src="shared/auditorium-items.js"></script>
 <script src="shared/live.js"></script>
 <script src="shared/aud-shots-qa.js"></script>
+<script src="shared/gl-emotes.js"></script>
+<script src="shared/gl-room.js"></script>
 <script>
 (() => {
   'use strict';
@@ -429,6 +434,13 @@
 
   const DRAFT = /^\d{2}$/.test(q.get('draft') || '') ? q.get('draft') : '15';   // 15 uses the two Blender lighting states. ?draft=14 selects the previous room.
   const ART = 'roxy3d/qa11/';
+  // WebGL rooms (experimental, 1 Dec 2026; roxy3d/WEBGL-ROOMS-PLAN.md): ?glroom=1 draws the room (lit/dim plates, the
+  // depth slices' occlusion through one baked depth map) and the chatters' bodies in one WebGL canvas (shared/gl-room.js)
+  const GLROOM = q.get('glroom') === '1' && typeof GLRoom !== 'undefined';
+  // ?glab=1 (QA): also build the DOM room (slices, twins) so DD_GLAB can show either one of the same frozen moment
+  const GLAB = GLROOM && q.get('glab') === '1';
+  let glRoom = null;
+  const glab = { frozen: false, at: 0 };
   const audItems = DRAFT === '15' ? window.createAuditoriumItems?.($('stage')) : null;
   window.auditoriumItemArt = audItems;
   const world = $('world');
@@ -1515,6 +1527,133 @@
       if (p.dimOn && p.dimLevel !== dimClock.text[pieceRow(p)]) syncDimPiece(p);
     }
     keepWarm();
+  }
+
+  // ---------- WebGL rooms (?glroom=1, experimental): the room and the chatters' bodies in one canvas ----------
+  // The page keeps moving its chatters' elements as before (hidden); this reads where it put them (w.g, set with w.box)
+  // and draws the same thing: the lit/dim plate at the background's own fade value, every body as cards (contact
+  // shadow, emote from the atlas with the backrest cut, carried item, cap) at its z_index, covered where the baked depth
+  // map says a slice is nearer (the page's piece.z > walker z), in the page's z order.
+  function startGlRoom() {
+    if (!GLROOM || glRoom || !layers?.image_2x) return;
+    try { glRoom = GLRoom.create($('stage'), { scale: () => scale }); }
+    catch (e) { console.error('[auditorium] glroom', e); return; }
+    const two = (f1, f2) => ART + (f2 || f1);
+    glRoom.load({ lit: two(layers.image, layers.image_2x), dim: layers.dim ? two(layers.dim.image, layers.dim.image_2x) : null,
+      depth: ART + (layers.image_2x || layers.image).replace(/(@2x)?\.png$/, (m, t) => `_depth${t || ''}.png`) })
+      .then(() => { $('stage').classList.add('glroom'); console.log('[auditorium] glroom ready'); })
+      .catch((e) => { console.error('[auditorium] glroom load', e); glRoom = null; });
+  }
+  // QA: DD_GLAB.freeze(true) stops the room (its clock and every CSS animation), view('dom' | 'gl') shows either drawing
+  // of that moment (the WebGL one redrawn at the frozen time), stats() the renderer's numbers
+  if (GLAB) window.DD_GLAB = {
+    freeze(on) { glab.frozen = !!on; glab.at = performance.now(); for (const a of document.getAnimations()) on ? a.pause() : a.play(); },
+    view(mode) {
+      const gl = mode === 'gl';
+      $('stage').classList.toggle('glroom', gl);
+      if (glRoom) { glRoom.canvas.style.visibility = gl ? '' : 'hidden'; if (gl) glDraw(glab.at); }
+    },
+    stats: () => ({ ready: !!glRoom?.ready, ...(glRoom?.stats || {}), atlas: glRoom?.emotes.stats(), walkers: walkers.size, missing: [...glMiss] }),
+  };
+  const glPhase = new Map();
+  const glMiss = new Set();   // (QA: emotes not drawn this frame because the atlas has none for them yet)
+  // a tile of the Blender item sheets (shared/auditorium-items.js: out10taud/<key>@2x.png, columns x 2 rows lit/dark) as a
+  // sprite over rect (bod px), mixed by the house level like .aud-up/.aud-down
+  const GL_TILES = 'roxy3d/out10taud/';
+  function glTile(key, col, cols, [x, y, w, h], toStage, base) {
+    const inf = glRoom.emotes.info(`img:${new URL(`${GL_TILES}${key}@2x.png`, location.href).href}`);
+    if (!inf || inf === 'pending') return null;
+    const f = inf.frames[0];
+    const iu0 = f.u0 + (f.u1 - f.u0) * inf.mx / (1 + 2 * inf.mx), iu1 = f.u1 - (f.u1 - f.u0) * inf.mx / (1 + 2 * inf.mx);
+    const iv0 = f.v0 + (f.v1 - f.v0) * inf.mt / (1 + inf.mt), half = (f.v1 - iv0) / 2;
+    const cu = (iu1 - iu0) / cols, e = 1.5 / 4096;   // (inset 1.5 atlas texels: the neighbouring cell and the dark row
+    // bled into the tile's edges once it was drawn smaller: thin orange lines on the seat backs from the litter, 1 Dec)
+    return { ...base, kind: 2, dv: half, house: dimFade.level,
+      quad: [toStage(x, y), toStage(x + w, y), toStage(x, y + h), toStage(x + w, y + h)],
+      uv: { u0: iu0 + cu * col + e, v0: iv0 + e, u1: iu0 + cu * (col + 1) - e, v1: iv0 + half - e } };
+  }
+  function glDraw(now) {
+    if (!glRoom.ready) return;
+    glMiss.clear();
+    const E = glRoom.emotes;
+    const emo = emoFade.level;
+    const list = [];
+    for (const w of walkers.values()) {
+      const g = w.g;
+      if (!g || !w.em || w.passStage === 'outside' || !(w.alpha > 0.002)) continue;
+      const out = [];
+      const ox = g.x, oy = g.y - g.lift;
+      const rot = (g.tilt || 0) * Math.PI / 180, cs = Math.cos(rot), sn = Math.sin(rot);
+      const kx = (2 - g.sq) * g.grow, ky = g.sq * g.grow;
+      const toStage = (bx, by) => { const x = bx * kx, y = by * ky; return [ox + x * cs - y * sn, oy + x * sn + y * cs]; };
+      // contact shadow (not while seated): centred on the feet, smaller and fainter in the air
+      if (!w.sitting) {
+        const k = 1 - Math.min(g.lift, 18) / 36, hw = 14 * k, hh = 5 * k;
+        out.push({ kind: 1, z: g.zi, alpha: k * w.alpha, quad: [[g.x - hw, g.y - hh], [g.x + hw, g.y - hh], [g.x - hw, g.y + hh], [g.x + hw, g.y + hh]] });
+      }
+      const key = w.dozing ? `sleep:${w.emName}` : w.emName;
+      const inf = E.info(key);
+      if (!inf || inf === 'pending') glMiss.add(key);
+      if (inf && inf !== 'pending') {
+        if (!glPhase.has(w.key)) glPhase.set(w.key, Math.random() * 60000);
+        const fr = E.frameOf(inf, glPhase.get(w.key), now);
+        const W = w.emW, H = w.emH, L = -W / 2 - W * inf.mx, R = W / 2 + W * inf.mx, T = -H * (1 + inf.mt);
+        const flip = w.em.dataset.flip === 'true';
+        const [ua, ub] = flip ? [fr.u1, fr.u0] : [fr.u0, fr.u1];
+        const rb = w.rb ?? 0.5;
+        out.push({ z: g.zi, alpha: w.alpha, bright: 1 - (1 - rb) * emo,
+          quad: [toStage(L, T), toStage(R, T), toStage(L, 0), toStage(R, 0)],
+          uv: { u0: ua, v0: fr.v0, u1: ub, v1: fr.v1 },
+          local: [[L + W / 2, T + H], [R + W / 2, T + H], [L + W / 2, H], [R + W / 2, H]],
+          clip: g.hide > 0 ? [H - g.hide, 0.5, W / 2] : null });
+        // 3-D glasses (concepts/cinema-mods/preshow/glasses.js): inside the emote box, so its clip applies; never mirrored
+        if (w.glasses?.isConnected && w.glasses.classList.contains('aud-glasses')) {
+          const gx = 0.17 * W, gw = 0.66 * W, gy = 0.24 * H, gh = gw * 30 / 72;
+          const t = glTile('glasses', 0, 1, [gx - W / 2, gy - H, gw, gh], toStage,
+            { z: g.zi, alpha: w.alpha, local: [[gx, gy], [gx + gw, gy], [gx, gy + gh], [gx + gw, gy + gh]], clip: g.hide > 0 ? [H - g.hide, 0.5, W / 2] : null });
+          if (t) out.push(t);
+        }
+      }
+      for (const im of [w.item, w.cap]) {
+        if (!im || im.style.display === 'none' || !im.litSrc) continue;
+        const it = [im.style.left, im.style.top, im.style.width, im.style.height].map(parseFloat);
+        if (!it.every(Number.isFinite)) continue;
+        const ii = E.info(`img:${new URL(im.litSrc, location.href).href}`);
+        if (!ii || ii === 'pending') continue;
+        const f = ii.frames[0], m = ii.mx;
+        const L = it[0] - it[2] * m, R = it[0] + it[2] * (1 + m), T = it[1] - it[3] * ii.mt, B = it[1] + it[3];
+        out.push({ z: g.zi, alpha: w.alpha, bright: 1 - 0.5 * emo, quad: [toStage(L, T), toStage(R, T), toStage(L, B), toStage(R, B)], uv: f });
+      }
+      // a phone in the hand (.phone.on with its Blender tile: 29 x 29 at -12, -12 from the 1 px border box)
+      if (w.phone?.classList.contains('on') && w.phone.dataset.audPhone === 'ready') {
+        const px = parseFloat(w.phone.style.left), py = parseFloat(w.phone.style.top);
+        const t = Number.isFinite(px + py) && glTile('phone', 0, 1, [px + 1 - 12, py + 1 - 12, 29, 29], toStage, { z: g.zi, alpha: w.alpha });
+        if (t) out.push(t);
+      }
+      if (out.length) list.push({ zi: g.zi, out });
+    }
+    // litter on the floor (Blender tiles, audItems.litter): its own depth, mirrored by half, faded in and swept by opacity;
+    // the dark room's CSS (.crowd-dark .litter:not(.baked): brightness(.42) saturate(.8)) as brightness only (TODO saturate)
+    const dark = $('stage').classList.contains('crowd-dark');
+    const same = (x, y) => [x, y];
+    for (let i = 0; i < litterEls.length; i++) {
+      const el = litterEls[i], p = litterList?.[i];
+      if (!p || !el.classList.contains('aud-litter')) continue;
+      const op = el.swept ? 0 : parseFloat(el.style.opacity);
+      if (!(op > 0.002)) continue;
+      const r = [el.style.left, el.style.top, el.style.width, el.style.height].map(parseFloat), zi = parseInt(el.style.zIndex, 10);
+      if (!r.every(Number.isFinite) || !Number.isFinite(zi)) continue;
+      const t = glTile(`litter-${p.kind}`, p.variant % 4, 4, r, same, { z: zi, alpha: op, bright: dark ? 0.42 : 1 });
+      if (!t) continue;
+      if (p.flip) { const [a, b, c, d] = t.quad; t.quad = [b, a, d, c]; }
+      list.push({ zi, out: [t] });
+    }
+    list.sort((a, b) => a.zi - b.zi);
+    const sprites = [];
+    for (const e of list) sprites.push(...e.out);
+    // the camera as #cam draws it (rounded the same way)
+    const z = +cam.z.toFixed(4), tx = +(960 - cam.x * cam.z).toFixed(2), ty = +(540 - cam.y * cam.z).toFixed(2);
+    glRoom.draw({ cam: { x: (960 - tx) / z, y: (540 - ty) / z, z }, fade: layers?.dim ? +dimFade.bgText : 0, sprites });
   }
 
   // The closed door is also in the static depth slices; while the door moves, those pixels are cut out of
@@ -3259,6 +3398,7 @@
       window.__backstepMax = Math.max(window.__backstepMax || 0, last - now);
       if (MONOTONIC) now = last;
     }
+    if (glab.frozen) return;   // (QA, DD_GLAB)
     preshowEvents?.step(now);
     const dt = clamp((now - last) / 1000, 0, 0.1);
     last = Math.max(last, now);  // the timer fallback can run just before an older rAF timestamp arrives
@@ -3303,6 +3443,7 @@
     stepDim(now);
     stepCamera(dt);
     cullPieces();
+    if (glRoom) glDraw(now);
     autoPhase(now);
     capBubbles();
     if (bubOrder.length) syncBubbleCamera();
@@ -3511,6 +3652,7 @@
     style(w.el, 'zIndex', String(zi));
     // what this chatter covers in the world (emote, waddle, shadow) and its depth, for cullPieces
     w.box = [x - w.emW * grow / 2 - 10, y - lift - w.emH * grow - 10, x + w.emW * grow / 2 + 10, y + 8, zi];
+    if (GLROOM) w.g = { x, y, lift, tilt, sq, grow, hide, zi };   // (the WebGL room draws the body from this)
     w.nameT = Math.max(0, w.nameT - dt);
     if (w.bub) {
       // a bubble waits (hidden, clock stopped) while its speaker walks through the tunnel; outside the zoomed-in view
@@ -4763,7 +4905,7 @@
         const dimSlices = new Map((layers.dim?.slices || []).map((s) => [s.name, s]));
         if (Number.isFinite(layers.key_z_divisor)) KZ = layers.key_z_divisor;
         const okRect = (p) => p && typeof p.file === 'string' && [p.x, p.y, p.w, p.h].every(Number.isFinite);
-        for (const s of layers.slices) {
+        for (const s of GLROOM && !GLAB ? [] : layers.slices) {   // (the WebGL room has them in its depth map)
           if (!okRect(s) || !Number.isFinite(s.z_index)) continue;   // skip broken entries
           const twin = dimSlices.get(s.name);
           // Banded slices (roxy3d/tools/band-slices.mjs): the same picture as horizontal bands trimmed to their
@@ -4837,6 +4979,7 @@
       dimImgs.push({ im, file: layers.dim.image, file_2x: layers.dim.image_2x });
     }
     SB.mountStage($('stage'));
+    startGlRoom();
     requestAnimationFrame(frame);
     SB.start();
     pollDownload();
