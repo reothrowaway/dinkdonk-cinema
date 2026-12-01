@@ -609,6 +609,10 @@
       glView = mode === 'gl';
       $('stage').classList.toggle('gl-lobby', glView && !!glLobby?.stats().ready);
     },
+    aim(x,y,z) {
+      director.on = false; endFollow();
+      director.spot = {x,y,z,peek:"test",until:Infinity};
+    },
     camera(x,y,z) {
       if (!glFrozen || ![x,y,z].every(Number.isFinite) || z<1 || z>10) return;
       Object.assign(cam,{x,y,z,vx:0,vy:0,vz:0});

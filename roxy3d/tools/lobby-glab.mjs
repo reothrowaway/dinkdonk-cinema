@@ -50,7 +50,7 @@ try {
   function send(method,params={},sessionId=session) {
     const n=++id;
     return new Promise((ok,fail)=>{
-      const timer=setTimeout(()=>{pending.delete(n);fail(Error(method+' timeout'));},60000);
+      const timer=setTimeout(()=>{pending.delete(n);fail(Error(method+' timeout'));},100000);
       pending.set(n,m=>{clearTimeout(timer);m.error?fail(Error(JSON.stringify(m.error))):ok(m.result);});
       ws.send(JSON.stringify({id:n,method,params,sessionId:sessionId || undefined}));
     });
@@ -94,14 +94,20 @@ try {
   }
   console.log('Warm lobby',await ev('window.DD_GLAB?.stats()'));
   for (const [name,cam] of [['close',[890,575,2.4]],['wide',[960,540,1]]]) {
-    await ev('__doors.look('+cam.join(',')+')');
+    await ev('DD_GLAB.aim('+cam.join(',')+')');
     await sleep(12000);
-    const samples=[];
-    for (let i=0;i<8;i++) {
-      samples.push(await ev('DD_GLAB.stats()'));
-      await sleep(200);
-    }
-    evidence.liveSamples[name]=samples;
+    evidence.liveSamples[name]=await ev(`new Promise(resolve=>{
+      const start=performance.now(), samples=[];
+      let last;
+      function sample() {
+        const s=DD_GLAB.stats();
+        if (last!==s.frame) samples.push([s.frame,s.ms,s.presenters,s.drawCalls,s.textureMiB,s.zoom,s.walkers]);
+        last=s.frame;
+        if (performance.now()-start>=60000) resolve(samples);
+        else requestAnimationFrame(sample);
+      }
+      sample();
+    })`);
   }
   await ev('CinemaPageLook.update({filterDirector:false,cinemaFilter:"off"}); DD_GLAB.freeze(true)');
   await sleep(500);

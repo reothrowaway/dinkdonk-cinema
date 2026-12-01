@@ -511,9 +511,11 @@
       const order = nodes.filter(el=>!el.classList.contains('gl-lobby-output'))
         .map(el=>({el, z: Number(el.style.zIndex || getComputedStyle(el).zIndex)||0}));
       order.sort((a,b)=>a.z-b.z); // stable tree order breaks CSS depth ties
+      const breaks = {};
       let run = [], keys = [], anchor = null, blend, zi;
-      function flush() {
+      function flush(reason) {
         if (!run.length) return;
+        if (frozen) breaks[reason] = (breaks[reason] || 0) + 1;
         present(anchor,anchor.parentNode,anchor,run,keys.join('|')+'@'+cameraKey,zi,blend);
         run=[]; keys=[]; anchor=null;
       }
@@ -525,13 +527,13 @@
           if (animated) counts.nativeAnimated++;
           const body = w && !animated && worldActor(w,now,counts);
           if (body) {
-            if (anchor && (anchor.parentNode!==world || blend!=='normal')) flush();
+            if (anchor && (anchor.parentNode!==world || blend!=='normal')) flush('parent or blend');
             if (!anchor) { anchor=el; blend='normal'; zi=String(z); }
             run.push(...body);
             for (const q of body) keys.push([q.tex?.id,q.uv[0],q.xy,q.opacity,w.lt].join());
-            if (!w.staff && getComputedStyle(w.nm).opacity!=='0') flush();
+            if (!w.staff && getComputedStyle(w.nm).opacity!=='0') flush('walker name');
           } else {
-            flush();
+            flush(w ? 'local actor' : el.id || el.classList[0] || el.tagName);
             if (w) {
               const worldDensity = density;
               if (w.tEl && w.tBod) {
@@ -549,14 +551,14 @@
           reveal(el);
           continue;
         }
-        if (anchor && (anchor.parentNode !== el.parentNode || blend !== cs.mixBlendMode || blend !== 'normal')) flush();
+        if (anchor && (anchor.parentNode !== el.parentNode || blend !== cs.mixBlendMode || blend !== 'normal')) flush('parent or blend');
         if (!anchor) { anchor=el; blend=cs.mixBlendMode; zi=String(z); }
         for (const shape of p.shapes) run.push(quad(t,shape.xy,shape.uv,Number(cs.opacity)));
         keys.push([p.id,t.id,cs.opacity].join());
         cover(el);
         if (p.top) counts.wallTops++; else counts.placements++;
       }
-      flush();
+      flush('end');
       paintDirty();
       for (const [owner,out] of outputs) {
         if (out.active) continue;
@@ -579,7 +581,12 @@
         else { gl.deleteTexture(t.handle); textures.delete(key); }
       }
       const displayBytes = [...outputs.values()].reduce((s,o)=>s+o.canvas.width*o.canvas.height*4,0);
-      stats = {...counts,sprites:cards,drawCalls:calls,ms:performance.now()-start,
+      if (frozen) for (const [owner,out] of outputs) {
+        if (out.canvas.parentNode===world || out.canvas.parentNode===cam) continue;
+        const reason='actor '+(owner.classList[0] || owner.tagName);
+        breaks[reason]=(breaks[reason] || 0)+1;
+      }
+      stats = {frame,breaks,...counts,sprites:cards,drawCalls:calls,ms:performance.now()-start,
         textureMiB:(bytes + (4096**2*4*4/3))/1048576,bitmapMiB:displayBytes/1048576,
         scratchMiB:buffer.width*buffer.height*4/1048576, presenters:outputs.size, density, atlas:emotes.stats()};
     }
