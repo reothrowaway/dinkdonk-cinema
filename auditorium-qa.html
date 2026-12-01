@@ -1592,6 +1592,33 @@
       uv: { u0: iu0 + cu * col + e, v0: iv0 + e, u1: iu0 + cu * (col + 1) - e, v1: iv0 + half - e } };
   }
   const glSkip = [];   // (QA: walkers not drawn this frame, and why)
+  // any other Blender tile a chatter carries (the vendor's tray and stock, the ices, the serving cup): every nested tile
+  // <svg> in the body, placed by its own screen transform (getScreenCTM: CSS camera, stage fit, body tilt/scale, SVG
+  // viewBoxes) mapped back to stage px. Rare props only (it reads layout); glasses and phones have their own paths.
+  const GL_COLS = { phone: 1, glasses: 1, vendor: 7, ices: 3, serving: 3 };
+  function glCarried(w, base) {
+    const out = [];
+    const tiles = [...w.bod.getElementsByTagName('svg')].filter((t) => !t.closest('.aud-glasses, .phone, [data-3d-glasses]'));
+    if (!tiles.length) return out;
+    const sr = $('stage').getBoundingClientRect(), k = sr.width / 1920;
+    const z = +cam.z.toFixed(4), tx = +(960 - cam.x * cam.z).toFixed(2), ty = +(540 - cam.y * cam.z).toFixed(2);
+    const toWorld = (p) => [((p.x - sr.left) / k - tx) / z, ((p.y - sr.top) / k - ty) / z];
+    for (const t of tiles) {
+      const use = t.querySelector(':scope > use.aud-up');
+      if (!use || t.closest('.aud-glasses, .phone')) continue;
+      const key = (use.getAttribute('href') || '').replace('#aud-sheet-', ''), cols = GL_COLS[key];
+      const tw = +t.getAttribute('width'), th = +t.getAttribute('height');
+      const m = t.getScreenCTM();
+      if (!cols || !m || !(tw > 0) || !(th > 0)) continue;
+      const col = Math.round(-(+use.getAttribute('x') || 0) / tw);
+      const pt = (x, y) => toWorld(new DOMPoint(x, y).matrixTransform(m));
+      const s = glTile(key, col, cols, [0, 0, 1, 1], () => [0, 0], base);
+      if (!s) continue;
+      s.quad = [pt(0, 0), pt(tw, 0), pt(0, th), pt(tw, th)];
+      out.push(s);
+    }
+    return out;
+  }
   function glDraw(now) {
     if (!glRoom.ready) return;
     glMiss.clear(); glSkip.length = 0;
@@ -1647,6 +1674,7 @@
         const L = it[0] - it[2] * m, R = it[0] + it[2] * (1 + m), T = it[1] - it[3] * ii.mt, B = it[1] + it[3];
         out.push({ z: g.zi, alpha: w.alpha, bright: 1 - 0.5 * emo, quad: [toStage(L, T), toStage(R, T), toStage(L, B), toStage(R, B)], uv: f });
       }
+      out.push(...glCarried(w, { z: g.zi, alpha: w.alpha }));   // (guests get served cups too)
       // a phone in the hand (.phone.on with its Blender tile: 29 x 29 at -12, -12 from the 1 px border box)
       if (w.phone?.classList.contains('on') && w.phone.dataset.audPhone === 'ready') {
         const px = parseFloat(w.phone.style.left), py = parseFloat(w.phone.style.top);
