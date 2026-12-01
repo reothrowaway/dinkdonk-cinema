@@ -58,3 +58,14 @@ The room GL context uploads decoded light-loop and foreground video frames, runs
 | Close | 36 | 44 (30–57) | 10.4 / 45.8 | 673.3 / 139.2 | 0.985% / 4.815% |
 
 Local evidence is in `cache/a12/weather` (38 frozen walkers, 3,477 and 3,396 sampled frames). Neither the light loop nor rain broke a run. This freeze had ten compound local bodies. Rain was active and mist was at its default off setting. Both camera runs recorded all renderer frames and the existing fly-through warning.
+
+## Direct presentation, reflections and poll hardware
+
+The largest run renders directly into the compositor-facing WebGL canvas. Other runs share its drawing buffer, copying only changed rectangles. The renderer composites wet walkers before drawing their reflections, and handles street patches, prints, door glows, the TV image, gnome and packed poll hardware. The projected poll picture still has four native depth clips.
+
+| Camera | Frozen presenters | Live GL draws median (range) | Renderer ms median / worst | Textures / bitmaps MiB | A/A / A/B above 8 |
+|---|---:|---:|---:|---:|---:|
+| Wide | 11 | 49 (39–61) | 11.0 / 69.2 | 752.4 / 20.6 | 0.180% / 1.027% |
+| Close | 11 | 40 (28–49) | 9.4 / 36.1 | 755.0 / 63.7 | 1.401% / 6.138% |
+
+Local evidence is in `cache/a12/compositor-ok` (35 frozen walkers, 3,130 wide and 3,728 close frames). One GL canvas and ten auxiliary presenters remained. Two grouped bodies, two special actors, the native sky, poster group and hanging artwork separated the picture. The bitmap column excludes the primary drawing buffer. A discarded direct-copy prototype took 15.2 / 13.2 ms median. The six-second profile of the revised renderer spent 1.61 seconds checking a reflection framebuffer. No competing GPU job was observed.

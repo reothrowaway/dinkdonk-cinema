@@ -615,6 +615,7 @@
       }
       $('stage').classList.toggle('gl-lobby', glView && !!glLobby?.stats().ready);
     },
+    loseContext() { glLobby?.loseContext(); },
     aim(x,y,z) {
       director.on = false; endFollow();
       director.spot = {x,y,z,peek:"test",until:Infinity};
@@ -7126,6 +7127,7 @@ void main() {
     im.decoding = 'async';
     Object.assign(im.style, { position: 'absolute', left: `${-x0}px`, top: `${-y0}px`, width: '1920px', height: '1080px' });
     box.append(im);
+    if (glPieces) box._glDry={im,x:x0,y:y0,w:bw,h:bh,mask:'data:image/svg+xml,'+encodeURIComponent(svg)};
     SB.cacheArtPlate(im, x0, y0, bw, bh);
     $('loop').after(box);
     artImgs.push([im, file]);
@@ -7362,7 +7364,7 @@ void main() {
         if (o.name === 'bridge_board') im.classList.add('items-bridge');
         artImgs.push([im, s.file]);
         if (s.anim) (PROPS.els[s.anim] ||= []).push(im);   // lobby props: lights the page animates
-        if (o.name === 'entrance_neon') NEON_PINK.push(im);   // the pink script neon: dark while its patch shows (Brief 96)
+        if (o.name === 'entrance_neon') { NEON_PINK.push(im); if (glPieces) im._glPulse=true; }   // the pink script neon: dark while its patch shows (Brief 96)
       }
     }
     // the marquee's ground shadow, then its ground light (merged.json "under" layers): over the background, the light
@@ -7526,7 +7528,7 @@ void main() {
   // pixel gives "what is under it + its colour", which is exactly plus-lighter. Only a WebGL canvas can hold
   // pixels like that, so one small WebGL canvas converts each picture once and hands the result to a plain
   // bitmap canvas that takes the picture's place. Opacity still works (it scales the added light).
-  const ADDGL = q.get('addgl') !== '0' && typeof OffscreenCanvas === 'function' && typeof createImageBitmap === 'function';
+  const ADDGL = (!glPieces || !!window.DD_GLAB) && q.get('addgl') !== '0' && typeof OffscreenCanvas === 'function' && typeof createImageBitmap === 'function';
   let addGl = null;   // { oc, gl, max } | false
   function additive(src, w, h) {   // <img> or ImageBitmap -> ImageBitmap with colour * alpha and alpha 0 (null: not possible)
     if (!ADDGL || addGl === false) return null;
