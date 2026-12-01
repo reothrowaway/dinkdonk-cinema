@@ -84,6 +84,28 @@ try {
     phase='uncapped';
     const {runUncapped}=await import('./lobby-uncap.mjs');
     evidence.uncapped=await runUncapped({ev,send,url,gl:process.argv.includes('--gl')});
+  } else if (process.argv.includes('--isolate')) {
+    phase='frozen-layers';
+    await send('Page.navigate',{url:url+'&glroom=1&glab=1'});
+    for (let i=0;i<60;i++) {
+      await sleep(500);
+      if (await ev("window.DD_GLAB?.stats().walkers>15 && document.querySelector('#rain2').hasAttribute('data-gl-cover')")) break;
+    }
+    await sleep(12000);
+    await ev('CinemaPageLook.update({filterDirector:false,cinemaFilter:"off"}); DD_GLAB.freeze(true)');
+    for (const [view,camera] of [['wide',[960,540,1]],['close',[890,575,2.4]]]) {
+      for (const [name,hidden] of [['all',[]],['no-rain',['rain2']],['no-video',['loop']],['neither',['rain2','loop']]]) {
+        await ev(`for (const id of ['rain2','loop']) {
+          const el=document.getElementById(id);
+          el.dataset.testDisplay??=el.style.display;
+          el.style.display=${JSON.stringify(hidden)}.includes(id) ? 'none' : el.dataset.testDisplay;
+        }
+        DD_GLAB.camera(${camera.join(',')}); DD_GLAB.view('dom');`);
+        await sleep(350); await shot(view+'-'+name+'-dom');
+        if (name==='all') { await sleep(400); await shot(view+'-all-aa'); }
+        await ev("DD_GLAB.view('gl')"); await sleep(350); await shot(view+'-'+name+'-gl');
+      }
+    }
   } else if (smoke) {
     phase='features';
     await send('Page.navigate',{url:url+'&glroom=1&glab=1&mist=2'});
@@ -101,6 +123,18 @@ try {
       [...document.getElementById(id).children].filter(e=>!e.classList.contains('gl-lobby-output') &&
         getComputedStyle(e).display!=='none' && getComputedStyle(e).opacity!=='0')
         .map(e=>[e.className,e.dataset.item,e.hasAttribute('data-gl-cover')])]))`);
+    await ev('DD_GLAB.freeze(true)');
+    evidence.doorPoses=[];
+    for (const amount of [0,.5,1]) {
+      await ev('DD_GLAB.frontDoorPose('+amount+')');
+      const pose=await ev(`[...document.querySelectorAll('svg.frontdoor')].map(e=>({
+        covered:e.hasAttribute('data-gl-cover'),path:e.firstElementChild.getAttribute('d')
+      }))`);
+      if (pose.length!==2 || pose.some(leaf=>!leaf.covered)) throw Error('Front door missing at '+amount);
+      if (evidence.doorPoses.length && pose.some((leaf,i)=>leaf.path===evidence.doorPoses.at(-1)[i].path)) throw Error('Front door pose unchanged');
+      evidence.doorPoses.push(pose);
+    }
+    await ev('DD_GLAB.frontDoorPose(null); DD_GLAB.freeze(false)');
     const draftUrl='http://127.0.0.1:18781/dd/draft.json';
     const originalOpen=!!(await (await fetch(draftUrl)).json()).screen?.open;
     const setPoll=async on=>{

@@ -91,3 +91,39 @@ The baked J6 poster and its changing date stickers now share the room draw list.
 | Close | 7 | 36 (25–46) | 7.3 / 36.4 | 726.9 / 62.0 | 0.606% / 8.210% |
 
 Local evidence is in `cache/a12/street` (32 frozen walkers, 3,599 and 4,508 frames). Live presenter counts were 6–14 wide and 4–13 close. The remaining boundaries on this freeze were three remote posters sharing one boundary, five native actors and the room effects layer. The main canvas used 8.4 / 15.6 MiB of backing storage. Framebuffer checking fell to 0.18 seconds of six sampled seconds. In the first GL uncapped run (`cache/a12/uncap-gl`), wide averaged 69.4 fps and the worst return-to-wide frame took 188.3 ms. Zooming could resize the shared drawing buffer on successive frames. No other GPU job was observed.
+
+## Final renderer and image checks
+
+The direct surface keeps its shelf capacity across zoom steps and paints the primary run at the exact physical viewport resolution. A larger shelf extends beyond the viewport instead of stretching its pixels. The actor path can use the live CSS cell while an atlas entry is unavailable. Unsupported CSS effects and unavailable images still retain their native actor.
+
+| Camera | Frozen presenters | Live presenters median (range) | Live GL draws median (range) | Renderer ms median / worst | Textures / auxiliary bitmaps / main buffer MiB | A/A / A/B above 8 |
+|---|---:|---:|---:|---:|---:|---:|
+| Wide 1× | 3 | 4 (2–12) | 46 (39–57) | 6.5 / 44.2 | 747.0 / 16.3 / 16.2 | 0.030% / 7.074% |
+| Close 2.4× | 3 | 5 (3–10) | 37 (24–45) | 5.8 / 27.9 | 749.1 / 31.2 / 16.2 | 0.000% / 11.657% |
+
+Local evidence is in `cache/a12/capacity`. The two minute samples recorded all 4,916 wide frames and all 5,648 close frames. The 41-walker freeze had one compositor-facing WebGL canvas and two auxiliary canvases. The three remote poster covers shared a break, one outdoor actor with an accessory retained its native composition, and the room effects layer followed the last run. Native fallback bodies, clipping, event state and the crowd can change that count on the next frame. The GL input estimate includes the emote atlas and color attachments. Native DOM caches, driver allocations and video decoders are additional. A12 changed five tracked files, all in the QA page, lobby renderer, QA tools or these notes.
+
+The A/B harness now forces both renderers to sample paused media after the compositor has stopped. A separate synchronized freeze measured **0.712% wide and 6.334% close**, with A/A floors of **0.126% and 0.168%**. Hiding both the rain pass and light-loop video in that same freeze left **0.693% and 6.259%**. Those two layers do not explain most of the remaining close difference on that freeze. The room geometry, subjects and text remain recognizable in both views. The difference image shows fine edges, signage and individual emote cells. Close-up pixel parity remains open. Run `node roxy3d/tools/lobby-glab.mjs cache/a12/frozen-media --isolate` to repeat the diagnostic. [Local synchronized comparison](../cache/a12/frozen-media/comparison.jpg) · [Local minute-run comparison](../cache/a12/capacity/comparison.jpg)
+
+## Doors, poll and fallback
+
+With 41 real walkers and mist mode 2, both weather layers were covered by the room renderer. A QA-only pose control tested both normally disabled front glass leaves closed, half open and open. The five source paths of each leaf fed the GL texture, and the recorded glass path changed at each pose. Opening the poll through the test server produced ten visible GL hardware sheets and all four native, clipped content panes. The poll returned to its original state. Its changing projected content remains in DOM. [Local open-poll capture](../cache/a12/capacity-fallback/open-poll.png)
+
+Forced room-context loss restored the native scene with zero GL presenters. The ordinary GL page, without the A/B helper or pre-existing native weather contexts, recovered active native rain and mist shader programs, the 3,840-pixel plate and real walkers. The default page had zero presenters. The feature report is `cache/a12/capacity-fallback/run.json`. The existing missing fly-through camera JSON produced the same 404 and idle warning during QA. No competing GPU render or benchmark was observed. Timed-event objects, the stage cinema filter and fly-through hand-over remain outside this phase.
+
+## Uncapped headless Edge
+
+Both legs used the full 3,840-pixel source at 2560×1440, DPR 1, with vsync and the frame-rate limiter disabled. After a 40-second warm-up, each leg measured 20 seconds settled wide, three real-chatter follow/return cycles, and 10 seconds settling wide again. These are animation-frame callback intervals. Separate real-crowd visits had 42 walkers for DOM and 37 for GL at the start of sampling. Close targets reached 2.58× in all six approaches.
+
+| Camera segment | DOM fps | GL fps | DOM p95 / worst ms | GL p95 / worst ms |
+|---|---:|---:|---:|---:|
+| settled wide | 295.7 | 91.1 | 5.1 / 13.9 | 15.5 / 31.2 |
+| zoom follow 1 | 317.6 | 71.8 | 5.3 / 36.1 | 27.9 / 161.8 |
+| back to wide 1 | 268.4 | 65.9 | 6.2 / 17.3 | 27.1 / 38.7 |
+| zoom follow 2 | 343.7 | 78.6 | 4.9 / 11.6 | 24.8 / 44.3 |
+| back to wide 2 | 305.8 | 60.3 | 5.6 / 12.0 | 30.8 / 63.1 |
+| zoom follow 3 | 354.6 | 70.1 | 4.5 / 15.4 | 27.2 / 50.9 |
+| back to wide 3 | 302.5 | 66.4 | 5.8 / 19.0 | 28.1 / 40.5 |
+| settled wide again | 265.6 | 71.0 | 6.2 / 57.7 | 22.4 / 48.2 |
+
+Raw frame summaries and CDP process inventories are in `cache/a12/uncap-dom-final/run.json` and `cache/a12/capacity-uncap/run.json`. The branch retains the native default. GL has substantially fewer presentation surfaces but still costs more frame time than the native page, particularly on the first zoom. These measurements cover headless Edge only.

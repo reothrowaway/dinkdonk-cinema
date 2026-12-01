@@ -600,6 +600,12 @@
         pausedVideos = [...document.querySelectorAll('video')].filter(v => !v.paused);
         pausedAnimations.forEach(a => a.pause());
         pausedVideos.forEach(v => v.pause());
+        // The compositor may have advanced the video after the last room tick.
+        // Sample the paused frame on both sides of this comparison.
+        for (const layer of [mist,rain2]) if (layer?.state) {
+          layer.state.videoVersion++;
+          layer.state.version++;
+        }
       } else {
         pausedAnimations.forEach(a => { if (a.playState === 'paused') a.play(); });
         pausedVideos.forEach(v => { if (v.isConnected) v.play().catch(()=>{}); });
@@ -616,6 +622,17 @@
       $('stage').classList.toggle('gl-lobby', glView && !!glLobby?.stats().ready);
     },
     loseContext() { glLobby?.loseContext(); },
+    frontDoorPose(amount) {
+      if (!glFrozen || !glLobby) return;
+      if (amount===null) {
+        for (const leaf of FRONT.leaves) leaf.s.remove();
+        FRONT.leaves.length=0; FRONT.on=false; FRONT.p=0;
+      } else {
+        FRONT.on=true; buildFrontDoors();
+        FRONT.p=clamp(amount,0,1); drawFrontDoors();
+      }
+      drawLobbyGL(frozenTime);
+    },
     aim(x,y,z) {
       director.on = false; endFollow();
       director.spot = {x,y,z,peek:"test",until:Infinity};

@@ -195,7 +195,7 @@
       canvas.hidden = w <= 0 || h <= 0;
       out.key = key;
       if (canvas.hidden) return canvas;
-      Object.assign(canvas.style, {left:x+'px', top:y+'px', width:w+'px', height:h+'px'});
+      if (out!==primary) Object.assign(canvas.style, {left:x+'px', top:y+'px', width:w+'px', height:h+'px'});
       const width = Math.ceil(w*density), height = Math.ceil(h*density);
       Object.assign(out,{x,y,w,h,width,height,dirty:true});
       return canvas;
@@ -259,6 +259,7 @@
       canvas.style.cssText=out.canvas.style.cssText;
       out.canvas.replaceWith(canvas); out.canvas=canvas; out.dirty=true;
     }
+    let lastDisplayW=0, lastDisplayH=0;
     function paintDirty() {
       const active=[];
       let best=null, score=0;
@@ -283,11 +284,18 @@
       const dirty=active.filter(out=>out!==primary && out.dirty);
       // The largest room surface goes directly to the compositor. Smaller
       // interleaved surfaces copy their rectangles before the final GL draw.
-      const W=Math.max(Math.ceil(screenBounds.w*density),...dirty.map(p=>p.width));
-      const H=Math.max(Math.ceil(screenBounds.h*density),...dirty.map(p=>p.height));
-      if (Math.max(W,H)>maxTexture) throw Error('Projected viewport exceeds the GL texture limit');
+      const displayW=Math.ceil(innerWidth*devicePixelRatio), displayH=Math.ceil(innerHeight*devicePixelRatio);
+      const requiredW=Math.max(displayW,...dirty.map(p=>p.width));
+      const requiredH=Math.max(displayH,...dirty.map(p=>p.height));
+      if (Math.max(requiredW,requiredH)>maxTexture) throw Error('Projected viewport exceeds the GL texture limit');
+      // Keep shelf capacity across zoom steps. The direct scene occupies the exact
+      // physical viewport in the top-left, independent of extra shelf capacity.
+      const resized=lastDisplayW!==displayW || lastDisplayH!==displayH;
+      const W=Math.min(maxTexture,Math.max(resized ? 0 : buffer.width,Math.ceil(requiredW/128)*128));
+      const H=Math.min(maxTexture,Math.max(resized ? 0 : buffer.height,Math.ceil(requiredH/128)*128));
       if (buffer.width!==W) buffer.width=W;
       if (buffer.height!==H) buffer.height=H;
+      lastDisplayW=displayW; lastDisplayH=displayH;
       bindRoom();
       const clear=()=>{ gl.disable(gl.SCISSOR_TEST); gl.clearColor(0,0,0,0); gl.clear(gl.COLOR_BUFFER_BIT); };
       dirty.sort((a,b)=>b.height-a.height);
@@ -318,9 +326,9 @@
       }
       copy();
       if (primary) {
-        clear(); gl.viewport(0,0,W,H);
+        clear(); gl.viewport(0,H-displayH,displayW,displayH);
         const {x,y,w,h}=screenBounds;
-        Object.assign(surface.style,{left:x+'px',top:y+'px',width:w+'px',height:h+'px'});
+        Object.assign(surface.style,{left:x+'px',top:y+'px',width:(W*w/displayW)+'px',height:(H*h/displayH)+'px'});
         gl.uniform4f(bounds,x,y,w,h);
         drawBatch({batch:primary.batch,x,y,w,h}); primary.dirty=false;
       }
@@ -451,7 +459,7 @@
     // directly into the same run as the walls. A visible name ends that run.
     // For doors, reflections and compound fades the local path below leaves
     // those CSS compositing operations at the original figure's depth.
-    function bodyCards(w,now,animated) {
+    function bodyCards(w,now,animated,counts) {
       const box=w.em, sprite=box?.firstElementChild;
       const mop=box?.tagName==='IMG' && w.emName==='cpMOP';
       if (!box || w.rare || (!mop && (box.children.length!==1 || !sprite?.classList.contains('emote')))) return null;
@@ -462,13 +470,15 @@
         if (cs.display==='none' || cs.visibility==='hidden' || cs.opacity==='0') continue;
         let q;
         if (el===box) {
-          if (!mop && (animated || sprite.getAnimations().length)) {
+          const moving=!mop && (animated || sprite.getAnimations().length);
+          const info=moving ? null : emotes.info(w.emName);
+          if (!info || info==='pending') {
+            if (mop) return null;
             q=liveCell(w,sprite,animated);
             if (!q) return null;
             q.xy=matrixQuad(q.xy,elementMatrix(cs));
+            counts.liveCells++;
           } else {
-            const info=emotes.info(w.emName);
-            if (!info || info==='pending') return null;
             const f=emotes.frameOf(info,0,now), W=px(cs.width), H=px(cs.height);
             q=quad(atlas,matrixQuad(rect(-W*info.mx,-H*info.mt,W*(1+2*info.mx),H*(1+info.mt)),elementMatrix(cs)),
               rect(f.u0,f.v0,f.u1-f.u0,f.v1-f.v0));
@@ -527,7 +537,7 @@
     }
     function worldActor(w,now,counts,animated) {
       if (!w.tEl || !w.tBod || w.el.children.length!==3 || !/^w(?: (?:out|staff))*$/.test(w.el.className)) return null;
-      const parts=bodyCards(w,now,animated);
+      const parts=bodyCards(w,now,animated,counts);
       if (!parts) return null;
       const root=new DOMMatrix(w.tEl), body=root.multiply(new DOMMatrix(w.tBod));
       if (w.thru || w.bod.style.filter || w.bod.getAnimations().length ||
@@ -875,7 +885,7 @@
         el.requestVideoFrameCallback?.(next);
       }
       const version=el.requestVideoFrameCallback ? clock.n : el.getVideoPlaybackQuality().totalVideoFrames;
-      return artCard(el,cs,el,unit,null,version);
+      return artCard(el,cs,el,unit,null,frozen ? -1 : version);
     }
 
     function streetMark(el,cs) {
