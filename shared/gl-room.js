@@ -3,7 +3,7 @@
  * chatters' bodies.
  *
  *   const room = GLRoom.create(stageEl, { scale: () => SB stage scale });
- *   await room.load({ lit, dim, depth })     // URLs; depth = roxy3d/tools/room-depth.mjs output (z_index + alpha)
+ *   await room.load({ lit, dim, depth, depth2 })   // URLs; depth(2) = roxy3d/tools/room-depth.mjs output (z_index + alpha)
  *   room.draw({ cam: { x, y, z }, fade, sprites, hole })   // once per page frame; hole = the screen's 4 corners in keyed OBS
  *
  * Coordinates are the page's: stage px of the 1920 x 1080 layout; the camera is the page's own (#cam's
@@ -56,7 +56,7 @@
   // vMisc: z_index, alpha, brightness, kind
   const FS_SPRITE = `#version 300 es
     precision highp float; out vec4 o;
-    uniform sampler2D uAtlas; uniform highp usampler2D uDepth; uniform vec2 uDepthSize;
+    uniform sampler2D uAtlas; uniform highp usampler2D uDepth, uDepth2; uniform vec2 uDepthSize;
     uniform sampler2D uCut; uniform vec4 uCutRect; uniform float uCutOn;
     in vec2 vUv; in vec2 vLocal; flat in vec4 vMisc; flat in vec3 vClip; flat in vec2 vExtra;
     ${STAGE}
@@ -94,9 +94,10 @@
       }
       vec2 p = stageAt(gl_FragCoord.xy);
       ivec2 t = clamp(ivec2(p * uDepthSize / vec2(1920.0, 1080.0)), ivec2(0), ivec2(uDepthSize) - 1);
-      uvec4 d = texelFetch(uDepth, t, 0);
-      float roomZ = float(d.r * 256u + d.g);
-      float cover = roomZ > vMisc.x ? float(d.b) / 255.0 : 0.0;
+      uvec4 d = texelFetch(uDepth, t, 0), d2 = texelFetch(uDepth2, t, 0);
+      float roomZ = float(d.r * 256u + d.g), roomZ2 = float(d2.r * 256u + d2.g);
+      // the nearest slice, and every other slice under this pixel (depth2: a soft edge over a farther slice, 2 Dec)
+      float cover = 1.0 - (1.0 - (roomZ > vMisc.x ? float(d.b) / 255.0 : 0.0)) * (1.0 - (roomZ2 > vMisc.x ? float(d2.b) / 255.0 : 0.0));
       // a moving door: the closed door's pixels are cut out of the static slices (the page's doorCutout mask)
       if (uCutOn > 0.5 && cover > 0.0) {
         vec2 q = (p - uCutRect.xy) / uCutRect.zw;
@@ -163,12 +164,12 @@
       gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE);
       return t;
     };
-    const T = { lit: tex(gl.LINEAR, true), dim: tex(gl.LINEAR, true), depth: tex(gl.NEAREST, false) };
+    const T = { lit: tex(gl.LINEAR, true), dim: tex(gl.LINEAR, true), depth: tex(gl.NEAREST, false), depth2: tex(gl.NEAREST, false) };
     let ready = false, depthSize = [1920, 1080];
     const bitmap = (url) => fetch(url).then((r) => { if (!r.ok) throw new Error(`${url}: ${r.status}`); return r.blob(); })
       .then((b) => createImageBitmap(b, { premultiplyAlpha: 'none', colorSpaceConversion: 'none' }));
-    async function load({ lit, dim, depth }) {
-      const [bl, bd, bz] = await Promise.all([bitmap(lit), dim ? bitmap(dim) : null, bitmap(depth)]);
+    async function load({ lit, dim, depth, depth2 }) {
+      const [bl, bd, bz, bz2] = await Promise.all([bitmap(lit), dim ? bitmap(dim) : null, bitmap(depth), depth2 ? bitmap(depth2).catch(() => null) : null]);   // (an older room has no depth2)
       try {
         gl.bindTexture(gl.TEXTURE_2D, T.lit);
         gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, gl.RGBA, gl.UNSIGNED_BYTE, bl);
@@ -176,16 +177,20 @@
         gl.bindTexture(gl.TEXTURE_2D, T.dim);
         gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, gl.RGBA, gl.UNSIGNED_BYTE, bd || bl);
         gl.generateMipmap(gl.TEXTURE_2D);
-        // the depth map as integers (R = z_index high byte, G = low byte, B = alpha): no filtering, no rounding
+        // the depth maps as integers (R = z_index high byte, G = low byte, B = alpha): no filtering, no rounding
         const c = new OffscreenCanvas(bz.width, bz.height), cx = c.getContext('2d', { willReadFrequently: true });
-        cx.drawImage(bz, 0, 0);
-        const px = cx.getImageData(0, 0, bz.width, bz.height).data;
-        gl.bindTexture(gl.TEXTURE_2D, T.depth);
+        const upload = (t, b) => {
+          let px = new Uint8Array(4);   // (no depth2: nothing else covers)
+          if (b) { cx.clearRect(0, 0, c.width, c.height); cx.drawImage(b, 0, 0); px = new Uint8Array(cx.getImageData(0, 0, b.width, b.height).data.buffer); }
+          gl.bindTexture(gl.TEXTURE_2D, t);
+          gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA8UI, b ? b.width : 1, b ? b.height : 1, 0, gl.RGBA_INTEGER, gl.UNSIGNED_BYTE, px);
+        };
         gl.pixelStorei(gl.UNPACK_ALIGNMENT, 1);
-        gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA8UI, bz.width, bz.height, 0, gl.RGBA_INTEGER, gl.UNSIGNED_BYTE, new Uint8Array(px.buffer));
+        upload(T.depth, bz);
+        upload(T.depth2, bz2 && bz2.width === bz.width && bz2.height === bz.height ? bz2 : null);
         gl.pixelStorei(gl.UNPACK_ALIGNMENT, 4);
         depthSize = [bz.width, bz.height];
-      } finally { for (const b of [bl, bd, bz]) b?.close?.(); }
+      } finally { for (const b of [bl, bd, bz, bz2]) b?.close?.(); }
       ready = true;
     }
     // pictures a sprite can draw from instead of the emote atlas (sprite.tex): loaded once per URL, mipmapped
@@ -257,6 +262,7 @@
         gl.uniform2f(spriteProg.loc.uCanvas, canvas.width, canvas.height);
         gl.uniform2f(spriteProg.loc.uDepthSize, depthSize[0], depthSize[1]);
         gl.activeTexture(gl.TEXTURE1); gl.bindTexture(gl.TEXTURE_2D, T.depth); gl.uniform1i(spriteProg.loc.uDepth, 1);
+        gl.activeTexture(gl.TEXTURE3); gl.bindTexture(gl.TEXTURE_2D, T.depth2); gl.uniform1i(spriteProg.loc.uDepth2, 3);
         const cutOn = !!(cut?.entry?.ready);
         gl.uniform1f(spriteProg.loc.uCutOn, cutOn ? 1 : 0);
         if (cutOn) gl.uniform4f(spriteProg.loc.uCutRect, cut.x, cut.y, cut.w, cut.h);

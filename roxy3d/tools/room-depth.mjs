@@ -2,7 +2,10 @@
 // Bakes a room's depth slices (page_layers.slices: the pre-rendered pieces that cover a chatter standing behind them)
 // into one depth map for the WebGL renderer. Per pixel: the z_index of the nearest slice with any coverage there, and
 // that slice's alpha. RGBA8 PNG: R = z_index >> 8, G = z_index & 255, B = alpha, A = 255 (no slice: 0, 0, 0).
-// Writes <image name>_depth(@2x).png next to the room's plate. --check also compares every slice's opaque pixels with
+// Writes <image name>_depth(@2x).png next to the room's plate, and <image name>_depth2(@2x).png: the same for every
+// OTHER slice under that pixel (R, G = the highest of their z_index, B = their alpha combined, 1 - prod(1 - a)). Without
+// it a pixel on the soft edge of a nearer slice (alpha < 255) over a farther one let a chatter behind both show through
+// by 1 - the edge's alpha: thin bright flecks along the seat backs in close-ups (Astra job 15b, 2 Dec 2026). --check also compares every slice's opaque pixels with
 // the lit plate (the page relies on the plate already holding every slice's pixels) and counts overlaps.
 import { readFileSync, writeFileSync } from 'node:fs';
 import { inflateSync, deflateSync, crc32 } from 'node:zlib';
@@ -64,6 +67,7 @@ const S = TWO ? 2 : 1;
 const plateName = TWO ? L.image_2x : L.image;
 const W = 1920 * S, H = 1080 * S;
 const zbuf = new Uint16Array(W * H), abuf = new Uint8Array(W * H), cover = new Uint8Array(W * H);
+const z2buf = new Uint16Array(W * H), t2buf = new Float32Array(W * H).fill(1);   // the others: highest z, prod(1 - a)
 const plate = CHECK ? readPng(join(dir, plateName)) : null;
 let diffPx = 0, maxDiff = 0, opaquePx = 0, overlapPx = 0, overlapNear = 0;
 for (const s of L.slices) {
@@ -82,7 +86,10 @@ for (const s of L.slices) {
       const i = Y * W + X;
       if (cover[i]) { overlapPx++; if (Math.abs(zbuf[i] - s.z_index) <= 1) overlapNear++; }
       cover[i] = Math.min(255, cover[i] + 1);
-      if (!cover[i] || s.z_index >= zbuf[i]) { zbuf[i] = s.z_index; abuf[i] = a; }
+      if (!cover[i] || s.z_index >= zbuf[i]) {
+        if (abuf[i]) { z2buf[i] = Math.max(z2buf[i], zbuf[i]); t2buf[i] *= 1 - abuf[i] / 255; }   // the old nearest joins the others
+        zbuf[i] = s.z_index; abuf[i] = a;
+      } else { z2buf[i] = Math.max(z2buf[i], s.z_index); t2buf[i] *= 1 - a / 255; }
       if (CHECK && a === 255) {
         opaquePx++;
         let d = 0;
@@ -92,15 +99,19 @@ for (const s of L.slices) {
     }
   }
 }
-const out = Buffer.alloc(W * H * 4);
-let covered = 0;
+const out = Buffer.alloc(W * H * 4), out2 = Buffer.alloc(W * H * 4);
+let covered = 0, fringe = 0;
 for (let i = 0; i < W * H; i++) {
   if (!abuf[i]) { out[i * 4 + 3] = 255; continue; }
   covered++;
   out[i * 4] = zbuf[i] >> 8; out[i * 4 + 1] = zbuf[i] & 255; out[i * 4 + 2] = abuf[i]; out[i * 4 + 3] = 255;
+  const a2 = Math.round((1 - t2buf[i]) * 255);
+  out2[i * 4 + 3] = 255;
+  if (a2) { out2[i * 4] = z2buf[i] >> 8; out2[i * 4 + 1] = z2buf[i] & 255; out2[i * 4 + 2] = a2; if (abuf[i] < 255) fringe++; }
 }
 const name = plateName.replace(/(@2x)?\.png$/, (m, two) => `_depth${two || ''}.png`);
 writePng(join(dir, name), { w: W, h: H, px: out });
+writePng(join(dir, name.replace('_depth', '_depth2')), { w: W, h: H, px: out2 });
 console.log(`${name}: ${W}x${H}, ${L.slices.length} slices, ${(covered / (W * H) * 100).toFixed(1)}% of pixels covered, ` +
-  `${overlapPx} pixels where slices overlap (${overlapNear} of them within 1 z step)`);
+  `${overlapPx} pixels where slices overlap (${overlapNear} of them within 1 z step); ${fringe} soft-edge pixels over another slice (depth2)`);
 if (CHECK) console.log(`slices vs lit plate: ${opaquePx} opaque slice pixels, ${diffPx} differ (max ${maxDiff}/255)`);

@@ -4416,3 +4416,23 @@ on, canvas alpha:true; headless: see-through area = DOM within 1 px). Job 15b, a
 / cut stall 437 ms vs WebGL 0 late / 34 ms / 57 ms; WebGL 60 fps synced, 168 uncapped, 53 synced under CPU stress; OBS
 0 skips; film checked at wide, close and mid-fade. Open before any promotion: fine bright flecks on some dark seat backs
 in WebGL close-ups (likely tile bleed, like the litter fix), the shots/fly-through hand-over. Not live.
+
+## 2 Dec 2026 (Claude): the WebGL auditorium goes live
+
+- Owner: "Get webgl live, then research cpu optimization" (after the real-load result, jobs 15/15b).
+- Seat flecks (Astra 15b): the depth map kept only the nearest slice's alpha, so on a nearer slice's soft edge over a
+  farther one a chatter behind both showed through. `room-depth.mjs` now also writes `_depth2` (every other slice
+  under the pixel: highest z, alpha combined); `gl-room.js` covers by both. Headless frozen frames at 3840x2160 with
+  real chat: the orange specks on the seat backs are gone (DOM vs GL crops before/after sent to the owner). One more
+  3840x2160 RGBA8 texture: ~33 MB of GPU memory.
+- Hand-over: `DD_AUD.camHidden` also hides the WebGL canvas and stops its drawing under the screen shots, then paints a
+  fresh frame when the room comes back. Portable QA OBS with a fresh copy of the owner's "Moobies 1440p transitions"
+  (portable collection `OwnerCopy2`: pages on 18771, relay 18772, bridge 18773, film stand-in): T1 -> film -> T2 ->
+  hold -> T3 -> room, and the lobby fly-through cutting into the WebGL auditorium, both recorded with real chat,
+  0 skipped frames, no jump at either hand-over (frame differences), film visible throughout. Videos sent.
+- Default on: `auditorium.html` = the QA page's WebGL room, `?glroom=0` = the HTML room; WebGL failure (no WebGL2,
+  art missing, context lost) reloads with `?glroom=0`. The HTML slices are skipped only when the WebGL room runs.
+- Fixed on the way (live since 1 Dec, found during the rewrite): the shots' and fly-through's emote sampler split
+  `calc(0% - 567px)` positions on spaces (NOTHINGBURGER invisible there); `aud-shots(-qa).js`, `transition(-qa).js`
+  now parse like `gl-emotes.js`.
+- Package/hosted: `package/art.js` adds the depth maps. Docs: `docs/auditorium.md` "WebGL room".

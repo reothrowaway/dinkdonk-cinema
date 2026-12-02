@@ -51,6 +51,9 @@
   #cam { position: absolute; left: 0; top: 0; width: 1920px; height: 1080px; transform-origin: 0 0; will-change: transform; }
   #names { position: absolute; left: 0; top: 0; width: 1920px; height: 1080px; z-index: 1; pointer-events: none; }
   #bg, #bg-dim { position: absolute; left: 0; top: 0; width: 1920px; height: 1080px; }
+  /* WebGL rooms (experimental, ?glroom=1): the canvas under #cam draws the room and the chatters' bodies */
+  #stage.glroom #bg, #stage.glroom #bg-dim, #stage.glroom .w, #stage.glroom .sheet, #stage.glroom .slice,
+  #stage.glroom .litter, #stage.glroom .passing-popcorn, #stage.glroom .seat-pass, #stage.glroom .lost-glasses { visibility: hidden; }
   .slice, .sheet { position: absolute; pointer-events: none; }
   .sheet { left: 0; top: 0; }
   #screenq { position: absolute; left: 0; top: 0; width: 1920px; height: 1080px; pointer-events: none; display: none; z-index: 70000; }
@@ -408,6 +411,8 @@
 <script src="shared/auditorium-items.js"></script>
 <script src="shared/live.js"></script>
 <script src="shared/aud-shots.js"></script>
+<script src="shared/gl-emotes.js"></script>
+<script src="shared/gl-room.js"></script>
 <script>
 (() => {
   'use strict';
@@ -429,6 +434,20 @@
 
   const DRAFT = /^\d{2}$/.test(q.get('draft') || '') ? q.get('draft') : '15';   // 15 uses the two Blender lighting states. ?draft=14 selects the previous room.
   const ART = 'roxy3d/qa11/';
+  // WebGL room (1 Dec 2026; roxy3d/WEBGL-ROOMS-PLAN.md; the default since 2 Dec 2026, owner: "get webgl live" after the
+  // real-load test, NOTES-A15): the room (lit/dim plates, the depth slices' occlusion through one baked depth map) and
+  // the chatters' bodies in one WebGL canvas (shared/gl-room.js). ?glroom=0 = the HTML room as before. If WebGL fails
+  // (no WebGL2, the art does not load, the GPU drops the context) the page reloads itself with ?glroom=0.
+  const GLROOM = q.get('glroom') !== '0' && typeof GLRoom !== 'undefined';
+  const glFallback = (why) => {
+    console.error('[auditorium] glroom off:', why);
+    if (GLAB) return;
+    const u = new URL(location.href); u.searchParams.set('glroom', '0'); location.replace(u.href);
+  };
+  // ?glab=1 (QA): also build the DOM room (slices, twins) so DD_GLAB can show either one of the same frozen moment
+  const GLAB = GLROOM && q.get('glab') === '1';
+  let glRoom = null;
+  const glab = { frozen: false, at: 0 };
   const audItems = DRAFT === '15' ? window.createAuditoriumItems?.($('stage')) : null;
   window.auditoriumItemArt = audItems;
   const world = $('world');
@@ -1515,6 +1534,310 @@
       if (p.dimOn && p.dimLevel !== dimClock.text[pieceRow(p)]) syncDimPiece(p);
     }
     keepWarm();
+  }
+
+  // ---------- WebGL rooms (?glroom=1, experimental): the room and the chatters' bodies in one canvas ----------
+  // The page keeps moving its chatters' elements as before (hidden); this reads where it put them (w.g, set with w.box)
+  // and draws the same thing: the lit/dim plate at the background's own fade value, every body as cards (contact
+  // shadow, emote from the atlas with the backrest cut, carried item, cap) at its z_index, covered where the baked depth
+  // map says a slice is nearer (the page's piece.z > walker z), in the page's z order.
+  function startGlRoom() {
+    if (!GLROOM || glRoom || !layers?.image_2x) return;
+    try { glRoom = GLRoom.create($('stage'), { scale: () => scale }); }
+    catch (e) { glFallback(e); return; }
+    glRoom.canvas.addEventListener('webglcontextlost', () => glFallback('context lost'));
+    const two = (f1, f2) => ART + (f2 || f1);
+    glRoom.load({ lit: two(layers.image, layers.image_2x), dim: layers.dim ? two(layers.dim.image, layers.dim.image_2x) : null,
+      depth: ART + (layers.image_2x || layers.image).replace(/(@2x)?\.png$/, (m, t) => `_depth${t || ''}.png`),
+      depth2: ART + (layers.image_2x || layers.image).replace(/(@2x)?\.png$/, (m, t) => `_depth2${t || ''}.png`) })
+      .then(() => {
+        $('stage').classList.add('glroom'); console.log('[auditorium] glroom ready');
+        // the door's pictures ahead of the first arrival (2x and 1x: the page picks one by resolution)
+        const abs = (f) => f && glRoom.texture(new URL(ART + f, location.href).href);
+        if (door) [door.file, door.file_2x, layers.dim?.door_file, layers.dim?.door_file_2x, door.static_slice_cutout?.file_2x || door.static_slice_cutout?.file].forEach(abs);
+      })
+      .catch((e) => { glRoom = null; glFallback(e); });
+  }
+  // QA: DD_GLAB.freeze(true) stops the room (its clock and every CSS animation), view('dom' | 'gl') shows either drawing
+  // of that moment (the WebGL one redrawn at the frozen time), stats() the renderer's numbers
+  if (GLAB) window.DD_GLAB = {
+    freeze(on) {
+      glab.frozen = !!on; glab.at = performance.now(); for (const a of document.getAnimations()) on ? a.pause() : a.play();
+      // hold the cinema look too (its director changes it on its own timer): pin the one on screen now
+      if (on) { const f = $('stage').dataset.cinemaFilter; window.CinemaPageLook?.update({ filterDirector: false, cinemaFilter: f ?? 'off' }); }
+    },
+    view(mode) {
+      const gl = mode === 'gl';
+      $('stage').classList.toggle('glroom', gl);
+      if (glRoom) { glRoom.canvas.style.visibility = gl ? '' : 'hidden'; if (gl) glDraw(glab.at); }
+    },
+    // (QA) what the canvas knows about the walkers wearing an emote
+    cells: (key) => glRoom?.emotes.cellCoverage(key),
+    who: (em) => [...walkers.values()].filter((w) => w.emName === em).map((w) => ({ key: w.key, g: w.g, emW: w.emW, emH: w.emH,
+      alpha: w.alpha, dozing: !!w.dozing, info: glRoom?.emotes.info(w.dozing ? `sleep:${em}` : em),
+      sprites: (w.glOut || []).map((s) => ({ kind: s.kind, z: s.z, alpha: s.alpha, bright: s.bright, quad: s.quad.map((p) => p.map(Math.round)), clip: s.clip, local: s.local })) })),
+    // (QA) play the entrance door and freeze ms later, mid-swing
+    door(ms = 350) { playDoor(); return new Promise((r) => setTimeout(() => { this.freeze(true); r(!!doorShot); }, ms)); },
+    stats: () => ({ ready: !!glRoom?.ready, ...(glRoom?.stats || {}), atlas: glRoom?.emotes.stats(), walkers: walkers.size, missing: [...glMiss], skipped: [...glSkip],
+      // world elements outside the walkers that the page shows (QA: what the canvas does not draw)
+      extra: [...document.querySelectorAll('#world > *')].filter((e) => !e.matches('.w,.slice,.litter,#bg,#bg-dim,.sheet') && getComputedStyle(e).display !== 'none')
+        .map((e) => `${e.tagName}#${e.id}.${typeof e.className === 'string' ? e.className : e.className.baseVal}`) }),
+  };
+  const glPhase = new Map();
+  const glMiss = new Set();   // (QA: emotes not drawn this frame because the atlas has none for them yet)
+  // a tile of the Blender item sheets (shared/auditorium-items.js: out10taud/<key>@2x.png, columns x 2 rows lit/dark) as a
+  // sprite over rect (bod px), mixed by the house level like .aud-up/.aud-down
+  const GL_TILES = 'roxy3d/out10taud/';
+  function glTile(key, col, cols, [x, y, w, h], toStage, base) {
+    const inf = glRoom.emotes.info(`img:${new URL(`${GL_TILES}${key}@2x.png`, location.href).href}`);
+    if (!inf || inf === 'pending') return null;
+    const f = inf.frames[0];
+    const iu0 = f.u0 + (f.u1 - f.u0) * inf.mx / (1 + 2 * inf.mx), iu1 = f.u1 - (f.u1 - f.u0) * inf.mx / (1 + 2 * inf.mx);
+    const iv0 = f.v0 + (f.v1 - f.v0) * inf.mt / (1 + inf.mt), half = (f.v1 - iv0) / 2;
+    const cu = (iu1 - iu0) / cols, e = 1.5 / 4096;   // (inset 1.5 atlas texels: the neighbouring cell and the dark row
+    // bled into the tile's edges once it was drawn smaller: thin orange lines on the seat backs from the litter, 1 Dec)
+    return { ...base, kind: 2, dv: half, house: dimFade.level,
+      quad: [toStage(x, y), toStage(x + w, y), toStage(x, y + h), toStage(x + w, y + h)],
+      uv: { u0: iu0 + cu * col + e, v0: iv0 + e, u1: iu0 + cu * (col + 1) - e, v1: iv0 + half - e } };
+  }
+  const glSkip = [];   // (QA: walkers not drawn this frame, and why)
+  // any other Blender tile a chatter carries (the vendor's tray and stock, the ices, the serving cup): every nested tile
+  // <svg> in the body, placed by its own screen transform (getScreenCTM: CSS camera, stage fit, body tilt/scale, SVG
+  // viewBoxes) mapped back to stage px. Rare props only (it reads layout); glasses and phones have their own paths.
+  const GL_COLS = { phone: 1, glasses: 1, vendor: 7, ices: 3, serving: 3 };
+  function glCarried(w, base) {
+    const out = [];
+    const tiles = [...w.bod.getElementsByTagName('svg')].filter((t) => !t.closest('.aud-glasses, .phone, [data-3d-glasses]'));
+    if (!tiles.length) return out;
+    const sr = $('stage').getBoundingClientRect(), k = sr.width / 1920;
+    const z = +cam.z.toFixed(4), tx = +(960 - cam.x * cam.z).toFixed(2), ty = +(540 - cam.y * cam.z).toFixed(2);
+    const toWorld = (p) => [((p.x - sr.left) / k - tx) / z, ((p.y - sr.top) / k - ty) / z];
+    for (const t of tiles) {
+      const use = t.querySelector(':scope > use.aud-up');
+      if (!use || t.closest('.aud-glasses, .phone')) continue;
+      const key = (use.getAttribute('href') || '').replace('#aud-sheet-', ''), cols = GL_COLS[key];
+      const tw = +t.getAttribute('width'), th = +t.getAttribute('height');
+      const m = t.getScreenCTM();
+      if (!cols || !m || !(tw > 0) || !(th > 0)) continue;
+      const col = Math.round(-(+use.getAttribute('x') || 0) / tw);
+      const pt = (x, y) => toWorld(new DOMPoint(x, y).matrixTransform(m));
+      const s = glTile(key, col, cols, [0, 0, 1, 1], () => [0, 0], base);
+      if (!s) continue;
+      s.quad = [pt(0, 0), pt(tw, 0), pt(0, th), pt(tw, th)];
+      out.push(s);
+    }
+    return out;
+  }
+  // small CSS-drawn props as canvas pictures in the atlas (4 px per stage px: sharp at a 3x zoom on 1440p), placed by the
+  // same box + CSS transform + transform-origin the page gives their element
+  const GL_PX = 4;
+  const glPic = (key, w, h, draw) => glRoom.emotes.custom(key, w, h, GL_PX, draw);
+  function glBox(pic, parent, x, y, w, h, tf, ox, oy, toStage, base) {
+    if (!pic) return null;
+    const m = new DOMMatrix(parent).translate(x + ox * w, y + oy * h).multiply(tf && tf !== 'none' ? new DOMMatrix(tf) : new DOMMatrix()).translate(-ox * w, -oy * h);
+    const pt = (a, b) => { const p = m.transformPoint(new DOMPoint(a, b)); return toStage(p.x, p.y); };
+    return { ...base, quad: [pt(0, 0), pt(w, 0), pt(0, h), pt(w, h)], uv: pic.frames[0] };
+  }
+  const rrect = (c, x, y, w, h, r) => { c.beginPath(); c.roundRect(x, y, w, h, r); c.fill(); };
+  const drawLostGlasses = (c) => {   // .lost-glasses: two 16 x 13 lens frames (3 px border, radius 4 4 7 7) and the bridge
+    for (const lx of [0, 16]) { c.fillStyle = '#f1ae5c'; rrect(c, lx, 0, 16, 13, [4, 4, 7, 7]); c.fillStyle = '#293541'; rrect(c, lx + 3, 3, 10, 7, [1, 1, 4, 4]); }
+    c.fillStyle = '#f1ae5c'; c.fillRect(12, 3, 8, 3);
+  };
+  const easeInOut = (t) => t * t * (3 - 2 * t);
+  function glDraw(now) {
+    if (!glRoom.ready) return;
+    glMiss.clear(); glSkip.length = 0;
+    const E = glRoom.emotes;
+    const emo = emoFade.level;
+    const list = [];
+    for (const w of walkers.values()) {
+      const g = w.g;
+      if (!g || !w.em || w.passStage === 'outside' || !(w.alpha > 0.002)) {
+        if (GLAB) glSkip.push(`${w.key}:${!g ? 'no-g' : !w.em ? 'no-em' : w.passStage === 'outside' ? 'outside' : 'alpha ' + w.alpha}`);
+        continue;
+      }
+      const out = [];
+      const ox = g.x, oy = g.y - g.lift;
+      const rot = (g.tilt || 0) * Math.PI / 180, cs = Math.cos(rot), sn = Math.sin(rot);
+      const kx = (2 - g.sq) * g.grow, ky = g.sq * g.grow;
+      const toStage = (bx, by) => { const x = bx * kx, y = by * ky; return [ox + x * cs - y * sn, oy + x * sn + y * cs]; };
+      // contact shadow (not while seated): centred on the feet, smaller and fainter in the air
+      if (!w.sitting) {
+        const k = 1 - Math.min(g.lift, 18) / 36, hw = 14 * k, hh = 5 * k;
+        out.push({ kind: 1, z: g.zi, alpha: k * w.alpha, quad: [[g.x - hw, g.y - hh], [g.x + hw, g.y - hh], [g.x - hw, g.y + hh], [g.x + hw, g.y + hh]] });
+      }
+      const same = (x, y) => [x, y];
+      const elM = new DOMMatrix().translate(ox, oy);                                     // .w (feet, lifted)
+      const bodM = new DOMMatrix(elM).rotate(g.tilt || 0).scale(kx, ky);                 // .bod
+      // golden WEOW / purple Cabge: the pulsing aura behind the emote (.aura: 1.5 s alternate, scale .84-1.12, opacity
+      // .68-1 x --ad (.55 with the lights down)) and its four twinkling sparkles (1.2 s, scale .2-1, opacity 0-1)
+      if (w.aura && w.rare) {
+        const d = Math.round(w.emH * 2.5), p = (now % 3000) / 1500, e = easeInOut(p > 1 ? 2 - p : p);
+        const ad = $('stage').classList.contains('lights-down') ? 0.55 : 1, s = 0.84 + 0.28 * e;
+        const auraM = new DOMMatrix(elM).translate(0, -w.emH / 2).scale(s).translate(-d / 2, -d / 2);
+        const pt = (m, a, b) => { const q = m.transformPoint(new DOMPoint(a, b)); return [q.x, q.y]; };
+        const gold = w.rare === 'gold';
+        out.push({ kind: gold ? 3 : 4, z: g.zi, alpha: w.alpha * (0.68 + 0.32 * e) * ad, quad: [pt(auraM, 0, 0), pt(auraM, d, 0), pt(auraM, 0, d), pt(auraM, d, d)] });
+        for (const [fx, fy, dl] of [[0.11, 0.24, 0], [0.77, 0.18, 0.4], [0.84, 0.63, 0.8], [0.18, 0.74, 0.2]]) {
+          const q = (((now / 1000 + dl) % 1.2) / 1.2), tw = easeInOut(q < 0.5 ? q * 2 : 2 - q * 2), k = 0.2 + 0.8 * tw;
+          const c = [fx * d + 2, fy * d + 2], hw = 7 * k;
+          const m = new DOMMatrix(auraM).translate(c[0], c[1]);
+          out.push({ kind: gold ? 5 : 6, z: g.zi, alpha: w.alpha * tw * ad, quad: [pt(m, -hw, -hw), pt(m, hw, -hw), pt(m, -hw, hw), pt(m, hw, hw)] });
+        }
+      }
+      // (a rare chatter wears DGG's own gold/purple cell of the sheet: the page sets it on the face; the atlas samples it)
+      const face = w.rare ? w.em.firstElementChild : null;
+      const key = w.dozing ? `sleep:${w.emName}` : face?.style.backgroundPosition ? `pos:${w.emName}@${face.style.backgroundPosition}` : w.emName;
+      const inf = E.info(key);
+      if (!inf || inf === 'pending') glMiss.add(key);
+      if (inf && inf !== 'pending') {
+        if (!glPhase.has(w.key)) glPhase.set(w.key, Math.random() * 60000);
+        const fr = E.frameOf(inf, glPhase.get(w.key), now);
+        const W = w.emW, H = w.emH, L = -W / 2 - W * inf.mx, R = W / 2 + W * inf.mx, T = -H * (1 + inf.mt);
+        const flip = w.em.dataset.flip === 'true';
+        const [ua, ub] = flip ? [fr.u1, fr.u0] : [fr.u0, fr.u1];
+        const rb = w.rb ?? 0.5;
+        out.push({ z: g.zi, alpha: w.alpha, bright: 1 - (1 - rb) * emo,
+          quad: [toStage(L, T), toStage(R, T), toStage(L, 0), toStage(R, 0)],
+          uv: { u0: ua, v0: fr.v0, u1: ub, v1: fr.v1 },
+          local: [[L + W / 2, T + H], [R + W / 2, T + H], [L + W / 2, H], [R + W / 2, H]],
+          clip: g.hide > 0 ? [H - g.hide, 0.5, W / 2] : null });
+        // 3-D glasses (concepts/cinema-mods/preshow/glasses.js): inside the emote box, so its clip applies; never mirrored
+        if (w.glasses?.isConnected && w.glasses.classList.contains('aud-glasses')) {
+          const gx = 0.17 * W, gw = 0.66 * W, gy = 0.24 * H, gh = gw * 30 / 72;
+          const t = glTile('glasses', 0, 1, [gx - W / 2, gy - H, gw, gh], toStage,
+            { z: g.zi, alpha: w.alpha, local: [[gx, gy], [gx + gw, gy], [gx, gy + gh], [gx + gw, gy + gh]], clip: g.hide > 0 ? [H - g.hide, 0.5, W / 2] : null });
+          if (t) out.push(t);
+        }
+      }
+      for (const im of [w.item, w.cap]) {
+        if (!im || im.style.display === 'none' || im.style.visibility === 'hidden' || !im.litSrc) continue;
+        const it = [im.style.left, im.style.top, im.style.width, im.style.height].map(parseFloat);
+        if (!it.every(Number.isFinite)) continue;
+        const ii = E.info(`img:${new URL(im.litSrc, location.href).href}`);
+        if (!ii || ii === 'pending') continue;
+        const f = ii.frames[0], m = ii.mx;
+        const L = it[0] - it[2] * m, R = it[0] + it[2] * (1 + m), T = it[1] - it[3] * ii.mt, B = it[1] + it[3];
+        out.push({ z: g.zi, alpha: w.alpha, bright: 1 - 0.5 * emo, quad: [toStage(L, T), toStage(R, T), toStage(L, B), toStage(R, B)], uv: f });
+      }
+      out.push(...glCarried(w, { z: g.zi, alpha: w.alpha }));   // (guests get served cups too)
+      // the beach ball's raised arms (concepts/cinema-mods/preshow/beach-ball.js): a 6 px arm with a 1 px outline, its ✋
+      for (const arm of w.bod.getElementsByClassName('beach-volley-hand')) {
+        const op = parseFloat(arm.style.opacity);
+        if (!(op > 0.002)) continue;
+        const ah = parseFloat(arm.style.height), al = parseFloat(arm.style.left), at = parseFloat(arm.style.top);
+        if (!Number.isFinite(ah + al + at)) continue;
+        const L = Math.round(ah);
+        const armPic = glPic(`arm:${L}`, 8, L + 2, (c) => { c.fillStyle = '#41372c'; rrect(c, 0, 0, 8, L + 2, 5); c.fillStyle = '#e4b569'; rrect(c, 1, 1, 6, L, 4); });
+        const base = { z: g.zi, alpha: w.alpha * op };
+        const a = glBox(armPic, bodM, al - 1, at - 1, 8, ah + 2, arm.style.transform, 4 / 8, (ah + 1) / (ah + 2), same, base);
+        if (a) out.push(a);
+        // the palm: left 50%, top 0 of the arm, translate(-50%, -70%), 19 px emoji, inside the arm's own transform
+        const armM = new DOMMatrix(bodM).translate(al + 3, at + ah).multiply(new DOMMatrix(arm.style.transform || 'none')).translate(-3, -ah);
+        const palm = glPic('palm', 22, 22, (c) => { c.font = '19px/1 "Segoe UI Emoji", sans-serif'; c.textAlign = 'center'; c.textBaseline = 'middle'; c.fillText('✋', 11, 12); });
+        const p = glBox(palm, armM, 3 - 11, -0.7 * 22, 22, 22, '', 0, 0, same, base);
+        if (p) out.push(p);
+      }
+      // found glasses held up (.lost-glasses.in-hand, its show animation read from the computed transform) with the row tag
+      for (const lg of w.bod.getElementsByClassName('lost-glasses')) {
+        const tf = getComputedStyle(lg).transform;
+        const pic = glPic('lost-glasses', 32, 14, drawLostGlasses);
+        const b = glBox(pic, bodM, 8, -36, 32, 14, tf, 0.5, 12 / 14 * 0.5, same, { z: g.zi, alpha: w.alpha });
+        if (b) out.push(b);
+        const tag = lg.querySelector('.lost-tag')?.textContent;
+        if (tag) {
+          const tagPic = glPic(`lost-tag:${tag}`, 10 + tag.length * 8.4, 20, (c) => {
+            c.fillStyle = '#f1ddad'; c.fillRect(0, 0, 10 + tag.length * 8.4, 18); c.fillStyle = '#ac7950'; c.fillRect(0, 0, 2, 18);
+            c.fillStyle = '#302a21'; c.font = 'bold 14px/1 monospace'; c.textBaseline = 'top'; c.fillText(tag, 7, 2); });
+          const lm = new DOMMatrix(bodM).translate(8 + 16, -36 + 6).multiply(new DOMMatrix(tf === 'none' ? undefined : tf)).translate(-16, -6);
+          const t = glBox(tagPic, lm, 10, 12 - 12 - 18, 10 + tag.length * 8.4, 18, '', 0, 0, same, { z: g.zi, alpha: w.alpha });
+          if (t) out.push(t);
+        }
+      }
+      // a phone in the hand (.phone.on with its Blender tile: 29 x 29 at -12, -12 from the 1 px border box)
+      if (w.phone?.classList.contains('on') && w.phone.dataset.audPhone === 'ready') {
+        const px = parseFloat(w.phone.style.left), py = parseFloat(w.phone.style.top);
+        const t = Number.isFinite(px + py) && glTile('phone', 0, 1, [px + 1 - 12, py + 1 - 12, 29, 29], toStage, { z: g.zi, alpha: w.alpha });
+        if (t) out.push(t);
+      }
+      if (out.length) list.push({ zi: g.zi, out });
+      if (GLAB) w.glOut = out;
+    }
+    // litter on the floor (Blender tiles, audItems.litter): its own depth, mirrored by half, faded in and swept by opacity;
+    // the dark room's CSS (.crowd-dark .litter:not(.baked): brightness(.42) saturate(.8)) as brightness only (TODO saturate)
+    const dark = $('stage').classList.contains('crowd-dark');
+    const same = (x, y) => [x, y];
+    for (let i = 0; i < litterEls.length; i++) {
+      const el = litterEls[i], p = litterList?.[i];
+      if (!p || !el.classList.contains('aud-litter')) continue;
+      const op = el.swept ? 0 : parseFloat(el.style.opacity);
+      if (!(op > 0.002)) continue;
+      const r = [el.style.left, el.style.top, el.style.width, el.style.height].map(parseFloat), zi = parseInt(el.style.zIndex, 10);
+      if (!r.every(Number.isFinite) || !Number.isFinite(zi)) continue;
+      const t = glTile(`litter-${p.kind}`, p.variant % 4, 4, r, same, { z: zi, alpha: op, bright: dark ? 0.42 : 1 });
+      if (!t) continue;
+      if (p.flip) { const [a, b, c, d] = t.quad; t.quad = [b, a, d, c]; }
+      list.push({ zi, out: [t] });
+    }
+    // props placed straight in the room at their own depth: the popcorn bucket being passed along a row (popcorn-pass.js:
+    // translate + scale about 50% 80%), a held seat's pass card (bold 10 px Courier, translate(-50%, -100%) rotate(-8deg)),
+    // glasses left on the floor (rotate(-12deg))
+    for (const el of world.children) {
+      const cl = el.classList;
+      if (!cl.contains('passing-popcorn') && !cl.contains('seat-pass') && !cl.contains('lost-glasses')) continue;
+      const zi = parseInt(el.style.zIndex, 10);
+      if (!Number.isFinite(zi)) continue;
+      let s = null;
+      if (cl.contains('passing-popcorn')) {
+        const src = el.getAttribute('src'), bw = parseFloat(el.style.width), bh = parseFloat(el.style.height);
+        const inf = src && glRoom.emotes.info(`img:${new URL(src, location.href).href}`);
+        if (!inf || inf === 'pending' || !Number.isFinite(bw + bh)) continue;
+        s = glBox(inf, new DOMMatrix(), -bw * inf.mx, -bh * inf.mt, bw * (1 + 2 * inf.mx), bh * (1 + inf.mt), el.style.transform, 0.5, (0.8 + inf.mt) / (1 + inf.mt), same, { z: zi, alpha: 1 });
+      } else if (cl.contains('seat-pass')) {
+        const text = el.textContent || 'HELD', tw = 6.02 * text.length, bw = tw + 10, bh = 16;
+        const pic = glPic(`pass:${text}`, bw + 4, bh + 5, (c) => {
+          c.translate(2, 1);
+          c.shadowColor = '#1e1423'; c.shadowBlur = 2 * GL_PX; c.shadowOffsetY = 1 * GL_PX;
+          c.fillStyle = '#6d4d26'; rrect(c, 0, 0, bw, bh, 2); c.shadowColor = 'transparent';
+          c.fillStyle = '#f3d899'; rrect(c, 1, 1, bw - 2, bh - 2, 1.5);
+          c.fillStyle = '#392813'; c.font = 'bold 10px/1 "Courier New", monospace'; c.textBaseline = 'middle'; c.fillText(text, 5, bh / 2 + 0.5);
+        });
+        const x = parseFloat(el.style.left), y = parseFloat(el.style.top);
+        // (the card's box is bw x bh; the picture adds 2 px left/right and 1/4 px top/bottom for its shadow)
+        const m = new DOMMatrix().translate(x, y).translate(-bw / 2, -bh).translate(bw / 2, bh / 2).rotate(-8).translate(-bw / 2, -bh / 2);
+        s = glBox(pic, m, -2, -1, bw + 4, bh + 5, '', 0, 0, same, { z: zi, alpha: 1 });
+      } else {
+        const x = parseFloat(el.style.left), y = parseFloat(el.style.top);
+        s = glBox(glPic('lost-glasses', 32, 14, drawLostGlasses), new DOMMatrix(), x, y, 32, 14, el.style.transform, 0.5, 6 / 14, same, { z: zi, alpha: 1 });
+      }
+      if (s) list.push({ zi, out: [s] });
+    }
+    // the entrance door while it plays: its sheet's current frame (lit, then the dim twin at the room's fade over it, as the
+    // page's .sheet and its .dim-art child), at its z; meanwhile the closed door is cut out of the static slices
+    let cut = null;
+    if (doorShot && door) {
+      const urlOf = (el) => /url\(["']?([^"')]+)["']?\)/.exec(el?.style.backgroundImage || '')?.[1];
+      const pos = (doorShot.el.style.backgroundPosition || '0px 0px').split(/\s+/).map(parseFloat);
+      const cols = door.columns, rows = door.rows || Math.ceil(door.frames / cols);
+      const u0 = -pos[0] / (cols * door.frame_width), v0 = -pos[1] / (rows * door.frame_height);
+      const uv = { u0, v0, u1: u0 + 1 / cols, v1: v0 + 1 / rows };
+      const quad = [[door.x, door.y], [door.x + door.frame_width, door.y], [door.x, door.y + door.frame_height], [door.x + door.frame_width, door.y + door.frame_height]];
+      const out = [];
+      for (const [el, alpha] of [[doorShot.el, 1], [doorShot.dim, +(doorShot.dim?.style.opacity || 0)]]) {
+        const src = urlOf(el), t = src && glRoom.texture(new URL(src, location.href).href);
+        if (t?.ready && alpha > 0.002) out.push({ tex: t, z: door.z_index, alpha, quad, uv });
+      }
+      if (out.length) list.push({ zi: door.z_index, out });
+      const c = door.static_slice_cutout;
+      if (c) cut = { entry: glRoom.texture(new URL(ART + (c.file_2x || c.file), location.href).href), x: c.x, y: c.y, w: c.w, h: c.h };
+    }
+    list.sort((a, b) => a.zi - b.zi);
+    const sprites = [];
+    for (const e of list) sprites.push(...e.out);
+    // the camera as #cam draws it (rounded the same way)
+    const z = +cam.z.toFixed(4), tx = +(960 - cam.x * cam.z).toFixed(2), ty = +(540 - cam.y * cam.z).toFixed(2);
+    glRoom.draw({ cam: { x: (960 - tx) / z, y: (540 - ty) / z, z }, fade: layers?.dim ? +dimFade.bgText : 0, sprites, cut,
+      hole: document.documentElement.classList.contains('film-aperture') ? screenPoly : null });
   }
 
   // The closed door is also in the static depth slices; while the door moves, those pixels are cut out of
@@ -3257,6 +3580,7 @@
     if (now < last) {
       if (MONOTONIC) now = last;
     }
+    if (glab.frozen) return;   // (QA, DD_GLAB)
     preshowEvents?.step(now);
     const dt = clamp((now - last) / 1000, 0, 0.1);
     last = Math.max(last, now);  // the timer fallback can run just before an older rAF timestamp arrives
@@ -3301,6 +3625,7 @@
     stepDim(now);
     stepCamera(dt);
     cullPieces();
+    if (glRoom && camEl.style.visibility !== 'hidden') glDraw(now);   // (not under a screen shot: DD_AUD.camHidden)
     autoPhase(now);
     capBubbles();
     if (bubOrder.length) syncBubbleCamera();
@@ -3509,6 +3834,7 @@
     style(w.el, 'zIndex', String(zi));
     // what this chatter covers in the world (emote, waddle, shadow) and its depth, for cullPieces
     w.box = [x - w.emW * grow / 2 - 10, y - lift - w.emH * grow - 10, x + w.emW * grow / 2 + 10, y + 8, zi];
+    if (GLROOM) w.g = { x, y, lift, tilt, sq, grow, hide, zi };   // (the WebGL room draws the body from this)
     w.nameT = Math.max(0, w.nameT - dt);
     if (w.bub) {
       // a bubble waits (hidden, clock stopped) while its speaker walks through the tunnel; outside the zoomed-in view
@@ -4320,7 +4646,12 @@
     }),
     // (the names layer too: each name sets visibility: visible, which beats the hidden camera; page names showed over
     // the hold, 15 Nov)
-    camHidden: (on) => { camEl.style.visibility = on ? 'hidden' : ''; nameLayer.style.display = on ? 'none' : ''; },
+    // (WebGL room: its canvas too, and it stops drawing while hidden; shown again, it paints this moment at once so the
+    // shot canvas lifts off a current frame, 2 Dec 2026)
+    camHidden: (on) => {
+      camEl.style.visibility = on ? 'hidden' : ''; nameLayer.style.display = on ? 'none' : '';
+      if (glRoom) { glRoom.canvas.style.visibility = on ? 'hidden' : ''; if (!on) glDraw(performance.now()); }
+    },
     // the page-drawn lights the render does not have (aisle strips, cove, EXIT halos, the usher's flashlight) fade out
     // before T1 and back in after T3 (glow, beam and dust follow shotsActive in stepGlow), so nothing pops at the handovers
     shotsOn: (on) => {
@@ -4761,7 +5092,7 @@
         const dimSlices = new Map((layers.dim?.slices || []).map((s) => [s.name, s]));
         if (Number.isFinite(layers.key_z_divisor)) KZ = layers.key_z_divisor;
         const okRect = (p) => p && typeof p.file === 'string' && [p.x, p.y, p.w, p.h].every(Number.isFinite);
-        for (const s of layers.slices) {
+        for (const s of GLROOM && !GLAB && layers.image_2x ? [] : layers.slices) {   // (the WebGL room has them in its depth map)
           if (!okRect(s) || !Number.isFinite(s.z_index)) continue;   // skip broken entries
           const twin = dimSlices.get(s.name);
           // Banded slices (roxy3d/tools/band-slices.mjs): the same picture as horizontal bands trimmed to their
@@ -4835,6 +5166,7 @@
       dimImgs.push({ im, file: layers.dim.image, file_2x: layers.dim.image_2x });
     }
     SB.mountStage($('stage'));
+    startGlRoom();
     requestAnimationFrame(frame);
     SB.start();
     pollDownload();

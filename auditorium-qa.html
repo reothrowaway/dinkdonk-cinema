@@ -434,9 +434,16 @@
 
   const DRAFT = /^\d{2}$/.test(q.get('draft') || '') ? q.get('draft') : '15';   // 15 uses the two Blender lighting states. ?draft=14 selects the previous room.
   const ART = 'roxy3d/qa11/';
-  // WebGL rooms (experimental, 1 Dec 2026; roxy3d/WEBGL-ROOMS-PLAN.md): ?glroom=1 draws the room (lit/dim plates, the
-  // depth slices' occlusion through one baked depth map) and the chatters' bodies in one WebGL canvas (shared/gl-room.js)
-  const GLROOM = q.get('glroom') === '1' && typeof GLRoom !== 'undefined';
+  // WebGL room (1 Dec 2026; roxy3d/WEBGL-ROOMS-PLAN.md; the default since 2 Dec 2026, owner: "get webgl live" after the
+  // real-load test, NOTES-A15): the room (lit/dim plates, the depth slices' occlusion through one baked depth map) and
+  // the chatters' bodies in one WebGL canvas (shared/gl-room.js). ?glroom=0 = the HTML room as before. If WebGL fails
+  // (no WebGL2, the art does not load, the GPU drops the context) the page reloads itself with ?glroom=0.
+  const GLROOM = q.get('glroom') !== '0' && typeof GLRoom !== 'undefined';
+  const glFallback = (why) => {
+    console.error('[auditorium] glroom off:', why);
+    if (GLAB) return;
+    const u = new URL(location.href); u.searchParams.set('glroom', '0'); location.replace(u.href);
+  };
   // ?glab=1 (QA): also build the DOM room (slices, twins) so DD_GLAB can show either one of the same frozen moment
   const GLAB = GLROOM && q.get('glab') === '1';
   let glRoom = null;
@@ -1537,17 +1544,19 @@
   function startGlRoom() {
     if (!GLROOM || glRoom || !layers?.image_2x) return;
     try { glRoom = GLRoom.create($('stage'), { scale: () => scale }); }
-    catch (e) { console.error('[auditorium] glroom', e); return; }
+    catch (e) { glFallback(e); return; }
+    glRoom.canvas.addEventListener('webglcontextlost', () => glFallback('context lost'));
     const two = (f1, f2) => ART + (f2 || f1);
     glRoom.load({ lit: two(layers.image, layers.image_2x), dim: layers.dim ? two(layers.dim.image, layers.dim.image_2x) : null,
-      depth: ART + (layers.image_2x || layers.image).replace(/(@2x)?\.png$/, (m, t) => `_depth${t || ''}.png`) })
+      depth: ART + (layers.image_2x || layers.image).replace(/(@2x)?\.png$/, (m, t) => `_depth${t || ''}.png`),
+      depth2: ART + (layers.image_2x || layers.image).replace(/(@2x)?\.png$/, (m, t) => `_depth2${t || ''}.png`) })
       .then(() => {
         $('stage').classList.add('glroom'); console.log('[auditorium] glroom ready');
         // the door's pictures ahead of the first arrival (2x and 1x: the page picks one by resolution)
         const abs = (f) => f && glRoom.texture(new URL(ART + f, location.href).href);
         if (door) [door.file, door.file_2x, layers.dim?.door_file, layers.dim?.door_file_2x, door.static_slice_cutout?.file_2x || door.static_slice_cutout?.file].forEach(abs);
       })
-      .catch((e) => { console.error('[auditorium] glroom load', e); glRoom = null; });
+      .catch((e) => { glRoom = null; glFallback(e); });
   }
   // QA: DD_GLAB.freeze(true) stops the room (its clock and every CSS animation), view('dom' | 'gl') shows either drawing
   // of that moment (the WebGL one redrawn at the frozen time), stats() the renderer's numbers
@@ -3618,7 +3627,7 @@
     stepDim(now);
     stepCamera(dt);
     cullPieces();
-    if (glRoom) glDraw(now);
+    if (glRoom && camEl.style.visibility !== 'hidden') glDraw(now);   // (not under a screen shot: DD_AUD.camHidden)
     autoPhase(now);
     capBubbles();
     if (bubOrder.length) syncBubbleCamera();
@@ -4639,7 +4648,12 @@
     }),
     // (the names layer too: each name sets visibility: visible, which beats the hidden camera; page names showed over
     // the hold, 15 Nov)
-    camHidden: (on) => { camEl.style.visibility = on ? 'hidden' : ''; nameLayer.style.display = on ? 'none' : ''; },
+    // (WebGL room: its canvas too, and it stops drawing while hidden; shown again, it paints this moment at once so the
+    // shot canvas lifts off a current frame, 2 Dec 2026)
+    camHidden: (on) => {
+      camEl.style.visibility = on ? 'hidden' : ''; nameLayer.style.display = on ? 'none' : '';
+      if (glRoom) { glRoom.canvas.style.visibility = on ? 'hidden' : ''; if (!on) glDraw(performance.now()); }
+    },
     // the page-drawn lights the render does not have (aisle strips, cove, EXIT halos, the usher's flashlight) fade out
     // before T1 and back in after T3 (glow, beam and dust follow shotsActive in stepGlow), so nothing pops at the handovers
     shotsOn: (on) => {
@@ -5080,7 +5094,7 @@
         const dimSlices = new Map((layers.dim?.slices || []).map((s) => [s.name, s]));
         if (Number.isFinite(layers.key_z_divisor)) KZ = layers.key_z_divisor;
         const okRect = (p) => p && typeof p.file === 'string' && [p.x, p.y, p.w, p.h].every(Number.isFinite);
-        for (const s of GLROOM && !GLAB ? [] : layers.slices) {   // (the WebGL room has them in its depth map)
+        for (const s of GLROOM && !GLAB && layers.image_2x ? [] : layers.slices) {   // (the WebGL room has them in its depth map)
           if (!okRect(s) || !Number.isFinite(s.z_index)) continue;   // skip broken entries
           const twin = dimSlices.get(s.name);
           // Banded slices (roxy3d/tools/band-slices.mjs): the same picture as horizontal bands trimmed to their
