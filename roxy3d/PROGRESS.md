@@ -4436,3 +4436,9 @@ in WebGL close-ups (likely tile bleed, like the litter fix), the shots/fly-throu
   `calc(0% - 567px)` positions on spaces (NOTHINGBURGER invisible there); `aud-shots(-qa).js`, `transition(-qa).js`
   now parse like `gl-emotes.js`.
 - Package/hosted: `package/art.js` adds the depth maps. Docs: `docs/auditorium.md` "WebGL room".
+- Shipped 2 Dec 2026: merged into main (0a952a5e, live page backed up as `backups/auditorium.html.before-webgl-2dec`),
+  pushed; hosted deployed (11,966 files, SHA-256 equal to the local build); zip rebuilt with
+  `--base-package` (an extract of the 30 Nov zip: the relay source folder `customchat` is gone, and a plain build first
+  deleted `dist/DinkDonk-Cinema/chat-relay`, which `start-all.bat` uses to start the relay; restored from that zip
+  before the build) and smoke-tested on 18775/18776 from a fresh extract: a fresh room's WebGL auditorium seated 22
+  from real chat in 2 min, no page errors. The owner's 18770/18765/18790 were off throughout and not started.
