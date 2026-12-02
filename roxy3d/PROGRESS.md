@@ -4408,3 +4408,11 @@ full room record ~130 seated) / 18775 (fresh room); no Astra GPU window during m
 - Claude: `rooms-qa.html` (both rooms in one page, QA only) + `roxy3d/tools/switchtest.mjs`. Headless, full houses:
   the off room hidden = 134-544 ms on switch (OBS today); kept live = 10-57 ms, at a cost of 5-12 late frames in 10 s for
   the shown room at ~100 fps (own process per room better than one). Not yet confirmed in OBS at 30.
+
+2 Dec 2026 — (Claude) WebGL auditorium under the owner's real stream load (Astra jobs 15/15b, his OBS recording + his
+VLC playing 4K x265, notes `experimental/stream-load` `roxy3d/NOTES-A15-real-load.md`). Job 15 found the GL plate drew
+the grey screen over the keyed film; fixed in 53950a1f (plate alpha 0 inside the screen quad while `film-aperture` is
+on, canvas alpha:true; headless: see-through area = DOM within 1 px). Job 15b, at his 30 fps: HTML 8 late / worst 100 ms
+/ cut stall 437 ms vs WebGL 0 late / 34 ms / 57 ms; WebGL 60 fps synced, 168 uncapped, 53 synced under CPU stress; OBS
+0 skips; film checked at wide, close and mid-fade. Open before any promotion: fine bright flecks on some dark seat backs
+in WebGL close-ups (likely tile bleed, like the litter fix), the shots/fly-through hand-over. Not live.
