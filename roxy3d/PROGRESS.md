@@ -4446,3 +4446,13 @@ in WebGL close-ups (likely tile bleed, like the litter fix), the shots/fly-throu
   branch `experimental/cpu-research`, worktree `../standby-cpu`, Codex session `01a236ba-3ecf-7b51-9c52-49366b104aed`,
   log `roxy3d/qa-night/a16/`): attribute both rooms' CPU (normal and under ~50 % stress), rank candidates, prototype
   the top 2-3 behind flags with A/B. Codex weekly 11 % used at start. Nothing to main until the owner says so.
+- 2 Dec 2026 (Claude): Astra job 16 done (`3653879d` on `experimental/cpu-research`, notes `roxy3d/NOTES-A16-cpu.md`
+  there; Codex weekly 14 % used after). Checked: only `auditorium-qa.html` (two opt-in flags) and new tools changed,
+  live pages untouched, no secrets, no test processes or ports left. Findings: the WebGL auditorium's main-thread cost
+  is mostly building the sprite list (152 ms/s settled, 304 under stress), not drawing; the lobby's cost is native
+  compositing (compositor 297 ms/s, GPU process 824 ms/s settled), with no single redundant layer found. Best candidate
+  `?a16=matrix` (cache prop image keys, build body matrices only when a prop needs them): pixel-identical in 6 checks,
+  uncapped full house 249 -> 359 fps (stress 105 -> 163), CPU per frame at 30 fps -13 % (stress -10 %). Open: one
+  stressed 30 fps lobby return cut was slower in that run (290 -> 421 ms, one cut each, lobby code unchanged); a paired
+  recording under the owner's real load would settle it. `?a16=hidden` and OBS priority changes: no consistent gain,
+  drop. Browser hardware acceleration must stay on (off = 3 fps).
