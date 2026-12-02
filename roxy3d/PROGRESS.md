@@ -4398,3 +4398,13 @@ full room record ~130 seated) / 18775 (fresh room); no Astra GPU window during m
 - Portable OBS, same lobby seed, real chat (Claude): HTML 1 late at 60, 0 at 30; WebGL (job 12 renderer) 963 late at
   60 (2-25 fps, worst 1,050 ms) and 234 at 30. Decision recorded in `roxy3d/WEBGL-ROOMS-PLAN.md`: WebGL for the
   auditorium only. Codex weekly 63%.
+
+## 2 Dec 2026 (Claude + Astra job 14): every way to lag less, measured (`roxy3d/LAG-OPTIONS-2DEC.md`)
+
+- Owner: examine all ways to lag less, not only WebGL. Astra job 14 (session 01a23485-36eb-7ba3-ac1a-578a155ea054,
+  `experimental/stream-load` d40aaf6c, `roxy3d/NOTES-A14-stream-load.md`): under stream load (NVENC recording, film under
+  the keyed auditorium, both rooms loaded) at 30 fps the rooms drop 0-1 frames; the **first cut to a hidden room** freezes
+  466 ms (auditorium) / 213 ms (lobby); OBS skipped nothing. At 60 the film-on fades are the problem (423 late).
+- Claude: `rooms-qa.html` (both rooms in one page, QA only) + `roxy3d/tools/switchtest.mjs`. Headless, full houses:
+  the off room hidden = 134-544 ms on switch (OBS today); kept live = 10-57 ms, at a cost of 5-12 late frames in 10 s for
+  the shown room at ~100 fps (own process per room better than one). Not yet confirmed in OBS at 30.
