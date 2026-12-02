@@ -4442,3 +4442,7 @@ in WebGL close-ups (likely tile bleed, like the litter fix), the shots/fly-throu
   deleted `dist/DinkDonk-Cinema/chat-relay`, which `start-all.bat` uses to start the relay; restored from that zip
   before the build) and smoke-tested on 18775/18776 from a fresh extract: a fresh room's WebGL auditorium seated 22
   from real chat in 2 min, no page errors. The owner's 18770/18765/18790 were off throughout and not started.
+- 2 Dec 2026 (Claude): then "research cpu optimization": Astra job 16 (brief `roxy3d/ASTRA-16-cpu-research.md`,
+  branch `experimental/cpu-research`, worktree `../standby-cpu`, Codex session `01a236ba-3ecf-7b51-9c52-49366b104aed`,
+  log `roxy3d/qa-night/a16/`): attribute both rooms' CPU (normal and under ~50 % stress), rank candidates, prototype
+  the top 2-3 behind flags with A/B. Codex weekly 11 % used at start. Nothing to main until the owner says so.
