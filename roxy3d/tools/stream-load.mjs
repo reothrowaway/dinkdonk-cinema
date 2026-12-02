@@ -5,6 +5,7 @@
 // argument "repeat" keeps a second run separately. The sibling QA workspace
 // supplies the shared lock. One invocation = one leg.
 import assert from 'node:assert/strict';
+import { scenario } from './real-load-scenario.mjs';
 import { spawn } from 'node:child_process';
 import { mkdir, readdir, writeFile } from 'node:fs/promises';
 import { cpus } from 'node:os';
@@ -169,15 +170,6 @@ async function stats() {
   const media = full ? await obs('GetMediaInputStatus', { inputName: film }) : null;
   return { wall: Date.now(), cpu: cpuTicks(), obs: s, output: v, media };
 }
-function scenario() {
-  const wide = { cmd: 'wide' }, random = { cmd: 'random' }, zoom = { cmd: 'zoom', value: 2.6 };
-  const down = { cmd: 'phase', value: 'dim' }, up = { cmd: 'phase', value: 'seating' };
-  const steps = [['settled wide', [], 20]];
-  for (let i=1; i <= (room === 'lobby' ? 4 : 3); i++) steps.push(['zoom 2.6 follow #' + i, [zoom, random], 5], ['back to wide #' + i, [wide], 4]);
-  return steps.concat(room === 'lobby' ? [['follow next arrival', [{ cmd: 'next' }], 10], ['wide', [wide], 5], ['settled wide 2', [], 15]] :
-    [['lights down', [down], 8], ['settled dark', [], 8], ['zoom follow (dark)', [zoom, random], 5], ['wide (dark)', [wide], 4],
-     ['lights up + zoom follow', [up, random], 8], ['wide', [wide], 4], ['lights down + wide', [down], 8], ['lights up', [up], 8], ['settled wide 2', [], 10]]);
-}
 async function measureHeadroom() {
   const port = 18783;
   const profile = path.join(out, 'edge-' + stamp);
@@ -212,7 +204,7 @@ async function measureHeadroom() {
     assert(visible.walkers > 0 && (room !== 'auditorium' || visible.seated >= 100));
     await ev('window.__times=[]; requestAnimationFrame(function tick(t){__times.push(t); requestAnimationFrame(tick)}); true');
     const steps = [];
-    for (const [name, commands, seconds] of scenario()) {
+    for (const [name, commands, seconds] of scenario(room)) {
       steps.push({ name, at: await ev('performance.now()') });
       for (const command of commands) await cmd(room, command);
       await sleep(seconds * 1000);
@@ -270,7 +262,7 @@ async function measureObs() {
   console.log('visible', JSON.stringify(result.visible));
   await ev(`window.__times=[]; requestAnimationFrame(function tick(t){__times.push(t); if (!window.__done) requestAnimationFrame(tick)}); true`);
   result.steps = [];
-  for (const [name, commands, seconds] of scenario()) {
+  for (const [name, commands, seconds] of scenario(room)) {
     result.steps.push({ name, stats: await stats(), at: await ev('performance.now()') });
     for (const c of commands) await cmd(room, c);
     await sleep(seconds * 1000);
