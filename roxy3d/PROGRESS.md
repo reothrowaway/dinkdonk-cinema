@@ -4344,3 +4344,9 @@ full room record ~130 seated) / 18775 (fresh room); no Astra GPU window during m
   worktrees `../standby-fade` and `../standby-standalone-poll` (both clean). Each tip is kept as a local tag (not
   pushed): `archive/perf-fade-raster-30nov` 9aa973a2, `archive/standalone-movie-poll` cb79ed19, `archive/pr-1` b713a6f8.
   `git switch -c <name> archive/<name>` brings one back. The GitHub pull request itself is still open.
+
+## 2 Dec 2026 (Astra job 14): full-house stream-load measurements
+
+- Experimental branch `experimental/stream-load`, worktree `../standby-load`. Measured the live HTML rooms in portable OBS 32.2.2 at 1440p30/60 with real chat, the supplied house seed, NVENC H.264 CBR 10 Mbps, and a local film under the keyed auditorium. Per-step timings, cuts, GPU/CPU, OBS counters, uncapped Edge and methods are in `roxy3d/NOTES-A14-stream-load.md`. The only new code is the measurement and table tooling.
+- Full-load 30 fps: auditorium one late gap (67 ms), lobby zero (worst 34 ms). The cold cut was larger: 466 ms auditorium, 213 ms lobby. At 60 the auditorium had 54 late gaps baseline, 27 recording, 435 full (283 on repeat). Four lighting steps accounted for 423 and 276 late gaps with film on versus 13 with both rooms and recording but film off. The keyed film path and the fades interact; the individual film operations were not isolated. Full-load lobby at 60: four late, worst 33 ms.
+- Zero OBS render or encoding skips in every measured steady scenario and first-cut window. Two decoded frames confirmed the film inside the screen. Kept raw timings and two verification frames locally, deleted 2.04 GiB of recordings, restored the portable QA selection and stopped the test processes. Local file recording covered GPU and encoder contention; network delivery and other film formats remain unmeasured.
