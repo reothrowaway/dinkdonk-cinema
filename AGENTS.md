@@ -197,6 +197,13 @@ From the owner, 7-18 Nov 2026. They apply to every agent.
 - **Depend on OBS as little as possible** (owner, 28 Nov 2026). Use OBS only for what needs its scenes: the scene
   switches and cinema transitions (fly-through cut, screen shots T1/T2/T3) and the film capture they show. Visual
   effects such as the cinema filters belong in the page itself, so they show in any browser, not only in OBS.
+- **Test like the stream, judge by headroom** (owner, 2 Dec 2026). A capped 30 fps pass in a quiet rig proves little:
+  on stream the owner still lags. Compare candidates **uncapped** (most frames, shortest worst frames win) under the
+  owner's real load: **his own OBS recording** (never streaming) with his NVENC settings, **his own VLC** playing a 4K
+  x265 movie from his `Z:` drive with GPU decoding, captured by OBS with **game capture** as on stream, both rooms
+  loaded with real chat and transitions, a browser open, and optionally synthetic CPU/GPU load (~50%). Owner's OK to
+  run his OBS and VLC for these tests (overrides "never touch the owner's live OBS" for them only): test changes go in a
+  copy of his collection (rule 5), his OBS state, profile and collection are restored afterwards, recordings deleted.
 - The owner's OBS browser sources run at a steady 30 fps on purpose (style). Never suggest changing that. Test at 60 (the
   stricter test), confirm at 30 in the portable QA OBS, and add an uncapped leg (no fps limit) to every perf pass.
   Report all three.
