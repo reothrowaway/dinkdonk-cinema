@@ -8,7 +8,8 @@ import { once } from 'node:events';
 import { setTimeout as sleep } from 'node:timers/promises';
 import net from 'node:net';
 
-const uncapped=process.argv.includes('--uncapped');
+const costs=process.argv.includes('--costs');
+const uncapped=costs || process.argv.includes('--uncapped');
 const smoke=process.argv.includes('--smoke');
 const out = resolve(process.argv[2] || 'cache/a11');
 await mkdir(out,{recursive:true});
@@ -22,6 +23,7 @@ const edge = spawn('C:/Program Files (x86)/Microsoft/Edge/Application/msedge.exe
   '--headless=new','--ignore-gpu-blocklist','--enable-gpu-rasterization','--hide-scrollbars','--no-first-run',
   '--disable-renderer-backgrounding','--disable-background-timer-throttling','--disable-back-forward-cache',
   ...(uncapped ? ['--disable-gpu-vsync','--disable-frame-rate-limit','--autoplay-policy=no-user-gesture-required'] : []),
+  ...(costs ? ['--enable-webgl-developer-extensions'] : []),
   '--remote-debugging-port='+port,'--user-data-dir='+profile,'about:blank'
 ], {stdio:['ignore','ignore','pipe'],windowsHide:true});
 let diagnostics='';
@@ -80,7 +82,11 @@ try {
   await send('Log.enable');
   await send('Emulation.setDeviceMetricsOverride',{width:1920,height:1080,deviceScaleFactor:1,mobile:false});
   const url = 'http://127.0.0.1:18781/lobby-qa.html?everyone=1&relay=127.0.0.1:18784&events=0&flybridge=127.0.0.1:18783';
-  if (uncapped) {
+  if (costs) {
+    phase='profile';
+    const {profileLobby}=await import('./lobby-costs.mjs');
+    evidence.profile=await profileLobby({ev,send,url,out});
+  } else if (uncapped) {
     phase='uncapped';
     const {runUncapped}=await import('./lobby-uncap.mjs');
     evidence.uncapped=await runUncapped({ev,send,url,gl:process.argv.includes('--gl')});

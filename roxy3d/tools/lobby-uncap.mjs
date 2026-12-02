@@ -2,6 +2,7 @@
 // node roxy3d/tools/lobby-glab.mjs cache/a12/uncap-dom --uncapped
 // node roxy3d/tools/lobby-glab.mjs cache/a12/uncap-gl --uncapped --gl
 import {setTimeout as sleep} from 'node:timers/promises';
+import {pairRoom} from './lobby-paired-room.mjs';
 
 export async function runUncapped({ev,send,url,gl}) {
   const cmd=async command=>{
@@ -10,6 +11,7 @@ export async function runUncapped({ev,send,url,gl}) {
     if (!r.ok) throw Error('Lobby control '+r.status);
   };
   await send('Emulation.setDeviceMetricsOverride',{width:2560,height:1440,deviceScaleFactor:1,mobile:false});
+  const finishPair=await pairRoom(send,ev);
   await cmd({cmd:'wide'}); await cmd({cmd:'director',on:false});
   await send('Page.navigate',{url:url+'&director=0&ctl=1&uncap=1&glroom='+Number(gl)});
   await sleep(40000);
@@ -22,7 +24,9 @@ export async function runUncapped({ev,send,url,gl}) {
       __a12Frames.push([t,z]); requestAnimationFrame(record);}
     requestAnimationFrame(record); return true;})()`);
   const steps=[['settled wide',[],20]];
-  for(let i=1;i<=3;i++) steps.push(['zoom follow '+i,[{cmd:'zoom',value:2.6},{cmd:'random'}],5],
+  // Follow an eligible walker on this screen. A server-side random pick can
+  // already be entering or leaving when the screen receives its name.
+  for(let i=1;i<=3;i++) steps.push(['zoom follow '+i,[{cmd:'zoom',value:2.6},{cmd:'follow'}],5],
     ['back to wide '+i,[{cmd:'wide'}],4]);
   steps.push(['settled wide again',[],10]);
   const rows=[];
@@ -39,5 +43,5 @@ export async function runUncapped({ev,send,url,gl}) {
     if (name.startsWith('zoom') && row.maxZoom<2) throw Error('Camera did not reach close framing in '+name);
     rows.push(row); console.log(row);
   }
-  return {census,rows};
+  return {census,rows,pairedRoom:finishPair && await finishPair()};
 }
