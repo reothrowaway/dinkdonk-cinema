@@ -35,12 +35,14 @@ for (const phase of ['wide','follow','return']) {
   for (const key of ['ms','textures','bitmaps','buffer','vertexBytes','texImage2D','texSubImage2D','videoUploads','checkFramebufferStatus'])
     counts[key]=round(mean(rows.map(r=>r[key])));
   const passes={};
+  const fill=rows.filter(r=>r.fill);
   for (const kind of ['viewport','shelf','actor','weather']) {
     const matching=r=>r.passes.filter(p=>p.kind===kind);
     const timed=rows.filter(r=>r.timed && r.passes.every(p=>Number.isFinite(p.ms)));
     passes[kind]={
       passesPerFrame:round(mean(rows.map(r=>matching(r).length))),
       drawsPerFrame:round(mean(rows.map(r=>matching(r).reduce((s,p)=>s+p.draws,0)))),
+      projectedMPix:round(mean(fill.map(r=>matching(r).reduce((s,p)=>s+p.coveredPixels,0)))/1e6),
       gpuMsPerFrame:round(mean(timed.map(r=>matching(r).reduce((s,p)=>s+p.ms,0)))),
       timedFrames:timed.length
     };

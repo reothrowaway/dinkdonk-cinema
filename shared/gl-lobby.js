@@ -181,9 +181,18 @@
       cards += batch.length;
       if (out.key===key && (!compare || sameBatch(previous,batch))) return canvas;
       let x=Infinity,y=Infinity,right=-Infinity,bottom=-Infinity;
-      for (const q of batch) for (const v of q.xy) {
-        x=Math.min(x,v[0]);y=Math.min(y,v[1]);right=Math.max(right,v[0]);bottom=Math.max(bottom,v[1]);
+      let coverage=0;
+      const viewRight=screenBounds.x+screenBounds.w, viewBottom=screenBounds.y+screenBounds.h;
+      for (const q of batch) {
+        let l=Infinity,t=Infinity,r=-Infinity,b=-Infinity;
+        for (const v of q.xy) {
+          l=Math.min(l,v[0]);t=Math.min(t,v[1]);r=Math.max(r,v[0]);b=Math.max(b,v[1]);
+        }
+        x=Math.min(x,l);y=Math.min(y,t);right=Math.max(right,r);bottom=Math.max(bottom,b);
+        coverage+=Math.max(0,Math.min(r,viewRight)-Math.max(l,screenBounds.x))*
+          Math.max(0,Math.min(b,viewBottom)-Math.max(t,screenBounds.y));
       }
+      out.coverage=coverage;
       x=Math.floor(x);y=Math.floor(y);right=Math.ceil(right);bottom=Math.ceil(bottom);
       // The plate and long runs can cross the viewport at tight zoom. Only
       // allocate device pixels that can be seen, with a small offscreen gutter.
@@ -265,7 +274,10 @@
       let best=null, score=0;
       for (const out of outputs.values()) if (out.active && !out.canvas.hidden) {
         active.push(out);
-        const area=out.batch.length*(out===primary ? 1.25 : 1);
+        // A run of full-room layers can cost more to paint and copy than
+        // hundreds of small sprites. Favor frequently changing, visible area.
+        out.activity=.9*(out.activity ?? 1)+.1*Number(!!out.dirty);
+        const area=out.coverage*out.activity*(out===primary ? 1.25 : 1);
         if (out.room && area>score) { best=out; score=area; }
       }
       for (const out of outputs.values()) if (out.active) {

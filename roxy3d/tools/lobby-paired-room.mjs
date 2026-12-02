@@ -9,6 +9,7 @@ function install(tape) {
   window.EventSource=class extends NativeEventSource {
     constructor(url,...options) {
       if (new URL(url,location.href).pathname!=='/ctl/room') {super(url,...options);return;}
+      input.connected=performance.now();
       if (!tape) {
         super(url,...options);
         const start=performance.now();

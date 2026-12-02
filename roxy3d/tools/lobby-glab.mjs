@@ -1,7 +1,7 @@
 // From the experimental worktree: node roxy3d/tools/lobby-glab.mjs <output-directory>
 // Uses only the A11 server, relay and an isolated headless Edge on the Astra ports.
 import { spawn } from 'node:child_process';
-import { mkdir, mkdtemp, rm, writeFile } from 'node:fs/promises';
+import { mkdir, mkdtemp, readFile, rm, writeFile } from 'node:fs/promises';
 import { resolve, join, dirname, basename } from 'node:path';
 import { tmpdir } from 'node:os';
 import { once } from 'node:events';
@@ -9,6 +9,7 @@ import { setTimeout as sleep } from 'node:timers/promises';
 import net from 'node:net';
 
 const costs=process.argv.includes('--costs');
+const compareSurface=process.argv.includes('--compare-surface');
 const uncapped=costs || process.argv.includes('--uncapped');
 const smoke=process.argv.includes('--smoke');
 const out = resolve(process.argv[2] || 'cache/a11');
@@ -43,8 +44,14 @@ try {
   await new Promise((ok,fail)=>{ws.onopen=ok;ws.onerror=fail;});
   let id=0;
   const pending = new Map();
+  let comparisonSource;
   ws.onmessage = ({data})=>{
     const m=JSON.parse(data);
+    if (m.method==='Fetch.requestPaused' && comparisonSource) {
+      send('Fetch.fulfillRequest',{requestId:m.params.requestId,responseCode:200,
+        responseHeaders:[{name:'Content-Type',value:'text/javascript'}],body:comparisonSource},m.sessionId)
+        .catch(e=>evidence.errors.push([phase,String(e)]));
+    }
     if (m.id) { pending.get(m.id)?.(m); pending.delete(m.id); }
     if (m.method==='Runtime.exceptionThrown') evidence.errors.push([phase,m.params.exceptionDetails.exception?.description || m.params.exceptionDetails.text]);
     if (m.method==='Runtime.consoleAPICalled' && ['error','warning'].includes(m.params.type))
@@ -90,8 +97,18 @@ try {
     phase='uncapped';
     const {runUncapped}=await import('./lobby-uncap.mjs');
     evidence.uncapped=await runUncapped({ev,send,url,gl:process.argv.includes('--gl')});
-  } else if (process.argv.includes('--isolate')) {
+  } else if (process.argv.includes('--isolate') || compareSurface) {
     phase='frozen-layers';
+    if (compareSurface) {
+      // Change only the presenter's selection criterion on the same frozen
+      // frame. The normal benchmark always loads the unmodified module.
+      const source=await readFile(new URL('../../shared/gl-lobby.js',import.meta.url),'utf8');
+      const target='out.coverage*out.activity*(out===primary';
+      if (source.split(target).length!==2) throw Error('Cannot locate candidate surface selection');
+      comparisonSource=Buffer.from(source.replace(target,
+        '(window.referenceSelection ? out.batch.length : out.coverage*out.activity)*(out===primary')).toString('base64');
+      await send('Fetch.enable',{patterns:[{urlPattern:'*/shared/gl-lobby.js'}]});
+    }
     await send('Page.navigate',{url:url+'&glroom=1&glab=1'});
     for (let i=0;i<60;i++) {
       await sleep(500);
@@ -99,6 +116,7 @@ try {
     }
     await sleep(12000);
     await ev('CinemaPageLook.update({filterDirector:false,cinemaFilter:"off"}); DD_GLAB.freeze(true)');
+    const roster=await ev('JSON.stringify(DD_FLY.figures().map(w=>w.id))');
     for (const [view,camera] of [['wide',[960,540,1]],['close',[890,575,2.4]]]) {
       for (const [name,hidden] of [['all',[]],['no-rain',['rain2']],['no-video',['loop']],['neither',['rain2','loop']]]) {
         await ev(`for (const id of ['rain2','loop']) {
@@ -110,7 +128,18 @@ try {
         await sleep(350); await shot(view+'-'+name+'-dom');
         if (name==='all') { await sleep(400); await shot(view+'-all-aa'); }
         await ev("DD_GLAB.view('gl')"); await sleep(350); await shot(view+'-'+name+'-gl');
+        if (compareSurface) {
+          await ev(`window.referenceSelection=true; DD_GLAB.camera(${camera.join(',')})`);
+          await sleep(350); await shot(view+'-reference-gl');
+          await ev(`window.referenceSelection=false; DD_GLAB.camera(${camera.join(',')})`);
+          await sleep(350); await shot(view+'-candidate-gl');
+          evidence.captures[view]={stats:await ev('DD_GLAB.stats()')};
+          if (!evidence.captures[view].stats.direct || !evidence.captures[view].stats.walkers)
+            throw Error('Missing GL surface or crowd at '+view);
+          break;
+        }
       }
+      if (await ev('JSON.stringify(DD_FLY.figures().map(w=>w.id))')!==roster) throw Error('Frozen roster changed');
     }
   } else if (smoke) {
     phase='features';
