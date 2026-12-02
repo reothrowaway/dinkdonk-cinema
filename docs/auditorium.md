@@ -16,6 +16,23 @@ stable way to find things.
 | `roxy3d/out10/manifest.json` + `items/` | the lobby's popcorn, soda and usher-cap sprites (reused here) |
 | `assets/cpMOP.webp` | the janitor penguin |
 
+## WebGL room (default since 2 Dec 2026)
+
+The room and the chatters' bodies are drawn by one WebGL2 canvas, `#glroom` under `#cam` (`shared/gl-room.js`,
+emote atlas `shared/gl-emotes.js`; started by `startGlRoom()`, drawn each frame by `glDraw()`). The page still moves
+its chatter elements as before, hidden (`#stage.glroom`), and the canvas draws what they say: the lit/dim plate at the
+fade, every body and prop as sprites in z order. The ~160 depth slices are not loaded; their occlusion comes from two
+baked depth maps (`roxy3d/tools/room-depth.mjs` -> `cinema_draft_15_depth(@2x).png`: the nearest slice's z_index and
+alpha per pixel; `_depth2`: every other slice under it, so soft seat-back edges over another slice don't let a chatter
+show through). Names, bubbles, the screen, glow, beam and dust stay HTML. In keyed OBS (`film-aperture`) the plate
+cuts the screen quad out so the film shows. While a screen shot covers the room (`DD_AUD.camHidden`) the canvas stops
+drawing and paints a fresh frame the moment the room is shown again.
+
+`?glroom=0` draws the room the old way (HTML slices). If WebGL fails (no WebGL2, the art does not load, the context is
+lost) the page reloads itself with `?glroom=0`. `?glab=1` (QA) builds both and `DD_GLAB` freezes one moment to compare
+them (`roxy3d/qa-night/tools/glab.mjs`, `gldiff.mjs`). Measured under the owner's real stream load (Astra job 15b,
+`NOTES-A15-real-load.md` on `experimental/stream-load`): at 30 fps 0 late frames vs 8, cut stall 57 vs 437 ms.
+
 ## Page structure
 
 ```

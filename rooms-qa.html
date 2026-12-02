@@ -1,0 +1,46 @@
+<!doctype html>
+<!-- QA experiment (2 Dec 2026, Claude): both rooms in ONE page, so a cut between them is a switch inside the page
+     instead of OBS hiding one browser source and showing another (whose first frame freezes 330-500 ms).
+     ?hide=hidden | faint | under (default under):
+       hidden - the off room is visibility:hidden (what OBS does to a hidden source, roughly)
+       faint  - the off room stays drawn at opacity .001 (always warm, costs its full drawing)
+       under  - the off room stays visible underneath the shown one (covered by it; Chrome skips covered quads)
+     ?show=lobby|auditorium; ?only=<room>: that room alone (baseline); ?split=1: the lobby from the other loopback name
+     (localhost vs 127.0.0.1), a different site, so Chrome runs it in its own process and main thread.
+     Other query keys go to both rooms (everyone=1, relay=...).
+     window.DD_ROOMS.show('lobby' | 'auditorium') switches; DD_ROOMS.frames() reads the host's frame clock. -->
+<meta charset="utf-8"><title>rooms (QA)</title>
+<style>
+  html, body { margin: 0; width: 100%; height: 100%; overflow: hidden; background: #000; }
+  iframe { position: absolute; inset: 0; width: 100%; height: 100%; border: 0; }
+  .off-hidden { visibility: hidden; }
+  .off-faint { opacity: .001; }
+</style>
+<body>
+<script>
+  const q = new URLSearchParams(location.search);
+  const mode = ['hidden', 'faint', 'under'].includes(q.get('hide')) ? q.get('hide') : 'under';
+  const pass = new URLSearchParams(q); for (const k of ['hide', 'show', 'only', 'split']) pass.delete(k);
+  const frames = {};
+  const other = location.hostname === 'localhost' ? '127.0.0.1' : 'localhost';
+  for (const room of q.get('only') ? [q.get('only')] : ['lobby', 'auditorium']) {
+    const f = document.createElement('iframe');
+    const base = q.get('split') === '1' && room === 'lobby' ? `http://${other}:${location.port}/` : '';
+    f.src = `${base}${room}.html?${pass}`; f.id = room; f.allow = 'autoplay';
+    document.body.append(f);
+    frames[room] = f;
+  }
+  let shown = null;
+  function show(room) {
+    shown = room;
+    for (const [name, f] of Object.entries(frames)) {
+      const on = name === room;
+      f.className = on ? '' : mode === 'hidden' ? 'off-hidden' : mode === 'faint' ? 'off-faint' : '';
+      f.style.zIndex = on ? '2' : '1';
+    }
+  }
+  show(q.get('show') === 'lobby' ? 'lobby' : 'auditorium');
+  const clock = { t: [] };
+  (function tick(ts) { clock.t.push(ts); if (clock.t.length > 20000) clock.t.splice(0, 10000); requestAnimationFrame(tick); })(performance.now());
+  window.DD_ROOMS = { show, mode, shown: () => shown, frames: (from = 0) => clock.t.filter((x) => x >= from) };
+</script>

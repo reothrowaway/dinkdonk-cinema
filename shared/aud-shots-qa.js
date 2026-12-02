@@ -512,10 +512,26 @@
     if (!gif && !base) return null;
     const rect = (im, smp) => {
       const nw = im.naturalWidth || im.width, nh = im.naturalHeight || im.height;
-      const bs = smp.bs.split(',')[0].trim().split(/\s+/), pos = smp.pos.split(',')[0].trim().split(/\s+/);
+      // (values split at top-level spaces and commas only: Chrome reports an animated position as `calc(0% - 567px) 50%`;
+      // split on every space, NOTHINGBURGER's last frame came out NaN and its cell stayed empty; fix from gl-emotes.js, 2 Dec 2026)
+      const parts = (str) => { const out = []; let d = 0, cur = ''; for (const ch of String(str)) {
+        if (ch === '(') d++; else if (ch === ')') d--;
+        if (!d && (ch === ',')) break;
+        if (!d && /\s/.test(ch)) { if (cur) out.push(cur); cur = ''; } else cur += ch; }
+        if (cur) out.push(cur); return out; };
+      const bs = parts(smp.bs), pos = parts(smp.pos);
       let kx = 1, ky = 1;
       if (bs[0] && bs[0] !== 'auto' && parseFloat(bs[0])) { kx = parseFloat(bs[0]) / nw; ky = bs[1] && bs[1] !== 'auto' ? parseFloat(bs[1]) / nh : kx; }
-      const off = (v, box, size) => (v?.endsWith('%') ? (parseFloat(v) / 100) * (box - size) : parseFloat(v) || 0);
+      // a length, a percentage (of box - picture, as CSS positions do) or a calc() sum of them
+      const off = (v, box, size) => {
+        if (!v) return 0;
+        let sum = 0;
+        for (const [, sign, num, unit] of v.replace(/\s+/g, '').matchAll(/([+-]?)(\d*\.?\d+(?:e[+-]?\d+)?)(%|px)?/gi)) {
+          const n = (sign === '-' ? -1 : 1) * parseFloat(num);
+          sum += unit === '%' ? (n / 100) * (box - size) : n;
+        }
+        return sum;
+      };
       const px = off(pos[0], s.w, nw * kx), py = off(pos[1] ?? pos[0], s.h, nh * ky);
       // a sprite sheet stepped past its own edge wraps round, as the page's repeating background does (WOOF steps from 0
       // to +1020 px; owner 16 Nov 2026: it "disappears while its animation loops"). Only stepped sheets: a still emote

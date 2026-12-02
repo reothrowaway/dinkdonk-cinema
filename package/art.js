@@ -49,6 +49,8 @@ function artFiles(standby, fail) {
   const audArt = aud.match(/const ART = '(roxy3d\/[^']+\/)';/)?.[1] || fail('ART folder not found in auditorium.html');
   const layoutRel = `cinema_layout_${draft}.json`;
   const wanted = new Set([layoutRel, ...with2x(`cinema_draft_${draft}.png`)]);
+  // the WebGL room's depth maps (roxy3d/tools/room-depth.mjs; the default since 2 Dec 2026): occlusion of the chatters
+  for (const d of ['_depth', '_depth2']) with2x(`cinema_draft_${draft}${d}.png`).forEach((r) => wanted.add(r));
   (function walk(o) {
     if (typeof o === 'string') { if (ART_EXT.test(o) && !/^(roxy3d|qa\d+)\//.test(o)) with2x(o).forEach((r) => wanted.add(r)); }
     else if (o && typeof o === 'object') Object.values(o).forEach(walk);

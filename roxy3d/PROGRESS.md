@@ -4344,3 +4344,95 @@ full room record ~130 seated) / 18775 (fresh room); no Astra GPU window during m
   worktrees `../standby-fade` and `../standby-standalone-poll` (both clean). Each tip is kept as a local tag (not
   pushed): `archive/perf-fade-raster-30nov` 9aa973a2, `archive/standalone-movie-poll` cb79ed19, `archive/pr-1` b713a6f8.
   `git switch -c <name> archive/<name>` brings one back. The GitHub pull request itself is still open.
+
+## 1 Dec 2026 (Claude + Astra jobs 10-11): WebGL rooms, experimental (branch `experimental/webgl-rooms`)
+
+- Owner: rewrite how both rooms are drawn as WebGL, on an experimental branch, Claude and Astra in parallel. Plan in
+  `roxy3d/WEBGL-ROOMS-PLAN.md`. Claude: shared core + auditorium (worktree `../standby-webgl`); Astra: lobby (branch
+  `experimental/webgl-lobby`, worktree `../standby-webgl-lobby`). Nothing reaches main, hosted or the zip until the owner says so.
+- Core: `shared/gl-room.js` (one WebGL2 canvas under `#cam`: lit/dim plate mixed by the fade, sprites at their z, the
+  page's camera at device resolution), `shared/gl-emotes.js` (the shots' emote atlas as a factory),
+  `roxy3d/tools/room-depth.mjs` (the auditorium's 159 depth slices baked into one depth map: z_index + alpha per pixel;
+  `--check`: every opaque slice pixel equals the plate, 0 of 3.9 M differ at 2x).
+- Auditorium (`auditorium-qa.html?glroom=1`, default off): plate, crowd (shadow, emote, backrest cut, items, caps, 3-D
+  glasses, phones), litter, the entrance door (sheet + dim twin, slice cut-out), staff trays (vendor, ices, serving:
+  placed by their own screen transform). HTML that stays on top: names, bubbles, screen slides, glow/beam/dust.
+  `?glab=1` + `DD_GLAB` freezes one moment and shows either drawing (`qa-night/tools/glab.mjs`, `gldiff.mjs`).
+- Picture: full house (135), wide, same frozen moment: 3.1-3.4 % of pixels differ by more than 8/255, mostly animated
+  emotes on a different frame; door mid-swing and the aisle vendor match by eye.
+- Speed, uncapped headless 2560x1440, full house (stutuncap): settled 180 -> 282 fps; lights down 111 -> 218 fps (worst
+  118 -> 23 ms); lights up + zoom 96 -> 216 fps (worst 88 -> 17 ms); zoom cycles 175-183 -> 228-296 fps. Not yet
+  timed in the portable OBS at 60/30; the GL room does not draw everything yet (below).
+- Found on the way: the emote sampler (also in live `shared/aud-shots.js` and `shared/transition.js`) split background
+  positions on spaces; Chrome reports NOTHINGBURGER's last frame as `calc(0% - 567px)`, so its cell came out empty
+  (invisible wearer in the shots and the fly-through, likely). Fixed in `gl-emotes.js` only; main untouched.
+- Astra job 10 (session 01a2335a-715e-7123-891d-ce386a4f9b74): lobby inventory, `roxy3d/NOTES-A10-lobby-inventory.md`
+  on its branch. Key point taken: the lobby's front glass and stacked translucent pieces need a sorted quad list, not a
+  depth map; ~575 MiB of art at 2x (marquee ~247 MiB). Astra job 11 (session 01a2336e-7b19-7791-b217-7f6d1b874b9f):
+  lobby phase 2a (plate, occluders, walkers) in its own `shared/gl-lobby.js`, running.
+- Open (auditorium): gold/purple aura, sleepers' z's, seat pass, festival mic, lost glasses, floats, crowd reactions,
+  timed events' own props (beach ball, popcorn pass), aisle lamps, glow/beam/dust and the cinema look in GL (or kept
+  as HTML), the shots and fly-through handing over to the GL room, then OBS timing at 60/30 and the hidden-room first show.
+
+## 1 Dec 2026 (Claude + Astra job 12): WebGL rooms, first OBS timing; the lobby is slower in WebGL
+
+- Owner: hand-rolled WebGL2, no engine library (PixiJS considered). Recorded in `roxy3d/WEBGL-ROOMS-PLAN.md` with the
+  OBS probe: WebGL2 is the only GPU path in OBS 32.2.2 here (WebGPU: no adapter); WebGL2 in a worker works.
+- Auditorium: every prop inside or between room layers now in GL (aura + sparkles, gold/purple cells, beach-ball arms,
+  passed popcorn, seat pass, lost glasses), each checked against the DOM on a frozen frame.
+- Portable OBS, 2560x1440, full house 135, real chat, NVIDIA max-perf on (owner, 30 Nov), stut60 scenario (zooms, two
+  fades each way, zoom during the dark): **60 fps: DOM 6 late, GL 1 late; 30 fps: 0 and 0.** GPU load at 30: DOM 11-17%,
+  GL 10-13%.
+- Astra job 12 (session 01a233c5-1834-7250-aa43-97e12a6ee8e6, `experimental/webgl-lobby` b31688c6): lobby presenters
+  147 -> 3, renderer 6.5 / 5.8 ms median wide / close; pixels vs DOM 0.71% wide, 6.33% close (A/A 0.13 / 0.17%). But
+  uncapped headless the **GL lobby is slower: 91 vs 296 fps settled, 60-79 vs 268-355 during zooms (worst 162 ms)**: it
+  redraws everything each frame, uploads both videos and reruns the weather passes every frame, and builds its list in
+  script; the DOM lobby keeps static tiles and plays video without copies. Codex weekly 61% after the job.
+
+## 2 Dec 2026 (Claude + Astra job 13): the lobby stays HTML
+
+- Owner: "one more round" for the WebGL lobby. Astra job 13 (session 01a2341b-53f3-7df2-aaab-fc01a71680f3) profiled and
+  tried: uncapped 2560x1440 still 78 vs 313 fps settled, 57-73 vs 241-292 in zooms, worst 158 vs 17 ms; GPU draw alone
+  3.7 ms > a whole HTML frame (3.2 ms); script ~8.6 ms a frame; GPU memory 3.8 vs 2.2 GB. Branch reset to job 12's
+  renderer (f3f9db73; measured candidate 862ce80f).
+- Portable OBS, same lobby seed, real chat (Claude): HTML 1 late at 60, 0 at 30; WebGL (job 12 renderer) 963 late at
+  60 (2-25 fps, worst 1,050 ms) and 234 at 30. Decision recorded in `roxy3d/WEBGL-ROOMS-PLAN.md`: WebGL for the
+  auditorium only. Codex weekly 63%.
+
+## 2 Dec 2026 (Claude + Astra job 14): every way to lag less, measured (`roxy3d/LAG-OPTIONS-2DEC.md`)
+
+- Owner: examine all ways to lag less, not only WebGL. Astra job 14 (session 01a23485-36eb-7ba3-ac1a-578a155ea054,
+  `experimental/stream-load` d40aaf6c, `roxy3d/NOTES-A14-stream-load.md`): under stream load (NVENC recording, film under
+  the keyed auditorium, both rooms loaded) at 30 fps the rooms drop 0-1 frames; the **first cut to a hidden room** freezes
+  466 ms (auditorium) / 213 ms (lobby); OBS skipped nothing. At 60 the film-on fades are the problem (423 late).
+- Claude: `rooms-qa.html` (both rooms in one page, QA only) + `roxy3d/tools/switchtest.mjs`. Headless, full houses:
+  the off room hidden = 134-544 ms on switch (OBS today); kept live = 10-57 ms, at a cost of 5-12 late frames in 10 s for
+  the shown room at ~100 fps (own process per room better than one). Not yet confirmed in OBS at 30.
+
+2 Dec 2026 — (Claude) WebGL auditorium under the owner's real stream load (Astra jobs 15/15b, his OBS recording + his
+VLC playing 4K x265, notes `experimental/stream-load` `roxy3d/NOTES-A15-real-load.md`). Job 15 found the GL plate drew
+the grey screen over the keyed film; fixed in 53950a1f (plate alpha 0 inside the screen quad while `film-aperture` is
+on, canvas alpha:true; headless: see-through area = DOM within 1 px). Job 15b, at his 30 fps: HTML 8 late / worst 100 ms
+/ cut stall 437 ms vs WebGL 0 late / 34 ms / 57 ms; WebGL 60 fps synced, 168 uncapped, 53 synced under CPU stress; OBS
+0 skips; film checked at wide, close and mid-fade. Open before any promotion: fine bright flecks on some dark seat backs
+in WebGL close-ups (likely tile bleed, like the litter fix), the shots/fly-through hand-over. Not live.
+
+## 2 Dec 2026 (Claude): the WebGL auditorium goes live
+
+- Owner: "Get webgl live, then research cpu optimization" (after the real-load result, jobs 15/15b).
+- Seat flecks (Astra 15b): the depth map kept only the nearest slice's alpha, so on a nearer slice's soft edge over a
+  farther one a chatter behind both showed through. `room-depth.mjs` now also writes `_depth2` (every other slice
+  under the pixel: highest z, alpha combined); `gl-room.js` covers by both. Headless frozen frames at 3840x2160 with
+  real chat: the orange specks on the seat backs are gone (DOM vs GL crops before/after sent to the owner). One more
+  3840x2160 RGBA8 texture: ~33 MB of GPU memory.
+- Hand-over: `DD_AUD.camHidden` also hides the WebGL canvas and stops its drawing under the screen shots, then paints a
+  fresh frame when the room comes back. Portable QA OBS with a fresh copy of the owner's "Moobies 1440p transitions"
+  (portable collection `OwnerCopy2`: pages on 18771, relay 18772, bridge 18773, film stand-in): T1 -> film -> T2 ->
+  hold -> T3 -> room, and the lobby fly-through cutting into the WebGL auditorium, both recorded with real chat,
+  0 skipped frames, no jump at either hand-over (frame differences), film visible throughout. Videos sent.
+- Default on: `auditorium.html` = the QA page's WebGL room, `?glroom=0` = the HTML room; WebGL failure (no WebGL2,
+  art missing, context lost) reloads with `?glroom=0`. The HTML slices are skipped only when the WebGL room runs.
+- Fixed on the way (live since 1 Dec, found during the rewrite): the shots' and fly-through's emote sampler split
+  `calc(0% - 567px)` positions on spaces (NOTHINGBURGER invisible there); `aud-shots(-qa).js`, `transition(-qa).js`
+  now parse like `gl-emotes.js`.
+- Package/hosted: `package/art.js` adds the depth maps. Docs: `docs/auditorium.md` "WebGL room".
