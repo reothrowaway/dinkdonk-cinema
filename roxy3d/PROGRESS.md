@@ -4442,3 +4442,10 @@ in WebGL close-ups (likely tile bleed, like the litter fix), the shots/fly-throu
   deleted `dist/DinkDonk-Cinema/chat-relay`, which `start-all.bat` uses to start the relay; restored from that zip
   before the build) and smoke-tested on 18775/18776 from a fresh extract: a fresh room's WebGL auditorium seated 22
   from real chat in 2 min, no page errors. The owner's 18770/18765/18790 were off throughout and not started.
+
+## 2 Dec 2026 (Astra job 16) — CPU attribution and two auditorium QA prototypes
+
+- Session `01a236ba-3ecf-7b51-9c52-49366b104aed`, branch `experimental/cpu-research`, baseline `c32b6ce6`. The report and A/B tables are in `roxy3d/NOTES-A16-cpu.md`. Both prototypes are opt-in on `auditorium-qa.html`.
+- Cached prop image keys and deferred matrices saved 1.0–1.1 ms per matched full-house draw. Uncapped settled auditorium rose from 249 to 359 fps normally and 105 to 163 under CPU stress. At 30 fps the browser helpers used 13.78 → 12.00 CPU ms/frame normally and 17.00 → 15.29 under stress. Combined helper working-set peaks at normal 30 were 1,670 and 1,517 MiB. They varied across runs and include the second room.
+- All 18 baseline/prototype rate and load combinations completed. Six 2560×1440 picture pairs differed in zero RGBA pixels at wide, close and during a fade. Suppressing hidden draws took seven plate draws to zero over about 6.5 seconds, but cut benefits varied. Keep it off. Keep OBS priority and browser hardware acceleration as configured. Disabling the latter took both rooms from 60 to about 3 fps.
+- Advance only the prop cache to a paired recording comparison. The stressed 30 fps lobby return cut was 290 ms at baseline and 421 ms in the cache run. This job used portable OBS. The optional owner-OBS/VLC leg and promotion remain open. The QA tools, configuration restoration and process/port checks are documented in the notes.
