@@ -28,14 +28,21 @@ export async function runUncapped({ev,send,url,gl}) {
       wait();
     })`);
   } else await sleep(40000);
+  const digest=names=>createHash('sha256').update(JSON.stringify(names)).digest('hex').slice(0,12);
+  const rosterExpr='DD_FLY.figures().filter(w=>!w.staff).map(w=>w.nick).sort()';
+  const expected=process.argv.find(arg=>arg.startsWith('--match-roster='))?.split('=')[1];
+  const waitStart=performance.now();
+  if (expected) {
+    while (digest(await ev(rosterExpr))!==expected && performance.now()-waitStart<3000) await sleep(100);
+  }
   const census=await ev(`({walkers:document.querySelectorAll('.w:not(.staff)').length,
     gl:document.querySelector('#stage').classList.contains('gl-lobby'),
     plate:document.querySelector('#bgimg').naturalWidth})`);
   if (!census.walkers || census.gl!==gl || census.plate!==3840) throw Error('Unexpected room '+JSON.stringify(census));
-  const digest=names=>createHash('sha256').update(JSON.stringify(names)).digest('hex').slice(0,12);
   if (process.argv.includes('--align-room')) {
-    const roster=await ev('DD_FLY.figures().filter(w=>!w.staff).map(w=>w.nick).sort()');
+    const roster=await ev(rosterExpr);
     census.rosterCount=roster.length; census.rosterHash=digest(roster);
+    if (expected) {census.matchWaitMs=Math.round(performance.now()-waitStart); census.rosterMatched=census.rosterHash===expected;}
   }
   await ev(`(()=>{window.__a12Frames=[]; const cam=document.querySelector('#cam');
     function record(t){const z=Number(/scale\\(([^)]+)\\)/.exec(cam.style.transform)?.[1]) || 1;

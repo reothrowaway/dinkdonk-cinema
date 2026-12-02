@@ -73,3 +73,40 @@ At 1920×1080 with the 3840-pixel source, the paused media and all 44 walkers we
 | Close 2.4× | 0.720% | 6.347% | 6.516% | 6.334% |
 
 The candidate missed the strict close threshold by 0.169 percentage points on the same roster. The A/A variation prevents attributing that small difference solely to the selection change. Both pictures retain the crowd, room geometry and signage. The existing fly-through camera JSON 404 and idle warning were the only reported resource/console issue. [Local frozen frames](../cache/a13/coverage-frozen/comparison.jpg)
+
+## Reproducing the measurements
+
+The measured candidate is `862ce80f`. The unmodified baseline and profile tooling are at `694d8d79`. With the isolated real relay and seeded server running, execute the following commands sequentially on the candidate. Keep the recorded room input in the ignored cache. The performance legs use separate browser processes. The profiler enables the developer timer extension only for its own leg. The image comparison uses the job 12 viewport and frozen-camera procedure.
+
+```powershell
+node roxy3d/tools/lobby-glab.mjs cache/a13/new-profile --costs
+node roxy3d/tools/lobby-cost-summary.mjs cache/a13/new-profile
+node roxy3d/tools/lobby-glab.mjs cache/a13/new-record --uncapped --record-room=cache/a13/new-input.json
+node roxy3d/tools/lobby-glab.mjs cache/a13/new-dom --uncapped --repeat-room=cache/a13/new-input.json --align-room
+node roxy3d/tools/lobby-glab.mjs cache/a13/new-gl --uncapped --gl --repeat-room=cache/a13/new-input.json --align-room
+node roxy3d/tools/lobby-glab.mjs cache/a13/new-frozen --compare-surface
+python roxy3d/tools/lobby-frozen-score.py cache/a13/new-frozen
+```
+
+The CPU profiler and timer-query captures from this job are under `cache/a13/baseline` and `cache/a13/coverage-profile`. Each has separate wide, follow and return files. The uncapped runs contain frame counts, average fps, p95, worst interval and measured zoom range for each segment. Raw captures, recorded room payloads and process IDs stay local.
+
+## Final synchronized timing
+
+Both browsers started measuring 40 seconds after subscribing to the identical saved room stream. They received all 76 records, including the same 52-person initial snapshot, and remained connected to the live chat relay. Hashes of the three named follow targets matched across visits. Each approach reached at least 2.58×. Independent room simulation produced 52 visible non-staff figures at sample start in HTML and 51 in GL. The input and targets were matched, while an individual walker's position or exit could differ between visits. Each leg ran by itself on the RTX 3050. The regular page and renderer were used without profiler or timer-query hooks.
+
+| Segment | HTML fps | Candidate GL fps | HTML p95 / worst ms | Candidate p95 / worst ms |
+|---|---:|---:|---:|---:|
+| Wide | 313.4 | 78.3 | 4.7 / 57.9 | 22.0 / 76.8 |
+| Follow 1 | 292.3 | 68.2 | 5.8 / 17.0 | 24.9 / 157.7 |
+| Return 1 | 248.1 | 57.3 | 7.1 / 19.1 | 30.0 / 79.7 |
+| Follow 2 | 262.9 | 73.0 | 6.7 / 34.0 | 26.6 / 68.5 |
+| Return 2 | 272.5 | 71.9 | 6.6 / 32.1 | 22.0 / 33.2 |
+| Follow 3 | 253.1 | 69.1 | 6.6 / 17.3 | 28.0 / 46.6 |
+| Return 3 | 241.3 | 68.2 | 7.2 / 16.7 | 29.0 / 38.3 |
+| Wide again | 226.5 | 75.7 | 6.8 / 17.1 | 22.0 / 75.5 |
+
+Windows per-process GPU counters sampled the isolated Edge GPU process in each run. HTML used **2,177.0 MiB dedicated and 155.9 MiB shared**. The candidate used **3,841.4 MiB dedicated and 166.0 MiB shared**. These are single samples at different instants, include browser GPU resources, and do not establish peak allocation. The raw counters are beside the respective timing reports in `cache/a13/dom-aligned` and `cache/a13/gl-aligned`.
+
+A final HTML cross-check waited up to three additional seconds for the GL warm-up roster hash to recur naturally. It finished the wait with 49 visible figures and also received every record. Its wide result was 288.1 fps. The exact starting on-screen roster did not recur, so its numbers are excluded from the synchronized table. All recorded Edge and service PIDs exited. Ports 18781, 18782 and 18784 were checked closed, the temporary seed was moved back out of the server cache, and the GPU reservation added by this run was removed.
+
+**Keep the HTML lobby.** The candidate missed average fps and worst frame time in all eight segments. The first wide segment allowed 3.19 ms per HTML frame. In the candidate profile the direct and auxiliary GL draw ranges alone took 3.69 ms wide, before weather, reflections, bitmap transfers or browser composition. Independently, the actor, layer and list CPU groups used 8.59 ms wide. During the profiled follow, auxiliary GPU time fell from 4.23 to 2.83 ms, yet total timed GL draws still took 3.91 ms. Removing the remaining framebuffer checks or vertex uploads alone cannot close both gaps. This is the stopping point for the requested round. The branch tip restores the job 12 renderer byte-for-byte. The measured candidate remains available at `862ce80f` for Claude's portable OBS comparison. Headless measurements establish no 60/30 fps OBS result.
