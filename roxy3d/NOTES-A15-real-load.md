@@ -2,7 +2,11 @@
 
 2 Dec 2026 · `experimental/stream-load`
 
-**The current HTML rooms, with the off room hidden and the legacy OBS looks disabled, leave the most usable headroom of the tested configurations.** They preserve the film and full-resolution art. The separate uncapped HTML auditorium averaged 75–97 fps across equivalent configurations, with worst gaps of 439 and 305 ms. Keeping the off room drawing averaged 79 fps in that probe but had an 893 ms worst gap and substantially slower on-program OBS sources. The WebGL auditorium reached 150 fps in the probe while covering the movie.
+**The fixed WebGL auditorium leaves the most playback headroom with the real movie on screen.** At the owner's 30 fps setting, the fresh HTML reference had eight late frames during lighting changes and a 437 ms page gap on the cut into cinema. Fixed WebGL had zero late frames and a 57 ms cut gap. It averaged 60 fps synced and 168 fps in the separate uncapped probe. Fine bright flecks on some seat backs are visible in WebGL close-ups. The comparison and decoded-film evidence are in [Job 15b](#job-15b-webgl-with-the-film).
+
+## Job 15 before the WebGL film fix
+
+**In the original job 15 tests, the HTML rooms with the off room hidden and the legacy OBS looks disabled left the most usable headroom.** They preserve the film and full-resolution art. The separate uncapped HTML auditorium averaged 75–97 fps across equivalent configurations, with worst gaps of 439 and 305 ms. Keeping the off room drawing averaged 79 fps in that probe but had an 893 ms worst gap and substantially slower on-program OBS sources. The WebGL auditorium reached 150 fps in the probe while covering the movie.
 
 The owner's 30 fps reference reproduced two separate hitches. The auditorium recorded **69 late gaps** on the first run and **25** on the repeat. Every late gap landed in a lighting change, and both runs reached **100 ms**. The first cut into the hidden auditorium had a **738 ms page gap**, then **755 ms** on the repeat. The lobby's regular scenario had zero late gaps in either run, but its first cut had a **409 ms gap**, then **656 ms**. OBS recorded all four room scenarios with zero render or output skips. A viewer can see a stalled browser source in a recording whose encoder meets every deadline.
 
@@ -414,4 +418,208 @@ After the last recording I closed the QA OBS instance gracefully and closed the 
 
 Private timing samples, per-process counters, decoded verification stills and hook events are in the ignored local folder `roxy3d/qa-night/a15/`. The report covers local recording with the stream encoder. Upstream delivery and the cause of the one OBS crash remain unverified.
 
-STATUS: done - Completed the stream-load comparison and verified restoration of the owner's setup.
+## Job 15b: WebGL with the film
+
+The five legs used the same 4K HEVC encode, installed OBS/VLC, NVENC profile, real DGG relay and full-house seed as job 15. The off-screen room stayed hidden. The QA server served `experimental/webgl-rooms` at `53950a1f`. The two live pages, the QA auditorium and its renderer matched that commit. There were 135–136 auditorium walkers in each run, no captured page exceptions, and a successful VLC texture hook for the entire measured auditorium scenario in all five legs. The labels below refer only to this new series.
+
+| Auditorium | Page fps | Late frames | Worst frame gap | Page gap on cut into cinema | OBS render / output skips during scenario |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| HTML at the owner's 30 fps | 30 | 8 | 100 ms | 437 ms | 0 / 0 |
+| Fixed WebGL at 30 fps | 30 | 0 | 34 ms | 57 ms | 0 / 0 |
+| Fixed WebGL synced at 60 | 60 | 15 | 33 ms | 50 ms | 0 / 0 |
+| Fixed WebGL uncapped in Edge | 168 | 3 | 40 ms | 63 ms | 0 / 0 |
+| Fixed WebGL synced at 60 with CPU stress | 53 | 686 | 67 ms | 209 ms | 0 / 0 |
+
+At 30 fps, the WebGL auditorium met its frame deadline through all four lighting steps. The HTML reference averaged 29–30 fps during those steps but had individual gaps up to 100 ms. At synced 60 the four WebGL fades averaged **60, 60, 60 and 58 fps**. The first HTML 60 run in job 15 averaged **34, 38, 36 and 25 fps** in those same steps. Only the 30 fps reference was repeated in this sitting.
+
+The uncapped WebGL auditorium had a p95 gap of **8.9 ms**. With the extra Edge page open, the on-program OBS auditorium still averaged **59 fps** with zero OBS skips. The unchanged HTML lobby averaged **52 fps in OBS** during its uncapped leg and OBS recorded six render skips and six output skips. Both 30 fps lobby runs had zero late frames during their regular scenarios. The raw page gap on the return to lobby was 501 ms in the reference and 337 ms in the WebGL run.
+
+The encoded image switched to cinema **150 ms** after the cut request in both 30 fps recordings. The longest nearly unchanged span after that switch was **783 ms with HTML** and **500 ms with WebGL**. During the uncapped leg the same measure reached 1,850 ms with a 63 ms page gap. This whole-frame luma threshold also counts quiet movie shots as nearly unchanged. The clearest cut improvement is how quickly the auditorium page resumes delivering frames.
+
+At 30 fps the auditorium's average GPU utilization fell from **33.5% to 27.7%**, its scenario peak board memory fell from **4,710 to 4,451 MiB**, and its OBS browser-helper local-memory peak fell from **1,725 to 1,622 MiB**. Whole-recording board peaks went the other way, from **4,806 to 4,978 MiB**. The uncapped recording peaked at **5,627 of 6,144 MiB**, leaving **517 MiB**. These measurements support a frame-timing gain. A fixed whole-board saving of 800 MiB did not recur.
+
+With eight CPU workers active, the auditorium averaged **53 fps** at **79.5% host CPU**. The fades ran at **46, 51, 42 and 49 fps**. The unchanged lobby fell to **41 fps** at **85.3% host CPU**. OBS recorded zero render and output skips during both scenarios. The earlier HTML stress run averaged 26 fps in cinema under the same worker configuration, with higher measured host utilization. CPU contention can still produce visible gaps in both rooms.
+
+### Film and room appearance
+
+For each auditorium recording I decoded 1920×1080 frame pairs at wide, close and midway through each lighting direction. The screen's four corners came from the on-program page at the sample timestamps. I compared the same visible area inside the screen at each timestamp. The values below are mean absolute luma change on a 0–255 scale. The last column independently compares the VLC capture with the composed scene at the end of the auditorium scenario. The earlier opaque WebGL plate had produced zero change in the wide check.
+
+| Leg | Wide | Close | Lights down | Lights up | Source / scene luma correlation |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| ref30b | 3.37 | 3.16 | 1.25 | 1.06 | 0.986 |
+| webgl30 | 10.54 | 14.08 | 7.58 | 1.79 | 0.996 |
+| webgl60 | 10.78 | 92.89* | 5.45 | 19.40 | 0.989 |
+| webgl-edge | 3.82 | 4.67 | 3.11 | 3.25 | 0.998 |
+| webgl60-cpu | 7.60 | 35.79 | 3.36 | 6.92 | 0.997 |
+
+\* The regular synced-60 close-ups followed patrons with at most 0.5% of the sampled screen interior in frame. A separate seven-second recording at synced 60 used the panel's screen camera. At 1.91×, the entire interior was visible and two frames 1.42 seconds apart showed different movie shots. This extra recording contributes only the starred visual check. The other close checks select the timed follow with the largest shared screen area, 26–41% of the interior.
+
+At recording resolution the movie stayed within the angled screen in fixed WebGL. A dark HTML close-up showed a row of pale stair steps along the lower screen edge. The corresponding WebGL close-up had a clean diagonal edge. The films were at different playback times. The wall lights, teal glow below the screen, legible name labels and projector beam were present in the HTML and WebGL auditorium captures. Dust flecks were visible in the beam outside the screen. I saw no obvious beam, name or dust overlay across the movie in the inspected frames. Individual particle positions and exact glow colors vary with time and film content.
+
+The remaining visible difference was at the seats. Thin light or gold-colored flecks showed along several dark seat backs in the WebGL close-up. The corresponding HTML seats looked smooth. The difference is easiest to see on the front accessible row at 1080p. All five lobby recordings showed the rainy lobby, chatters and chat bubbles after the return cut, and a populated lobby during the zoom.
+
+The private proof sheets and matched seat crop are in `roxy3d/qa-night/a15b/`, alongside the raw counters. For future runs, pass `--film-samples` to `real-load.mjs`, then run `real-load-film.py <directory> <label> <ffmpeg>` before deleting the recording. The two samples come 2.00 and 3.25 seconds into each selected step. The five timed legs and the separate screen close-up produced six recordings totaling 1,695,492,014 bytes. All six were deleted. The original OBS INIs, live collection, profile settings and VLC preferences passed their post-run checksum checks. OBS again selected the owner's original collection and profile.
+
+### Board headroom across each recording
+
+| Leg | Peak board MiB | Smallest sampled free MiB | Peak board % | Peak GPU busy % |
+| --- | --- | --- | --- | --- |
+| ref30b | 4806 | 1338 | 78.2 | 61 |
+| webgl30 | 4978 | 1166 | 81.0 | 38 |
+| webgl60 | 5239 | 905 | 85.3 | 55 |
+| webgl-edge | 5627 | 517 | 91.6 | 100 |
+| webgl60-cpu | 4500 | 1644 | 73.2 | 55 |
+
+| Leg | First successful VLC hook after cinema cut, ms | Seconds hooked / auditorium scenario seconds |
+| --- | --- | --- |
+| ref30b | 49 | 110.1 / 110.1 |
+| webgl30 | 27 | 110.1 / 110.1 |
+| webgl60 | 41 | 110.1 / 110.1 |
+| webgl-edge | 35 | 110.3 / 110.3 |
+| webgl60-cpu | 74 | 110.2 / 110.2 |
+
+### Auditorium
+
+| Leg | Walkers | Page fps | Late | p95 ms | Worst ms | OBS render skips/frames | Output skips/frames | OBS render ms | Host / OBS CPU % | GPU / encode / decode % |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| ref30b | 135 | 30 | 8 | 33.4 | 100 | 0/6606 | 0/6606 | 0.46 | 23.4 / 1.12 | 33.5 / 24.0 / 7.4 |
+| webgl30 | 135 | 30 | 0 | 33.4 | 34 | 0/6604 | 0/6604 | 0.43 | 16.5 / 1.16 | 27.7 / 23.9 / 7.0 |
+| webgl60 | 135 | 60 | 15 | 16.8 | 33 | 0/6605 | 0/6606 | 0.48 | 20.7 / 1.24 | 42.7 / 24.1 / 7.4 |
+| webgl-edge | 135 | 168 | 3 | 8.9 | 40 | 0/6616 | 0/6616 | 0.57 | 39.6 / 1.32 | 97.9 / 21.5 / 6.5 |
+| webgl60-cpu | 136 | 53 | 686 | 33.3 | 67 | 0/6614 | 0/6614 | 0.88 | 79.5 / 1.73 | 45.3 / 24.1 / 7.2 |
+
+| Leg | Board peak MiB | PDH OBS* | PDH CEF* | PDH VLC* | PDH Edge* | PDH largest CEF PID* | 3D % OBS / CEF / VLC | VLC decode % |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| ref30b | 4710 | 494 | 2837 | 784 | 129 | 2837 | 7.6 / 13.6 / 0.4 | 7.6 |
+| webgl30 | 4451 | 534 | 2648 | 784 | 98 | 2648 | 12.8 / 8.1 / 0.4 | 7.5 |
+| webgl60 | 4465 | 20037 | 2624 | 784 | 165 | 2624 | 13.9 / 20.5 / 0.4 | 7.4 |
+| webgl-edge | 5356 | 31076 | 2411 | 785 | 1204 | 2411 | 3.1 / 15.6 / 0.4 | 6.6 |
+| webgl60-cpu | 4091 | 78130 | 2158 | 785 | 145 | 2158 | 14.0 / 23.4 / 0.4 | 7.5 |
+
+| Leg | Kernel samples | Local peak OBS MiB | Local peak CEF MiB | Local peak VLC MiB | Local peak Edge MiB |
+| --- | --- | --- | --- | --- | --- |
+| ref30b | 54 | 306 | 1725 | 782 | 124 |
+| webgl30 | 55 | 321 | 1622 | 782 | 93 |
+| webgl60 | 55 | 306 | 1568 | 782 | 161 |
+| webgl-edge | 55 | 306 | 1142 | 783 | 948 |
+| webgl60-cpu | 54 | 321 | 1702 | 782 | 139 |
+
+| Leg | Before cut | First callback ms | Longest gap in first 2 s, ms | Cut render skips | Cut output skips | Scene change in MP4, ms | Longest near-static output, ms |
+| --- | --- | --- | --- | --- | --- | --- | --- |
+| ref30b | hidden | 36 | 437 | 0 | 0 | 150 | 783 |
+| webgl30 | hidden | 29 | 57 | 0 | 0 | 150 | 500 |
+| webgl60 | hidden | 34 | 50 | 0 | 0 | 150 | 767 |
+| webgl-edge | hidden | 32 | 63 | 0 | 0 | 133 | 1850 |
+| webgl60-cpu | hidden | 112 | 209 | 0 | 0 | 150 | 1000 |
+
+| Step | ref30b | webgl30 | webgl60 | webgl-edge |
+| --- | --- | --- | --- | --- |
+| settled wide | 30 / 33.4 / 34 / 0 | 30 / 33.4 / 33 / 0 | 60 / 16.7 / 17 / 0 | 182 / 7.3 / 40 / 1 |
+| zoom 2.6 follow #1 | 30 / 33.4 / 34 / 0 | 30 / 33.4 / 33 / 0 | 60 / 16.8 / 17 / 0 | 183 / 7.2 / 12 / 0 |
+| back to wide #1 | 30 / 33.4 / 33 / 0 | 30 / 33.4 / 33 / 0 | 60 / 16.8 / 17 / 0 | 221 / 6.1 / 10 / 0 |
+| zoom 2.6 follow #2 | 30 / 33.4 / 34 / 0 | 30 / 33.4 / 33 / 0 | 60 / 16.8 / 17 / 0 | 182 / 7.5 / 19 / 0 |
+| back to wide #2 | 30 / 33.4 / 33 / 0 | 30 / 33.4 / 34 / 0 | 60 / 16.7 / 17 / 0 | 159 / 8.4 / 14 / 0 |
+| zoom 2.6 follow #3 | 30 / 33.4 / 33 / 0 | 30 / 33.4 / 34 / 0 | 60 / 16.7 / 17 / 0 | 165 / 8.2 / 14 / 0 |
+| back to wide #3 | 30 / 33.4 / 34 / 0 | 30 / 33.4 / 34 / 0 | 60 / 16.8 / 17 / 0 | 169 / 7.8 / 12 / 0 |
+| lights down | 30 / 33.4 / 67 / 2 | 30 / 33.4 / 33 / 0 | 60 / 16.7 / 33 / 1 | 154 / 9.5 / 34 / 1 |
+| settled dark | 30 / 33.4 / 34 / 0 | 30 / 33.4 / 34 / 0 | 60 / 16.8 / 17 / 0 | 147 / 8.8 / 16 / 0 |
+| zoom follow (dark) | 30 / 33.4 / 33 / 0 | 30 / 33.4 / 34 / 0 | 60 / 16.7 / 17 / 0 | 133 / 9.7 / 15 / 0 |
+| wide (dark) | 30 / 33.4 / 33 / 0 | 30 / 33.4 / 34 / 0 | 60 / 16.7 / 17 / 0 | 127 / 10.1 / 17 / 0 |
+| lights up + zoom follow | 30 / 33.4 / 67 / 1 | 30 / 33.4 / 34 / 0 | 60 / 16.8 / 17 / 0 | 133 / 11.2 / 18 / 0 |
+| wide | 30 / 33.4 / 33 / 0 | 30 / 33.4 / 33 / 0 | 60 / 16.8 / 17 / 0 | 191 / 7.1 / 11 / 0 |
+| lights down + wide | 30 / 33.4 / 34 / 0 | 30 / 33.4 / 34 / 0 | 60 / 16.8 / 17 / 0 | 155 / 10.3 / 23 / 0 |
+| lights up | 29 / 33.4 / 100 / 5 | 30 / 33.4 / 34 / 0 | 58 / 16.8 / 33 / 14 | 172 / 9.0 / 27 / 1 |
+| settled wide 2 | 30 / 33.4 / 34 / 0 | 30 / 33.4 / 34 / 0 | 60 / 16.7 / 17 / 0 | 193 / 7.1 / 13 / 0 |
+
+| Step | webgl60-cpu |
+| --- | --- |
+| settled wide | 59 / 16.8 / 33 / 30 |
+| zoom 2.6 follow #1 | 60 / 16.7 / 33 / 1 |
+| back to wide #1 | 59 / 16.7 / 33 / 2 |
+| zoom 2.6 follow #2 | 60 / 16.8 / 33 / 1 |
+| back to wide #2 | 58 / 16.8 / 33 / 7 |
+| zoom 2.6 follow #3 | 57 / 16.8 / 33 / 14 |
+| back to wide #3 | 60 / 16.7 / 33 / 1 |
+| lights down | 46 / 33.4 / 50 / 105 |
+| settled dark | 43 / 33.4 / 34 / 138 |
+| zoom follow (dark) | 57 / 33.2 / 67 / 15 |
+| wide (dark) | 54 / 33.3 / 50 / 22 |
+| lights up + zoom follow | 51 / 33.4 / 67 / 71 |
+| wide | 58 / 16.8 / 33 / 9 |
+| lights down + wide | 42 / 33.4 / 67 / 128 |
+| lights up | 49 / 33.4 / 50 / 85 |
+| settled wide 2 | 54 / 33.3 / 50 / 57 |
+
+| Paired run | OBS source fps with Edge open | OBS source p95 ms | Worst ms | Late at 60 |
+| --- | --- | --- | --- | --- |
+| webgl-edge | 59 | 16.8 | 50 | 139 |
+
+### Lobby
+
+| Leg | Walkers | Page fps | Late | p95 ms | Worst ms | OBS render skips/frames | Output skips/frames | OBS render ms | Host / OBS CPU % | GPU / encode / decode % |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| ref30b | 35 | 30 | 0 | 33.4 | 34 | 0/5163 | 0/5163 | 0.41 | 20.6 / 1.30 | 23.4 / 25.0 / 18.9 |
+| webgl30 | 37 | 30 | 0 | 33.4 | 34 | 0/5163 | 0/5163 | 0.41 | 21.9 / 1.31 | 24.5 / 24.7 / 19.8 |
+| webgl60 | 40 | 59 | 114 | 16.8 | 50 | 0/5165 | 0/5165 | 0.43 | 27.3 / 1.45 | 39.8 / 24.9 / 18.5 |
+| webgl-edge | 49 | 161 | 11 | 10.7 | 93 | 6/5172 | 6/5172 | 0.77 | 66.7 / 1.63 | 76.7 / 22.4 / 17.2 |
+| webgl60-cpu | 40 | 41 | 1344 | 50.0 | 100 | 0/5173 | 0/5173 | 0.84 | 85.3 / 1.72 | 35.2 / 25.5 / 20.7 |
+
+| Leg | Board peak MiB | PDH OBS* | PDH CEF* | PDH VLC* | PDH Edge* | PDH largest CEF PID* | 3D % OBS / CEF / VLC | VLC decode % |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| ref30b | 4702 | 485 | 2870 | 770 | 126 | 2870 | 17.4 / 11.2 / 0.1 | 7.7 |
+| webgl30 | 4877 | 520 | 3068 | 770 | 166 | 3068 | 16.3 / 10.4 / 0.1 | 7.8 |
+| webgl60 | 5239 | 29653 | 3297 | 770 | 128 | 3297 | 18.1 / 25.3 / 0.1 | 7.7 |
+| webgl-edge | 5572 | 43535 | 2230 | 771 | 1957 | 2230 | 5.0 / 15.1 / 0.1 | 7.1 |
+| webgl60-cpu | 4500 | 81086 | 2724 | 771 | 151 | 2724 | 16.5 / 19.7 / 0.1 | 7.4 |
+
+| Leg | Kernel samples | Local peak OBS MiB | Local peak CEF MiB | Local peak VLC MiB | Local peak Edge MiB |
+| --- | --- | --- | --- | --- | --- |
+| ref30b | 43 | 247 | 1810 | 768 | 119 |
+| webgl30 | 43 | 258 | 1857 | 768 | 161 |
+| webgl60 | 43 | 247 | 1846 | 768 | 106 |
+| webgl-edge | 42 | 241 | 1242 | 769 | 1163 |
+| webgl60-cpu | 43 | 243 | 1885 | 768 | 103 |
+
+| Leg | Before cut | First callback ms | Longest gap in first 2 s, ms | Cut render skips | Cut output skips | Scene change in MP4, ms | Longest near-static output, ms |
+| --- | --- | --- | --- | --- | --- | --- | --- |
+| ref30b | hidden | 24 | 501 | 0 | 0 | 150 | 483 |
+| webgl30 | hidden | 21 | 337 | 0 | 0 | 150 | 383 |
+| webgl60 | hidden | 27 | 272 | 0 | 0 | 150 | 333 |
+| webgl-edge | hidden | 21 | 199 | 0 | 0 | 133 | 267 |
+| webgl60-cpu | hidden | 42 | 446 | 0 | 0 | 133 | 767 |
+
+| Step | ref30b | webgl30 | webgl60 | webgl-edge |
+| --- | --- | --- | --- | --- |
+| settled wide | 30 / 33.4 / 34 / 0 | 30 / 33.4 / 34 / 0 | 60 / 16.7 / 33 / 2 | 170 / 8.9 / 65 / 2 |
+| zoom 2.6 follow #1 | 30 / 33.4 / 34 / 0 | 30 / 33.4 / 33 / 0 | 56 / 33.3 / 33 / 20 | 209 / 8.9 / 19 / 0 |
+| back to wide #1 | 30 / 33.4 / 33 / 0 | 30 / 33.4 / 34 / 0 | 58 / 16.8 / 33 / 10 | 173 / 12.0 / 22 / 0 |
+| zoom 2.6 follow #2 | 30 / 33.4 / 34 / 0 | 30 / 33.4 / 33 / 0 | 55 / 33.3 / 50 / 23 | 131 / 13.8 / 93 / 1 |
+| back to wide #2 | 30 / 33.4 / 33 / 0 | 30 / 33.4 / 33 / 0 | 59 / 16.8 / 34 / 5 | 122 / 15.6 / 31 / 1 |
+| zoom 2.6 follow #3 | 30 / 33.4 / 33 / 0 | 30 / 33.4 / 34 / 0 | 58 / 16.8 / 33 / 8 | 174 / 10.8 / 32 / 1 |
+| back to wide #3 | 30 / 33.4 / 33 / 0 | 30 / 33.4 / 34 / 0 | 53 / 33.3 / 33 / 27 | 139 / 15.3 / 83 / 1 |
+| zoom 2.6 follow #4 | 30 / 33.4 / 34 / 0 | 30 / 33.4 / 33 / 0 | 58 / 16.8 / 33 / 11 | 145 / 12.5 / 32 / 1 |
+| back to wide #4 | 30 / 33.4 / 34 / 0 | 30 / 33.4 / 33 / 0 | 60 / 16.8 / 17 / 0 | 137 / 14.7 / 41 / 1 |
+| follow next arrival | 30 / 33.4 / 34 / 0 | 30 / 33.4 / 34 / 0 | 60 / 16.7 / 33 / 5 | 178 / 8.9 / 31 / 1 |
+| wide | 30 / 33.4 / 34 / 0 | 30 / 33.4 / 34 / 0 | 59 / 16.8 / 33 / 3 | 179 / 8.4 / 17 / 0 |
+| settled wide 2 | 30 / 33.4 / 34 / 0 | 30 / 33.4 / 34 / 0 | 60 / 16.8 / 17 / 0 | 146 / 10.6 / 35 / 2 |
+
+| Step | webgl60-cpu |
+| --- | --- |
+| settled wide | 46 / 33.4 / 50 / 256 |
+| zoom 2.6 follow #1 | 54 / 33.3 / 67 / 23 |
+| back to wide #1 | 42 / 50.0 / 84 / 55 |
+| zoom 2.6 follow #2 | 43 / 33.4 / 100 / 73 |
+| back to wide #2 | 30 / 66.7 / 67 / 82 |
+| zoom 2.6 follow #3 | 33 / 50.0 / 83 / 113 |
+| back to wide #3 | 30 / 50.1 / 83 / 85 |
+| zoom 2.6 follow #4 | 27 / 66.7 / 83 / 112 |
+| back to wide #4 | 29 / 50.1 / 67 / 92 |
+| follow next arrival | 44 / 33.4 / 50 / 146 |
+| wide | 31 / 50.1 / 67 / 109 |
+| settled wide 2 | 46 / 33.4 / 50 / 198 |
+
+| Paired run | OBS source fps with Edge open | OBS source p95 ms | Worst ms | Late at 60 |
+| --- | --- | --- | --- | --- |
+| webgl-edge | 52 | 33.4 | 150 | 628 |
+
+STATUS: done - Verified moving film and measured fixed WebGL under normal, uncapped and CPU-stressed recording loads.

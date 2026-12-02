@@ -105,6 +105,14 @@ async function cdpPage(port,match) {
   throw Error('Page target unavailable on '+port);
 }
 const census="({walkers:document.querySelectorAll('.w').length,seated:document.querySelectorAll('.w.sit').length,hidden:document.hidden,keyed:document.documentElement.classList.contains('film-aperture'),gl:!!document.querySelector('#stage.glroom'),width:innerWidth,height:innerHeight,dpr:devicePixelRatio})";
+const filmSteps = new Set(['settled wide', 'zoom 2.6 follow #1', 'zoom 2.6 follow #2',
+  'zoom 2.6 follow #3', 'lights down', 'lights up']);
+// Project the page's screen into the recorded 1920x1080 frame from the 2560x1440 source.
+const recordedScreen = `(() => {
+  const b = document.getElementById('world').getBoundingClientRect();
+  return Array.from(document.getElementById('screenpoly').points, p => [
+    (b.left + p.x * b.width / 1920) * .75, (b.top + p.y * b.height / 1080) * .75]);
+})()`;
 async function configure() {
   assert.equal((await obs('GetSceneCollectionList')).currentSceneCollectionName,'QA real load');
   assert.equal((await obs('GetProfileList')).currentProfileName,'Angelthump h264 1440p');
@@ -229,7 +237,18 @@ async function measure(room) {
       r.steps.push({name,stats:await snap(),at:await measured('performance.now()')});
       if(mode==='edge') r.obsSteps.push({name,at:await ev('performance.now()')});
       for(const c of commands) await cmd(room,c);
-      await sleep(seconds*1000);
+      if (process.argv.includes('--film-samples') && room === 'auditorium' && filmSteps.has(name)) {
+        const start = Date.now();
+        r.filmSamples ??= [];
+        for (const offset of [2000, 3250]) {
+          await sleep(Math.max(0, start + offset - Date.now()));
+          const [quad, status] = await Promise.all([ev(recordedScreen), obs('GetRecordStatus')]);
+          r.filmSamples.push({name, recMs: status.outputDuration, quad});
+        }
+        await sleep(Math.max(0, start + seconds * 1000 - Date.now()));
+      } else {
+        await sleep(seconds * 1000);
+      }
     }
     r.steps.push({name:'end',stats:await snap(),at:await measured('performance.now()')});
     r.times=await measured('window.__done=true;__times');assert(r.times.length>100);

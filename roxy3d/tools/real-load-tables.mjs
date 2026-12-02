@@ -44,7 +44,9 @@ table(['Leg','Peak board MiB','Smallest sampled free MiB','Peak board %','Peak G
 if(hooks.length) {
   const rows=legs.map(leg=>{
     const r=leg.rooms.auditorium,cut=r.cut0.wall,start=r.steps[0].stats.wall,end=r.steps.at(-1).stats.wall;
-    if(cut<hooks[0].wall||end>hooks.at(-1).wall) return [leg.label,'—','—'];
+    // At a fresh OBS startup the first logged capture event can be the requested cut's hook.
+    const firstHookAtCut=hooks[0].on && hooks[0].wall>=cut && hooks[0].wall<=cut+2000;
+    if((cut<hooks[0].wall&&!firstHookAtCut)||end>hooks.at(-1).wall) return [leg.label,'—','—'];
     let active=hooks.findLast(h=>h.wall<=start)?.on??false,prior=start,total=0;
     for(const h of hooks.filter(h=>h.wall>start&&h.wall<end)) {
       if(active) total+=h.wall-prior;
