@@ -69,3 +69,9 @@ emote atlas 16-64 MB. Today the same pictures live in Chrome's image cache and t
   picture (speech bubbles, controls).
 - **Worth testing once each room is one canvas:** rendering in a worker (OffscreenCanvas) so chat and DOM work cannot
   hold a frame; BC7 textures for the big art (about a quarter of the memory, no PNG decode on a cut), only after a pixel A/B.
+- **The lobby stays HTML; WebGL is for the auditorium only** (2 Dec 2026, after the owner's "one more round", Astra
+  job 13). The HTML lobby draws its mostly still picture from Chrome's cached layers and plays its videos without copies:
+  313 fps uncapped against 78 for the WebGL lobby, whose GPU work alone (3.7 ms) is longer than a whole HTML frame
+  (3.2 ms), plus ~8.6 ms of script and 1.7 GB more GPU memory. In the portable OBS the WebGL lobby fell to 2-25 fps
+  (963 late frames at 60, 234 at 30) against 1 and 0 for HTML. Branch `experimental/webgl-lobby` keeps the work for
+  reference. The auditorium gains (HTML repaints thousands of pieces in a fade): 1 late frame at 60 against 6.

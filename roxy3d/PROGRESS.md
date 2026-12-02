@@ -4388,3 +4388,13 @@ full room record ~130 seated) / 18775 (fresh room); no Astra GPU window during m
   uncapped headless the **GL lobby is slower: 91 vs 296 fps settled, 60-79 vs 268-355 during zooms (worst 162 ms)**: it
   redraws everything each frame, uploads both videos and reruns the weather passes every frame, and builds its list in
   script; the DOM lobby keeps static tiles and plays video without copies. Codex weekly 61% after the job.
+
+## 2 Dec 2026 (Claude + Astra job 13): the lobby stays HTML
+
+- Owner: "one more round" for the WebGL lobby. Astra job 13 (session 01a2341b-53f3-7df2-aaab-fc01a71680f3) profiled and
+  tried: uncapped 2560x1440 still 78 vs 313 fps settled, 57-73 vs 241-292 in zooms, worst 158 vs 17 ms; GPU draw alone
+  3.7 ms > a whole HTML frame (3.2 ms); script ~8.6 ms a frame; GPU memory 3.8 vs 2.2 GB. Branch reset to job 12's
+  renderer (f3f9db73; measured candidate 862ce80f).
+- Portable OBS, same lobby seed, real chat (Claude): HTML 1 late at 60, 0 at 30; WebGL (job 12 renderer) 963 late at
+  60 (2-25 fps, worst 1,050 ms) and 234 at 30. Decision recorded in `roxy3d/WEBGL-ROOMS-PLAN.md`: WebGL for the
+  auditorium only. Codex weekly 63%.
