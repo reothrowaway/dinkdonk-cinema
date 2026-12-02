@@ -4,7 +4,7 @@
  *
  *   const room = GLRoom.create(stageEl, { scale: () => SB stage scale });
  *   await room.load({ lit, dim, depth })     // URLs; depth = roxy3d/tools/room-depth.mjs output (z_index + alpha)
- *   room.draw({ cam: { x, y, z }, fade, sprites })   // once per page frame
+ *   room.draw({ cam: { x, y, z }, fade, sprites, hole })   // once per page frame; hole = the screen's 4 corners in keyed OBS
  *
  * Coordinates are the page's: stage px of the 1920 x 1080 layout; the camera is the page's own (#cam's
  * translate(960 - x*z, 540 - y*z) scale(z)). The canvas is sized to the pixels it covers (stage scale x
@@ -31,10 +31,16 @@
       return (s - vec2(960.0, 540.0)) / uCam.z + uCam.xy; }`;
   const FS_PLATE = `#version 300 es
     precision highp float; out vec4 o;
-    uniform sampler2D uLit, uDim; uniform float uFade;
+    uniform sampler2D uLit, uDim; uniform float uFade; uniform vec2 uHole[4]; uniform float uHoleOn;
     ${STAGE}
+    float side(vec2 a, vec2 b, vec2 p) { vec2 e = b - a, d = p - a; return e.x * d.y - e.y * d.x; }
     void main() {
-      vec2 uv = stageAt(gl_FragCoord.xy) / vec2(1920.0, 1080.0);
+      vec2 s = stageAt(gl_FragCoord.xy);
+      if (uHoleOn > 0.5) {   // keyed OBS: the film shows through the screen (the page's film-aperture clip-path on #bg)
+        float a = side(uHole[0], uHole[1], s), b = side(uHole[1], uHole[2], s), c = side(uHole[2], uHole[3], s), d = side(uHole[3], uHole[0], s);
+        if ((a >= 0.0 && b >= 0.0 && c >= 0.0 && d >= 0.0) || (a <= 0.0 && b <= 0.0 && c <= 0.0 && d <= 0.0)) { o = vec4(0.0); return; }
+      }
+      vec2 uv = s / vec2(1920.0, 1080.0);
       vec3 c = mix(texture(uLit, uv).rgb, texture(uDim, uv).rgb, uFade);
       o = vec4(c, 1.0);
     }`;
@@ -108,7 +114,7 @@
     canvas.id = 'glroom';
     canvas.style.cssText = `position:absolute;left:0;top:0;width:1920px;height:1080px;pointer-events:none;z-index:${zIndex}`;
     stage.insertBefore(canvas, before || stage.firstChild);
-    const gl = canvas.getContext('webgl2', { premultipliedAlpha: true, alpha: false, antialias: false, depth: false, stencil: false });
+    const gl = canvas.getContext('webgl2', { premultipliedAlpha: true, alpha: true, antialias: false, depth: false, stencil: false });
     if (!gl) throw new Error('no WebGL2');
     gl.pixelStorei(gl.UNPACK_COLORSPACE_CONVERSION_WEBGL, gl.NONE);
     const compile = (vs, fs) => {
@@ -206,7 +212,7 @@
     }
     let data = new Float32Array(FLOATS * 6 * 512);
     const stats = { sprites: 0, ms: 0 };
-    function draw({ cam, fade = 0, sprites = [], cut = null }) {
+    function draw({ cam, fade = 0, sprites = [], cut = null, hole = null }) {
       if (!ready || gl.isContextLost()) return false;
       const t0 = performance.now();
       stats.draws = 1;
@@ -217,6 +223,8 @@
       gl.uniform3f(plateProg.loc.uCam, cam.x, cam.y, cam.z);
       gl.uniform2f(plateProg.loc.uCanvas, canvas.width, canvas.height);
       gl.uniform1f(plateProg.loc.uFade, fade);
+      gl.uniform1f(plateProg.loc.uHoleOn, hole ? 1 : 0);
+      if (hole) gl.uniform2fv(plateProg.loc['uHole[0]'], hole.flat());
       gl.activeTexture(gl.TEXTURE0); gl.bindTexture(gl.TEXTURE_2D, T.lit); gl.uniform1i(plateProg.loc.uLit, 0);
       gl.activeTexture(gl.TEXTURE1); gl.bindTexture(gl.TEXTURE_2D, T.dim); gl.uniform1i(plateProg.loc.uDim, 1);
       gl.bindVertexArray(plateVao);

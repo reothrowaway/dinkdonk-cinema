@@ -1827,7 +1827,8 @@
     for (const e of list) sprites.push(...e.out);
     // the camera as #cam draws it (rounded the same way)
     const z = +cam.z.toFixed(4), tx = +(960 - cam.x * cam.z).toFixed(2), ty = +(540 - cam.y * cam.z).toFixed(2);
-    glRoom.draw({ cam: { x: (960 - tx) / z, y: (540 - ty) / z, z }, fade: layers?.dim ? +dimFade.bgText : 0, sprites, cut });
+    glRoom.draw({ cam: { x: (960 - tx) / z, y: (540 - ty) / z, z }, fade: layers?.dim ? +dimFade.bgText : 0, sprites, cut,
+      hole: document.documentElement.classList.contains('film-aperture') ? screenPoly : null });
   }
 
   // The closed door is also in the static depth slices; while the door moves, those pixels are cut out of
