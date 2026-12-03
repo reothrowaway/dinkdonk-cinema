@@ -223,3 +223,204 @@ The collector accepts `node roxy3d/tools/cpu-research.mjs LABEL RATE VARIANT ACT
 Use the established portable executable with profile and collection both named A16, a Lobby scene with browser input `lobby` and an Auditorium scene with input `auditorium`. Each input is 2560×1440, with shutdown and reload on activation disabled. Use a Cut transition. Save the exact portable OBS PID in the private `roxy3d/qa-night/a16/obs.pid`. The QA DevTools and WebSocket ports are 18783 and 18784. The uncapped Edge uses its own profile, the established Edge executable and DevTools on 18785. The collector checks the active profile and collection and verifies that recording and streaming are off. Room source URLs use only the QA ports. The bridge is disabled. Local JSON, profiler stacks and pictures stay in the ignored QA folder. The source pages contain real chatters.
 
 Run `python roxy3d/tools/cpu-tables.py full-normal full-stress bench costs` from the checkout to regenerate the tables. The Windows counter helper needs read access to the portable processes. The sampled working sets include shared mappings and can vary as rooms warm. The private output includes raw samples and matched PNGs. Use `python roxy3d/tools/cpu-pictures.py` to verify every channel and generate the contact sheet. Use `cpu-edge.ps1` for the six isolated uncapped runs and `cpu-acceleration.ps1` for the portable restart comparison. `cpu-thread-names.ps1 -ObsId <portable OBS PID>` emits the Windows thread-name map used alongside trace metadata.
+
+## Paired real-load test (16b)
+
+**Recommend promoting `a16=matrix` to the live auditorium for CPU headroom.** Auditorium helper CPU fell in all four adjacent normal 30 fps comparisons. The pooled saving was **9.4%** at the owner's rate and **17.2%** with eight CPU workers active. The uncapped auditorium delivered **143.8 → 179.6 fps** under the concurrent recording load. Under that same contention, the installed OBS reported **123 → 39 render skips** and **153 → 47 encoder skips**. There was one uncapped pair and one synced-60 pair. The candidate had a longer single worst auditorium frame in each, despite better p95 delivery.
+
+**The earlier 131 ms stressed lobby-return penalty did not repeat.** Across 12 stressed returns per arm, the median longest page gap was **467 ms baseline / 471 ms matrix**. The p95 and worst were **698 / 651 ms**. Ten baseline cuts and nine candidate cuts reached 421 ms. The two adjacent stressed comparisons disagreed on direction. Both configurations can pause for roughly half a second on return.
+
+There was a smaller tradeoff at normal 30. Across 24 returns per arm, baseline and matrix had the same **17 ms** median to first lobby callback. The median longest gap rose **272 → 293 ms**, p95 was **377 → 375 ms**, and worst was **461 → 447 ms**. In the actual recordings, near-static lobby output lasted longer with matrix at normal 30, with **267 → 317 ms median, 350 → 400 ms p95, 367 → 600 ms worst**. The exact-match check below found a 17 ms median for both. The recommendation weighs the repeatable auditorium CPU saving and the extra uncapped throughput against that recorded return-cut tail. The lobby return still deserves separate work.
+
+| Auditorium configuration | Base fps | Matrix fps | Base CPU ms/frame | Matrix CPU ms/frame |
+| --- | ---: | ---: | ---: | ---: |
+| Owner's 30 fps, four legs each | 30.0 | 30.0 | 15.47 | 14.01 |
+| Synced 60, one pair | 60.0 | 60.0 | 14.84 | 12.89 |
+| Uncapped Edge during OBS recording, one pair | 143.8 | 179.6 | 12.63 | 11.69 |
+| Owner's 30 fps with CPU stress, two legs each | 30.0 | 30.0 | 29.16 | 24.13 |
+
+The full series comprised **16 recordings and 192 OBS cuts**. Every measured cut followed **21.1–22.3 seconds** off program. The auditorium seated 134–135 guests, the lobby showed 30–59 walkers, and the independent relay counted 6,367 live messages during the recordings. All 96 auditorium visits had the keyed aperture, enabled film layer and an acquired VLC game-capture texture. No measured leg reported a page exception.
+
+At normal 30, peak board use was 5,268 MiB with baseline and 5,460 MiB with matrix. The CEF helpers themselves peaked at 1,978 and 1,971 MiB of local GPU memory. Peak board use was highest in the uncapped pair at 5,819 and 5,764 MiB on the 6 GiB RTX 3050.
+
+### Recording conditions
+
+The test ran from `experimental/cpu-research` at `a5e68fb1` on 3 Dec 2026. Installed OBS used the owner's **Angelthump h264 1440p** profile and a copy of **Moobies 1440p transitions** named **QA real load**. OBS composited at 2560×1440 and recorded 1920×1080 at 60 fps with NVENC H.264, CBR 8,000 kbps, P5. Installed VLC looped the same 2160p Blu-ray x265 encode from the mapped drive with D3D11VA and a private copy of its preferences. An isolated Edge window loaded real DGG chat throughout. The QA relay, server and film bridge used 18781, 18780 and 18782. Both QA browser sources kept their 2560×1440 viewport, full-resolution art and original visibility behavior.
+
+The server started from the 18773 full-house seed and continued accepting real chat. The normal 30 fps sequence was ABBA ABBA, followed by one A/B pair each at synced 60 and uncapped, then a stressed 30 fps ABBA. A means baseline and B means matrix. The stress helper used eight worker threads, busy 95 ms of every 100 ms. Within a frame-rate block, only the auditorium source URL changed. Every leg took that source through a blank page and back, including base/base and matrix/matrix boundaries. The lobby stayed loaded within each rate block. Both arms used the same QA pages, with `a16=matrix` added only to the candidate auditorium. The film and the chat advanced continuously, so adjacent legs sampled different film frames and patrons.
+
+After confirming a seated crowd, the keyed film aperture and a successful VLC texture hook, the collector put the lobby on program for at least 22 seconds. Each recording then made six raw cuts in each direction. The destination page's visibility clock had to show at least 20 seconds hidden before each request. The first and sixth visits held wide. The second and third visits followed a real patron at 2.6× and returned wide. In the auditorium the fourth visit lowered the lights with a zoom and the fifth raised them with a zoom. Every auditorium visit sampled the film layer and the game-capture hook.
+
+### Reading the tables
+
+Frame cells give **fps / p95 gap ms / worst gap ms / browser-helper CPU ms per foreground callback**. The first 2.2 seconds after each switch were reserved for cut timing. FPS uses the number of callback intervals divided by their elapsed time within each remaining measurement window. CPU sums scheduled time across Chromium's renderer, GPU and utility helper PIDs and divides by foreground callbacks in the same window. It includes the hidden room's helper work. Each raw cut lists the time from the switch request to the first callback and the longest gap starting in the first two seconds, including the initial wait. The cut distributions give **median / nearest-rank p95 / maximum**. Callbacks measure page delivery. The recording check measures the composed program.
+
+At synced 60 the sources followed OBS. For uncapped measurements a GPU-backed headless Edge instance rendered the same two rooms with its frame limit and GPU vsync disabled while OBS continued recording both synced-60 sources and the VLC film. Each OBS cut also brought the corresponding Edge tab forward. The frame-delivery table uses Edge for those two legs. The companion OBS table reports the actual source separately. All OBS cut distributions come from the installed OBS.
+
+OBS render, encoder and recording-output counters are deltas across the measured interval. The encoder and file counters can report the same missed frame. The independent packet count covers the whole saved file, including startup and shutdown. Missing slots count gaps in sorted encoded video presentation timestamps on the 60 Hz grid. A repeated visual image can occupy a valid encoded slot. NVIDIA supplied board utilization and memory. Windows GPU Engine counters supplied process-family 3D and VLC decoder load. Per-PID dedicated memory is the WDDM kernel's local-segment usage, sampled about every two seconds. The table lists every PID that reached 0.5 MiB. Process peaks can occur at different times.
+
+### Frame delivery outside cuts
+
+| Leg | Auditorium fps / p95 / max / CPU | Lobby fps / p95 / max / CPU |
+| --- | --- | --- |
+| 01-30-base | 30.0 / 35.6 / 73 / 16.00 | 30.0 / 35.4 / 43 / 34.64 |
+| 02-30-matrix | 30.0 / 35.0 / 47 / 13.63 | 30.0 / 35.1 / 46 / 35.73 |
+| 03-30-matrix | 30.0 / 35.1 / 42 / 13.39 | 30.0 / 35.4 / 54 / 35.28 |
+| 04-30-base | 30.0 / 35.4 / 42 / 14.67 | 30.0 / 35.3 / 60 / 34.57 |
+| 05-30-base | 30.0 / 35.5 / 45 / 15.63 | 30.0 / 35.7 / 62 / 38.19 |
+| 06-30-matrix | 30.0 / 35.1 / 47 / 14.42 | 30.0 / 35.2 / 49 / 38.45 |
+| 07-30-matrix | 30.0 / 35.2 / 41 / 14.61 | 30.0 / 35.4 / 49 / 37.75 |
+| 08-30-base | 30.0 / 35.6 / 46 / 15.58 | 30.0 / 35.1 / 52 / 34.13 |
+| 09-60-base | 60.0 / 19.3 / 33 / 14.84 | 58.7 / 21.9 / 67 / 29.68 |
+| 10-60-matrix | 60.0 / 18.6 / 89 / 12.89 | 57.9 / 23.8 / 68 / 34.83 |
+| 11-edge-base | 143.8 / 10.8 / 28 / 12.63 | 97.9 / 17.2 / 1135 / 38.18 |
+| 12-edge-matrix | 179.6 / 8.0 / 38 / 11.69 | 117.6 / 14.0 / 94 / 30.81 |
+| 13-30-base-stress | 29.9 / 37.5 / 65 / 29.62 | 29.6 / 40.5 / 127 / 62.89 |
+| 14-30-matrix-stress | 30.0 / 36.3 / 78 / 23.74 | 28.8 / 45.5 / 111 / 72.36 |
+| 15-30-matrix-stress | 30.0 / 36.5 / 84 / 24.52 | 29.2 / 41.4 / 114 / 66.50 |
+| 16-30-base-stress | 30.0 / 36.9 / 62 / 28.71 | 28.3 / 50.5 / 108 / 77.18 |
+
+### Settled rooms, zooms and fades
+
+| Configuration | Auditorium settled | Auditorium moves | Auditorium fades + zoom | Lobby settled | Lobby moves |
+| --- | --- | --- | --- | --- | --- |
+| 30 base | 30.0 / 35.4 / 73 / 13.75 | 30.0 / 35.3 / 45 / 14.65 | 30.0 / 36.3 / 46 / 22.17 | 30.0 / 35.3 / 62 / 35.76 | 30.0 / 35.4 / 41 / 34.62 |
+| 30 matrix | 30.0 / 35.0 / 47 / 11.85 | 30.0 / 35.0 / 47 / 13.66 | 30.0 / 35.8 / 43 / 20.05 | 30.0 / 35.3 / 54 / 35.97 | 30.0 / 35.2 / 49 / 38.46 |
+| 60 base | 60.0 / 19.2 / 26 / 13.38 | 60.0 / 19.2 / 24 / 14.63 | 60.0 / 19.9 / 33 / 18.80 | 58.6 / 21.5 / 67 / 29.83 | 58.9 / 22.6 / 41 / 29.38 |
+| 60 matrix | 59.9 / 18.5 / 89 / 11.36 | 60.0 / 18.5 / 24 / 12.63 | 59.9 / 19.0 / 32 / 17.18 | 57.9 / 23.8 / 68 / 36.01 | 57.9 / 23.8 / 49 / 32.47 |
+| edge base | 155.4 / 8.8 / 25 / 11.78 | 146.9 / 10.3 / 19 / 12.22 | 106.8 / 15.2 / 28 / 17.37 | 101.6 / 16.6 / 1135 / 36.40 | 90.6 / 18.5 / 113 / 42.17 |
+| edge matrix | 186.7 / 7.1 / 36 / 11.33 | 183.1 / 7.7 / 14 / 11.64 | 151.7 / 10.6 / 38 / 12.91 | 126.6 / 12.1 / 94 / 27.84 | 99.6 / 16.2 / 88 / 38.38 |
+| stress 30 base | 30.0 / 36.7 / 56 / 25.53 | 30.0 / 36.9 / 62 / 27.52 | 29.7 / 39.3 / 65 / 43.13 | 29.0 / 44.3 / 127 / 71.49 | 28.9 / 44.4 / 104 / 66.65 |
+| stress 30 matrix | 29.9 / 36.3 / 84 / 21.25 | 30.0 / 36.1 / 45 / 21.87 | 29.8 / 38.2 / 78 / 38.52 | 28.9 / 44.4 / 114 / 70.94 | 29.2 / 42.2 / 85 / 66.40 |
+
+### Pooled OBS cut distributions
+
+| Configuration | Cuts each way | Auditorium first | Auditorium longest | Lobby first | Lobby longest |
+| --- | --- | --- | --- | --- | --- |
+| 30 base | 24 | 34/41/58 | 38/84/90 | 17/25/29 | 272/377/461 |
+| 30 matrix | 24 | 28/37/41 | 37/72/80 | 17/29/34 | 293/375/447 |
+| 60 base | 6 | 26/42/42 | 39/82/82 | 15/32/32 | 311/364/364 |
+| 60 matrix | 6 | 33/41/41 | 61/96/96 | 22/28/28 | 274/391/391 |
+| edge base | 6 | 80/98/98 | 306/931/931 | 27/37/37 | 409/453/453 |
+| edge matrix | 6 | 65/85/85 | 284/498/498 | 35/45/45 | 332/523/523 |
+| stress 30 base | 12 | 59/96/96 | 98/284/284 | 23/46/46 | 467/698/698 |
+| stress 30 matrix | 12 | 51/89/89 | 78/206/206 | 20/56/56 | 471/651/651 |
+
+### Individual OBS cuts
+
+| Leg | Into auditorium, first/longest ms | Into lobby, first/longest ms | Longest gap median/p95/max, auditorium · lobby |
+| --- | --- | --- | --- |
+| 01-30-base | 28/36 · 27/36 · 39/39 · 34/40 · 29/59 · 36/47 | 15/274 · 8/304 · 19/232 · 14/274 · 14/199 · 16/274 | 39/59/59 · 274/304/304 |
+| 02-30-matrix | 35/71 · 34/36 · 28/36 · 25/36 · 24/72 · 25/36 | 15/216 · 16/351 · 14/323 · 16/275 · 11/290 · 24/301 | 36/72/72 · 296/351/351 |
+| 03-30-matrix | 26/56 · 27/35 · 30/36 · 29/36 · 24/80 · 25/37 | 11/294 · 24/320 · 21/310 · 16/312 · 10/218 · 13/288 | 36/80/80 · 302/320/320 |
+| 04-30-base | 31/84 · 38/38 · 31/48 · 37/37 · 26/58 · 34/35 | 14/461 · 21/374 · 22/320 · 24/217 · 21/300 · 22/250 | 43/84/84 · 310/461/461 |
+| 05-30-base | 35/36 · 34/36 · 36/37 · 28/35 · 22/48 · 41/41 | 20/206 · 17/242 · 17/240 · 15/242 · 25/375 · 29/270 | 37/48/48 · 242/375/375 |
+| 06-30-matrix | 27/66 · 36/36 · 37/42 · 28/36 · 32/42 · 32/45 | 21/253 · 25/292 · 20/314 · 25/447 · 34/272 · 25/281 | 42/66/66 · 287/447/447 |
+| 07-30-matrix | 34/69 · 30/37 · 41/44 · 14/36 · 32/66 · 23/36 | 14/375 · 6/291 · 29/254 · 20/300 · 17/321 · 15/282 | 40/69/69 · 296/375/375 |
+| 08-30-base | 36/76 · 24/36 · 37/37 · 31/37 · 35/90 · 58/66 | 18/304 · 7/254 · 18/250 · 17/377 · 18/229 · 13/286 | 52/90/90 · 270/377/377 |
+| 09-60-base | 42/79 · 29/29 · 24/25 · 24/33 · 34/82 · 22/46 | 13/314 · 14/258 · 13/364 · 16/308 · 21/321 · 32/284 | 39/82/82 · 311/364/364 |
+| 10-60-matrix | 32/78 · 27/27 · 36/48 · 32/53 · 33/70 · 41/96 | 15/296 · 22/252 · 22/239 · 15/391 · 28/348 · 27/236 | 61/96/96 · 274/391/391 |
+| 11-edge-base | 80/317 · 70/190 · 98/134 · 86/296 · 74/506 · 79/931 | 37/402 · 18/416 · 31/250 · 26/453 · 26/428 · 28/304 | 306/931/931 · 409/453/453 |
+| 12-edge-matrix | 66/186 · 64/64 · 85/140 · 48/383 · 62/498 · 77/390 | 26/363 · 43/249 · 37/339 · 33/523 · 30/324 · 45/323 | 284/498/498 · 332/523/523 |
+| 13-30-base-stress | 96/284 · 50/76 · 63/107 · 44/94 · 57/121 · 53/64 | 25/436 · 21/644 · 21/698 · 21/467 · 27/406 · 46/433 | 100/284/284 · 452/698/698 |
+| 14-30-matrix-stress | 46/46 · 53/53 · 52/78 · 45/78 · 51/200 · 89/115 | 32/363 · 31/390 · 19/487 · 56/490 · 26/535 · 32/520 | 78/200/200 · 488/535/535 |
+| 15-30-matrix-stress | 57/57 · 34/40 · 50/79 · 49/80 · 64/206 · 39/53 | 18/436 · 17/545 · 19/421 · 18/417 · 18/651 · 20/454 | 68/206/206 · 445/651/651 |
+| 16-30-base-stress | 61/61 · 67/67 · 40/95 · 73/102 · 58/185 · 60/108 | 24/634 · 40/468 · 16/388 · 20/515 · 31/620 · 11/426 | 98/185/185 · 491/634/634 |
+
+### Recording and GPU load
+
+| Leg | OBS render / encode / file skips / file frames | Missing slots / encoded packets | Host CPU % | GPU mean / peak % | Board peak MiB | Local peak MiB OBS / CEF / VLC / Edge | 3D mean % OBS / CEF / VLC / Edge | VLC decode % |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| 01-30-base | 0 / 0 / 0 / 15422 | 0 / 15431 | 20.5 | 27.1 / 45 | 5238 | 305 / 1975 / 782 / 90 | 20.8 / 12.2 / 0.2 / 0.5 | 7.5 |
+| 02-30-matrix | 0 / 0 / 0 / 15421 | 0 / 15432 | 19.1 | 27.5 / 49 | 5251 | 304 / 1959 / 782 / 93 | 20.5 / 13.0 / 0.2 / 0.4 | 7.4 |
+| 03-30-matrix | 0 / 0 / 0 / 15421 | 0 / 15433 | 19.3 | 26.0 / 42 | 5327 | 304 / 1956 / 785 / 123 | 16.9 / 11.4 / 0.4 / 0.7 | 7.5 |
+| 04-30-base | 0 / 0 / 0 / 15421 | 0 / 15432 | 18.1 | 26.9 / 41 | 5252 | 306 / 1978 / 782 / 74 | 21.9 / 13.0 / 0.2 / 0.3 | 7.6 |
+| 05-30-base | 0 / 0 / 0 / 15423 | 0 / 15434 | 19.9 | 27.0 / 43 | 5268 | 306 / 1973 / 782 / 159 | 19.0 / 12.1 / 0.2 / 0.5 | 7.3 |
+| 06-30-matrix | 0 / 0 / 0 / 15423 | 0 / 15434 | 20.9 | 27.1 / 68 | 5460 | 318 / 1954 / 782 / 171 | 15.4 / 11.6 / 0.2 / 0.8 | 7.6 |
+| 07-30-matrix | 0 / 0 / 0 / 15423 | 0 / 15434 | 20.8 | 27.3 / 49 | 5252 | 304 / 1971 / 782 / 124 | 17.5 / 12.1 / 0.2 / 0.7 | 6.8 |
+| 08-30-base | 0 / 0 / 0 / 15423 | 0 / 15435 | 20.4 | 27.4 / 53 | 5240 | 317 / 1959 / 782 / 117 | 18.0 / 11.8 / 0.2 / 0.7 | 7.8 |
+| 09-60-base | 0 / 0 / 0 / 15424 | 0 / 15435 | 24.8 | 41.0 / 65 | 5411 | 306 / 1974 / 782 / 135 | 9.3 / 21.3 / 0.2 / 0.8 | 7.8 |
+| 10-60-matrix | 0 / 0 / 0 / 15424 | 0 / 15436 | 25.6 | 43.0 / 63 | 5414 | 304 / 1964 / 782 / 116 | 8.6 / 23.3 / 0.2 / 0.9 | 7.9 |
+| 11-edge-base | 123 / 153 / 0 / 15465 | 0 / 15489 | 53.2 | 75.2 / 100 | 5819 | 304 / 1976 / 782 / 1245 | 6.9 / 15.4 / 0.2 / 31.4 | 6.1 |
+| 12-edge-matrix | 39 / 47 / 0 / 15475 | 0 / 15487 | 53.2 | 79.6 / 100 | 5764 | 315 / 1913 / 782 / 1464 | 5.5 / 15.5 / 0.2 / 35.0 | 7.0 |
+| 13-30-base-stress | 0 / 0 / 0 / 15439 | 0 / 15447 | 75.1 | 27.2 / 51 | 5151 | 306 / 1908 / 782 / 108 | 20.1 / 11.7 / 0.2 / 0.4 | 7.6 |
+| 14-30-matrix-stress | 0 / 0 / 0 / 15439 | 0 / 15448 | 75.9 | 26.6 / 43 | 5241 | 318 / 1936 / 782 / 106 | 16.9 / 11.7 / 0.2 / 0.6 | 7.7 |
+| 15-30-matrix-stress | 0 / 0 / 0 / 15436 | 0 / 15444 | 75.1 | 27.2 / 46 | 5133 | 306 / 1918 / 782 / 138 | 18.0 / 11.9 / 0.3 / 0.6 | 7.6 |
+| 16-30-base-stress | 0 / 0 / 0 / 15442 | 0 / 15451 | 76.5 | 26.9 / 50 | 5079 | 304 / 1974 / 783 / 90 | 21.3 / 11.9 / 0.3 / 0.4 | 7.7 |
+
+### Dedicated GPU memory by process
+
+| Leg | OBS PID/MiB | CEF PID/MiB | VLC PID/MiB | Edge PID/MiB |
+| --- | --- | --- | --- | --- |
+| 01-30-base | 41808/305 | 35484/1975 | 35660/782 | 30444/90 |
+| 02-30-matrix | 41808/304 | 35484/1959 | 35660/782 | 30444/93 |
+| 03-30-matrix | 41808/304 | 35484/1956 | 35660/785 | 30444/123 |
+| 04-30-base | 41808/306 | 35484/1978 | 35660/782 | 30444/74 |
+| 05-30-base | 41808/306 | 35484/1973 | 35660/782 | 30444/159 |
+| 06-30-matrix | 41808/318 | 35484/1954 | 35660/782 | 30444/171 |
+| 07-30-matrix | 41808/304 | 35484/1971 | 35660/782 | 30444/124 |
+| 08-30-base | 41808/317 | 35484/1959 | 35660/782 | 30444/117 |
+| 09-60-base | 41808/306 | 35484/1974 | 35660/782 | 30444/135 |
+| 10-60-matrix | 41808/304 | 35484/1964 | 35660/782 | 30444/116 |
+| 11-edge-base | 41808/304 | 35484/1976 | 35660/782 | 26968/1229 · 30444/115 |
+| 12-edge-matrix | 41808/315 | 35484/1913 | 35660/782 | 12556/18 · 30444/106 · 41916/1438 |
+| 13-30-base-stress | 41808/306 | 35484/1908 | 35660/782 | 30444/108 |
+| 14-30-matrix-stress | 41808/318 | 35484/1936 | 35660/782 | 30444/106 |
+| 15-30-matrix-stress | 41808/306 | 35484/1918 | 35660/782 | 30444/138 |
+| 16-30-base-stress | 41808/304 | 35484/1974 | 35660/783 | 30444/90 |
+
+### Pooled headroom
+
+| Configuration | Auditorium fps / p95 / max / CPU | Lobby fps / p95 / max / CPU | OBS render / encode / file skips / file frames | Missing slots / encoded packets | Host CPU % | GPU mean / peak % | Board peak MiB | Local peak MiB OBS / CEF / VLC / Edge | 3D mean % OBS / CEF / VLC / Edge | VLC decode % |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| 30 base | 30.0 / 35.5 / 73 / 15.47 | 30.0 / 35.3 / 62 / 35.38 | 0 / 0 / 0 / 61689 | 0 / 61732 | 19.8 | 27.1 / 53 | 5268 | 317 / 1978 / 782 / 159 | 19.9 / 12.3 / 0.2 / 0.5 | 7.5 |
+| 30 matrix | 30.0 / 35.1 / 47 / 14.01 | 30.0 / 35.3 / 54 / 36.80 | 0 / 0 / 0 / 61688 | 0 / 61733 | 20.0 | 27.0 / 68 | 5460 | 318 / 1971 / 785 / 171 | 17.6 / 12.0 / 0.3 / 0.7 | 7.3 |
+| 60 base | 60.0 / 19.3 / 33 / 14.84 | 58.7 / 21.9 / 67 / 29.68 | 0 / 0 / 0 / 15424 | 0 / 15435 | 24.8 | 41.0 / 65 | 5411 | 306 / 1974 / 782 / 135 | 9.3 / 21.3 / 0.2 / 0.8 | 7.8 |
+| 60 matrix | 60.0 / 18.6 / 89 / 12.89 | 57.9 / 23.8 / 68 / 34.83 | 0 / 0 / 0 / 15424 | 0 / 15436 | 25.6 | 43.0 / 63 | 5414 | 304 / 1964 / 782 / 116 | 8.6 / 23.3 / 0.2 / 0.9 | 7.9 |
+| edge base | 143.8 / 10.8 / 28 / 12.63 | 97.9 / 17.2 / 1135 / 38.18 | 123 / 153 / 0 / 15465 | 0 / 15489 | 53.2 | 75.2 / 100 | 5819 | 304 / 1976 / 782 / 1245 | 6.9 / 15.4 / 0.2 / 31.4 | 6.1 |
+| edge matrix | 179.6 / 8.0 / 38 / 11.69 | 117.6 / 14.0 / 94 / 30.81 | 39 / 47 / 0 / 15475 | 0 / 15487 | 53.2 | 79.6 / 100 | 5764 | 315 / 1913 / 782 / 1464 | 5.5 / 15.5 / 0.2 / 35.0 | 7.0 |
+| stress 30 base | 30.0 / 37.2 / 65 / 29.16 | 29.0 / 44.4 / 127 / 69.88 | 0 / 0 / 0 / 30881 | 0 / 30898 | 75.8 | 27.0 / 51 | 5151 | 306 / 1974 / 783 / 108 | 20.7 / 11.8 / 0.3 / 0.4 | 7.6 |
+| stress 30 matrix | 30.0 / 36.4 / 84 / 24.13 | 29.0 / 43.7 / 114 / 69.41 | 0 / 0 / 0 / 30875 | 0 / 30892 | 75.5 | 26.9 / 46 | 5241 | 318 / 1936 / 782 / 138 | 17.4 / 11.8 / 0.3 / 0.6 | 7.6 |
+
+### Individual uncapped tab switches
+
+| Leg | Into auditorium, first/longest ms | Into lobby, first/longest ms |
+| --- | --- | --- |
+| 11-edge-base | 32/277 · 33/33 · 38/38 · 45/45 · 38/38 · 46/46 | 17/318 · 17/515 · 22/226 · 27/224 · 20/278 · 29/196 |
+| 12-edge-matrix | 21/555 · 22/22 · 21/21 · 24/24 · 32/50 · 23/23 | 44/249 · 52/255 · 17/520 · 20/812 · 36/236 · 40/201 |
+
+### Uncapped foreground and companion OBS
+
+| Leg | Edge auditorium first / longest distributions | Edge lobby first / longest distributions | OBS auditorium fps / p95 / max / CPU | OBS lobby fps / p95 / max / CPU |
+| --- | --- | --- | --- | --- |
+| 11-edge-base | 38/46/46 · 42/277/277 | 21/29/29 · 252/515/515 | 59.5 / 20.0 / 56 / 20.03 | 31.4 / 58.0 / 757 / 81.48 |
+| 12-edge-matrix | 22/32/32 · 24/555/555 | 38/52/52 · 252/812/812 | 59.6 / 19.1 / 61 / 18.87 | 37.7 / 48.7 / 196 / 68.78 |
+
+### Cuts in the encoded recording
+
+| Configuration | Auditorium count · change · near-static | Lobby count · change · near-static |
+| --- | --- | --- |
+| 30 base | 20 · 150/150/150 · 1558/1917/1917 | 24 · 150/150/150 · 267/350/367 |
+| 30 matrix | 20 · 133/150/150 · 1584/1933/1967 | 24 · 133/150/150 · 317/400/600 |
+| 60 base | 5 · 150/167/167 · 1150/1933/1933 | 6 · 150/150/150 · 267/400/400 |
+| 60 matrix | 5 · 133/150/150 · 1067/1383/1383 | 6 · 133/133/133 · 284/483/483 |
+| edge base | 5 · 150/200/200 · 1000/1200/1200 | 6 · 166/400/400 · 600/767/767 |
+| edge matrix | 5 · 150/217/217 · 950/1733/1733 | 6 · 175/200/200 · 450/683/683 |
+| stress 30 base | 10 · 150/167/167 · 1150/1867/1867 | 12 · 150/167/167 · 517/817/817 |
+| stress 30 matrix | 10 · 150/167/167 · 1334/1883/1883 | 12 · 142/150/150 · 575/717/717 |
+
+### What the recorded frames showed
+
+The 16 saved recordings contained **247,102 video packets** with **zero missing 60 Hz presentation slots and zero repeated presentation timestamps**. OBS recorded zero render and encode skips in all 14 legs without the extra uncapped room browser. Under uncapped contention, OBS retained a regular file timeline while its render and encoder skip counters increased.
+
+Two timestamped samples from each of the 32 settled wide auditorium visits showed changing pixels inside the projected film screen. For each recording, mean room luminance outside the wide film polygon fell after lights down and rose again after lights up. The close camera followed actual patrons, so some close frames placed the screen outside the picture. The earlier matched render pairs in this report cover pixel fidelity at wide, close and mid-fade.
+
+The encoded-cut table uses Job 15's detector on decoded 60 Hz frames at 240×135. “Change” is the first large change from the previous scene. “Near-static” is the longest run in the next two seconds whose successive whole-image mean grayscale changes stayed below 0.20 on a 0–255 scale. Slow content and a held picture can both qualify. Each recording began too close to its first auditorium cut to supply the detector's half-second reference. The other 80 auditorium cuts and all 96 lobby cuts supplied it. All 192 page cut measurements are available above.
+
+For the owner's 30 fps rate, tightening the difference threshold to 0.02 gave normal lobby holds of **67/183/200 ms** at baseline and **67/217/250 ms** with matrix (median/p95/worst). Requiring identical downsampled frames gave **17/50/83 ms** and **17/150/150 ms**. Under stress the identical-frame results were **192/267/267 ms** and **208/267/267 ms**. Thus the 600 ms normal matrix observation measures an unusually quiet stretch in the recording. The longest exact repeat across that configuration was 150 ms.
+
+### Restoration and handoff
+
+The owner applications were closed at preflight. The watchdog ran for every recording. At the 30-to-60 source change a stale DevTools target timed out during setup. OBS was idle, so the collector reattached and ran the complete 60 fps baseline. After the last leg, the QA OBS update notice was dismissed and its main window closed gracefully by exact PID. Both OBS INIs matched their preflight bytes after restoration. The selected collection and profile were again **Moobies 1440p transitions** and **Angelthump h264 1440p**. SHA-256 also matched for the original collection, profile settings and VLC preferences.
+
+All **16 recordings (4,126,253,769 bytes)** were deleted by their OBS-reported paths. The temporary collection, its backup and the isolated service caches were removed. The test PIDs, QA listeners, OBS debug and WebSocket ports, and the three owner ports were clear after teardown. The local ignored evidence directory is `roxy3d/qa-night/a16b/`. Promotion is left to the owner and Claude.
