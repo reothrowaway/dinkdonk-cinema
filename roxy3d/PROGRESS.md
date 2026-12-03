@@ -4485,3 +4485,18 @@ in WebGL close-ups (likely tile bleed, like the litter fix), the shots/fly-throu
   down/up, film, outro, zooms and follows, the litter clock and sweep, the event requests and intermission. Build time
   per frame fell 1.56 -> 0.35 ms with 140 pieces of litter, and 0.74 -> 0.18 ms alternating in one page (-76 %).
   Not yet timed in OBS or under real load (GPU given to Astra job 17); not live.
+
+## 3 Dec 2026: Astra job 17 done, job 18 started (Claude)
+
+- **Job 17** (lobby return pause) finished: `experimental/lobby-return` `cf46985c`, `roxy3d/NOTES-A17-lobby-return.md`.
+  Under the owner's real load at 30 fps the median lobby gap after a direct OBS cut was 304 ms (504 with CPU stress);
+  with the panel's "Cut to lobby" (5 s warm-up) 36 ms (70). Cause: Chromium decodes, uploads and rasterizes the art
+  when the hidden lobby is shown. Recommendation: use the panel's cut for planned returns, at a quiet auditorium moment
+  (the warm-up can stall the auditorium page up to ~0.5 s). The retained-art prototype (504 -> 299 ms stressed) cost
+  1.3 fps outside cuts and stays experimental. Claude checked cleanup: recordings deleted, settings restored, no test
+  ports or OBS/VLC left. Nothing live.
+- **Job 18** (owner, 3 Dec: Astra times the sprite-list change): brief `roxy3d/ASTRA-18-spritelist-timing.md` on
+  `experimental/aud-spritelist` (`b51263d6`), worktree `../standby-sprites`. Codex session
+  `01a23b00-6ab9-7c13-a111-fe39765d4527`, output `roxy3d/qa-night/a18/`. ABBA `spr=ref` vs `spr=fast` in portable OBS
+  (30, synced 60, uncapped; settled, zooms, fades, litter), then under real load; parity run for beach-ball arms,
+  passed popcorn and lost glasses. Codex weekly usage 0 % at the start (reset; next 10 Dec).
