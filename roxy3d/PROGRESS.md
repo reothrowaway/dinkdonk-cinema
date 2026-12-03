@@ -4534,3 +4534,15 @@ in WebGL close-ups (likely tile bleed, like the litter fix), the shots/fly-throu
 - Recommend promoting the cached auditorium builder at e268c5a7. All five 2560x1440 picture pairs were byte-identical, including 140 floor litter pieces and the interrupted popcorn pass.
 - Completed 64 portable OBS blocks and eight owner-load recordings. With NVENC and game-captured 4K HEVC, both held 30 fps. Renderer main CPU fell from 8.44 to 7.92 ms/frame. Uncapped delivery rose from 146.0 to 187.4 fps. The p95 improved from 11.9 to 9.1 ms, and the longest gap rose from 39 to 43 ms.
 - The Job 18b section of roxy3d/NOTES-A18-spritelist-timing.md contains all six timing legs, both floor conditions and recording checks. Both OBS configurations were restored and all eight recordings deleted. Results are on the experimental branch for the owner.
+
+## 3 Dec 2026: auditorium sprite list LIVE everywhere (Claude, owner "1")
+
+- Merged `experimental/aud-spritelist` into main (`55c2ef82`): `auditorium.html` gets the same sprite-list code as the
+  tested QA page (fix `e268c5a7` included; `?spr=ref` = old builder, `?sprcheck=1` = parity counter). Backup:
+  `backups/auditorium.html.bak-20261203-spritelist`. Live-page check (headless, real chat, 140 litter, ports 18771/18772):
+  8,618 frames with `sprcheck=1`, 0 differing lists, WebGL on, no page errors.
+- Hosted: deployed; all 11,946 built files match the server by SHA-256 (the server only adds its 20 `node_modules` files).
+- Zip: `node package/build.js --base-package ../dist/pkg-trim/DinkDonk-Cinema` (previous zip kept as
+  `dist/DinkDonk-Cinema-3dec-propcache.zip`); smoke test from a fresh extract on 18775/18776: fresh room, 11 of 11
+  walkers seated, WebGL on, cached builder running, no page errors. Test processes stopped, extract removed.
+- Not yet seen in the owner's own OBS on stream.
