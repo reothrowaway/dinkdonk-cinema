@@ -4472,3 +4472,9 @@ in WebGL close-ups (likely tile bleed, like the litter fix), the shots/fly-throu
   `--base-package <extract of the 2 Dec zip>/DinkDonk-Cinema` (the folder holding START.bat, not its parent), chat-relay
   intact; smoke test from a fresh extract on 18775/18776: a fresh room's WebGL auditorium seated 46 from real chat in
   2.5 min, no page errors. All test processes stopped; owner's 18770/18765/18790 off throughout.
+
+## 3 Dec 2026 (Astra job 18): auditorium sprite-list timing
+
+- Branch `experimental/aud-spritelist`, prototype `9a2a22c3`. Completed 64 portable OBS blocks and eight owner-load recordings. Under NVENC recording and game-captured 4K HEVC, both builders held 30 fps. Renderer main CPU fell from 7.12 to 6.29 ms/frame. Uncapped delivery rose from 213.0 to 252.3 fps.
+- Keep the live builder. Same-frame 2560x1440 pictures show the candidate dropping floor litter and failing to restore a held popcorn bucket after an interrupted pass. The mid-fade picture matched. Isolated checks had zero differing lists with the beach-ball arm, loose popcorn and lost glasses on screen.
+- `roxy3d/NOTES-A18-spritelist-timing.md` has all six legs, per-moment tails and counts, the recording checks, diagnostic evidence and reproduction tools. Both OBS configurations were restored, the eight recordings deleted and the QA processes and ports cleared. Work stayed on the experimental branch.
