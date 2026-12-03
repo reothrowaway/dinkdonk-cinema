@@ -4472,3 +4472,16 @@ in WebGL close-ups (likely tile bleed, like the litter fix), the shots/fly-throu
   `--base-package <extract of the 2 Dec zip>/DinkDonk-Cinema` (the folder holding START.bat, not its parent), chat-relay
   intact; smoke test from a fresh extract on 18775/18776: a fresh room's WebGL auditorium seated 46 from real chat in
   2.5 min, no page errors. All test processes stopped; owner's 18770/18765/18790 off throughout.
+- 3 Dec 2026 (Claude): owner picked "1 and 2" (both lag jobs at once). (1) Astra job 17, the pause when the stream cuts
+  back to the lobby (~270-290 ms median at 30 fps, ~470 under stress, either auditorium): brief
+  `roxy3d/ASTRA-17-lobby-return-pause.md`, branch `experimental/lobby-return`, worktree `../standby-return`, Codex session
+  `01a23a08-2c7e-7f11-8ad0-98ec6b49776e`, log `roxy3d/qa-night/a17/`; attribute the gap on both return paths (raw cut
+  and the panel's warm-up + cut), prototype in `lobby-qa.html` behind flags, A/B, then confirm under his real load.
+  Codex weekly 17 % used at start. (2) Claude: the auditorium's WebGL sprite list, `9a2a22c3` on
+  `experimental/aud-spritelist` (notes `roxy3d/NOTES-sprites-3dec.md` there). The list's own cost was inline-style
+  reads (litter ~50 ms/s, held items ~34, carried-tile test ~18, room scan ~10, emote flip ~8); they are now parsed
+  once per element and again only after a MutationObserver reports a change (records taken at the start of each list).
+  `auditorium-qa.html` only. 47,866 real-chat frames building both lists gave 0 differences. The run covered lights
+  down/up, film, outro, zooms and follows, the litter clock and sweep, the event requests and intermission. Build time
+  per frame fell 1.56 -> 0.35 ms with 140 pieces of litter, and 0.74 -> 0.18 ms alternating in one page (-76 %).
+  Not yet timed in OBS or under real load (GPU given to Astra job 17); not live.
