@@ -4472,3 +4472,16 @@ in WebGL close-ups (likely tile bleed, like the litter fix), the shots/fly-throu
   `--base-package <extract of the 2 Dec zip>/DinkDonk-Cinema` (the folder holding START.bat, not its parent), chat-relay
   intact; smoke test from a fresh extract on 18775/18776: a fresh room's WebGL auditorium seated 46 from real chat in
   2.5 min, no page errors. All test processes stopped; owner's 18770/18765/18790 off throughout.
+- 3 Dec 2026, Job 17 (Astra), experimental/lobby-return. Traced the hidden lobby's return to Chromium's image
+  decode, upload and raster work. The two raw returns spent 216 and 320 ms waiting for compositor commits.
+  In the owner's 30 fps NVENC recordings with 4K HEVC and real chat, the stock lobby's median callback gap
+  was 304 ms direct and 36 ms via the panel. Under CPU stress it was 504 and 70 ms. The median near-static
+  hold in the recorded lobby fell from 683 to 50 ms under stress. Warming could stall the outgoing auditorium
+  page for up to 486 ms. The independently captured movie's longest exact program hold on that path was 33 ms.
+  The opt-in lobby-qa.html?a17=slices retains 146 full-resolution slices (41.5 MiB backing pixels). It shortened
+  direct cuts but reduced stressed outside-cut delivery from 26.9 to 25.6 fps. Use the existing panel for planned
+  returns during a quiet cue. Keep retained slices experimental. Wide and close picture checks passed. Portable
+  ABBA covered 30, 60 and uncapped with and without stress, including zooms and fades. Both return paths
+  were checked under real load. One incomplete Game Capture block was replaced in full. All 20 recordings
+  deleted. Owner and portable settings restored and QA ports and processes clear. Numbers and reproduction in
+  roxy3d/NOTES-A17-lobby-return.md. Changes are on the experimental branch.

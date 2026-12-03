@@ -6604,6 +6604,7 @@ void main() {
     for (const k in staff) { const w = staff[k]; if (w.bub && !w.bubW) { w.bubW = w.bub.offsetWidth || 160; w.bubH = w.bub.offsetHeight || 50; } }
   }
   function frame(t) {
+    if (retainSlices && window.a17?.holdPicture) return;
     measurePending();
     const dt = clamp((t - last) / 1000, 0, 0.1);
     last = t;
@@ -6688,6 +6689,33 @@ void main() {
   // ---------- art: pre-rendered layers from roxy3d/out (Blender), flat canvas art as fallback ----------
   let art = null;
   const artImgs = [];
+  // Job 17: retain native-resolution pixels for static depth slices across an OBS hide/show.
+  // The image still receives resolution changes and is the fallback if the canvas is lost.
+  const retainSlices = q.get('a17') === 'slices';
+  function retainSlice(im) {
+    const surface = document.createElement('canvas');
+    surface.className = im.className;
+    surface.style.cssText = im.style.cssText;
+    surface.dataset.retainedSlice = '';
+    surface.qaSourceImage = im;   // the QA capture compares both presenters on the same frozen frame
+    surface.setAttribute('aria-hidden', 'true');
+    const showImage = () => { if (surface.isConnected) surface.replaceWith(im); };
+    const paint = () => {
+      if (!im.complete || !im.naturalWidth) return showImage();
+      try {
+        surface.width = im.naturalWidth;
+        surface.height = im.naturalHeight;
+        const ctx = surface.getContext('2d');
+        if (!ctx || ctx.isContextLost?.()) return showImage();
+        ctx.drawImage(im, 0, 0);
+        if (im.isConnected) im.replaceWith(surface);
+      } catch { showImage(); }
+    };
+    im.addEventListener('load', paint);
+    im.addEventListener('error', showImage);
+    surface.addEventListener('contextlost', showImage);
+    surface.addEventListener('contextrestored', paint);
+  }
   // Brief 96 leftover items (set in bakedBy96 when the art has them; null: the page draws them as before)
   let WET_SIGN = null, POLICE = null, SPLASH96 = null;
   const NEON_PINK = [];   // the entrance_neon pictures and its wet loop: dark while the pink neon's dip patch shows
@@ -7246,6 +7274,7 @@ void main() {
         if (s.mqfade || /^glass_(left|right)/.test(o.name || '')) im.classList.add('mqfade');   // the marquee's canopy and the front glass (see-through when zoomed in)
         world.append(im);
         if (o.name === 'bridge_board') im.classList.add('items-bridge');
+        if (retainSlices && !s.anim && !s.blend && o.name !== 'entrance_neon' && o.name !== 'bridge_board') retainSlice(im);
         artImgs.push([im, s.file]);
         if (s.anim) (PROPS.els[s.anim] ||= []).push(im);   // lobby props: lights the page animates
         if (o.name === 'entrance_neon') NEON_PINK.push(im);   // the pink script neon: dark while its patch shows (Brief 96)
