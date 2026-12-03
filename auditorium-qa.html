@@ -1688,13 +1688,14 @@
   // litter ~50 ms/s, held items ~34, emote flips ~8 with a full house). Those values change rarely, so they are parsed
   // once per element and parsed again only after the element's attributes change; the observer's records are taken
   // synchronously at the start of each list, so a change made earlier in the same frame is seen.
-  const sprObs = new MutationObserver(() => {});
+  // Records the browser already delivered (at a microtask checkpoint between frames) are gone from takeRecords(), so the
+  // callbacks drop the same entries (Astra job 18 found stale litter opacity and held-item visibility without that).
+  const sprDrop = (recs) => { for (const r of recs) sprVals.delete(r.target); };
+  const sprBodDrop = (recs) => { for (const r of recs) { let n = r.target; while (n && !sprBodSeen.has(n)) n = n.parentNode; if (n) sprBodVal.delete(n); } };
+  const sprObs = new MutationObserver(sprDrop);
   const sprSeen = new WeakSet(), sprVals = new WeakMap();
   const sprWatch = (el) => { if (!sprSeen.has(el)) { sprSeen.add(el); sprObs.observe(el, { attributes: true }); } };
-  const sprFlush = () => {
-    for (const r of sprObs.takeRecords()) sprVals.delete(r.target);
-    for (const r of sprBodObs.takeRecords()) { let n = r.target; while (n && !sprBodSeen.has(n)) n = n.parentNode; if (n) sprBodVal.delete(n); }
-  };
+  const sprFlush = () => { sprDrop(sprObs.takeRecords()); sprBodDrop(sprBodObs.takeRecords()); };
   function sprCached(el, read) {
     let v = sprVals.get(el);
     if (!v) { sprWatch(el); v = read(el); sprVals.set(el, v); }
@@ -1707,7 +1708,7 @@
     r: [e.style.left, e.style.top, e.style.width, e.style.height].map(parseFloat), zi: parseInt(e.style.zIndex, 10) }));
   // a body carries a Blender tile only if it holds an <svg> outside its glasses and phone (glCarried's own test, which
   // walks every svg); the answer is kept per body until something inside it is added, removed or re-classed
-  const sprBodObs = new MutationObserver(() => {});
+  const sprBodObs = new MutationObserver(sprBodDrop);
   const sprBodSeen = new WeakSet(), sprBodVal = new WeakMap();
   function sprCarries(bod) {
     let v = sprBodVal.get(bod);

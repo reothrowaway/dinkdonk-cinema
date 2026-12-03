@@ -64,3 +64,24 @@ QA flags:
 
 - Not yet timed in OBS (portable 30/60/uncapped) or under the owner's real load. The GPU was given to Astra job 17.
 - Not live. Promotion waits for the owner.
+
+## Fix after Astra job 18 (3 Dec 2026, Claude)
+
+Astra job 18 (`roxy3d/NOTES-A18-spritelist-timing.md`) found two visible regressions: floor litter missing (376 vs 236
+sprites on a wide frame) and an empty hand after an interrupted popcorn pass. Its diagnosis was right: the observers'
+callbacks were empty, and records the browser had already delivered to a callback (at a microtask checkpoint between
+frames) are no longer returned by `takeRecords()`. A change made outside the frame callback, such as litter set from
+opacity 0 to 1 in a later callback or a held item un-hidden when an event is cancelled, left a stale cached value. My
+first parity run missed it because its litter was restored at full opacity on load.
+
+Fix: both callbacks now drop the same cache entries (`sprDrop`, `sprBodDrop`); `takeRecords()` still runs at the
+start of each list for changes made earlier in the same frame.
+
+Checked with Astra's probes (headless Edge 2560x1440, real chat, full-house seed, ports 18771/18772):
+- `sprscenario.mjs --pictures` (litter clock on, 140 pieces fading in, wide, close 2.6, lights-down fade, popcorn pass,
+  the pass interrupted by a wide command): 0 differing lists over 8,581 frames, 0 after the interruption, and all five
+  reference/candidate picture pairs byte-identical (SHA-256 of the PNGs).
+- `SPR_PROP=popcorn-pass --props`: 0 differing lists through the full 15 s pass and its hand-off (1,775 frames).
+
+Job 18's timing used the broken build. Its swept-floor numbers are hardly affected (no litter; the held-item fault
+touches single sprites): uncapped under real load 233.0 -> 257.8 fps. The with-litter numbers included omitted drawing and need a re-run on this build.
