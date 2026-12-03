@@ -4500,3 +4500,16 @@ in WebGL close-ups (likely tile bleed, like the litter fix), the shots/fly-throu
   `01a23b00-6ab9-7c13-a111-fe39765d4527`, output `roxy3d/qa-night/a18/`. ABBA `spr=ref` vs `spr=fast` in portable OBS
   (30, synced 60, uncapped; settled, zooms, fades, litter), then under real load; parity run for beach-ball arms,
   passed popcorn and lost glasses. Codex weekly usage 0 % at the start (reset; next 10 Dec).
+
+## 3 Dec 2026: Astra job 18 result, sprite-list bug fixed (Claude)
+
+- **Job 18** (`experimental/aud-spritelist` `fc138dd0`, `roxy3d/NOTES-A18-spritelist-timing.md`): 64 portable OBS
+  blocks and 8 real-load recordings. Under the owner's OBS recording + VLC 4K: renderer CPU at 30 fps 7.12 -> 6.29 ms
+  per frame, uncapped 213.0 -> 252.3 fps (swept floor 233.0 -> 257.8), both arms held 30 fps with 0 skips. But the
+  candidate failed the picture check: floor litter missing and an empty hand after an interrupted popcorn pass. Astra
+  recommended keeping the old builder. Cleanup verified by Astra (recordings deleted, settings restored).
+- **Fix** (`e268c5a7`): the MutationObserver callbacks were empty, so records delivered between frames were lost to
+  `takeRecords()`; both callbacks now drop the cache entries. After the fix: 0 differing lists in Astra's picture probe
+  (litter fade-in, interrupted pass), the isolated popcorn pass and the full 48,805-frame scenario; all five old/new
+  picture pairs byte-identical. Details in `roxy3d/NOTES-sprites-3dec.md`. The with-litter timing must be re-run on
+  this build before any promotion. Nothing live.
