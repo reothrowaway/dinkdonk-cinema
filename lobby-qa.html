@@ -15,6 +15,7 @@
   resolution, e.g. 1080: no 4K art or loops even at 1440p; off by default), fit=cover (fill a squarer or wider source:
   crop the sides instead of black bars; the wide shot centres on fitx=<stage x>, 1040), rainspeed=<x> / raintune=1,
   (one lobby since 28 Nov 2026: the moody art roxy3d/out10t; the old look=moody / look=gamer links still load it; artdir= still forces a pack),
+  bake=1 tests the staged same-depth occluder pairs in out10tbake.
 -->
 <html lang="en">
 <head>
@@ -7064,6 +7065,12 @@ void main() {
       await mergeLeader(m);
       merge96(m);
       await mergeProps(m);
+      if (ART_DIR === 'out10t' && q.get('bake') === '1') {
+        try {
+          const r = await fetch('roxy3d/out10tbake/manifest.json', { signal: AbortSignal.timeout(4000) });
+          if (r.ok) m.bakePairs = (await r.json()).pairs;
+        } catch { /* use the original images if the staged pack is unavailable */ }
+      }
       await peaks;
       return m;
     } catch { return null; }
@@ -7231,6 +7238,13 @@ void main() {
       // behind every slice anyway, so it hides nothing the slices didn't.
       const parts = sliced && typeof o.file === 'string' && [o.x, o.y, o.w, o.h].every(Number.isFinite)
         ? [{ ...o, z_index: Math.min(...sliced.map((s) => s.z_index ?? o.z_index)) }, ...sliced] : sliced || [o];
+      // The seam underlay and its first slice paint consecutively at the same depth.
+      // Higher slices still interleave with walkers. Each density has its own baked PNG.
+      if (sliced && parts !== sliced && m.bakePairs?.[o.file] === sliced[0].file &&
+          parts[0].z_index === sliced[0].z_index) {
+        parts[0].file = '../out10tbake/' + o.file;
+        parts.splice(1, 1);
+      }
       for (const s of parts) {
         if (!s || typeof s.file !== 'string' || ![s.x, s.y, s.w, s.h].every(Number.isFinite)) continue;   // skip broken entries
         if (sliced ? s !== parts[0] : true) wallTop(o, s);   // (not under the whole-wall copy: its slices have their own)

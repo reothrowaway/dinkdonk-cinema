@@ -4546,3 +4546,10 @@ in WebGL close-ups (likely tile bleed, like the litter fix), the shots/fly-throu
   `dist/DinkDonk-Cinema-3dec-propcache.zip`); smoke test from a fresh extract on 18775/18776: fresh room, 11 of 11
   walkers seated, WebGL on, cached builder running, no page errors. Test processes stopped, extract removed.
 - Not yet seen in the owner's own OBS on stream.
+
+## 3 Dec 2026 (Astra job 19): keep the current lobby art
+
+- The opt-in QA bake on `experimental/lobby-bake` replaces 33 equal-depth whole/first-slice pairs with offline-composited PNGs. Both densities and all 67 manifest entries verified. In four same-scene comparisons, Chromium retained exactly the same number of compositor layers.
+- Completed 64 portable OBS blocks with real chat, full-density art and both rooms loaded. Uncapped A/B was 151.7/150.8 fps normally and 84.2/83.9 under CPU stress. Worst return-cut gaps were 300/433 ms and 474/594 ms. Median renderer-plus-GPU working set cost was +17 MiB uncapped and +37 MiB with stress. The settled stressed view gained, but both complete uncapped workloads lost throughput.
+- Pixel parity failed. The isolated 2.5998× view changed 112,926 pixels, with zero changes in the repeat control. The wide, different marquee/TV phases and active jukebox checks also differed. Shadows and speech bubbles dominated the identifiable raster work. Recommend stopping this approach. The conditional owner-load recording leg was skipped.
+- `roxy3d/NOTES-A19-lobby-bake.md` has the inventory, four per-moment timing tables, picture controls and memory results. Local evidence is in `roxy3d/qa-night/a19/`. Portable settings restored byte-for-byte, QA processes and ports cleared. No live promotion.
