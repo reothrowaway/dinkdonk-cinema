@@ -4513,3 +4513,6 @@ in WebGL close-ups (likely tile bleed, like the litter fix), the shots/fly-throu
   (litter fade-in, interrupted pass), the isolated popcorn pass and the full 48,805-frame scenario; all five old/new
   picture pairs byte-identical. Details in `roxy3d/NOTES-sprites-3dec.md`. The with-litter timing must be re-run on
   this build before any promotion. Nothing live.
+- **Job 18b** (owner, 3 Dec: re-time the fixed build): brief `roxy3d/ASTRA-18b-retime-fixed.md` (`e3a273b5`), resumed
+  Codex session `01a23b00-6ab9-7c13-a111-fe39765d4527`, output `roxy3d/qa-night/a18b/`. Codex weekly usage 4 % at the
+  start.
