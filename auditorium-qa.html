@@ -1588,8 +1588,15 @@
   // a tile of the Blender item sheets (shared/auditorium-items.js: out10taud/<key>@2x.png, columns x 2 rows lit/dark) as a
   // sprite over rect (bod px), mixed by the house level like .aud-up/.aud-down
   const GL_TILES = 'roxy3d/out10taud/';
+  // each prop image's atlas key is resolved once (Astra job 16: building the URLs cost ~20 ms/s with a full house)
+  const imageKeys = new Map();
+  function glImageKey(src) {
+    let key = imageKeys.get(src);
+    if (!key) { key = `img:${new URL(src, location.href).href}`; imageKeys.set(src, key); }
+    return key;
+  }
   function glTile(key, col, cols, [x, y, w, h], toStage, base) {
-    const inf = glRoom.emotes.info(`img:${new URL(`${GL_TILES}${key}@2x.png`, location.href).href}`);
+    const inf = glRoom.emotes.info(glImageKey(`${GL_TILES}${key}@2x.png`));
     if (!inf || inf === 'pending') return null;
     const f = inf.frames[0];
     const iu0 = f.u0 + (f.u1 - f.u0) * inf.mx / (1 + 2 * inf.mx), iu1 = f.u1 - (f.u1 - f.u0) * inf.mx / (1 + 2 * inf.mx);
@@ -1667,14 +1674,15 @@
         out.push({ kind: 1, z: g.zi, alpha: k * w.alpha, quad: [[g.x - hw, g.y - hh], [g.x + hw, g.y - hh], [g.x - hw, g.y + hh], [g.x + hw, g.y + hh]] });
       }
       const same = (x, y) => [x, y];
-      const elM = new DOMMatrix().translate(ox, oy);                                     // .w (feet, lifted)
-      const bodM = new DOMMatrix(elM).rotate(g.tilt || 0).scale(kx, ky);                 // .bod
+      // .w (feet, lifted) then .bod; built only for a chatter who carries a prop (Astra job 16)
+      let bodM = null;
+      const bodyMatrix = () => bodM ??= new DOMMatrix().translate(ox, oy).rotate(g.tilt || 0).scale(kx, ky);
       // golden WEOW / purple Cabge: the pulsing aura behind the emote (.aura: 1.5 s alternate, scale .84-1.12, opacity
       // .68-1 x --ad (.55 with the lights down)) and its four twinkling sparkles (1.2 s, scale .2-1, opacity 0-1)
       if (w.aura && w.rare) {
         const d = Math.round(w.emH * 2.5), p = (now % 3000) / 1500, e = easeInOut(p > 1 ? 2 - p : p);
         const ad = $('stage').classList.contains('lights-down') ? 0.55 : 1, s = 0.84 + 0.28 * e;
-        const auraM = new DOMMatrix(elM).translate(0, -w.emH / 2).scale(s).translate(-d / 2, -d / 2);
+        const auraM = new DOMMatrix().translate(ox, oy).translate(0, -w.emH / 2).scale(s).translate(-d / 2, -d / 2);
         const pt = (m, a, b) => { const q = m.transformPoint(new DOMPoint(a, b)); return [q.x, q.y]; };
         const gold = w.rare === 'gold';
         out.push({ kind: gold ? 3 : 4, z: g.zi, alpha: w.alpha * (0.68 + 0.32 * e) * ad, quad: [pt(auraM, 0, 0), pt(auraM, d, 0), pt(auraM, 0, d), pt(auraM, d, d)] });
@@ -1714,7 +1722,7 @@
         if (!im || im.style.display === 'none' || im.style.visibility === 'hidden' || !im.litSrc) continue;
         const it = [im.style.left, im.style.top, im.style.width, im.style.height].map(parseFloat);
         if (!it.every(Number.isFinite)) continue;
-        const ii = E.info(`img:${new URL(im.litSrc, location.href).href}`);
+        const ii = E.info(glImageKey(im.litSrc));
         if (!ii || ii === 'pending') continue;
         const f = ii.frames[0], m = ii.mx;
         const L = it[0] - it[2] * m, R = it[0] + it[2] * (1 + m), T = it[1] - it[3] * ii.mt, B = it[1] + it[3];
@@ -1730,10 +1738,10 @@
         const L = Math.round(ah);
         const armPic = glPic(`arm:${L}`, 8, L + 2, (c) => { c.fillStyle = '#41372c'; rrect(c, 0, 0, 8, L + 2, 5); c.fillStyle = '#e4b569'; rrect(c, 1, 1, 6, L, 4); });
         const base = { z: g.zi, alpha: w.alpha * op };
-        const a = glBox(armPic, bodM, al - 1, at - 1, 8, ah + 2, arm.style.transform, 4 / 8, (ah + 1) / (ah + 2), same, base);
+        const a = glBox(armPic, bodyMatrix(), al - 1, at - 1, 8, ah + 2, arm.style.transform, 4 / 8, (ah + 1) / (ah + 2), same, base);
         if (a) out.push(a);
         // the palm: left 50%, top 0 of the arm, translate(-50%, -70%), 19 px emoji, inside the arm's own transform
-        const armM = new DOMMatrix(bodM).translate(al + 3, at + ah).multiply(new DOMMatrix(arm.style.transform || 'none')).translate(-3, -ah);
+        const armM = new DOMMatrix(bodyMatrix()).translate(al + 3, at + ah).multiply(new DOMMatrix(arm.style.transform || 'none')).translate(-3, -ah);
         const palm = glPic('palm', 22, 22, (c) => { c.font = '19px/1 "Segoe UI Emoji", sans-serif'; c.textAlign = 'center'; c.textBaseline = 'middle'; c.fillText('✋', 11, 12); });
         const p = glBox(palm, armM, 3 - 11, -0.7 * 22, 22, 22, '', 0, 0, same, base);
         if (p) out.push(p);
@@ -1742,14 +1750,14 @@
       for (const lg of w.bod.getElementsByClassName('lost-glasses')) {
         const tf = getComputedStyle(lg).transform;
         const pic = glPic('lost-glasses', 32, 14, drawLostGlasses);
-        const b = glBox(pic, bodM, 8, -36, 32, 14, tf, 0.5, 12 / 14 * 0.5, same, { z: g.zi, alpha: w.alpha });
+        const b = glBox(pic, bodyMatrix(), 8, -36, 32, 14, tf, 0.5, 12 / 14 * 0.5, same, { z: g.zi, alpha: w.alpha });
         if (b) out.push(b);
         const tag = lg.querySelector('.lost-tag')?.textContent;
         if (tag) {
           const tagPic = glPic(`lost-tag:${tag}`, 10 + tag.length * 8.4, 20, (c) => {
             c.fillStyle = '#f1ddad'; c.fillRect(0, 0, 10 + tag.length * 8.4, 18); c.fillStyle = '#ac7950'; c.fillRect(0, 0, 2, 18);
             c.fillStyle = '#302a21'; c.font = 'bold 14px/1 monospace'; c.textBaseline = 'top'; c.fillText(tag, 7, 2); });
-          const lm = new DOMMatrix(bodM).translate(8 + 16, -36 + 6).multiply(new DOMMatrix(tf === 'none' ? undefined : tf)).translate(-16, -6);
+          const lm = new DOMMatrix(bodyMatrix()).translate(8 + 16, -36 + 6).multiply(new DOMMatrix(tf === 'none' ? undefined : tf)).translate(-16, -6);
           const t = glBox(tagPic, lm, 10, 12 - 12 - 18, 10 + tag.length * 8.4, 18, '', 0, 0, same, { z: g.zi, alpha: w.alpha });
           if (t) out.push(t);
         }
