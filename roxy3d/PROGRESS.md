@@ -4456,3 +4456,11 @@ in WebGL close-ups (likely tile bleed, like the litter fix), the shots/fly-throu
   stressed 30 fps lobby return cut was slower in that run (290 -> 421 ms, one cut each, lobby code unchanged); a paired
   recording under the owner's real load would settle it. `?a16=hidden` and OBS priority changes: no consistent gain,
   drop. Browser hardware acceleration must stay on (off = 3 fps).
+- 3 Dec 2026 (Claude): Astra job 16b (owner: "Run the test"), same Codex session, `a8bb4822` on
+  `experimental/cpu-research` (section "Paired real-load test (16b)" in `NOTES-A16-cpu.md`). His OBS recording (never
+  streaming) + his VLC 4K, 16 recordings ABBA, 192 cuts. `a16=matrix`: auditorium CPU per frame -9.4 % at 30 fps,
+  -17.2 % under stress; uncapped 144 -> 180 fps, OBS render/encode skips in that leg 123/153 -> 39/47; 0 skips at 30/60
+  either way. The stressed lobby-return "penalty" did not repeat (median 467 vs 471 ms, worst 698 vs 651). Normal 30:
+  lobby return longest page gap median 272 -> 293 ms, p95/worst equal or lower; exact-repeat frames 150 ms max.
+  Checked: his OBS/VLC closed, `user.ini` collection/profile back to his, recordings deleted (none new in Videos), no
+  test ports or processes left, WORKING-ON clear. Codex weekly 17 % used. Promotion waits for the owner.
