@@ -4516,3 +4516,9 @@ in WebGL close-ups (likely tile bleed, like the litter fix), the shots/fly-throu
 - **Job 18b** (owner, 3 Dec: re-time the fixed build): brief `roxy3d/ASTRA-18b-retime-fixed.md` (`e3a273b5`), resumed
   Codex session `01a23b00-6ab9-7c13-a111-fe39765d4527`, output `roxy3d/qa-night/a18b/`. Codex weekly usage 4 % at the
   start.
+- **Job 18b done** (`6e1c657c`, section "Job 18b" in `roxy3d/NOTES-A18-spritelist-timing.md`): the fixed build drew the
+  same pixels as the reference in all five same-frame pairs (litter and the interrupted pass included). Under the
+  owner's OBS recording + VLC 4K: 30 fps held by both with 0 skips, CPU 8.44 -> 7.92 ms/frame; uncapped 146.0 -> 187.4
+  fps (+28 %), p95 11.9 -> 9.1 ms, worst 39 -> 43 ms (two recordings per arm). Portable: uncapped 194.3 -> 235.3 fps,
+  with CPU stress 115.3 -> 141.7, worst 72 -> 60 ms. Astra recommends promoting it. Cleanup verified (recordings
+  deleted, INIs restored, no ports). Codex weekly usage 6 %. Promotion waits for the owner.
