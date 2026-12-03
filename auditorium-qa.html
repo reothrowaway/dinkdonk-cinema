@@ -1651,8 +1651,284 @@
     c.fillStyle = '#f1ae5c'; c.fillRect(12, 3, 8, 3);
   };
   const easeInOut = (t) => t * t * (3 - 2 * t);
+  // QA (3 Dec 2026, sprite-list reuse): ?spr=ref builds the list the old way, ?spr=ab alternates every 2 s, ?sprcheck=1
+  // builds both every frame and counts frames whose lists differ; DD_SPR.stats() = build time per builder
+  const SPR = q.get('spr') || 'fast', SPRCHECK = q.get('sprcheck') === '1';
+  const sprT = { ref: { n: 0, ms: 0, max: 0 }, fast: { n: 0, ms: 0, max: 0 }, checked: 0, diff: 0, firstDiff: null };
+  window.DD_SPR = { stats: () => JSON.parse(JSON.stringify(sprT)),
+    reset() { for (const k of ['ref', 'fast']) sprT[k] = { n: 0, ms: 0, max: 0 }; sprT.checked = sprT.diff = 0; sprT.firstDiff = null; } };
+  function sprSame(a, b, path) {   // exact (numbers by ===), returns the first differing path or null
+    if (a === b) return null;
+    if (typeof a !== 'object' || typeof b !== 'object' || !a || !b) return (Number.isNaN(a) && Number.isNaN(b)) ? null : `${path}: ${JSON.stringify(a)} != ${JSON.stringify(b)}`;
+    if (Array.isArray(a) !== Array.isArray(b)) return `${path}: array/object`;
+    const ka = Object.keys(a).filter((k) => a[k] !== undefined), kb = Object.keys(b).filter((k) => b[k] !== undefined);
+    if (ka.length !== kb.length) return `${path}: keys ${ka} != ${kb}`;
+    for (const k of ka) { const d = sprSame(a[k], b[k], `${path}.${k}`); if (d) return d; }
+    return null;
+  }
   function glDraw(now) {
     if (!glRoom.ready) return;
+    const which = SPR === 'ab' ? (Math.floor(now / 2000) % 2 ? 'ref' : 'fast') : SPR === 'ref' ? 'ref' : 'fast';
+    const t0 = performance.now();
+    const { sprites, cut } = which === 'ref' ? glBuildRef(now) : glBuildFast(now);
+    const dt = performance.now() - t0, st = sprT[which];
+    st.n++; st.ms += dt; if (dt > st.max) st.max = dt;
+    if (SPRCHECK) {
+      const other = which === 'ref' ? glBuildFast(now) : glBuildRef(now);
+      sprT.checked++;
+      const d = sprSame(other.sprites, sprites, 'sprites') || sprSame(other.cut, cut, 'cut');
+      if (d) { sprT.diff++; sprT.firstDiff ??= d.slice(0, 400); }
+    }
+    // the camera as #cam draws it (rounded the same way)
+    const z = +cam.z.toFixed(4), tx = +(960 - cam.x * cam.z).toFixed(2), ty = +(540 - cam.y * cam.z).toFixed(2);
+    glRoom.draw({ cam: { x: (960 - tx) / z, y: (540 - ty) / z, z }, fade: layers?.dim ? +dimFade.bgText : 0, sprites, cut,
+      hole: document.documentElement.classList.contains('film-aperture') ? screenPoly : null });
+  }
+  // (3 Dec 2026, Claude) the list's own cost was mostly inline-style reads (each CSSOM getter serializes its value:
+  // litter ~50 ms/s, held items ~34, emote flips ~8 with a full house). Those values change rarely, so they are parsed
+  // once per element and parsed again only after the element's attributes change; the observer's records are taken
+  // synchronously at the start of each list, so a change made earlier in the same frame is seen.
+  // Records the browser already delivered (at a microtask checkpoint between frames) are gone from takeRecords(), so the
+  // callbacks drop the same entries (Astra job 18 found stale litter opacity and held-item visibility without that).
+  const sprDrop = (recs) => { for (const r of recs) sprVals.delete(r.target); };
+  const sprBodDrop = (recs) => { for (const r of recs) { let n = r.target; while (n && !sprBodSeen.has(n)) n = n.parentNode; if (n) sprBodVal.delete(n); } };
+  const sprObs = new MutationObserver(sprDrop);
+  const sprSeen = new WeakSet(), sprVals = new WeakMap();
+  const sprWatch = (el) => { if (!sprSeen.has(el)) { sprSeen.add(el); sprObs.observe(el, { attributes: true }); } };
+  const sprFlush = () => { sprDrop(sprObs.takeRecords()); sprBodDrop(sprBodObs.takeRecords()); };
+  function sprCached(el, read) {
+    let v = sprVals.get(el);
+    if (!v) { sprWatch(el); v = read(el); sprVals.set(el, v); }
+    return v;
+  }
+  const sprAttrs = (em) => sprCached(em, (e) => ({ flip: e.dataset.flip === 'true' }));
+  const sprItem = (im) => sprCached(im, (e) => ({ off: e.style.display === 'none' || e.style.visibility === 'hidden',
+    it: [e.style.left, e.style.top, e.style.width, e.style.height].map(parseFloat) }));
+  const sprLitter = (el) => sprCached(el, (e) => ({ lit: e.classList.contains('aud-litter'), op: parseFloat(e.style.opacity),
+    r: [e.style.left, e.style.top, e.style.width, e.style.height].map(parseFloat), zi: parseInt(e.style.zIndex, 10) }));
+  // a body carries a Blender tile only if it holds an <svg> outside its glasses and phone (glCarried's own test, which
+  // walks every svg); the answer is kept per body until something inside it is added, removed or re-classed
+  const sprBodObs = new MutationObserver(sprBodDrop);
+  const sprBodSeen = new WeakSet(), sprBodVal = new WeakMap();
+  function sprCarries(bod) {
+    let v = sprBodVal.get(bod);
+    if (v === undefined) {
+      if (!sprBodSeen.has(bod)) { sprBodSeen.add(bod); sprBodObs.observe(bod, { childList: true, subtree: true, attributes: true, attributeFilter: ['class', 'data-3d-glasses'] }); }
+      v = [...bod.getElementsByTagName('svg')].some((t) => !t.closest('.aud-glasses, .phone, [data-3d-glasses]'));
+      sprBodVal.set(bod, v);
+    }
+    return v;
+  }
+  const sprPhone = (ph) => sprCached(ph, (e) => ({ on: e.classList.contains('on') && e.dataset.audPhone === 'ready',
+    px: parseFloat(e.style.left), py: parseFloat(e.style.top) }));
+  // the room's loose props (popcorn being passed, seat passes, glasses on the floor): world children with those classes,
+  // in document order as world.children gives them
+  let sprProps = null;
+  function sprWorldProps() {
+    sprProps ??= ['passing-popcorn', 'seat-pass', 'lost-glasses'].map((c) => world.getElementsByClassName(c));
+    const out = [];
+    for (const col of sprProps) for (const el of col) if (el.parentNode === world && !out.includes(el)) out.push(el);
+    if (out.length > 1) out.sort((a, b) => (a.compareDocumentPosition(b) & Node.DOCUMENT_POSITION_FOLLOWING) ? -1 : 1);
+    return out;
+  }
+  function glBuildFast(now) {
+    glMiss.clear(); glSkip.length = 0;
+    sprFlush();
+    const E = glRoom.emotes;
+    const emo = emoFade.level;
+    const list = [];
+    for (const w of walkers.values()) {
+      const g = w.g;
+      if (!g || !w.em || w.passStage === 'outside' || !(w.alpha > 0.002)) {
+        if (GLAB) glSkip.push(`${w.key}:${!g ? 'no-g' : !w.em ? 'no-em' : w.passStage === 'outside' ? 'outside' : 'alpha ' + w.alpha}`);
+        continue;
+      }
+      const out = [];
+      const ox = g.x, oy = g.y - g.lift;
+      const rot = (g.tilt || 0) * Math.PI / 180, cs = Math.cos(rot), sn = Math.sin(rot);
+      const kx = (2 - g.sq) * g.grow, ky = g.sq * g.grow;
+      const toStage = (bx, by) => { const x = bx * kx, y = by * ky; return [ox + x * cs - y * sn, oy + x * sn + y * cs]; };
+      // contact shadow (not while seated): centred on the feet, smaller and fainter in the air
+      if (!w.sitting) {
+        const k = 1 - Math.min(g.lift, 18) / 36, hw = 14 * k, hh = 5 * k;
+        out.push({ kind: 1, z: g.zi, alpha: k * w.alpha, quad: [[g.x - hw, g.y - hh], [g.x + hw, g.y - hh], [g.x - hw, g.y + hh], [g.x + hw, g.y + hh]] });
+      }
+      const same = (x, y) => [x, y];
+      // .w (feet, lifted) then .bod; built only for a chatter who carries a prop (Astra job 16)
+      let bodM = null;
+      const bodyMatrix = () => bodM ??= new DOMMatrix().translate(ox, oy).rotate(g.tilt || 0).scale(kx, ky);
+      // golden WEOW / purple Cabge: the pulsing aura behind the emote (.aura: 1.5 s alternate, scale .84-1.12, opacity
+      // .68-1 x --ad (.55 with the lights down)) and its four twinkling sparkles (1.2 s, scale .2-1, opacity 0-1)
+      if (w.aura && w.rare) {
+        const d = Math.round(w.emH * 2.5), p = (now % 3000) / 1500, e = easeInOut(p > 1 ? 2 - p : p);
+        const ad = $('stage').classList.contains('lights-down') ? 0.55 : 1, s = 0.84 + 0.28 * e;
+        const auraM = new DOMMatrix().translate(ox, oy).translate(0, -w.emH / 2).scale(s).translate(-d / 2, -d / 2);
+        const pt = (m, a, b) => { const q = m.transformPoint(new DOMPoint(a, b)); return [q.x, q.y]; };
+        const gold = w.rare === 'gold';
+        out.push({ kind: gold ? 3 : 4, z: g.zi, alpha: w.alpha * (0.68 + 0.32 * e) * ad, quad: [pt(auraM, 0, 0), pt(auraM, d, 0), pt(auraM, 0, d), pt(auraM, d, d)] });
+        for (const [fx, fy, dl] of [[0.11, 0.24, 0], [0.77, 0.18, 0.4], [0.84, 0.63, 0.8], [0.18, 0.74, 0.2]]) {
+          const q = (((now / 1000 + dl) % 1.2) / 1.2), tw = easeInOut(q < 0.5 ? q * 2 : 2 - q * 2), k = 0.2 + 0.8 * tw;
+          const c = [fx * d + 2, fy * d + 2], hw = 7 * k;
+          const m = new DOMMatrix(auraM).translate(c[0], c[1]);
+          out.push({ kind: gold ? 5 : 6, z: g.zi, alpha: w.alpha * tw * ad, quad: [pt(m, -hw, -hw), pt(m, hw, -hw), pt(m, -hw, hw), pt(m, hw, hw)] });
+        }
+      }
+      // (a rare chatter wears DGG's own gold/purple cell of the sheet: the page sets it on the face; the atlas samples it)
+      const face = w.rare ? w.em.firstElementChild : null;
+      const key = w.dozing ? `sleep:${w.emName}` : face?.style.backgroundPosition ? `pos:${w.emName}@${face.style.backgroundPosition}` : w.emName;
+      const inf = E.info(key);
+      if (!inf || inf === 'pending') glMiss.add(key);
+      if (inf && inf !== 'pending') {
+        if (!glPhase.has(w.key)) glPhase.set(w.key, Math.random() * 60000);
+        const fr = E.frameOf(inf, glPhase.get(w.key), now);
+        const W = w.emW, H = w.emH, L = -W / 2 - W * inf.mx, R = W / 2 + W * inf.mx, T = -H * (1 + inf.mt);
+        const flip = sprAttrs(w.em).flip;
+        const [ua, ub] = flip ? [fr.u1, fr.u0] : [fr.u0, fr.u1];
+        const rb = w.rb ?? 0.5;
+        out.push({ z: g.zi, alpha: w.alpha, bright: 1 - (1 - rb) * emo,
+          quad: [toStage(L, T), toStage(R, T), toStage(L, 0), toStage(R, 0)],
+          uv: { u0: ua, v0: fr.v0, u1: ub, v1: fr.v1 },
+          local: [[L + W / 2, T + H], [R + W / 2, T + H], [L + W / 2, H], [R + W / 2, H]],
+          clip: g.hide > 0 ? [H - g.hide, 0.5, W / 2] : null });
+        // 3-D glasses (concepts/cinema-mods/preshow/glasses.js): inside the emote box, so its clip applies; never mirrored
+        if (w.glasses?.isConnected && w.glasses.classList.contains('aud-glasses')) {
+          const gx = 0.17 * W, gw = 0.66 * W, gy = 0.24 * H, gh = gw * 30 / 72;
+          const t = glTile('glasses', 0, 1, [gx - W / 2, gy - H, gw, gh], toStage,
+            { z: g.zi, alpha: w.alpha, local: [[gx, gy], [gx + gw, gy], [gx, gy + gh], [gx + gw, gy + gh]], clip: g.hide > 0 ? [H - g.hide, 0.5, W / 2] : null });
+          if (t) out.push(t);
+        }
+      }
+      for (const im of [w.item, w.cap]) {
+        if (!im || !im.litSrc) continue;
+        const box = sprItem(im);
+        if (box.off) continue;
+        const it = box.it;
+        if (!it.every(Number.isFinite)) continue;
+        const ii = E.info(glImageKey(im.litSrc));
+        if (!ii || ii === 'pending') continue;
+        const f = ii.frames[0], m = ii.mx;
+        const L = it[0] - it[2] * m, R = it[0] + it[2] * (1 + m), T = it[1] - it[3] * ii.mt, B = it[1] + it[3];
+        out.push({ z: g.zi, alpha: w.alpha, bright: 1 - 0.5 * emo, quad: [toStage(L, T), toStage(R, T), toStage(L, B), toStage(R, B)], uv: f });
+      }
+      if (sprCarries(w.bod)) out.push(...glCarried(w, { z: g.zi, alpha: w.alpha }));   // (guests get served cups too)
+      // the beach ball's raised arms (concepts/cinema-mods/preshow/beach-ball.js): a 6 px arm with a 1 px outline, its ✋
+      for (const arm of (w.bod.sprArms ??= w.bod.getElementsByClassName('beach-volley-hand'))) {
+        const op = parseFloat(arm.style.opacity);
+        if (!(op > 0.002)) continue;
+        const ah = parseFloat(arm.style.height), al = parseFloat(arm.style.left), at = parseFloat(arm.style.top);
+        if (!Number.isFinite(ah + al + at)) continue;
+        const L = Math.round(ah);
+        const armPic = glPic(`arm:${L}`, 8, L + 2, (c) => { c.fillStyle = '#41372c'; rrect(c, 0, 0, 8, L + 2, 5); c.fillStyle = '#e4b569'; rrect(c, 1, 1, 6, L, 4); });
+        const base = { z: g.zi, alpha: w.alpha * op };
+        const a = glBox(armPic, bodyMatrix(), al - 1, at - 1, 8, ah + 2, arm.style.transform, 4 / 8, (ah + 1) / (ah + 2), same, base);
+        if (a) out.push(a);
+        // the palm: left 50%, top 0 of the arm, translate(-50%, -70%), 19 px emoji, inside the arm's own transform
+        const armM = new DOMMatrix(bodyMatrix()).translate(al + 3, at + ah).multiply(new DOMMatrix(arm.style.transform || 'none')).translate(-3, -ah);
+        const palm = glPic('palm', 22, 22, (c) => { c.font = '19px/1 "Segoe UI Emoji", sans-serif'; c.textAlign = 'center'; c.textBaseline = 'middle'; c.fillText('✋', 11, 12); });
+        const p = glBox(palm, armM, 3 - 11, -0.7 * 22, 22, 22, '', 0, 0, same, base);
+        if (p) out.push(p);
+      }
+      // found glasses held up (.lost-glasses.in-hand, its show animation read from the computed transform) with the row tag
+      for (const lg of (w.bod.sprLost ??= w.bod.getElementsByClassName('lost-glasses'))) {
+        const tf = getComputedStyle(lg).transform;
+        const pic = glPic('lost-glasses', 32, 14, drawLostGlasses);
+        const b = glBox(pic, bodyMatrix(), 8, -36, 32, 14, tf, 0.5, 12 / 14 * 0.5, same, { z: g.zi, alpha: w.alpha });
+        if (b) out.push(b);
+        const tag = lg.querySelector('.lost-tag')?.textContent;
+        if (tag) {
+          const tagPic = glPic(`lost-tag:${tag}`, 10 + tag.length * 8.4, 20, (c) => {
+            c.fillStyle = '#f1ddad'; c.fillRect(0, 0, 10 + tag.length * 8.4, 18); c.fillStyle = '#ac7950'; c.fillRect(0, 0, 2, 18);
+            c.fillStyle = '#302a21'; c.font = 'bold 14px/1 monospace'; c.textBaseline = 'top'; c.fillText(tag, 7, 2); });
+          const lm = new DOMMatrix(bodyMatrix()).translate(8 + 16, -36 + 6).multiply(new DOMMatrix(tf === 'none' ? undefined : tf)).translate(-16, -6);
+          const t = glBox(tagPic, lm, 10, 12 - 12 - 18, 10 + tag.length * 8.4, 18, '', 0, 0, same, { z: g.zi, alpha: w.alpha });
+          if (t) out.push(t);
+        }
+      }
+      // a phone in the hand (.phone.on with its Blender tile: 29 x 29 at -12, -12 from the 1 px border box)
+      const ph = w.phone && sprPhone(w.phone);
+      if (ph?.on) {
+        const { px, py } = ph;
+        const t = Number.isFinite(px + py) && glTile('phone', 0, 1, [px + 1 - 12, py + 1 - 12, 29, 29], toStage, { z: g.zi, alpha: w.alpha });
+        if (t) out.push(t);
+      }
+      if (out.length) list.push({ zi: g.zi, out });
+      if (GLAB) w.glOut = out;
+    }
+    // litter on the floor (Blender tiles, audItems.litter): its own depth, mirrored by half, faded in and swept by opacity;
+    // the dark room's CSS (.crowd-dark .litter:not(.baked): brightness(.42) saturate(.8)) as brightness only (TODO saturate)
+    const dark = $('stage').classList.contains('crowd-dark');
+    const same = (x, y) => [x, y];
+    for (let i = 0; i < litterEls.length; i++) {
+      const el = litterEls[i], p = litterList?.[i];
+      if (!p) continue;
+      const c = sprLitter(el);
+      if (!c.lit) continue;
+      const op = el.swept ? 0 : c.op;
+      if (!(op > 0.002)) continue;
+      const { r, zi } = c;
+      if (!r.every(Number.isFinite) || !Number.isFinite(zi)) continue;
+      const t = glTile(`litter-${p.kind}`, p.variant % 4, 4, r, same, { z: zi, alpha: op, bright: dark ? 0.42 : 1 });
+      if (!t) continue;
+      if (p.flip) { const [a, b, c, d] = t.quad; t.quad = [b, a, d, c]; }
+      list.push({ zi, out: [t] });
+    }
+    // props placed straight in the room at their own depth: the popcorn bucket being passed along a row (popcorn-pass.js:
+    // translate + scale about 50% 80%), a held seat's pass card (bold 10 px Courier, translate(-50%, -100%) rotate(-8deg)),
+    // glasses left on the floor (rotate(-12deg))
+    for (const el of sprWorldProps()) {
+      const cl = el.classList;
+      const zi = parseInt(el.style.zIndex, 10);
+      if (!Number.isFinite(zi)) continue;
+      let s = null;
+      if (cl.contains('passing-popcorn')) {
+        const src = el.getAttribute('src'), bw = parseFloat(el.style.width), bh = parseFloat(el.style.height);
+        const inf = src && glRoom.emotes.info(`img:${new URL(src, location.href).href}`);
+        if (!inf || inf === 'pending' || !Number.isFinite(bw + bh)) continue;
+        s = glBox(inf, new DOMMatrix(), -bw * inf.mx, -bh * inf.mt, bw * (1 + 2 * inf.mx), bh * (1 + inf.mt), el.style.transform, 0.5, (0.8 + inf.mt) / (1 + inf.mt), same, { z: zi, alpha: 1 });
+      } else if (cl.contains('seat-pass')) {
+        const text = el.textContent || 'HELD', tw = 6.02 * text.length, bw = tw + 10, bh = 16;
+        const pic = glPic(`pass:${text}`, bw + 4, bh + 5, (c) => {
+          c.translate(2, 1);
+          c.shadowColor = '#1e1423'; c.shadowBlur = 2 * GL_PX; c.shadowOffsetY = 1 * GL_PX;
+          c.fillStyle = '#6d4d26'; rrect(c, 0, 0, bw, bh, 2); c.shadowColor = 'transparent';
+          c.fillStyle = '#f3d899'; rrect(c, 1, 1, bw - 2, bh - 2, 1.5);
+          c.fillStyle = '#392813'; c.font = 'bold 10px/1 "Courier New", monospace'; c.textBaseline = 'middle'; c.fillText(text, 5, bh / 2 + 0.5);
+        });
+        const x = parseFloat(el.style.left), y = parseFloat(el.style.top);
+        // (the card's box is bw x bh; the picture adds 2 px left/right and 1/4 px top/bottom for its shadow)
+        const m = new DOMMatrix().translate(x, y).translate(-bw / 2, -bh).translate(bw / 2, bh / 2).rotate(-8).translate(-bw / 2, -bh / 2);
+        s = glBox(pic, m, -2, -1, bw + 4, bh + 5, '', 0, 0, same, { z: zi, alpha: 1 });
+      } else {
+        const x = parseFloat(el.style.left), y = parseFloat(el.style.top);
+        s = glBox(glPic('lost-glasses', 32, 14, drawLostGlasses), new DOMMatrix(), x, y, 32, 14, el.style.transform, 0.5, 6 / 14, same, { z: zi, alpha: 1 });
+      }
+      if (s) list.push({ zi, out: [s] });
+    }
+    // the entrance door while it plays: its sheet's current frame (lit, then the dim twin at the room's fade over it, as the
+    // page's .sheet and its .dim-art child), at its z; meanwhile the closed door is cut out of the static slices
+    let cut = null;
+    if (doorShot && door) {
+      const urlOf = (el) => /url\(["']?([^"')]+)["']?\)/.exec(el?.style.backgroundImage || '')?.[1];
+      const pos = (doorShot.el.style.backgroundPosition || '0px 0px').split(/\s+/).map(parseFloat);
+      const cols = door.columns, rows = door.rows || Math.ceil(door.frames / cols);
+      const u0 = -pos[0] / (cols * door.frame_width), v0 = -pos[1] / (rows * door.frame_height);
+      const uv = { u0, v0, u1: u0 + 1 / cols, v1: v0 + 1 / rows };
+      const quad = [[door.x, door.y], [door.x + door.frame_width, door.y], [door.x, door.y + door.frame_height], [door.x + door.frame_width, door.y + door.frame_height]];
+      const out = [];
+      for (const [el, alpha] of [[doorShot.el, 1], [doorShot.dim, +(doorShot.dim?.style.opacity || 0)]]) {
+        const src = urlOf(el), t = src && glRoom.texture(new URL(src, location.href).href);
+        if (t?.ready && alpha > 0.002) out.push({ tex: t, z: door.z_index, alpha, quad, uv });
+      }
+      if (out.length) list.push({ zi: door.z_index, out });
+      const c = door.static_slice_cutout;
+      if (c) cut = { entry: glRoom.texture(new URL(ART + (c.file_2x || c.file), location.href).href), x: c.x, y: c.y, w: c.w, h: c.h };
+    }
+    list.sort((a, b) => a.zi - b.zi);
+    const sprites = [];
+    for (const e of list) sprites.push(...e.out);
+    return { sprites, cut };
+  }
+  function glBuildRef(now) {
     glMiss.clear(); glSkip.length = 0;
     const E = glRoom.emotes;
     const emo = emoFade.level;
@@ -1842,10 +2118,7 @@
     list.sort((a, b) => a.zi - b.zi);
     const sprites = [];
     for (const e of list) sprites.push(...e.out);
-    // the camera as #cam draws it (rounded the same way)
-    const z = +cam.z.toFixed(4), tx = +(960 - cam.x * cam.z).toFixed(2), ty = +(540 - cam.y * cam.z).toFixed(2);
-    glRoom.draw({ cam: { x: (960 - tx) / z, y: (540 - ty) / z, z }, fade: layers?.dim ? +dimFade.bgText : 0, sprites, cut,
-      hole: document.documentElement.classList.contains('film-aperture') ? screenPoly : null });
+    return { sprites, cut };
   }
 
   // The closed door is also in the static depth slices; while the door moves, those pixels are cut out of
