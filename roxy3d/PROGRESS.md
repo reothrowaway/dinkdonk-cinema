@@ -4464,3 +4464,11 @@ in WebGL close-ups (likely tile bleed, like the litter fix), the shots/fly-throu
   lobby return longest page gap median 272 -> 293 ms, p95/worst equal or lower; exact-repeat frames 150 ms max.
   Checked: his OBS/VLC closed, `user.ini` collection/profile back to his, recordings deleted (none new in Videos), no
   test ports or processes left, WORKING-ON clear. Codex weekly 17 % used. Promotion waits for the owner.
+- 3 Dec 2026 (Claude): owner "Live everywhere": the auditorium prop cache (jobs 16/16b) is live, always on, no flag
+  (`d75d43d7`, `auditorium.html` + `auditorium-qa.html`; prop image atlas keys resolved once, body matrices built only
+  for chatters carrying a prop; the hidden-draw prototype and the QA timing hooks were not ported). Old page backed up
+  as `backups/auditorium.html.before-propcache-3dec`. Checked on 18771/18772 with real chat: WebGL on, 134 seated with
+  props drawn, no page errors. Hosted deployed (11,966 files, SHA-256 equal to the local build). Zip rebuilt with
+  `--base-package <extract of the 2 Dec zip>/DinkDonk-Cinema` (the folder holding START.bat, not its parent), chat-relay
+  intact; smoke test from a fresh extract on 18775/18776: a fresh room's WebGL auditorium seated 46 from real chat in
+  2.5 min, no page errors. All test processes stopped; owner's 18770/18765/18790 off throughout.
