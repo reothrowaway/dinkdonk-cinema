@@ -4203,6 +4203,9 @@
   }
 
   // (QA, ?walkcheck=1) the values the step left on a chatter's elements must be the ones the old step writes this frame
+  // (the element's own inline value too, normalized by the browser: catches a write that bypasses style())
+  const walkNorm = document.createElement('i').style;
+  const walkDom = (prop, v) => { walkNorm[prop] = ''; walkNorm[prop] = v; return walkNorm[prop]; };
   function walkCheck(w) {
     const g = w.wv;
     if (!g || !walkers.has(w.key)) return;
@@ -4223,8 +4226,8 @@
     want.push([w.nm, 'transform', `translate(${x.toFixed(1)}px, ${(y - lift).toFixed(1)}px) translateX(-50%)`]);
     walkT.checked++;
     for (const [el, prop, v] of want) {
-      const have = drawn.get(el)?.[prop];
-      if (have !== v) { walkT.bad++; walkT.firstBad ??= { who: w.key, prop, el: el.className?.baseVal ?? el.className, have, want: v }; }
+      const have = drawn.get(el)?.[prop], dom = el.style[prop];
+      if (have !== v || dom !== walkDom(prop, v)) { walkT.bad++; walkT.firstBad ??= { who: w.key, prop, el: el.className?.baseVal ?? el.className, have, dom, want: v }; }
     }
   }
 

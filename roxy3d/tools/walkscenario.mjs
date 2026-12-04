@@ -3,7 +3,7 @@
 // chatter's step the page compares each cached style value with what the old step writes and counts mismatches), then
 // this script drives the room through the moments that move chatters (arrivals, follows and zooms, lights down/up and
 // the film, the house events, Everyone leaves and the return, the litter clock) via the server's /ctl/cmd and prints
-// the page's counts after each step. WALK=ref checks the old step against itself (the check's own control); DOZE=<s> lets chatters doze after that many seconds (Zzz, breathing).
+// the page's counts after each step. WALK=ref checks the old step against itself (the check's own control); DOZE=<s> lets chatters doze after that many seconds (Zzz, breathing); STEPS=<n> runs only the first n steps; PAGE=auditorium.html checks the live page.
 // (sprscenario.mjs's frame; in this Git Bash the msedge launcher exits at once, so the browser is found by its port.)
 import { spawn, execSync } from 'node:child_process';
 import { mkdtempSync, rmSync } from 'node:fs';
@@ -39,7 +39,7 @@ const send = (method, params = {}) => new Promise((r) => { const i = ++id; pend.
 const ev = async (x) => (await send('Runtime.evaluate', { expression: x, returnByValue: true, awaitPromise: true })).result?.value;
 await send('Runtime.enable'); await send('Page.enable');
 await send('Emulation.setDeviceMetricsOverride', { width: W, height: H, deviceScaleFactor: 1, mobile: false });
-await send('Page.navigate', { url: `${base}/auditorium-qa.html?everyone=1&walkcheck=1${process.env.WALK === 'ref' ? '&walk=ref' : ''}${process.env.DOZE ? '&doze=' + process.env.DOZE : ''}&ctl=1&relay=127.0.0.1%3A${Number(local.port) + 1}&bridge=0&flybridge=0` });
+await send('Page.navigate', { url: `${base}/${process.env.PAGE || 'auditorium-qa.html'}?everyone=1&walkcheck=1${process.env.WALK === 'ref' ? '&walk=ref' : ''}${process.env.DOZE ? '&doze=' + process.env.DOZE : ''}&ctl=1&relay=127.0.0.1%3A${Number(local.port) + 1}&bridge=0&flybridge=0` });
 await sleep(+fill * 1000);
 const cmd = (c) => fetch(`${base}/ctl/cmd`, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ ...c, page: 'auditorium' }) });
 const look = () => ev(`(() => { const s = DD_WALK.stats(), w = [...document.querySelectorAll('#world .w')]; return { mode: DD_WALK.mode, checks: s.checked, bad: s.bad, first: s.firstBad,
@@ -65,7 +65,7 @@ const steps = [
   ['director on', [{ cmd: 'director', on: true }, { cmd: 'wide' }], 10],
 ];
 console.log('start:', JSON.stringify(await look()));
-for (const [name, cmds, secs] of steps) {
+for (const [name, cmds, secs] of steps.slice(0, Number(process.env.STEPS) || steps.length)) {
   for (const c of cmds || []) await cmd(c);
   await sleep(secs * 1000);
   console.log(name.padEnd(28), JSON.stringify(await look()));
