@@ -4577,3 +4577,11 @@ in WebGL close-ups (likely tile bleed, like the litter fix), the shots/fly-throu
 ## 4 Dec 2026 (Astra job 22) OBS 33 comparison stopped at the firewall check
 
 The new portable OBS 33.0.3 and browser helper had zero exact-path firewall rules. The active Private profile blocks inbound connections with notifications enabled. The release-pinned obs-websocket server binds wildcard addresses even in IPv4-only mode. The brief required a stop before risking a network-access prompt. Zero timed blocks, recordings or CEF traces ran. Keep the current OBS for streaming pending a comparison. The on-stream bottleneck in each room remains open. See [job 22 notes](NOTES-A22-obs33-trace.md) for the source checks and read-only preflight tool.
+
+## 4 Dec 2026 (Astra job 22) Portable OBS comparison and stream-load traces completed
+
+The owner's inbound block rule covered the exact OBS 33 portable executable. The CEF helper had no non-loopback listener. OBS and both 2560 × 1440 room sources used the RTX 3050 in both versions. Job 22 completed 72 ABBA timing visits, 36 validated real-load trace windows, both picture passes and four additional tile-budget visits on `experimental/obs33`.
+
+Keep OBS 32.2.2 for streaming. While recording with 4K HEVC playback, both versions delivered the owner's 30 fps with no render or output skips. Uncapped, OBS 32 averaged 173.7 browser fps against 162.8 on OBS 33. OBS 33 shortened the worst gap from 485 to 334 ms and had one render skip and one output skip during the fly-through. All 72 visits completed the native cuts, both rooms showed animated emotes, all 13 looks and the film aperture passed, and no page errors occurred. The lobby's overlapping layers and repeating tile rasters support research avenue 7. Increasing the verified tile limit to 1,024 MiB reduced lobby zoom fps. The auditorium's fade cost included script, style and GPU work.
+
+The [notes](NOTES-A22-obs33-trace.md) and [numeric evidence](NOTES-A22-counters.json.gz) include per-moment frame intervals, source presentations, physical VRAM, CPU/GPU sampling coverage, transition wall times and the limits of the comparison. The recordings were deleted, VLC preferences and portable OBS 32 settings were hash-verified, and QA ports and processes were clear. The changes are confined to the experimental checkout and branch.

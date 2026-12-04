@@ -1,0 +1,33 @@
+param([Parameter(Mandatory)][string]$OutputFile)
+$ErrorActionPreference='Stop'
+$adapter=@(Get-ChildItem 'HKLM:/SOFTWARE/Microsoft/DirectX' | ForEach-Object {
+    Get-ItemProperty -LiteralPath $_.PSPath
+} | Where-Object Description -like 'NVIDIA GeForce RTX 3050*')
+if($adapter.Count -ne 1){throw 'Expected one NVIDIA RTX 3050'}
+$luid='luid_0x{0:x8}_0x{1:x8}_' -f ($adapter[0].AdapterLuid -shr 32), ($adapter[0].AdapterLuid -band 0xffffffffL)
+$counters='\GPU Engine(*)\Utilization Percentage','\GPU Process Memory(*)\Dedicated Usage'
+while($true){
+    $names=@{}
+    Get-CimInstance Win32_Process -Filter "Name='obs64.exe' OR Name='obs-browser-page.exe' OR Name='vlc.exe'" | ForEach-Object {
+        $role=$_.Name
+        if($role -eq 'obs-browser-page.exe' -and $_.CommandLine -match '--type=([^"\s]+)'){$role=$Matches[1]}
+        $names[[int]$_.ProcessId]=$role
+    }
+    Get-Counter $counters -SampleInterval 1 -MaxSamples 4 -ErrorAction SilentlyContinue | ForEach-Object {
+        $rows=@{}
+        foreach($p in Get-Process -Name obs64,obs-browser-page,vlc -ErrorAction SilentlyContinue){
+            if($names.ContainsKey($p.Id)){$rows[$p.Id]=@{role=$names[$p.Id];cpu=$p.CPU;engines=@{}}}
+        }
+        foreach($sample in $_.CounterSamples){
+            if($sample.Status -gt 1 -or $sample.InstanceName -notmatch "^pid_(\d+)_${luid}"){continue}
+            $idSample=[int]$Matches[1]
+            if(!$rows.ContainsKey($idSample)){continue}
+            if($sample.Path.EndsWith('\dedicated usage')){$rows[$idSample].MiB=$sample.CookedValue/1MB}
+            elseif($sample.InstanceName -match '_engtype_(.+)$'){$rows[$idSample].engines[$Matches[1]]+=$sample.CookedValue}
+        }
+        $result=[ordered]@{}
+        foreach($key in $rows.Keys){$result[[string]$key]=$rows[$key]}
+        $entry=@{wall=([DateTimeOffset]$_.Timestamp).ToUnixTimeMilliseconds();processes=$result}
+        [IO.File]::AppendAllText($OutputFile,(ConvertTo-Json $entry -Depth 6 -Compress)+[char]10)
+    }
+}
