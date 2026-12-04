@@ -7,10 +7,13 @@ import { setTimeout as sleep } from 'node:timers/promises';
 import { createHash } from 'node:crypto';
 import path from 'node:path';
 
-const [rig,mode] = process.argv.slice(2);
+const [rig,mode,experiment] = process.argv.slice(2);
+assert(experiment === undefined || experiment === '--walkers');
+const walkers = experiment === '--walkers';
 assert(['portable','real'].includes(rig) && ['30','60','edge','stress'].includes(mode));
 const real = rig === 'real', unlimited = ['edge','stress'].includes(mode);
-const dir = 'roxy3d/qa-night/a18', privateDir = readFileSync(dir+'/private.txt','utf8').trim();
+const collection = walkers ? 'A20' : 'A18';
+const dir = 'roxy3d/qa-night/'+collection.toLowerCase(), privateDir = readFileSync(dir+'/private.txt','utf8').trim();
 const root = 'http://127.0.0.1:18780', debug = real ? 9333 : 18783;
 const config = real ? JSON.parse(readFileSync(path.join(process.env.APPDATA,'obs-studio/plugin_config/obs-websocket/config.json'))) : {server_port:4466};
 const rooms = {lobby:['DinkDonk Lobby','Browser'], auditorium:['DinkDonk Cinema','Browser 3']};
@@ -66,7 +69,7 @@ async function attach(port,url) {
   await call('Runtime.enable');await call('Performance.enable',{timeDomain:'timeTicks'});
   const ev=async expression=>{
     const v=await call('Runtime.evaluate',{expression,returnByValue:true});
-    assert(!v.exceptionDetails,'Page evaluation failed: '+expression);return v.result.value;
+    assert(!v.exceptionDetails,'Page evaluation failed: '+(v.exceptionDetails?.exception?.description || v.exceptionDetails?.text || expression));return v.result.value;
   };
   return {call,ev};
 }
@@ -75,7 +78,11 @@ const urlFor=(room,arm,companion=false)=>{
   u.search=new URLSearchParams({everyone:1,ctl:1,director:0,relay:'127.0.0.1:18781',
     bridge:real&&!companion?'127.0.0.1:18782':'0',flybridge:real&&!companion?'127.0.0.1:18782':'0'});
   if(room==='lobby')u.searchParams.set('fit','cover');
-  else {u.searchParams.set('spr',arm);u.searchParams.set('littermin','180');}
+  else {
+    if(!walkers)u.searchParams.set('spr',arm);
+    else if(arm==='ref')u.searchParams.set('walk','ref');
+    u.searchParams.set('littermin','180');
+  }
   return u.href;
 };
 const cmd=async(page,cmd,fields={})=>{
@@ -96,26 +103,31 @@ async function setSource(room,arm,reload) {
 }
 function guard() {
   const lines=readFileSync('../standby/WORKING-ON.md','utf8').split(/\r?\n/);
-  assert(lines.some(l=>l.includes('Astra A18') && l.includes('TIMING')));
+  const claim=walkers?'Astra 20 |':'Astra A18';
+  assert(lines.some(l=>l.includes(claim) && l.includes('TIMING')));
   const usage=readFileSync(dir+'/usage-watch.log','utf8').match(/weekly used:\s*[\d.]+%/g)?.at(-1);
   assert(usage && Number(usage.match(/[\d.]+/)[0])<95,'Weekly usage stop');
-  return !lines.some(l=>!l.includes('Astra A18') && /headless/i.test(l)) &&
+  return !lines.some(l=>!l.includes(claim) && /headless/i.test(l)) &&
     !/blender\.exe/i.test(execFileSync('nvidia-smi',{encoding:'utf8',windowsHide:true}));
 }
 const sceneStats=async()=>{const s=await obs('GetStats');return [s.renderSkippedFrames,s.renderTotalFrames,s.outputSkippedFrames];};
 async function thread(p) {
   const {metrics}=await p.call('Performance.getMetrics');
-  const t=metrics.find(m=>m.name==='ThreadTime');assert(t,'Renderer thread clock unavailable');return t.value;
+  const clocks=Object.fromEntries(metrics.map(m=>[m.name,m.value]));
+  assert(Number.isFinite(clocks.ThreadTime),'Renderer thread clock unavailable');return clocks;
 }
 async function measure(p,moment,ms,actions) {
   const s=await sceneStats(), cpu=await thread(p);
-  const a=await p.ev('performance.now()');
+  const a=await p.ev(walkers?'(DD_WALK.reset(),performance.now())':'performance.now()');
   if(actions)await actions();
   await sleep(Math.max(0,ms-(await p.ev('performance.now()')-a)));
   const b=await p.ev('performance.now()'), end=await thread(p), e=await sceneStats();
   const times=await p.ev('window.a18frames.filter(t=>t>='+a+'&&t<='+b+')');
   assert(times.length>5,'Insufficient frame callbacks '+moment);
-  return {moment,duration:b-a,frames:times.length,gaps:times.slice(1).map((t,i)=>t-times[i]),cpuMs:(end-cpu)*1000,
+  const walkerMetrics=walkers?await p.ev("({walker:DD_WALK.stats(),walking:document.querySelectorAll('#world .w:not(.sit)').length})"):{};
+  if(walkers && Number.isFinite(end.RecalcStyleDuration) && Number.isFinite(cpu.RecalcStyleDuration))
+    walkerMetrics.styleMs=1000*(end.RecalcStyleDuration-cpu.RecalcStyleDuration);
+  return {moment,duration:b-a,frames:times.length,gaps:times.slice(1).map((t,i)=>t-times[i]),cpuMs:(end.ThreadTime-cpu.ThreadTime)*1000,...walkerMetrics,
     skipped:e[0]-s[0],rendered:e[1]-s[1],encode:e[2]-s[2],state:await p.ev(census)};
 }
 async function block(index,arm) {
@@ -123,6 +135,7 @@ async function block(index,arm) {
   const dest=dir+'/'+name+'.json';
   if(existsSync(dest))return;
   while(!guard())await sleep(5000);
+  if(walkers)execFileSync('powershell',['-NoProfile','-ExecutionPolicy','Bypass','-File','roxy3d/tools/walker-reseed.ps1'],{windowsHide:true,stdio:'inherit'});
   const startMessages=messages, startErrors=errors.length;
   await scene('lobby');
   const audUrl=await setSource('auditorium',arm,true);
@@ -142,8 +155,13 @@ async function block(index,arm) {
     await aud('director',{on:false});await aud('zoom',{value:2.6});await aud('phase',{value:'seating'});
     await aud('screen',{value:real?'film':'auto'});await aud('wide');
     for(const page of new Set([p,onAir])) await waitFor(async()=>{
-      const c=await page.ev(census);
-      return c?.gl && c.seated>=100 && c.w===2560 && c.h===1440 && (!real||page!==onAir||c.keyed);
+      // CEF can expose the new URL before its window globals exist, particularly
+      // under CPU stress. This retry is confined to the pre-measurement warmup.
+      const c=await page.ev(census).catch(error=>{
+        if(/execution context|cannot find context|is not defined|context.*destroyed/i.test(error.message))return null;
+        throw error;
+      });
+      return c?.gl && c.seated>=(walkers?130:100) && c.w===2560 && c.h===1440 && (!real||page!==onAir||c.keyed);
     },'full WebGL auditorium',360);
     if(real) {
       assert.equal((await obs('GetStreamStatus')).outputActive,false);
@@ -179,7 +197,17 @@ async function block(index,arm) {
       await take('fade up + wide',6200,async()=>{await aud('phase',{value:'seating'});await aud('wide');});
       for(const row of rowsHere)rows.push({...row,litter});
     }
-    const stats=await p.ev('DD_SPR.stats()');assert(stats[arm].n && stats.checked===0 && stats[arm==='ref'?'fast':'ref'].n===0);
+    if(walkers){
+      for(const [moment,open,ms] of [['everyone leaves',false,12000],['house open again',true,3500]]){
+        const row=await measure(p,moment,ms,()=>aud('houseOut',{on:!open}));
+        if(real && p!==onAir)row.program=await onAir.ev(census);
+        rows.push({...row,litter:false});
+      }
+      assert(rows.at(-2).walking>=6,'Departure did not mobilize the audience');
+    }
+    const stats=await p.ev(walkers?'DD_WALK.stats()':'DD_SPR.stats()');
+    if(walkers)assert((await p.ev('DD_WALK.mode'))===arm && rows.every(r=>r.walker.n && !r.walker.checked));
+    else assert(stats[arm].n && stats.checked===0 && stats[arm==='ref'?'fast':'ref'].n===0);
     result={name,rows,stats,film,messages:messages-startMessages,errors:errors.slice(startErrors)};
     assert(result.messages>0 && !result.errors.length,'Chat or page error in '+name);
     if(real){
@@ -205,8 +233,8 @@ async function block(index,arm) {
 }
 try{
   obs=await rpc('ws://127.0.0.1:'+config.server_port,true);
-  assert.equal((await obs('GetSceneCollectionList')).currentSceneCollectionName,real?'QA real load':'A18');
-  assert.equal((await obs('GetProfileList')).currentProfileName,real?'Angelthump h264 1440p':'A18');
+  assert.equal((await obs('GetSceneCollectionList')).currentSceneCollectionName,real?'QA real load':collection);
+  assert.equal((await obs('GetProfileList')).currentProfileName,real?'Angelthump h264 1440p':collection);
   assert(!(await obs('GetRecordStatus')).outputActive && !(await obs('GetStreamStatus')).outputActive);
   const v=await obs('GetVideoSettings');assert(v.baseWidth===2560&&v.baseHeight===1440&&v.fpsNumerator/v.fpsDenominator===60);
   await setSource('lobby','ref',false);
