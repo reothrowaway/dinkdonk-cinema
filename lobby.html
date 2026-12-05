@@ -4753,7 +4753,7 @@
     let pixels = asset.href;
     if (asset.origin !== location.origin) {
       const listed = SB.emotes.imageUrls?.get(w.emName);
-      if (asset.origin !== 'https://cdn.destiny.gg' || !listed) return;
+      if (!/^https:\/\/(r2)?cdn\.destiny\.gg$/.test(asset.origin) || !listed) return;   // (r2cdn: DGG's emote CDN since Dec 2026)
       const versioned = new URL(asset.pathname.split('/').pop(), listed);
       pixels = '/dgg/emote-img?u=' + encodeURIComponent(versioned.href);
     }
