@@ -4699,3 +4699,23 @@ launches with a stop after the canary for my check. Janny Santa hat wired in bot
 until the sprite exists). Codex weekly usage 56%.
 
 5 Dec 2026 — Astra, job 26 Stage 3, first canary on `experimental/christmas`. The A40 in EU-SE-1 started at $0.59/h, failed before frame 1 on missing `libEGL.so.1`, and was deleted after 77.79 s. Settled cost $0.012662, balance $9.671968, zero pods/volumes and $0/h. A40 throughput is still unknown. The $3.91–$7.54 final allowance is historical. The replacement worker preflights EGL. No second launch. Local RTX 3050 recovery includes the six-second lobby, Yule and prop cycles, all eight door proofs, 13 street alternates, native snow maps and 144 frames of page-shader snow with zero covered indoor pixels. Auditorium draft 16 has 10,289 verified files, the original slate and film pixels at both scales, and 135 seats. The 2.20 m fir still overlaps 984 bench pixels and blocks the claw approach and two gifts at its old foot. Nearest clear tested foot (12.775, 5.475) passes all 36 standing cards, front doors and round-trip routes. Tree and guest marks await Claude. Ledger, render paths, complete clearance table, sharpness crops and wiring in [NOTES-A26-canary.md](NOTES-A26-canary.md). Final local 4K took 530.88 s (RTX 3050). Registered winter receiver detail and physical lights reconstruct the complete animation exactly. All 80 staged lobby hashes were rechecked. Final lobby production remains gated. STATUS: REVIEW-CANARY.
+
+5 Dec 2026 ~19:45 — (Claude, Christmas session) Canary checked (`f5b74001`, `roxy3d/NOTES-A26-canary.md`). Cloud
+canary died before frame 1 (A40 image without libEGL, $0.013, pod deleted); RunPod spend for the makeover $0.061,
+balance $9.67. Decisions (`roxy3d/xmas/a26/review-04-canary.md`, local):
+- **Tree foot moved to (12.775, 5.475)** in the same corner (Astra's clearance search; at the old foot it blocked the
+  claw way-in and two gift marks). New marks: look (11.85, 5.65), Santa (12.33, 5.76), gifts (12.58, 5.84),
+  (12.86, 5.84), (12.35, 5.84).
+- **The compact fir is rejected**: Astra read my "about 2.2 m, narrower base" as a 0.2 m-radius fir (35 px wide on
+  stage), a pencil next to the ImageGen tree the owner liked. Rebuild as the full revision-03 tree, ~2.5 m and ~1.3 m
+  across. Clearance rules for a full crown: the bench and its sitters are now in front of the tree in depth (bench
+  over the lower boughs is fine); cards behind it may lose at most ~10%; no route through the crown footprint. Spot
+  moves come back as exact (u, v).
+- One replacement cloud canary approved (EGL fix), run in parallel; Astra stops with STATUS: REVIEW-TREE before the
+  final launch. Final cap: makeover RunPod at most $8, at least $1 left in the balance.
+Page work: QA auditorium defaults to **draft 16** in Christmas mode (`?xmas=0` = draft 15), its prop overlay runs on 16
+too; depth maps baked for the WebGL room (`roxy3d/tools/room-depth.mjs`: 237 slices, 0 differ from the plate at 1x
+and 2x); checked on 18774 with real chat, lights up and down, no errors except the expected `out10x/manifest.json`
+404 until the lobby pack exists. QA lobby: `xmas.tree.moves` in the pack's manifest moves exactly the cat, janitor and
+gnome spots the clearance report lists (the rule-based clear stays for `?xmastree=1` only). `cc028c03`. Astra resumed
+(log `roxy3d/xmas/a26/astra-run-5.log`). Codex weekly usage 63%.
