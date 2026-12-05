@@ -2,6 +2,10 @@
 
 5 Dec 2026 · Astra · Stage 2a · experimental/christmas
 
+## Stage 3 · full fir and replacement canary · 5 Dec 2026
+
+The [tree review handoff](NOTES-A26-tree04.md) contains the registered lobby still, stream-size comparison, measured clearances, final page marks and replacement RunPod results. The final launch awaits Claude's go.
+
 ## Stage 3 · first production launch · 5 Dec 2026
 
 The approved 03 designs moved into production. The [canary handoff](NOTES-A26-canary.md) records the first RunPod charge and failure, local animation and snow checks, draft 16 verification, and the proposed move for the lobby fir. Final production is held for Claude's decision.

@@ -4719,3 +4719,11 @@ and 2x); checked on 18774 with real chat, lights up and down, no errors except t
 404 until the lobby pack exists. QA lobby: `xmas.tree.moves` in the pack's manifest moves exactly the cat, janitor and
 gnome spots the clearance report lists (the rule-based clear stays for `?xmastree=1` only). `cc028c03`. Astra resumed
 (log `roxy3d/xmas/a26/astra-run-5.log`). Codex weekly usage 63%.
+
+### 5 Dec 2026 · Astra job 26 · full lobby fir and replacement canary
+
+The approved foot (12.775, 5.475) now carries a 2.50 m fir with a 114.9-pixel crown. All 36 standing cards were checked. The largest background overlap is 8.29%. The mesh clears the furniture, walls and doors. All 14 guest destinations, both claw legs and every revised page mark passed outbound and return. The [tree handoff](NOTES-A26-tree04.md) links the 1280×720 registered still, three-panel comparison, editable scene, clearance table and exact page moves. It also identifies the route obstacles and bench gnome registration needed for page integration.
+
+The replacement RTX 4090 canary completed the 4K benchmarks and full cheap animation batch. The warm 256-sample frame took 65.74 s (54.76/hour). Total makeover spend is $0.2548. The projected final launch costs another $1.96–$3.67. The pod was deleted and the cleanup receipt shows zero pods and volumes. Final launch awaits Claude's go.
+
+STATUS: REVIEW-TREE

@@ -108,6 +108,12 @@ def finish():
         assert hashlib.sha256((folder/item['file']).read_bytes()).hexdigest()==item['sha256']
     layer_info=[]
     for key,rect,z in [('festoon',(0,735,925,345),69000),('tree',(1180,743,208,215),2937)]:
+        final_tree=ART/'xmas'/'tree04'/'layer.json'
+        if key=='tree' and final_tree.exists():
+            row=json.loads(final_tree.read_bytes())
+            pair(final_tree.with_name('cut.png'),ART/'out10x'/'slices',row['name'],tuple(row[k] for k in ('x','y','w','h')))
+            layer_info.append(row)
+            continue
         raw=WORK/key/(key+'.png');im=Image.open(raw).convert('RGBA')
         if key=='tree':
             # Holdout edges elsewhere in the room can leave isolated samples in transparent film.
@@ -124,6 +130,7 @@ def finish():
         pair(crop,ART/'out10x'/'slices',name,xywh)
         layer_info.append(dict(name=name,file='slices/'+name+'.png',file_2x='slices/'+name+'@2x.png',
                                x=xywh[0],y=xywh[1],w=xywh[2],h=xywh[3],z_index=z,blend='source-over'))
+        if key=='tree':layer_info[-1]['review_offset']=[74,-34]
     (WORK/'new-layers.json').write_text(json.dumps(layer_info,indent=2));print(layer_info)
     verify_traffic(layer_info[0])
     hashes={}

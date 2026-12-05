@@ -48,8 +48,8 @@ def check():
     if has_layers:
         overlay=Image.new('RGBA',size)
         for row in json.loads((WORK/'new-layers.json').read_bytes()):
-            tree=row['name']=='christmas_tree'
-            dst=(row['x']+(74 if tree else 0),row['y']-(34 if tree else 0))
+            dx,dy=row.get('review_offset',(0,0))
+            dst=(row['x']+dx,row['y']+dy)
             overlay.alpha_composite(Image.open(ART/'out10x'/row['file']).convert('RGBA'),dst)
         overlay=overlay.resize((640,360),Image.Resampling.BOX)
         plates=[]

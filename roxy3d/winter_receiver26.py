@@ -67,7 +67,7 @@ if __name__=='__main__':
     layers=json.loads((WORK/'new-layers.json').read_bytes())
     proof=finished.convert('RGBA')
     for layer in layers:
-        tree=layer['name']=='christmas_tree'
-        x=layer['x']+(74 if tree else 0);y=layer['y']-(34 if tree else 0)
+        dx,dy=layer.get('review_offset',(0,0))
+        x=layer['x']+dx;y=layer['y']+dy
         proof.alpha_composite(Image.open(ART/'out10x'/layer['file_2x']).convert('RGBA'),(2*x,2*y))
     proof.resize((1280,720),Image.Resampling.LANCZOS).convert('RGB').save(WORK/'lobby-proposed-tree.jpg',quality=96,subsampling=0)

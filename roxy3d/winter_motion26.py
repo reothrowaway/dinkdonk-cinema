@@ -30,9 +30,9 @@ def flash(frames):
             'peak_fraction_with_channel_step_over_51':float(((abs(d).max(3)>51).mean((1,2))).max()),
             'identical_steps':int((abs(d).max((1,2,3))==0).sum())}
 
-def assemble():
-    remote=WORK/'result'
-    def files(mode):return remote if remote.is_dir() else WORK/mode
+def assemble(output=WORK,remote=None):
+    output.mkdir(exist_ok=True,parents=True)
+    def files(mode):return remote if remote is not None else WORK/mode
     captures=files('loop')
     frames=np.array([np.array(corrected(Image.open(captures/f'phase-{i:02d}.png'))) for i in range(49)])
     tv=np.array([rgb(captures/f'tv-{i:02d}.png') for i in range(49)])
@@ -41,11 +41,11 @@ def assemble():
     add=frames[:-1]-base
     assert np.array_equal(base[None]+add,frames[:-1])
     assert np.array_equal(base+(off-base),off)
-    Image.fromarray(base).save(WORK/'temporal-minimum.png')
-    clip(WORK/'lobby-loop.mp4',(frames[i%48] for i in range(144)),24)
-    clip(WORK/'tv-yule.mp4',(np.array(Image.fromarray(tv[i%48]).resize((136,180),Image.Resampling.NEAREST)) for i in range(144)),24)
+    Image.fromarray(base).save(output/'temporal-minimum.png')
+    clip(output/'lobby-loop.mp4',(frames[i%48] for i in range(144)),24)
+    clip(output/'tv-yule.mp4',(np.array(Image.fromarray(tv[i%48]).resize((136,180),Image.Resampling.NEAREST)) for i in range(144)),24)
     delta=frames[0].astype('int16')-off
-    stats={'origin':'RunPod' if remote.is_dir() else 'local RTX 3050 recovery','fps':24,'video_frames':144,'unique_phases':48,
+    stats={'origin':'RunPod' if remote is not None else 'local RTX 3050 recovery','fps':24,'video_frames':144,'unique_phases':48,
            'minimum_includes_emission_off':True,
            'different_lobby_frames':len(set(hashlib.sha256(a).digest() for a in frames[:-1])),
            'different_tv_frames':len(set(hashlib.sha256(a).digest() for a in tv[:-1])),
@@ -78,7 +78,7 @@ def assemble():
             tile=Image.fromarray(sheet[math.floor(f*e['fps']/24)%len(sheet)])
             tile.thumbnail((192,134));image.paste(tile,(x+4,y+21))
         return np.asarray(image)
-    clip(WORK/'prop-chases.mp4',(light_board(f) for f in range(144)),24)
+    clip(output/'prop-chases.mp4',(light_board(f) for f in range(144)),24)
     doorlist=m['door_anims']+[m['restroom']['door_anim']]+[s['door_anim'] for s in m['restroom']['stalls']]
     stats['door_sheets']={}
     boards=[]
@@ -98,7 +98,7 @@ def assemble():
             im=poses[i].copy();im.thumbnail((150,140))
             origin=(j%5*160,j//5*180);canvas.paste(im,(origin[0],origin[1]+24));draw.text(origin,name,fill='white')
         montages.append(np.array(canvas))
-    clip(WORK/'doors.mp4',montages,18)
+    clip(output/'doors.mp4',montages,18)
     stats['street']={}
     for e in m['street_states']['overlays']:
         name=e['name'];rect=tuple(e[k] for k in ('x','y','w','h'))
@@ -106,6 +106,10 @@ def assemble():
         b=np.array(corrected(Image.open(files('street')/(name+'.png')),rect))
         d=np.abs(a.astype('int16')-b).max(2)
         stats['street'][name]={'pixels_over_4':int((d>4).sum()),'max_delta':int(d.max())}
-    (WORK/'motion.json').write_text(json.dumps(stats,indent=2))
+    (output/'motion.json').write_text(json.dumps(stats,indent=2))
     print(json.dumps({k:v for k,v in stats.items() if k not in ('inherited_prop_sheets','street','door_sheets')}))
-if __name__=='__main__':assemble()
+if __name__=='__main__':
+    import sys
+    if sys.argv[1:]==['--replacement']:assemble(ART/'xmas/tree04/cloud',WORK/'result')
+    elif not sys.argv[1:]:assemble()
+    else:raise SystemExit('Use --replacement for the returned cloud exposures.')

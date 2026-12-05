@@ -6,8 +6,12 @@ sha256sum --quiet -c INPUTS.sha256
 # The headless compositor still loads EGL. The base image used for job 25 omitted it.
 if ! ldconfig -p | grep 'libEGL.so.1 ' >/dev/null; then
   export DEBIAN_FRONTEND=noninteractive
-  apt-get -qq update
-  apt-get -qq -y install --no-install-recommends libegl1 libegl-mesa0 libgl1 libgl1-mesa-dri
+  # Only the OS archive supplies these libraries. An unrelated expired CUDA
+  # repository key must not interrupt this one allocation.
+  printf '%s\n' 'deb https://archive.ubuntu.com/ubuntu focal main universe' 'deb https://archive.ubuntu.com/ubuntu focal-updates main universe' 'deb https://security.ubuntu.com/ubuntu focal-security main universe' >/tmp/winter-ubuntu.list
+  apt_source=(-o Dir::Etc::sourcelist=/tmp/winter-ubuntu.list -o Dir::Etc::sourceparts=- -o Acquire::Retries=3)
+  apt-get "${apt_source[@]}" -qq update
+  apt-get "${apt_source[@]}" -qq -y install --no-install-recommends libegl1 libegl-mesa0 libgl1 libgl1-mesa-dri
 fi
 ldconfig -p | grep 'libEGL.so.1 ' >/dev/null
 export EGL_PLATFORM=surfaceless
