@@ -550,3 +550,7 @@ onto real walls; ripples read as ring outlines in a still - check they stay soft
     lobby weather = full snowy street (new Blender render instead of the rain; RunPod budget asked when the render is
     planned); all four item groups (decorations in both rooms, Santa hats on staff, chatter life, text and winks);
     always on, taken out in January with a normal ship (no panel switch). Blockout first (Astra job 25).
+    + 5 Dec 2026 ~15:20, owner before going afk until 8 am: "want everything done when I'm back"; RunPod for the
+      Christmas renders: "Yes, up to $12" (all renders of the makeover, drafts included, per the 29 Nov rule). Claude
+      approves the steps overnight with the Opus reviewer as second opinion; nothing goes live, hosted or into the zip
+      until the owner says so.

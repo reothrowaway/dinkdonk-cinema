@@ -4602,3 +4602,9 @@ rooms (lobby 1280x720 with snow zones, two tree placements, garland/wreath runs,
 1920x1080 with garland, stage lights, two tree placements), a rain-to-snow inventory and a production estimate. Its
 Blender phase waits until job 24's TIMING line is gone (otherwise it stops with `STATUS: WAITING-GPU` and I resume
 it). Codex weekly usage 45%.
+
+5 Dec 2026 ~15:20 — (Claude, Christmas session) Owner, leaving until 8 am: "want everything done when I'm back", and
+RunPod for the makeover: **"Yes, up to $12"** (every render of the makeover runs there, drafts included; local GPU
+only for quick checks and page tests). Overnight I approve the blockout and drafts myself, with the independent Opus
+review as second opinion, and keep every pick reversible; everything stays on `experimental/christmas` until he says
+"ship it". Queue item 96 updated.
