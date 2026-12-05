@@ -1,0 +1,28 @@
+{
+  "stopUtc": "2026-12-05T15:45:10.649Z",
+  "freeBytes": 9998348288,
+  "stopFloorBytes": 10000000000,
+  "accepted": {
+    "30": 12,
+    "60": 2,
+    "unlimited": 16
+  },
+  "partialExcluded": "60-03-B",
+  "excludedPilotQuartet": true,
+  "recordedVisits": 0,
+  "ownerCopy2SHA256": "2fc5f9373a561f1d4f43e0c537158550c22053a9ef30cf9f6a79524d982260b3",
+  "throughQuiet30Visit08": {
+    "lobby-qa.html": "6a7c4009b24661e3d6c366e140db5c1d5bf36ab753477e5cac3fb2332fb000ae",
+    "obs-bridge.js": "0ab0f25b5b8ee3ca005d15b227409375479b2970a3bd4f9c3fb522e54f705977",
+    "shared/lobby-items.js": "9ca6fdfc2fe22a895f62e5ac9d3fdb2b40fcd965fecf6a5cde715253422764b3",
+    "shared/page-look.js": "f27680b2e243e6b71841201e9d1be88c3b34710ca77f1673854f99d9a9504729",
+    "auditorium-qa.html": "df76c648809319f293929eb72ef5c386cc57b22ea73a13a9a93a78caf67c5f85"
+  },
+  "remainingVisits": {
+    "lobby-qa.html": "092b9bfa718ba128e8db280382528d9af2ed6cf2b1933ed63123cd5b1928fead",
+    "obs-bridge.js": "fac50e23ff8b386216222392669b5478976b63346a1d62af84e988fcf6c23b13",
+    "shared/lobby-items.js": "9ca6fdfc2fe22a895f62e5ac9d3fdb2b40fcd965fecf6a5cde715253422764b3",
+    "shared/page-look.js": "f27680b2e243e6b71841201e9d1be88c3b34710ca77f1673854f99d9a9504729",
+    "auditorium-qa.html": "df76c648809319f293929eb72ef5c386cc57b22ea73a13a9a93a78caf67c5f85"
+  }
+}

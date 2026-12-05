@@ -1,0 +1,55 @@
+{
+  "initial": [
+    1,
+    1
+  ],
+  "optOut": [
+    0,
+    0
+  ],
+  "optIn": [
+    1,
+    1
+  ],
+  "visibleReference": {
+    "awake": true,
+    "keepers": [
+      1,
+      1
+    ]
+  },
+  "panel": [
+    {
+      "program": "DinkDonk Lobby",
+      "keepers": [
+        1,
+        1
+      ]
+    },
+    {
+      "program": "DinkDonk Lobby",
+      "keepers": [
+        1,
+        1
+      ]
+    },
+    {
+      "program": "DinkDonk Lobby",
+      "keepers": [
+        1,
+        1
+      ]
+    }
+  ],
+  "look": {
+    "before": "0",
+    "whileQuiet": "0",
+    "wanted": 2,
+    "returned": "2"
+  },
+  "wakeMs": 12,
+  "transitionMs": 3000,
+  "quietTransitionsInFade": [
+    false
+  ]
+}

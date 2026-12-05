@@ -41,8 +41,19 @@ const send = (method, params = {}) => new Promise((r) => { const i = ++id; pend.
 const evalJs = async (expr) => (await send('Runtime.evaluate', { expression: expr, returnByValue: true, awaitPromise: true })).result?.value;
 await send('Runtime.enable'); await send('Performance.enable');
 await send('Emulation.setDeviceMetricsOverride', { width: W, height: H, deviceScaleFactor: 1, mobile: false });
-const url = `${base}/lobby-qa.html?everyone=1&fit=cover&relay=127.0.0.1:18772&keep=1&quietdelay=0${extra ? '&' + extra : ''}`;
-await send('Page.enable'); await send('Page.navigate', { url });
+const url = `${base}/lobby-qa.html?everyone=1&fit=cover&relay=127.0.0.1:18772&keep=1&quietdelay=0&flybridge=127.0.0.1:18782${extra ? '&' + extra : ''}`;
+await send('Page.enable');
+// This renderer-only test supplies the bridge's eligibility message. Native
+// transition timing, graph ownership and program output require portable OBS.
+await send('Page.addScriptToEvaluateOnNewDocument', { source: `
+  const RealEventSource = window.EventSource;
+  window.EventSource = class {
+    constructor(url, options) {
+      if (new URL(url, location.href).pathname !== '/lobby-keeper') return new RealEventSource(url, options);
+      queueMicrotask(() => this.onmessage?.({data:JSON.stringify({rooms:['DinkDonk Cinema','Film fullscreen']})}));
+    }
+  };` });
+await send('Page.navigate', { url });
 await sleep(+warm * 1000);
 
 const scene = (name) => evalJs(`dispatchEvent(new CustomEvent('obsSceneChanged', { detail: { name: ${JSON.stringify(name)}, width: 2560, height: 1440 } })); performance.now()`);

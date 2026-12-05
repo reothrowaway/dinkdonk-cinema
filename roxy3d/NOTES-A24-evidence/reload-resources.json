@@ -1,0 +1,156 @@
+{
+  "30": [
+    {
+      "window": "quietCost",
+      "people": 22,
+      "quiet": true,
+      "seconds": 9.003,
+      "fps": null,
+      "worst": null,
+      "lobbyThreadMsPerSecond": 22.2214817283128,
+      "auditoriumThreadMsPerSecond": 74.17727424191936,
+      "videos": null,
+      "resources": {
+        "gpuCpu": 16.51757003972041,
+        "rendererCpu": 14.778735431551944,
+        "gpu3d": 15.17032586673838,
+        "adapter3d": null,
+        "dedicated": 3071.0625,
+        "local": 2473.859375,
+        "nonlocal": 242.35546875,
+        "board": 4116
+      }
+    },
+    {
+      "window": "reloadedCost",
+      "people": 23,
+      "quiet": false,
+      "seconds": 9.003,
+      "fps": null,
+      "worst": null,
+      "lobbyThreadMsPerSecond": 137.7074308563812,
+      "auditoriumThreadMsPerSecond": 79.70698656003559,
+      "videos": null,
+      "resources": {
+        "gpuCpu": 40.783034257748774,
+        "rendererCpu": 39.76345840130506,
+        "gpu3d": 25.77735832727418,
+        "adapter3d": null,
+        "dedicated": 2732.419921875,
+        "local": 2320.765625,
+        "nonlocal": 217.388671875,
+        "board": 4094
+      }
+    }
+  ],
+  "uncapped": [
+    {
+      "window": "quiet",
+      "people": 49,
+      "quiet": true,
+      "seconds": 10.008,
+      "fps": 616.1071143085532,
+      "worst": 6.299999952316284,
+      "lobbyThreadMsPerSecond": 27.012589928057494,
+      "auditoriumThreadMsPerSecond": 978.0670463629095,
+      "videos": [
+        {
+          "id": "loop",
+          "time": 1.809471,
+          "paused": true,
+          "ready": 4,
+          "attached": true
+        },
+        {
+          "id": "rainfg",
+          "time": 1.865282,
+          "paused": true,
+          "ready": 4,
+          "attached": true
+        }
+      ],
+      "resources": {
+        "gpuCpu": 194.50196531694715,
+        "rendererCpu": 166.61667634854288,
+        "gpu3d": 96.59463546437624,
+        "adapter3d": 96.9806844950574,
+        "dedicated": 3577.919921875,
+        "local": 2381.58984375,
+        "nonlocal": 304.3125,
+        "board": 4756
+      }
+    },
+    {
+      "window": "awake",
+      "people": 50,
+      "quiet": false,
+      "seconds": 10.009,
+      "fps": 398.34149265660903,
+      "worst": 6.1000001430511475,
+      "lobbyThreadMsPerSecond": 827.0334698771106,
+      "auditoriumThreadMsPerSecond": 982.3981416724946,
+      "videos": [
+        {
+          "id": "loop",
+          "time": 1.592934,
+          "paused": false,
+          "ready": 2,
+          "attached": true
+        },
+        {
+          "id": "rainfg",
+          "time": 1.627329,
+          "paused": false,
+          "ready": 2,
+          "attached": true
+        }
+      ],
+      "resources": {
+        "gpuCpu": 212.97978403360514,
+        "rendererCpu": 312.56020428591285,
+        "gpu3d": 54.495027214240835,
+        "adapter3d": 58.07182214088448,
+        "dedicated": 3152.11328125,
+        "local": 2614.61328125,
+        "nonlocal": 260.3359375,
+        "board": 4191
+      }
+    },
+    {
+      "window": "restored",
+      "people": 49,
+      "quiet": true,
+      "seconds": 10.011,
+      "fps": 517.9302766956348,
+      "worst": 20.700000047683716,
+      "lobbyThreadMsPerSecond": 16.471880930975864,
+      "auditoriumThreadMsPerSecond": 978.9648386774552,
+      "videos": [
+        {
+          "id": "loop",
+          "time": 2.484564,
+          "paused": true,
+          "ready": 4,
+          "attached": true
+        },
+        {
+          "id": "rainfg",
+          "time": 2.528599,
+          "paused": true,
+          "ready": 4,
+          "attached": true
+        }
+      ],
+      "resources": {
+        "gpuCpu": 186.17960138483681,
+        "rendererCpu": 165.46630655863427,
+        "gpu3d": 96.8252789331995,
+        "adapter3d": 97.20858893475301,
+        "dedicated": 2973.216796875,
+        "local": 2116.5,
+        "nonlocal": 242.9921875,
+        "board": 4189
+      }
+    }
+  ]
+}

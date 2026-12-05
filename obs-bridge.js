@@ -81,7 +81,7 @@ function obsConnect() {
     try { m = JSON.parse(ev.data); } catch { log('OBS sent a message that is not JSON: ignored'); return; }   // (audit 15 Nov 2026, F13)
     if (m.op === 0) {   // Hello
       const a = m.d.authentication;
-      const identify = { rpcVersion: 1, eventSubscriptions: 2 | 32 };   // Config: scene collection switches
+      const identify = { rpcVersion: 1, eventSubscriptions: 2 | 8 | 16 | 32 | 128 }; // Config, inputs, transitions, filters, scene items
       if (a) identify.authentication = sha256b64(sha256b64(obsPassword() + a.salt) + a.challenge);
       ws.send(JSON.stringify({ op: 1, d: identify }));
     } else if (m.op === 2) {   // Identified
@@ -89,6 +89,7 @@ function obsConnect() {
       setup();
       cleanLegacyLooks(ws);
     } else if (m.op === 5 && m.d.eventType === 'CurrentSceneCollectionChanging') {
+      resetKeeper();
       forgetWarm();
       lookGeneration++;
     } else if (m.op === 5 && m.d.eventType === 'CurrentSceneCollectionChanged') {
@@ -96,6 +97,23 @@ function obsConnect() {
       lookGeneration++;
       setup();
       cleanLegacyLooks(ws);
+    } else if (m.op === 5 && m.d.eventType === 'SceneTransitionStarted') {
+      keeperTransition++;
+      emitKeeper({wake:true});
+    } else if (m.op === 5 && m.d.eventType === 'SceneTransitionEnded' && keeperEnabled) {
+      // The CEF scene event and our early wake travel on different channels. Publish the
+      // settled program on the wake channel, even if its wake arrived after CEF's event.
+      const transition = keeperTransition;
+      request('GetCurrentProgramScene').then(({currentProgramSceneName}) => {
+        if (transition === keeperTransition && keeperEnabled) emitKeeper({program:currentProgramSceneName});
+      }).catch(e => log('lobby keeper program:', e.message));
+    } else if (m.op === 5 && m.d.eventType === 'InputSettingsChanged' && m.d.eventData?.inputUuid === keeperInput) {
+      queueWarm(keepLobby).catch(e => log('lobby keeper:', e.message));
+    } else if (m.op === 5 && keeperEnabled && ['SceneItemCreated', 'SceneItemRemoved', 'SceneItemEnableStateChanged'].includes(m.d.eventType)) {
+      // Recheck the effective program graph after edits, including edits inside groups.
+      // One OBS batch can emit several item events. Reconcile only once after it settles.
+      clearTimeout(keeperGraphTimer);
+      keeperGraphTimer = setTimeout(() => queueWarm(keepLobby).catch(e => log('lobby keeper:', e.message)), 50);
     } else if (m.op === 5 && obs.ready && ['SourceFilterEnableStateChanged', 'SourceFilterCreated', 'SourceFilterRemoved'].includes(m.d.eventType)) {
       refreshLayer();
     } else if (m.op === 7 || m.op === 9) {   // RequestResponse or RequestBatchResponse
@@ -112,6 +130,7 @@ function obsConnect() {
     // 4009 = wrong password: say so instead of retrying silently forever
     log(ev.code === 4009 ? 'OBS refused the password (Tools > WebSocket Server Settings)' : `OBS not reachable at ${OBS_URL}, retrying`);
     obs.ws = null;
+    resetKeeper();
     forgetWarm();
     lookGeneration++;
     setReady(false);
@@ -421,37 +440,99 @@ async function warmRoom(target) {
 // scenes; the page's ?quietin= must name the same ones).
 const KEEP_SCENES = (process.env.OBS_KEEP_SCENES || `${SCENE}|${FILM_SCENE}`).split('|').map((x) => x.trim()).filter(Boolean);
 const keepX = (baseWidth) => baseWidth + 800;
+// This Y marker stays outside the canvas when its width changes. The first prototype used Y=0.
+const KEEP_Y = -16384;
+const keeperClients = new Set();
+let keeperInput, keeperGraphTimer, keeperEnabled = false, keeperGeneration = 0, quietRooms = [];
+let keeperTransition = 0;
+function emitKeeper(message) {
+  for (const client of keeperClients) client.write('data: ' + JSON.stringify(message) + '\n\n');
+}
+function resetKeeper() {
+  keeperTransition++;
+  clearTimeout(keeperGraphTimer);
+  keeperGeneration++;
+  keeperEnabled = false;
+  keeperInput = null;
+  quietRooms = [];
+  emitKeeper({rooms:[], wake:true});
+}
 async function keepLobby() {
+  const generation = keeperGeneration;
   const source = await roomBrowser(LOBBY_SCENE);
-  if (!source) return;
+  if (generation !== keeperGeneration) return;
+  if (!source) { resetKeeper(); return; }
+  keeperInput = source.sourceUuid;
   const { inputSettings: cfg } = await request('GetInputSettings', { inputName: source.sourceName });
   const on = !cfg.is_local_file && URL.canParse(cfg.url || '') && new URL(cfg.url).searchParams.get('keep') === '1';
+  keeperEnabled = on;
   const { baseWidth } = await request('GetVideoSettings');
   const { scenes } = await request('GetSceneList');
+  const safe = [];
+  const errors = [];
   for (const { sceneName, sceneUuid } of scenes) {
     if (sceneName === source.home) continue;
-    const { sceneItems } = await request('GetSceneItemList', { sceneUuid });
-    const ours = sceneItems.filter((i) => i.sourceUuid === source.sourceUuid && i.sceneItemTransform?.positionX === keepX(baseWidth) && i.sceneItemTransform?.positionY === 0);
-    if (!on || !KEEP_SCENES.includes(sceneName)) {
-      for (const it of ours) {
-        await request('RemoveSceneItem', { sceneUuid, sceneItemId: it.sceneItemId });
-        log(`lobby keeper: taken out of "${sceneName}"`);
+    try {
+      const { sceneItems } = await request('GetSceneItemList', { sceneUuid });
+      if (generation !== keeperGeneration) return;
+      const ours = sceneItems.filter(i => i.sourceUuid === source.sourceUuid &&
+        (i.sceneItemTransform?.positionY === KEEP_Y || (i.sceneItemTransform?.positionX === keepX(baseWidth) && i.sceneItemTransform?.positionY === 0)));
+      if (!on || !KEEP_SCENES.includes(sceneName)) {
+        for (const it of ours) {
+          await request('RemoveSceneItem', { sceneUuid, sceneItemId: it.sceneItemId });
+          log(`lobby keeper: taken out of "${sceneName}"`);
+        }
+        continue;
       }
-      continue;
-    }
-    for (const it of ours) if (!it.sceneItemEnabled) await request('SetSceneItemEnabled', { sceneUuid, sceneItemId: it.sceneItemId, sceneItemEnabled: true });
-    if (ours.length || sceneItems.some((i) => i.sourceUuid === source.sourceUuid && i.sceneItemEnabled)) continue;   // already shown there
-    // the same order as warmRoom: created disabled, moved off-canvas, then enabled, in one batch
-    const inputVariables = { sceneItemId: 'sceneItemId' };
-    const results = await sendRequest(8, { executionType: 0, haltOnFailure: true, requests: [
-      { requestType: 'CreateSceneItem', requestData: { sceneUuid, sourceName: source.sourceName, sceneItemEnabled: false }, outputVariables: inputVariables },
-      { requestType: 'SetSceneItemTransform', inputVariables, requestData: { sceneUuid, sceneItemTransform: { positionX: keepX(baseWidth), positionY: 0 } } },
-      { requestType: 'SetSceneItemEnabled', inputVariables, requestData: { sceneUuid, sceneItemEnabled: true } }
-    ] }, 'lobby keeper');
-    const failed = results?.find((r) => !r.requestStatus.result);
-    if (failed || results?.length !== 3) throw new Error(failed ? `${failed.requestType}: ${failed.requestStatus.comment || failed.requestStatus.code}` : 'incomplete batch response');
-    log(`lobby keeper: "${source.sourceName}" off-canvas in "${sceneName}"`);
+      // Exclude the panel's temporary +400 reference. A normal reference (including a nested
+      // scene or group showing this lobby) must keep its on-program picture moving.
+      async function showsLobby(items, seen) {
+        for (const i of items.filter(i => i.sceneItemEnabled)) {
+          if (i.sourceUuid === source.sourceUuid) return true;
+          if ((!i.isGroup && i.sourceType !== 'OBS_SOURCE_TYPE_SCENE') || seen.has(i.sourceUuid)) continue;
+          seen.add(i.sourceUuid);
+          const nested = await request(i.isGroup ? 'GetGroupSceneItemList' : 'GetSceneItemList', {sceneName:i.sourceName});
+          if (await showsLobby(nested.sceneItems, seen)) return true;
+        }
+        return false;
+      }
+      const other = sceneItems.filter(i => !ours.includes(i) && !(i.sourceUuid === source.sourceUuid &&
+        i.sceneItemTransform?.positionX === baseWidth + 400 && i.sceneItemTransform?.positionY === 0));
+      if (await showsLobby(other, new Set())) continue;
+      if (generation !== keeperGeneration) return;
+      const position = {positionX:keepX(baseWidth), positionY:KEEP_Y};
+      for (const it of ours.slice(1)) await request('RemoveSceneItem', {sceneUuid,sceneItemId:it.sceneItemId});
+      if (ours.length) {
+        const it = ours[0], ref = {sceneUuid,sceneItemId:it.sceneItemId};
+        if (it.sceneItemTransform.positionX !== position.positionX || it.sceneItemTransform.positionY !== KEEP_Y)
+          await request('SetSceneItemTransform', {...ref,sceneItemTransform:position});
+        if (!it.sceneItemEnabled) await request('SetSceneItemEnabled', {...ref,sceneItemEnabled:true});
+        safe.push(sceneName);
+        continue;
+      }
+      // the same order as warmRoom: created disabled, moved off-canvas, then enabled, in one batch
+      const inputVariables = { sceneItemId: 'sceneItemId' };
+      const results = await sendRequest(8, { executionType: 0, haltOnFailure: true, requests: [
+        { requestType: 'CreateSceneItem', requestData: { sceneUuid, sourceName: source.sourceName, sceneItemEnabled: false }, outputVariables: inputVariables },
+        { requestType: 'SetSceneItemTransform', inputVariables, requestData: { sceneUuid, sceneItemTransform: position } },
+        { requestType: 'SetSceneItemEnabled', inputVariables, requestData: { sceneUuid, sceneItemEnabled: true } }
+      ] }, 'lobby keeper');
+      const failed = results?.find((r) => !r.requestStatus.result);
+      if (failed || results?.length !== 3) {
+        const sceneItemId = results?.[0]?.responseData?.sceneItemId;
+        if (Number.isInteger(sceneItemId)) await request('RemoveSceneItem', {sceneUuid,sceneItemId});
+        throw new Error(failed ? failed.requestType + ': ' + (failed.requestStatus.comment || failed.requestStatus.code) : 'incomplete batch response');
+      }
+      safe.push(sceneName);
+      log(`lobby keeper: "${source.sourceName}" off-canvas in "${sceneName}"`);
+    } catch (e) { errors.push(sceneName + ': ' + e.message); }
   }
+  if (generation !== keeperGeneration) return;
+  if (safe.length !== quietRooms.length || safe.some(name => !quietRooms.includes(name))) {
+    quietRooms = safe;
+    emitKeeper({rooms:safe});
+  }
+  if (errors.length) throw new Error(errors.join(', '));
 }
 
 // A bridge exit can leave an off-canvas reference saved in the collection. Remove only
@@ -525,6 +606,16 @@ function cutRoute(req, res, what = 'cut') {
 }
 
 const server = http.createServer((req, res) => {
+  if (req.method === 'GET' && req.url === '/lobby-keeper') {
+    const origin = req.headers.origin || '';
+    const from = (req.socket.remoteAddress || '').replace(/^::ffff:/, '');
+    if (!ownAddresses().has(from) || !LOCAL_PAGE.test(origin)) { res.writeHead(403); res.end(); return; }
+    res.writeHead(200, {'Content-Type':'text/event-stream','Cache-Control':'no-store','Access-Control-Allow-Origin':origin});
+    res.write('data: ' + JSON.stringify({rooms:quietRooms}) + '\n\n');
+    keeperClients.add(res);
+    res.on('close', () => keeperClients.delete(res));
+    return;
+  }
   if (req.method === 'POST' && req.url === '/cut-to-cinema') { cutRoute(req, res); return; }
   if (req.method === 'POST' && req.url === '/warm-cinema') { cutRoute(req, res, 'warm'); return; }
   if (req.method === 'POST' && req.url === '/warm-lobby') { cutRoute(req, res, 'warm-lobby'); return; }

@@ -120,13 +120,12 @@
   }
   let settings = {}, timer, serverEpoch;
   function update(values = settings, serverTime) {
-    // (lobby ?keep=1) a quiet lobby skips the director's timed look changes; the lobby calls update() when it wakes
-    if (window.DD_QUIET && serverTime === undefined && values === settings) { clearTimeout(timer); timer = setTimeout(update, 5000); return; }
     // The same settings snapshot reaches every screen. Anchor its wall time to the
     // monotonic clock so a viewer's local clock setting cannot shift the rotation.
     if (Number.isFinite(serverTime)) serverEpoch = serverTime - performance.now();
     settings = values || {};
     clearTimeout(timer);
+    if (window.DD_QUIET) return; // Keep the latest panel state for the first frame after wake.
     const now = serverEpoch === undefined ? Date.now() : serverEpoch + performance.now();
     const preset = director.choosePreset(room,settings,'',now);
     if (stage.dataset.cinemaFilter !== String(preset)) apply(preset);

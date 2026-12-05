@@ -408,8 +408,6 @@
   #tethers { position: absolute; left: 0; top: 0; width: 1920px; height: 1080px; overflow: visible; }
   /* ?keep=1 quiet lobby (5 Dec 2026, see KEEP in the main script): every CSS animation holds while another scene is on program */
   html.dd-quiet *, html.dd-quiet *::before, html.dd-quiet *::after { animation-play-state: paused !important; }
-  /* animated GIF / WebP emotes can't be paused: they hide while quiet (only the off-canvas keeper shows a quiet lobby) */
-  html.dd-quiet .sb-emote { visibility: hidden !important; }
   /* (core.js gives emotes an !important animation shorthand at (0,3,0): this selector has to outrank it) */
   html.dd-quiet .sb-emote .emote, html.dd-quiet .sb-emote .emote::before, html.dd-quiet .sb-emote .emote::after { animation-play-state: paused !important; }
 </style>
@@ -568,7 +566,7 @@
   const q = new URLSearchParams(location.search);
   // ?keep=1 (experimental, 5 Dec 2026: the stall on the cut back to the lobby). OBS hides a browser source that is off
   // program and Chromium then drops this page's decoded art and tiles; the cut back rebuilds them (~200-450 ms, Astra
-  // jobs 17 and 23). With the bridge's keeper (obs-bridge.js OBS_KEEP_LOBBY=1: this source off-canvas in the cinema
+  // jobs 17 and 23). With the bridge's keeper (the same source off-canvas in the cinema
   // and film scenes) OBS never hides the lobby, so its art stays decoded. While one of those scenes is on program the
   // page goes quiet so the shown lobby costs next to nothing: no frame loop, interval steppers, item loop, CSS
   // animations, videos or filter-director changes. Chat still arrives (walk-ins, the room record keeps posting).
@@ -576,6 +574,8 @@
   // sleep QUIET_DELAY after the cut (an outgoing transition finishes first), any other scene wakes it at once.
   // ?quietin=A|B names the quiet scenes (default the bridge's DinkDonk Cinema and Film fullscreen), ?quietdelay= s.
   const KEEP = q.get('keep') === '1';
+  // These videos receive their source later. Explicit play() owns startup and resume in keeper mode.
+  if (KEEP) for (const id of ['loop', 'rainfg']) document.getElementById(id).autoplay = false;
   const QUIET_SCENES = new Set((q.get('quietin') ?? 'DinkDonk Cinema|Film fullscreen').split('|').map((s) => s.trim()).filter(Boolean));
   const QUIET_DELAY = Math.max(0, Number(q.get('quietdelay') ?? 3) || 0) * 1000;
   let quiet = false;
@@ -2331,6 +2331,7 @@
   let bellN = 0;
   const sirens = [];
   function ringBell() {
+    if (quiet) return;
     for (const d of [0, 260]) {
       const el = h('div', 'bellring');
       fx.append(el);
@@ -2404,7 +2405,7 @@
     return true;
   }
   Cinema.onCombo(({ emote, count }) => {
-    if (!CHATFX_ON || count < 3 || count % 3) return;
+    if (quiet || !CHATFX_ON || count < 3 || count % 3) return;
     const now = performance.now();
     if (emote === 'DinkDonk' && now - fxAt.bell > 2500) { fxAt.bell = now; ringBell(); setTimeout(ringBell, 520); breakingNews(); }
     else if (/^(WEEWOO|ALARMA)$/.test(emote) && now - fxAt.siren > 60000 && VEH) { fxAt.siren = now; callSiren(); }
@@ -6708,19 +6709,49 @@ void main() {
   }
   // ?keep=1 quiet lobby (see KEEP at the top)
   const quietVideos = new Set(), quietAnims = new Set();
+  const resumeLoops = new Set();
+  // Keep the last off-program picture presentable before Chromium delivers its
+  // first woken frame. CSS sheets pause in place. Animated image files use
+  // the existing first-frame canvas, with the character's eyes left open.
+  function freezeHead(box) {
+    if (box.classList.contains('sb-asleep')) return;
+    const emote = box.querySelector(':scope > .emote');
+    if (!emote || !/\.(?:gif|webp|avif)(?:\?|["')])/i.test(getComputedStyle(emote).backgroundImage)) return;
+    const name = Array.from(emote.classList).find(c => SB.emotes.names.has(c));
+    if (!name) return;
+    SB.sleepEmote(box, name, true, { lids: false });
+    box.dataset.quietEmote = name;
+  }
+  const quietArrivals = KEEP && new MutationObserver(records => {
+    for (const record of records) for (const n of record.addedNodes) {
+      if (n.nodeType !== 1) continue;
+      if (n.matches('.sb-emote')) freezeHead(n);
+      n.querySelectorAll('.sb-emote').forEach(freezeHead);
+    }
+  });
   function goQuiet(on) {
     if (!KEEP || on === quiet) return;
     quiet = on;
     window.DD_QUIET = on;
     document.documentElement.classList.toggle('dd-quiet', on);
     if (on) {
+      lobbyEvents?.interrupt('lobby off program');
+      document.querySelectorAll('.sb-emote').forEach(freezeHead);
+      quietArrivals.observe(document.body, { childList: true, subtree: true });
       for (const v of document.querySelectorAll('video')) if (!v.paused) { quietVideos.add(v); v.pause(); }
       // script animations too (footprints fading, pigeons in flight, door flashes); CSS ones hold by the class above
       for (const a of document.getAnimations()) if (a.playState === 'running' && !(a instanceof CSSAnimation)) { quietAnims.add(a); a.pause(); }
       return;
     }
+    quietArrivals.disconnect();
+    for (const box of document.querySelectorAll('[data-quiet-emote]')) {
+      SB.sleepEmote(box, box.dataset.quietEmote, false);
+      delete box.dataset.quietEmote;
+    }
     for (const v of quietVideos) v.play().catch(() => {});
     quietVideos.clear();
+    for (const resume of resumeLoops) resume();
+    resumeLoops.clear();
     for (const a of quietAnims) if (a.playState === 'paused') a.play();
     quietAnims.clear();
     last = performance.now();   // the first frame after waking steps from now, not from the cut away
@@ -6730,12 +6761,28 @@ void main() {
     scheduleLoop();
   }
   if (KEEP) {
-    let quietTimer = 0;
-    addEventListener('obsSceneChanged', (e) => {
+    let quietTimer = 0, currentScene = '', permitted = [];
+    const wake = () => { clearTimeout(quietTimer); goQuiet(false); };
+    const sceneChanged = name => {
+      currentScene = name;
       clearTimeout(quietTimer);
-      if (QUIET_SCENES.has(e.detail?.name)) quietTimer = setTimeout(() => goQuiet(true), QUIET_DELAY);
+      if (QUIET_SCENES.has(name) && permitted.includes(name)) quietTimer = setTimeout(() => goQuiet(true), QUIET_DELAY);
       else goQuiet(false);
+    };
+    addEventListener('obsSceneChanged', (e) => {
+      sceneChanged(e.detail?.name);
     });
+    const host = q.get('flybridge') || '127.0.0.1:18790';
+    if (/^(?:localhost|127\.0\.0\.1):\d{2,5}$/.test(host)) {
+      const keeper = new EventSource('http://' + host + '/lobby-keeper');
+      keeper.onmessage = e => {
+        const msg = JSON.parse(e.data);
+        if (msg.wake) { currentScene = ''; wake(); }
+        if (typeof msg.program === 'string') sceneChanged(msg.program);
+        if (Array.isArray(msg.rooms)) { permitted = msg.rooms; sceneChanged(currentScene); }
+      };
+      keeper.onerror = () => { permitted = []; wake(); };
+    }
   }
   // fallback for throttled/background tabs (headless screenshots): drive the loop if rAF stalls
   setInterval(() => {
@@ -7164,6 +7211,8 @@ void main() {
       timers.forEach(clearTimeout);
       clearInterval(timer);
       video.onplaying = video.onerror = null;
+      resumeLoops.delete(start);
+      quietVideos.delete(video);
       video.pause();
       video.removeAttribute('src');
       video.load();
@@ -7174,8 +7223,25 @@ void main() {
     video.onerror = dead;
     video.style.display = 'block';
     video.src = ART + file;
-    video.play().catch(() => timers.push(setTimeout(() => { if (state !== 'dead') video.play().catch(dead); }, 1000)));
-    timers.push(setTimeout(() => { if (state === 'starting') dead(); }, 6000));
+    function start() {
+      if (state !== 'starting') return;
+      if (quiet) { resumeLoops.add(start); return; }
+      video.play().catch(() => {
+        if (state !== 'starting') return;
+        if (quiet) resumeLoops.add(start);
+        else timers.push(setTimeout(() => {
+          if (state !== 'starting') return;
+          if (quiet) resumeLoops.add(start);
+          else video.play().catch(() => { if (quiet) resumeLoops.add(start); else dead(); });
+        }, 1000));
+      });
+      timers.push(setTimeout(() => {
+        if (state !== 'starting') return;
+        if (quiet) resumeLoops.add(start);
+        else dead();
+      }, 6000));
+    }
+    start();
     let lastT = -1;
     let stuck = 0;
     const timer = setInterval(() => {
@@ -7229,7 +7295,8 @@ void main() {
         if (want === loopTwo || !baseOk) return;
         loopTwo = want;
         loop.src = ART + (want ? m.light_loop_2x : m.light_loop);
-        loop.play().catch(() => {});
+        if (quiet) quietVideos.add(loop);
+        else loop.play().catch(() => {});
       };
       const dry = q.get('mqdry') !== '0' ? buildMarqueeDry(m.base || m.bg) : null;   // no rain rings under the marquee's roof
       playLoop(loop, two ? m.light_loop_2x : m.light_loop, () => { baseOk = true; if (dry) dry.style.display = 'block'; sync(); }, () => {
@@ -8292,7 +8359,7 @@ void main() {
       };
       lobbyEvents = createLobbyEvents({
         world, project: P, toScreen, depth, walkers, incidents, readHouse, preview: q.get('event'), timed, enabled: timedEventsEnabled,
-        blocked: label => !lobbyReady ? 'room loading' : director.follow && !incidents[label]?.ownsFollow?.() ? 'director follow' : director.spot ? 'director spot' :
+        blocked: label => quiet ? 'lobby off program' : !lobbyReady ? 'room loading' : director.follow && !incidents[label]?.ownsFollow?.() ? 'director follow' : director.spot ? 'director spot' :
           director.wantNext ? 'director next' : gag && label !== 'restroom-gag' ? 'restroom gag' : fight && label !== 'yee-vs-pepe' ? 'fight' : pollScreen.open ? 'poll open' : null,
         anchors: () => ({
           injectChatterMessage,
