@@ -16,7 +16,7 @@ const { createSettings } = require('./shared/settings');
 const HOST = '127.0.0.1';
 const PORT = Number(process.env.STANDBY_PORT || 18770);
 const ROOT = __dirname;
-const CDN = 'https://cdn.destiny.gg';
+const CDN = 'https://r2cdn.destiny.gg';   // DGG's emote CDN since Dec 2026 (see EMOTE_IMG)
 const CACHE_MS = 10 * 60 * 1000;
 
 const TYPES = {
@@ -81,7 +81,9 @@ async function cdnAsset(key) {
 
 // Single emote images, same-origin, so a page can read their pixels (spotting square "picture" emotes
 // that don't work as a chatter's body). Only cdn.destiny.gg emote files; kept in memory once fetched.
-const EMOTE_IMG = /^https:\/\/cdn\.destiny\.gg\/[0-9.]+\/emotes\/[A-Za-z0-9_-]+\.(png|gif|webp|avif)$/;
+// DGG moved its emotes to r2cdn.destiny.gg (by 5 Dec 2026; its chat loads r2cdn/emotes/emotes.json, unversioned paths,
+// and the holiday theme lives only there); the old versioned cdn.destiny.gg paths still answer, frozen in November.
+const EMOTE_IMG = /^https:\/\/(?:r2cdn\.destiny\.gg|cdn\.destiny\.gg\/[0-9.]+)\/emotes\/[A-Za-z0-9_-]+\.(png|gif|webp|avif)$/;
 const emoteImgs = new Map(); // url -> Promise<{ type, body }>
 function emoteImage(u) {
   if (!emoteImgs.has(u)) {

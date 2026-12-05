@@ -43,7 +43,7 @@ const POLL_SCRIPT = path.join(SITE, 'userscripts', 'dinkdonk-poll-draft.user.js'
 // name, typed in their control panel (empty by default). The room's poll script does the lookups and adds.
 const { createMovieSuggest } = require(path.join(SITE, 'movie-suggest.js'));
 
-const CDN = 'https://cdn.destiny.gg';
+const CDN = 'https://r2cdn.destiny.gg';   // DGG's emote CDN since Dec 2026 (see EMOTE_IMG)
 const CHAT_URL = 'wss://chat.destiny.gg/ws';
 const CHAT_ORIGIN = 'https://www.destiny.gg';
 const CACHE_MS = 10 * 60 * 1000;
@@ -253,7 +253,9 @@ async function cdnAsset(key) {
     throw error;
   }
 }
-const EMOTE_IMG = /^https:\/\/cdn\.destiny\.gg\/[0-9.]+\/emotes\/[A-Za-z0-9_-]+\.(png|gif|webp|avif)$/;
+// DGG moved its emotes to r2cdn.destiny.gg (by 5 Dec 2026; its chat loads r2cdn/emotes/emotes.json, unversioned paths,
+// and the holiday theme lives only there); the old versioned cdn.destiny.gg paths still answer, frozen in November.
+const EMOTE_IMG = /^https:\/\/(?:r2cdn\.destiny\.gg|cdn\.destiny\.gg\/[0-9.]+)\/emotes\/[A-Za-z0-9_-]+\.(png|gif|webp|avif)$/;
 const emoteImgs = new Map();
 function emoteImage(u) {
   if (!emoteImgs.has(u)) {
