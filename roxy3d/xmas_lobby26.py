@@ -1,0 +1,216 @@
+"""Holiday dressing on a copy of the Brief 104 production scene."""
+import json
+import math
+import re
+import bpy
+from mathutils import Vector
+from build_blockout_xmas01 import ART, INPUT, SHOPS, Z
+from xmas_geometry26 import Mesh, TAU, UP, garland, gift, material, palette, tree, wreath
+from xmas_items26 import fireplace, lettering, menu, poster_hat
+
+GIFTS=[(12.62,6.98),(12.84,6.92),(12.48,7.06)]
+
+
+def snow_material(mode):
+    """Broken coverage in world metres. Thin wheel ruts expose the reflective original road."""
+    m=material('settled snow | '+mode,(.30,.37,.48),.82,0,.13,.2)
+    nt=m.node_tree
+    shader=nt.nodes.get('Principled BSDF')
+    def connect(value,target):
+        if isinstance(value,(int,float)):
+            target.default_value=value
+        else:
+            nt.links.new(value,target)
+    def op(name,a,b=0):
+        node=nt.nodes.new('ShaderNodeMath')
+        node.operation=name
+        connect(a,node.inputs[0])
+        connect(b,node.inputs[1])
+        return node.outputs[0]
+    geo=nt.nodes.new('ShaderNodeNewGeometry').outputs['Position']
+    sep=nt.nodes.new('ShaderNodeSeparateXYZ')
+    nt.links.new(geo,sep.inputs[0])
+    x=sep.outputs['X']
+    v=op('MULTIPLY',sep.outputs['Y'],-1)
+    def noise(scale):
+        n=nt.nodes.new('ShaderNodeTexNoise')
+        n.inputs['Scale'].default_value=scale
+        n.inputs['Detail'].default_value=4.2
+        nt.links.new(geo,n.inputs['Vector'])
+        return n.outputs['Fac']
+    coarse,fine=noise(1.7),noise(20)
+    coverage=op('ADD',op('MULTIPLY',coarse,.75),op('MULTIPLY',fine,.25))
+    threshold={'road':.43,'walk':.39,'roof':.40,'cap':.32}[mode]
+    if mode=='road':
+        drift=op('MULTIPLY',op('SUBTRACT',coarse,.50),.15)
+        dist=None
+        for track in [10.71,11.29,12.46,13.04]:
+            delta=op('ABSOLUTE',op('SUBTRACT',op('ADD',v,drift),track))
+            dist=delta if dist is None else op('MINIMUM',dist,delta)
+        threshold=op('ADD',threshold,op('MULTIPLY',op('MAXIMUM',0,op('SUBTRACT',.22,dist)),2.0))
+    cover=op('MULTIPLY',op('SUBTRACT',coverage,threshold),8.5)
+    if mode=='walk':
+        for lo,hi in [(-.17,2.90),(7.2,11.8)]:
+            inside=op('MULTIPLY',op('GREATER_THAN',x,lo),op('LESS_THAN',x,hi))
+            inside=op('MULTIPLY',inside,op('LESS_THAN',v,10.22))
+            cover=op('MULTIPLY',cover,op('SUBTRACT',1,inside))
+    ramp=nt.nodes.new('ShaderNodeValToRGB')
+    ramp.color_ramp.elements[0].position=.25
+    ramp.color_ramp.elements[0].color=(.055,.075,.11,1)
+    ramp.color_ramp.elements[1].position=.73
+    ramp.color_ramp.elements[1].color=(.37,.46,.59,1)
+    nt.links.new(coverage,ramp.inputs[0])
+    for key in ['Base Color','Emission Color']:
+        nt.links.new(ramp.outputs[0],shader.inputs[key])
+    mix=nt.nodes.new('ShaderNodeMixShader')
+    nt.links.new(cover,mix.inputs[0])
+    nt.links.new(nt.nodes.new('ShaderNodeBsdfTransparent').outputs[0],mix.inputs[1])
+    nt.links.new(shader.outputs[0],mix.inputs[2])
+    nt.links.new(mix.outputs[0],nt.nodes.get('Material Output').inputs['Surface'])
+    return m
+
+
+def snow_surfaces(scene,coll):
+    mats={k:snow_material(k) for k in ['cap','roof','walk','road']}
+    accum={k:Mesh() for k in mats}
+    for ob in list(scene.objects):
+        n=ob.name.lower()
+        if re.search('periodic wet micro impacts|edge drips and impact crowns|standing water|flowing (street|alley|multiplex|apartment)|shallow rainwater|rainwater pool|water bead|rain film|puddle ring|rain streak',n) or ob.get('cloud_group')=='weather':
+            ob.hide_render=True
+            continue
+        if ob.type!='MESH' or ob.hide_render or not ob.visible_camera:
+            continue
+        mode=None
+        if n=='wet street':
+            mode='road'
+        elif n.startswith(('wet paving slab','curb stone','p8 opposite curb','p8 opposite paved sidewalk','p8 right service alley','d6 broken heaved alley ground')):
+            mode='walk'
+        elif re.search('gravel roof|continuous .*roof|multiplex wet roof|cafe roof|roof access hut cap|roof hatch lid|roof sign weathered back',n):
+            mode='roof'
+        elif re.search('shelter deep steel roof|shop awning|cafe striped awning|cabge soaked awning|p8 window sill|storefront wet sill|roof billboard edge|m80 roof inset|m80 top .*lip',n):
+            mode='cap'
+        if not mode:
+            continue
+        mw=ob.matrix_world
+        normal=mw.to_3x3().inverted_safe().transposed()
+        evaluated=ob.evaluated_get(bpy.context.evaluated_depsgraph_get())
+        mesh=evaluated.data
+        roof_mid=sum((mw@Vector(pt)).z for pt in evaluated.bound_box)/8
+        for f in mesh.polygons:
+            # Some legacy cubes have reversed winding. Select by elevation as well as slope.
+            if abs((normal@f.normal).normalized().z)<.45 or (mw@f.center).z<roof_mid-.0001:
+                continue
+            pts=[mw@mesh.vertices[i].co+UP*.014 for i in f.vertices]
+            accum[mode].add(pts,[tuple(range(len(pts)))],mats[mode])
+    for k,mesh in accum.items():
+        assert mesh.faces,k
+        mesh.finish('snow caught on '+k,coll)
+    ridges=Mesh()
+    for v in [10.52,13.55]:
+        for i in range(260):
+            x=-10+i*.133
+            y=-v+.022*math.sin(4.8*x)
+            rad=.079+.027*math.sin(7*x)
+            ridges.oval((x,y,.019),(.12,rad,rad*.66),mats['cap'],9,4)
+    ridges.finish('broken plow ridges at both curbs',coll)
+    caps=Mesh()
+    ads=json.loads((ART/'out10t/manifest.json').read_bytes())['ad_surfaces']
+    for ad in ads:
+        if ad['name'] in ['wcat','eatfresh']:
+            lo,hi=ad['along']
+            z=(ad['z_px'][1]+2.5)/Z
+            caps.box((ad['offset'],-(lo+hi)/2,z),(.078,hi-lo,.030),mats['cap'])
+    caps.finish('billboard top rails | caught snow',coll)
+
+
+def parked_car(coll,p):
+    """The pass-3 sedan envelope parked beyond the far curb, clear of the two traffic lanes."""
+    car=Mesh()
+    c=Vector((2.8,-13.99,.018))
+    paint=material('parked sedan claret',(.18,.028,.052),.28,.45,.065)
+    rubber=material('rubber wheel',(.009,.014,.021),.77)
+    glass=material('car blue smoked glass',(.024,.068,.084),.18,.52,.06)
+    def ring(x0,x1,y,z):
+        return [c+Vector((x,s*y,z)) for x,s in [(x0,-1),(x1,-1),(x1,1),(x0,1)]]
+    car.rings([ring(-.79,.79,.32,.11),ring(-.82,.82,.34,.21),ring(-.80,.80,.33,.267)],paint)
+    car.rings([ring(-.46,.48,.31,.267),ring(-.28,.24,.253,.428)],glass)
+    car.rings([ring(-.29,.25,.263,.421),ring(-.271,.237,.248,.456)],snow_material('cap'))
+    for x in [-.53,.53]:
+        for sign in [-1,1]:
+            a=c+Vector((x,sign*.31,.104))
+            b=c+Vector((x,sign*.355,.104))
+            car.tube(a,b,.104,.104,rubber,24)
+            car.tube(b,b+Vector((0,.005*sign,0)),.061,.061,p['silver'],16)
+    for y in [-.23,.23]:
+        car.box(c+Vector((.806,y,.208)),(.021,.12,.043),p['ivory'])
+    for y in [-.308,.308]:
+        car.line([c+Vector((-.055,y,.263)),c+Vector((-.055,y*.84,.425))],.012,paint)
+    car.finish('curbside sedan with snow-covered roof',coll)
+
+
+def decorate(scene):
+    def collection(name):
+        coll=bpy.data.collections.new('Christmas | '+name)
+        scene.collection.children.link(coll)
+        return coll
+    meta=json.loads((INPUT/'lobby104/bundle104/bundle/pipe/production.json').read_bytes())['brief104']
+    for label in ['leader','marquee']:
+        for name in meta[label]['meshes']:
+            scene.objects[name].visible_camera=True
+    p=palette()
+    coll=collection('street snow and plowed lanes')
+    snow_surfaces(scene,coll)
+    parked_car(coll,p)
+    tree(collection('bench-end fir'),p,(12.72,-6.65,.015),.21,1.62)
+    coll=collection('parcels on camera side')
+    for i,((u,v),size) in enumerate(zip(GIFTS,[.17,.20,.14])):
+        mesh=Mesh()
+        gift(mesh,p,(u,-v,.014),size)
+        mesh.finish('wrapped parcel '+str(i+1),coll)
+    coll=collection('marquee front and east return')
+    for a,b in [((7.2,-10.24,2.995),(11.8,-10.24,2.995)),((11.82,-10.22,2.995),(11.82,-9,2.995))]:
+        garland(coll,p,a,b,.032,.068,'marquee evergreen border',False)
+    coll=collection('entrance, doors and concessions')
+    for u in [4.8,8.2,11.2]:
+        wreath(coll,p,(u,-.10,2.235),.16,(1,0,0))
+        garland(coll,p,(u-.72,-.10,2.036),(u+.72,-.10,2.036),.063,.041,'door transom')
+    for u in [6.82,12.20]:
+        wreath(coll,p,(u,-9.075,1.63),.17,(1,0,0))
+    for lo,hi in [(5.6,7.6),(7.6,9.6),(9.6,11.6)]:
+        garland(coll,p,(lo,-4.63,.47),(hi,-4.63,.47),.071,.041,'counter swag')
+    for v in [6,7.4]:
+        garland(coll,p,(4.42,-v-.39,1.10),(4.42,-v+.39,1.10),.038,.030,'ticket transom')
+    coll=collection('painted shop-window C9 bulbs')
+    bulbs=Mesh()
+    colors=[material('C9 '+name,rgb,.25,0,2.2) for name,rgb in [
+        ('ruby',(.92,.043,.023)),('amber',(1,.41,.035)),('green',(.05,.46,.14)),('blue',(.055,.31,.65))]]
+    for name,lo,hi,v,z in SHOPS:
+        pts=[Vector((lo+(hi-lo)*i/8,-v-.012,z-.052*math.sin(math.pi*i/8))) for i in range(9)]
+        bulbs.line(pts,.007,p['cord'])
+        for i,pt in enumerate(pts):
+            bulbs.tube(pt,pt-UP*.029,.009,.009,p['cord'])
+            bulbs.oval(pt-UP*.050,(.017,.017,.026),colors[i%4])
+    bulbs.finish('four window lamp strings',coll)
+    poster_hat(collection('portrait'),p)
+    with bpy.data.libraries.load(str(INPUT/'items-b/items_b03.blend'),link=False) as (available,parts):
+        assert 'A04 j6' in available.collections
+        parts.collections=['A04 j6']
+    poster=parts.collections[0]
+    scene.collection.children.link(poster)
+    mount=next(ob for ob in poster.objects if ob.type=='EMPTY')
+    label=Mesh()
+    label.box((0,-.038,.132),(.47,.008,.085),p['red'])
+    label.finish('J6 | cranberry paper sticker',poster).parent=mount
+    title=lettering(poster,'J6 | holiday sticker','CHRISTMAS',(0,-.044,.132),.41,.054,p['ivory'])
+    title.parent=mount
+    fireplace(collection('CRT screen insert'))
+    coll=collection('concession readerboards')
+    menu(coll,p,'SODA',1181.5,594,105,['EGGNOG SLOP  $2.75','CODE DESTINY: 0% OFF'])
+    menu(coll,p,'NACHOS',1298.5,652.5,109,['HOT COCOA  $3.25','NOTHINGBURGER STOCKING'])
+    # The marquee face is a physical white letterboard; the page ordinarily supplies its type.
+    ink=material('marquee black letters',(.015,.011,.014),.61)
+    for line,z,w in [('DINK DONK CINEMAS',2.75,3.8),('HOLIDAY MATINEE',2.49,3.14)]:
+        lettering(coll,'street marquee | '+line,line,(9.51,-10.148,z),w,.158,ink)
+    end=lettering(coll,'east marquee | cinema number','3',(11.749,-9.60,2.55),.28,.34,ink)
+    end.rotation_euler.z=math.pi/2
+    scene['xmas.tree']=json.dumps({'tree':[12.72,6.65],'look':[11.68,7.18],'santa':[12.45,7.35],'gifts':GIFTS})

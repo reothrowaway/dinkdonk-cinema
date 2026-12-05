@@ -4645,3 +4645,11 @@ the rainy lobby and undecorated rooms (~$10 to re-render, more than the balance)
   Blender drafts, three-image sheets, Opus review loop), then production of `out10x` + winter marquee + auditorium
   Christmas plates + sprites. Codex weekly usage 49%.
 - Astra job 26 started ~16:00, Codex session `01a246ee-03b4-7630-9cf6-3f44c4e507dd`, log `roxy3d/xmas/a26/astra-run.log` (local).
+
+## 5 Dec 2026 (Astra) — Job 26 Christmas styled drafts, Stage 2a
+
+The [review index](NOTES-A26-xmas.md) links twelve three-panel sheets, the fixed-camera lobby and both auditorium light states, and three editable scenes in `roxy3d/xmas/`. The lobby has the bench-end tree, three camera-side gifts, decorated marquee and snowy street. The auditorium has the stage-right tree and steady stage-edge lamps. A direct RGB check found zero changes inside the 99,632-pixel film polygon in either lighting state. The item exposure includes all four Christmas menu messages and the penguin hat fitted to the original emote.
+
+All drafts rendered locally on the RTX 3050. Stage 2a RunPod charge $0.00, cumulative makeover charge $0.048350, weekly Codex usage 51% used. The notes record the roof correction, gift and hat revisions, final render times, source links, exact concept prompts and remaining visual differences. Independent Opus review is pending. Claude resumes this session with the review before production.
+
+STATUS: REVIEW
