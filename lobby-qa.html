@@ -4516,14 +4516,26 @@
     for (let i = GNOME_SPOTS.length - 1; i >= 0; i--) if (near(GNOME_SPOTS[i], 0.9)) GNOME_SPOTS.splice(i, 1);
     for (let i = 0; i < JAN_SPOTS.length; i++) if (near(JAN_SPOTS[i].at, 1.4)) JAN_SPOTS[i] = { at: [tu - 0.52, tv - 1.25], route: [[8.6, 5.6]] };
   }
-  // xmas.tree.moves (optional, from the pack's clearance report, Astra job 26): [{ kind: 'cat' | 'janny' | 'gnome',
-  // from: [u, v], to: [u, v], route: [[u, v], ...] }]. The spot nearest `from` (within 0.15) goes to `to` with that
+  // xmas.tree.moves (optional, from the pack's clearance report, Astra job 26): [{ kind: 'cat' | 'janny' | 'gnome' |
+  // 'hangout' | 'bench', from: [u, v], to: [u, v], route: [[u, v], ...] }]. The spot nearest `from` (within 0.15) goes to `to` with that
   // route (a spot's own route when none is given); a gnome spot with no `to` is dropped. Cat and janitor spots are only
   // moved, never dropped (their walkers keep these arrays and an index into them).
   function moveTreeSpots(moves) {
     if (!Array.isArray(moves)) return;
     const lists = { cat: CAT_SPOTS, janny: JAN_SPOTS, gnome: GNOME_SPOTS };
+    const near = (p, q) => uvOk(p) && Math.hypot(p[0] - q[0], p[1] - q[1]) < 0.15;
     for (const m of moves) {
+      // { kind: 'bench', from: seat }: the tree takes the bench, nobody sits there (every layout's bench at that seat)
+      if (m?.kind === 'bench' && uvOk(m.from)) {
+        for (const k of Object.keys(LAYOUTS)) if (near(LAYOUTS[k]?.bench?.seat, m.from)) LAYOUTS[k].bench = null;
+        continue;
+      }
+      // { kind: 'hangout', from, to }: a talk spot's centre moves (its ring of four keeps its radius)
+      if (m?.kind === 'hangout' && uvOk(m.from) && uvOk(m.to)) {
+        HANGOUTS.forEach((c, i) => { if (near(c, m.from)) HANGOUTS[i] = m.to.slice(); });
+        for (const s of SPOTS.lobby) if (near(s.c, m.from)) s.c = m.to.slice();
+        continue;
+      }
       const list = lists[m?.kind];
       if (!list || !uvOk(m.from)) continue;
       const i = list.findIndex((s) => { const p = Array.isArray(s) ? s : s.at; return Math.hypot(p[0] - m.from[0], p[1] - m.from[1]) < 0.15; });
