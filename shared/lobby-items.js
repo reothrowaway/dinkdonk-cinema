@@ -36,7 +36,9 @@ window.createLobbyItems = function ({ world, menus, gnome, birds, props, bridge,
     el.style.backgroundPosition = -(n%cols)*s.rect[2]+'px '+(-Math.floor(n/cols)*s.rect[3])+'px';
     el.dataset.cell=n;
   }
+  let idle = false;   // (lobby ?keep=1) the loop stops while the lobby is quiet (window.DD_QUIET); wake() restarts it
   function tick(now) {
+    if (window.DD_QUIET) { idle = true; return; }
     if (pavement) {
       const key='bridge-'+plate().split('/').pop().replace(/(@2x)?\.png$/, '');
       if (key !== lastPlate && pictures.has(key)) { paint(pavement,key); lastPlate=key; }
@@ -122,7 +124,8 @@ window.createLobbyItems = function ({ world, menus, gnome, birds, props, bridge,
     tick(performance.now());
   }
   let wanted;
-  return { async resolution(two) {
+  return { wake() { if (idle && !window.DD_QUIET) { idle = false; requestAnimationFrame(tick); } },
+    async resolution(two) {
     const k=two ? 2 : 1;
     if (wanted===k) return;
     wanted=k;

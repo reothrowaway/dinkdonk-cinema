@@ -406,6 +406,12 @@
   html .bub.chip .bn { flex: none; margin: 0; }
   html .bub.chip .bt { display: block; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
   #tethers { position: absolute; left: 0; top: 0; width: 1920px; height: 1080px; overflow: visible; }
+  /* ?keep=1 quiet lobby (5 Dec 2026, see KEEP in the main script): every CSS animation holds while another scene is on program */
+  html.dd-quiet *, html.dd-quiet *::before, html.dd-quiet *::after { animation-play-state: paused !important; }
+  /* animated GIF / WebP emotes can't be paused: they hide while quiet (only the off-canvas keeper shows a quiet lobby) */
+  html.dd-quiet .sb-emote { visibility: hidden !important; }
+  /* (core.js gives emotes an !important animation shorthand at (0,3,0): this selector has to outrank it) */
+  html.dd-quiet .sb-emote .emote, html.dd-quiet .sb-emote .emote::before, html.dd-quiet .sb-emote .emote::after { animation-play-state: paused !important; }
 </style>
 </head>
 <body>
@@ -534,7 +540,7 @@
     }
   }
   tick();
-  setInterval(tick, 1000);
+  setInterval(() => { if (!window.DD_QUIET) tick(); }, 1000);   // (?keep=1: holds while the lobby is quiet)
 })();
 </script>
 <script>window.DD_ROOM_CAPS = 'peek,vote,timedstall';   // room events this page plays (queue 56, 57, 50; shared/cinema.js)</script>
@@ -560,6 +566,21 @@
   const clamp = (x, a, b) => Math.min(b, Math.max(a, x));
   const rand = (a, b) => a + Math.random() * (b - a);
   const q = new URLSearchParams(location.search);
+  // ?keep=1 (experimental, 5 Dec 2026: the stall on the cut back to the lobby). OBS hides a browser source that is off
+  // program and Chromium then drops this page's decoded art and tiles; the cut back rebuilds them (~200-450 ms, Astra
+  // jobs 17 and 23). With the bridge's keeper (obs-bridge.js OBS_KEEP_LOBBY=1: this source off-canvas in the cinema
+  // and film scenes) OBS never hides the lobby, so its art stays decoded. While one of those scenes is on program the
+  // page goes quiet so the shown lobby costs next to nothing: no frame loop, interval steppers, item loop, CSS
+  // animations, videos or filter-director changes. Chat still arrives (walk-ins, the room record keeps posting).
+  // OBS sends obsSceneChanged to every browser source at the default page permission: a quiet scene puts the page to
+  // sleep QUIET_DELAY after the cut (an outgoing transition finishes first), any other scene wakes it at once.
+  // ?quietin=A|B names the quiet scenes (default the bridge's DinkDonk Cinema and Film fullscreen), ?quietdelay= s.
+  const KEEP = q.get('keep') === '1';
+  const QUIET_SCENES = new Set((q.get('quietin') ?? 'DinkDonk Cinema|Film fullscreen').split('|').map((s) => s.trim()).filter(Boolean));
+  const QUIET_DELAY = Math.max(0, Number(q.get('quietdelay') ?? 3) || 0) * 1000;
+  let quiet = false;
+  // every interval stepper in this script holds while quiet (fn.keepAwake: runs anyway); setTimeout is unchanged
+  const setInterval = KEEP ? (fn, ms, ...args) => window.setInterval(() => { if (!quiet || fn.keepAwake) fn(...args); }, ms) : window.setInterval.bind(window);
   if (q.get('wcontain') === '0') document.getElementById('stage')?.classList.add('no-wcontain');   // (perf 29 Nov: see .w CSS)
   // out = pass 1 (islands), out2 = counters on the walls + light loop, out3 = out2 + vehicles + lit_bg,
   // out4 = out3 + calmer carpet, warm light at the service points, prop loops,
@@ -6588,6 +6609,7 @@ void main() {
         .then((r) => { if (r.status === 404) { alive = false; es.close(); } })   // an older server without the panel
         .catch(() => {}).finally(() => { statePending = false; });
     };
+    postState.keepAwake = true;   // (?keep=1) the room record and panel keep hearing from a quiet lobby
     setInterval(postState, 1500);
   }
 
@@ -6675,9 +6697,45 @@ void main() {
     }
   }
   // an exception in one subsystem must never stop the screen: the next frame is always scheduled
+  // (?keep=1: no frame while quiet; goQuiet(false) schedules it again, and only one frame request is ever pending)
+  let loopPending = false;
+  function scheduleLoop() { if (!loopPending) { loopPending = true; requestAnimationFrame(loop); } }
   function loop(t) {
+    loopPending = false;
+    if (quiet) return;
     try { frame(t); } catch (error) { console.error('[lobby] frame', error); }
-    requestAnimationFrame(loop);
+    scheduleLoop();
+  }
+  // ?keep=1 quiet lobby (see KEEP at the top)
+  const quietVideos = new Set(), quietAnims = new Set();
+  function goQuiet(on) {
+    if (!KEEP || on === quiet) return;
+    quiet = on;
+    window.DD_QUIET = on;
+    document.documentElement.classList.toggle('dd-quiet', on);
+    if (on) {
+      for (const v of document.querySelectorAll('video')) if (!v.paused) { quietVideos.add(v); v.pause(); }
+      // script animations too (footprints fading, pigeons in flight, door flashes); CSS ones hold by the class above
+      for (const a of document.getAnimations()) if (a.playState === 'running' && !(a instanceof CSSAnimation)) { quietAnims.add(a); a.pause(); }
+      return;
+    }
+    for (const v of quietVideos) v.play().catch(() => {});
+    quietVideos.clear();
+    for (const a of quietAnims) if (a.playState === 'paused') a.play();
+    quietAnims.clear();
+    last = performance.now();   // the first frame after waking steps from now, not from the cut away
+    lastFrame = last;
+    lobbyItems?.wake?.();
+    window.CinemaPageLook?.update();   // the filter director catches up with the look it would show now
+    scheduleLoop();
+  }
+  if (KEEP) {
+    let quietTimer = 0;
+    addEventListener('obsSceneChanged', (e) => {
+      clearTimeout(quietTimer);
+      if (QUIET_SCENES.has(e.detail?.name)) quietTimer = setTimeout(() => goQuiet(true), QUIET_DELAY);
+      else goQuiet(false);
+    });
   }
   // fallback for throttled/background tabs (headless screenshots): drive the loop if rAF stalls
   setInterval(() => {
@@ -8189,7 +8247,7 @@ void main() {
     });
     SB.mountStage($('stage'), { cover: FIT_COVER });
     if (!art) document.fonts?.ready.then(() => { redrawBg(); redrawProps(); });
-    requestAnimationFrame(loop);
+    scheduleLoop();
     SB.start();
   })();
 

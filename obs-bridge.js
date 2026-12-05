@@ -161,6 +161,7 @@ async function setup() {
     obs.itemId = sceneItemId;
     obs.keyed = await keyedSetup().catch(() => false);
     await recoverWarm();
+    await queueWarm(keepLobby).catch((e) => log('lobby keeper:', e.message));
     sent.quad = null;
     sent.film = null;
     setReady(true);
@@ -409,6 +410,48 @@ async function warmRoom(target) {
   }
   expireWarm(warm, 120000);
   return { warmed: sourceName, scene };
+}
+
+// Return cut (experimental, 5 Dec 2026, lobby-qa.html ?keep=1). OBS hides a browser source that is off program and
+// Chromium then drops its decoded art and tiles, so the cut back to the lobby stalls ~200-450 ms while they are rebuilt
+// (Astra jobs 17 and 23). A lobby page that opts in with keep=1 in its URL gets a keeper: the same lobby source
+// off-canvas (keepX, not the warm-up's +400 that cleanupLeftovers removes) in each KEEP_SCENES scene, so OBS never hides
+// it; the page goes quiet while one of those scenes is on program. Without keep=1 our keepers are taken out again.
+// Checked when OBS connects and when the collection changes. env OBS_KEEP_SCENES="A|B" (default the cinema and film
+// scenes; the page's ?quietin= must name the same ones).
+const KEEP_SCENES = (process.env.OBS_KEEP_SCENES || `${SCENE}|${FILM_SCENE}`).split('|').map((x) => x.trim()).filter(Boolean);
+const keepX = (baseWidth) => baseWidth + 800;
+async function keepLobby() {
+  const source = await roomBrowser(LOBBY_SCENE);
+  if (!source) return;
+  const { inputSettings: cfg } = await request('GetInputSettings', { inputName: source.sourceName });
+  const on = !cfg.is_local_file && URL.canParse(cfg.url || '') && new URL(cfg.url).searchParams.get('keep') === '1';
+  const { baseWidth } = await request('GetVideoSettings');
+  const { scenes } = await request('GetSceneList');
+  for (const { sceneName, sceneUuid } of scenes) {
+    if (sceneName === source.home) continue;
+    const { sceneItems } = await request('GetSceneItemList', { sceneUuid });
+    const ours = sceneItems.filter((i) => i.sourceUuid === source.sourceUuid && i.sceneItemTransform?.positionX === keepX(baseWidth) && i.sceneItemTransform?.positionY === 0);
+    if (!on || !KEEP_SCENES.includes(sceneName)) {
+      for (const it of ours) {
+        await request('RemoveSceneItem', { sceneUuid, sceneItemId: it.sceneItemId });
+        log(`lobby keeper: taken out of "${sceneName}"`);
+      }
+      continue;
+    }
+    for (const it of ours) if (!it.sceneItemEnabled) await request('SetSceneItemEnabled', { sceneUuid, sceneItemId: it.sceneItemId, sceneItemEnabled: true });
+    if (ours.length || sceneItems.some((i) => i.sourceUuid === source.sourceUuid && i.sceneItemEnabled)) continue;   // already shown there
+    // the same order as warmRoom: created disabled, moved off-canvas, then enabled, in one batch
+    const inputVariables = { sceneItemId: 'sceneItemId' };
+    const results = await sendRequest(8, { executionType: 0, haltOnFailure: true, requests: [
+      { requestType: 'CreateSceneItem', requestData: { sceneUuid, sourceName: source.sourceName, sceneItemEnabled: false }, outputVariables: inputVariables },
+      { requestType: 'SetSceneItemTransform', inputVariables, requestData: { sceneUuid, sceneItemTransform: { positionX: keepX(baseWidth), positionY: 0 } } },
+      { requestType: 'SetSceneItemEnabled', inputVariables, requestData: { sceneUuid, sceneItemEnabled: true } }
+    ] }, 'lobby keeper');
+    const failed = results?.find((r) => !r.requestStatus.result);
+    if (failed || results?.length !== 3) throw new Error(failed ? `${failed.requestType}: ${failed.requestStatus.comment || failed.requestStatus.code}` : 'incomplete batch response');
+    log(`lobby keeper: "${source.sourceName}" off-canvas in "${sceneName}"`);
+  }
 }
 
 // A bridge exit can leave an off-canvas reference saved in the collection. Remove only
