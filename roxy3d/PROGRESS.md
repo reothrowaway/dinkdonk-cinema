@@ -4608,3 +4608,9 @@ RunPod for the makeover: **"Yes, up to $12"** (every render of the makeover runs
 only for quick checks and page tests). Overnight I approve the blockout and drafts myself, with the independent Opus
 review as second opinion, and keep every pick reversible; everything stays on `experimental/christmas` until he says
 "ship it". Queue item 96 updated.
+
+## 5 Dec 2026 (Astra) — Job 25 Christmas blockouts, Phase A
+
+Prepared the Workbench builder and label compositor on experimental/christmas (cb078629). The placement tables, photo references, rain-to-snow inventory, GPU estimate and Phase B commands are in roxy3d/NOTES-A25-xmas-blockout.md. Recommend the bench-end lobby tree and stage-right auditorium tree, pending the images. The live lobby has three screen doors. The board distinguishes two former door positions.
+
+Each lobby variant preserved 14 round-trip guest routes and cleared the projected 36 standing positions and three door animations checked. Both auditorium tree cones cleared the film quad. Job 24 still held the shared TIMING reservation when Phase A finished. The filtered task list showed no blender.exe. Job 25 started no Blender process. The two PNGs and two editable scenes await the next free slot. Weekly Codex usage read 47% used.
