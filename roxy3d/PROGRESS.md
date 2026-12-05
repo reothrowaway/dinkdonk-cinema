@@ -4788,3 +4788,13 @@ STATUS: REVIEW-FIXES2
 5 Dec 2026 - (Astra, job 26) Revision 08 is ready for independent review. The marquee shares the bus shelter's packed-powder material, light linking and exposure. The brightest third of its five drifts measures 197.58 luma. Its 90th percentile is 201.66 against the shelter's 202.63. The front lip extends 8.6 native pixels beyond the deck at the median, and all 35 top bulbs respond. Restored the near curb clumps and the full bollard, and smoothed the red skirt. Every tree pixel outside its skirt crop matches revision 07. The two native exterior crops replay exactly through production compositing. [Stream-size comparison, still, crops and production handoff](NOTES-A26-fixes08.md). The cloud review pods and volumes are gone. Final production awaits Claude's go.
 
 STATUS: REVIEW-FIXES3
+
+5 Dec 2026 ~22:50 — (Claude, Christmas session) Revisions 07 and 08 (`7f4e0f20`, `92628b45`): the tree passed the
+independent check in 07 (amber glow, scalloped tiers, draped skirt, 51 baubles, warm floor pool); the marquee cap failed
+in 07 (matched the shelter's mean colour and came out a flat lilac sheet) and was redone in 08 with the shelter's own
+snow material and lighting (mounds, rounded lip, icicles, thin warm rims); 07's smear cleanup had wiped the near bank
+and ghosted a bollard, both back in 08. VOYAGER standee left in place (no clear spot). **Owner on revision 08: "I like
+it"**; independent check of 08 all PASS. **GO for the final launch** (`roxy3d/xmas/a26/review-09-final.md`): render on
+RunPod, assemble out10x/out10xm/out10xl/out10xitems with the full winter manifest (tree contract, moves incl. bench and
+hangout, claw way in), SHA-256 checks, motion/flash/seam checks, pods deleted, STATUS: DONE-PACKS. RunPod makeover
+spend before the final $0.88 of $8. Codex weekly usage 79%.
