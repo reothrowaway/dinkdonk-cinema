@@ -2,6 +2,10 @@
 
 5 Dec 2026 · Astra · Stage 2a · experimental/christmas
 
+## Stage 3 · first production launch · 5 Dec 2026
+
+The approved 03 designs moved into production. The [canary handoff](NOTES-A26-canary.md) records the first RunPod charge and failure, local animation and snow checks, draft 16 verification, and the proposed move for the lobby fir. Final production is held for Claude's decision.
+
 ## Revision 03 · 5 Dec 2026 · owner's 150% Christmas direction
 
 | Fixed camera | Three-panel comparison | New ImageGen concept | Clean Blender still | Editable scene |
