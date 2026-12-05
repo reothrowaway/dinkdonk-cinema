@@ -545,3 +545,8 @@ onto real walls; ripples read as ring outlines in a still - check they stay soft
     zooms during the fades); then bisect against today's changes (Blender poll screen 33d80c00, lobby items db651e92,
     retired packs e6cc8643, auditorium draft 15 24ee91e6; backups in backups/2026-11-29-*) and the cinema filters.
     Fix the cause without lowering the render resolution; compare before/after at wide and close framing.
+96. Owner 5 Dec 2026: a "Christmas makeover" of DinkDonk Cinema, both rooms. Branch `experimental/christmas`
+    (worktree `../standby-xmas`); research and decisions in `roxy3d/XMAS-RESEARCH.md`. Decided the same day:
+    lobby weather = full snowy street (new Blender render instead of the rain; RunPod budget asked when the render is
+    planned); all four item groups (decorations in both rooms, Santa hats on staff, chatter life, text and winks);
+    always on, taken out in January with a normal ship (no panel switch). Blockout first (Astra job 25).
