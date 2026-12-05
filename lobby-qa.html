@@ -4496,7 +4496,9 @@
   function setXmasTree(t) {
     if (t && uvOk(t.tree) && uvOk(t.look) && uvOk(t.santa) && Array.isArray(t.gifts) && t.gifts.length && t.gifts.every(uvOk)) XMAS_TREE = t;
     else if (q.get('xmastree') === '1') XMAS_TREE = XMAS_TREE_TEST;
-    if (XMAS_TREE) clearTreeSpots(XMAS_TREE.tree);
+    // the test tree (blockout spot) clears by rule; the pack's tree moves exactly the spots its clearance report lists
+    if (XMAS_TREE === XMAS_TREE_TEST) clearTreeSpots(XMAS_TREE.tree);
+    else if (XMAS_TREE) moveTreeSpots(XMAS_TREE.moves);
     // the gifts are the page's only (none baked in the art, so they never show twice): two lie under the tree when
     // the room opens, Santa brings more (the oldest goes once all spots are taken)
     if (XMAS_TREE && !xmasLife.gifts.length) { dropGift(); dropGift(); }
@@ -4510,6 +4512,24 @@
     for (let i = 0; i < CAT_SPOTS.length; i++) if (near(CAT_SPOTS[i].at, 0.5)) CAT_SPOTS[i] = { at: [tu + 0.13, tv + 0.47], route: [[11.6, 7.2]] };
     for (let i = GNOME_SPOTS.length - 1; i >= 0; i--) if (near(GNOME_SPOTS[i], 0.9)) GNOME_SPOTS.splice(i, 1);
     for (let i = 0; i < JAN_SPOTS.length; i++) if (near(JAN_SPOTS[i].at, 1.4)) JAN_SPOTS[i] = { at: [tu - 0.52, tv - 1.25], route: [[8.6, 5.6]] };
+  }
+  // xmas.tree.moves (optional, from the pack's clearance report, Astra job 26): [{ kind: 'cat' | 'janny' | 'gnome',
+  // from: [u, v], to: [u, v], route: [[u, v], ...] }]. The spot nearest `from` (within 0.15) goes to `to` with that
+  // route (a spot's own route when none is given); a gnome spot with no `to` is dropped. Cat and janitor spots are only
+  // moved, never dropped (their walkers keep these arrays and an index into them).
+  function moveTreeSpots(moves) {
+    if (!Array.isArray(moves)) return;
+    const lists = { cat: CAT_SPOTS, janny: JAN_SPOTS, gnome: GNOME_SPOTS };
+    for (const m of moves) {
+      const list = lists[m?.kind];
+      if (!list || !uvOk(m.from)) continue;
+      const i = list.findIndex((s) => { const p = Array.isArray(s) ? s : s.at; return Math.hypot(p[0] - m.from[0], p[1] - m.from[1]) < 0.15; });
+      if (i < 0) { console.warn('[lobby] xmas.tree.moves: no', m.kind, 'spot at', m.from); continue; }
+      if (m.kind === 'gnome') { if (uvOk(m.to)) list[i] = m.to; else list.splice(i, 1); continue; }
+      if (!uvOk(m.to)) continue;
+      const route = Array.isArray(m.route) && m.route.length && m.route.every(uvOk) ? m.route : list[i].route;
+      list[i] = { at: m.to, route };
+    }
   }
   const xmasLife = { treeT: rand(40, 90), santaT: rand(240, 420), trip: null, gifts: [] };
   function xmasFree(w) { return gagFree(w) && !w.npc && w.key !== '#turtle' && w.nick !== 'Aristortle' && !w.group?.janitor && w.v > 2.9 && w.v < 8.6; }

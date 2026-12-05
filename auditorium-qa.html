@@ -455,7 +455,8 @@
   const clamp = (x, a, b) => Math.max(a, Math.min(b, x));
   const rand = (a, b) => a + Math.random() * (b - a);
 
-  const DRAFT = /^\d{2}$/.test(q.get('draft') || '') ? q.get('draft') : '15';   // 15 uses the two Blender lighting states. ?draft=14 selects the previous room.
+  // 16 = draft 15 dressed for Christmas (Astra job 26, 5 Dec 2026): same camera, seats, routes and screen, own plates.
+  const DRAFT = /^\d{2}$/.test(q.get('draft') || '') ? q.get('draft') : (XMAS ? '16' : '15');   // 15 uses the two Blender lighting states. ?draft=14 selects the previous room.
   const ART = 'roxy3d/qa11/';
   // WebGL room (1 Dec 2026; roxy3d/WEBGL-ROOMS-PLAN.md; the default since 2 Dec 2026, owner: "get webgl live" after the
   // real-load test, NOTES-A15): the room (lit/dim plates, the depth slices' occlusion through one baked depth map) and
@@ -471,7 +472,7 @@
   const GLAB = GLROOM && q.get('glab') === '1';
   let glRoom = null;
   const glab = { frozen: false, at: 0 };
-  const audItems = DRAFT === '15' ? window.createAuditoriumItems?.($('stage')) : null;
+  const audItems = (DRAFT === '15' || DRAFT === '16') ? window.createAuditoriumItems?.($('stage')) : null;
   window.auditoriumItemArt = audItems;
   const world = $('world');
   const nameLayer = $('names');
