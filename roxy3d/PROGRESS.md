@@ -4685,3 +4685,15 @@ At 1920 × 1080 all 15 measured regions are closer to the new concepts than roun
 All 36 sheets decoded, and the 12 current sheets rebuilt byte-identically after cleanup. Removed 72 superseded files (192,722,278 bytes). About 7.0 GiB free on C:. Stage 2a RunPod charge $0.00, cumulative $0.048350, weekly Codex usage 56% used. Independent Opus review of 03 is pending. Claude resumes this session before production.
 
 STATUS: REVIEW
+
+5 Dec 2026 ~17:50 — (Claude, Christmas session) Revision 03 (`b685bd1e`, new 150% ImageGen concepts, Blender rebuilt
+to match: roof RGB error 94.5 -> 10.3, sidewalks 75.8 -> 11.7, auditorium wall 27.4 -> 8.3) sent to the owner. Third
+independent Opus review (`roxy3d/xmas/a26/review-03.md`, local): lobby look PASS, auditorium PASS in both states,
+9 of 9 items PASS. Held for the live page: the tree grew to ~3.2 m and covers the bench (my call: shrink to the largest
+size that clears, ~2.2 m, clearance test rerun incl. bench, claw way-in, cat, janny, gift and Santa spots), the curb
+bank needs plowed openings where walkers reach the curb (bus door (1.2, 10.6-10.75), taxi door (9.5, 10.69-10.75),
+curb point (7.65, 10.48), from the page's stop data), the far festoon above the cars, 2x sharpness of paint projected
+from the 1672x941 concept (hard rule 3), animated lights as emissive geometry (light-loop contract), the auditorium's
+outside-the-room slate restored. **GO for production given to Astra** (same session) after those points, in two RunPod
+launches with a stop after the canary for my check. Janny Santa hat wired in both QA rooms (`a329a9e5`, untested
+until the sprite exists). Codex weekly usage 56%.
