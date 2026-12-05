@@ -4479,6 +4479,9 @@
     if (t && uvOk(t.tree) && uvOk(t.look) && uvOk(t.santa) && Array.isArray(t.gifts) && t.gifts.length && t.gifts.every(uvOk)) XMAS_TREE = t;
     else if (q.get('xmastree') === '1') XMAS_TREE = XMAS_TREE_TEST;
     if (XMAS_TREE) clearTreeSpots(XMAS_TREE.tree);
+    // the gifts are the page's only (none baked in the art, so they never show twice): two lie under the tree when
+    // the room opens, Santa brings more (the oldest goes once all spots are taken)
+    if (XMAS_TREE && !xmasLife.gifts.length) { dropGift(); dropGift(); }
   }
   // The ambient spots the tree stands on or hides (Opus review of the blockout, 5 Dec 2026, for tree A at the bench
   // end): the cat's sleeping spot between bench and claw machine moves in front of the tree (a cat asleep by the
