@@ -4767,3 +4767,16 @@ while job 24 holds TIMING; stops at REVIEW-TREE2. Independent Opus check of the 
 The page gets 12 crown obstacles, a tested west way into and out of the claw, and new look, Santa, gift, cat and janny marks. Drop the sole bench seat (48.71% covered) and its gnome. Move the four-place talk ring together. The [tree handoff](NOTES-A26-tree06.md) records all 36 card fractions, tested routes, exact marks, registered layers and billing. Tree review $0.0881, cumulative $0.4633. Zero pods and volumes after cleanup. The final launch awaits Claude's go.
 
 STATUS: REVIEW-TREE2
+
+5 Dec 2026 ~21:10 — (Claude, Christmas session) Bigger tree built (`79e3e18d`, `roxy3d/NOTES-A26-tree06.md`): 3.20 m,
+1.80 m across at (12.80, 6.52), 102x164 px in the 1280 still (concept about 97x160), floor light and contact shadow in
+the base, tree as its own masked layer; RunPod $0.09, makeover $0.46. Page consequences wired in the QA lobby
+(`0e24a91d`): `xmas.tree.moves` can now retire the bench seat (`kind: 'bench'`, the tree covers 49% of the sitter) and
+move a talk spot (`kind: 'hangout'`, (11.0, 5.35) -> (10.25, 5.65), three of its cards were 29-100% covered); the claw
+gets a west way in through `claw.way_in_uv` (11.68, 7.30) -> (11.68, 8.52); cat, janny, gifts, Santa and look moves
+come from the pack; the bench gnome spot is dropped. Sent the owner the tree sheet, still and 2x corner. Independent
+reviews: the fixes05 crops PASS for the west block, seam and C9 bulbs, FIX for the marquee cap colour (lavender,
+salmon over the whole lip, combed streaks) plus a dead-looking disc, a broken lamppost and smear streaks; tree06 FIX
+(reads as a smooth dark cone with white dots: amber glow, scalloped tiers, trunk hidden by a draped skirt, about 50
+mixed baubles, a warm floor pool, compositing nits). All taken (`roxy3d/xmas/a26/review-07.md`); Astra resumed, stops
+at REVIEW-FIXES2 before the final launch. Codex weekly usage 72%.
