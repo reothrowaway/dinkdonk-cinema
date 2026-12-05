@@ -4661,3 +4661,17 @@ The [revision 02 review index](NOTES-A26-xmas.md) links the lobby, both auditori
 Both 01 and 02 sets are present. After removing 26 intermediate files, all 12 round 02 sheets rebuilt byte-identically from the retained drafts. Stage 2a rendered locally on the RTX 3050. RunPod $0.00 this stage, $0.048350 cumulative. Weekly Codex usage 52% used. Independent review of 02 is pending. Claude resumes this session before production.
 
 STATUS: REVIEW
+
+5 Dec 2026 ~16:55 — (Claude, Christmas session) Job 26 Stage 2a went through two review rounds. Revision 01
+(`acf8018a`): Opus review FIX for the lobby (too bright, mottled roofs, no slush/neon tracks, wreaths/garland/gifts
+unreadable, west pier wreath hidden behind the marquee, marquee text baked in), auditorium FIX (thin straight swags,
+invisible bows, spiral tree), items 2 PASS / 7 FIX. Revision 02 (`f464ee85`): decorations and 8 of 9 items PASS,
+auditorium lights-up PASS, but the lobby snow overshot to dark and subtle (doesn't read as snow) and the lights-down
+greenery stays as bright as lights-up (pasted-in look). Gifts made page-only (`501b067e`: two under the tree at load).
+**Owner, ~16:53, after the sheets:** "I really like the image gen draft, but then the Blender ones are really trash";
+"from 0% Christmas to 100% Christmassy, I want you to go 150. So really heavy snow"; "the Blender renders to be more in
+line to what the image gen thing does." -> brief 26 "Owner direction" section (150% in both rooms, new ImageGen
+concepts, Blender must match them closely with per-region numbers), queue 96 updated; Astra resumed (same session)
+with that plus review 02's concrete points (`roxy3d/xmas/a26/review-02.md`). Page snowfall made much heavier
+(`ad96bfc3`: weights set flake density over five depths, the weather clock leans to heavy snow; checked on 18774).
+Codex weekly usage 53%.
