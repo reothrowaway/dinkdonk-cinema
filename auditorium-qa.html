@@ -2279,7 +2279,7 @@
     refreshItems();
   }).catch(() => {});
   if (XMAS) fetch('roxy3d/out10x/manifest.json', { cache: 'no-store' }).then((r) => (r.ok ? r.json() : null)).then((m) => {
-    for (const k of ['cap_santa_usher', 'cocoa']) {
+    for (const k of ['cap_santa_usher', 'cocoa', 'janny_hat']) {
       const it = m?.items?.[k];
       if (it?.file && Array.isArray(it.anchor)) XMAS_ITEMS[k] = { ...it, file: `../out10x/${it.file}`, file_2x: it.file_2x ? `../out10x/${it.file_2x}` : undefined };
     }
@@ -2366,8 +2366,9 @@
     im.litSrc = ITEM_ART + (dpr() > 1.3 && it.file_2x ? it.file_2x : it.file);
     im.darkSrc = RESTBAKE ? itemDarkOf(im.litSrc) : null;
     restPic(im);
-    im.style.width = `${it.w * K}px`;
-    im.style.height = `${it.h * K}px`;
+    const s = im.dataset.scale ? Number(im.dataset.scale) : K;   // (the janny's Christmas hat scales with the penguin)
+    im.style.width = `${it.w * s}px`;
+    im.style.height = `${it.h * s}px`;
   }
   function itemEl(name) {
     const im = h('img', 'item');
@@ -2389,7 +2390,12 @@
     if (w.phone) { audItems?.phone(w.phone); w.phone.style.left = `${-ew * 0.18 - 3}px`; w.phone.style.top = `${-up - 11}px`; }
     // the usher's cap sits on the emote's actual top (the lobby's 'cap' attach point)
     const cap = w.cap && ITEMS?.[w.cap.dataset.item];
-    if (cap) {
+    if (cap && w.jan && Array.isArray(cap.head)) {
+      // Christmas: the janny's Santa hat on the penguin's head point (144x128 cpMOP picture, scaled with it)
+      const s = w.emW / 144;
+      w.cap.style.left = `${-w.emW / 2 + (cap.head[0] - cap.anchor[0]) * s}px`;
+      w.cap.style.top = `${-w.emH + (cap.head[1] - cap.anchor[1]) * s}px`;
+    } else if (cap) {
       w.cap.style.left = `${-cap.anchor[0] * K}px`;
       w.cap.style.top = `${-w.emH + 6 * K - cap.anchor[1] * K}px`;
     }
@@ -2669,6 +2675,12 @@
     const w = { key, nick: m.nick, el, sh, bod, em, emName: 'cpMOP', nm, bounce: 0, emW, emH, path: [...portal.map((p) => [...p])], seg: 0, t: 0,
       pos: [...portal[0]], seat: null, sitting: false, pending: [], bub: null, bubT: 0, alpha: 0, phase: rand(0, 6.28), nameT: 8,
       lookT: 0, seen: false, item: null, phone: null, phoneT: 0, hideLocal: 0, jan: true, spot: null, mopUntil: 0, lastMsg: performance.now() };
+    if (XMAS && ITEMS?.janny_hat) {   // Christmas: a Santa hat on the mop penguin (drawn like the usher's cap, also in the WebGL room)
+      w.cap = bod.appendChild(itemEl('janny_hat'));
+      w.cap.dataset.scale = String(emW / 144);
+      setItemSrc(w.cap);
+      placeItem(w);
+    }
     enterVia(w, w.path);
     w.onArrive = janNext;
     walkers.set(key, w);
