@@ -54,7 +54,7 @@ def close(api,s):
     s.update(closed=time.time(),closing_balance=acct['clientBalance'],account_hourly=acct['currentSpendPerHr'],pods_left=0,volumes_left=0);record(s)
     print('Canary deleted; closing balance',s['closing_balance'],'account rate',s['account_hourly'],flush=True)
 
-def launch(api,inputs=None,min_balance=5,fix_crops=False):
+def launch(api,inputs=None,min_balance=5,fix_crops=False,tree_crops=False):
     if LEDGER.exists():raise RuntimeError('Launch 1 already has a receipt. Use cleanup or inspect it.')
     if any(o['name']==NAME for o in api.api('pod','list')):raise RuntimeError('Named job already exists')
     bundle=package(inputs)
@@ -85,7 +85,7 @@ def launch(api,inputs=None,min_balance=5,fix_crops=False):
             except (RuntimeError,subprocess.TimeoutExpired):time.sleep(3)
         else:raise RuntimeError('SSH watchdog startup timed out')
         api.copy(ident,bundle,BASE+'/inputs.tar',True)
-        worker='bash winter_worker26.sh'+(' fix-crops' if fix_crops else '')
+        worker='bash winter_worker26.sh'+(' tree-crops' if tree_crops else ' fix-crops' if fix_crops else '')
         api.ssh(ident,'cd '+BASE+' && tar xf inputs.tar && sha256sum --quiet -c INPUTS.sha256 && (nohup '+worker+' >worker.log 2>&1 </dev/null &)',timeout=45)
         while time.time()-s['start']<3000:
             progress=api.ssh(ident,'cd '+BASE+'; if test -f DONE; then echo DONE; elif test -f FAILED; then tail -c 1200 worker.log; echo FAILED; else tail -c 350 worker.log; fi',timeout=40)

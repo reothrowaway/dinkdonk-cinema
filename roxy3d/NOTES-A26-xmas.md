@@ -2,6 +2,10 @@
 
 5 Dec 2026 · Astra · Stage 2a · experimental/christmas
 
+## Stage 3 · larger bench-end tree · 5 Dec 2026
+
+The [tree and page handoff](NOTES-A26-tree06.md) includes the three-panel comparison, native base and tree layer, new claw approach, per-card coverage and moves for Claude.
+
 ## Stage 3 · six review fixes · 5 Dec 2026
 
 The [Step A handoff](NOTES-A26-fixes05.md) links the 1280×720 lobby still and four native crops, the light and holdout measurements, final manifest fields and the settled crop cost. The final launch awaits Claude's go.

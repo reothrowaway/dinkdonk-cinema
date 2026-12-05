@@ -4761,3 +4761,9 @@ taken: "Astra was right about the tree btw"** (queue 96) -> Astra resumed (same 
 machine, straight-sided cone, 2x warm bulbs, its floor glow in the base plate, bigger baubles and star), with the page
 consequences reported (crown obstacles, claw way in, covered bench seats and cards, new marks); renders on RunPod
 while job 24 holds TIMING; stops at REVIEW-TREE2. Independent Opus check of the fix crops running.
+
+5 Dec 2026 — Astra, job 26. The revised concept-size fir at (12.80, 6.52) measures 3.200 m tall × 1.798 m across and reads at 102 × 164 px in the 1280 lobby still. Three RunPod crop sessions produced the editable tree, foreground-held layer, lit and shadowed base crop, still and three-panel comparison. The four fixes05 crops remain available to their independent reviewer. Every changed stream pixel lies in the tree corner.
+
+The page gets 12 crown obstacles, a tested west way into and out of the claw, and new look, Santa, gift, cat and janny marks. Drop the sole bench seat (48.71% covered) and its gnome. Move the four-place talk ring together. The [tree handoff](NOTES-A26-tree06.md) records all 36 card fractions, tested routes, exact marks, registered layers and billing. Tree review $0.0881, cumulative $0.4633. Zero pods and volumes after cleanup. The final launch awaits Claude's go.
+
+STATUS: REVIEW-TREE2

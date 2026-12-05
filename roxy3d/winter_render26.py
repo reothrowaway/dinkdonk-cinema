@@ -116,6 +116,7 @@ def run():
     ap.add_argument('--crop',choices=list(CROPS))
     ap.add_argument('--single',action='store_true',help='Capture the static native reference only.')
     ap.add_argument('--review05',action='store_true',help='Apply the reviewed corrections to the full-tree production master.')
+    ap.add_argument('--tree06-asset',type=Path,help='Use the approved collection with its contact shadow and practicals in the base.')
     args=ap.parse_args(sys.argv[sys.argv.index('--')+1:]);args.out=args.out.resolve();args.out.mkdir(parents=True,exist_ok=True)
     sc=bpy.context.scene
     gpu=setup(sc);times={}
@@ -139,15 +140,25 @@ def run():
             times[name]=capture(sc,name,args.out,3840,256,rect)
     else:
         metadata=json.loads(args.meta.read_bytes())['brief104']
-        if args.review05:
+        if args.review05 or args.tree06_asset:
             sys.path.insert(0,str(Path(__file__).resolve().parent))
             from winter_fix05 import apply
             apply(sc,metadata)
+        if args.tree06_asset:
+            for o in list(bpy.data.collections['Christmas | bench-end fir'].objects):bpy.data.objects.remove(o,do_unlink=True)
+            name='Christmas | tree06 bench-end fir'
+            with bpy.data.libraries.load(str(args.tree06_asset.resolve()),link=False) as (available,parts):
+                if name not in available.collections:raise ValueError('Missing reviewed fir collection')
+                parts.collections=[name]
+            sc.collection.children.link(parts.collections[0])
+            bpy.context.view_layer.update()
         circuits=Circuits(sc,metadata)
         circuits.set(0)
         if args.mode not in ('crops','tree'):
             for o in sc.objects:
-                if o.get('cloud_group')=='xmas_tree':o.hide_render=True
+                if o.get('cloud_group')=='xmas_tree':
+                    if args.tree06_asset:o.visible_camera=False
+                    else:o.hide_render=True
         if args.mode not in ('crops','festoon'):
             for o in sc.objects:
                 if o.get('cloud_group')=='xmas_festoon':o.hide_render=True
@@ -172,7 +183,7 @@ def run():
                     else:o.is_holdout=True
             sc.render.film_transparent=True
             sc.render.image_settings.color_mode='RGBA'
-            area=(0,735,925,345) if args.mode=='festoon' else CROPS['tree']
+            area=(0,735,925,345) if args.mode=='festoon' else (1104,630,360,411) if args.tree06_asset else CROPS['tree']
             times[args.mode]=capture(sc,args.mode,args.out,3840,128,area)
         elif args.mode in ('loop','off'):
             for f in (range(args.start,args.stop) if args.mode=='loop' else [-1]):

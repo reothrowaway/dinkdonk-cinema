@@ -13,12 +13,13 @@ def run():
     ap=argparse.ArgumentParser()
     ap.add_argument('action',choices=['crops','cleanup','settlement'])
     ap.add_argument('--revision',type=int,default=1)
+    ap.add_argument('--tree06',action='store_true',help='Only the replacement fir and its base lighting.')
     args=ap.parse_args()
     if args.revision not in (1,2,3):raise ValueError('Unknown crop revision')
-    folder=OUT/('pass'+str(args.revision))
+    folder=(ART/'xmas/tree06' if args.tree06 else OUT)/('pass'+str(args.revision))
     folder.mkdir(exist_ok=True,parents=True)
     cloud.WORK=folder
-    cloud.NAME='dinkdonk-christmas26-fixes05-'+str(args.revision)
+    cloud.NAME='dinkdonk-christmas26-'+('tree06-' if args.tree06 else 'fixes05-')+str(args.revision)
     cloud.LEDGER=folder/'allocation.json'
     api=cloud.Service()
     if args.action=='cleanup':
@@ -35,13 +36,15 @@ def run():
     files={n:ART/n for n in ('winter_fix05.py','xmas_geometry26.py','winter_render26.py','winter_worker26.sh')}
     files.update({'winter.blend':ART/'xmas/tree04/winter-full-tree.blend',
                   'production.json':cloud.SOURCE/'production.json'})
+    if args.tree06:
+        files.update({'winter_tree06.py':ART/'winter_tree06.py','spruce-dye.png':ART/'xmas/tree06/spruce-dye.png'})
     # A full watchdog interval at the maximum selectable price costs less than $1.30.
     # Include every earlier makeover charge and the owner's separate balance reserve.
     canary=json.loads((ART/'xmas/canary/recovery-settlement.json').read_bytes())
     ledger=json.loads((ART/'xmas/tree04/cloud/ledger.json').read_bytes())
     baseline=canary['balance']+ledger['total_makeover']
     floor=max(1.,baseline-8)+1.4
-    try:cloud.launch(api,files,min_balance=floor,fix_crops=True)
+    try:cloud.launch(api,files,min_balance=floor,fix_crops=not args.tree06,tree_crops=args.tree06)
     finally:
         if cloud.LEDGER.exists() and json.loads(cloud.LEDGER.read_bytes()).get('returned'):
             for n in ('result.tar','canary-input.tar'):(folder/n).unlink(missing_ok=True)
