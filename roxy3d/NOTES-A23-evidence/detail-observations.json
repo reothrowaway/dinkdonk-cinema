@@ -1,0 +1,174 @@
+{
+  "A": {
+    "janitor-close": {
+      "sceneScale": 2.6,
+      "walker": "translate3d(801px, 801.5px, 0px)",
+      "event": null,
+      "walkers": 62,
+      "targetBox": [
+        883.2998657226562,
+        472.39979553222656,
+        153.39990234375,
+        135.199951171875
+      ],
+      "crop": [
+        820,
+        455,
+        280,
+        170
+      ]
+    },
+    "staff-close": {
+      "sceneScale": 2.6,
+      "walker": "translate3d(663px, 657.5px, 0px)",
+      "event": null,
+      "walkers": 61,
+      "targetBox": [
+        894.9999389648438,
+        475.0000305175781,
+        129.99993896484375,
+        129.99984741210938
+      ],
+      "crop": [
+        820,
+        455,
+        280,
+        170
+      ]
+    },
+    "umbrella-close": {
+      "sceneScale": 2.6,
+      "walker": "translate3d(697.2px, 839px, 0px)",
+      "event": null,
+      "walkers": 62,
+      "targetBox": [
+        845.5999145507812,
+        461.219970703125,
+        228.79998779296875,
+        207.99989318847656
+      ],
+      "crop": [
+        820,
+        480,
+        280,
+        170
+      ]
+    },
+    "event-wide": {
+      "sceneScale": 1,
+      "walker": "translate3d(1184.2px, 834.8px, 0px) scale(0.835)",
+      "event": "black-hole",
+      "walkers": 61,
+      "targetBox": [
+        1190.5472717285156,
+        816.5516052246094,
+        3.119293212890625,
+        3.459503173828125
+      ]
+    },
+    "event-close": {
+      "sceneScale": 2.6,
+      "walker": "translate3d(937.1px, 714px, 0px) scale(0.765)",
+      "event": "black-hole",
+      "walkers": 62,
+      "targetBox": [
+        1623.5262451171875,
+        856.8722534179688,
+        2.876220703125,
+        2.804901123046875
+      ],
+      "crop": [
+        1452,
+        767,
+        280,
+        170
+      ]
+    }
+  },
+  "B": {
+    "janitor-close": {
+      "sceneScale": 2.6,
+      "walker": "translate(1278px, 875px)",
+      "event": null,
+      "walkers": 62,
+      "targetBox": [
+        883.2998657226562,
+        472.399658203125,
+        153.39990234375,
+        135.20022583007812
+      ],
+      "crop": [
+        820,
+        455,
+        280,
+        170
+      ]
+    },
+    "staff-close": {
+      "sceneScale": 2.6,
+      "walker": "translate(663px, 657.5px)",
+      "event": null,
+      "walkers": 62,
+      "targetBox": [
+        894.9999389648438,
+        475.0000305175781,
+        129.99993896484375,
+        129.99984741210938
+      ],
+      "crop": [
+        820,
+        455,
+        280,
+        170
+      ]
+    },
+    "umbrella-close": {
+      "sceneScale": 2.6,
+      "walker": "translate(725.1px, 853px)",
+      "event": null,
+      "walkers": 62,
+      "targetBox": [
+        1016.3899841308594,
+        508.298583984375,
+        228.79998779296875,
+        207.99989318847656
+      ],
+      "crop": [
+        991,
+        527,
+        280,
+        170
+      ]
+    },
+    "event-wide": {
+      "sceneScale": 1,
+      "walker": "translate(1020.9px, 678.6px) scale(0.847)",
+      "event": "black-hole",
+      "walkers": 61,
+      "targetBox": [
+        1208.8255004882812,
+        821.2255554199219,
+        3.599945068359375,
+        3.599945068359375
+      ]
+    },
+    "event-close": {
+      "sceneScale": 2.6,
+      "walker": "translate(1198.3px, 830.2px) scale(0.529)",
+      "event": "black-hole",
+      "walkers": 61,
+      "targetBox": [
+        765.6970367431641,
+        886.090576171875,
+        0,
+        0
+      ],
+      "crop": [
+        792,
+        415,
+        280,
+        170
+      ]
+    }
+  }
+}

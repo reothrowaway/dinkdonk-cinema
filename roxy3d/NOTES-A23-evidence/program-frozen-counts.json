@@ -1,0 +1,78 @@
+{
+  "Wide": {
+    "size": [
+      1920,
+      1080
+    ],
+    "pose": {
+      "frame": [
+        2560,
+        1440
+      ],
+      "camera": "translate(0px, 0px) scale(1)",
+      "walkers": 50,
+      "outside": 8,
+      "names": 49,
+      "bubbles": 1,
+      "transforms": 50,
+      "style": "transform, opacity",
+      "failedImages": []
+    },
+    "imageFreeze": {
+      "held": 44,
+      "unavailable": 0
+    },
+    "repeatStable": 2048017,
+    "changedOver8": 1761,
+    "walkerBoxesStable": 89945,
+    "walkerBoxesChangedOver8": 1340,
+    "crop": [
+      849,
+      856,
+      340,
+      210
+    ],
+    "cropStable": 66539,
+    "cropChangedOver8": 645,
+    "cropMeanAbsChannelDeltaStable": 0.531517856695572,
+    "maxStableChannelDelta": 226
+  },
+  "2.6x": {
+    "size": [
+      1920,
+      1080
+    ],
+    "pose": {
+      "frame": [
+        2560,
+        1440
+      ],
+      "camera": "translate(-912.97px, -1400.61px) scale(2.5994)",
+      "walkers": 62,
+      "outside": 2,
+      "names": 61,
+      "bubbles": 7,
+      "transforms": 62,
+      "style": "transform, opacity",
+      "failedImages": []
+    },
+    "imageFreeze": {
+      "held": 57,
+      "unavailable": 0
+    },
+    "repeatStable": 2006763,
+    "changedOver8": 342,
+    "walkerBoxesStable": 414689,
+    "walkerBoxesChangedOver8": 342,
+    "crop": [
+      1410,
+      718,
+      340,
+      210
+    ],
+    "cropStable": 71397,
+    "cropChangedOver8": 136,
+    "cropMeanAbsChannelDeltaStable": 0.11360888179241892,
+    "maxStableChannelDelta": 82
+  }
+}
