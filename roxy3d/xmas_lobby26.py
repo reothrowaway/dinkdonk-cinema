@@ -5,7 +5,7 @@ import re
 import bpy
 from mathutils import Vector
 from build_blockout_xmas01 import ART, INPUT, SHOPS, Z
-from xmas_geometry26 import Mesh, TAU, UP, garland, gift, material, palette, tree, wreath
+from xmas_geometry26 import Mesh, UP, garland, material, palette, tree, wreath
 from xmas_items26 import fireplace, lettering, menu, poster_hat
 
 GIFTS=[(12.62,6.98),(12.84,6.92),(12.48,7.06)]
@@ -38,33 +38,52 @@ def snow_material(mode):
         n.inputs['Detail'].default_value=4.2
         nt.links.new(geo,n.inputs['Vector'])
         return n.outputs['Fac']
-    coarse,fine=noise(1.7),noise(20)
-    coverage=op('ADD',op('MULTIPLY',coarse,.75),op('MULTIPLY',fine,.25))
-    threshold={'road':.43,'walk':.39,'roof':.40,'cap':.32}[mode]
+    coarse,fine=noise(1.7),noise(24)
+    tint=nt.nodes.new('ShaderNodeValToRGB')
+    colors={'roof':(.025,.038,.061),'cap':(.087,.132,.190),
+            'road':(.074,.10,.138),'walk':(.124,.17,.22)}
+    color=colors[mode]
+    for el,factor,pos in zip(tint.color_ramp.elements,(.90,1.10),(.26,.72)):
+        el.position=pos
+        el.color=tuple(component*factor for component in color)+(1,)
+    nt.links.new(fine,tint.inputs[0])
+    for key in ['Base Color','Emission Color']:
+        nt.links.new(tint.outputs[0],shader.inputs[key])
+    shader.inputs['Emission Strength'].default_value={'roof':.235,'cap':.29,'road':.145,'walk':.16}[mode]
+    if mode in ('roof','cap'):
+        return m
     if mode=='road':
-        drift=op('MULTIPLY',op('SUBTRACT',coarse,.50),.15)
+        # The four traveled strips are wet dielectric in the street surface.
+        drift=op('MULTIPLY',op('SUBTRACT',coarse,.5),.135)
+        vj=op('ADD',v,drift)
         dist=None
-        for track in [10.71,11.29,12.46,13.04]:
-            delta=op('ABSOLUTE',op('SUBTRACT',op('ADD',v,drift),track))
-            dist=delta if dist is None else op('MINIMUM',dist,delta)
-        threshold=op('ADD',threshold,op('MULTIPLY',op('MAXIMUM',0,op('SUBTRACT',.22,dist)),2.0))
-    cover=op('MULTIPLY',op('SUBTRACT',coverage,threshold),8.5)
-    if mode=='walk':
+        for trace in [10.71,11.29,12.46,13.04]:
+            d=op('ABSOLUTE',op('SUBTRACT',vj,trace))
+            dist=d if dist is None else op('MINIMUM',dist,d)
+        edge=op('SUBTRACT',dist,op('ADD',.144,op('MULTIPLY',fine,.050)))
+        cover=op('MINIMUM',1,op('MULTIPLY',op('MAXIMUM',0,edge),11.0))
+        cover=op('MULTIPLY',cover,op('ADD',.53,op('MULTIPLY',coarse,.61)))
+        under=nt.nodes.new('ShaderNodeBsdfPrincipled')
+        under.inputs['Base Color'].default_value=(.012,.013,.017,1)
+        under.inputs['Roughness'].default_value=.15
+        under.inputs['IOR'].default_value=1.36
+        under.inputs['Coat Weight'].default_value=.29
+        under.inputs['Coat Roughness'].default_value=.14
+        bump=nt.nodes.new('ShaderNodeBump')
+        bump.inputs['Strength'].default_value=.11
+        bump.inputs['Distance'].default_value=.009
+        nt.links.new(fine,bump.inputs['Height'])
+        nt.links.new(bump.outputs[0],under.inputs['Normal'])
+    else:
+        under=nt.nodes.new('ShaderNodeBsdfTransparent')
+        cover=op('MINIMUM',1,op('ADD',.14,op('MULTIPLY',coarse,1.25)))
         for lo,hi in [(-.17,2.90),(7.2,11.8)]:
             inside=op('MULTIPLY',op('GREATER_THAN',x,lo),op('LESS_THAN',x,hi))
             inside=op('MULTIPLY',inside,op('LESS_THAN',v,10.22))
             cover=op('MULTIPLY',cover,op('SUBTRACT',1,inside))
-    ramp=nt.nodes.new('ShaderNodeValToRGB')
-    ramp.color_ramp.elements[0].position=.25
-    ramp.color_ramp.elements[0].color=(.055,.075,.11,1)
-    ramp.color_ramp.elements[1].position=.73
-    ramp.color_ramp.elements[1].color=(.37,.46,.59,1)
-    nt.links.new(coverage,ramp.inputs[0])
-    for key in ['Base Color','Emission Color']:
-        nt.links.new(ramp.outputs[0],shader.inputs[key])
     mix=nt.nodes.new('ShaderNodeMixShader')
     nt.links.new(cover,mix.inputs[0])
-    nt.links.new(nt.nodes.new('ShaderNodeBsdfTransparent').outputs[0],mix.inputs[1])
+    nt.links.new(under.outputs[0],mix.inputs[1])
     nt.links.new(shader.outputs[0],mix.inputs[2])
     nt.links.new(mix.outputs[0],nt.nodes.get('Material Output').inputs['Surface'])
     return m
@@ -87,7 +106,7 @@ def snow_surfaces(scene,coll):
             mode='walk'
         elif re.search('gravel roof|continuous .*roof|multiplex wet roof|cafe roof|roof access hut cap|roof hatch lid|roof sign weathered back',n):
             mode='roof'
-        elif re.search('shelter deep steel roof|shop awning|cafe striped awning|cabge soaked awning|p8 window sill|storefront wet sill|roof billboard edge|m80 roof inset|m80 top .*lip',n):
+        elif re.search('shelter deep steel roof|shop awning|cafe striped awning|cabge soaked awning|p8 window sill|storefront wet sill|roof billboard edge|rooftop ac case|hvac (cabinet|unit|duct|fan)|ac fan grille|mechanical fan guard|roof ventilator|roof vent cap|parapet cap|coping|m80 roof inset|m80 top .*lip',n):
             mode='cap'
         if not mode:
             continue
@@ -106,11 +125,11 @@ def snow_surfaces(scene,coll):
         assert mesh.faces,k
         mesh.finish('snow caught on '+k,coll)
     ridges=Mesh()
-    for v in [10.52,13.55]:
+    for v in [10.52,11.0,12.0,12.75,13.55]:
         for i in range(260):
             x=-10+i*.133
             y=-v+.022*math.sin(4.8*x)
-            rad=.079+.027*math.sin(7*x)
+            rad=(.098 if v in [10.52,13.55] else .060)*(.92+.26*math.sin(7*x)+.13*math.cos(3.43*x))
             ridges.oval((x,y,.019),(.12,rad,rad*.66),mats['cap'],9,4)
     ridges.finish('broken plow ridges at both curbs',coll)
     caps=Mesh()
@@ -123,29 +142,18 @@ def snow_surfaces(scene,coll):
     caps.finish('billboard top rails | caught snow',coll)
 
 
-def parked_car(coll,p):
-    """The pass-3 sedan envelope parked beyond the far curb, clear of the two traffic lanes."""
-    car=Mesh()
-    c=Vector((2.8,-13.99,.018))
-    paint=material('parked sedan claret',(.18,.028,.052),.28,.45,.065)
-    rubber=material('rubber wheel',(.009,.014,.021),.77)
-    glass=material('car blue smoked glass',(.024,.068,.084),.18,.52,.06)
-    def ring(x0,x1,y,z):
-        return [c+Vector((x,s*y,z)) for x,s in [(x0,-1),(x1,-1),(x1,1),(x0,1)]]
-    car.rings([ring(-.79,.79,.32,.11),ring(-.82,.82,.34,.21),ring(-.80,.80,.33,.267)],paint)
-    car.rings([ring(-.46,.48,.31,.267),ring(-.28,.24,.253,.428)],glass)
-    car.rings([ring(-.29,.25,.263,.421),ring(-.271,.237,.248,.456)],snow_material('cap'))
-    for x in [-.53,.53]:
-        for sign in [-1,1]:
-            a=c+Vector((x,sign*.31,.104))
-            b=c+Vector((x,sign*.355,.104))
-            car.tube(a,b,.104,.104,rubber,24)
-            car.tube(b,b+Vector((0,.005*sign,0)),.061,.061,p['silver'],16)
-    for y in [-.23,.23]:
-        car.box(c+Vector((.806,y,.208)),(.021,.12,.043),p['ivory'])
-    for y in [-.308,.308]:
-        car.line([c+Vector((-.055,y,.263)),c+Vector((-.055,y*.84,.425))],.012,paint)
-    car.finish('curbside sedan with snow-covered roof',coll)
+def reflected_practicals(coll):
+    # Glossy-ray proxies of street-facing practicals for the wet tracks.
+    for name,color,start,end,v,z in [
+        ('magenta fascia',(.91,.028,.29),2.1,4.0,9.40,1.12),
+        ('cyan sign',(.025,.51,.73),4.3,6.65,10.68,1.08),
+        ('marquee tungsten',(1,.46,.095),6.5,9.3,10.22,1.14)]:
+        mesh=Mesh()
+        light=material('reflected '+name,color,.3,0,3.8)
+        mesh.box(((start+end)/2,-v,z),(end-start,.025,.085),light)
+        ob=mesh.finish('wet-track reflection | '+name,coll)
+        for ray in ['camera','diffuse','transmission','volume_scatter','shadow']:
+            setattr(ob,'visible_'+ray,False)
 
 
 def decorate(scene):
@@ -160,21 +168,20 @@ def decorate(scene):
     p=palette()
     coll=collection('street snow and plowed lanes')
     snow_surfaces(scene,coll)
-    parked_car(coll,p)
+    reflected_practicals(coll)
     tree(collection('bench-end fir'),p,(12.72,-6.65,.015),.21,1.62)
-    coll=collection('parcels on camera side')
-    for i,((u,v),size) in enumerate(zip(GIFTS,[.17,.20,.14])):
-        mesh=Mesh()
-        gift(mesh,p,(u,-v,.014),size)
-        mesh.finish('wrapped parcel '+str(i+1),coll)
     coll=collection('marquee front and east return')
-    for a,b in [((7.2,-10.24,2.995),(11.8,-10.24,2.995)),((11.82,-10.22,2.995),(11.82,-9,2.995))]:
-        garland(coll,p,a,b,.032,.068,'marquee evergreen border',False)
+    for a,b,count in [((7.2,-10.25,2.10),(11.8,-10.25,2.10),6),
+                      ((11.84,-10.22,2.10),(11.84,-9,2.10),2)]:
+        a,b=Vector(a),Vector(b)
+        for i in range(count):
+            garland(coll,p,a.lerp(b,i/count),a.lerp(b,(i+1)/count),
+                    .105,.098,'pine below lower marquee rail',False,bows=True)
     coll=collection('entrance, doors and concessions')
     for u in [4.8,8.2,11.2]:
         wreath(coll,p,(u,-.10,2.235),.16,(1,0,0))
-        garland(coll,p,(u-.72,-.10,2.036),(u+.72,-.10,2.036),.063,.041,'door transom')
-    for u in [6.82,12.20]:
+        garland(coll,p,(u-.72,-.10,2.036),(u+.72,-.10,2.036),.09,.067,'door transom',bows=True)
+    for u in [5.45,12.20]:
         wreath(coll,p,(u,-9.075,1.63),.17,(1,0,0))
     for lo,hi in [(5.6,7.6),(7.6,9.6),(9.6,11.6)]:
         garland(coll,p,(lo,-4.63,.47),(hi,-4.63,.47),.071,.041,'counter swag')
@@ -182,14 +189,17 @@ def decorate(scene):
         garland(coll,p,(4.42,-v-.39,1.10),(4.42,-v+.39,1.10),.038,.030,'ticket transom')
     coll=collection('painted shop-window C9 bulbs')
     bulbs=Mesh()
-    colors=[material('C9 '+name,rgb,.25,0,2.2) for name,rgb in [
+    colors=[material('C9 '+name,rgb,.25,0,4.8) for name,rgb in [
         ('ruby',(.92,.043,.023)),('amber',(1,.41,.035)),('green',(.05,.46,.14)),('blue',(.055,.31,.65))]]
     for name,lo,hi,v,z in SHOPS:
-        pts=[Vector((lo+(hi-lo)*i/8,-v-.012,z-.052*math.sin(math.pi*i/8))) for i in range(9)]
+        front=-v-.18
+        pts=[Vector((lo,front,z-.14*i)) for i in (3,2,1)]
+        pts.extend(Vector((lo+(hi-lo)*i/7,front,z-.026*math.sin(math.pi*i/7))) for i in range(8))
+        pts.extend(Vector((hi,front,z-.14*i)) for i in (1,2,3))
         bulbs.line(pts,.007,p['cord'])
         for i,pt in enumerate(pts):
             bulbs.tube(pt,pt-UP*.029,.009,.009,p['cord'])
-            bulbs.oval(pt-UP*.050,(.017,.017,.026),colors[i%4])
+            bulbs.oval(pt-UP*.050,(.030,.030,.046),colors[i%4])
     bulbs.finish('four window lamp strings',coll)
     poster_hat(collection('portrait'),p)
     with bpy.data.libraries.load(str(INPUT/'items-b/items_b03.blend'),link=False) as (available,parts):
@@ -207,10 +217,4 @@ def decorate(scene):
     coll=collection('concession readerboards')
     menu(coll,p,'SODA',1181.5,594,105,['EGGNOG SLOP  $2.75','CODE DESTINY: 0% OFF'])
     menu(coll,p,'NACHOS',1298.5,652.5,109,['HOT COCOA  $3.25','NOTHINGBURGER STOCKING'])
-    # The marquee face is a physical white letterboard; the page ordinarily supplies its type.
-    ink=material('marquee black letters',(.015,.011,.014),.61)
-    for line,z,w in [('DINK DONK CINEMAS',2.75,3.8),('HOLIDAY MATINEE',2.49,3.14)]:
-        lettering(coll,'street marquee | '+line,line,(9.51,-10.148,z),w,.158,ink)
-    end=lettering(coll,'east marquee | cinema number','3',(11.749,-9.60,2.55),.28,.34,ink)
-    end.rotation_euler.z=math.pi/2
     scene['xmas.tree']=json.dumps({'tree':[12.72,6.65],'look':[11.68,7.18],'santa':[12.45,7.35],'gifts':GIFTS})

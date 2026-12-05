@@ -1,6 +1,5 @@
 """Job 26 fixed-camera master drafts. Run in background Blender with -- aud-up, aud-down or lobby."""
 import json
-import math
 import sys
 import time
 from pathlib import Path
@@ -11,8 +10,8 @@ from mathutils import Vector
 sys.dont_write_bytecode = True
 ART = Path(__file__).resolve().parent
 sys.path.insert(0,str(ART))
-from xmas_geometry26 import Mesh, UP, garland, gift, material, palette, tree, wreath
-from build_blockout_xmas01 import INPUT, OUT, SHOPS, SOURCES, Z
+from xmas_geometry26 import Mesh, garland, material, palette, tree, wreath
+from build_blockout_xmas01 import INPUT, OUT, SOURCES, Z
 
 
 def collection(name):
@@ -53,22 +52,27 @@ def auditorium():
     tree(coll,p,(16.83,-.48,24/Z),.32,1.50)
     coll=collection('Christmas | wall decorations and stage practicals')
     for lo,hi in [(1.9,5),(6.1,9.6),(10.6,13.2)]:
-        garland(coll,p,(.23,-lo,4.25),(.23,-hi,4.25),.22,.080,'wall pine swag')
+        garland(coll,p,(.23,-lo,4.25),(.23,-hi,4.25),.29,.19,'wall pine swag',bows=True)
         wreath(coll,p,(.24,-(lo+hi)/2,3.60),.32,(0,1,0))
-    garland(coll,p,(16.35,-.17,4.25),(17.36,-.17,4.25),.18,.065,'right return swag')
+    garland(coll,p,(16.35,-.17,4.25),(17.36,-.17,4.25),.115,.115,'right return swag',bows=True)
     wreath(coll,p,(16.84,-.19,3.60),.30,(1,0,0))
     row=Mesh()
-    lamp=material('low stage pilot',(.90,.37,.075),.32,0,.92)
+    lamp=material('low stage pilot',(.95,.30,.045),.32,0,1.08)
     row.line([Vector((2.82,-.585,39/Z)),Vector((16.08,-.585,39/Z))],.009,p['cord'])
-    for i in range(32):
-        x=2.82+13.26*i/31
-        row.oval((x,-.60,39/Z),(.014,.014,.017),lamp)
+    for i in range(25):
+        x=2.82+13.26*i/24
+        row.oval((x,-.60,39/Z),(.022,.022,.023),lamp)
     row.finish('steady shaded amber stage lamps',coll)
+    light=bpy.data.lights.new('Warm lights at tree stand','POINT')
+    light.energy,light.color,light.shadow_soft_size=6.0,(1,.46,.13),.26
+    ob=bpy.data.objects.new(light.name,light)
+    coll.objects.link(ob)
+    ob.location=(16.88,-.73,24/Z+.42)
 
 
 def run(state):
     room='lobby' if state=='lobby' else 'aud'
-    master=OUT/f'styled_xmas_{room}01.blend'
+    master=OUT/f'styled_xmas_{room}02.blend'
     load=master if state=='aud-down' else INPUT/SOURCES[room]
     bpy.ops.wm.open_mainfile(filepath=str(load),load_ui=False)
     scene=bpy.context.scene
@@ -79,8 +83,9 @@ def run(state):
     elif state=='lobby':
         from xmas_lobby26 import decorate
         decorate(scene)
-    scene.render.filepath=str(OUT/f'styled-{state}01.png')
+    scene.render.filepath=str(OUT/('draft-lobby02.png' if state=='lobby' else f'styled-{state}02.png'))
     if state!='aud-down':
+        bpy.ops.file.pack_all()
         bpy.ops.wm.save_as_mainfile(filepath=str(master),compress=True,relative_remap=True)
     t=time.perf_counter()
     bpy.ops.render.render(write_still=True)

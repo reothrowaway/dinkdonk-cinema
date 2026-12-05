@@ -23,7 +23,7 @@ def counter_point(x,y,z):
 
 
 def render():
-    bpy.ops.wm.open_mainfile(filepath=str(OUT/'styled_xmas_lobby01.blend'),load_ui=False)
+    bpy.ops.wm.open_mainfile(filepath=str(OUT/'styled_xmas_lobby02.blend'),load_ui=False)
     sc=bpy.context.scene
     p=palette()
     props=collection('Christmas | sprite exposures')
@@ -34,16 +34,15 @@ def render():
         if key=='gift':
             pos=Vector((12.45,-7.35,.76))
         if key=='gift_floor':
-            groups[key]=[bpy.data.objects['wrapped parcel 2']]
-            continue
+            pos=Vector((12.84,-6.92,.014))
         if key in ['cashier','usher','janny']:
             hat(mesh,p,pos,{'cashier':.125,'usher':.13,'janny':.098}[key],key)
         elif key=='cocoa':
             cup(mesh,p,pos)
         else:
-            gift(mesh,p,pos,.18)
+            gift(mesh,p,pos,.20 if key=='gift_floor' else .18)
         ob=mesh.finish(key,props)
-        if key in ['cashier','usher','janny','cocoa']:
+        if key in ['cashier','usher','janny']:
             ob.data.polygons.foreach_set('use_smooth',[True]*len(ob.data.polygons))
         for coll in sc.objects['Main lobby carpet'].users_collection:
             if coll.name.startswith(('B104 interior','D11 cinema','D12 unchanged')):
@@ -91,7 +90,7 @@ def render():
     sc.render.border_min_x,sc.render.border_max_x=x0/1920,x1/1920
     sc.render.border_min_y,sc.render.border_max_y=1-y1/1080,1-y0/1080
     (OUT/'a26/items-camera.json').write_text(json.dumps({'rect':[x0,y0,x1,y1],'boxes':boxes,'scale':scale},indent=2))
-    bpy.ops.wm.save_as_mainfile(filepath=str(OUT/'styled_xmas_items01.blend'),compress=True,relative_remap=True)
+    bpy.ops.wm.save_as_mainfile(filepath=str(OUT/'styled_xmas_items02.blend'),compress=True,relative_remap=True)
     started=time.perf_counter()
     bpy.ops.render.render(write_still=True)
     (OUT/'a26/time-items.json').write_text(json.dumps({'seconds':time.perf_counter()-started,'samples':sc.cycles.samples}))

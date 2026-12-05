@@ -4653,3 +4653,11 @@ The [review index](NOTES-A26-xmas.md) links twelve three-panel sheets, the fixed
 All drafts rendered locally on the RTX 3050. Stage 2a RunPod charge $0.00, cumulative makeover charge $0.048350, weekly Codex usage 51% used. The notes record the roof correction, gift and hat revisions, final render times, source links, exact concept prompts and remaining visual differences. Independent Opus review is pending. Claude resumes this session with the review before production.
 
 STATUS: REVIEW
+
+## 5 Dec 2026 (Astra) — Job 26 Christmas Stage 2a, revision 02
+
+The [revision 02 review index](NOTES-A26-xmas.md) links the lobby, both auditorium states, nine item comparisons and their editable scenes. All points from Claude's first Opus review were taken, including both optional item tweaks. The measured far roof went from 34.3 to 11.3 and the road from 49.9 to 33.2 on a 0–255 luma scale. Both marquee faces are blank, the parked sedan is removed, and the clean lobby plate leaves room for the page's gifts and snowfall. The sheet previews the two gifts placed at load. Both auditorium plates preserve all 99,632 film pixels. Production notes cover the 13 street patches, three door sheets and four mist maps at both resolutions.
+
+Both 01 and 02 sets are present. After removing 26 intermediate files, all 12 round 02 sheets rebuilt byte-identically from the retained drafts. Stage 2a rendered locally on the RTX 3050. RunPod $0.00 this stage, $0.048350 cumulative. Weekly Codex usage 52% used. Independent review of 02 is pending. Claude resumes this session before production.
+
+STATUS: REVIEW

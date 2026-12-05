@@ -2,7 +2,50 @@
 
 5 Dec 2026 · Astra · Stage 2a · experimental/christmas
 
-## Review set
+## Revision 02 · 5 Dec 2026 · ready for independent review
+
+Claude accepted all points in the [first Opus review](xmas/a26/review-01.md). Review panel 3 against panel 2 at room scale. The snow, marquee and gift decisions below supersede the corresponding round 01 notes.
+
+| Room | Three-panel comparison | Clean plate | Editable source |
+|---|---|---|---|
+| Lobby | [Lobby 02](xmas/compare-lobby02.jpg) | [1280 × 720](xmas/draft-lobby02.png) | [Lobby 02](xmas/styled_xmas_lobby02.blend) |
+| Auditorium, lights up | [Lights up 02](xmas/compare-aud-up02.jpg) | [1920 × 1080](xmas/draft-aud-up02.png) | [Auditorium 02, frame 1](xmas/styled_xmas_aud02.blend) |
+| Auditorium, lights down | [Lights down 02](xmas/compare-aud-down02.jpg) | [1920 × 1080](xmas/draft-aud-down02.png) | Same auditorium scene, frame 2 |
+
+**Lobby.** Thin blue-gray roof snow now covers the upper surfaces continuously, with ±10% fine-grain material variation. Camera rays identified the additional HVAC cabinets and fans on the far roof. Their tops now catch snow. Four dark wet tracks, two per lane, break up the road. Slush builds up along the curbs and between the tracks. Glossy surfaces pick up the pink fascia, cyan shop sign and warm marquee. The near and far traffic centers in the QA page are v=11 and v=12.75. I removed the parked sedan from the draft to clear both paths for the moving sprites.
+
+The west wreath moved to u=5.45 on the glass pier. Both piers and the three working screen doors have lighter needles, scarlet bows and seven warm bulbs per wreath. The transoms carry pine and bows. Six scallops on the marquee front and two on the east return hang below the existing bulb row. Both board faces are blank for page lettering. C9 strings on the tops and sides of the four shop windows use ruby, amber, green and blue. The bench-end fir has a fuller crown, scattered warm lights and an emissive brass star.
+
+All round 02 room plates contain settled snow only. The lobby plate leaves the three camera-side gift marks clear. Only the comparison sheet overlays the two opening gifts, at (12.62, 6.98) and (12.84, 6.92), using the separately rendered floor sprite. The page owns both opening gifts and Santa's later additions. The third mark remains (12.48, 7.06).
+
+**Auditorium.** The three long pine swags have a 0.29 m center drop, heavier sprays and a bow at each mount. The short right return forms one shallow curve. The wreath bows face the camera. The tree keeps the approved position and height, with denser boughs, scattered lamps, a lit star and warm spill at its foot. Twenty-five steady amber pilots run under the screen. A full RGB comparison against each approved house state found zero differences among all 99,632 film pixels.
+
+| Item | Round 02 change |
+|---|---|
+| [Cashier](xmas/compare-item-cashier02.jpg) and [usher](xmas/compare-item-usher02.jpg) | Domed velvet crowns flop to side poms. Ivory cuffs use displaced fur geometry. The cashier wears red and the usher burgundy. |
+| [Janny](xmas/compare-item-janny02.jpg) | Broad forehead band, right-hand flop and larger pom. The sheet shows the actual fit on cpMOP. |
+| [Cocoa](xmas/compare-item-cocoa02.jpg) | Glossy brown drink surface below an ivory rolled rim, with three cube marshmallows. |
+| [Wrapped gift](xmas/compare-item-gift02.jpg) | Lifted the crimson paper and widened the ribbon loops. The sheet shows separate carried and floor exposures. |
+| [Yule log](xmas/compare-item-yule02.jpg) | Three comparable flame tongues, each with a bright core, orange middle and red tip, over glowing bricks and split logs. |
+| [Dear Leader](xmas/compare-item-leader02.jpg) | Shortened the printed cap by 15%, darkened the ink and added a narrow keyline. |
+| [SODA](xmas/compare-item-soda02.jpg) and [NACHOS](xmas/compare-item-nachos02.jpg) | All four messages use Batch B's bold condensed type in near-black on warm opal. Both ends of the long stocking message clear the frame. |
+
+All nine item designs share the [editable item exposure scene](xmas/styled_xmas_items02.blend). The Yule log is a still for this review. The board text is most legible at its native room scale in a zoom.
+
+### Production recuts after approval
+
+- **Marquee and snow.** Build `out10xm` from the blank winter body, its depth slices and matching chase pieces. Preserve the existing text quads and the page-controlled marquee fade. Check the west wreath at the 75% see-through zoom setting. Keep falling flakes out of every winter plate and light loop. Omit the foreground rain video from the winter pack. The page supplies falling flakes through `SNOW2_FS`. Use the tree's single occluder slice and preserve all three floor marks for the page.
+- **Street states.** Recut all 13 overlays from registered winter base/state pairs at 1× and 2×. These cover `window_1_dark` through `window_3_dark`, `window_4_lit` through `window_6_lit`, `neon_pink_off`, `neon_video_off`, `door_cabge_open`, `door_noodles_open`, `dog_up`, `snarkers_up` and `snarkers_glint`. Retain each manifest rectangle and depth relationship. Preserve source-over for the first 12 and plus-lighter for the glint. Composite each over the winter base and check the surrounding snow, lamps and closed-door trim for holes. Crop the Batch B bridge patches from the registered winter street.
+- **Screen doors.** Recut `screen_1`, `screen_2` and `screen_3` from winter doorway and floor exposures. The existing 1× (x, y, w, h) rectangles are (1140, 344, 115, 181), (1341, 446, 120, 181) and (1524, 536, 115, 181). Preserve the matching 2× cells, 4 × 4 row-major sheets, 16 frames at 18 fps, straight alpha, source-over and depth 900. Keep both endpoints transparent. Check each opening against the closed winter plate for static wreaths, transom foliage, door spill and neighboring poster edges.
+- **Mist maps.** Regenerate `catch`, `height`, `light` and `rim` at 1× and 2× from the same winter camera. Check roof and HVAC tops, marquee and shelter lips, the dry interiors and covered pavement, and the exposed street against the page snow mask. Verify placement and dimensions and record fresh hashes with the staged packs.
+
+### Round 02 checks and cost
+
+Display-space Rec. 709 luma (0–255) dropped from 46.7 to 38.2 over the full lobby. The fixed far-roof rectangle (x 1100–1139, y 78–101) dropped from 34.3 to 11.3. Over the road at u=2–7, v=10.55–13.5, the mean dropped from 49.9 to 33.2. Along the four track centers the lower quartile was 9.3 and the median was 18.3, including the reflected lights. The two original Blender inputs still match the Job 25 SHA-256 values.
+
+Final local RTX 3050 exposures took 52.44 s for the lobby, 14.61 s for lights up, 15.43 s for lights down and 17.73 s for the item exposure. The shared claim, filtered tasklist and GPU were checked before each render. Both rounds decoded successfully, each with 12 sheets, three room PNGs, 13 item PNGs and three editable scenes. Cleanup removed 26 superseded render, atlas, preview, log and cache files (13,772,253 bytes). Stage 2a RunPod charge **$0.00**, cumulative makeover charge **$0.048350**. Weekly Codex usage was **52% used**. Claude resumes this session for independent Opus review.
+
+## Round 01 review set
 
 Read each sheet from left to right. The full room stills and the transparent item renders are also available individually under [xmas/](xmas/). The comparison JPEGs, concepts, and editable scenes are local to the Christmas worktree.
 

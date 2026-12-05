@@ -1,10 +1,8 @@
 """Assemble the Stage 2a stills and three-panel review sheets from the local renders."""
 import json
-import math
 from pathlib import Path
 
-import numpy as np
-from PIL import Image, ImageChops, ImageDraw, ImageFilter, ImageFont
+from PIL import Image, ImageChops, ImageDraw, ImageFont
 
 ART=Path(__file__).resolve().parent
 OUT=ART/'xmas'
@@ -33,67 +31,37 @@ def center_fit(dst,im,box,trim=False):
     dst.paste(im,(x+(w-im.width)//2,y+(h-im.height)//2),im)
 
 
-def weather(raw):
-    # One deterministic steady-snow frame using the QA shader's hash, cell sizes, rates and radii.
-    # The protected hull also covers the front glass in this static review frame.
-    w,h=1920,1080
-    yy,xx=np.mgrid[:h,:w].astype(np.float32)+.5
-    def fract(x):
-        return x-np.floor(x)
-    def hsh(x,y):
-        x,y=fract(x*123.34),fract(y*456.21)
-        plus=x*(x+45.32)+y*(y+45.32)
-        return fract((x+plus)*(y+plus))
-    def flakes(cs,speed,drift,size,prob,seed,offset=0):
-        px=xx+offset+.26*speed*drift
-        py=yy+offset-.26*speed
-        ix,iy=np.floor(px/cs)+seed,np.floor(py/cs)+seed
-        def r(n):
-            return hsh(ix+n,iy+n)
-        phase=r(3.9)*math.tau
-        cx=(.32+.36*r(1.3)+np.sin(.7+.8*r(5.1)+phase)*.14)*cs
-        cy=(.32+.36*r(2.7)+np.cos(.5+.6*r(6.3)+phase)*.05)*cs
-        dist=np.hypot(px%cs-cx,py%cs-cy)
-        rad=size*(.65+.70*r(4.2))
-        f=np.clip((rad-dist)/(.75*rad),0,1)
-        return (r(0)<=prob)*f*f*(3-2*f)*(.55+.45*r(9))
-    amp=.5*flakes(9,175,.22,.95,.42,1)+.75*flakes(15,235,.28,1.35,.45,2,3)+.3325*flakes(36,330,.34,2.5,.42,3)
-    mask=Image.new('L',(w,h),255)
-    draw=ImageDraw.Draw(mask)
-    def proj(u,v,z):
-        return (900+60*(u-v),350+30*(u+v)-z)
-    for u0,v0,u1,v1,z in [(0,0,13,9.05,170),(7.2,9,11.8,10.2,224.5),(-.17,9.08,2.90,10.21,102)]:
-        draw.polygon([proj(u0,v0,z),proj(u1,v0,z),proj(u1,v1,z),proj(u1,v1,0),
-                      proj(u0,v1,0),proj(u0,v1,z)],fill=0)
-    strip=Image.new('L',(w,h))
-    ImageDraw.Draw(strip).polygon([proj(13,-.6,170),proj(15.6,-.6,170),proj(15.6,-.6,0),
-                                   proj(15.6,9.05,0),proj(13,9.05,0),proj(13,9.05,170)],fill=255)
-    height=np.asarray(Image.open(ART/'out10t/height.png').convert('L'))
-    amp*=np.asarray(mask)/255*((np.asarray(strip)==0)|(height>=60))
-    light=Image.open(ART/'out10t/light.png').convert('RGB')
-    blurred=np.asarray(light.filter(ImageFilter.GaussianBlur(12)))/255
-    catches=np.asarray(Image.open(ART/'out10t/catch.png').convert('L').filter(ImageFilter.GaussianBlur(12)))/255
-    air=blurred/np.maximum(.04,catches[:,:,None])
-    tint=np.array([.78,.82,.9])*.34+1.6*air
-    overlay=Image.fromarray(np.uint8(np.clip(amp[:,:,None]*tint*255,0,255))).resize(raw.size,LANCZOS)
-    return ImageChops.add(raw.convert('RGB'),overlay)
+def gift_preview(raw, floor_gift):
+    """The page places these two sprites at load. Only review sheets include them."""
+    preview=raw.convert('RGBA')
+    s=raw.width/1920
+    w=round(23*s)
+    g=floor_gift.resize((w,round(w*floor_gift.height/floor_gift.width)),LANCZOS)
+    for u,v in [(12.62,6.98),(12.84,6.92)]:
+        x=round((900+60*(u-v))*s)
+        y=round((350+30*(u+v))*s)
+        preview.alpha_composite(g,(x-g.width//2,y-g.height+2))
+    return preview
 
 
-def rooms():
+def rooms(floor_gift):
     today=Image.open(INPUT/'qa10/draft37-gamer-lobby.png').convert('RGB')
-    raw=Image.open(OUT/'styled-lobby01.png')
-    final=weather(raw)
-    final.save(OUT/'draft-lobby01.png')
-    sheet('lobby','Lobby',today,Image.open(OUT/'concept-lobby01.png'),final,True)
+    raw=Image.open(OUT/'draft-lobby02.png')
+    final=gift_preview(raw,floor_gift)
+    sheet('lobby','Lobby',today,Image.open(OUT/'concept-lobby01.png'),final,True,
+          caption='Two page-drawn gifts shown at load. The Blender plate leaves these spots clear.')
     layout=json.loads((INPUT/'qa11/cinema_layout_15.json').read_bytes())['screen']['corners_1920x1080']
     mask=Image.new('L',(1920,1080))
     ImageDraw.Draw(mask).polygon([tuple(layout[k]) for k in ['TL','TR','BR','BL']],fill=255)
     for state in ['up','down']:
         today=Image.open(INPUT/f'aud-moody/cinema_moody_{state}04.png').convert('RGB')
-        result=Image.open(OUT/f'styled-aud-{state}01.png').convert('RGB')
+        raw=OUT/f'styled-aud-{state}02.png'
+        draft=OUT/f'draft-aud-{state}02.png'
+        result=Image.open(raw if raw.exists() else draft).convert('RGB')
         result.paste(today,(0,0),mask)
         assert not ImageChops.multiply(ImageChops.difference(today,result).convert('L'),mask).getbbox()
-        result.save(OUT/f'draft-aud-{state}01.png')
+        if raw.exists():
+            result.save(draft)
         sheet('aud-'+state,'Auditorium   /   Lights '+state,today,Image.open(OUT/f'concept-{state}01.png'),result,True)
 
 
@@ -115,7 +83,7 @@ def sheet(key,title,today,concept,render,room=False,caption=None):
             center_fit(canvas,im,(x+margin,head+margin,width-2*margin,height-2*margin),not room)
     if caption:
         draw.text((16,head+height+14),caption,font=font(41,True),fill='#fff4dc')
-    canvas.save(OUT/f'compare-{key}01.jpg',quality=95,subsampling=0)
+    canvas.save(OUT/f'compare-{key}02.jpg',quality=95,subsampling=0)
 
 
 def pair(ims):
@@ -125,7 +93,11 @@ def pair(ims):
     return board
 
 
-def items():
+def item_sprites():
+    # The retained individual exposures also allow rebuilding sheets after scratch cleanup.
+    if not (TEMP/'items-camera.png').exists() and not (TEMP/'items-camera.json').exists():
+        return {key:Image.open(OUT/f'item-{key}02.png').convert('RGBA')
+                for key in [*KEYS,'gift_floor','soda-alt','nachos-alt']}
     data=json.loads((TEMP/'items-camera.json').read_bytes())
     atlas=Image.open(TEMP/'items-camera.png').convert('RGBA')
     x,y,r,b=data['rect']
@@ -137,8 +109,13 @@ def items():
         box=sprite.getchannel('A').point(lambda a:255 if a>12 else 0).getbbox()
         assert box,key
         sprite=sprite.crop(box)
-        sprite.save(OUT/f'item-{key}01.png')
+        sprite.save(OUT/f'item-{key}02.png')
         renders[key]=sprite
+    return renders
+
+
+def items():
+    renders=item_sprites()
     current={key:Image.open(ART/f'out10t/items/{file}@2x.png') for key,file in
              [('cashier','cap_cashier'),('usher','cap_usher'),('cocoa','soda')]}
     current['leader']=Image.open(ART/'out10tl/leader_body@2x.png')
@@ -153,7 +130,7 @@ def items():
     hat=renders['janny'].copy()
     hat=hat.resize((29, min(20,round(29*hat.height/hat.width))),LANCZOS)
     janny.alpha_composite(hat,(72-round(hat.width*.43),23-hat.height))
-    janny.save(OUT/'item-janny-fitted01.png')
+    janny.save(OUT/'item-janny-fitted02.png')
     renders['janny']=janny
     for key,title in KEYS.items():
         concept=Image.open(OUT/f'concept-{key}01.png')
@@ -168,7 +145,7 @@ def items():
         if key=='gift':
             both=Image.new('RGBA',(640,416))
             center_fit(both,renders['gift'],(5,35,300,300),True)
-            ground=Image.open(OUT/'draft-lobby01.png').crop((806,573,866,642))
+            ground=gift_preview(Image.open(OUT/'draft-lobby02.png'),renders['gift_floor']).crop((806,573,866,642))
             center_fit(both,ground,(330,10,295,345))
             d=ImageDraw.Draw(both)
             for x,label in [(155,'Carried'),(478,'Under the tree')]:
@@ -178,5 +155,5 @@ def items():
 
 
 if __name__=='__main__':
-    rooms()
     items()
+    rooms(Image.open(OUT/'item-gift_floor02.png'))
