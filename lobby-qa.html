@@ -37,6 +37,14 @@
      placed, so nothing moves): a change inside one chatter (DGG's REE emote animates `left`, sprite steps, a name)
      no longer re-lays out the stage's other pieces. Layout passes 21-61 -> 12-14 a second here. ?wcontain=0: as before. */
   #stage:not(.no-wcontain) .w { contain: layout size; }
+  /* (avenue 7, 5 Dec 2026, experimental) ?wwc=0: walkers without will-change, as the auditorium has had since 4 Nov:
+     a GPU layer per chatter forces every prop drawn in front of one onto a layer too (Overlap), and those layers come and
+     go as people walk. */
+  #stage.no-wwc .w { will-change: auto; }
+  /* ?propwc=1 (experimental): every prop picture always on its own layer, so props stop switching layers on and off
+     (re-raster) as walkers and cars pass behind them. opacity, not transform: a transform hint fixes the raster scale
+     and zoom-ins go soft (9 Nov). */
+  #stage.propwc img.prop { will-change: opacity; }
   .w .sh { position: absolute; left: -19px; top: -7px; width: 38px; height: 14px; border-radius: 50%;
     background: radial-gradient(closest-side, rgba(0,0,0,.55), rgba(0,0,0,0)); }
   .w .bod { position: absolute; left: 0; top: 0; width: 0; height: 0; transform-origin: 0 0; }
@@ -561,6 +569,11 @@
   const rand = (a, b) => a + Math.random() * (b - a);
   const q = new URLSearchParams(location.search);
   if (q.get('wcontain') === '0') document.getElementById('stage')?.classList.add('no-wcontain');   // (perf 29 Nov: see .w CSS)
+  if (q.get('wwc') === '0') document.getElementById('stage')?.classList.add('no-wwc');   // (avenue 7: see .w CSS)
+  if (q.get('propwc') === '1') document.getElementById('stage')?.classList.add('propwc');   // (avenue 7: see .w CSS)
+  // ?w2d=1 (avenue 7, experimental): walkers move with a 2D translate; translate3d(.., 0) gives each its own GPU layer
+  // even without will-change (Trivial3DTransform). Use with ?wwc=0 to take walkers off GPU layers completely.
+  var W2D = q.get('w2d') === '1';
   // out = pass 1 (islands), out2 = counters on the walls + light loop, out3 = out2 + vehicles + lit_bg,
   // out4 = out3 + calmer carpet, warm light at the service points, prop loops,
   // out5 = out4 + vehicle depth slices, brake/indicator lights, lobby cat, tyre spray,
@@ -3177,7 +3190,7 @@
     const key = `${x.toFixed(1)}|${y.toFixed(1)}|${lift.toFixed(1)}|${tilt.toFixed(1)}|${j.face}`;
     if (key === j.key) return;
     j.key = key;
-    j.el.style.transform = `translate3d(${x.toFixed(1)}px, ${y.toFixed(1)}px, 0)`;
+    j.el.style.transform = W2D ? `translate(${x.toFixed(1)}px, ${y.toFixed(1)}px)` : `translate3d(${x.toFixed(1)}px, ${y.toFixed(1)}px, 0)`;
     j.bod.style.transform = `translateY(${(-lift).toFixed(1)}px) rotate(${tilt.toFixed(1)}deg) scaleX(${j.face})`;
     j.el.style.zIndex = String(depth(j.u, j.v));
   }
@@ -3427,7 +3440,7 @@
     }
     w.x = x; w.y = y; w.lift = lift;
     // only touch the DOM when something changed (most figures stand still most of the time)
-    const tEl = `translate3d(${x.toFixed(1)}px, ${y.toFixed(1)}px, 0)` + (eventPose?.scale !== undefined ? ` scale(${eventPose.scale.toFixed(3)})` : '');
+    const tEl = (W2D ? `translate(${x.toFixed(1)}px, ${y.toFixed(1)}px)` : `translate3d(${x.toFixed(1)}px, ${y.toFixed(1)}px, 0)`) + (eventPose?.scale !== undefined ? ` scale(${eventPose.scale.toFixed(3)})` : '');
     const tBod = `translateY(${(-lift).toFixed(1)}px)${tilt ? ` rotate(${tilt.toFixed(1)}deg)` : ''} scale(${((2 - sq) * (1 + st)).toFixed(3)}, ${st ? (sq * (1 - st * 0.6)).toFixed(3) : sq})`;
     if (tEl !== w.tEl) { w.tEl = tEl; w.el.style.transform = tEl; }
     if (tBod !== w.tBod) { w.tBod = tBod; w.bod.style.transform = tBod; }
