@@ -5125,12 +5125,14 @@ void main() {
   // Christmas (XMAS): the same pass falls as snow (SNOW2_FS) and the five states mean flurries / steady snow / heavy
   // snow / gusts / blizzard: fine flakes, big near flakes, gust bands, (unused), fall clock. Same names, so the panel's
   // styles 1-4 and the weather clock work unchanged.
+  // Owner, 5 Dec ~16:53: "150% Christmassy ... really heavy snow": the weights scale how many flakes there are (up
+  // to 2), and the clock leans towards the heavy states.
   const WEATHER = XMAS ? {
-    light: [0.45, 0.15, 0, 0, 0.22],
-    steady: [1, 0.35, 0, 0, 0.26],
-    downpour: [1.1, 0.9, 0, 0, 0.3],
-    curtains: [1, 0.7, 1, 0, 0.36],
-    deluge: [1.25, 1.1, 0.55, 0, 0.44],
+    light: [0.9, 0.5, 0, 0, 0.24],
+    steady: [1.3, 0.9, 0, 0, 0.28],
+    downpour: [1.6, 1.35, 0, 0, 0.32],
+    curtains: [1.5, 1.2, 1, 0, 0.38],
+    deluge: [1.9, 1.7, 0.7, 0, 0.48],
   } : {
     light: [0.35, 0, 0, 0, 0.2],
     steady: [1, 0, 0, 0, 0.26],
@@ -5138,7 +5140,7 @@ void main() {
     curtains: [1, 0.7, 1, 0, 0.3],
     deluge: [1.15, 1.1, 0, 1, 0.4],
   };
-  const WEATHER_ODDS = { light: 2, steady: 3, downpour: 2, curtains: 1.5, deluge: 1 };
+  const WEATHER_ODDS = XMAS ? { light: 1, steady: 2, downpour: 3, curtains: 2, deluge: 1.5 } : { light: 2, steady: 3, downpour: 2, curtains: 1.5, deluge: 1 };
   // (all four can change live from the control panel: setRain2, panel settings)
   let RAIN2 = q.has('morerain') ? clamp(Math.round(Number(q.get('morerain')) || 0), 0, 4) : 5;   // 5 = weather
   let RAIN2_GAIN = clamp(Number(q.get('moreraingain')) || 1, 0.1, 4);
@@ -5528,9 +5530,13 @@ void main() {
            + texture2D(uL, (px + vec2(-24.0, 12.0)) / uRes).rgb + texture2D(uL, (px + vec2(24.0, 12.0)) / uRes).rgb) * 0.25;
   vec3 tint = vec3(0.78, 0.82, 0.9) * 0.34 + La * 1.6;   // snow is whiter than rain and holds more of the light
   float a = 0.0;
-  if (uW.x > 0.01) a += uW.x * (flakes(px, 9.0, 175.0, 0.22, 0.95, 0.42, 1.0) * 0.5
-                              + flakes(px + 3.0, 15.0, 235.0, 0.28, 1.35, 0.45, 2.0) * 0.75);
-  if (uW.y > 0.01) a += uW.y * flakes(px, 36.0, 330.0, 0.34, 2.5, 0.42, 3.0) * 0.95;
+  // the weights set how many flakes fall (cell probability), not how bright they are: heavy snow is denser
+  float dx = clamp(uW.x, 0.0, 2.0), dy = clamp(uW.y, 0.0, 2.0);
+  if (dx > 0.01) a += flakes(px, 9.0, 175.0, 0.22, 0.95, 0.3 * dx, 1.0) * 0.55
+                    + flakes(px + 3.0, 15.0, 235.0, 0.28, 1.35, 0.32 * dx, 2.0) * 0.8
+                    + flakes(px + 7.0, 12.0, 205.0, 0.25, 1.1, 0.25 * dx, 5.0) * 0.65;
+  if (dy > 0.01) a += flakes(px, 36.0, 330.0, 0.34, 2.5, 0.3 * dy, 3.0) * 0.95
+                    + flakes(px + 11.0, 26.0, 290.0, 0.3, 2.0, 0.25 * dy, 6.0) * 0.85;
   if (uW.z > 0.01) {
     float g = smoothstep(0.35, 0.75, fbm(vec3(px.x * 0.003 + uT * 0.3, px.y * 0.0015 - uT * 0.05, uT * 0.05)));
     a *= mix(1.0, 0.15 + 2.0 * g, uW.z);
