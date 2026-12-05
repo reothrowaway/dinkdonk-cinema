@@ -138,7 +138,7 @@ def front_surface(meshes):
         return min(hits,key=lambda h:h[3])[0] if hits else None
     return hit,-direction
 
-def decorate(col,rng,foliage):
+def decorate(col,rng,foliage,style=None):
     branches=Mesh();rings=Mesh();wire=Mesh();glass=Mesh();ornaments=Mesh();star=Mesh()
     dark=material('fir 06 braided spruce wire',(.012,.026,.014),.61)
     wire_brass=material('fir 06 ornament brass',(.69,.35,.055),.21,.66)
@@ -211,6 +211,7 @@ def decorate(col,rng,foliage):
             glass.oval(p,(s,s,s*1.22),lenses[(7*i+3*j)%12],12,7)
             glass.oval(p+toward*s*.76,(s*.36,s*.36,s*.40),filament,8,4)
             nfront+=1
+    if style:nfront+=style.extra_lamps(glass,surface_point,toward,rng)
     wire.finish('Fir 06 | spiral cable',col)
     lens_object=glass.finish('Fir 06 | blown and filament lamps',col)
     lens_object['bulbs']=bulbs+nfront
@@ -240,6 +241,7 @@ def decorate(col,rng,foliage):
             ornaments.tube(center+UP*(rr*.92),center+UP*(rr+.017),rr*.23,rr*.24,wire_brass,10)
             ornaments.tube(center+UP*(rr+.017),center+UP*(rr+.052),.0035,.0035,wire_brass,8)
             n+=1
+    if style:n+=style.extra_ornaments(ornaments,surface_point,toward,wire_brass,rng)
     baubles=ornaments.finish('Fir 06 | blown ornaments on branch tips',col)
     baubles.data.polygons.foreach_set('use_smooth',np.ones(len(baubles.data.polygons),bool));baubles['baubles']=n
     bright=material('fir 06 star gold light',(1,.54,.085),.19,.34,1.7)
@@ -259,16 +261,18 @@ def decorate(col,rng,foliage):
     key=light(col,'Fir 06 | soft room bounce on needles',root+toward*2.65+UP*1.64,125,(1,.84,.63),1.2)
     key.light_linking.receiver_collection=col
 
-def build(sc,dye_file):
+def build(sc,dye_file,style=None):
     old=bpy.data.collections['Christmas | bench-end fir']
     for ob in list(old.objects):bpy.data.objects.remove(ob,do_unlink=True)
     col=bpy.data.collections.new('Christmas | tree06 bench-end fir');sc.collection.children.link(col)
     rng=random.Random(260612)
     mats=[material('fir 06 '+name,c,.78,.025,0,.14) for name,c in [
         ('shadow needles',(.012,.034,.013)),('spruce',(.021,.071,.025)),('fresh tips',(.052,.126,.041)),('blue green',(.027,.083,.045))]]
-    foliage=spruce(col,rng,mats)
+    foliage=(style.spruce if style else spruce)(col,rng,mats)
     dye=bpy.data.images.load(str(dye_file));dye.pack();needle_dye(foliage,dye)
-    decorate(col,rng,foliage)
+    bpy.context.view_layer.update()
+    decorate(col,rng,foliage,style)
+    if style:style.finish(col)
     for obj in col.objects:
         if obj.type=='MESH':obj['cloud_group']='xmas_tree'
     bpy.context.view_layer.update()

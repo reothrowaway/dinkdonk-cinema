@@ -65,19 +65,55 @@ def review05_bias():
             plane[y*2:y*2+h,x*2:x*2+w]=delta
     return plane
 
-def corrected(im,rect=None,*,review05=False):
+@lru_cache(maxsize=1)
+def review07_bias():
+    plane=np.zeros((2160,3840,3),dtype=np.int16)
+    with np.load(ART/'xmas/fixes07/paving-delta.npz') as data:
+        delta=data['street']
+        west=data['west']
+        tree=data['tree']
+        roof=data['marquee']
+    h,w=delta.shape[:2];plane[976:976+h,:w]+=delta
+    h,w=west.shape[:2];plane[410:410+h,:w]+=west
+    h,w=tree.shape[:2];plane[1260:1260+h,2208:2208+w]+=tree
+    h,w=roof.shape[:2];plane[1144:1144+h,1380:1380+w]+=roof
+    return plane
+
+def lip_response(raw,off,gain):
+    power=np.clip((raw.astype('float32')-off)@np.array([.70,.23,.07]),0,36)
+    return power[:,:,None]*gain[:,:,None]*np.array([2.35,.72,.07])
+
+@lru_cache(maxsize=12)
+def lip_reference(size,rect):
+    with np.load(ART/'xmas/fixes07/lip-response.npz') as data:
+        off=Image.fromarray(data['off']);gain=Image.fromarray(data['gain'])
+    x,y,w,h=rect or (0,0,1920,1080)
+    box=(2*(x-690),2*(y-572),2*(x+w-690),2*(y+h-572))
+    def sampled(im):
+        region=im.crop(box)
+        if region.size!=size:region=region.resize(size,Image.Resampling.BOX)
+        return np.asarray(region)
+    return sampled(off),sampled(gain)/255
+
+def corrected(im,rect=None,*,review05=False,review07=False):
     raw=im.convert('RGB')
     bias=load_bias(raw.size,tuple(rect) if rect else None)
     arr=(np.asarray(raw,dtype='int16')+bias).clip(0,255)
-    if review05:
-        delta=review05_bias()
+    def apply_delta(arr,delta):
         if rect:
             x,y,w,h=rect
             delta=delta[2*y:2*(y+h),2*x:2*(x+w)]
         if delta.shape[:2]!=raw.size[::-1]:
             delta=np.stack([np.asarray(Image.fromarray(delta[:,:,i].astype('float32')).resize(
                 raw.size,Image.Resampling.BOX)) for i in range(3)],axis=2).round().astype('int16')
-        arr=(arr+delta).clip(0,255)
+        return (arr+delta).clip(0,255)
+    if review05 or review07:arr=apply_delta(arr,review05_bias())
+    if review07:
+        arr=apply_delta(arr,review07_bias())
+        x,y,w,h=rect or (0,0,1920,1080)
+        if x<1096 and x+w>690 and y<879 and y+h>572:
+            off,gain=lip_reference(raw.size,tuple(rect) if rect else None)
+            arr=np.rint(arr+lip_response(np.asarray(raw),off,gain)).clip(0,255)
     return Image.fromarray(arr.astype('uint8'))
 
 if __name__=='__main__':

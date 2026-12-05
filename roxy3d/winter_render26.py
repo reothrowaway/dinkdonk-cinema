@@ -117,6 +117,7 @@ def run():
     ap.add_argument('--single',action='store_true',help='Capture the static native reference only.')
     ap.add_argument('--review05',action='store_true',help='Apply the reviewed corrections to the full-tree production master.')
     ap.add_argument('--tree06-asset',type=Path,help='Use the approved collection with its contact shadow and practicals in the base.')
+    ap.add_argument('--fixes07',action='store_true',help='Use the revision 07 cornice, props and bench-end lighting.')
     args=ap.parse_args(sys.argv[sys.argv.index('--')+1:]);args.out=args.out.resolve();args.out.mkdir(parents=True,exist_ok=True)
     sc=bpy.context.scene
     gpu=setup(sc);times={}
@@ -140,10 +141,14 @@ def run():
             times[name]=capture(sc,name,args.out,3840,256,rect)
     else:
         metadata=json.loads(args.meta.read_bytes())['brief104']
+        if args.fixes07 and not args.tree06_asset:ap.error('--fixes07 requires the reviewed tree collection')
         if args.review05 or args.tree06_asset:
             sys.path.insert(0,str(Path(__file__).resolve().parent))
             from winter_fix05 import apply
             apply(sc,metadata)
+        if args.fixes07:
+            from winter_fixes07 import room_fixes
+            room_fixes(sc)
         if args.tree06_asset:
             for o in list(bpy.data.collections['Christmas | bench-end fir'].objects):bpy.data.objects.remove(o,do_unlink=True)
             name='Christmas | tree06 bench-end fir'
@@ -151,6 +156,9 @@ def run():
                 if name not in available.collections:raise ValueError('Missing reviewed fir collection')
                 parts.collections=[name]
             sc.collection.children.link(parts.collections[0])
+            if args.fixes07:
+                from winter_fixes07 import link_floor
+                link_floor(sc,parts.collections[0])
             bpy.context.view_layer.update()
         circuits=Circuits(sc,metadata)
         circuits.set(0)

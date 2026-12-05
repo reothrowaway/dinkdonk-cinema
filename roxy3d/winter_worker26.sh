@@ -24,6 +24,15 @@ mkdir -p result
 if [[ ${1:-} == fix-crops || ${1:-} == tree-crops ]]; then
   script=winter_fix05.py
   if [[ $1 == tree-crops ]]; then script=winter_tree06.py; fi
+  if [[ -f winter_fixes07.py ]]; then
+    script=winter_fixes07.py
+  elif [[ -f winter_probe07.py ]]; then
+    "./$runtime/blender" -b winter.blend --threads 4 --python-exit-code 1 -P winter_probe07.py >probe.log 2>&1 || { tail -c 1700 probe.log; exit 1; }
+    tar cf result.tar result
+    touch DONE
+    trap - EXIT
+    exit 0
+  fi
   for mode in exterior tree; do
     "./$runtime/blender" -b winter.blend --threads 4 --python-exit-code 1 -P "$script" -- "$mode" >"$mode.log" 2>&1 &
     if [[ $mode == exterior ]]; then exterior=$!; else tree=$!; fi

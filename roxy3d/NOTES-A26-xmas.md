@@ -2,6 +2,10 @@
 
 5 Dec 2026 · Astra · Stage 2a · experimental/christmas
 
+## Stage 3 · fir, marquee and street review · 5 Dec 2026
+
+The [revision 07 handoff](NOTES-A26-fixes07.md) links the still and four native crops, the sidewalk comparison, routes, layer registration and latest RunPod figures.
+
 ## Stage 3 · larger bench-end tree · 5 Dec 2026
 
 The [tree and page handoff](NOTES-A26-tree06.md) includes the three-panel comparison, native base and tree layer, new claw approach, per-card coverage and moves for Claude.

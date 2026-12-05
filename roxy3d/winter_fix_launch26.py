@@ -14,12 +14,16 @@ def run():
     ap.add_argument('action',choices=['crops','cleanup','settlement'])
     ap.add_argument('--revision',type=int,default=1)
     ap.add_argument('--tree06',action='store_true',help='Only the replacement fir and its base lighting.')
+    ap.add_argument('--fixes07',action='store_true')
+    ap.add_argument('--probe',action='store_true',help='Identify actual scene surfaces at the reported camera pixels.')
     args=ap.parse_args()
-    if args.revision not in (1,2,3):raise ValueError('Unknown crop revision')
-    folder=(ART/'xmas/tree06' if args.tree06 else OUT)/('pass'+str(args.revision))
+    if args.revision not in ((1,2,3,4) if args.fixes07 else (1,2,3)):raise ValueError('Unknown crop revision')
+    if args.probe and not args.fixes07:ap.error('--probe is for the revision 07 review')
+    folder=(ART/'xmas/fixes07' if args.fixes07 else ART/'xmas/tree06' if args.tree06 else OUT)/('probe' if args.probe else 'pass'+str(args.revision))
     folder.mkdir(exist_ok=True,parents=True)
     cloud.WORK=folder
-    cloud.NAME='dinkdonk-christmas26-'+('tree06-' if args.tree06 else 'fixes05-')+str(args.revision)
+    suffix=folder.name if args.fixes07 else str(args.revision)
+    cloud.NAME='dinkdonk-christmas26-'+folder.parent.name+'-'+suffix
     cloud.LEDGER=folder/'allocation.json'
     api=cloud.Service()
     if args.action=='cleanup':
@@ -38,6 +42,12 @@ def run():
                   'production.json':cloud.SOURCE/'production.json'})
     if args.tree06:
         files.update({'winter_tree06.py':ART/'winter_tree06.py','spruce-dye.png':ART/'xmas/tree06/spruce-dye.png'})
+    if args.fixes07:
+        files.update({'winter_tree06.py':ART/'winter_tree06.py','spruce-dye.png':ART/'xmas/tree06/spruce-dye.png',
+                      'contract.json':ART/'xmas/tree06/wiring.json','winter_probe07.py':ART/'winter_probe07.py'})
+        if not args.probe:
+            files['winter_fixes07.py']=ART/'winter_fixes07.py'
+            files['powder07.png']=ART/'xmas/fixes07/powder07.png'
     # A full watchdog interval at the maximum selectable price costs less than $1.30.
     # Include every earlier makeover charge and the owner's separate balance reserve.
     canary=json.loads((ART/'xmas/canary/recovery-settlement.json').read_bytes())
