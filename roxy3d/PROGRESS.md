@@ -4616,3 +4616,27 @@ Prepared the Workbench builder and label compositor on experimental/christmas (c
 Each lobby variant preserved 14 round-trip guest routes and cleared the projected 36 standing positions and three door animations checked. Both auditorium tree cones cleared the film quad. Job 24 still held the shared TIMING reservation when Phase A finished. The filtered task list showed no blender.exe. Job 25 started no Blender process. The two PNGs and two editable scenes await the next free slot. Weekly Codex usage read 47% used.
 
 **Phase B, 5 Dec 2026 (Astra).** Both boards and both editable blockouts are in `roxy3d/xmas/`. The RunPod RTX 4090 built both original-camera scenes and rendered them with the six-sample flat-color Cycles fallback after Workbench reported missing EGL. The returned archive hash, both decoded scene files and board dimensions (1280 × 720 lobby, 1920 × 1080 auditorium) passed. The bench-end and stage-right trees read best in the pictures. The lobby board marks the occluded ticket-end alternative with a dashed outline. The two sequential pod allocations, including the first SSH timeout, cost $0.048350 combined by balance change. Cleanup confirmed zero pods and volumes and $0/hour. Receipts and paths are in `roxy3d/NOTES-A25-xmas-blockout.md`. Weekly Codex usage read 48% used.
+
+5 Dec 2026 ~16:15 — (Claude, Christmas session) **Blockouts approved on the owner's behalf** (his overnight mandate).
+Astra job 25 done (`7a751740`, [NOTES-A25](NOTES-A25-xmas-blockout.md)): both boards (`roxy3d/xmas/blockout-xmas-lobby01.png`,
+`blockout-xmas-aud01.png`, local) rendered on RunPod for $0.05 (first pod's SSH timed out and was deleted; the second,
+an RTX 4090 in EU-RO-1, had no EGL, so a flat-colour Cycles fallback; 0 pods, $0/h after). RunPod balance was $9.73
+before, so the real budget is under the owner's $12. Independent Opus review: approve with picks **lobby tree A
+(bench end)**, **auditorium tree A (stage right)**, **wreaths on the three working doors only**. Points I took:
+gifts on the tree's camera side (the old spot drew behind the cone); cat spot (12.55, 6.85) moved in front of the
+tree, gnome spot (12.2, 6.1) dropped, janny spot (11.9, 5.6) moved to (12.2, 5.4) (route-checked) - all in the page
+(`clearTreeSpots`); entrance wreaths out from behind the marquee; marquee dressed front + east return with garland,
+baked into a winter marquee pack; auditorium decorations clipped outside the screen, stage bulbs steady; snowball marks
+moved east of the lamp post and off the arrival lane ((4.7, 9.5), (6.2, 9.45), checked in the page); snow blue-grey at
+today's exposure; cost cuts: no falling snow in Blender (the page's SNOW2_FS draws every flake), moving vehicles keep
+their sprites, static decorations baked into the winter master, two launches. Not taken: holding arrivals during the
+snowball fight (the marks are off the arrival lane now). Open for the owner: the fly-through and T1/T2/T3 still show
+the rainy lobby and undecorated rooms (~$10 to re-render, more than the balance).
+- Page work (QA copies, `71b8ee35` + this commit) checked with real chat on my test server 18774 (private relay 18775,
+  in-app browser): snow pass compiles; snowball fight runs to "❄ YEE WINS! ❄" and completes; Santa and tree trips
+  return home; auditorium holiday wording and sing-along (14 notes max). The browser pane was hidden (~1 fps), so
+  animations were checked by script, not watched. The auditorium logs one 404 until `out10x` exists (it looks for the
+  usher hat and cocoa there).
+- Astra job 26 next (brief `roxy3d/ASTRA-26-christmas-design-and-production.md`): styled designs (research, ImageGen,
+  Blender drafts, three-image sheets, Opus review loop), then production of `out10x` + winter marquee + auditorium
+  Christmas plates + sprites. Codex weekly usage 49%.

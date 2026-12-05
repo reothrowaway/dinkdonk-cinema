@@ -4471,11 +4471,22 @@
   //    HO HO HO and leaves the gift under it (up to three lie there; the oldest goes), then walks off; the hat comes off
   //    a few seconds later. One Christmas trip at a time, never during a lobby event, the fight or the restroom gag.
   let XMAS_TREE = null;
-  const XMAS_TREE_TEST = { tree: [12.72, 6.65], look: [11.68, 7.18], santa: [12.19, 6.95], gifts: [[12.56, 6.74], [12.44, 6.86], [12.68, 6.84]] };
+  const XMAS_TREE_TEST = { tree: [12.72, 6.65], look: [11.68, 7.18], santa: [12.45, 7.35], gifts: [[12.62, 6.98], [12.84, 6.92], [12.48, 7.06]] };
   const uvOk = (p) => Array.isArray(p) && p.length === 2 && p.every(Number.isFinite);
   function setXmasTree(t) {
     if (t && uvOk(t.tree) && uvOk(t.look) && uvOk(t.santa) && Array.isArray(t.gifts) && t.gifts.length && t.gifts.every(uvOk)) XMAS_TREE = t;
     else if (q.get('xmastree') === '1') XMAS_TREE = XMAS_TREE_TEST;
+    if (XMAS_TREE) clearTreeSpots(XMAS_TREE.tree);
+  }
+  // The ambient spots the tree stands on or hides (Opus review of the blockout, 5 Dec 2026, for tree A at the bench
+  // end): the cat's sleeping spot between bench and claw machine moves in front of the tree (a cat asleep by the
+  // presents), the gnome skips the spot the cone hides, and the janny's mop spot behind it moves north-east, out of
+  // the cone (route-checked with the lobby's guest routes). Changed in place: the cat and janitor keep these arrays.
+  function clearTreeSpots([tu, tv]) {
+    const near = ([u, v], r) => Math.hypot(u - tu, v - tv) < r;
+    for (let i = 0; i < CAT_SPOTS.length; i++) if (near(CAT_SPOTS[i].at, 0.5)) CAT_SPOTS[i] = { at: [tu + 0.13, tv + 0.47], route: [[11.6, 7.2]] };
+    for (let i = GNOME_SPOTS.length - 1; i >= 0; i--) if (near(GNOME_SPOTS[i], 0.9)) GNOME_SPOTS.splice(i, 1);
+    for (let i = 0; i < JAN_SPOTS.length; i++) if (near(JAN_SPOTS[i].at, 1.4)) JAN_SPOTS[i] = { at: [tu - 0.52, tv - 1.25], route: [[8.6, 5.6]] };
   }
   const xmasLife = { treeT: rand(40, 90), santaT: rand(240, 420), trip: null, gifts: [] };
   function xmasFree(w) { return gagFree(w) && !w.npc && w.key !== '#turtle' && w.nick !== 'Aristortle' && !w.group?.janitor && w.v > 2.9 && w.v < 8.6; }
@@ -5991,9 +6002,10 @@ void main() {
   // here the whole cloud stands above the machine's top)
   const FIGHT_AT = [10.75, 5.0];
   // Christmas (XMAS): the fight is a snowball fight outside, on the snowy near sidewalk west of the canopy (job 25
-  // blockout: snowball area u 3.42-6.20, v 9.29-10.14, clear of the shelter, the lamp and the bus lane). The two
-  // marks stand 1.7 m apart along the sidewalk so the throws read at stream size.
-  const SNOW_AT = [4.85, 9.72];
+  // blockout: snowball area u 3.42-6.20, v 9.29-10.14, clear of the shelter and the bus lane). The two marks stand
+  // 1.5 m apart along the sidewalk so the throws read at stream size, both east of the street lamp (4.95, 10.32, drawn
+  // in front) and off the arrival lane (v 9.78-10.05) (Opus review of the blockout, 5 Dec 2026).
+  const SNOW_AT = [5.45, 9.48];
   let fight = null;
   // like a gag's pick, but someone on their way to a door still counts while they are in the lobby (when the doors are
   // open, everyone is on their way in; the fight is a detour of ~15 s, then they go on)
@@ -6005,7 +6017,7 @@ void main() {
     return ok && !w.npc && w.key !== '#turtle' && w.nick !== 'Aristortle' && w.v > 2.9 && w.v < 8.6 && !w.group?.janitor && w !== lobbyLife.turtle;
   }
   function fightMarks() {
-    if (XMAS) return [[SNOW_AT[0] - 0.85, SNOW_AT[1] + 0.04], [SNOW_AT[0] + 0.85, SNOW_AT[1] - 0.04]];
+    if (XMAS) return [[4.7, 9.5], [6.2, 9.45]];
     return [[FIGHT_AT[0] - 0.32, FIGHT_AT[1] + 0.12], [FIGHT_AT[0] + 0.32, FIGHT_AT[1] - 0.12]];
   }
   function manualFightPair(candidates) {
