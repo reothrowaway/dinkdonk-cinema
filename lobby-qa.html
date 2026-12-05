@@ -4499,6 +4499,9 @@
     // the test tree (blockout spot) clears by rule; the pack's tree moves exactly the spots its clearance report lists
     if (XMAS_TREE === XMAS_TREE_TEST) clearTreeSpots(XMAS_TREE.tree);
     else if (XMAS_TREE) moveTreeSpots(XMAS_TREE.moves);
+    // the crown's footprint as floor boxes for the guest routes (at most 24, as guest-routes.js accepts)
+    const ob = XMAS_TREE?.obstacles;
+    if (Array.isArray(ob) && ob.length && ob.length <= 24 && ob.every((b) => Array.isArray(b) && b.length === 4 && b.every(Number.isFinite) && b[0] <= b[2] && b[1] <= b[3])) routeObstacles = ob;
     // the gifts are the page's only (none baked in the art, so they never show twice): two lie under the tree when
     // the room opens, Santa brings more (the oldest goes once all spots are taken)
     if (XMAS_TREE && !xmasLife.gifts.length) { dropGift(); dropGift(); }
@@ -5895,8 +5898,11 @@ void main() {
   let gag = null;
   let publicGuestRoute;
   import('./concepts/cinema-mods/guest-routes.js').then(m => { publicGuestRoute = m.guestRoute; }).catch(err => console.error('[lobby guest routes]', err));
+  // routeObstacles: extra floor boxes [u0, v0, u1, v1] the guest routes go round (the Christmas tree's crown footprint,
+  // xmas.tree.obstacles from the pack's clearance report; setXmasTree)
+  let routeObstacles = null;
   function ambientPath(from, to) {
-    return L === LAYOUTS[3] ? publicGuestRoute?.(from, to, { layout: 3 }) : [from, to];
+    return L === LAYOUTS[3] ? publicGuestRoute?.(from, to, routeObstacles ? { layout: 3, obstacles: routeObstacles } : { layout: 3 }) : [from, to];
   }
   const ambientSteps = points => points.map(to => ({ to }));
   function ownsAmbientTrip(trip) { return trip && trip.w.ambientTrip === trip && trip.w.plan === trip.plan; }

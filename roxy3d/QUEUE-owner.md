@@ -559,3 +559,6 @@ onto real walls; ripples read as ring outlines in a still - check they stay soft
       heavy snow." (2) "I also want the Blender renders to be more in line to what the image gen thing does."
       -> new 150% ImageGen concepts for both rooms, Blender must match them closely (Astra job 26, same session);
       page snowfall made much heavier.
+    + 5 Dec 2026 ~20:10, owner after the production test still and 1.85x zoom-ins of both rooms: "The only thing I
+      would correct is the snow on top of the marquee, the lighting on it looks kinda bad or something." -> redo the
+      front marquee snow cap (shape, material, light) in the final launch; the rest of both rooms is OK with the owner.

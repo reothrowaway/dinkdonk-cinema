@@ -4727,3 +4727,19 @@ The approved foot (12.775, 5.475) now carries a 2.50 m fir with a 114.9-pixel cr
 The replacement RTX 4090 canary completed the 4K benchmarks and full cheap animation batch. The warm 256-sample frame took 65.74 s (54.76/hour). Total makeover spend is $0.2548. The projected final launch costs another $1.96–$3.67. The pod was deleted and the cleanup receipt shows zero pods and volumes. Final launch awaits Claude's go.
 
 STATUS: REVIEW-TREE
+
+5 Dec 2026 ~20:10 — (Claude, Christmas session) Full fir rebuilt (`ee3568ca`, `roxy3d/NOTES-A26-tree04.md`):
+2.50 m, 1.35 m across (115 stage px) at (12.775, 5.475); 32 of 36 standing cards clear, the worst card behind it loses
+8.3%; all routes pass with the crown footprint as obstacles; janny, bench gnome, Santa and gift marks moved.
+Replacement RunPod canary on an RTX 4090 worked (warm 4K frame 65.7 s); makeover spend $0.25, final projected
+$1.96-3.67. Showed the owner the test still with the full tree and 1.85x zooms of both rooms (`roxy3d/xmas/peek/`,
+local). **Owner: "The only thing I would correct is the snow on top of the marquee, the lighting on it looks kinda
+bad"** (queue 96). Independent Opus review of the tree: FIX (wants it 1.3x bigger and moved), bench overlap wrong,
+marquee cap blotches, smeared west shopfronts and a street seam confirmed, plus regressions from revision 03 (lost
+marquee top bulbs, pale street string lights, west block lights). Taken: marquee cap redone like the bus-shelter snow
+with its top bulb row back, bench as holdout in the tree layer, tree artifacts removed, west block in geometry with
+real text and revision 03's lights, the street seam, saturated C9 street bulbs. Not taken: tree size, foot and style
+(the owner OK'd it; size and foot come from the clearance test). Order in `roxy3d/xmas/a26/review-05-go.md`:
+fix crops on RunPod (job 24 holds a TIMING line, so no local GPU), stop for review, then the final launch.
+Page: the QA lobby passes `xmas.tree.obstacles` (the crown footprint) to its guest routes; the bench gnome spot is
+dropped by the pack's `moves` instead of moved. Codex weekly usage 66%.
