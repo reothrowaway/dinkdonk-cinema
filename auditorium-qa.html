@@ -419,6 +419,13 @@
 (() => {
   'use strict';
   const q = new URLSearchParams(location.search);
+  // Christmas makeover (owner, 5 Dec 2026: "always on, remove later"): decorations, Santa hats, holiday life and text.
+  // ?xmas=0 shows the normal room for comparison; in January the default flips. (No extra screen slide: the screen
+  // rotation was trimmed on purpose on 29 Nov; the existing slides only get holiday wording.)
+  const XMAS = q.get('xmas') !== '0';
+  if (XMAS) document.querySelectorAll('#preshow .ps-small').forEach((el) => {
+    if (el.textContent === 'Thank you for your patience') el.textContent = 'Thank you for your patience · please silence your sleigh bells';
+  });
   if (q.get('wcontain') === '0') document.getElementById('stage')?.classList.add('no-wcontain');   // (perf 29 Nov: see .w CSS)
   const BREATH = q.get('breath') === 'off' ? 0.001 : Math.max(0, Number(q.get('breath')) || 0);   // sleepers' breath steps (0 = by zoom; see the dozing code)
   let breathZoom = 1;   // the camera's zoom, kept by the camera step (walkers are drawn before the camera exists)
@@ -901,7 +908,7 @@
   });
   function tonight() {
     const film = pollFilm || (tonightFeature && { title: tonightFeature.name, poster: tonightFeature.poster });
-    $('ps-kicker').textContent = pollFilm ? 'Up next · chat voted for' : film ? 'Up next' : 'DINK DONK cinema';
+    $('ps-kicker').textContent = (pollFilm ? 'Up next · chat voted for' : film ? 'Up next' : 'DINK DONK cinema') + (XMAS ? ' · happy holidays' : '');
     $('ps-title').textContent = film ? film.title : 'Next movie coming up';
     const poster = film?.poster;
     const im = $('ps-poster');
@@ -2257,14 +2264,31 @@
   let PHONE_SHARE = clamp(Number(q.get('phones') ?? NaN) >= 0 ? Number(q.get('phones')) : 0.3, 0, 1);   // ?phones=0..1 share of phone users
   const ITEM_ART = 'roxy3d/out10/';
   let ITEMS = null;
-  fetch(`${ITEM_ART}manifest.json`, { cache: 'no-store' }).then((r) => r.json()).then((m) => {
-    ITEMS = m.items || null;
+  // Christmas (XMAS): the snowy lobby pack's usher Santa hat and cocoa cup join the list (paths kept relative to
+  // ITEM_ART, so setItemSrc and the dark pictures work as for the others); without that pack nothing changes
+  let XMAS_ITEMS = {};
+  const refreshItems = () => {
     for (const w of walkers.values()) {
       if (w.item) setItemSrc(w.item);
       if (w.cap) setItemSrc(w.cap);
       if (w.item || w.cap) placeItem(w);
     }
+  };
+  fetch(`${ITEM_ART}manifest.json`, { cache: 'no-store' }).then((r) => r.json()).then((m) => {
+    ITEMS = { ...(m.items || {}), ...XMAS_ITEMS };
+    refreshItems();
   }).catch(() => {});
+  if (XMAS) fetch('roxy3d/out10x/manifest.json', { cache: 'no-store' }).then((r) => (r.ok ? r.json() : null)).then((m) => {
+    for (const k of ['cap_santa_usher', 'cocoa']) {
+      const it = m?.items?.[k];
+      if (it?.file && Array.isArray(it.anchor)) XMAS_ITEMS[k] = { ...it, file: `../out10x/${it.file}`, file_2x: it.file_2x ? `../out10x/${it.file_2x}` : undefined };
+    }
+    if (!Object.keys(XMAS_ITEMS).length) return;
+    ITEMS = { ...(ITEMS || {}), ...XMAS_ITEMS };
+    for (const w of walkers.values()) if (w.cap?.dataset.item === 'cap_usher' && XMAS_ITEMS.cap_santa_usher) w.cap.dataset.item = 'cap_santa_usher';
+    refreshItems();
+  }).catch(() => {});
+  const usherCap = () => (XMAS && ITEMS?.cap_santa_usher ? 'cap_santa_usher' : 'cap_usher');
   // Filters at rest (perf 10 Nov). A brightness() filter is an offscreen pass each time its element's tile is drawn
   // again, and the room draws chatter tiles again all the time (animated emotes, breathing, walking). In the dark,
   // the whole film, every emote, item and litter piece carried one (~390), and the lit room 140 (the litter): the
@@ -2426,7 +2450,7 @@
     em.style.left = `${-parseFloat(em.style.width) / 2}px`;
     bod.append(em);
     // most bring something from the snack bar (owner: most should have popcorn); some check their phone once seated
-    const item = rr() < 0.85 ? itemEl(rr() < 0.2 ? 'soda' : 'popcorn') : null;
+    const item = rr() < 0.85 ? itemEl(rr() < 0.2 ? (XMAS && ITEMS?.cocoa ? 'cocoa' : 'soda') : 'popcorn') : null;
     if (item) bod.append(item);
     const phone = rr() < PHONE_SHARE ? bod.appendChild(h('div', 'phone')) : null;
     const goldRoll = rr();   // golden WEOW (drawn last, so the picks above stay what they were)
@@ -2836,6 +2860,7 @@
   function crowdReact(kind) {
     const now = performance.now();
     if (!REACT_ON || now - reactAt < 4000) return;
+    if (kind === 'sing') { singAlong(now); return; }
     reactAt = now;
     const mark = { cinema: '\u{1F64C}', clap: '\u{1F44F}', shock: '\u{1F62E}' }[kind];
     let marks = 0;
@@ -2848,6 +2873,28 @@
         if (mark && marks < 14 && walkers.get(w.key) === w && w.sitting && Math.random() < (kind === 'cinema' ? 0.6 : 0.4)) { marks++; floatAt(w, mark, '#ffe2a8', 30); }
       }, delay);
       if (kind === 'laugh' || kind === 'clap') setTimeout(hop, delay + 520);   // laughing and clapping go on a little
+    }
+  }
+  // Christmas: a combo of chat's jam emotes starts a short carol in the seats while the house lights are up (pre-show,
+  // lights up): the audience bobs on the beat, row against row like a sway, for 8 beats, and notes float up. Audience
+  // only: nothing on the screen (the screen's house organ sing-along was removed on purpose, 29 Nov). Once in 90 s.
+  if (XMAS) REACTS.push([/^(pepeJAM|JAMSTINY|catJAM|YAM|RaveDoge|Dancer|DankWave)$/, 'sing']);
+  let singAt = -1e9;
+  function singAlong(now) {
+    if (dark() || now - singAt < 90000) return;
+    singAt = reactAt = now;
+    const NOTES = ['♪', '♫', '\u{1F3B6}', '♪', '\u{1F514}'];
+    let marks = 0;
+    for (let beat = 0; beat < 8; beat++) {
+      setTimeout(() => {
+        if (dark()) return;   // the lights went down: the carol stops
+        for (const w of walkers.values()) {
+          if (!w.sitting || w.dozing || w.out || w.jan || w.usher || w.leaving || !w.seat) continue;
+          if (rows.indexOf(w.seat.row) % 2 !== beat % 2) continue;
+          w.bounce = 1;
+          if (marks < 14 && Math.random() < 0.12) { marks++; floatAt(w, NOTES[(beat + marks) % NOTES.length], '#cfeaff', 26); }
+        }
+      }, beat * 560);
     }
   }
   SB.on('combo', ({ emote, count }) => {
@@ -3234,7 +3281,7 @@
       w.nm.style.display = 'none';
       w.phone?.remove();
       w.phone = null;
-      if (cap) { w.item?.remove(); w.item = null; w.cap = w.bod.appendChild(itemEl('cap_usher')); placeItem(w); }
+      if (cap) { w.item?.remove(); w.item = null; w.cap = w.bod.appendChild(itemEl(usherCap())); placeItem(w); }
     }
     w.key = `#${id}`;
     w.nick = id;
@@ -3475,7 +3522,7 @@
     w.item?.remove();
     w.phone?.remove();
     w.item = w.phone = null;
-    w.cap = w.bod.appendChild(itemEl('cap_usher'));
+    w.cap = w.bod.appendChild(itemEl(usherCap()));
     placeItem(w);
     const portal = L.walk_route.rear_portal_to_cross_aisle;
     go(w, portal.map((p) => [...p]), usherNext);

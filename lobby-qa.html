@@ -63,6 +63,16 @@
     background: linear-gradient(170deg, #c8394a, #8c1724 70%); box-shadow: inset 0 -3px 0 #b8933f, 0 2px 3px rgba(0,0,0,.6); }
   .hat.usher { background: linear-gradient(170deg, #6a2036, #34101c 70%); box-shadow: inset 0 -3px 0 #b8933f, 0 2px 3px rgba(0,0,0,.6); }
   .hat.usher::after { content: ''; position: absolute; left: 11px; top: -4px; width: 6px; height: 6px; border-radius: 50%; background: #f0c85a; }
+  /* Christmas fallbacks, only until the snowy pack's rendered cap_santa / gift / gift_floor sprites are there */
+  .hat.santa { height: 13px; border-radius: 12px 14px 1px 1px; background: linear-gradient(170deg, #e2343f, #9a1420 70%);
+    box-shadow: inset 0 -4px 0 #f2f0ea, 0 2px 3px rgba(0,0,0,.6); }
+  .hat.santa::after { content: ''; position: absolute; right: -4px; top: -2px; width: 6px; height: 6px; border-radius: 50%; background: #f6f4ee; }
+  .carry.gift { background: linear-gradient(90deg, transparent 6px, #f2d36b 6px, #f2d36b 9px, transparent 9px), linear-gradient(160deg, #d8323c, #8e1320);
+    width: 15px; height: 13px; border-radius: 1px; }
+  .carry.gift::before { display: none; }
+  .giftbox { width: 14px; height: 12px; border-radius: 1px; pointer-events: none;
+    background: linear-gradient(90deg, transparent 5px, #f2d36b 5px, #f2d36b 8px, transparent 8px), linear-gradient(160deg, #2f9a5a, #145a32);
+    box-shadow: 0 2px 2px rgba(0,0,0,.55); }
   .ticket.torn { width: 9px; }
   .item { position: absolute; pointer-events: none; }
   .stub { position: absolute; bottom: 12px; width: 11px; height: 7px; background: linear-gradient(160deg, #f0d48a, #b8933f);
@@ -308,6 +318,12 @@
   .fightbit { position: absolute; left: 0; top: 0; font-size: 28px; line-height: 1; pointer-events: none; font-weight: 700;
     color: #ff5a4a; text-shadow: 0 1px 2px #000; filter: drop-shadow(0 1px 2px rgba(0, 0, 0, .7)); }
   .w.ko .em { rotate: -84deg; translate: 12px 6px; }
+  /* Christmas: PEPE vs YEE as a snowball fight on the sidewalk (stepSnowFight) */
+  .snowball { position: absolute; left: 0; top: 0; width: 7px; height: 7px; margin: -3.5px 0 0 -3.5px; border-radius: 50%;
+    background: radial-gradient(circle at 35% 30%, #fff, #e8eff8 58%, #b7c4d6); box-shadow: 0 1px 2px rgba(0, 0, 0, .5); pointer-events: none; }
+  .snowball.big { width: 11px; height: 11px; margin: -5.5px 0 0 -5.5px; }
+  .snowbit { position: absolute; left: 0; top: 0; width: 3px; height: 3px; margin: -1.5px 0 0 -1.5px; border-radius: 50%;
+    background: #f4f8ff; box-shadow: 0 0 2px rgba(255, 255, 255, .8); pointer-events: none; }
   .ticket { position: absolute; left: -9px; top: -6px; width: 18px; height: 11px; background: #ffd75a; border-radius: 2px;
     box-shadow: 0 0 8px rgba(255, 215, 90, .9); }
 
@@ -560,6 +576,9 @@
   const clamp = (x, a, b) => Math.min(b, Math.max(a, x));
   const rand = (a, b) => a + Math.random() * (b - a);
   const q = new URLSearchParams(location.search);
+  // Christmas makeover (owner, 5 Dec 2026: "always on, remove later"): snowy street, decorations, Santa hats, holiday
+  // life and text. ?xmas=0 shows the normal room for comparison; in January the default flips.
+  const XMAS = q.get('xmas') !== '0';
   if (q.get('wcontain') === '0') document.getElementById('stage')?.classList.add('no-wcontain');   // (perf 29 Nov: see .w CSS)
   // out = pass 1 (islands), out2 = counters on the walls + light loop, out3 = out2 + vehicles + lit_bg,
   // out4 = out3 + calmer carpet, warm light at the service points, prop loops,
@@ -602,7 +621,9 @@
   // Marquee one-liners (queue 65, L47): while line 2 is on automatic, the last 12 s of every minute it shows one of the
   // community's stock lines instead of the screen/rating row (the film title on line 1 stays). The line is picked by the
   // wall clock, so every screen shows the same one. ?mqlines=0 turns them off.
-  const MQ_LINES = ["IT'S OVER.", "I CAN'T BELIEVE THIS HAPPENED???", 'MANY SUCH CASES!', 'WAOW (BASED BASED BASED)', 'WE ARE SO BACK'];
+  // (Christmas: holiday versions; "HOME ALONE IN 5" is the community's "<movie> in 5" = never)
+  const MQ_LINES = XMAS ? ['MERRY DINKMAS!', 'HOME ALONE IN 5', 'WE ARE SO BACK (FOR XMAS)', 'NOTHINGBURGER UNDER THE TREE', "IT'S OVER. (2026)", 'HO HO HOLD ON, CONDUCTOR']
+    : ["IT'S OVER.", "I CAN'T BELIEVE THIS HAPPENED???", 'MANY SUCH CASES!', 'WAOW (BASED BASED BASED)', 'WE ARE SO BACK'];
   const MQ_LINES_ON = q.get('mqlines') !== '0';
   const mqOneLiner = () => {
     if (!MQ_LINES_ON || MARQ.custom[1]) return '';
@@ -1607,7 +1628,9 @@
       const stand = role === 'usher' ? 0 : STAFF_STEP + (STAFF_CHAIR[name] || 0);
       if (staff[role]) { setEmote(staff[role], name); staff[role].stand = stand; faceStaff(role, staff[role]); continue; }
       const w = makeFigure(role, name, '#fff', true);
-      w.cap = itemEl(role === 'usher' ? 'cap_usher' : 'cap_cashier', `hat${role === 'usher' ? ' usher' : ''}`);
+      // (Christmas: Santa hats from the snowy pack, cap_santa / cap_santa_usher, when it has them)
+      const capName = role === 'usher' ? 'cap_usher' : 'cap_cashier', santaCap = role === 'usher' ? 'cap_santa_usher' : 'cap_santa';
+      w.cap = itemEl(XMAS && ITEMS?.[santaCap]?.file ? santaCap : capName, `hat${role === 'usher' ? ' usher' : ''}`);
       w.bod.append(w.cap);
       if (w.cap.dataset.item) placeItem(w, w.cap, 'cap');
       w.u = u; w.v = v;
@@ -1689,7 +1712,8 @@
   }
   function giveCarry(w) {
     if (w.carry) return;
-    w.carry = itemEl(roll(w, 'soda') < 0.3 ? 'soda' : 'popcorn', 'carry', HELD.carry);
+    // (Christmas: the snowy pack's cocoa cup instead of the soda)
+    w.carry = itemEl(roll(w, 'soda') < 0.3 ? (XMAS && ITEMS?.cocoa ? 'cocoa' : 'soda') : 'popcorn', 'carry', HELD.carry);
     w.bod.append(w.carry);
     placeItem(w, w.carry, 'carry');
   }
@@ -3760,6 +3784,26 @@
     building.forEach(([x, y], i) => (i ? rctx.lineTo(x, y) : rctx.moveTo(x, y)));
     rctx.closePath();
     rctx.clip('evenodd');
+    if (XMAS) {
+      // Christmas: the same drops fall as flakes, slow, drifting and swaying (near ones bigger and brighter)
+      const tt = performance.now() / 1000;
+      for (const near of [false, true]) {
+        rctx.fillStyle = near ? 'rgba(235,240,255,.75)' : 'rgba(215,225,250,.5)';
+        rctx.beginPath();
+        for (const d of drops) {
+          if (d.near !== near) continue;
+          d.y += d.s * dt * 0.07;
+          d.x += d.s * dt * 0.012;
+          if (d.y > 540) { d.y = -4; d.x = Math.random() * 1000 - 40; }
+          const x = d.x + Math.sin(tt * (0.6 + d.l * 0.02) + d.s) * (near ? 4 : 2), r = near ? d.l * 0.06 : d.l * 0.05;
+          rctx.moveTo(x + r, d.y);
+          rctx.arc(x, d.y, r, 0, Math.PI * 2);
+        }
+        rctx.fill();
+      }
+      rctx.restore();
+      return;
+    }
     for (const near of [false, true]) {
       rctx.strokeStyle = near ? 'rgba(200,215,255,.42)' : 'rgba(180,200,255,.3)';
       rctx.lineWidth = near ? 1.3 : 0.8;
@@ -3970,7 +4014,7 @@
     // (2.6 px below that outline: that is where the top of the wall starts in the picture)
     j6.classList.add('items-j6');
     j6.style.clipPath = 'polygon(0 0, 47.2px 0, 47.2px 64px, 22.3px 64px, 0 42.4px)';
-    const STICKERS = [['2024', '#e9dcc0', 14, 51, -6], ['SPRING', '#ffd84a', 28, 52, 5], ['SOON', '#ff8a5a', 20, 54, -3], ['2026', '#9fe0b0', 33, 50, 7], ['SOON\u2122', '#ffd84a', 16, 52, 4], ['AFTER HL3', '#ff6a8a', 23, 53, -5]];   // (8 px further right than at first: clear of the corner the wall hides)
+    const STICKERS = [['2024', '#e9dcc0', 14, 51, -6], ['SPRING', '#ffd84a', 28, 52, 5], ['SOON', '#ff8a5a', 20, 54, -3], ['2026', '#9fe0b0', 33, 50, 7], ['SOON\u2122', '#ffd84a', 16, 52, 4], ['AFTER HL3', '#ff6a8a', 23, 53, -5]].concat(XMAS ? [['XMAS?', '#ff5c4d', 17, 51, 6]] : []);   // (8 px further right than at first: clear of the corner the wall hides)
     const stk = STICKERS.map(([t, c, x, y, r]) => { const d = h('div', 'stk', t); d.style.cssText = `left:${x}px;top:${y}px;background:${c};transform:rotate(${r}deg);display:none`; j6.append(d); return d; });
     const stick = () => { const n = 1 + Math.floor(Date.now() / 180000) % STICKERS.length; stk.forEach((d, i) => { d.style.display = i < n ? '' : 'none'; }); };
     stick();
@@ -4416,6 +4460,88 @@
     sendTurtle: () => lobbyEvents?.play('aristortle'),
     quickdraw: () => lobbyEvents?.play('quickdraw'), state: lobbyLife
   };   // test hooks
+
+  // ---------- Christmas life (XMAS, owner 5 Dec 2026: "chatter life") ----------
+  // The tree's spots come from the snowy pack's manifest (xmas.tree: the tree's foot, where a visitor stands to look,
+  // where Santa puts the gift down and three gift spots, tile u, v); nothing happens without a tree in the art.
+  // ?xmastree=1 uses the job 25 blockout's spots (tree A at the bench end) on today's art, for testing only.
+  //  - Tree visits: every 1-2.5 min a free chatter walks to the tree, stops and looks at it for a few seconds (a
+  //    sparkle or a smile floats up), then goes back to what it was doing.
+  //  - Santa: every 7-12 min a free chatter near the door puts on a Santa hat, carries a wrapped gift to the tree, says
+  //    HO HO HO and leaves the gift under it (up to three lie there; the oldest goes), then walks off; the hat comes off
+  //    a few seconds later. One Christmas trip at a time, never during a lobby event, the fight or the restroom gag.
+  let XMAS_TREE = null;
+  const XMAS_TREE_TEST = { tree: [12.72, 6.65], look: [11.68, 7.18], santa: [12.19, 6.95], gifts: [[12.56, 6.74], [12.44, 6.86], [12.68, 6.84]] };
+  const uvOk = (p) => Array.isArray(p) && p.length === 2 && p.every(Number.isFinite);
+  function setXmasTree(t) {
+    if (t && uvOk(t.tree) && uvOk(t.look) && uvOk(t.santa) && Array.isArray(t.gifts) && t.gifts.length && t.gifts.every(uvOk)) XMAS_TREE = t;
+    else if (q.get('xmastree') === '1') XMAS_TREE = XMAS_TREE_TEST;
+  }
+  const xmasLife = { treeT: rand(40, 90), santaT: rand(240, 420), trip: null, gifts: [] };
+  function xmasFree(w) { return gagFree(w) && !w.npc && w.key !== '#turtle' && w.nick !== 'Aristortle' && !w.group?.janitor && w.v > 2.9 && w.v < 8.6; }
+  function xmasPick(near) {
+    const free = [...walkers.values()].filter(xmasFree);
+    if (!free.length) return null;
+    free.sort((a, b) => Math.hypot(a.u - near[0], a.v - near[1]) - Math.hypot(b.u - near[0], b.v - near[1]));
+    return free[Math.floor(Math.random() * Math.min(free.length, 6))];   // one of the six nearest
+  }
+  const faceTree = (w) => SB.faceEmote(w.em, w.emName, (XMAS_TREE.tree[0] - w.u) - (XMAS_TREE.tree[1] - w.v));
+  function treeVisit() {
+    const w = xmasPick(XMAS_TREE.look);
+    const spot = [XMAS_TREE.look[0] + rand(-0.2, 0.2), XMAS_TREE.look[1] + rand(-0.15, 0.15)];
+    const path = w && ambientPath([w.u, w.v], spot);
+    if (!path) return;
+    xmasLife.trip = startAmbientTrip(w, path, trip => [
+      { call: () => { trip.phase = 'tree'; faceTree(w); } },
+      { wait: rand(3.5, 6), start: () => { w.bounce = Math.max(w.bounce, 0.6); floatAt(w, ['✨', '\u{1F384}', '\u{1F60D}', '✨'][Math.floor(Math.random() * 4)], '#ffe9a8'); } },
+      { call: () => returnAmbientTrip(trip) },
+    ]);
+  }
+  function dropGift() {
+    const [u, v] = XMAS_TREE.gifts[xmasLife.gifts.length % XMAS_TREE.gifts.length];
+    if (xmasLife.gifts.length >= XMAS_TREE.gifts.length) {
+      const old = xmasLife.gifts.shift();
+      old.animate([{ opacity: 1 }, { opacity: 0 }], { duration: 600 }).finished.then(() => old.remove(), () => old.remove());
+    }
+    const it = ITEMS?.gift_floor;
+    const el = it?.file ? itemEl('gift_floor', 'giftbox') : h('div', 'giftbox');
+    const [x, y] = P(u, v);
+    const [ax, ay] = it?.anchor || [7, 12];
+    Object.assign(el.style, { position: 'absolute', left: '0', top: '0', transform: `translate(${x - ax}px, ${y - ay}px)`, zIndex: String(depth(u, v)) });
+    world.append(el);
+    el.animate([{ opacity: 0 }, { opacity: 1 }], { duration: 300 });
+    xmasLife.gifts.push(el);
+  }
+  function santaVisit() {
+    const w = xmasPick([9.5, 8.4]);   // someone near the doors
+    const path = w && ambientPath([w.u, w.v], XMAS_TREE.santa);
+    if (!path) return;
+    const hat = itemEl(ITEMS?.cap_santa?.file ? 'cap_santa' : '', 'hat santa');
+    const gift = itemEl(ITEMS?.gift?.file ? 'gift' : '', 'carry gift', HELD.carry);
+    w.bod.append(hat, gift);
+    if (hat.dataset.item) placeItem(w, hat, 'cap');
+    placeItem(w, gift, 'carry');
+    if (w.carry) w.carry.style.visibility = 'hidden';
+    let dressed = true;
+    const undress = () => { if (!dressed) return; dressed = false; hat.remove(); gift.remove(); if (w.carry) w.carry.style.visibility = ''; };
+    setTimeout(undress, 60000);   // whatever happens on the way
+    xmasLife.trip = startAmbientTrip(w, path, trip => [
+      { call: () => { trip.phase = 'santa'; faceTree(w); } },
+      { wait: 1.6, start: () => { w.bounce = 1; floatAt(w, 'HO HO HO', '#ff8a7a'); } },
+      { call: () => { gift.remove(); dropGift(); floatAt(w, '\u{1F381}', '#ffe9a8'); } },
+      { wait: 1.2 },
+      { call: () => { returnAmbientTrip(trip); setTimeout(undress, 6000); } },
+    ]);
+  }
+  function stepXmasLife() {
+    if (!XMAS || !XMAS_TREE || !lobbyReady) return;
+    xmasLife.treeT -= 1; xmasLife.santaT -= 1;
+    if (fight || gag || lobbyEvents?.status().event || ownsAmbientTrip(xmasLife.trip)) return;
+    if (xmasLife.santaT <= 0) { xmasLife.santaT = rand(420, 720); santaVisit(); }
+    else if (xmasLife.treeT <= 0) { xmasLife.treeT = rand(60, 150); treeVisit(); }
+  }
+  if (XMAS) setInterval(stepXmasLife, 1000);
+  window.__xmasLife = { treeVisit: () => XMAS_TREE && treeVisit(), santaVisit: () => XMAS_TREE && santaVisit(), state: xmasLife };   // test hooks
 
   // ---------- lobby props (queue 64: L18 breaking-news TV, L23 jukebox, L24 claw machine; Briefs 89-94) ----------
   // Three rendered props: jukebox and TV from the layer pack roxy3d/out10ps (mergeProps in the art section), the claw
@@ -4979,7 +5105,16 @@ void main() {
   // 2 downpour, 3 curtains, 4 deluge (the owner's sample numbers).
   // 5th number = the streaks' fall speed (x the first tuning): 0.20-0.40, faster as it gets heavier (owner, 05 Nov:
   // 1.00 fell far faster than the baked rain; the speed drifts with the weather like the intensity does)
-  const WEATHER = {
+  // Christmas (XMAS): the same pass falls as snow (SNOW2_FS) and the five states mean flurries / steady snow / heavy
+  // snow / gusts / blizzard: fine flakes, big near flakes, gust bands, (unused), fall clock. Same names, so the panel's
+  // styles 1-4 and the weather clock work unchanged.
+  const WEATHER = XMAS ? {
+    light: [0.45, 0.15, 0, 0, 0.22],
+    steady: [1, 0.35, 0, 0, 0.26],
+    downpour: [1.1, 0.9, 0, 0, 0.3],
+    curtains: [1, 0.7, 1, 0, 0.36],
+    deluge: [1.25, 1.1, 0.55, 0, 0.44],
+  } : {
     light: [0.35, 0, 0, 0, 0.2],
     steady: [1, 0, 0, 0, 0.26],
     downpour: [1, 1, 0, 0, 0.34],
@@ -5126,7 +5261,7 @@ void main() {
       for (let p = 0; p < ld.data.length; p += 4) ld.data[p + 3] = Math.min(255, cd[p] * 3);
       lg.putImageData(ld, 0, 0);
       ag.drawImage(lit, 0, 0);
-      rain2 = glLayer($('rain2'), RAIN2_FS, { uL: airL, uC: ctch, uM: m }, 0, RAIN2_GAIN);
+      rain2 = glLayer($('rain2'), XMAS ? SNOW2_FS : RAIN2_FS, { uL: airL, uC: ctch, uM: m }, 0, RAIN2_GAIN);
       if (rain2) {
         rain2.uW = rain2.gl.getUniformLocation(rain2.pr, 'uW');
         rain2.uS = rain2.gl.getUniformLocation(rain2.pr, 'uS');
@@ -5326,6 +5461,74 @@ void main() {
     vec3 Lc;
     float cr = crowns(px, 7.0, 2.2, 0.35, 1.6, Lc);
     col += (Lc * 2.0 + vec3(0.02)) * cr * 0.65 * uW.w;
+  }
+  col = col * uGain + fg;
+  gl_FragColor = vec4(col, clamp(max(col.r, max(col.g, col.b)), 0.0, 1.0));
+}`;
+  // Christmas (XMAS): the extra rain falls as snow. Same inputs, mask and foreground video (the snowy pack's own
+  // foreground weather comes in as uV like rain_fg); flakes in three depths (far fine, mid, near big), each one
+  // drifting with the wind and swaying on its own, lit by the lamps and neon around it like the rain, brighter in
+  // headlight cones; gusts sweep density across in bands. Slow: 45-90 px/s at 1080p (rain: 100-210).
+  const SNOW2_FS = `
+precision highp float;
+uniform sampler2D uL, uC, uM, uV;
+uniform vec2 uRes;
+uniform float uT, uGain, uVid, uS;
+uniform vec4 uW;   // weights: fine flakes, big near flakes, gust bands, (unused)
+uniform vec4 uHL[4];
+float hash(vec2 p) { p = fract(p * vec2(123.34, 456.21)); p += dot(p, p + 45.32); return fract(p.x * p.y); }
+float noise(vec3 p) {
+  vec3 i = floor(p), f = fract(p);
+  f = f * f * (3.0 - 2.0 * f);
+  float n0 = mix(mix(hash(i.xy + i.z * 17.0), hash(i.xy + vec2(1, 0) + i.z * 17.0), f.x),
+                 mix(hash(i.xy + vec2(0, 1) + i.z * 17.0), hash(i.xy + vec2(1, 1) + i.z * 17.0), f.x), f.y);
+  float n1 = mix(mix(hash(i.xy + (i.z + 1.0) * 17.0), hash(i.xy + vec2(1, 0) + (i.z + 1.0) * 17.0), f.x),
+                 mix(hash(i.xy + vec2(0, 1) + (i.z + 1.0) * 17.0), hash(i.xy + vec2(1, 1) + (i.z + 1.0) * 17.0), f.x), f.y);
+  return mix(n0, n1, f.z);
+}
+float fbm(vec3 p) { float v = 0.0, a = 0.5; for (int i = 0; i < 4; i++) { v += a * noise(p); p = p * 2.03 + 7.1; a *= 0.5; } return v; }
+// one depth of flakes: the sky is cut into cs-px cells that fall (speed) and drift sideways with the wind; a cell
+// holds one flake with probability prob, placed in its middle part and swaying around it, a soft dot of radius size
+float flakes(vec2 px, float cs, float speed, float drift, float size, float prob, float seed) {
+  vec2 p = vec2(px.x + uS * speed * drift, px.y - uS * speed);
+  vec2 id = floor(p / cs);
+  float r = hash(id + seed);
+  if (r > prob) return 0.0;
+  vec2 f = p - id * cs;
+  vec2 c = (0.32 + 0.36 * vec2(hash(id + seed + 1.3), hash(id + seed + 2.7))) * cs;
+  float ph = hash(id + seed + 3.9) * 6.2832;
+  c.x += sin(uT * (0.7 + 0.8 * hash(id + seed + 5.1)) + ph) * cs * 0.14;
+  c.y += cos(uT * (0.5 + 0.6 * hash(id + seed + 6.3)) + ph) * cs * 0.05;
+  float s = size * (0.65 + 0.7 * hash(id + seed + 4.2));
+  return smoothstep(s, s * 0.25, length(f - c)) * (0.55 + 0.45 * hash(id + seed + 9.0));
+}
+void main() {
+  vec2 px = vec2(gl_FragCoord.x, uRes.y - gl_FragCoord.y);
+  vec2 mk = texture2D(uM, px / uRes).rg;
+  vec3 fg = uVid > 0.5 ? texture2D(uV, px / uRes).rgb * step(0.5, mk.g) : vec3(0.0);
+  if (mk.r < 0.5) { gl_FragColor = vec4(fg, max(fg.r, max(fg.g, fg.b))); return; }
+  vec3 La = (texture2D(uL, px / uRes).rgb + texture2D(uL, (px + vec2(0.0, 30.0)) / uRes).rgb
+           + texture2D(uL, (px + vec2(-24.0, 12.0)) / uRes).rgb + texture2D(uL, (px + vec2(24.0, 12.0)) / uRes).rgb) * 0.25;
+  vec3 tint = vec3(0.78, 0.82, 0.9) * 0.34 + La * 1.6;   // snow is whiter than rain and holds more of the light
+  float a = 0.0;
+  if (uW.x > 0.01) a += uW.x * (flakes(px, 9.0, 175.0, 0.22, 0.95, 0.42, 1.0) * 0.5
+                              + flakes(px + 3.0, 15.0, 235.0, 0.28, 1.35, 0.45, 2.0) * 0.75);
+  if (uW.y > 0.01) a += uW.y * flakes(px, 36.0, 330.0, 0.34, 2.5, 0.42, 3.0) * 0.95;
+  if (uW.z > 0.01) {
+    float g = smoothstep(0.35, 0.75, fbm(vec3(px.x * 0.003 + uT * 0.3, px.y * 0.0015 - uT * 0.05, uT * 0.05)));
+    a *= mix(1.0, 0.15 + 2.0 * g, uW.z);
+  }
+  vec3 col = tint * a;
+  for (int i = 0; i < 4; i++) {
+    if (uHL[i].w < 0.01) continue;
+    vec2 d = px - uHL[i].xy;
+    vec2 ax = uHL[i].z * vec2(0.8944, 0.4472);
+    float along = dot(d, ax);
+    if (along < -4.0 || along > 340.0) continue;
+    float lat = length(d - ax * along + vec2(0.0, 10.0));
+    float wd = 16.0 + along * 0.36;
+    float I = uHL[i].w * smoothstep(wd, wd * 0.2, lat) * smoothstep(340.0, 30.0, along) * smoothstep(-4.0, 6.0, along) / (1.0 + along / 150.0);
+    col += vec3(1.0, 0.95, 0.82) * I * (a * 4.0 + 0.09);
   }
   col = col * uGain + fg;
   gl_FragColor = vec4(col, clamp(max(col.r, max(col.g, col.b)), 0.0, 1.0));
@@ -5787,6 +5990,10 @@ void main() {
   // it was (10.95, 6.35), between the two talk spots, where the claw machine now hides the lower half of the cloud;
   // here the whole cloud stands above the machine's top)
   const FIGHT_AT = [10.75, 5.0];
+  // Christmas (XMAS): the fight is a snowball fight outside, on the snowy near sidewalk west of the canopy (job 25
+  // blockout: snowball area u 3.42-6.20, v 9.29-10.14, clear of the shelter, the lamp and the bus lane). The two
+  // marks stand 1.7 m apart along the sidewalk so the throws read at stream size.
+  const SNOW_AT = [4.85, 9.72];
   let fight = null;
   // like a gag's pick, but someone on their way to a door still counts while they are in the lobby (when the doors are
   // open, everyone is on their way in; the fight is a detour of ~15 s, then they go on)
@@ -5798,6 +6005,7 @@ void main() {
     return ok && !w.npc && w.key !== '#turtle' && w.nick !== 'Aristortle' && w.v > 2.9 && w.v < 8.6 && !w.group?.janitor && w !== lobbyLife.turtle;
   }
   function fightMarks() {
+    if (XMAS) return [[SNOW_AT[0] - 0.85, SNOW_AT[1] + 0.04], [SNOW_AT[0] + 0.85, SNOW_AT[1] - 0.04]];
     return [[FIGHT_AT[0] - 0.32, FIGHT_AT[1] + 0.12], [FIGHT_AT[0] + 0.32, FIGHT_AT[1] - 0.12]];
   }
   function manualFightPair(candidates) {
@@ -5840,6 +6048,103 @@ void main() {
     }
     fight = null;
   }
+  // Christmas (XMAS): PEPE vs YEE as a snowball fight on the sidewalk (SNOW_AT). They square off and taunt, then trade
+  // ten snowballs, each a white ball arcing from the thrower's hand to the other (some miss and burst on the snow), a
+  // hit makes the target flinch; bystanders turn to watch and some cheer. The last, bigger throw knocks the loser flat
+  // in a burst of snow; "YEE WINS!" / "PEPE WINS!" stays 5.5 s as in the fight, then the loser gets up and they go on.
+  function snowBurst(f, x, y, big) {
+    for (let i = 0; i < (big ? 11 : 6); i++) {
+      const p = h('i', 'snowbit');
+      (f.bits ||= new Set()).add(p);
+      fx.append(p);
+      const a = -Math.PI * (0.1 + 0.8 * Math.random()), d = rand(6, big ? 22 : 13);
+      p.animate([
+        { transform: `translate(${x}px, ${y}px)`, opacity: 1 },
+        { transform: `translate(${x + Math.cos(a) * d}px, ${y + Math.sin(a) * d * 0.7}px)`, opacity: 0.9, offset: 0.55 },
+        { transform: `translate(${x + Math.cos(a) * d * 1.3}px, ${y + Math.sin(a) * d * 0.2 + 6}px)`, opacity: 0 },
+      ], { duration: big ? 620 : 420, easing: 'ease-out' }).onfinish = () => { p.remove(); f.bits.delete(p); };
+    }
+  }
+  function throwSnowball(f, from, to, hit, big) {
+    if (fight !== f || from.gone || to.gone) return;
+    from.bounce = Math.max(from.bounce, 0.5);   // the wind-up
+    const [x0, y0] = P(from.u, from.v, 34);
+    const [x1, y1] = hit ? P(to.u, to.v, 26) : P(to.u + rand(-0.45, 0.45), to.v + rand(0.25, 0.55), 0);
+    const el = h('div', `snowball${big ? ' big' : ''}`);
+    (f.bits ||= new Set()).add(el);
+    fx.append(el);
+    const lift = 30 + Math.hypot(x1 - x0, y1 - y0) * 0.2, frames = [];
+    for (let i = 0; i <= 10; i++) { const s = i / 10; frames.push({ transform: `translate(${x0 + (x1 - x0) * s}px, ${y0 + (y1 - y0) * s - Math.sin(s * Math.PI) * lift}px)` }); }
+    el.animate(frames, { duration: big ? 640 : 520 }).onfinish = () => {
+      el.remove(); f.bits.delete(el);
+      if (fight !== f) return;
+      snowBurst(f, x1, y1, big);
+      if (hit && !big && !to.gone) {
+        to.bounce = Math.max(to.bounce, 0.8);
+        if (Math.random() < 0.35) floatAt(to, ['\u{1F976}', '\u{1F635}', '❄️'][Math.floor(Math.random() * 3)], '#dff4ff');
+      }
+    };
+  }
+  function stepSnowFight(f, now) {
+    f.fightAt ||= now;
+    const t = now - f.fightAt;
+    const TAUNT = 1400, VOLLEY = 8500;
+    if (!f.crowd) {
+      f.crowd = true;
+      let n = 0;
+      for (const w of figures) {
+        if (n >= 6 || w === f.a || w === f.b || w.staff || w.npc || w.gone || w.removing || w.alpha < 0.9) continue;
+        if (Math.hypot(w.u - SNOW_AT[0], w.v - SNOW_AT[1]) > 4.5) continue;
+        n++;
+        SB.faceEmote(w.em, w.emName, (SNOW_AT[0] - w.u) - (SNOW_AT[1] - w.v));
+        if (n % 2) setTimeout(() => { if (fight === f && !w.gone) { w.bounce = 1; floatAt(w, n % 3 ? '\u{1F44F}' : '\u{1F62E}', '#ffe27a'); } }, rand(1500, 7000));
+      }
+    }
+    if (t < TAUNT) {
+      const k = Math.floor(t / 450);
+      if (k !== f.k) {
+        f.k = k;
+        const w = k % 2 ? f.b : f.a;
+        floatAt(w, ['\u{1F624}', '❄️', '\u{1F620}', '\u{1FAF5}'][k % 4], '#dff4ff');
+        w.bounce = Math.max(w.bounce, 0.7);
+      }
+      return;
+    }
+    if (t < TAUNT + VOLLEY) {
+      const k = Math.floor((t - TAUNT) / 850);
+      if (k !== f.k2) { f.k2 = k; throwSnowball(f, k % 2 ? f.b : f.a, k % 2 ? f.a : f.b, Math.random() < 0.7, false); }
+      return;
+    }
+    const tr = t - TAUNT - VOLLEY;
+    if (!f.result) {
+      const yee = isYee(f.a.emName) ? f.a : f.b, pepe = yee === f.a ? f.b : f.a;
+      const yeeWins = Math.random() < 0.5;
+      const [win, lose] = yeeWins ? [yee, pepe] : [pepe, yee];
+      f.result = yeeWins ? 'yee' : 'pepe';
+      f.win = win; f.lose = lose;
+      throwSnowball(f, win, lose, true, true);   // the last, big one
+    }
+    if (tr >= 650 && !f.banner) {
+      const { win, lose } = f;
+      lose.el.classList.add('ko');   // knocked flat into the snow
+      lose.bounce = 0;
+      win.bounce = 1;
+      setTimeout(() => { if (fight === f && !win.gone) { win.bounce = 1; floatAt(win, '\u{1F4AA}', '#ffe27a'); } }, 500);
+      const [cx, cy] = P(SNOW_AT[0], SNOW_AT[1]);
+      const el = f.banner = h('div', `fightwin ${f.result}`, `❄ ${f.result === 'yee' ? 'YEE' : 'PEPE'} WINS! ❄`);
+      fx.append(el);
+      el.animate([
+        { transform: `translate(${cx}px, ${cy - 110}px) translate(-50%, 0) scale(.6)`, opacity: 0 },
+        { transform: `translate(${cx}px, ${cy - 118}px) translate(-50%, 0) scale(1.1)`, opacity: 1, offset: 0.05 },
+        { transform: `translate(${cx}px, ${cy - 118}px) translate(-50%, 0) scale(1)`, opacity: 1, offset: 0.9 },
+        { transform: `translate(${cx}px, ${cy - 126}px) translate(-50%, 0) scale(1)`, opacity: 0 },
+      ], { duration: 5500, easing: 'ease-out' }).onfinish = () => el.remove();
+    }
+    const ks = Math.floor(tr / 700);
+    if (f.lose && tr > 650 && tr < 3200 && ks !== f.ks) { f.ks = ks; floatAt(f.lose, ks % 2 ? '\u{1F976}' : '❄️', '#dff4ff'); }
+    if (f.lose && tr >= 3400 && f.lose.el.classList.contains('ko')) { f.lose.el.classList.remove('ko'); f.lose.bounce = 0.6; floatAt(f.lose, '\u{1F633}', '#ffb3c8'); }
+    if (tr > 6000) endFight(f, true);
+  }
   function stepFight() {
     const now = performance.now();
     const f = fight;
@@ -5849,6 +6154,7 @@ void main() {
       if (director.follow?.w === f.a) director.follow.endAt = Math.max(director.follow.endAt, now + 14000);
       return;
     }
+    if (XMAS) { stepSnowFight(f, now); return; }
     // The Sims way (owner, 12 Nov 2026): first they square off and trade insults (angry faces, a shove), then one big
     // dust cloud swallows both and rolls about on the spot while fists, feet, stars and swear symbols fly out of it;
     // bystanders turn to watch and some cheer. When it clears, the winner flexes, the loser lies on the floor seeing
@@ -5959,7 +6265,7 @@ void main() {
 
   const nativeIncidents = {
     'yee-vs-pepe': {
-      automatic: FIGHT_ON, anchor: () => FIGHT_ON ? FIGHT_AT : null, minCast: 2, duration: 15,
+      automatic: FIGHT_ON, anchor: () => FIGHT_ON ? (XMAS ? SNOW_AT : FIGHT_AT) : null, minCast: 2, duration: XMAS ? 18 : 15,
       ownsFollow: () => fight?.shot && fight.shot === director.follow,
       selectCast(candidates, anchors, named, cue) {
         if (cue?.manual) return manualFightPair(candidates);
@@ -7369,6 +7675,7 @@ void main() {
     }
     if (m.umbrella?.open && m.umbrella?.fold) UMB = m.umbrella;
     if (m.items && typeof m.items === 'object') ITEMS = m.items;
+    if (XMAS) setXmasTree(m.xmas?.tree);
     if (m.vehicles && typeof m.vehicles === 'object') {
       VEH = m.vehicles;
       if (m.lanes) LANES = { ...LANES, ...m.lanes };
