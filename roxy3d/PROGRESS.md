@@ -4617,7 +4617,7 @@ Each lobby variant preserved 14 round-trip guest routes and cleared the projecte
 
 **Phase B, 5 Dec 2026 (Astra).** Both boards and both editable blockouts are in `roxy3d/xmas/`. The RunPod RTX 4090 built both original-camera scenes and rendered them with the six-sample flat-color Cycles fallback after Workbench reported missing EGL. The returned archive hash, both decoded scene files and board dimensions (1280 × 720 lobby, 1920 × 1080 auditorium) passed. The bench-end and stage-right trees read best in the pictures. The lobby board marks the occluded ticket-end alternative with a dashed outline. The two sequential pod allocations, including the first SSH timeout, cost $0.048350 combined by balance change. Cleanup confirmed zero pods and volumes and $0/hour. Receipts and paths are in `roxy3d/NOTES-A25-xmas-blockout.md`. Weekly Codex usage read 48% used.
 
-5 Dec 2026 ~16:15 — (Claude, Christmas session) **Blockouts approved on the owner's behalf** (his overnight mandate).
+5 Dec 2026 ~15:55 — (Claude, Christmas session) **Blockouts approved on the owner's behalf** (his overnight mandate).
 Astra job 25 done (`7a751740`, [NOTES-A25](NOTES-A25-xmas-blockout.md)): both boards (`roxy3d/xmas/blockout-xmas-lobby01.png`,
 `blockout-xmas-aud01.png`, local) rendered on RunPod for $0.05 (first pod's SSH timed out and was deleted; the second,
 an RTX 4090 in EU-RO-1, had no EGL, so a flat-colour Cycles fallback; 0 pods, $0/h after). RunPod balance was $9.73
@@ -4640,4 +4640,4 @@ the rainy lobby and undecorated rooms (~$10 to re-render, more than the balance)
 - Astra job 26 next (brief `roxy3d/ASTRA-26-christmas-design-and-production.md`): styled designs (research, ImageGen,
   Blender drafts, three-image sheets, Opus review loop), then production of `out10x` + winter marquee + auditorium
   Christmas plates + sprites. Codex weekly usage 49%.
-- Astra job 26 started ~16:20, Codex session `01a246ee-03b4-7630-9cf6-3f44c4e507dd`, log `roxy3d/xmas/a26/astra-run.log` (local).
+- Astra job 26 started ~16:00, Codex session `01a246ee-03b4-7630-9cf6-3f44c4e507dd`, log `roxy3d/xmas/a26/astra-run.log` (local).

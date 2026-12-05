@@ -16,7 +16,7 @@ resumes this session with the review's points or the go-ahead. Nothing goes live
 
 ## Approved layout
 
-Approved by Claude on the owner's behalf (5 Dec ~16:10), with the independent Opus review of your job 25 boards
+Approved by Claude on the owner's behalf (5 Dec ~15:55), with the independent Opus review of your job 25 boards
 (verdict: approve with picks). Everything in `NOTES-A25-xmas-blockout.md` stands, with these picks and changes:
 
 - **Lobby tree A** (bench end, (12.72, 6.65), 1.62 m). Tree B is dropped.
@@ -122,6 +122,14 @@ designs are approved.
   (tile units: the tree's foot, where a visitor stands to look at it, where Santa stands to put the gift down, and
   three gift spots under it), the Yule log TV frames (key `tv_yule`, frames on the TV's `screen_quad`, with fps) and
   the four menu board states in the shape batch B used for its boards.
+- **How the page finds the winter packs** (Claude wired this on the branch, 5 Dec ~16:00): `out10x/manifest.json`
+  names its layer packs in `brief104.layer_packs` like `out10t` does (`{"props": ..., "marquee": "out10xm",
+  "leader": "out10xl"}`; point a kind at the `out10t*` pack when it doesn't change), and its items pack in
+  `xmas.items_pack` (`"out10xitems"`). `out10xitems` = a full copy of `out10titems` (`shared/lobby-items.js` reads
+  it the same way) with (a) the holiday menu board states under the same keys (`soda`, `soda-alternate`, `nachos`,
+  `nachos-alternate`) and (b) winter versions of the `bridge-*` street patches: if the winter master is rendered
+  without the BRIDGE OUT board, crop those patches from the winter plates (no render needed). The poll screen pack
+  `out10tpoll` stays as it is (inside the building).
 - **Auditorium:** the Christmas plates (lights up and down) and every depth layer that changes, staged like draft 15
   (`NOTES-A02-moody-auditorium.md`, Production 15) under a new draft number in `roxy3d/qa11/`, same layout contract
   (same seats, aisles, corridor) so only pictures change.

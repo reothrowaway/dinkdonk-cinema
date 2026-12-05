@@ -579,6 +579,7 @@
   // Christmas makeover (owner, 5 Dec 2026: "always on, remove later"): snowy street, decorations, Santa hats, holiday
   // life and text. ?xmas=0 shows the normal room for comparison; in January the default flips.
   const XMAS = q.get('xmas') !== '0';
+  let WINTER = false;   // the snowy pack is in (manifest "weather": "snow"): no rain-only page effects (setupArt)
   if (q.get('wcontain') === '0') document.getElementById('stage')?.classList.add('no-wcontain');   // (perf 29 Nov: see .w CSS)
   // out = pass 1 (islands), out2 = counters on the walls + light loop, out3 = out2 + vehicles + lit_bg,
   // out4 = out3 + calmer carpet, warm light at the service points, prop loops,
@@ -607,7 +608,7 @@
     ART_DIR = (q.get('artdir') || LOOK_DIRS[LOOK]).replace(/[^a-z0-9_-]/gi, '');
     ART = `roxy3d/${ART_DIR}/`;
     // out10s, out10r and out10t carry their own mist maps
-    MIST_DIR = `roxy3d/${(q.get('mistdir') || (['out10s', 'out10r', 'out10t'].includes(ART_DIR) ? ART_DIR : 'out10mist')).replace(/[^a-z0-9_-]/gi, '')}/`;
+    MIST_DIR = `roxy3d/${(q.get('mistdir') || (['out10s', 'out10r', 'out10t', 'out10x'].includes(ART_DIR) ? ART_DIR : 'out10mist')).replace(/[^a-z0-9_-]/gi, '')}/`;
     lookSettled();
   }
   settleLook(URL_LOOK);   // one look: no wait for the panel's settings
@@ -3421,7 +3422,8 @@
       if (w.gait?.crawl) { s = 0; lift = 0; bouncing = false; tilt *= 0.5 * (w.gait.wobble || 1); }   // crawlers and sneakers don't hop
       // landing on wet pavement: splash ring
       if (w.lastC != null && w.lastC < 0.5 && c >= 0.5) {
-        if (w.v > 9.15) { if (!underMarquee(w.u, w.v) && Math.random() < 0.6) splash(w.u, w.v); } else if (w.wetSteps > 0) { w.wetSteps--; wetPrint(w.u, w.v); }
+        // (winter: no splash rings on snow; the boot prints indoors stay, as thawing slush)
+        if (w.v > 9.15) { if (!WINTER && !underMarquee(w.u, w.v) && Math.random() < 0.6) splash(w.u, w.v); } else if (w.wetSteps > 0) { w.wetSteps--; wetPrint(w.u, w.v); }
       }
       w.lastC = c;
     } else if (!w.staff && !w.reFreeze) {
@@ -4869,7 +4871,8 @@
       if (k !== (w.lt || null)) { w.lt = k; if (k) w.el.dataset.lt = k; else delete w.el.dataset.lt; }
     }
     if (!REFL_ON) return;
-    const wet = !!w.out && !w.staff && !w.jan && !w.ride && w.alpha > 0.5 && !underMarquee(w.u, w.v) && !!w.em;
+    // (winter: no mirror image on snow-covered pavement, Opus review 5 Dec 2026)
+    const wet = !WINTER && !!w.out && !w.staff && !w.jan && !w.ride && w.alpha > 0.5 && !underMarquee(w.u, w.v) && !!w.em;
     if (w.wet !== wet) {
       w.wet = wet;
       w.ground.classList.toggle('wet', wet);
@@ -7451,6 +7454,7 @@ void main() {
   }
   let lobbyItems = null;
   function setupArt(m) {
+    WINTER = XMAS && m.weather === 'snow';
     if (m.scene_light) loadSceneLight(m.scene_light);   // the moody look's interior light for the chatters (Brief 104)
     buildSlop(m);
     document.body.classList.add('art');
@@ -7491,7 +7495,7 @@ void main() {
         loop.src = ART + (want ? m.light_loop_2x : m.light_loop);
         loop.play().catch(() => {});
       };
-      const dry = q.get('mqdry') !== '0' ? buildMarqueeDry(m.base || m.bg) : null;   // no rain rings under the marquee's roof
+      const dry = q.get('mqdry') !== '0' && !WINTER ? buildMarqueeDry(m.base || m.bg) : null;   // (winter: no rain rings to cover)   // no rain rings under the marquee's roof
       playLoop(loop, two ? m.light_loop_2x : m.light_loop, () => { baseOk = true; if (dry) dry.style.display = 'block'; sync(); }, () => {
         baseOk = false;
         if (dry) dry.style.display = 'none';   // the lit still has no baked rain to cover
@@ -7585,7 +7589,7 @@ void main() {
     }
     // ImageGen fixtures on the ticket wall and counter. Their depths follow the
     // supporting slices so the room's own walkers and foreground glass can pass in front.
-    if (PROPS_ON && ['out10s', 'out10t'].includes(ART_DIR)) {
+    if (PROPS_ON && ['out10s', 'out10t', 'out10x'].includes(ART_DIR)) {   // (out10x: the Christmas snowy copy of out10t)
       for (const [name, x, y, width, z] of [
         ['payphone', 799, 490, 40, 1792],
         ['gumball', 1169, 650, 33, 2343],
@@ -7594,7 +7598,7 @@ void main() {
         im.alt = '';
         im.decoding = 'async';
         im.src = 'concepts/cinema-mods/lobby-props/' + name + '.webp';
-        const light = ART_DIR === 'out10t' ? (name === 'payphone' ? .68 : .98) : .88;
+        const light = ['out10t', 'out10x'].includes(ART_DIR) ? (name === 'payphone' ? .68 : .98) : .88;
         Object.assign(im.style, { left: x + 'px', top: y + 'px', width: width + 'px', height: 'auto',
           zIndex: String(z), filter: 'brightness(' + light + ') drop-shadow(1px 1px 1px #1b1017ab)' });
         im.classList.add('items-fixture');
@@ -7714,9 +7718,11 @@ void main() {
     wcWrap.style.transform = `translate(${x}px, ${y}px) translate(-50%, -100%)`;
     setWC(!!wcBusy);
     if (m.brief96) bakedBy96(m);   // (after the occluders and prop loops: it needs the entrance_neon pictures)
-    if (ART_DIR === 'out10t' && window.createLobbyItems) {
+    // (Christmas: the snowy pack names its own copy of the items pack, manifest.xmas.items_pack, e.g. out10xitems)
+    const itemsPack = ART_DIR === 'out10t' ? 'out10titems' : String(m.xmas?.items_pack || '').replace(/[^a-z0-9_-]/gi, '');
+    if (itemsPack && window.createLobbyItems) {
       lobbyItems = window.createLobbyItems({ world, menus: SLOP, gnome, birds: street2.pigeons,
-        props: PROPS_ON, bridge: q.get('bridge') === '1', plate: () => artImgs[0][1] });
+        props: PROPS_ON, bridge: q.get('bridge') === '1', plate: () => artImgs[0][1], dir: `roxy3d/${itemsPack}/` });
       lobbyItems.resolution(m.scale2x && dpr() > 1.3);
     }
     if (m.layout === 3) buildFrontDoors();   // glass doors in the entrance (15 Nov 2026; the layout-3 glass front)
@@ -8055,7 +8061,7 @@ void main() {
     const standee = artImgs.filter(([, f]) => /corridor_standee_1(_00)?(@2x)?\.png$/.test(f)).map(([im]) => im);
     Object.assign(pollScreen, { el, cloth, img, standee });
     buildProjector();
-    if (ART_DIR === 'out10t' && window.createPollLayers) {
+    if (['out10t', 'out10x'].includes(ART_DIR) && window.createPollLayers) {
       pollScreen.layers = window.createPollLayers({ world, legacy: pollScreen, width: PS.W - 20,
         height: PS.H - 34, enabled: () => POLLSCREEN });
       pollScreen.layers.resolution(art.scale2x && dpr() > 1.3);
