@@ -169,7 +169,7 @@ def decorate(scene):
     coll=collection('street snow and plowed lanes')
     snow_surfaces(scene,coll)
     reflected_practicals(coll)
-    tree(collection('bench-end fir'),p,(12.72,-6.65,.015),.21,1.62)
+    tree(collection('bench-end fir'),p,(12.72,-6.65,.015),.78,3.12)
     coll=collection('marquee front and east return')
     for a,b,count in [((7.2,-10.25,2.10),(11.8,-10.25,2.10),6),
                       ((11.84,-10.22,2.10),(11.84,-9,2.10),2)]:
@@ -217,4 +217,6 @@ def decorate(scene):
     coll=collection('concession readerboards')
     menu(coll,p,'SODA',1181.5,594,105,['EGGNOG SLOP  $2.75','CODE DESTINY: 0% OFF'])
     menu(coll,p,'NACHOS',1298.5,652.5,109,['HOT COCOA  $3.25','NOTHINGBURGER STOCKING'])
+    from xmas_snow26 import holiday_lobby
+    holiday_lobby(scene,collection('Christmas | drifts and festive street'))
     scene['xmas.tree']=json.dumps({'tree':[12.72,6.65],'look':[11.68,7.18],'santa':[12.45,7.35],'gifts':GIFTS})

@@ -23,7 +23,7 @@ def counter_point(x,y,z):
 
 
 def render():
-    bpy.ops.wm.open_mainfile(filepath=str(OUT/'styled_xmas_lobby02.blend'),load_ui=False)
+    bpy.ops.wm.open_mainfile(filepath=str(OUT/'styled_xmas_lobby03.blend'),load_ui=False)
     sc=bpy.context.scene
     p=palette()
     props=collection('Christmas | sprite exposures')
@@ -82,6 +82,10 @@ def render():
         pts=[world_to_camera_view(sc,sc.camera,o.matrix_world@Vector(pt)) for o in objects for pt in o.bound_box]
         xs,ys=[1920*q.x for q in pts],[1080*(1-q.y) for q in pts]
         boxes[key]=[math.floor(min(xs))-2, math.floor(min(ys))-2, math.ceil(max(xs))+2, math.ceil(max(ys))+2]
+    # Retain the editable lineup and frame the one item reopened by the reviewer.
+    for o in visible:
+        o.visible_camera=o in groups['janny']
+    boxes={'janny':boxes['janny']}
     x0=min(b[0] for b in boxes.values())-3
     y0=min(b[1] for b in boxes.values())-3
     x1=max(b[2] for b in boxes.values())+3
@@ -90,7 +94,8 @@ def render():
     sc.render.border_min_x,sc.render.border_max_x=x0/1920,x1/1920
     sc.render.border_min_y,sc.render.border_max_y=1-y1/1080,1-y0/1080
     (OUT/'a26/items-camera.json').write_text(json.dumps({'rect':[x0,y0,x1,y1],'boxes':boxes,'scale':scale},indent=2))
-    bpy.ops.wm.save_as_mainfile(filepath=str(OUT/'styled_xmas_items02.blend'),compress=True,relative_remap=True)
+    bpy.ops.file.pack_all()
+    bpy.ops.wm.save_as_mainfile(filepath=str(OUT/'styled_xmas_items03.blend'),compress=True,relative_remap=True)
     started=time.perf_counter()
     bpy.ops.render.render(write_still=True)
     (OUT/'a26/time-items.json').write_text(json.dumps({'seconds':time.perf_counter()-started,'samples':sc.cycles.samples}))

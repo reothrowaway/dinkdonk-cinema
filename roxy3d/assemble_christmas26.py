@@ -44,25 +44,23 @@ def gift_preview(raw, floor_gift):
     return preview
 
 
-def rooms(floor_gift):
+def rooms():
     today=Image.open(INPUT/'qa10/draft37-gamer-lobby.png').convert('RGB')
-    raw=Image.open(OUT/'draft-lobby02.png')
-    final=gift_preview(raw,floor_gift)
-    sheet('lobby','Lobby',today,Image.open(OUT/'concept-lobby01.png'),final,True,
-          caption='Two page-drawn gifts shown at load. The Blender plate leaves these spots clear.')
+    raw=Image.open(OUT/'draft-lobby03.png')
+    sheet('lobby','Lobby',today,Image.open(OUT/'concept-lobby03.png'),raw,True)
     layout=json.loads((INPUT/'qa11/cinema_layout_15.json').read_bytes())['screen']['corners_1920x1080']
     mask=Image.new('L',(1920,1080))
     ImageDraw.Draw(mask).polygon([tuple(layout[k]) for k in ['TL','TR','BR','BL']],fill=255)
     for state in ['up','down']:
         today=Image.open(INPUT/f'aud-moody/cinema_moody_{state}04.png').convert('RGB')
-        raw=OUT/f'styled-aud-{state}02.png'
-        draft=OUT/f'draft-aud-{state}02.png'
+        raw=OUT/f'styled-aud-{state}03.png'
+        draft=OUT/f'draft-aud-{state}03.png'
         result=Image.open(raw if raw.exists() else draft).convert('RGB')
         result.paste(today,(0,0),mask)
         assert not ImageChops.multiply(ImageChops.difference(today,result).convert('L'),mask).getbbox()
         if raw.exists():
             result.save(draft)
-        sheet('aud-'+state,'Auditorium   /   Lights '+state,today,Image.open(OUT/f'concept-{state}01.png'),result,True)
+        sheet('aud-'+state,'Auditorium   /   Lights '+state,today,Image.open(OUT/f'concept-{state}03.png'),result,True)
 
 
 def sheet(key,title,today,concept,render,room=False,caption=None):
@@ -83,7 +81,7 @@ def sheet(key,title,today,concept,render,room=False,caption=None):
             center_fit(canvas,im,(x+margin,head+margin,width-2*margin,height-2*margin),not room)
     if caption:
         draw.text((16,head+height+14),caption,font=font(41,True),fill='#fff4dc')
-    canvas.save(OUT/f'compare-{key}02.jpg',quality=95,subsampling=0)
+    canvas.save(OUT/f'compare-{key}03.jpg',quality=95,subsampling=0)
 
 
 def pair(ims):
@@ -96,7 +94,7 @@ def pair(ims):
 def item_sprites():
     # The retained individual exposures also allow rebuilding sheets after scratch cleanup.
     if not (TEMP/'items-camera.png').exists() and not (TEMP/'items-camera.json').exists():
-        return {key:Image.open(OUT/f'item-{key}02.png').convert('RGBA')
+        return {key:Image.open(OUT/f'item-{key}03.png').convert('RGBA')
                 for key in [*KEYS,'gift_floor','soda-alt','nachos-alt']}
     data=json.loads((TEMP/'items-camera.json').read_bytes())
     atlas=Image.open(TEMP/'items-camera.png').convert('RGBA')
@@ -104,12 +102,18 @@ def item_sprites():
     k=data['scale']
     assert atlas.size==((r-x)*k,(b-y)*k)
     renders={}
+    for key in [*KEYS,'gift_floor','soda-alt','nachos-alt']:
+        if key not in data['boxes']:
+            path=OUT/f'item-{key}03.png'
+            if not path.exists():
+                path.write_bytes((OUT/f'item-{key}02.png').read_bytes())
+            renders[key]=Image.open(path).convert('RGBA')
     for key,(a,b,c,d) in data['boxes'].items():
         sprite=atlas.crop(((a-x)*k,(b-y)*k,(c-x)*k,(d-y)*k))
         box=sprite.getchannel('A').point(lambda a:255 if a>12 else 0).getbbox()
         assert box,key
         sprite=sprite.crop(box)
-        sprite.save(OUT/f'item-{key}02.png')
+        sprite.save(OUT/f'item-{key}03.png')
         renders[key]=sprite
     return renders
 
@@ -128,9 +132,9 @@ def items():
     current['yule']=screen_picture(current['yule'])
     janny=current['janny'].copy()
     hat=renders['janny'].copy()
-    hat=hat.resize((29, min(20,round(29*hat.height/hat.width))),LANCZOS)
-    janny.alpha_composite(hat,(72-round(hat.width*.43),23-hat.height))
-    janny.save(OUT/'item-janny-fitted02.png')
+    hat=hat.resize((34, round(34*hat.height/hat.width)),LANCZOS)
+    janny.alpha_composite(hat,(72-round(hat.width*.41),24-hat.height))
+    janny.save(OUT/'item-janny-fitted03.png')
     renders['janny']=janny
     for key,title in KEYS.items():
         concept=Image.open(OUT/f'concept-{key}01.png')
@@ -145,7 +149,7 @@ def items():
         if key=='gift':
             both=Image.new('RGBA',(640,416))
             center_fit(both,renders['gift'],(5,35,300,300),True)
-            ground=gift_preview(Image.open(OUT/'draft-lobby02.png'),renders['gift_floor']).crop((806,573,866,642))
+            ground=gift_preview(Image.open(OUT/'draft-lobby03.png'),renders['gift_floor']).crop((806,573,866,642))
             center_fit(both,ground,(330,10,295,345))
             d=ImageDraw.Draw(both)
             for x,label in [(155,'Carried'),(478,'Under the tree')]:
@@ -156,4 +160,4 @@ def items():
 
 if __name__=='__main__':
     items()
-    rooms(Image.open(OUT/'item-gift_floor02.png'))
+    rooms()

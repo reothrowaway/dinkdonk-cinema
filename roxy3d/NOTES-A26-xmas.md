@@ -2,15 +2,83 @@
 
 5 Dec 2026 · Astra · Stage 2a · experimental/christmas
 
-## Revision 02 · 5 Dec 2026 · ready for independent review
+## Revision 03 · 5 Dec 2026 · owner's 150% Christmas direction
+
+| Fixed camera | Three-panel comparison | New ImageGen concept | Clean Blender still | Editable scene |
+|---|---|---|---|---|
+| Lobby | [Lobby 03](xmas/compare-lobby03.jpg) | [Snowbound cinema](xmas/concept-lobby03.png) | [1280 × 720](xmas/draft-lobby03.png) | [Lobby](xmas/styled_xmas_lobby03.blend) |
+| Auditorium, house up | [Lights up 03](xmas/compare-aud-up03.jpg) | [House up](xmas/concept-up03.png) | [1920 × 1080](xmas/draft-aud-up03.png) | [Auditorium, frame 1](xmas/styled_xmas_aud03.blend) |
+| Auditorium, house down | [Lights down 03](xmas/compare-aud-down03.jpg) | [House down](xmas/concept-down03.png) | [1920 × 1080](xmas/draft-aud-down03.png) | Same scene, frame 2 |
+
+Item sheets · [Cashier](xmas/compare-item-cashier03.jpg) · [Usher](xmas/compare-item-usher03.jpg) · [Janny](xmas/compare-item-janny03.jpg) · [Cocoa](xmas/compare-item-cocoa03.jpg) · [Gift](xmas/compare-item-gift03.jpg) · [Yule log](xmas/compare-item-yule03.jpg) · [Dear Leader](xmas/compare-item-leader03.jpg) · [SODA](xmas/compare-item-soda03.jpg) · [NACHOS](xmas/compare-item-nachos03.jpg) · [Editable items](xmas/styled_xmas_items03.blend)
+
+The built-in ImageGen tool edited the registered revision 02 lobby and house-up plates. For house down it used the new house-up installation and the registered revision 02 dark plate together. The three resulting concept files are the unretouched review targets. The plow ridges, stage flowers and hanging pine use the existing research plus photographs of Broadway after a storm, snow and icicles in Chicago, and the holiday stage at Powell Hall. [Broadway snowbanks](https://www.loc.gov/pictures/item/2016794896/) · [Roof icicles](https://texashistory.unt.edu/ark:/67531/metadc2012958/) · [Powell Hall poinsettias](https://slso.org/photos-holidays-25/)
+
+**Lobby.** Rounded, lofted snow caps cover the roofs, HVAC, awnings, sign rails, shelter and marquee. Icicles extend beneath the exposed lips. Two rows of irregular clumps form each curb bank, breaking down to a low lip at bus boarding. The paved walking path, snowball marks and traffic tracks stay open. Four wet ruts carry the neon through broken slush. Cross-street C9 festoons, lit fascia swags, window strings, bows, ornate door surrounds, and a larger fir carry the decoration into the building. The west wreath stays on the visible pier at u=5.45. Both marquee faces use plain warm opal. The native counter stays dry. The concept shows a white cap above the back bar, which I interpreted as a decorated concession valance indoors.
+
+The tree stands at (12.72, 6.65). Only its crown leans. The three camera-side gift marks and Santa's mark stay registered. All gifts and falling flakes belong to the page. The clean lobby still is panel 3 itself. The gift item sheet previews the two gifts placed at load. The moving cars own both lanes.
+
+**Auditorium.** The wall garlands have two sweeping ropes per bay, three large wreaths, velvet tails and a short return around the corner. A second run hangs from the stage apron. Four potted poinsettias flank the stage and the larger star-topped tree stands at the approved stage-right mark. Both house states render from the same geometry. The needles, bows and petals use diffuse surfaces. Separate glass lenses, positioned from the reference highlights and raycast onto the boughs, carry the miniature bulbs. The screen polygon is protected after rendering.
+
+**How the paint works.** The fixed camera supplies UV coordinates on the editable surfaces. The lobby retains native relief, glass, dimensional trimmings and reflections. Local paint supplies the intricate color patterns of snow, bulbs, storefronts and door recesses. The auditorium uses a clean fabric texture beneath the separate wall decorations. A neutral diffuse exposure in each light state measures incident illumination so the fabric color can be recovered without doubling the sconce highlights. The boughs share their daytime pigment across both states and dim under the actual lamps. The measurements below include the contribution of the projected artwork. They describe the visible match from this camera.
+
+**Janny.** The wider ivory cuff and the 1.5× side pom are modeled in the hat mesh. The fitted sprite uses a 34-pixel-wide hat on the original 144 × 128 cpMOP frame, with its bottom brim at y=24. The other eight designs use their approved revision 02 transparent renders. The nine 03 sheets use their existing item concepts.
+
+### Match at stream size
+
+Both images are sampled on the complete 1920 × 1080 stage, using Lanczos scaling for the 1280 × 720 lobby draft and the ImageGen targets. The masks cover fixed polygons on the architecture. Y is mean display-space Rec. 709 luma, on a 0–255 scale. RGB MAE is the mean absolute error across pixels and channels, also on a 0–255 scale. The 02 column compares the previous render with the **new** concept. The final column is local luma SSIM, where 1 is an exact match. The [measurement script](measure_christmas26.py) records the polygons and filtering.
+
+| Camera / region | Concept Y | Blender 03 Y | 02 RGB MAE | 03 RGB MAE | 03 SSIM |
+|---|---:|---:|---:|---:|---:|
+| lobby / roofs | 102.7 | 103.7 | 94.5 | 10.3 | 0.849 |
+| lobby / road | 64.4 | 65.9 | 45.8 | 11.6 | 0.828 |
+| lobby / sidewalks | 124.3 | 127.6 | 75.8 | 11.7 | 0.823 |
+| lobby / marquee | 151.1 | 153.1 | 74.3 | 21.4 | 0.743 |
+| lobby / doors | 58.1 | 68.4 | 39.0 | 21.0 | 0.641 |
+| lobby / tree | 77.1 | 85.0 | 59.6 | 19.0 | 0.783 |
+| lobby / windows | 78.6 | 85.9 | 56.4 | 17.2 | 0.774 |
+| aud-up / wall | 40.8 | 41.6 | 27.4 | 8.3 | 0.781 |
+| aud-up / wall swags | 44.3 | 43.6 | 35.0 | 10.7 | 0.740 |
+| aud-up / stage | 26.5 | 26.9 | 27.6 | 9.4 | 0.698 |
+| aud-up / stage tree | 49.3 | 50.7 | 41.3 | 13.6 | 0.727 |
+| aud-down / wall | 12.4 | 11.6 | 11.6 | 5.5 | 0.799 |
+| aud-down / wall swags | 15.5 | 12.7 | 21.1 | 8.6 | 0.654 |
+| aud-down / stage | 14.5 | 14.7 | 23.2 | 7.8 | 0.691 |
+| aud-down / stage tree | 27.4 | 21.6 | 32.3 | 13.0 | 0.551 |
+
+The roof, road and sidewalk means are within four levels of the new target. The remaining visible differences are the marquee's rigid rail and straight opal faces, the spacing and brightness of the small door and window bulbs, and the darker body of the stage-right tree with the house down. The comparison sheets retain the real cinema lettering, doors and gray film surface. Claude's independent review of the visual match is pending.
+
+At 960 × 540, 902 olive needle pixels sampled in the three wall wreaths averaged green 59.8 with the house up and 13.5 down. The same concept pixels averaged 56.0 and 13.7. In both auditorium stills all 99,632 film pixels match the approved original in every RGB channel. The janny's forehead column has nine ivory pixels in a 24-pixel-high fitted hat (37.5%).
+
+### Rebuilding the current draft
+
+Run `prepare_christmas26.py` with Pillow and NumPy to prepare the fabric underpaint and lamp positions. Use background Blender for `build_christmas26.py -- aud-up --prepare-only`, then `calibrate_christmas26.py -- up` and `-- down`. Build the final lobby and auditorium with `build_christmas26.py -- lobby`, `-- aud-up` and `-- aud-down`. The item exposure is `render_christmas_items26.py`. The room master files pack their paint images. `assemble_christmas26.py` also rebuilds the twelve sheets from the retained PNGs after scratch cleanup. The downstream recut inventory in round 02 applies to the new snow geometry, including all 13 street states, three door sheets, both marquee faces and all four mist maps at 1× and 2×.
+
+### New ImageGen prompts
+
+**lobby**
+
+> Edit the supplied locked orthographic isometric cinema plate IN PLACE. Wide 16:9. Preserve every architectural silhouette, roof border, billboard, poster, three doors, dry indoor floor, concessions, original neon DINK DONK CINEMAS sign, perspective, and exact framing. 150% Christmas in a late 1990s downtown cinema after a blizzard: extravagant luminous garlands threaded with multicolor C9 bulbs, warm fairy lights, deep green, red velvet bows, masses of brass and red baubles, door wreaths. Multicolored festoon lines across the outdoor street and facade windows, lights on canopy, tree and counters. Enlarge the single lit traditional tree on the bench end at 66% width, 86% height; keep its base and floor toward camera clear of gifts. Outside, model rounded pillow-thick white-blue snow blanketing EVERY roof, top surface, sign cap, HVAC, marquee and bus shelter. Scalloped overhangs, small clear icicles, snow drifts on ledges, curb-high plowed lumpy banks on both walks, compressed darker path and four black water-gloss tire tracks in chunky slush reflecting magenta, cyan and gold. Keep the two blank ivory marquee faces blank. Keep the bus stop, lanes and entrances open. NO gifts, people, vehicles, lettering on the marquee, snow inside or falling snow ANYWHERE. Air completely clear. A highly detailed tactile cinematic miniature. Keep all framing exactly matching the input.
+
+**up**
+
+> Edit this exact wide 16:9 isometric locked-camera auditorium in place, house lights UP. Keep frame, architecture, curtain, wall edges, scale, exit doors, seats, aisle and corridor and especially the plain grey film rectangle absolutely registered. In the existing room build an extravagant lush traditional late-90s 150% Christmas theatrical installation, believable in a working cinema: long continuous deep cascading garlands of thick dark evergreen, deep velvet bows, gold and red baubles and steady warm-white mini lights across the entire LEFT wall between sconces with a big wreath in each bay. Continue the greenery in generous scallops under the screen along the entire stage lip; a small grouping of red poinsettias in brass pots at stage ends, a decorated 2.5m fir with brass star at the existing far-right tree position. Deep gold warm light with warm ruby accents on the pine and cloth; only lamps and star glow. Cozy yet still clearly late-night cinema. Keep the whole audience seating bank, paths, film rectangle and edges exactly as given. Absolutely no decoration across the film rectangle, no gifts, no snow, no new architecture or seats. Full wide room. Keep black surround.
+
+**down**
+
+> The FIRST image is the approved Christmas installation with the house lights up. Edit it in place into the SAME fixed camera house-lights-down state, based on the SECOND image which gives the exact lighting, red emergency sconces, dark seats, cyan floor and original film polygon. Preserve all garland loops, bows, pots, stars, bulbs, tree, seats and architecture at exactly their original pixel locations from the FIRST image. Wreaths and pine should go about three times darker than house-up, bows become dark oxblood silhouettes, only REAL miniature incandescent bulbs, the tree star and faint spill glow, no glowing red tinsel or material on leaves. No new strings or lights. Full room. Grey film pixel area must stay neutral unchanged. No gifts, snow or people. Cinematic tender Christmas darkness.
+
+### Local delivery
+
+The local RTX 3050 rendered the final lobby in 69.34 s, auditorium up in 15.16 s, auditorium down in 13.75 s and the revised hat in 7.16 s. Each local run checked the shared reservation, filtered tasklist, GPU and disk. Blender reopened all three editable masters and verified their packed paint images, the blank board materials, the tree and gift coordinates, the emission-free auditorium foliage and the cropped item camera. The two production source .blend files still match the Job 25 SHA-256 values.
+
+All 36 sheets decoded. All twelve 03 sheets rebuilt byte-identically after cleanup. Rounds 01 and 02 retain their comparison sheets. Round 03 retains its current concepts, editable masters and clean drafts. Removing 72 superseded files recovered 192,722,278 bytes, leaving about 7.0 GiB free on C:. Stage 2a RunPod charge **$0.00**, cumulative makeover charge **$0.048350**, weekly Codex usage **56% used**.
+
+## Revision 02 · historical review set
 
 Claude accepted all points in the [first Opus review](xmas/a26/review-01.md). Review panel 3 against panel 2 at room scale. The snow, marquee and gift decisions below supersede the corresponding round 01 notes.
 
-| Room | Three-panel comparison | Clean plate | Editable source |
-|---|---|---|---|
-| Lobby | [Lobby 02](xmas/compare-lobby02.jpg) | [1280 × 720](xmas/draft-lobby02.png) | [Lobby 02](xmas/styled_xmas_lobby02.blend) |
-| Auditorium, lights up | [Lights up 02](xmas/compare-aud-up02.jpg) | [1920 × 1080](xmas/draft-aud-up02.png) | [Auditorium 02, frame 1](xmas/styled_xmas_aud02.blend) |
-| Auditorium, lights down | [Lights down 02](xmas/compare-aud-down02.jpg) | [1920 × 1080](xmas/draft-aud-down02.png) | Same auditorium scene, frame 2 |
+[Lobby 02](xmas/compare-lobby02.jpg) · [Auditorium up 02](xmas/compare-aud-up02.jpg) · [Auditorium down 02](xmas/compare-aud-down02.jpg)
 
 **Lobby.** Thin blue-gray roof snow now covers the upper surfaces continuously, with ±10% fine-grain material variation. Camera rays identified the additional HVAC cabinets and fans on the far roof. Their tops now catch snow. Four dark wet tracks, two per lane, break up the road. Slush builds up along the curbs and between the tracks. Glossy surfaces pick up the pink fascia, cyan shop sign and warm marquee. The near and far traffic centers in the QA page are v=11 and v=12.75. I removed the parked sedan from the draft to clear both paths for the moving sprites.
 
@@ -30,7 +98,7 @@ All round 02 room plates contain settled snow only. The lobby plate leaves the t
 | [Dear Leader](xmas/compare-item-leader02.jpg) | Shortened the printed cap by 15%, darkened the ink and added a narrow keyline. |
 | [SODA](xmas/compare-item-soda02.jpg) and [NACHOS](xmas/compare-item-nachos02.jpg) | All four messages use Batch B's bold condensed type in near-black on warm opal. Both ends of the long stocking message clear the frame. |
 
-All nine item designs share the [editable item exposure scene](xmas/styled_xmas_items02.blend). The Yule log is a still for this review. The board text is most legible at its native room scale in a zoom.
+All nine item designs shared the round 02 item exposure scene. The Yule log is a still for this review. The board text is most legible at its native room scale in a zoom.
 
 ### Production recuts after approval
 
@@ -47,13 +115,9 @@ Final local RTX 3050 exposures took 52.44 s for the lobby, 14.61 s for lights up
 
 ## Round 01 review set
 
-Read each sheet from left to right. The full room stills and the transparent item renders are also available individually under [xmas/](xmas/). The comparison JPEGs, concepts, and editable scenes are local to the Christmas worktree.
+Read each sheet from left to right. The comparison JPEGs are local to the Christmas worktree.
 
-| Room | Three-image sheet | Full draft | Editable Blender source |
-|---|---|---|---|
-| Lobby, one steady-snow frame | [Compare](xmas/compare-lobby01.jpg) | [1280 × 720](xmas/draft-lobby01.png) | [Lobby](xmas/styled_xmas_lobby01.blend) |
-| Auditorium, lights up | [Compare](xmas/compare-aud-up01.jpg) | [1920 × 1080](xmas/draft-aud-up01.png) | [Auditorium, frame 1](xmas/styled_xmas_aud01.blend) |
-| Auditorium, lights down | [Compare](xmas/compare-aud-down01.jpg) | [1920 × 1080](xmas/draft-aud-down01.png) | Same scene, frame 2 |
+[Lobby 01](xmas/compare-lobby01.jpg) · [Auditorium up 01](xmas/compare-aud-up01.jpg) · [Auditorium down 01](xmas/compare-aud-down01.jpg)
 
 | Item | Comparison | Registration or design detail |
 |---|---|---|
@@ -67,7 +131,7 @@ Read each sheet from left to right. The full room stills and the transparent ite
 | SODA board | [Both states](xmas/compare-item-soda01.jpg) | EGGNOG SLOP  $2.75 and CODE DESTINY: 0% OFF. |
 | NACHOS board | [Both states](xmas/compare-item-nachos01.jpg) | HOT COCOA  $3.25 and NOTHINGBURGER STOCKING. |
 
-[Item exposure scene](xmas/styled_xmas_items01.blend) · [Transparent item crops](xmas/) · [Approved layout and positions](NOTES-A25-xmas-blockout.md)
+[Approved layout and positions](NOTES-A25-xmas-blockout.md)
 
 ## Research used for styling
 

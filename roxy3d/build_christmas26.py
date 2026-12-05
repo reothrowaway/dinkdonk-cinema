@@ -49,11 +49,10 @@ def configure(scene, size):
 def auditorium():
     p=palette()
     coll=collection('Christmas | stage-right tree')
-    tree(coll,p,(16.83,-.48,24/Z),.32,1.50)
+    tree(coll,p,(16.83,-.48,24/Z),.67,3.15)
     coll=collection('Christmas | wall decorations and stage practicals')
-    for lo,hi in [(1.9,5),(6.1,9.6),(10.6,13.2)]:
-        garland(coll,p,(.23,-lo,4.25),(.23,-hi,4.25),.29,.19,'wall pine swag',bows=True)
-        wreath(coll,p,(.24,-(lo+hi)/2,3.60),.32,(0,1,0))
+    for key in ['pine','tips','ribbon','red','gold','silver','glass','ivory']:
+        p[key].node_tree.nodes.get('Principled BSDF').inputs['Emission Strength'].default_value=0
     garland(coll,p,(16.35,-.17,4.25),(17.36,-.17,4.25),.115,.115,'right return swag',bows=True)
     wreath(coll,p,(16.84,-.19,3.60),.30,(1,0,0))
     row=Mesh()
@@ -68,11 +67,13 @@ def auditorium():
     ob=bpy.data.objects.new(light.name,light)
     coll.objects.link(ob)
     ob.location=(16.88,-.73,24/Z+.42)
+    from xmas_auditorium26 import decorate
+    decorate(bpy.context.scene,collection('Christmas | full wall and stage installation'))
 
 
 def run(state):
     room='lobby' if state=='lobby' else 'aud'
-    master=OUT/f'styled_xmas_{room}02.blend'
+    master=OUT/f'styled_xmas_{room}03.blend'
     load=master if state=='aud-down' else INPUT/SOURCES[room]
     bpy.ops.wm.open_mainfile(filepath=str(load),load_ui=False)
     scene=bpy.context.scene
@@ -83,10 +84,12 @@ def run(state):
     elif state=='lobby':
         from xmas_lobby26 import decorate
         decorate(scene)
-    scene.render.filepath=str(OUT/('draft-lobby02.png' if state=='lobby' else f'styled-{state}02.png'))
+    scene.render.filepath=str(OUT/('draft-lobby03.png' if state=='lobby' else f'styled-{state}03.png'))
     if state!='aud-down':
         bpy.ops.file.pack_all()
         bpy.ops.wm.save_as_mainfile(filepath=str(master),compress=True,relative_remap=True)
+    if '--prepare-only' in sys.argv:
+        return
     t=time.perf_counter()
     bpy.ops.render.render(write_still=True)
     elapsed=time.perf_counter()-t

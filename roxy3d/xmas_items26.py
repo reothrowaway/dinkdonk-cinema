@@ -17,7 +17,8 @@ def hat(mesh,p,c,r,kind):
     # Bend the crown around its curved centreline; its last rings face down toward the pom.
     back=Vector((-.707107,.707107,0))
     janny=kind=='janny'
-    cuff=.68 if janny else .54
+    cuff=1.03 if janny else .54
+    fur=material('janny ivory fur',(1,.90,.70),.83,0,1.52,.55) if janny else p['ivory']
     def circle(angle):
         return RIGHT*math.cos(angle)+back*(.84*math.sin(angle))
     rows=[]
@@ -28,11 +29,11 @@ def hat(mesh,p,c,r,kind):
             grain=.013*math.sin(31*a+z*8)+.016*math.cos(23*a-z*11)
             row.append(c+r*(circle(a)*(rad+grain)+UP*(z-.11*math.sin(a)+.012*math.sin(17*a))))
         rows.append(row)
-    mesh.rings(rows,p['ivory'])
+    mesh.rings(rows,fur)
     for i in range(75):
         a=TAU*i/75
         center=c+r*(circle(a)*1.012+UP*(cuff-.12-.11*math.sin(a)+.032*math.sin(13*a)))
-        mesh.oval(center,(r*.068,r*.068,r*.10),p['ivory'],7,4)
+        mesh.oval(center,(r*.068,r*.068,r*.10),fur,7,4)
     profile=[(0,cuff-.09,.94,0),(0,cuff+.14,.97,2),(.01,cuff+.37,.89,5),
              (.06,cuff+.56,.75,12),(.18,cuff+.72,.58,26),(.36,cuff+.80,.42,48),
              (.57,cuff+.81,.34,76),(.77,cuff+.76,.26,103),(.94,cuff+.63,.19,126),
@@ -53,13 +54,13 @@ def hat(mesh,p,c,r,kind):
         mesh.line([c+r*(circle(TAU*i/80)*.978+UP*(cuff+.064-.09*math.sin(TAU*i/80)))
                    for i in range(81)],.031*r,p['gold'])
     pom=c+r*(RIGHT*(1.29 if janny else 1.15)+UP*(cuff+.17))
-    puff=.50 if janny else .27
-    mesh.oval(pom,(r*puff,)*3,p['ivory'],24,12)
+    puff=.75 if janny else .27
+    mesh.oval(pom,(r*puff,)*3,fur,24,12)
     for i in range(50):
         a=TAU*i*.618
         z=1-2*(i+.5)/50
         off=Vector((math.cos(a)*(1-z*z)**.5,math.sin(a)*(1-z*z)**.5,z))
-        mesh.oval(pom+off*r*puff*.87,(r*puff*.23,)*3,p['ivory'],8,4)
+        mesh.oval(pom+off*r*puff*.87,(r*puff*.23,)*3,fur,8,4)
 
 
 def cup(mesh,p,c):

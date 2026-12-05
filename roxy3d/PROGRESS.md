@@ -4675,3 +4675,13 @@ concepts, Blender must match them closely with per-region numbers), queue 96 upd
 with that plus review 02's concrete points (`roxy3d/xmas/a26/review-02.md`). Page snowfall made much heavier
 (`ad96bfc3`: weights set flake density over five depths, the weather clock leans to heavy snow; checked on 18774).
 Codex weekly usage 53%.
+
+## 5 Dec 2026 (Astra) — Job 26 Christmas Stage 2a, revision 03
+
+The [revision 03 review index](NOTES-A26-xmas.md) links three new ImageGen room concepts, twelve comparison sheets, the current clean stills and the editable Blender scenes. The local RTX 3050 rendered thick rounded snow, icicles, plowed curb banks, four reflective tracks, facade lights, swags and a larger lobby tree. Both marquee faces remain blank. The page draws all gifts and falling flakes. The auditorium has continuous hanging pine, large wreaths, a dressed stage, a larger tree and poinsettias. Pine and velvet have zero emission. Actual incandescent lenses hold their light as the house dims. The janny hat's fitted ivory band measures 9 of 24 pixels in the forehead column. The eight approved item designs carry forward.
+
+At 1920 × 1080 all 15 measured regions are closer to the new concepts than round 02 by mean absolute RGB error. Roof error fell from 94.5 to 10.3, the sidewalk from 75.8 to 11.7, and the lights-up auditorium wall from 27.4 to 8.3 on a 0–255 scale. Both film polygons match all 99,632 original RGB pixels. The notes identify the remaining differences around the marquee, small bulbs and lights-down tree, and explain the camera-projected paint in the match numbers.
+
+All 36 sheets decoded, and the 12 current sheets rebuilt byte-identically after cleanup. Removed 72 superseded files (192,722,278 bytes). About 7.0 GiB free on C:. Stage 2a RunPod charge $0.00, cumulative $0.048350, weekly Codex usage 56% used. Independent Opus review of 03 is pending. Claude resumes this session before production.
+
+STATUS: REVIEW

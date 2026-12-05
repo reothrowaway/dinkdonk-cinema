@@ -174,7 +174,7 @@ def tree(coll, p, foot, radius, height):
         rr=radius*(1-t)**.70*1.03
         point=foot+Vector((rr*math.cos(a),rr*math.sin(a),height*(.145+.77*t)))
         trim.oval(point,(.015,.015,.020),p['amber'],10,5)
-    size=.102
+    size=.17
     center=foot+UP*(height-size)
     outline = [center+(RIGHT*math.sin(i*TAU/10)+UP*math.cos(i*TAU/10))*size*(.40 if i%2 else 1)
                for i in range(10)]
