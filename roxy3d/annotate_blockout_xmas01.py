@@ -1,5 +1,6 @@
-"""Compose the job 25 phone-size keys around the complete Workbench camera."""
+"""Compose the job 25 placement keys around the complete fixed-camera render."""
 from pathlib import Path
+import math
 import os
 
 from PIL import Image, ImageDraw, ImageFont
@@ -7,8 +8,8 @@ from PIL import Image, ImageDraw, ImageFont
 
 KEY = {
     'lobby': [
-        ('A', 'Bench end', '1.62 m tall · 36 × 128 px'),
-        ('B', 'Ticket end', '1.36 m tall · 32 × 108 px'),
+        ('A', 'A · Bench end', '1.62 m tall · 36 × 128 px'),
+        ('B', 'B · Ticket end', '1.36 m tall · 32 × 108 px'),
         ('life', 'Tree visits', 'Ring = stop · box = gift'),
         ('life', 'Snowball fight', 'Near walk, clear of buses'),
         ('snow', 'Snow settles', 'Roofs, caps, sills, curbs'),
@@ -20,8 +21,8 @@ KEY = {
         ('page', 'Page labels', 'Hats, signs, menu and TV'),
     ],
     'aud': [
-        ('A', 'Stage right', '1.50 m tall · 38 × 88 px'),
-        ('B', 'Corridor wall', '1.12 m tall · 22 × 64 px'),
+        ('A', 'A · Stage right', '1.50 m tall · 38 × 88 px'),
+        ('B', 'B · Corridor wall', '1.12 m tall · 22 × 64 px'),
         ('bulbs', 'Garland', 'Side wall and right return'),
         ('wreath', 'Wall wreaths', 'Between fixtures'),
         ('bulbs', 'Stage-edge bulbs', 'Below the keyed picture'),
@@ -31,11 +32,45 @@ KEY = {
     ],
 }
 FOOT = {
-    'lobby': ('Santa follows the tree-colored line in and back. Pink boxes mark gifts under the branches.',
-              'Snow falls outdoors. The glass canopy and bus roof catch flakes above the dry pavement.'),
+    'lobby': ('Dashes trace Santa’s round trips and show tree B behind the booth. Rings mark stops and pink boxes mark gifts.',
+              'Snow falls outdoors. The canopy and bus shelter catch flakes above the dry pavement.',
+              'Window lights run across Café Luna, Video Rental, CABGE and the NOODLES corner bay.'),
     'aud': ('A stands beside the stage speaker. B sits between corridor posters, outside the runner.',
             'Both alternatives leave the film, the front-floor mop route and the seat aisles clear.'),
 }
+
+
+def lobby_guides(frame, colors):
+    from build_blockout_xmas01 import make_plan, project
+    draw = ImageDraw.Draw(frame)
+
+    def dashed(a, b, color):
+        length = math.dist(a,b)
+        if length == 0:
+            return
+        for start in range(0,math.ceil(length),13):
+            ends = (start/length,min(start+8,length)/length)
+            points = [tuple(x+(y-x)*t for x,y in zip(a,b)) for t in ends]
+            draw.line(points,fill='#273039',width=5)
+            draw.line(points,fill=color,width=3)
+
+    for name,key,kind,points,_ in make_plan('lobby')[0]:
+        xy = [project('lobby',*p) for p in points]
+        color = '#'+colors[key]
+        if name == 'Tree B':
+            base,tip = xy[:-1],xy[-1]
+            for corner in [min(base),max(base)]:
+                dashed(corner,tip,color)
+            draw.line(base+[base[0]],fill=color,width=3)
+        elif name.startswith('Santa /'):
+            for a,b in zip(xy,xy[1:]):
+                dashed(a,b,color)
+        elif name.startswith('Gift '):
+            draw.polygon(xy,fill=color,outline='#372b35',width=2)
+        elif name.startswith('Chatter stop'):
+            draw.line(xy+[xy[0]],fill=color,width=4)
+        elif name.endswith('/ window bulbs'):
+            draw.line(xy,fill=color,width=3)
 
 
 def compose(room, raw, target, labels, colors):
@@ -43,6 +78,8 @@ def compose(room, raw, target, labels, colors):
         if image.size != (1920,1080):
             raise ValueError(f'Unexpected Workbench frame {image.size}')
         frame = image.convert('RGB')
+    if room == 'lobby':
+        lobby_guides(frame,colors)
     # Draw once on a 2x board, preserving the aspect ratio and every camera edge.
     board = Image.new('RGB',(2560,1440),'#13202b')
     board.paste(frame,(28,132))
@@ -64,6 +101,8 @@ def compose(room, raw, target, labels, colors):
         draw.text((2020,y+45),detail,font=sub,fill=muted)
     pending = []
     for text,key,(sx,sy),(dx,dy) in labels:
+        if room == 'lobby' and text in ('Cashiers','Marquee'):
+            dx,dy = (-89,-19) if text == 'Cashiers' else (-41,-25)
         anchor = (round(28+sx),round(132+sy))
         w = round(draw.textlength(text,font=badge))+22
         # Place callouts away from their targets and from earlier labels.

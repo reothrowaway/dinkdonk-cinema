@@ -1,6 +1,6 @@
 # Christmas blockout • 5 Dec 2026 (Astra)
 
-**Phase A handoff.** Recommend the tree at the bench end of the lobby and the tree to the right of the auditorium stage. Both are option A. The taller lobby tree has the shorter gift route. The stage tree stays in view during the pre-show and clears the film by 85 stage pixels. These are layout proposals. The final choice needs the two Workbench pictures.
+**Phase B complete.** Recommend A in both rooms. In the lobby the bench-end tree reads from tip to stand, while the ticket booth hides most of B. In the auditorium the stage-right tree reads from the wide shot and clears the keyed film by 85 stage px. The corridor tree also fits, although it is smaller in the fixed camera. [Lobby board](xmas/blockout-xmas-lobby01.png) · [Auditorium board](xmas/blockout-xmas-aud01.png)
 
 ## References for placement
 
@@ -42,7 +42,7 @@ The fixed camera maps metres to the 1920 × 1080 stage with x = 900 + 60(u − v
 
 For each tree I passed its square footprint as an extra obstacle to the page's actual `guestRoute` function. From the entrance, all 14 destinations returned a path in both directions: the gift and look positions, bench, claw, queue entry, both ticket windows, all four dance spots and all three screen-door approaches. The gift routes above are the returned waypoints.
 
-I also projected each cone and tested it against the full three door-sheet rectangles and 36 standing 28 × 50 px rectangles at cashier, service, bench, claw, jukebox, queue and talk-ring positions. Both final placements passed. An earlier bench-end position intersected a talker. In its revised position a janny at (11.9,5.6) can be partly hidden behind tree A in projection. B trades the taller silhouette for a quieter corner and a longer Santa visit behind the overflow line. Ground and projection checks use real layout data. Workbench still needs to show how the front glass, booth trim and bench read at room size.
+I also projected each cone and tested it against the full three door-sheet rectangles and 36 standing 28 × 50 px rectangles at cashier, service, bench, claw, jukebox, queue and talk-ring positions. Both final placements passed. An earlier bench-end position intersected a talker. In its revised position a janny at (11.9,5.6) can be partly hidden behind tree A in projection. B has a longer Santa visit behind the overflow line. The final lobby board traces the obscured B silhouette, both gift stops and Santa's routes over the fixed camera. The two editable trees retain their room depth.
 
 ## Auditorium placement
 
@@ -107,11 +107,28 @@ Local candidates are these two Workbench stills and small technical checks such 
 - Auditorium tree — A beside the stage (recommended), or B in the corridor?
 - Door wreaths — Dress the three working screen doors and the entrance pair (recommended), or also put two wall wreaths at the former doors?
 
-## Phase B handoff
+## Phase B files and verification
 
-Use the shared work log and Windows process list before **each** Blender launch. Once the slot is clear, mark the job 25 line as render, check weekly usage and disk, and run regular Python with Pillow against `roxy3d/build_blockout_xmas01.py lobby`, then `roxy3d/build_blockout_xmas01.py aud`. The launcher uses background Workbench, stores the intermediate camera frame in a temporary directory, and passes it to `annotate_blockout_xmas01.py` for the one labelled board per room. The local targets are:
+The local timing reservation was active. Blender 5.2.3 built the scenes on RunPod from the read-only lobby production scene and frame 1 of the auditorium’s approved production-15 source. The cloud worker verified the upload hashes before and after the renders. Both scenes passed the builder’s fixed-camera registration check before saving. Workbench could not load `libEGL.so.1` on the pod. Cycles reopened each saved blockout and rendered its flat object colors with six samples and ambient occlusion. Some existing light fixtures appear as bright disks in the fallback. The board annotations were applied locally on the CPU.
 
-- `roxy3d/xmas/blockout-xmas-lobby01.png` and `roxy3d/xmas/blockout_xmas_lobby01.blend`
-- `roxy3d/xmas/blockout-xmas-aud01.png` and `roxy3d/xmas/blockout_xmas_aud01.blend`
+The returned archive matched its remote SHA-256. Both editable files decoded through the final Blender block and contain the Christmas collection, both named tree objects and the camera label anchors. I opened the two final PNGs, checked the dimensions and visually checked labels against the geometry.
 
-Read-only inputs verified on disk: lobby `lobby104/bundle104/bundle/pipe/scene.blend` (SHA-256 `bbefbf9cc4bf4b565ec64c83caa1f3fca2117cfa741159ae5e6706adf79cc6c9`), auditorium `aud-moody/roxy_cinema_moody04.blend` (`58f010f56317ea656e641225b964d2720fce02f31c0d52b067064f7ac6cc9b71`). The first is nested under `lobby104` in the live art checkout. The second is the source used by the production-15 renderer, frame 1. Phase A checked the plans and projections without Blender. Final camera match, visibility through Workbench glass, label legibility, saved scenes and image dimensions await Phase B.
+| Local deliverable | Size | SHA-256 |
+|---|---:|---|
+| [Lobby board](xmas/blockout-xmas-lobby01.png) | 1280 × 720 | `a9104bd04c330f15b3421b04503ce13ac3b7e175c2aa1083d765cb0ee3c9aedf` |
+| [Auditorium board](xmas/blockout-xmas-aud01.png) | 1920 × 1080 | `54c5e84702ca7da8f64da8796deb4121e926746bb1ce4ee76db88bf2874cefe7` |
+| [Lobby scene](xmas/blockout_xmas_lobby01.blend) | 31,157,248 bytes | `5c3d8e559800ff3cf6084843d88fc26f67e41131710cecbc734eb650d5b00c07` |
+| [Auditorium scene](xmas/blockout_xmas_aud01.blend) | 7,265,224 bytes | `78f316e97e0075adeabfb08abf5efe726e7fbf660e305074dfa2e0a2341bd76e` |
+
+The source hashes are `bbefbf9cc4bf4b565ec64c83caa1f3fca2117cfa741159ae5e6706adf79cc6c9` for `lobby104/bundle104/bundle/pipe/scene.blend` and `58f010f56317ea656e641225b964d2720fce02f31c0d52b067064f7ac6cc9b71` for `aud-moody/roxy_cinema_moody04.blend`. The job 25 build, fallback and board scripts are in [build_blockout_xmas01.py](build_blockout_xmas01.py), [render_blockout_xmas01_cycles.py](render_blockout_xmas01_cycles.py) and [annotate_blockout_xmas01.py](annotate_blockout_xmas01.py).
+
+## RunPod ledger • 5 Dec 2026
+
+One pod ran at a time. Both used the existing cloud helper’s stock ranking, SSH provider and watchdog, with a temporary known-hosts file and ephemeral container storage.
+
+| Pod | GPU and data center | Allocation to confirmed deletion | GPU rate | Estimated USD |
+|---|---|---:|---:|---:|
+| `1mam30f0m259lh` | A40 · EU-SE-1 | 0.92 min | $0.59/h | $0.0091 |
+| `eec0jpp2rqxzwo` | RTX 4090 · EU-RO-1 | 2.68 min | $0.89/h | $0.0398 |
+
+The first SSH launch timed out and cleanup deleted that pod. The second used a foreground command and returned both scenes and frames. RunPod confirmed **0 pods, 0 network volumes, $0/hour**. At 15:44 UTC the account balance showed a combined **$0.048350** charge, about **$0.05 of the $12 project cap**. The two per-pod amounts above use the elapsed times. RunPod’s hourly billing query had yet to publish an individual line for either pod.
