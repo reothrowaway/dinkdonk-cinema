@@ -25,8 +25,8 @@ def record(s):
     tmp=LEDGER.with_suffix('.tmp')
     tmp.write_text(json.dumps(s,indent=2));tmp.replace(LEDGER)
 
-def package():
-    inputs={'winter.blend':WORK/'winter.blend','production.json':SOURCE/'production.json',
+def package(inputs=None):
+    inputs=inputs or {'winter.blend':WORK/'winter.blend','production.json':SOURCE/'production.json',
             'manifest.json':ART/'out10t/manifest.json','winter_render26.py':ART/'winter_render26.py',
             'street-plan.json':LIVE/'roxy3d/rerender96/bundle96/bundle/pipe/production.json',
             'winter_worker26.sh':ART/'winter_worker26.sh'}
@@ -54,12 +54,12 @@ def close(api,s):
     s.update(closed=time.time(),closing_balance=acct['clientBalance'],account_hourly=acct['currentSpendPerHr'],pods_left=0,volumes_left=0);record(s)
     print('Canary deleted; closing balance',s['closing_balance'],'account rate',s['account_hourly'],flush=True)
 
-def launch(api):
+def launch(api,inputs=None,min_balance=5,fix_crops=False):
     if LEDGER.exists():raise RuntimeError('Launch 1 already has a receipt. Use cleanup or inspect it.')
     if any(o['name']==NAME for o in api.api('pod','list')):raise RuntimeError('Named job already exists')
-    bundle=package()
+    bundle=package(inputs)
     acct=api.api('user')
-    if acct['clientBalance']<5 or acct['currentSpendPerHr']:raise RuntimeError('Balance or simultaneous billing changed')
+    if acct['clientBalance']<min_balance or acct['currentSpendPerHr']:raise RuntimeError('Balance or simultaneous billing changed')
     rates={v['gpuId']:float(v['securePricePerHr']) for v in api.api('gpu','list') if v.get('securePricePerHr')}
     gpus=[g for g in ['NVIDIA GeForce RTX 4090','NVIDIA L40S','NVIDIA GeForce RTX 5090','NVIDIA A40','NVIDIA RTX A6000'] if 0<rates.get(g,0)<=1.4]
     stock=api.api('datacenter','list')
@@ -85,7 +85,8 @@ def launch(api):
             except (RuntimeError,subprocess.TimeoutExpired):time.sleep(3)
         else:raise RuntimeError('SSH watchdog startup timed out')
         api.copy(ident,bundle,BASE+'/inputs.tar',True)
-        api.ssh(ident,'cd '+BASE+' && tar xf inputs.tar && sha256sum --quiet -c INPUTS.sha256 && (nohup bash winter_worker26.sh >worker.log 2>&1 </dev/null &)',timeout=45)
+        worker='bash winter_worker26.sh'+(' fix-crops' if fix_crops else '')
+        api.ssh(ident,'cd '+BASE+' && tar xf inputs.tar && sha256sum --quiet -c INPUTS.sha256 && (nohup '+worker+' >worker.log 2>&1 </dev/null &)',timeout=45)
         while time.time()-s['start']<3000:
             progress=api.ssh(ident,'cd '+BASE+'; if test -f DONE; then echo DONE; elif test -f FAILED; then tail -c 1200 worker.log; echo FAILED; else tail -c 350 worker.log; fi',timeout=40)
             print(progress.strip(),flush=True)

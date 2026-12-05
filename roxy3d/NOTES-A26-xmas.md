@@ -2,6 +2,10 @@
 
 5 Dec 2026 · Astra · Stage 2a · experimental/christmas
 
+## Stage 3 · six review fixes · 5 Dec 2026
+
+The [Step A handoff](NOTES-A26-fixes05.md) links the 1280×720 lobby still and four native crops, the light and holdout measurements, final manifest fields and the settled crop cost. The final launch awaits Claude's go.
+
 ## Stage 3 · full fir and replacement canary · 5 Dec 2026
 
 The [tree review handoff](NOTES-A26-tree04.md) contains the registered lobby still, stream-size comparison, measured clearances, final page marks and replacement RunPod results. The final launch awaits Claude's go.

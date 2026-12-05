@@ -58,6 +58,8 @@ class Circuits:
             nt=bpy.data.materials[part['material']].node_tree
             for key in part['level_nodes']:nt.nodes[key].inputs[1].default_value=level
             for name,power in part['lamps'].items():self.sc.objects[name].data.energy=power*level
+            for ob in self.sc.objects:
+                if ob.get('winter_bulb_group')==int(g):ob.data.energy=ob['winter_lamp_watts']*level
         for k,r in self.meta['chase'].items():
             level=r['emission_strength_on'] if not off and phase//3%4==int(k[-1]) else 0
             bpy.data.materials[r['material']].node_tree.nodes.get('Principled BSDF').inputs['Emission Strength'].default_value=level
@@ -88,6 +90,9 @@ class Circuits:
                     socket=node.inputs['Strength' if node.type=='EMISSION' else 'Emission Strength']
                     for link in list(socket.links):mat.node_tree.links.remove(link)
                     socket.default_value=0
+        for ob in self.sc.objects:
+            if ob.get('winter_switch')=='neon_video':
+                ob.material_slots[0].material.node_tree.nodes['Principled BSDF'].inputs['Emission Strength'].default_value=0
         for cfg in [*self.meta['tubes']['pieces'].values(),*self.meta['tv']['pieces'].values()]:
             for n in cfg['lamps']:self.sc.objects[n].data.energy=0
             for n in cfg['materials']:
@@ -110,6 +115,7 @@ def run():
     ap.add_argument('--state',default='up')
     ap.add_argument('--crop',choices=list(CROPS))
     ap.add_argument('--single',action='store_true',help='Capture the static native reference only.')
+    ap.add_argument('--review05',action='store_true',help='Apply the reviewed corrections to the full-tree production master.')
     args=ap.parse_args(sys.argv[sys.argv.index('--')+1:]);args.out=args.out.resolve();args.out.mkdir(parents=True,exist_ok=True)
     sc=bpy.context.scene
     gpu=setup(sc);times={}
@@ -132,7 +138,12 @@ def run():
             name='aud-'+args.state+'-pose'+str(i)
             times[name]=capture(sc,name,args.out,3840,256,rect)
     else:
-        circuits=Circuits(sc,json.loads(args.meta.read_bytes())['brief104'])
+        metadata=json.loads(args.meta.read_bytes())['brief104']
+        if args.review05:
+            sys.path.insert(0,str(Path(__file__).resolve().parent))
+            from winter_fix05 import apply
+            apply(sc,metadata)
+        circuits=Circuits(sc,metadata)
         circuits.set(0)
         if args.mode not in ('crops','tree'):
             for o in sc.objects:
@@ -224,6 +235,10 @@ def run():
                     for nd in mat.node_tree.nodes:
                         if nd.type not in ('EMISSION','BSDF_PRINCIPLED'):continue
                         socket=nd.inputs['Strength' if nd.type=='EMISSION' else 'Emission Strength']
+                        sockets.append((socket,socket.default_value));socket.default_value=0
+                for ob in sc.objects:
+                    if ob.get('winter_switch')==key:
+                        socket=ob.material_slots[0].material.node_tree.nodes['Principled BSDF'].inputs['Emission Strength']
                         sockets.append((socket,socket.default_value));socket.default_value=0
                 times[name]=capture(sc,name,args.out,960,12,rect)
                 for o,mat in slots:o.material_slots[0].material=mat

@@ -1,0 +1,49 @@
+"""Allocate one guarded Step A review job and collect only the registered native crops."""
+import argparse
+import json
+import shutil
+import sys
+from pathlib import Path
+import winter_launch26 as cloud
+
+ART=Path(__file__).resolve().parent
+OUT=ART/'xmas'/'fixes05'
+
+def run():
+    ap=argparse.ArgumentParser()
+    ap.add_argument('action',choices=['crops','cleanup','settlement'])
+    ap.add_argument('--revision',type=int,default=1)
+    args=ap.parse_args()
+    if args.revision not in (1,2,3):raise ValueError('Unknown crop revision')
+    folder=OUT/('pass'+str(args.revision))
+    folder.mkdir(exist_ok=True,parents=True)
+    cloud.WORK=folder
+    cloud.NAME='dinkdonk-christmas26-fixes05-'+str(args.revision)
+    cloud.LEDGER=folder/'allocation.json'
+    api=cloud.Service()
+    if args.action=='cleanup':
+        cloud.close(api,json.loads(cloud.LEDGER.read_bytes()))
+        return
+    if args.action=='settlement':
+        account=api.api('user')
+        report=dict(balance=account['clientBalance'],hourly=account['currentSpendPerHr'],
+                    pods=len(api.api('pod','list')),volumes=len(api.api('network-volume','list')))
+        print(json.dumps(report))
+        (folder/'settlement.json').write_text(json.dumps(report,indent=2))
+        return
+    if shutil.disk_usage(ART).free<11*1024**3+245*1024**2:raise RuntimeError('Keep C: above 11 GiB')
+    files={n:ART/n for n in ('winter_fix05.py','xmas_geometry26.py','winter_render26.py','winter_worker26.sh')}
+    files.update({'winter.blend':ART/'xmas/tree04/winter-full-tree.blend',
+                  'production.json':cloud.SOURCE/'production.json'})
+    # A full watchdog interval at the maximum selectable price costs less than $1.30.
+    # Include every earlier makeover charge and the owner's separate balance reserve.
+    canary=json.loads((ART/'xmas/canary/recovery-settlement.json').read_bytes())
+    ledger=json.loads((ART/'xmas/tree04/cloud/ledger.json').read_bytes())
+    baseline=canary['balance']+ledger['total_makeover']
+    floor=max(1.,baseline-8)+1.4
+    try:cloud.launch(api,files,min_balance=floor,fix_crops=True)
+    finally:
+        if cloud.LEDGER.exists() and json.loads(cloud.LEDGER.read_bytes()).get('returned'):
+            for n in ('result.tar','canary-input.tar'):(folder/n).unlink(missing_ok=True)
+
+if __name__=='__main__':run()

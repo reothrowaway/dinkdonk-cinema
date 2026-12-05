@@ -107,7 +107,14 @@ def finish():
     for item in json.loads((folder/'checksums.json').read_bytes()):
         assert hashlib.sha256((folder/item['file']).read_bytes()).hexdigest()==item['sha256']
     layer_info=[]
+    fixes05=ART/'xmas'/'fixes05'/'new-layers.json'
+    staged={r['name']:r for r in json.loads(fixes05.read_bytes())} if fixes05.exists() else {}
     for key,rect,z in [('festoon',(0,735,925,345),69000),('tree',(1180,743,208,215),2937)]:
+        if 'christmas_'+key in staged:
+            row=staged['christmas_'+key]
+            pair(fixes05.with_name(row['name']+'.png'),ART/'out10x'/'slices',row['name'],tuple(row[k] for k in ('x','y','w','h')))
+            layer_info.append(row)
+            continue
         final_tree=ART/'xmas'/'tree04'/'layer.json'
         if key=='tree' and final_tree.exists():
             row=json.loads(final_tree.read_bytes())

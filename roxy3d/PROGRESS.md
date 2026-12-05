@@ -4743,3 +4743,11 @@ real text and revision 03's lights, the street seam, saturated C9 street bulbs. 
 fix crops on RunPod (job 24 holds a TIMING line, so no local GPU), stop for review, then the final launch.
 Page: the QA lobby passes `xmas.tree.obstacles` (the crown footprint) to its guest routes; the bench gnome spot is
 dropped by the pack's `moves` instead of moved. Codex weekly usage 66%.
+
+### 5 Dec 2026 · Astra job 26 · Step A review fixes
+
+The [Step A handoff](NOTES-A26-fixes05.md) links the 1280×720 lobby still and four native 2× RunPod crops. The front marquee has rounded snow and 35 restored upper bulbs, each verified against an emission-off exposure. The bench matte removes tree overlap from all 13,181 opaque bench pixels. The approved fir keeps its foot and silhouette. The west shops have modeled signs, lettering and lit window frames. The street join and the C9 glass were corrected. The tested final-manifest merge embeds the 12 obstacles in `xmas.tree` and drops the bench gnome.
+
+The two Step A crop passes cost $0.1127. Total makeover spend is $0.3752. The projected final launch costs another $1.96–$4.22. The account reports zero pods and volumes. The final render awaits Claude's go.
+
+STATUS: REVIEW-FIXES

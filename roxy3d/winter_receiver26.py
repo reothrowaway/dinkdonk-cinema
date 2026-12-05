@@ -54,10 +54,31 @@ def load_bias(size,rect):
         if image.size!=size:image=image.resize(size,Image.Resampling.BOX)
         return np.asarray(image,dtype='int16')-128
 
-def corrected(im,rect=None):
+@lru_cache(maxsize=1)
+def review05_bias():
+    # Store only the two narrow signed corrections. Rebuild a shared camera-grid
+    # plane in memory so an overlapping street or door slice gets identical values.
+    plane=np.zeros((2160,3840,3),dtype=np.int16)
+    with np.load(ART/'xmas/fixes05/receiver-deltas.npz') as data:
+        for key,(x,y) in [('street',(0,488)),('tree',(1180,665))]:
+            delta=data[key];h,w=delta.shape[:2]
+            plane[y*2:y*2+h,x*2:x*2+w]=delta
+    return plane
+
+def corrected(im,rect=None,*,review05=False):
     raw=im.convert('RGB')
     bias=load_bias(raw.size,tuple(rect) if rect else None)
-    return Image.fromarray((np.asarray(raw,dtype='int16')+bias).clip(0,255).astype('uint8'))
+    arr=(np.asarray(raw,dtype='int16')+bias).clip(0,255)
+    if review05:
+        delta=review05_bias()
+        if rect:
+            x,y,w,h=rect
+            delta=delta[2*y:2*(y+h),2*x:2*(x+w)]
+        if delta.shape[:2]!=raw.size[::-1]:
+            delta=np.stack([np.asarray(Image.fromarray(delta[:,:,i].astype('float32')).resize(
+                raw.size,Image.Resampling.BOX)) for i in range(3)],axis=2).round().astype('int16')
+        arr=(arr+delta).clip(0,255)
+    return Image.fromarray(arr.astype('uint8'))
 
 if __name__=='__main__':
     prepare()

@@ -21,6 +21,20 @@ curl -fsSL --retry 2 --max-time 180 "https://download.blender.org/release/Blende
 echo '78486c018b4443efe5e75ab54c290ed8c15abafd249b862c2c9ce2530a918eec  runtime.xz' | sha256sum -c -
 tar -xJf runtime.xz
 mkdir -p result
+if [[ ${1:-} == fix-crops ]]; then
+  for mode in exterior tree; do
+    "./$runtime/blender" -b winter.blend --threads 4 --python-exit-code 1 -P winter_fix05.py -- "$mode" >"$mode.log" 2>&1 &
+    if [[ $mode == exterior ]]; then exterior=$!; else tree=$!; fi
+  done
+  rc=0
+  wait "$exterior" || { tail -c 1700 exterior.log; rc=1; }
+  wait "$tree" || { tail -c 1700 tree.log; rc=1; }
+  ((rc==0))
+  tar cf result.tar result
+  touch DONE
+  trap - EXIT
+  exit 0
+fi
 worker() {
   local mode="$1" log="$2"
   shift 2
