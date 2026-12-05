@@ -1,15 +1,6 @@
 {
-  "stopUtc": "2026-12-05T15:45:10.649Z",
-  "freeBytes": 9998348288,
   "stopFloorBytes": 10000000000,
-  "accepted": {
-    "30": 12,
-    "60": 2,
-    "unlimited": 16
-  },
-  "partialExcluded": "60-03-B",
   "excludedPilotQuartet": true,
-  "recordedVisits": 0,
   "ownerCopy2SHA256": "2fc5f9373a561f1d4f43e0c537158550c22053a9ef30cf9f6a79524d982260b3",
   "throughQuiet30Visit08": {
     "lobby-qa.html": "6a7c4009b24661e3d6c366e140db5c1d5bf36ab753477e5cac3fb2332fb000ae",
@@ -24,5 +15,219 @@
     "shared/lobby-items.js": "9ca6fdfc2fe22a895f62e5ac9d3fdb2b40fcd965fecf6a5cde715253422764b3",
     "shared/page-look.js": "f27680b2e243e6b71841201e9d1be88c3b34710ca77f1673854f99d9a9504729",
     "auditorium-qa.html": "df76c648809319f293929eb72ef5c386cc57b22ea73a13a9a93a78caf67c5f85"
+  },
+  "initialDiskStop": {
+    "stopUtc": "2026-12-05T15:45:10.649Z",
+    "freeBytes": 9998348288,
+    "accepted": {
+      "30": 12,
+      "60": 2,
+      "unlimited": 16
+    },
+    "partialExcluded": "60-03-B",
+    "recordedVisits": 0
+  },
+  "accepted": {
+    "30": 16,
+    "60": 4,
+    "unlimited": 16,
+    "real30": 12,
+    "realunlimited": 8
+  },
+  "matchedPairs": {
+    "30": 8,
+    "60": 2,
+    "unlimited": 8,
+    "real30": 5,
+    "realunlimited": 4
+  },
+  "recordedVisits": 20,
+  "resumeMinimumFreeBytes": 12242845696,
+  "overlapChecks": [
+    {
+      "label": "30-17-A",
+      "end": 1796500762305,
+      "samples": 134,
+      "blenderOverlap": false,
+      "start": 1796500462042
+    },
+    {
+      "label": "30-18-B",
+      "end": 1796500955701,
+      "samples": 79,
+      "blenderOverlap": false,
+      "start": 1796500779067
+    },
+    {
+      "label": "30-19-B",
+      "end": 1796501151153,
+      "samples": 79,
+      "blenderOverlap": false,
+      "start": 1796500972741
+    },
+    {
+      "label": "30-20-A",
+      "end": 1796501345650,
+      "samples": 79,
+      "blenderOverlap": false,
+      "start": 1796501168775
+    },
+    {
+      "label": "60-03-B",
+      "end": 1796501540939,
+      "samples": 79,
+      "blenderOverlap": false,
+      "start": 1796501364141
+    },
+    {
+      "label": "60-04-A",
+      "end": 1796501735467,
+      "samples": 79,
+      "blenderOverlap": false,
+      "start": 1796501558662
+    },
+    {
+      "label": "real30-01-A",
+      "end": 1796502451610,
+      "samples": 105,
+      "blenderOverlap": false,
+      "start": 1796502214815
+    },
+    {
+      "label": "real30-02-B",
+      "end": 1796502748625,
+      "samples": 120,
+      "blenderOverlap": false,
+      "start": 1796502478096
+    },
+    {
+      "label": "real30-03-B",
+      "end": 1796502961406,
+      "samples": 81,
+      "blenderOverlap": false,
+      "start": 1796502774787
+    },
+    {
+      "label": "real30-04-A",
+      "end": 1796503171885,
+      "samples": 81,
+      "blenderOverlap": false,
+      "start": 1796502988452
+    },
+    {
+      "label": "real30-05-A",
+      "end": 1796503408174,
+      "samples": 94,
+      "blenderOverlap": false,
+      "start": 1796503196155
+    },
+    {
+      "label": "real30-06-B",
+      "end": 1796503620781,
+      "samples": 83,
+      "blenderOverlap": false,
+      "start": 1796503434125
+    },
+    {
+      "label": "real30-07-B",
+      "end": 1796503833077,
+      "samples": 83,
+      "blenderOverlap": false,
+      "start": 1796503646426
+    },
+    {
+      "label": "real30-08-A",
+      "end": 1796504041538,
+      "samples": 82,
+      "blenderOverlap": false,
+      "start": 1796503857983
+    },
+    {
+      "label": "real30-09-A",
+      "end": 1796504270882,
+      "samples": 91,
+      "blenderOverlap": false,
+      "start": 1796504066935
+    },
+    {
+      "label": "real30-10-B",
+      "end": 1796504482281,
+      "samples": 82,
+      "blenderOverlap": false,
+      "start": 1796504295047
+    },
+    {
+      "label": "real30-11-B",
+      "end": 1796504694318,
+      "samples": 83,
+      "blenderOverlap": false,
+      "start": 1796504507643
+    },
+    {
+      "label": "real30-12-A",
+      "end": 1796504923110,
+      "samples": 91,
+      "blenderOverlap": false,
+      "start": 1796504719280
+    },
+    {
+      "label": "realunlimited-01-A",
+      "end": 1796505220162,
+      "samples": 116,
+      "blenderOverlap": false,
+      "start": 1796504953349
+    },
+    {
+      "label": "realunlimited-02-B",
+      "end": 1796505526643,
+      "samples": 120,
+      "blenderOverlap": false,
+      "start": 1796505250288
+    },
+    {
+      "label": "realunlimited-03-B",
+      "end": 1796505828367,
+      "samples": 118,
+      "blenderOverlap": false,
+      "start": 1796505556837
+    },
+    {
+      "label": "realunlimited-04-A",
+      "end": 1796506085223,
+      "samples": 98,
+      "blenderOverlap": false,
+      "start": 1796505858587
+    },
+    {
+      "label": "realunlimited-05-A",
+      "end": 1796506371735,
+      "samples": 111,
+      "blenderOverlap": false,
+      "start": 1796506116159
+    },
+    {
+      "label": "realunlimited-06-B",
+      "end": 1796506657032,
+      "samples": 112,
+      "blenderOverlap": false,
+      "start": 1796506400097
+    },
+    {
+      "label": "realunlimited-07-B",
+      "end": 1796506915550,
+      "samples": 98,
+      "blenderOverlap": false,
+      "start": 1796506689443
+    },
+    {
+      "label": "realunlimited-08-A",
+      "end": 1796507197746,
+      "samples": 109,
+      "blenderOverlap": false,
+      "start": 1796506946082
+    }
+  ],
+  "excludedFromMatching": {
+    "real30-01-A": "Most auditorium heads appear as text fallback names in the native wide and close captures. Retain the visit in all-visit results and exclude from crowd matching against image-headed audiences."
   }
 }

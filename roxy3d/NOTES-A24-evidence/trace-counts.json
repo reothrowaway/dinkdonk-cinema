@@ -116,6 +116,122 @@
     }
   },
   {
+    "tag": "real30-01-A",
+    "walkers": 62,
+    "gapMs": 290.1,
+    "afterMarkMs": 48.1,
+    "leadingGap": false,
+    "counts": {
+      "lobby": {
+        "GpuImageDecodeTaskImpl::RunOnWorkerThread": 277,
+        "GpuImageDecodeCache::DecodeImage": 274,
+        "GpuImageDecodeCache::UploadImage": 289,
+        "ImageDecodeTask": 0,
+        "Decode Image": 0,
+        "RasterTask": 299,
+        "Commit": 0,
+        "LayerTreeHostImpl::PrepareTiles": 0
+      },
+      "all processes": {
+        "GpuImageDecodeTaskImpl::RunOnWorkerThread": 277,
+        "GpuImageDecodeCache::DecodeImage": 274,
+        "GpuImageDecodeCache::UploadImage": 289,
+        "ImageDecodeTask": 0,
+        "Decode Image": 0,
+        "RasterTask": 299,
+        "Commit": 0,
+        "LayerTreeHostImpl::PrepareTiles": 0
+      }
+    }
+  },
+  {
+    "tag": "real30-02-B",
+    "walkers": 56,
+    "gapMs": 50.8,
+    "afterMarkMs": 49.9,
+    "leadingGap": false,
+    "counts": {
+      "lobby": {
+        "GpuImageDecodeTaskImpl::RunOnWorkerThread": 10,
+        "GpuImageDecodeCache::DecodeImage": 10,
+        "GpuImageDecodeCache::UploadImage": 14,
+        "ImageDecodeTask": 0,
+        "Decode Image": 0,
+        "RasterTask": 47,
+        "Commit": 0,
+        "LayerTreeHostImpl::PrepareTiles": 0
+      },
+      "all processes": {
+        "GpuImageDecodeTaskImpl::RunOnWorkerThread": 10,
+        "GpuImageDecodeCache::DecodeImage": 10,
+        "GpuImageDecodeCache::UploadImage": 14,
+        "ImageDecodeTask": 0,
+        "Decode Image": 0,
+        "RasterTask": 47,
+        "Commit": 0,
+        "LayerTreeHostImpl::PrepareTiles": 0
+      }
+    }
+  },
+  {
+    "tag": "realunlimited-01-A",
+    "walkers": 61,
+    "gapMs": 248.7,
+    "afterMarkMs": 26.2,
+    "leadingGap": false,
+    "counts": {
+      "lobby": {
+        "GpuImageDecodeTaskImpl::RunOnWorkerThread": 315,
+        "GpuImageDecodeCache::DecodeImage": 303,
+        "GpuImageDecodeCache::UploadImage": 311,
+        "ImageDecodeTask": 0,
+        "Decode Image": 0,
+        "RasterTask": 272,
+        "Commit": 0,
+        "LayerTreeHostImpl::PrepareTiles": 0
+      },
+      "all processes": {
+        "GpuImageDecodeTaskImpl::RunOnWorkerThread": 315,
+        "GpuImageDecodeCache::DecodeImage": 303,
+        "GpuImageDecodeCache::UploadImage": 311,
+        "ImageDecodeTask": 0,
+        "Decode Image": 0,
+        "RasterTask": 272,
+        "Commit": 0,
+        "LayerTreeHostImpl::PrepareTiles": 0
+      }
+    }
+  },
+  {
+    "tag": "realunlimited-02-B",
+    "walkers": 55,
+    "gapMs": 24.8,
+    "afterMarkMs": 917.4,
+    "leadingGap": false,
+    "counts": {
+      "lobby": {
+        "GpuImageDecodeTaskImpl::RunOnWorkerThread": 5,
+        "GpuImageDecodeCache::DecodeImage": 5,
+        "GpuImageDecodeCache::UploadImage": 6,
+        "ImageDecodeTask": 0,
+        "Decode Image": 0,
+        "RasterTask": 39,
+        "Commit": 0,
+        "LayerTreeHostImpl::PrepareTiles": 0
+      },
+      "all processes": {
+        "GpuImageDecodeTaskImpl::RunOnWorkerThread": 5,
+        "GpuImageDecodeCache::DecodeImage": 5,
+        "GpuImageDecodeCache::UploadImage": 6,
+        "ImageDecodeTask": 0,
+        "Decode Image": 0,
+        "RasterTask": 39,
+        "Commit": 0,
+        "LayerTreeHostImpl::PrepareTiles": 0
+      }
+    }
+  },
+  {
     "tag": "unlimited-01-A",
     "walkers": 51,
     "gapMs": 481.6,

@@ -36,6 +36,7 @@ const probe=`(()=>{
   const result=ext&&gl.getParameter(ext.UNMASKED_RENDERER_WEBGL);gl?.getExtension('WEBGL_lose_context')?.loseContext();return result;
 })()`;
 const pose=`({transform:document.querySelector('#cam')?.style.transform,look:document.querySelector('#stage')?.dataset.cinemaFilter,walkers:document.querySelectorAll('.w').length,
+  imageHeads:document.querySelectorAll('.w .sb-emote>.emote').length,textHeads:document.querySelectorAll('.w .sb-emote-text').length,
   keyed:document.documentElement.classList.contains('film-aperture'),shot:window.DD_SHOTS?.state()?.state})`;
 async function clocks(page){
   const {metrics}=await page.call('Performance.getMetrics');
@@ -160,6 +161,9 @@ try{
       assert.equal(quiet,arm==='B','Expected off-program quiet state');
       if(real){
         returnPicture.before=await rooms.lobby.ev(pictureState);
+        const transition=await req('GetCurrentSceneTransition');
+        assert.equal(transition.transitionName,'Cut','Raw return requires the selected OBS Cut');
+        returnPicture.transition=transition.transitionName;
         returnPicture.recMs=(await req('GetRecordStatus')).outputDuration;
       }
       await rooms.lobby.ev("window.a24Frames=[];requestAnimationFrame(function tick(){a24Frames.push(performance.now());requestAnimationFrame(tick)})");
@@ -244,7 +248,7 @@ try{
     film.push(await filmSample());await sleep(850);film.push(await filmSample());
     await sleep(1800);film.push(await filmSample());await sleep(850);film.push(await filmSample());
   }
-  if(/^real30-0[12]-/.test(label))await roomPictures(label,req,rooms);
+  if(/^real30-0[125]-/.test(label))await roomPictures(label,req,rooms);
   assert(messages>0,'No new real messages during block');
   if(real)assert((await req('GetRecordStatus')).outputActive);
   const logDir='../standby/roxy3d/qa-night/obs-portable/config/obs-studio/logs';

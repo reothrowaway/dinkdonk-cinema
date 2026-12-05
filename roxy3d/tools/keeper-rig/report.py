@@ -82,11 +82,19 @@ def longest(row):
     return max([row.get('firstFrameMs') or 0,*row['gaps']])
 
 groups={}
+review_file = root / 'matching-review.json'
+review = json.loads(review_file.read_bytes()) if review_file.is_file() else {}
 for path in sorted(root.glob('*-??-[AB].json')):
     v=load(path.name);leg=v['mode']
     if leg.startswith('real') and not (root/(v['label']+'.film.json')).exists():continue
     v['index']=int(v['label'].split('-')[1])
     v['crowd']=median([r['pose']['walkers'] for r in v['rows'] if r['room']=='lobby'])
+    v['matchExclusion'] = review.get(v['label'])
+    if leg.startswith('real'):
+        for r in v['rows']:
+            pose=r['pose']
+            if r['room']=='auditorium' and r['moment']=='settled' and pose.get('textHeads',0)>pose.get('imageHeads',0):
+                v['matchExclusion']='Text fallback heads outnumber image heads in the settled auditorium.'
     for r in v['rows']:
         r['resources']=resources(r['start'],r['end'])
         r['key']=r['room']+' '+re.sub(r'-\d+$','',r['moment'])
@@ -107,18 +115,18 @@ for leg in ('30','60','unlimited','real30','realunlimited'):
     visits=groups.get(leg,[])
     if not visits:continue
     arms=[[v for v in visits if v['arm']==arm] for arm in 'AB']
-    pairs=matched(arms);selected={label for pair_ in pairs for label in pair_}
+    pairs=matched([[v for v in arm if not v['matchExclusion']] for arm in arms]);selected={label for pair_ in pairs for label in pair_}
     tables.extend([f'### {leg}', '', f'{len(arms[0])} A and {len(arms[1])} B visits. {len(pairs)} one-to-one crowd matches within 15%.', '',
       '| Moment | Windows A/B | FPS A/B | p95 interval A/B, ms | Worst A/B, ms | Renderer CPU A/B, % | GPU process CPU A/B, % | CEF 3D A/B, % | RTX 3D A/B, % | CEF dedicated A/B, MiB | CEF local A/B, MiB |',
       '|---|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|'])
     keys=list(dict.fromkeys(r['key'] for v in visits for r in v['rows']))
     per_leg={'pairs':pairs,'moments':{},'returns':{},'visits':[]}
     for v in visits:
-        per_leg['visits'].append({'label':v['label'],'crowd':v['crowd'],'start':v['counts'],'end':v['endCounts'],
+        per_leg['visits'].append({'label':v['label'],'crowd':v['crowd'],'start':v['counts'],'end':v['endCounts'],'matchExclusion':v['matchExclusion'],
           'messages':v['messages'],'errors':len(v['errors']),'gpuErrors':v.get('gpuErrors'),
           'boardPeakMiB':max((b['usedMiB'] for b in board(v['start'],v['end'])),default=None),
           'flyQuiet':next((r.get('fly',{}).get('quietChanges') for r in v['rows'] if r['moment']=='fly-through'),None),
-          'rows':[{'room':r['room'],'moment':r['moment'],'walkers':r['pose']['walkers'],'fps':1000*r['frames']/r['ms'],'worst':longest(r),
+          'rows':[{'room':r['room'],'moment':r['moment'],'walkers':r['pose']['walkers'],'imageHeads':r['pose'].get('imageHeads'),'textHeads':r['pose'].get('textHeads'),'fps':1000*r['frames']/r['ms'],'worst':longest(r),
                    'renderSkips':r['renderSkips'],'outputSkips':r['outputSkips'],'resources':r['resources']} for r in v['rows']]})
     for key in keys:
         subsets=[[r for v in arm if v['label'] in selected for r in v['rows'] if r['key']==key] for arm in arms]

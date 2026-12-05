@@ -19,7 +19,11 @@ if([double]$Matches[1] -ge 95){throw 'Weekly usage pause threshold'}
 if(!(Test-Path "$root/portable_mode.txt") -or (Get-Item $exe).VersionInfo.ProductVersion -ne '32.2.2'){throw 'Wrong portable OBS'}
 $otherClaims=Get-Content ../standby/WORKING-ON.md | Where-Object {$_ -notlike 'Astra job 24 |*'}
 $conflicts=$otherClaims | Where-Object {($_ -replace 'no GPU/headless until the TIMING line is gone','') -match 'TIMING|headless'}
-if($conflicts -or ((nvidia-smi) -match 'blender\.exe')){throw 'GPU reservation conflict'}
+while($conflicts -or (Get-Process blender -ErrorAction SilentlyContinue) -or ((nvidia-smi) -match 'blender\.exe')){
+    if((Test-Path "$out/disk-stop") -or [IO.DriveInfo]::new('C').AvailableFreeSpace -lt 10000000000){throw 'Disk stop'}
+    Start-Sleep -Seconds 5
+    $conflicts=Get-Content ../standby/WORKING-ON.md | Where-Object {$_ -notlike 'Astra job 24 |*' -and ($_ -replace 'no GPU/headless until the TIMING line is gone','') -match 'TIMING|headless'}
+}
 $externalHeadless=Get-CimInstance Win32_Process -Filter "Name='msedge.exe' OR Name='chrome.exe'" | Where-Object {
     $_.CommandLine -match '(?:^|\s)--headless(?:[=\s]|$)' -and $_.CommandLine -notmatch '(?:^|\s)--type=' -and
     !$_.CommandLine.Contains("$out/chat")

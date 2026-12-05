@@ -1,0 +1,85 @@
+[
+  {
+    "stage": "initial",
+    "scenes": {
+      "DinkDonk Cinema": {
+        "keep": [
+          6
+        ],
+        "warm": []
+      },
+      "Film fullscreen": {
+        "keep": [
+          7
+        ],
+        "warm": []
+      }
+    }
+  },
+  {
+    "stage": "warm in progress",
+    "scenes": {
+      "DinkDonk Cinema": {
+        "keep": [
+          6
+        ],
+        "warm": [
+          7
+        ]
+      },
+      "Film fullscreen": {
+        "keep": [
+          7
+        ],
+        "warm": []
+      }
+    }
+  },
+  {
+    "stage": "bridge restarted",
+    "scenes": {
+      "DinkDonk Cinema": {
+        "keep": [
+          6
+        ],
+        "warm": []
+      },
+      "Film fullscreen": {
+        "keep": [
+          7
+        ],
+        "warm": []
+      }
+    }
+  },
+  {
+    "stage": "A reconnected",
+    "scenes": {
+      "DinkDonk Cinema": {
+        "keep": [],
+        "warm": []
+      },
+      "Film fullscreen": {
+        "keep": [],
+        "warm": []
+      }
+    }
+  },
+  {
+    "stage": "B reloaded",
+    "scenes": {
+      "DinkDonk Cinema": {
+        "keep": [
+          6
+        ],
+        "warm": []
+      },
+      "Film fullscreen": {
+        "keep": [
+          7
+        ],
+        "warm": []
+      }
+    }
+  }
+]

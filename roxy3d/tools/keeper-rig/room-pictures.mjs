@@ -7,7 +7,8 @@ export async function roomPictures(label,req,rooms) {
   const capture=async (room,view)=>{
     const time=Date.now();
     const meta=await rooms[room].ev(`({walkers:document.querySelectorAll('.w').length,cam:document.querySelector('#cam').style.transform,
-      filter:document.querySelector('#stage').dataset.cinemaFilter,quiet:!!window.DD_QUIET})`);
+      filter:document.querySelector('#stage').dataset.cinemaFilter,quiet:!!window.DD_QUIET,
+      imageHeads:document.querySelectorAll('.w .sb-emote>.emote').length,textHeads:document.querySelectorAll('.w .sb-emote-text').length})`);
     const {imageData}=await req('GetSourceScreenshot',{sourceName:scene[room],imageFormat:'jpg',imageWidth:1920,imageCompressionQuality:94});
     const file=label+'-'+room+'-'+view+'.jpg';
     fs.writeFileSync(path.join(dir,file),Buffer.from(imageData.split(',')[1],'base64'));

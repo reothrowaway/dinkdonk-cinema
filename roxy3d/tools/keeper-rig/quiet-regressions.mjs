@@ -12,6 +12,7 @@ try {
   await select(home);
   // Delay delivery of the actual bridge messages in this disposable page so both
   // possible orderings between native browser events and SSE can be tested.
+  await lobby.call('Page.enable');
   await lobby.call('Page.addScriptToEvaluateOnNewDocument', {source:`
     window.a24Order = [];
     addEventListener('obsSceneChanged', e => a24Order.push({kind:'cef',scene:e.detail?.name,t:performance.now()}));
@@ -27,6 +28,7 @@ try {
       }
     };`});
   await lobby.call('Page.reload',{ignoreCache:true});
+  await until(() => lobby.ev('Array.isArray(window.a24Order)').catch(()=>false),'regression observation installed in the new CEF document',12);
   await until(() => lobby.ev("['loop','rainfg'].every(id => document.getElementById(id).currentTime>0) && a24Order.some(x=>x.kind==='rooms')").catch(()=>false),'active videos and keeper subscription',90);
   await lobby.ev('a24Order.length=0');
   await select(cinema);

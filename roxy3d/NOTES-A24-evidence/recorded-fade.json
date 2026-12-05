@@ -1,0 +1,12 @@
+{
+  "recMs": 263566,
+  "wakeMs": 2,
+  "held": "11",
+  "current": "8",
+  "wanted": "8",
+  "transition": 3000,
+  "quietAtEnd": false,
+  "program5PctMs": 400,
+  "program50PctMs": 2133,
+  "program95PctMs": 3233
+}

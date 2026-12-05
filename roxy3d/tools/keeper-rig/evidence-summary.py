@@ -70,7 +70,12 @@ for leg in ('real30','realunlimited'):
         animated = sum(first[i].get('anim') is not None and later[i].get('anim') is not None
                        and first[i]['anim'] != later[i]['anim'] for i in joined)
         frames = [b['frames']-a['frames'] for a,b in zip(pic['after']['videos'],pic['later']['videos'])]
-        photos.append([tag,fmt(decoded['initialNearStaticMs']),fmt(decoded['longestNearStaticMs']),
+        # Early runs located the final filter look. A leading interval is reliable only
+        # when this edge also directly follows the last outgoing-room frame.
+        initial = decoded['initialNearStaticMs']
+        if not decoded.get('boundaryMethod') and decoded['betweenRooms']:
+            initial = None
+        photos.append([tag,fmt(initial),fmt(decoded['longestNearStaticMs']),
                        decoded['blackBetweenRooms'],len(first),walkers,animated,
                        ' / '.join(str(n) for n in frames),len(pic['after']['bubbles'])])
 

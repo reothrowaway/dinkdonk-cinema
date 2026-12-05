@@ -1,0 +1,43 @@
+{
+  "order": [
+    {
+      "kind": "cef",
+      "scene": "DinkDonk Cinema",
+      "t": 9154.799999952316
+    },
+    {
+      "kind": "wake",
+      "t": 9490.099999904633
+    },
+    {
+      "kind": "settled",
+      "scene": "DinkDonk Cinema",
+      "t": 9510.700000047684
+    }
+  ],
+  "before": [
+    {
+      "id": "loop",
+      "paused": true,
+      "autoplay": false
+    },
+    {
+      "id": "rainfg",
+      "paused": true,
+      "autoplay": false
+    }
+  ],
+  "afterSourceChange": [
+    {
+      "id": "loop",
+      "time": 0,
+      "paused": true
+    },
+    {
+      "id": "rainfg",
+      "time": 0,
+      "paused": true
+    }
+  ],
+  "resumed": true
+}

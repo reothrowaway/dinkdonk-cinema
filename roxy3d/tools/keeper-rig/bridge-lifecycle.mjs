@@ -5,7 +5,12 @@ import {connectOBS,dir,sleep,until} from './session.mjs';
 let s=await connectOBS();
 const roomNames=['DinkDonk Cinema','Film fullscreen'];
 const visited=[];
-const ready=()=>until(async()=>(await (await fetch('http://127.0.0.1:18782/')).text()).includes('OBS ready'),'ready QA bridge',35);
+const ready=()=>until(async()=>{
+  try{
+    const response=await fetch('http://127.0.0.1:18782/',{signal:AbortSignal.timeout(2000)});
+    return (await response.text()).includes('OBS ready');
+  }catch{return false}
+},'ready QA bridge',35);
 async function snapshot(stage){
   const {baseWidth}=await s.req('GetVideoSettings');
   const scenes={};
@@ -14,7 +19,10 @@ async function snapshot(stage){
     scenes[name]={keep:list.filter(i=>i.sceneItemEnabled&&i.sceneItemTransform.positionX===baseWidth+800&&i.sceneItemTransform.positionY===-16384).map(i=>i.sceneItemId),
       warm:list.filter(i=>i.sceneItemTransform.positionX===baseWidth+400&&i.sceneItemTransform.positionY===0).map(i=>i.sceneItemId)};
   }
-  visited.push({stage,scenes});return scenes;
+  visited.push({stage,scenes});
+  fs.writeFileSync(dir+'/lifecycle.json',JSON.stringify(visited,null,2));
+  console.log('Lifecycle:',stage);
+  return scenes;
 }
 async function switchCollection(name){
   try {await s.req('SetCurrentSceneCollection',{sceneCollectionName:name})} catch {}
@@ -36,7 +44,8 @@ try{
   assert(roomNames.every(n=>before[n].keep.length===1));
   const warm=await fetch('http://127.0.0.1:18782/warm-lobby',{method:'POST',body:'{}'});
   assert(warm.ok);assert.equal((await snapshot('warm in progress'))[roomNames[0]].warm.length,1);
-  execFileSync('powershell',['-NoProfile','-ExecutionPolicy','Bypass','-File',dir+'/restart-bridge.ps1'],{windowsHide:true});
+  // The replacement bridge survives PowerShell. No pipe from this synchronous call may be inherited.
+  execFileSync('powershell',['-NoProfile','-ExecutionPolicy','Bypass','-File',dir+'/restart-bridge.ps1'],{windowsHide:true,stdio:'ignore',timeout:20000});
   await ready();const clean=await snapshot('bridge restarted');
   assert.deepEqual(clean,before);
   await switchCollection('A24A');const a=await snapshot('A reconnected');
