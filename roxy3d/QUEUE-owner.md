@@ -554,3 +554,8 @@ onto real walls; ripples read as ring outlines in a still - check they stay soft
       Christmas renders: "Yes, up to $12" (all renders of the makeover, drafts included, per the 29 Nov rule). Claude
       approves the steps overnight with the Opus reviewer as second opinion; nothing goes live, hosted or into the zip
       until the owner says so.
+    + 5 Dec 2026 ~16:53, owner after the 01/02 sheets: "I really like the image gen draft, but then the Blender ones are
+      really trash." (1) "If it was a slider from 0% Christmas to 100% Christmassy, I want you to go 150. So really
+      heavy snow." (2) "I also want the Blender renders to be more in line to what the image gen thing does."
+      -> new 150% ImageGen concepts for both rooms, Blender must match them closely (Astra job 26, same session);
+      page snowfall made much heavier.

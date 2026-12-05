@@ -58,6 +58,33 @@ Cost cuts the review recommended, all taken (the account balance is the real lim
 Not in this job (the owner decides in the morning): the fly-through and the T1/T2/T3 screen shots still show the
 rainy lobby and the undecorated rooms (re-rendering them cost about $10 last time).
 
+## Owner direction, 5 Dec 2026 ~16:53 (after seeing the 01/02 sheets): supersedes the restraint above
+
+His words: "at the end of the day, I really like the image gen draft, but then the Blender ones are really trash.
+So, two things. First, go a little bit harder ... like if it was a slider, from 0% Christmas to 100% Christmassy, I
+want you to go 150. So really heavy snow ... And I also want the Blender renders to be more in line to what the image
+gen thing does."
+
+1. **150% Christmas, both rooms.** Lobby: really heavy snow (thick, rounded snow on every roof, ledge, sill, sign
+   top, awning, the shelter and the marquee; deep snow on the sidewalks with snowbanks and plowed piles along the
+   curbs; heavy slush in the lanes with dark wet tracks still reflecting the neon; icicles on edges), and much more
+   Christmas: string lights across the street and along the facades, garland and lights on the marquee, the canopy
+   and every window, a big lit tree, wreaths, decorated shop windows, maybe a snowman on the far sidewalk, all at the
+   level of a festive late-90s downtown cinema. The moody magenta/cyan identity stays, but "blue-grey snow at today's
+   exposure" no longer holds: the snow must read as snow at a glance (white-blue, catching the neon), while the
+   interior keeps its glow. Auditorium: much fuller decoration as a real cinema would do it (garland along the whole
+   side wall and stage, many wreaths, warm string lights, a bigger tree, poinsettias by the stage), the screen still
+   untouched, readable with the house lights up and down. Items: as Christmassy as they can read at their size.
+   Falling snow stays the page's (it will be heavy too); don't bake flakes.
+2. **New ImageGen concepts at 150%** for the lobby and both auditorium states (the item concepts can stay where
+   they already read), then **the Blender render must match its concept closely**: at stream size, panel 3 should
+   be hard to tell from panel 2 (snow shapes, coverage and brightness, the colour and placement of every light and
+   decoration, the overall look). Use whatever Blender technique gets there and stays an editable scene rendered
+   from the fixed camera: proper snow volumes and a snow shader (subsurface, sparkle), far more decoration geometry
+   and emissive bulbs, and, where it helps, camera-projection painting from the concept onto the scene's surfaces
+   (the camera never moves). Measure the match per region (roofs, road, sidewalks, marquee, doors, tree, windows,
+   auditorium wall, stage) against the concept and report the numbers, as you did for luminance.
+
 ## Stage 2a: designs (the Astra workflow, AGENTS.md "Model assignments for art")
 
 1. **Research online first, every part**, starting with a Google Images search of the owner's exact words
