@@ -562,3 +562,7 @@ onto real walls; ripples read as ring outlines in a still - check they stay soft
     + 5 Dec 2026 ~20:10, owner after the production test still and 1.85x zoom-ins of both rooms: "The only thing I
       would correct is the snow on top of the marquee, the lighting on it looks kinda bad or something." -> redo the
       front marquee snow cap (shape, material, light) in the final launch; the rest of both rooms is OK with the owner.
+    + 5 Dec 2026 ~20:35, owner on the review points about the tree that Claude had not taken (bigger, fuller, at the
+      bench end by the claw machine as in the concept): "Astra was right about the tree btw" -> the ImageGen tree
+      (about 3.2 m, 1.8 m across, more warm bulbs, bigger baubles and star, floor glow); the page adapts the bench
+      seats, the claw way in and the marks.

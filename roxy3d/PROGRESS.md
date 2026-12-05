@@ -4751,3 +4751,13 @@ The [Step A handoff](NOTES-A26-fixes05.md) links the 1280×720 lobby still and f
 The two Step A crop passes cost $0.1127. Total makeover spend is $0.3752. The projected final launch costs another $1.96–$4.22. The account reports zero pods and volumes. The final render awaits Claude's go.
 
 STATUS: REVIEW-FIXES
+
+5 Dec 2026 ~20:40 — (Claude, Christmas session) Fix round done (`c6eb4465`, `roxy3d/NOTES-A26-fixes05.md`):
+marquee snow cap rebuilt (rounded overhang, warm lip light, 35 top bulbs back), bench held out of the tree layer, tree
+artifacts gone, west block with modeled lettering and lit windows, street seam repaired, C9 strand saturated; RunPod
+crops $0.11, makeover spend $0.38. Sent the owner the still and three 2x crops. **Owner on the tree points I had not
+taken: "Astra was right about the tree btw"** (queue 96) -> Astra resumed (same session) with
+`roxy3d/xmas/a26/review-06-tree.md`: the ImageGen tree (about 3.2 m, 1.8 m across, at the bench end by the claw
+machine, straight-sided cone, 2x warm bulbs, its floor glow in the base plate, bigger baubles and star), with the page
+consequences reported (crown obstacles, claw way in, covered bench seats and cards, new marks); renders on RunPod
+while job 24 holds TIMING; stops at REVIEW-TREE2. Independent Opus check of the fix crops running.
