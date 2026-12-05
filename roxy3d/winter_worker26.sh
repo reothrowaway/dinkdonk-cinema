@@ -24,7 +24,9 @@ mkdir -p result
 if [[ ${1:-} == fix-crops || ${1:-} == tree-crops ]]; then
   script=winter_fix05.py
   if [[ $1 == tree-crops ]]; then script=winter_tree06.py; fi
-  if [[ -f winter_fixes07.py ]]; then
+  if [[ -f winter_fixes08.py ]]; then
+    script=winter_fixes08.py
+  elif [[ -f winter_fixes07.py ]]; then
     script=winter_fixes07.py
   elif [[ -f winter_probe07.py ]]; then
     "./$runtime/blender" -b winter.blend --threads 4 --python-exit-code 1 -P winter_probe07.py >probe.log 2>&1 || { tail -c 1700 probe.log; exit 1; }
@@ -41,6 +43,13 @@ if [[ ${1:-} == fix-crops || ${1:-} == tree-crops ]]; then
   wait "$exterior" || { tail -c 1700 exterior.log; rc=1; }
   wait "$tree" || { tail -c 1700 tree.log; rc=1; }
   ((rc==0))
+  if [[ -f winter_fixes08.py ]]; then
+    if ! /usr/bin/python3 -c 'import PIL,numpy' 2>/dev/null; then
+      apt-get "${apt_source[@]}" -qq -y install --no-install-recommends python3-pil python3-numpy
+    fi
+    # Keep successful native renders available for recovery if the image assembly fails.
+    /usr/bin/python3 winter_review08.py 2>result/assembly.log || tail -c 1000 result/assembly.log
+  fi
   tar cf result.tar result
   touch DONE
   trap - EXIT

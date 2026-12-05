@@ -118,6 +118,7 @@ def run():
     ap.add_argument('--review05',action='store_true',help='Apply the reviewed corrections to the full-tree production master.')
     ap.add_argument('--tree06-asset',type=Path,help='Use the approved collection with its contact shadow and practicals in the base.')
     ap.add_argument('--fixes07',action='store_true',help='Use the revision 07 cornice, props and bench-end lighting.')
+    ap.add_argument('--fixes08',action='store_true',help='Use the shelter-material cap, restored street and smoothed velvet.')
     args=ap.parse_args(sys.argv[sys.argv.index('--')+1:]);args.out=args.out.resolve();args.out.mkdir(parents=True,exist_ok=True)
     sc=bpy.context.scene
     gpu=setup(sc);times={}
@@ -141,12 +142,16 @@ def run():
             times[name]=capture(sc,name,args.out,3840,256,rect)
     else:
         metadata=json.loads(args.meta.read_bytes())['brief104']
-        if args.fixes07 and not args.tree06_asset:ap.error('--fixes07 requires the reviewed tree collection')
+        if (args.fixes07 or args.fixes08) and not args.tree06_asset:ap.error('The reviewed room requires its tree collection')
         if args.review05 or args.tree06_asset:
             sys.path.insert(0,str(Path(__file__).resolve().parent))
             from winter_fix05 import apply
             apply(sc,metadata)
-        if args.fixes07:
+        if args.fixes08:
+            from winter_fixes07 import room_fixes
+            from winter_fixes08 import add_snow,smooth_skirt
+            room_fixes(sc,add_snow)
+        elif args.fixes07:
             from winter_fixes07 import room_fixes
             room_fixes(sc)
         if args.tree06_asset:
@@ -156,9 +161,10 @@ def run():
                 if name not in available.collections:raise ValueError('Missing reviewed fir collection')
                 parts.collections=[name]
             sc.collection.children.link(parts.collections[0])
-            if args.fixes07:
+            if args.fixes07 or args.fixes08:
                 from winter_fixes07 import link_floor
                 link_floor(sc,parts.collections[0])
+            if args.fixes08:smooth_skirt(parts.collections[0])
             bpy.context.view_layer.update()
         circuits=Circuits(sc,metadata)
         circuits.set(0)

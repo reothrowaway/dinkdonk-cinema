@@ -2,6 +2,10 @@
 
 5 Dec 2026 · Astra · Stage 2a · experimental/christmas
 
+## Stage 3 - marquee and curb bank, 5 Dec 2026
+
+The [revision 08 handoff](NOTES-A26-fixes08.md) includes the marquee beside the bus shelter and rooftop at stream size, both native exterior crops, the registered lobby still and production replay checks.
+
 ## Stage 3 · fir, marquee and street review · 5 Dec 2026
 
 The [revision 07 handoff](NOTES-A26-fixes07.md) links the still and four native crops, the sidewalk comparison, routes, layer registration and latest RunPod figures.

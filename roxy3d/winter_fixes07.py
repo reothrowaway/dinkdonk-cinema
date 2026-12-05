@@ -269,7 +269,7 @@ def snow_cap(sc):
         fringe.tube((x,-10.23,deck+.057),(x+.006,-10.25,deck-.035-.018*(i%3)),.021,.0018,ice,9)
     fringe.finish('07 | short irregular icicles',cap.users_collection[0])['cloud_group']='marquee'
 
-def room_fixes(sc):
+def room_fixes(sc,cap_builder=snow_cap):
     for o in sc.objects:
         if o.name.startswith(('P10 popcorn tub stack','P10 popcorn tub red band')):
             o.location.x-=.33
@@ -283,7 +283,7 @@ def room_fixes(sc):
     pole.tube(a,b,.033,.026,material('07 solid bronze pole',(.093,.069,.049),.40,.56,.11),18)
     pole.tube(a+UP*.04,a+UP*.082,.045,.040,material('07 bronze pole foot',(.16,.12,.08),.46,.50,.08),18)
     old.smooth(pole.finish('07 | continuous west forecourt lamp standard',col))
-    snow_cap(sc)
+    cap_builder(sc)
 
 def render():
     mode=sys.argv[-1];sc=bpy.context.scene
