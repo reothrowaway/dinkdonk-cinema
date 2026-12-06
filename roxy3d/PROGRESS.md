@@ -4941,3 +4941,11 @@ match their SHA-256 lists; RunPod 0 pods, 0 volumes, $0/h, makeover $3.91 of $8 
   the final clip, not re-reviewed. Icicle sprites keep the art's size and drop points (they land on the awnings).
   Video: `roxy3d/xmas/events/rev09/xmas-rev09-snowman-icicle-1280.mp4` (local).
 - Open: promotion waits for the owner; the auditorium hat check; fly-through and T1/T2/T3 still show the rainy rooms.
+
+6 Dec 2026 ~11:35 — (Claude, Christmas session) **Astra job 27 started: Christmas fly-through and T1/T2/T3.** Owner:
+"Christmas transitions" (after both rooms shipped). Brief `roxy3d/ASTRA-27-christmas-transitions.md` (`56c8c324`): drop-in
+Christmas versions on job 05's pipeline (same cameras, timing, packing, file names), looks from the job 26 scenes
+(lobby `prod09/production.blend`, auditorium draft 16), snow instead of rain, the lobby's train/roof actors/snowman/icicles
+in 3D, vehicles round the snowman; Stage 1 = drafts, motion/flash/snow checks, cut sheet, then STATUS: REVIEW. RunPod
+cap $7 for the job (makeover $3.91 of the owner's $12; balance $5.82, may need a top-up for the finals). Codex session
+`01a24b21-d76d-7261-ab0d-3a014ecadd3f`, log `roxy3d/xmas/a27/astra-run-1.log` (local). Codex weekly usage 34%.
