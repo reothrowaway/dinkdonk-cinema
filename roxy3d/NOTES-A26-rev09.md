@@ -1,0 +1,81 @@
+# Christmas lobby revision 09 · 6 Dec 2026
+
+[Three-panel lobby comparison](xmas/rev09/compare-lobby09.jpg) · [1280×720 weather still](xmas/rev09/lobby09.png) · [editable Blender scene](xmas/rev09/lobby09.blend) · [viewer’s target](xmas/feedback/user-concept-6dec.png)
+
+The draft uses the approved revision 08 camera and scene. The ticket counter, concessions and front glass have warm practicals. The carpet has an oxblood woven finish. Snow stays blue above the roofline, the roof sign keeps its cyan, and the entry spill ends at the near curb. The snowman stands on the near vehicle lane. The fine snowfall is one separate exposure for this still. The page supplies motion.
+
+## Visual references and sheets
+
+I started with Google Images queries using the eight subject phrases in the brief. Google’s results pages were inaccessible through the search tool, so I used the following photo and illustrated references. The full-room ImageGen edit used the viewer’s concept and the revision 08 still. Each prop has its own ImageGen study. The runtime art comes from the editable meshes.
+
+| Piece | Reference detail adopted | Review |
+|---|---|---|
+| Nutcrackers | The narrow plinth, tall shako, bright cuffs and gold braid of a commercial two-meter soldier. [Christmas Tree Warehouse](https://christmastreewarehouse.co.uk/product/2m-red-and-gold-metal-nutcracker-soldier-commercial-christmas-display-prop/) | [Nutcrackers](xmas/rev09/compare-item-nutcracker09.jpg) |
+| Train and parcels | A black steam boiler, short coupled cars, lit coach windows and cupola caboose on twin rails. The viewer’s image supplies the gift arrangement. [Lionel Christmas catalog](https://www.lionelstore.com/Catalogs/13christmas.pdf#page=16) | [Tree train](xmas/rev09/compare-item-train09.jpg) |
+| Roof party | Forked antlers and traced harnesses give the reindeer a readable profile next to the sleigh’s curved runners. The viewer’s sack is open toward Santa. [Manchester Arndale installation](https://manchesterarndale.com/christmasdecorations/) | [Santa, reindeer and sleigh](xmas/rev09/compare-item-roof09.jpg) |
+| Street snowman | Hand-rolled snow in an actual traffic lane. Three balls, a brimmed hat, scarf, carrot and twig arms make the breakup readable in silhouette. [Lexington street photograph](https://www.reddit.com/r/pics/comments/1qnhr4q/someone_built_a_snowman_in_the_middle_of_the_road/) | [Intact, hit and flat](xmas/rev09/compare-item-snowman09.jpg) |
+| Icicles | Unequal clear tapers descend from the stone lintels, with a bright edge above the shop windows. [New York Community Board 1 façade photo, p. 8](https://manhattancb1.cityofnewyork.us/wp-content/uploads/board-meeting-presentations/2026/February-2026-PP.pdf#page=8) | [Ledge ice and shatter](xmas/rev09/compare-item-icicle09.jpg) |
+| Snow globe | A low turned base, glass sphere, miniature fir and suspended snow grains under the ticket-counter lights. [Original Viennese Snowglobe Manufacture](https://schneekugel.at/?___store=en) | [Ticket-counter globe](xmas/rev09/compare-item-globe09.jpg) |
+| Stars and flakes | Open five-point stars and branching six-arm snowflakes in warm-white outline, suspended on different wire lengths. [Commercial illuminated motifs](https://aachristmas.com/collections/snowflakes-and-stars) | [Corridor pendants](xmas/rev09/compare-item-stars09.jpg) |
+| Back-bar ornaments | Red lacquer, reflective gold, small gold caps and warm miniature bulbs on a narrow run above the worktop. [Festive Lights commercial collection](https://festive-lights.com/products/connectpro-60cm-pre-lit-outdoor-christmas-wreath-with-gold-red-baubles) | [Concession baubles](xmas/rev09/compare-item-baubles09.jpg) |
+
+## Light and registration
+
+Measured median sRGB values below use identical stage regions in the unfiltered images. The road measurement follows the traveled strip. The roof region includes the new reindeer. The complete mask definitions and chroma readings are reproducible. [Measurements](xmas/rev09/verification.json) · [measurement code](winter09_verify.py)
+
+| Region | Revision 08 | Revision 09 | Viewer target |
+|---|---|---|---|
+| Interior | 75, 54, 46 | 106, 50, 31 | 100, 50, 31 |
+| Concessions | 87, 59, 44 | 124, 74, 50 | 110, 59, 33 |
+| Road | 65, 42, 52 | 44, 43, 46 | 61, 42, 37 |
+| Roof region | 73, 96, 153 | 78, 94, 150 | 105, 106, 143 |
+
+The concessions remain brighter than the viewer’s bar. The roof group and cars are smaller than in the ImageGen room edit to preserve the scale of the doors and toy track. On the street the 90th-percentile channel spread falls from 86 to 12 of 255. For L4, use neutral blue-charcoal around #2c2b2e with small amber pools under lamps. For L6, sample the warm interior at the walker’s foot and retain the blue roof light. Judge with cinema filters off. The three existing staff/janitor cap sprites retain a readable white band and red crown over the new concessions.
+
+The near upper restroom wall is bare to approximately x 410 in the still. The top of the ticket partition and the right run above the garage/exit are clear. Wreaths remain on the three theater doors. The marquee keeps its prior geometry, snow cap and blank faces. The single still contains the event actors for inspection. Production must expose the clear floor/roof beneath the actors and preserve the separate receiver and subject masks.
+
+## Wiring for Claude
+
+**File index.** Every sprite filename, 1×/2× variant, cell, anchor, direction, placement and cutout depth is in the review contract. File paths resolve relative to `roxy3d/xmas/rev09/`. The stage is 1920×1080. All dimensions below are logical pixels and all alpha is straight. Sheet indices are row-major. Draw at logical size when reading the doubled texture. [Machine-readable contract](xmas/rev09/sprite-contract.json) · [review hashes](xmas/rev09/review-sha256.json)
+
+| Key | Files under `sprites/`, with a matching `@2x.png` | Placement and draw order |
+|---|---|---|
+| `xmas.train.cars` | `train-{engine,coach,caboose}-{00..15}.png`, each 46×36, anchor (23,29) | Place each car at its own arc-length sample on the floor, under walkers. Heading 00 points toward +u, 04 toward +v, 08 toward −u, 12 toward −v. Use the nearest of 16 tangent directions. |
+| `xmas.tree.cutout` | `xmas_tree.png`, (1152,666), 245×325, and `tree-front-*.png` | Five wrapped parcels belong to the fir. For the moving train use the individual first-visible depth bands. Each band has its own rectangle and z in the contract. Their union rebuilds the parent pixel-for-pixel at both resolutions. Use the parent alone for a flat tree preview. |
+| `occluders.corridor_standee_1` | `corridor_standee_1.png`, (1056,280), 86×208, z 1390 | Nutcracker foot (3.60,0.30). Replace the old rectangle and foreground cutout. |
+| `occluders.corridor_standee_2` | `corridor_standee_2.png`, (1270,393), 90×202, z 1747 | Narrow nutcracker at (7.18,0.29). Native cutout alpha has zero overlap with every animated pose of all three theater doors. |
+| `xmas.roof.reindeer` | `reindeer.png`, 12 cells, 132×151, anchor (66,118) | Feet (1554,109.5) and (1609.5,121.5). Loop at 8 fps with a different phase for the second animal. Bobbing head, moving ears and raised forehoof. |
+| `xmas.roof.santa` | `santa-idle.png`, `santa-out.png`, `santa-back.png`, `santa-rummage.png`, 106×153, anchor (53,125) | Body scale follows the walkers. Roof-only stage path (1755,180) → (1740,135) → (1688,107) skirts the sleigh on its back side. Return along the reverse path. Walk at 19 px/s, 8 frames at 8 fps in each direction. Play the 8-frame rummage at the sack and idle between trips. |
+| `xmas.snowman` | `snowman-intact.png`, `snowman-hit.png`, `snowman-flat.png`, 167×162, anchor (83,111) | Tile (5.4,11.0), stage foot (564,842), in the +u near lane. Draw intact on the road, trigger the ten-frame burst at 16 fps when the vehicle’s front reaches it, then draw flat beneath the vehicle. Restore on the next event cycle. |
+| `xmas.icicles` | `icicle-1.png` through `icicle-4.png`, 16×44, anchor (8,3). Shared `shatter.png`, 8 cells, 100×88, anchor (50,42) | Hang on the west façade in front of the lintels. Drop vertically to the registered sidewalk point and play the 8 frames once at 16 fps. Keep the hanging copy hidden through impact and regrow from the root. |
+
+**Train motion and depth.** `xmas.train.path` has center (12.45,6.95), radius 0.435 tiles and rail height 2.87 stage px. The engine advances 0.35 tiles/s. Each following car’s center trails by 0.393 tiles along the arc. At start, place the engine at angle −0.14 radians in the u,v plane. Decrease the angle with time. Place each center at (u + r cos θ, v + r sin θ) and choose heading θ − π/2. Keep the track in the base exposure. To composite, order overlapping car and tree pixels by the car foot’s `1000 + round(100*(u+v))` against the individual tree-band z values. Give guests precedence over floor toys. The claw, bench, near glass and other first-hit room geometry already hold out the tree and parcels. Apply the corresponding near-room cutouts over the train. Render the tree light and contact shadow into the base.
+
+**Poll screen.** The first cutout preserves the existing poll selector’s filename stem. The taller hat extends above the old cardboard rectangle. Recut the base under the whole soldier. During lowering/raising, composite the overlapping part of the soldier behind the moving cloth and case. Retain any exposed hat or boots in the behind-screen pass. Suppress the walker-front duplicate while the screen is down, restore it once the cloth clears it, and keep soldier 2 visible. Reuse the poll timer and its reset handler. [Native door overlap checks](xmas/rev09/sprite-checks.json)
+
+**Gifts, obstacles and paths.** At load draw the five baked parcels in the tree slice. Set `gifts_at_load` to zero, replacing the two initial page sprites. All three original apron marks remain available for Santa’s later deliveries at (12.95,7.60), (12.85,7.85) and (12.85,8.20). Each is reachable and has zero covered gift pixels against the registered foreground. The look spot is (12.75,4.60) and the Santa delivery spot is (12.75,8.40). [Runtime fields](xmas/rev09/sprite-contract.json)
+
+Use the new `xmas.tree.obstacles` array directly. Its 22 boxes cover the measured fir and parcels in 12 strips, the full rolling-stock sweep in 8 strips, and both soldier plinths. The train’s maximum swept radius is 0.54335 m, including the coach’s outside corners. The rail and cars clear the bench, the claw and the east limit by 6.65 mm at their closest approach. The fir still overhangs the already-closed bench seat. The fir touches the VOYAGER footprint in plan but has zero intersections with its actual modeled surfaces. The five revision 08 NPC/standing moves remain active. Keep the bench sitter and bench gnome disabled, keep cat at (11.05,5.95) and janny at (10.95,5.65), and keep the hangout center at (10.25,5.65). [Measured footprint](xmas/rev09/footprint.json) · [surface intersections](xmas/rev09/standee-surface.json)
+
+Set `claw.way_in_uv` to [(11.47,7.30), (11.68,8.52)]. Keep the play point (12.32,8.50). The actual page router passed the outward and return legs of all 47 checks, including 25 look-jitter samples, three deliveries, both NPCs, all four relocated hangout positions, three door approaches, queue, ticket service and the public bench-end standing spot (11.76,8.50). All 36 standing marks retain their revision 08 access result. The removed sitter remains unreachable. [Route traces](xmas/rev09/routes.json)
+
+**Exterior event placement.** The sleigh, traces and sack are static roof details at stage feet (1714.5,168) and (1776,189). Draw roof actors above the roof, behind the sign and nearer vent silhouettes. The snowman’s u=5.4 clears the bus center 0.16, taxi center 9.73 and crossing around 9.5. Use the existing near-lane vehicle and draw its body over the flattened snow. The review still includes subtle contact shadows. In the page, follow each moving roof actor with a soft foot shadow and keep the road shadow below the snowman.
+
+| Falling icicle | Root, stage px | Sidewalk impact, stage px |
+|---|---|---|
+| 1 | (102,310.5) | (102,478.36) |
+| 2 | (159,354) | (159,506.86) |
+| 3 | (241.5,399) | (241.5,548.11) |
+| 4 | (288,429) | (288,571.36) |
+
+The static sill ice remains on the ledge between those roots. For a drop, trigger the walker reaction at the landing point. Subtract the sprite’s projected root-to-tip length from its final falling root Y so the tip makes contact at the declared point. Use the shatter sheet’s own anchor at impact.
+
+## Production handoff and checks
+
+The reviewer gets one fixed-camera still, nine comparison sheets, the packed editable scene and 172 sprite/cutout PNGs across both resolutions. All 16 directions of each car are distinct. Every moving sheet has distinct intended poses and a transparent margin in every cell. Actor atlases use the room camera and incident colors and directions sampled at their marks. The full scene supplies the exact first-hit cutouts. [Sprite contract](xmas/rev09/sprite-contract.json) · [verification](xmas/rev09/verification.json)
+
+After production approval, render a clean base with the review actors and the two soldiers camera-hidden. Include actor lighting only where the corresponding page layer can retain registration. Rebuild the phase minimum and additive loop from the new light, recut both foreground soldiers, door sheets, WC and street states, and recompute catch/height/rim/light. Compare the TV, jukebox, independent marquee, leader and poll patches with the new base in both switched states. Give changed patch families their revision 09 folders, update `brief104.layer_packs` and `xmas.items_pack`, and retain the Yule screen quad and phase clock. The current review covers stills, sprite frames, floor paths and depth. Live event timing, switched-state seams and the complete production loop await that gate.
+
+All 1,812 frozen revision 08 files passed SHA-256 against the final receipts. Revision 09 rendered on the local RTX 3050. Additional RunPod spend was $0, cumulative makeover spend $2.41 of $8. C: had over 14 GiB free and weekly usage was 90% at handoff.
+
+STATUS: REVIEW

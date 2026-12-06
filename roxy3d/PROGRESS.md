@@ -4848,3 +4848,13 @@ earlier points fixed or better; its four leftovers fixed in the final take
 (`roxy3d/xmas/events/snowfight4/snowball-fight-final-1080.mp4`, local; sent to the owner). Capture fix: every
 screencast frame at 1280x720 (the first video's 8-12 fps was the recording). Open: the road still reads wet (revision
 09's art), bystanders beyond the four closest don't react. Codex weekly usage **90%** at 02:05 (owner told).
+
+## 6 Dec 2026 - Job 26b, viewer-directed Christmas lobby revision 09 (Astra)
+
+Rendered the [1280x720 lobby](xmas/rev09/lobby09.png) locally from the [editable revision 09 scene](xmas/rev09/lobby09.blend). The [comparison sheet](xmas/rev09/compare-lobby09.jpg) shows revision 08, the camera-matched ImageGen edit and the Blender result. The [wiring and research notes](NOTES-A26-rev09.md) link the eight item comparisons. The lobby interior's median sRGB is (106,50,31) against the viewer's (100,50,31). The road's 90th-percentile channel spread fell from 86 to 12 of 255.
+
+The [review contract](xmas/rev09/sprite-contract.json) includes the 48 vehicle directions, rooftop actors, snowman impact, four falling icicles, two soldier cutouts, and the wrapped parcels in the depth-sliced tree. Five parcels load with the tree. Three reachable apron positions remain free for Santa's later deliveries. All 47 named route checks passed both ways with 22 obstacles. All 36 standing marks kept their previous access result. The two nutcrackers cleared all theater-door animation poses. The 22 tree bands reconstruct the RGBA parent at 1x and 2x. [Verification](xmas/rev09/verification.json)
+
+All 1,812 frozen revision 08 files passed SHA-256. Revision 09 used the local RTX 3050, adding $0 to the $2.41 makeover spend. Disk free remained above 14 GiB and weekly usage reached 90%. Claude handles the independent review and the owner's production decision.
+
+STATUS: REVIEW
