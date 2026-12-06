@@ -21,7 +21,8 @@ def color(im):
                'median_rgb':np.median(a[m],axis=0).astype(int).tolist(),
                'p90_chroma':float(np.percentile(np.ptp(a[m],axis=1),90))} for k,m in masks.items()}
 def main():
-    c=read(OUT/'sprite-contract.json')
+    contract='sprite-contract09.json' if (OUT/'sprite-contract09.json').exists() else 'sprite-contract.json'
+    c=read(OUT/contract)
     tree=c['xmas']['tree'];base=tree['cutout'];bands=base['front_cutouts']
     for scale,k in [(1,'file'),(2,'file_2x')]:
         recon=Image.new('RGBA',(base['w']*scale,base['h']*scale))
@@ -59,7 +60,7 @@ def main():
     for p in (OUT/'sprites').glob('*.png'):
         with Image.open(p) as im:im.verify()
     files=[*sorted((OUT/'sprites').glob('*.png')),*sorted(OUT.glob('compare-*09.jpg')),*sorted(OUT.glob('concept-*.png')),
-           *(OUT/p for p in ('lobby09.png','lobby09.blend','sprite-contract.json','sprite-checks.json','routes.json','footprint.json'))]
+           *(OUT/p for p in ('lobby09.png','lobby09.blend',contract,'sprite-checks.json','routes.json','footprint.json'))]
     write(OUT/'review-sha256.json',{p.relative_to(OUT).as_posix():sha(p) for p in files})
     readings={label:color(Image.open(p)) for label,p in [('08',ART/'xmas/fixes08/lobby-fixes08.png'),('09',OUT/'lobby09.png'),('concept',OUT/'concept-lobby09.png'),('viewer',ART/'xmas/feedback/user-concept-6dec.png')]}
     result=dict(frozen=frozen,checksum_files=len(files),sprite_images=len(list((OUT/'sprites').glob('*.png'))),

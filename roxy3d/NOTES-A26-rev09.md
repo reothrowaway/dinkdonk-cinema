@@ -1,5 +1,45 @@
 # Christmas lobby revision 09 · 6 Dec 2026
 
+## Revision 09c · 6 Dec 2026 · layout A
+
+[1280×720 lobby still](xmas/rev09/lobby09c.png) · [revision 08 / ImageGen / Blender comparison](xmas/rev09/compare-lobby09c.jpg) · [labelled floor plan](xmas/rev09/floor-plan09c.png) · [editable Blender scene](xmas/rev09/lobby09c.blend)
+
+The full fir moved from (12.80, 6.52) to **(10.00, 6.08)**. The extra 0.44 m toward concessions clears the end of the queue rope. The skirt, five wrapped parcels and 18 practical lights moved with it. The scene retains 09b’s native amber interior, cold street fill and surface fixes. Only the lowest outlying branch and ornament tips lift above the rolling stock. The new rail has a 1.05 m centreline radius about (9.99, 5.96). The dark track bed separates the brass rails and individual ties from the red carpet. The weather still adds falling snow to the Cycles exposure using the scene’s diffuse light pass. [Raw render](xmas/rev09/beauty09c.png)
+
+### What the fixed camera sees
+
+The locomotive, two green coaches and red caboose emerge on the right between the concessions and the bench. In twelve native Blender exposures, their lights travel across the open arc, disappear behind the cabinet, marquee and lower fir, and return. The display is partially hidden for part of each 18.85 s lap. At rail height, 70 of 360 real camera rays reach the centreline without hitting another surface, with a further 25 hitting clear storefront glazing first. Sampling the registered moving sprites against the tree, room and marquee slices gives at least half of one car visible at 169/360 angles and at least a tenth at 201/360. These measurements describe the rail surface and the taller cars respectively. [Native phase crops](xmas/rev09/layout09c/motion/) · [measurements and hashes](xmas/rev09/verification09c.json)
+
+### Clearance and access
+
+| Check | Result |
+|---|---|
+| Full lap, including heading quantization | Swept radius 1.14883 m. The outer envelope clears the rear rope by 10.24 mm, the bench by 61.83 mm and concessions by 196.17 mm. All 11 fixture tests pass. |
+| Inside the loop | At the 0.2795 m car roof, the nearest low lamp clears by 2.0 mm, the nearest wrapped parcel by 18.3 mm and the skirt by 112.9 mm. Minimum clearance between cars is 16.0 mm including independent heading rounding. |
+| Walkers | 118/118 labelled route pairs pass in both directions. All 34 public standing marks have an entrance round trip. The two ticket staff marks are behind the counter. The fir covers zero foreground pixels on all 36 standing cards. |
+| Bench and tree interactions | Restore the bench seat at (11.90, 6.66) and the bench gnome at (12.20, 6.10). The sitter has a two-corner approach. The seated gnome is placed directly. Both cards clear the tree, as do the look and Santa cards. All 25 look offsets pass. No opaque gift pixels are hidden at the three new drop points. |
+| Obstacle capacity | 23 of 24 boxes used: 12 for the measured tree and parcels, eight for the full car sweep and one each for the two nutcrackers and the relocated wet-floor sign. |
+
+[Fixture measurements](xmas/rev09/layout09c/footprint.json) · [sweep, parcel hulls and individual sight lines](xmas/rev09/layout09c/sweep.json) · [route endpoints, both paths and card coverage](xmas/rev09/layout09c/routes.json)
+
+### Wiring for Claude · layout A
+
+The **09c sprite contract** is the current draft. Resolve its file paths relative to `xmas/rev09/`. The original 09 contract is archived in `sprite-contract09.json`. Merge the revised fields into the future winter manifest. Initialize from normal layout 3 after its normal furniture merges, then apply the 45 absolute `xmas.tree.moves` once. The existing frozen pack continues to describe revision 08. [Current contract](xmas/rev09/sprite-contract09c.json)
+
+| Move kind | Page consumer |
+|---|---|
+| `treeFoot`, `treeLook`, `santaDelivery`, `giftMark` (new) | Absolute targets mirror `xmas.tree.tree/look/santa/gifts[index]`. Look (11.89, 5.55), Santa (11.57, 5.83), drops (11.03, 4.99), (11.52, 5.17), (11.40, 5.53). Use the direct fields for face, look and delivery. Keep five rendered parcels, zero page gifts at load. |
+| `queueEntry`, `queueSlot`, `gateSlot` (new) | Patch `LAYOUTS[3].queueEntry`, `.slot(i)` and `.gateSlots[index]` before arrivals and rehydration. Keep 14 queue slots. Six positions change in the first row. Standing IDs 11–24 follow the queue. Use the obstacle-aware route for queue entry, advancement, counter and return journeys. |
+| `snackSlot` (new) | Override each specified customer target by zero-based register and place in line when serving, advancing and restoring the snack queue. Register C uses (10.80, 4.78), (11.43, 4.80), (11.93, 5.06). Staff keep their register. |
+| `hangout`, `standing` (new standing kind) | Update `HANGOUTS` and corresponding `SPOTS.lobby` group centres to (11.30, 7.50), (6.90, 6.20), (5.90, 8.37). Use radii 0.42, 0.42 and 0.27. Standing IDs 25–36 are one-based audit IDs. `group` and `member` are zero-based. Use their absolute `to` for the four ring positions per group. |
+| `cat`, `janny`, `gnome`, `bench` | Apply each cat/janitor’s stored corners in spot-to-HUB order. Retain the normal index of each relocated spot. Restore the bench when `to` exists and restore the bench gnome if it was previously removed. Two other floor gnomes move. The sitter enters via (10.015, 8.275), (11.50, 7.01) and leaves in reverse order. |
+| `clawLead` (new) | In the lane branch of the claw trip, replace (8.20, 6.60) with (5.59, 6.69), then follow `claw.way_in_uv` through (5.59, 7.31), (11.47, 7.30), (11.68, 8.52) to (12.32, 8.50). Reverse those waypoints to the new lead, then use `return_to` (8.00, 6.60). Merge only `way_in_uv` into the existing claw block. |
+| `wetFloorSign` (new) | In `stepLobbyLife` shift the intermittently drawn sign from (10.20, 6.40) to (10.96, 8.36), including its fallback. Translate the registered `WET_SIGN.x/y` by (−72, +81.6) stage px, preserving its crop anchor, and set its floor z to 2932. Its new box is in the obstacle array. |
+
+**Train and depth.** Set θ = −0.53 + 0.35t/1.05 − i·0.421/1.05 radians for car i in engine, coach, coach, caboose order. Put it at (9.99 + 1.05 cos θ, 5.96 + 1.05 sin θ). Use heading θ + π/2 and the nearest of 96 cells with wraparound. Cells are 46×44 stage px with anchor (23, 29). Project the car foot at rail height 2.87 px, order by its floor z, and draw guests in front of floor toys. Keep the track, contact shadow and light in the base exposure. Draw the cars as moving layers. Use the registered near-room and marquee pieces over them. The 22 tree depth bands reconstruct the relocated 266×344 parent cutout at (974, 571) pixel-for-pixel at 1× and 2×, including the parcels. Use either the parent for a flat preview or the bands for walking guests and the moving train.
+
+**Review scope.** The renders and sprite checks ran locally. All 652 referenced images resolved, all 19 previous 09b review files matched their hashes and all 1,812 frozen fallback files passed SHA-256. Page wiring, live playback and production await Claude’s review and go.
+
 ## Revision 09b · 6 Dec 2026 · owner layout decision
 
 The full-size tree and the bench, claw and east wall leave too little carpet for a railway around the skirt and its parcels. The review still keeps the existing test rail so the owner can judge the lighting and gift arrangement. The options below are drawn to the same scale. [Floor plan](xmas/rev09/train-layout09b.png) · [1280×720 still](xmas/rev09/lobby09b.png) · [lobby comparison](xmas/rev09/compare-lobby09b.jpg) · [raw Cycles exposure](xmas/rev09/beauty09b.png) · [editable scene](xmas/rev09/lobby09b.blend)
@@ -43,7 +83,7 @@ After layout and production approval, use this scene for the 2× base, lights-of
 
 Scripts are in commit 715fbf45. All 1,812 frozen fallback files passed SHA-256. The draft ran on the local RTX 3050. Additional RunPod spend was $0, cumulative $2.41. Production awaits the owner's choice and Claude's go.
 
-**STATUS: BLOCKED layout**
+**09b handoff (superseded by layout A).**
 
 ## Earlier revision 09 submission
 
@@ -125,6 +165,6 @@ After production approval, render a clean base with the review actors and the tw
 
 All 1,812 frozen revision 08 files passed SHA-256 against the final receipts. Revision 09 rendered on the local RTX 3050. Additional RunPod spend was $0, cumulative makeover spend $2.41 of $8. C: had over 14 GiB free and weekly usage reached 90% before resetting to 0% at handoff.
 
-The original revision 09 handoff above was superseded by the 09b layout decision at the top of this file.
+Revision 09c and its current wiring contract are at the top of this file.
 
-STATUS: BLOCKED layout
+STATUS: REVIEW

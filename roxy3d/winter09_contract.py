@@ -19,7 +19,7 @@ def pair(name,hi):
 def coords(x,y,z):
     d=(1.5*x-900)/60;s=(1.5*y-350+73.484692*z)/30
     return ((s+d)/2,(s-d)/2)
-def split_tree(hi,rect):
+def split_tree(hi,rect,depth_range=(17.,21.),foot=(12.8,6.52)):
     x,y,w,h=rect
     depth=Image.open(OUT/'tree-plan-depth.png').convert('RGBA')
     depth=depth.resize(hi.size,Image.Resampling.NEAREST)
@@ -33,9 +33,10 @@ def split_tree(hi,rect):
     for scale in [1,2]:
         size=(w*scale,h*scale);rgba=np.array(hi.resize(size,Image.Resampling.LANCZOS))
         raw=np.array(plane.resize(size,Image.Resampling.NEAREST),dtype=float)
-        band=np.floor((17+4*raw/255)*8).astype(int)
+        low,high=depth_range
+        band=np.floor((low+(high-low)*raw/255)*8).astype(int)
         # Diffuse/bloom fringe beyond the first surface takes trunk depth.
-        band[raw==0]=round((12.8+6.52)*8)
+        band[raw==0]=round(sum(foot)*8)
         for k in np.unique(band[rgba[:,:,3]>0]):
             data=rgba.copy();data[:,:,3]=np.where(band==k,rgba[:,:,3],0)
             images[int(k),scale]=Image.fromarray(data)
@@ -105,7 +106,9 @@ def run():
                         'sprite':files['icicle-'+str(i+1)],'shatter':files['shatter'],'fps':16})
     result=dict(space=[1920,1080],files=files,xmas=dict(tree=tree,train=train,roof=roof,snowman=snowman,icicles=icicles),
                 claw=routes['claw'],occluders={k:v for k,v in cutouts.items() if k!='xmas_tree'})
-    write(OUT/'sprite-contract.json',result)
+    write(OUT/'sprite-contract09.json',result)
+    if not (OUT/'sprite-contract09c.json').exists():
+        write(OUT/'sprite-contract.json',result)
     # Verify both native door overlays and every direction, including the transparent hold endpoints.
     for name in ('corridor_standee_1','corridor_standee_2'):
         row=cutouts[name];mask=Image.new('L',(1920,1080))

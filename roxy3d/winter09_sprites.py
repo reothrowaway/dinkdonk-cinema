@@ -11,13 +11,13 @@ sys.path.insert(0,str(ART))
 from winter09_scene import OUT, HANG, make, screen, props
 from winter_render26 import setup, capture
 
-def cutouts(sc):
+def cutouts(sc,tree_rect=(1152,666,245,325),depth_range=(17.,21.)):
     sc.render.film_transparent=True
     sc.render.image_settings.color_mode='RGBA'
     actual=[o for o in sc.objects if o.type in ('MESH','FONT','CURVE','SURFACE','META') and not o.hide_render and o.visible_camera]
     for o in actual:
         if o.get('cloud_group','').startswith('09_'):o.visible_camera=False
-    rects={'corridor_standee_1':(1056,280,86,208),'corridor_standee_2':(1270,393,90,202),'xmas_tree':(1152,666,245,325)}
+    rects={'corridor_standee_1':(1056,280,86,208),'corridor_standee_2':(1270,393,90,202),'xmas_tree':tree_rect}
     for g,rect in rects.items():
         for o in actual:o.is_holdout=o.get('cloud_group')!=g
         capture(sc,g,OUT,3840,40,rect)
@@ -31,7 +31,7 @@ def cutouts(sc):
     nt.links.new(nt.nodes.new('ShaderNodeNewGeometry').outputs['Position'],dot.inputs[0])
     dot.inputs[1].default_value=(1,-1,0)
     remap=nt.nodes.new('ShaderNodeMapRange');nt.links.new(dot.outputs['Value'],remap.inputs['Value'])
-    remap.inputs['From Min'].default_value=17.;remap.inputs['From Max'].default_value=21.
+    remap.inputs['From Min'].default_value,remap.inputs['From Max'].default_value=depth_range
     emit=nt.nodes.new('ShaderNodeEmission');nt.links.new(remap.outputs[0],emit.inputs[0])
     nt.links.new(emit.outputs[0],nt.nodes['Material Output'].inputs[0])
     layer.material_override=depth
@@ -65,7 +65,7 @@ def rig(sc,room,at,exterior):
     bg=world.node_tree.nodes['Background'];bg.inputs[0].default_value=(.48,.61,.90,1) if exterior else (.90,.63,.40,1)
     bg.inputs[1].default_value=.60;sc.world=world
 
-def atlas(room,group,cell,anchor,entries,at,cold,scale=1):
+def atlas(room,group,cell,anchor,entries,at,cold,scale=1,paints=None):
     w,h=cell
     if group.startswith(('santa','reindeer','snowman','shatter')):
         w+=32;h+=40;anchor=(anchor[0]+16,anchor[1]+20)
@@ -80,7 +80,8 @@ def atlas(room,group,cell,anchor,entries,at,cold,scale=1):
     unit=room.camera.data.ortho_scale/1920
     cam.data.ortho_scale=max(w*cols,h*rows)*unit;cam.data.shift_x=cam.data.shift_y=0
     cam.location=back*24;cam.rotation_euler=q.to_euler();cam.data.clip_end=160
-    p=props.finishes();rig(sc,room,at,cold)
+    p=props.finishes() if paints is None else paints
+    rig(sc,room,at,cold)
     for i,(builder,angle) in enumerate(entries):
         x=(i%cols)*w+anchor[0]-w*cols/2;y=h*rows/2-(i//cols)*h-anchor[1]
         make(sc.collection,p,group+str(i),builder,side*(unit*x)+up*(unit*y),angle,scale=scale)

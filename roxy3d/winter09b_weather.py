@@ -24,4 +24,5 @@ nt.links.new(layers.outputs['Diffuse Direct'],add.inputs[1])
 nt.links.new(layers.outputs['Diffuse Indirect'],add.inputs[2])
 nt.links.new(add.outputs[0],nt.nodes.new('NodeGroupOutput').inputs['Image'])
 sc.render.use_compositing=True
-capture(sc,'snow-light09b',ART/'xmas/rev09',512,24)
+name='snow-light09c' if '--09c' in sys.argv else 'snow-light09b'
+capture(sc,name,ART/'xmas/rev09',512,24)
