@@ -4855,6 +4855,6 @@ Rendered the [1280x720 lobby](xmas/rev09/lobby09.png) locally from the [editable
 
 The [review contract](xmas/rev09/sprite-contract.json) includes the 48 vehicle directions, rooftop actors, snowman impact, four falling icicles, two soldier cutouts, and the wrapped parcels in the depth-sliced tree. Five parcels load with the tree. Three reachable apron positions remain free for Santa's later deliveries. All 47 named route checks passed both ways with 22 obstacles. All 36 standing marks kept their previous access result. The two nutcrackers cleared all theater-door animation poses. The 22 tree bands reconstruct the RGBA parent at 1x and 2x. [Verification](xmas/rev09/verification.json)
 
-All 1,812 frozen revision 08 files passed SHA-256. Revision 09 used the local RTX 3050, adding $0 to the $2.41 makeover spend. Disk free remained above 14 GiB and weekly usage reached 90%. Claude handles the independent review and the owner's production decision.
+All 1,812 frozen revision 08 files passed SHA-256. Revision 09 used the local RTX 3050, adding $0 to the $2.41 makeover spend. Disk free remained above 14 GiB and weekly usage reached 90% before resetting to 0% at handoff. Claude handles the independent review and the owner's production decision.
 
 STATUS: REVIEW

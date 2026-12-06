@@ -76,6 +76,6 @@ The reviewer gets one fixed-camera still, nine comparison sheets, the packed edi
 
 After production approval, render a clean base with the review actors and the two soldiers camera-hidden. Include actor lighting only where the corresponding page layer can retain registration. Rebuild the phase minimum and additive loop from the new light, recut both foreground soldiers, door sheets, WC and street states, and recompute catch/height/rim/light. Compare the TV, jukebox, independent marquee, leader and poll patches with the new base in both switched states. Give changed patch families their revision 09 folders, update `brief104.layer_packs` and `xmas.items_pack`, and retain the Yule screen quad and phase clock. The current review covers stills, sprite frames, floor paths and depth. Live event timing, switched-state seams and the complete production loop await that gate.
 
-All 1,812 frozen revision 08 files passed SHA-256 against the final receipts. Revision 09 rendered on the local RTX 3050. Additional RunPod spend was $0, cumulative makeover spend $2.41 of $8. C: had over 14 GiB free and weekly usage was 90% at handoff.
+All 1,812 frozen revision 08 files passed SHA-256 against the final receipts. Revision 09 rendered on the local RTX 3050. Additional RunPod spend was $0, cumulative makeover spend $2.41 of $8. C: had over 14 GiB free and weekly usage reached 90% before resetting to 0% at handoff.
 
 STATUS: REVIEW
