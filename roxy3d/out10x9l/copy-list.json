@@ -1,0 +1,13 @@
+{
+  "comparison": "out10xl",
+  "source_checksum_manifest": "ace5efef441d2b181361e589044d486b1010d73800181f0a7ea822fbc8bb17e8",
+  "counts": {
+    "CHG": 3
+  },
+  "files": {
+    "leader.json": "CHG",
+    "leader_body.png": "CHG",
+    "leader_body@2x.png": "CHG"
+  },
+  "omitted": []
+}

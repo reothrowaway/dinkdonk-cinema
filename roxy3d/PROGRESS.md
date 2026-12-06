@@ -4591,3 +4591,16 @@ in WebGL close-ups (likely tile bleed, like the litter fix), the shots/fly-throu
 ### 5 Dec 2026 (Claude) - Astra job 24 done: lobby keeper under real load
 
 Owner OK'd deleting the 8 old zips in dist/ (~8 GB; C: 4.7 -> 13 GB free); job 24 resumed (session 01a2463f-b3d9-78e1-9f1b-5a451a758666) and finished all legs, pushed `bfe1cbb8` on experimental/lobby-keep (roxy3d/NOTES-A24-lobby-keeper.md). Real load (portable OBS recording with his NVENC settings, VLC 4K x265 via game capture, Edge on DGG), crowd-matched median longest return gap: 30 fps **309 -> 60 ms** (5 pairs), uncapped **328 -> 46 ms** (4 pairs). But on the keeper cuts the populated lobby reaches program and its first substantial visible change comes 100-183 ms later (6-11 output frames at 30), so the first frames can look frozen; settled auditorium uncapped under recording load fell **254 -> 172 fps**; keeper board VRAM peak 5,605 of 6,144 MiB. No Blender overlap in the timed visits, all 20 recordings deleted, ports and portable settings restored, disk stayed above 12.2 GB. Astra: keep it opt-in on the experimental branch, hold promotion. Nothing went to main, hosted or the zip. Codex weekly 79 %.
+
+6 Dec 2026 ~08:20 — (Claude, Christmas session) **The Christmas lobby is live** (owner: "Ship it"). `lobby.html` and
+`lobby-qa.html` are the Christmas lobby from `experimental/christmas` (revision 09c, `9f394aa8`/`bbbfbfef`; details and
+reviews in that branch's PROGRESS): the snowy street, the amber lobby with the full tree west and the toy train, roof
+Santa and reindeer, the snowman with the car gag, falling icicles, nutcrackers, Santa hats, the snowball fight, the
+Yule-log TV, holiday menus; register B closed for winter. Art: `roxy3d/out10x9` + `out10x9m/l/ps/poll/items` (2,516
+listed files, SHA-256 verified after the copy); `out10t` stays for `?xmas=0` and January. Also: `shared/poll-screen.js`
+takes the pack's poll folder (`root`, default `out10tpoll`), `shared/lobby-items.js` the items folder (`dir`, default
+`out10titems`), `roxy3d/loop-peaks.json` covers the Christmas packs (110 of out10x9's 313 additive loops are left out
+at the default ?loopmin=9), `package/art.js` and `.gitignore` list the six packs. Backups:
+`backups/lobby.html.before-xmas-6dec`, `backups/lobby-qa.html.before-xmas-6dec` (local). Checked on a test port from
+this checkout with real chat: all actors, staff with register B off duty, no console errors or warnings. The
+auditorium is not part of this ship (its Christmas draft 16 stays on the branch). Hosted and zip follow in this turn.

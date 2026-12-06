@@ -1,0 +1,27 @@
+[
+  {
+    "file": "copy-list.json",
+    "bytes": 283,
+    "sha256": "11ffcf31a64a84bd1fe1270d500ee1e8d7267185740e2dba8e88c05c20ffde52"
+  },
+  {
+    "file": "leader.json",
+    "bytes": 1567,
+    "sha256": "632182a4058086a9cbfe7c6fcaff943160e19198c7d07c4c5b3178c22cf6737f"
+  },
+  {
+    "file": "leader_body.png",
+    "bytes": 10005,
+    "sha256": "6fb8eb747c34d90fc74ef89920d0a54ba9cce76166656d00a9a0774e07020a0c"
+  },
+  {
+    "file": "leader_body@2x.png",
+    "bytes": 34742,
+    "sha256": "dfec64f45e3b4edb20d8b9d4a63054c83f2e45868d1d1626703c3e9e4233345a"
+  },
+  {
+    "file": "validation.json",
+    "bytes": 180,
+    "sha256": "8b17477924943e540ac2bc5598b4742a7f784492aee5b2011ae9ccc7a59650f0"
+  }
+]

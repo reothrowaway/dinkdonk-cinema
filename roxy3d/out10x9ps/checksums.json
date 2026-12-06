@@ -1,0 +1,67 @@
+[
+  {
+    "file": "copy-list.json",
+    "bytes": 600,
+    "sha256": "664a1e8be92706d9297061d5a7e3c1c57378eba9d45744a88a2a0d11997a26fb"
+  },
+  {
+    "file": "jukebox_tube_pink.png",
+    "bytes": 15423,
+    "sha256": "7bc1a963c162d751bd20076e7f83bc31648637f33ff292f26f0597347a833758"
+  },
+  {
+    "file": "jukebox_tube_pink@2x.png",
+    "bytes": 46497,
+    "sha256": "de68e426338a13772f812bb339e7189ba07bf089740c54558ee22aa060234554"
+  },
+  {
+    "file": "jukebox_tube_pink_front.png",
+    "bytes": 4534,
+    "sha256": "8af2f521813d51d44e71f71b70706a05115e1be1c59f89611b93a5608652b6e4"
+  },
+  {
+    "file": "jukebox_tube_pink_front@2x.png",
+    "bytes": 12241,
+    "sha256": "8efd6815be6c5c15441ddd644385bf78f69dc8b5de94d144008afd00b6267724"
+  },
+  {
+    "file": "jukebox_tube_teal.png",
+    "bytes": 2546,
+    "sha256": "643fdcffa57b7a74671457d004502ecad2ab76799ce0ad980b7a4fef98867b62"
+  },
+  {
+    "file": "jukebox_tube_teal@2x.png",
+    "bytes": 7439,
+    "sha256": "0b68915c95887f4946e22a0f39e9e10ffc24c574065608e1dabc3036b44a506d"
+  },
+  {
+    "file": "jukebox_tube_teal_front.png",
+    "bytes": 946,
+    "sha256": "607800ae3ba696f661ce1938e819884dca31271fadf31790ba8eccc6c9a50349"
+  },
+  {
+    "file": "jukebox_tube_teal_front@2x.png",
+    "bytes": 2409,
+    "sha256": "3edc1f7d92ed680e5afa87117725b17ff10986726fda61879e2eb60cd32356ca"
+  },
+  {
+    "file": "props.json",
+    "bytes": 8569,
+    "sha256": "dcf1c0db4952eb04f937affe157311a9eee17277e400b618ed3f5068e0edb240"
+  },
+  {
+    "file": "tv_glow.png",
+    "bytes": 2091,
+    "sha256": "6c3f05f22f46ca83cf35711ffc053a4e76fcb60bb067d5948473c078ecd34ba0"
+  },
+  {
+    "file": "tv_glow@2x.png",
+    "bytes": 5467,
+    "sha256": "59e2a03cc36a92764989915a885404f538df14bdd050482eaaed4f7c5061a380"
+  },
+  {
+    "file": "validation.json",
+    "bytes": 181,
+    "sha256": "84c340a9ef877a8581d4eb27d2bdf7aef545f57d172ab8fe7c4e4b9d24307060"
+  }
+]

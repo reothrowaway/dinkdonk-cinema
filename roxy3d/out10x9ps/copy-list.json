@@ -1,0 +1,21 @@
+{
+  "comparison": "out10tps",
+  "source_checksum_manifest": "a743cb3247488b0ff77c315809aaf818eac0016ec9b2763b95cc366943751665",
+  "counts": {
+    "CHG": 11
+  },
+  "files": {
+    "jukebox_tube_pink.png": "CHG",
+    "jukebox_tube_pink@2x.png": "CHG",
+    "jukebox_tube_pink_front.png": "CHG",
+    "jukebox_tube_pink_front@2x.png": "CHG",
+    "jukebox_tube_teal.png": "CHG",
+    "jukebox_tube_teal@2x.png": "CHG",
+    "jukebox_tube_teal_front.png": "CHG",
+    "jukebox_tube_teal_front@2x.png": "CHG",
+    "props.json": "CHG",
+    "tv_glow.png": "CHG",
+    "tv_glow@2x.png": "CHG"
+  },
+  "omitted": []
+}

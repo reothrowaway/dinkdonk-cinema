@@ -1,7 +1,8 @@
 // Approved fixtures and street art for out10t. Each page keeps its own clocks,
 // feature switches and depth-sorted hosts, including the unmodified fallback.
-window.createLobbyItems = function ({ world, menus, gnome, birds, props, bridge, plate }) {
-  const dir = 'roxy3d/out10titems/';
+window.createLobbyItems = function ({ world, menus, gnome, birds, props, bridge, plate, dir = 'roxy3d/out10titems/' }) {
+  // (dir: the Christmas snowy lobby out10x brings its own copy, out10xitems, with winter street patches and the
+  // holiday menu boards; the page passes it)
   const id = (name) => document.getElementById(name);
   const manifest = fetch(dir + 'manifest.json').then((r) => {
     if (!r.ok) throw Error('items manifest');

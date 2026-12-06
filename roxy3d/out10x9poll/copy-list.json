@@ -1,0 +1,39 @@
+{
+  "comparison": "out10tpoll",
+  "source_checksum_manifest": "8a2a81aaef5c276b1850fa3288f21de26b8cdd4b0db96d62ff7c545f2ece7e8e",
+  "counts": {
+    "CHG": 29
+  },
+  "files": {
+    "hold_00.png": "CHG",
+    "hold_00@2x.png": "CHG",
+    "hold_01.png": "CHG",
+    "hold_01@2x.png": "CHG",
+    "hold_02.png": "CHG",
+    "hold_02@2x.png": "CHG",
+    "hold_03.png": "CHG",
+    "hold_03@2x.png": "CHG",
+    "manifest.json": "CHG",
+    "projector_beam0.png": "CHG",
+    "projector_beam0@2x.png": "CHG",
+    "projector_beam1.png": "CHG",
+    "projector_beam1@2x.png": "CHG",
+    "projector_beam2.png": "CHG",
+    "projector_beam2@2x.png": "CHG",
+    "projector_lens.png": "CHG",
+    "projector_lens@2x.png": "CHG",
+    "projector_pilot.png": "CHG",
+    "projector_pilot@2x.png": "CHG",
+    "projector_vents.png": "CHG",
+    "projector_vents@2x.png": "CHG",
+    "unroll_00.png": "CHG",
+    "unroll_00@2x.png": "CHG",
+    "unroll_01.png": "CHG",
+    "unroll_01@2x.png": "CHG",
+    "unroll_02.png": "CHG",
+    "unroll_02@2x.png": "CHG",
+    "unroll_03.png": "CHG",
+    "unroll_03@2x.png": "CHG"
+  },
+  "omitted": []
+}

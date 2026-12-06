@@ -1,0 +1,13 @@
+{
+  "passed": true,
+  "complete": true,
+  "failures": [],
+  "brief": 26,
+  "revision": "09c",
+  "stage": [
+    1920,
+    1080
+  ],
+  "png_pairs": 14,
+  "registered_asset_refs": 28
+}

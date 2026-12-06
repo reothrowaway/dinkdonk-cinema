@@ -29,6 +29,13 @@ __pycache__/
 !/roxy3d/out10tpoll/
 !/roxy3d/out10titems/
 !/roxy3d/out10taud/
+# the Christmas lobby (revision 09, 6 Dec 2026; out until January): out10x9 and its layer and items packs
+!/roxy3d/out10x9/
+!/roxy3d/out10x9m/
+!/roxy3d/out10x9l/
+!/roxy3d/out10x9ps/
+!/roxy3d/out10x9poll/
+!/roxy3d/out10x9items/
 !/roxy3d/memes/
 !/roxy3d/tools/
 !/roxy3d/ref/

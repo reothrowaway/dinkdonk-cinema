@@ -1,0 +1,157 @@
+[
+  {
+    "file": "copy-list.json",
+    "bytes": 1106,
+    "sha256": "d706bfb14f9bf774bb55cb5ae628ee9ef11252f36f7841581d31ad1d0a91ffd1"
+  },
+  {
+    "file": "hold_00.png",
+    "bytes": 6989,
+    "sha256": "4c3330778ee3ede29d27bb71f083a02fd13e247e2dadd285d0c0847780269e7c"
+  },
+  {
+    "file": "hold_00@2x.png",
+    "bytes": 22064,
+    "sha256": "b2c66ddf86d95a5ebffc7eca5b212fdd4b21ae3973b9665658f672296bd9f923"
+  },
+  {
+    "file": "hold_01.png",
+    "bytes": 5773,
+    "sha256": "a0bc24271db32554d909c87f7d07d7e47a8b6c0ba74229aee09b71f0fbb50893"
+  },
+  {
+    "file": "hold_01@2x.png",
+    "bytes": 16839,
+    "sha256": "f7785fe8982c7afa39d711cba8545dfa3475625314aca43e0a1f17e94dc43dc0"
+  },
+  {
+    "file": "hold_02.png",
+    "bytes": 6436,
+    "sha256": "27817cbec091df662c8d3735b326b71320c3d82bbb264ed6602e7d6f1986c425"
+  },
+  {
+    "file": "hold_02@2x.png",
+    "bytes": 18313,
+    "sha256": "552f2403b1953e0add2178a1a4fa23499f76638f881d5f889cf5f35cb426dbd7"
+  },
+  {
+    "file": "hold_03.png",
+    "bytes": 9773,
+    "sha256": "34800c77e4ba4eb2efe0da66779b986becf16c3d246a4563109840093ed50015"
+  },
+  {
+    "file": "hold_03@2x.png",
+    "bytes": 28329,
+    "sha256": "e917c909668771ef0e3e501475ccd3eb0ed0b4a46973263d327449c299b9a716"
+  },
+  {
+    "file": "manifest.json",
+    "bytes": 14073,
+    "sha256": "7cf5a8e55c14f037fd1486c07b832a28488cb4fcb812db6cdd990380a59a5b26"
+  },
+  {
+    "file": "projector_beam0.png",
+    "bytes": 1625,
+    "sha256": "b822ea62ee27d700a80dbfb63cba0defc3b4ebeba88cfe7f2f9f2236448f4b47"
+  },
+  {
+    "file": "projector_beam0@2x.png",
+    "bytes": 5461,
+    "sha256": "e3b66c605766966d9c694a88146a393bb43dfa584d6698398dd0f5ccc4173cb1"
+  },
+  {
+    "file": "projector_beam1.png",
+    "bytes": 1368,
+    "sha256": "f5130bdae9cd993185ad2005216e5b7646c4857843da0c28550fa3eb4aa175fd"
+  },
+  {
+    "file": "projector_beam1@2x.png",
+    "bytes": 4540,
+    "sha256": "0d9b6c7d242f93cbf9cfc588dfbf28ec5f6c19228a56c1b72310e7bfc0643b97"
+  },
+  {
+    "file": "projector_beam2.png",
+    "bytes": 935,
+    "sha256": "e7b015c7f3308053842c027269d06045583cebbbedf7b7d35e9844af5c166cf1"
+  },
+  {
+    "file": "projector_beam2@2x.png",
+    "bytes": 2970,
+    "sha256": "ec32265830ca8ce7338818d755003ac3e547155ea38d9a2ef0f217c85f0fde09"
+  },
+  {
+    "file": "projector_lens.png",
+    "bytes": 232,
+    "sha256": "75c6ee09e8000de74d7a2e89048216570594630fb74296317c6a65391aaa2e7e"
+  },
+  {
+    "file": "projector_lens@2x.png",
+    "bytes": 602,
+    "sha256": "4e1ec0936bca973338c823549cad22467a864646fd111955770543ecc3305e0f"
+  },
+  {
+    "file": "projector_pilot.png",
+    "bytes": 304,
+    "sha256": "a9c725da5d3463f389eefdae4d898a43860c3788af30f769bd7b3fe5360d15f3"
+  },
+  {
+    "file": "projector_pilot@2x.png",
+    "bytes": 778,
+    "sha256": "d65a9dfd46b3ca4968c77e577fbd6f699e4d093e9faced52da0a4ec62525815f"
+  },
+  {
+    "file": "projector_vents.png",
+    "bytes": 437,
+    "sha256": "df8ea8ed7f6e075bb996e8aece25af34085a554619e74038c84831658da57787"
+  },
+  {
+    "file": "projector_vents@2x.png",
+    "bytes": 1192,
+    "sha256": "7d1e31563faa204c0f2585a4c19d87f7ba9e189e36fb15128ff3825c42f94653"
+  },
+  {
+    "file": "unroll_00.png",
+    "bytes": 74091,
+    "sha256": "85c4a4b31ea64ae3bef8a57d4e3b08be20ec63218be8926cf25ae259831c88e7"
+  },
+  {
+    "file": "unroll_00@2x.png",
+    "bytes": 238171,
+    "sha256": "04f77e76acfe3480c05fd6388879035be3e2b881e14b93f9689e9c22e4654682"
+  },
+  {
+    "file": "unroll_01.png",
+    "bytes": 64202,
+    "sha256": "3fd4fb529a6f4bc1e829918a45bacd9bf3e569df498fcf34e064c80f9ac12d24"
+  },
+  {
+    "file": "unroll_01@2x.png",
+    "bytes": 203387,
+    "sha256": "a0d6a61bfb45ed202ced411899fefe64698aa31338877c1d1f754066ab9f23d0"
+  },
+  {
+    "file": "unroll_02.png",
+    "bytes": 65482,
+    "sha256": "b512abd7a4f64c4dff99c0f8669245e1b379b33840d96aea4bd922dfe456d47b"
+  },
+  {
+    "file": "unroll_02@2x.png",
+    "bytes": 211637,
+    "sha256": "5ba12db8e6fa065cd9c3b02d4c15ed5ed995492be64b590dfc7457b1e6e27308"
+  },
+  {
+    "file": "unroll_03.png",
+    "bytes": 93219,
+    "sha256": "17617a39d2fc03e5409a8c764f8bd56b9174d30f675be24473b6f9b35b518e73"
+  },
+  {
+    "file": "unroll_03@2x.png",
+    "bytes": 292393,
+    "sha256": "f6d6e7c0d48a353c02e0b504e03de3a63badb700716b63aca8f660dab10f231d"
+  },
+  {
+    "file": "validation.json",
+    "bytes": 182,
+    "sha256": "64a663b16602d4dce3489fde81d594fad683b760c45430fc85ec72d2c5f2b25c"
+  }
+]
