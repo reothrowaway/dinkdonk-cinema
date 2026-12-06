@@ -580,3 +580,7 @@ onto real walls; ripples read as ring outlines in a still - check they stay soft
       outside that it's cold and blue, and the inside which is orange and warm. Maybe just keep that in mind."
       -> revision 09 (Astra job 26, same session): cold blue street, warm orange interior, all items on the list; the
       current final render finishes as the fallback pack.
+    + 6 Dec 2026 ~03:05, owner on the tree/train floor plan (the train ring cannot fit round the full tree in the
+      bench-end corner: 0.174 m to the east wall, track 0.184 m wide): "A: move tree west" -> the full tree moves about
+      2.8 m west into the open floor (foot about (10.00, 6.52)) with a ~1.05 m-radius rail round the skirt and gifts;
+      the queue, hangouts, cat, janitor and the affected standing marks move; all route checks again.

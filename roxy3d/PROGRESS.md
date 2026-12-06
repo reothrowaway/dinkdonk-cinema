@@ -4876,3 +4876,12 @@ production render.
 The 0.184 m track cannot pass through the 0.174 m skirt-to-wall gap. The retained test rail passes all 47 routes and preserves the 36 standing results, but misses the trunk. An enclosing rail crosses the wall and blocks a delivery. A wrap around the bench also loses the cat, janitor and a standing mark. Owner choice is between moving the full tree west or centering a smaller display in the current bay. No production launch. All 1,812 fallback files passed SHA-256, additional RunPod $0, cumulative $2.41. Weekly usage 4%, disk free 13.7 GiB. Scripts 715fbf45.
 
 STATUS: BLOCKED layout
+
+6 Dec 2026 ~03:05 — (Claude, Christmas session) **Revision 09b + owner layout choice.** Astra rebuilt the warm-inside /
+cold-outside light in Blender (09b, `715fbf45`, `f35d57e0`: interior 19°/concessions 24° amber in the raw render, warm
+glass front, cool charcoal road, tree glow back, five wrapped parcels, speckle cause fixed, claw colors back, bigger
+baubles and stars) and stopped with STATUS: BLOCKED layout: the train ring cannot fit round the full tree in the
+bench-end corner (0.174 m to the wall, track 0.184 m). **Owner: "A: move tree west"** — the full tree moves ~2.8 m west
+with a ~1.05 m railway; the queue, hangouts, cat, janitor and affected marks move (queue item 96). Astra resumed with
+`roxy3d/xmas/a26/review-11-layoutA.md` (local; moves in `xmas.tree.moves`, new kinds named for Claude to wire), log
+`astra-run-13.log`. The 09b light gets its independent review together with the 09c draft. Codex 4%, RunPod $2.41.
