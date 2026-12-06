@@ -6209,16 +6209,24 @@ void main() {
     };
   }
   function stepSnowFight(f, now) {
-    f.fightAt ||= now;
+    if (!f.fightAt) { f.fightAt = now; if (f.shot && director.follow === f.shot) f.shot.endAt = now + 20000; }
     const t = now - f.fightAt;
     const TAUNT = 2400, VOLLEY = 8500;
     // bystanders' bubbles over the fight fade while it runs (second review: they hid both fighters and the banner)
     if (Math.floor(t / 250) !== f.dimK) {
       f.dimK = Math.floor(t / 250);
       f.dimmed ||= new Set();
+      // (bubbles live in screen space above the stage, so the test is in screen rects)
+      const box = (el, pad) => { const r = el.getBoundingClientRect(); return [r.left - pad, r.top - pad, r.right + pad, r.bottom + pad]; };
+      const banners = [f.opener, f.banner].filter((el) => el?.isConnected).map((el) => box(el, 8));
+      const bodies = [f.a, f.b].filter((w) => w.el?.isConnected).map((w) => box(w.el, 6));
+      const meets = (r, list) => list.some((k) => r[0] < k[2] && r[2] > k[0] && r[1] < k[3] && r[3] > k[1]);
       for (const w of figures) {
-        if (w === f.a || w === f.b || !w.bub || Math.hypot(w.u - SNOW_AT[0], w.v - SNOW_AT[1]) > 2.6) continue;
-        if (!w.bub.classList.contains('fightdim')) { w.bub.classList.add('fightdim'); f.dimmed.add(w); }
+        if (!w.bub || w.bub.classList.contains('fightdim')) continue;
+        const fighter = w === f.a || w === f.b;
+        let hide = !fighter && Math.hypot(w.u - SNOW_AT[0], w.v - SNOW_AT[1]) <= 2.6;
+        if (!hide) { const r = box(w.bub, 0); hide = meets(r, banners) || (!fighter && meets(r, bodies)); }
+        if (hide) { w.bub.classList.add('fightdim'); f.dimmed.add(w); }
       }
     }
     if (!f.crowd) {
@@ -6228,7 +6236,7 @@ void main() {
       const [cx, cy] = P(SNOW_AT[0], SNOW_AT[1]);
       const yeeFirst = isYee(f.a.emName), op = f.opener = h('div', 'fightwin', '❄ SNOWBALL FIGHT ❄');
       op.append(h('small', '', yeeFirst ? 'YEE vs PEPE' : 'PEPE vs YEE'));
-      bubLayer.append(op);
+      fx.append(op);
       op.animate([
         { transform: `translate(${cx}px, ${cy - 150}px) translate(-50%, 0) scale(.6)`, opacity: 0 },
         { transform: `translate(${cx}px, ${cy - 158}px) translate(-50%, 0) scale(1.08)`, opacity: 1, offset: 0.12 },
@@ -6278,7 +6286,7 @@ void main() {
       setTimeout(() => { if (fight === f && !win.gone) { win.bounce = 1; floatAt(win, '\u{1F4AA}', '#ffe27a'); } }, 500);
       const [cx, cy] = P(SNOW_AT[0], SNOW_AT[1]);
       const el = f.banner = h('div', `fightwin ${f.result}`, `❄ ${f.result === 'yee' ? 'YEE' : 'PEPE'} WINS! ❄`);
-      bubLayer.append(el);   // (above the speech bubbles: second review, a bubble hid "YEE WIN")
+      fx.append(el);
       el.animate([
         { transform: `translate(${cx}px, ${cy - 150}px) translate(-50%, 0) scale(.6)`, opacity: 0 },
         { transform: `translate(${cx}px, ${cy - 158}px) translate(-50%, 0) scale(1.1)`, opacity: 1, offset: 0.05 },
