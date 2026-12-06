@@ -4626,3 +4626,10 @@ the zip and hosted carry draft 16, draft 15 stays in git for `?xmas=0` locally a
 fresh room, auditorium seated 22 of 27 (first by 10 s), lobby 25, 0 page errors; draft 16 plates and out10x9 cocoa
 loaded, console clean. Not checked: the carol (needs a jam-emote combo in chat), the T1/T2/T3 shots and the fly-through
 (they still show the rainy rooms).
+- Shipped everywhere 6 Dec (~09:20): GitHub `0a152623`; hosted deployed, all 14,798 built files match the server by
+  SHA-256 (hosted `auditorium.html` = the shipped `d758407f…`, `lobby.html` unchanged `997a8b5b…`); zip in place
+  (1,470 MB, sha256 f46013c68be2d15d…, draft 16), its `chat-relay` identical to the base package's; smoke test from a fresh
+  extract on 18776 with relay 18775: fresh room, auditorium seated 5 of 10 (quiet chat; first by 50 s), lobby 17, 0 page
+  errors (control: favicon.ico 404 only). Disk: C: at 7.4-8.8 GB during this; freed my scratch (review grabs, stills,
+  a stale headless profile, ~0.7 GB) and emptied `dist/web` after the hosted check (the next deploy rebuilds it).
+  Live 18770/18765/18790 were not running; both Christmas rooms show at the next start-all.
