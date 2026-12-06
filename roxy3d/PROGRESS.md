@@ -4633,3 +4633,14 @@ loaded, console clean. Not checked: the carol (needs a jam-emote combo in chat),
   errors (control: favicon.ico 404 only). Disk: C: at 7.4-8.8 GB during this; freed my scratch (review grabs, stills,
   a stale headless profile, ~0.7 GB) and emptied `dist/web` after the hosted check (the next deploy rebuilds it).
   Live 18770/18765/18790 were not running; both Christmas rooms show at the next start-all.
+
+6 Dec 2026 ~10:00 — (Claude, Christmas session) **Disk cleanup** (owner: "Yes" to all; C: 8.8 -> 34 GB free).
+- Removed the 11 worktrees whose branches are merged into main (`git worktree remove`; the branches stay):
+  standby-items, -lobby-items, -moody-aud, -perf60, -r2cdn, -retire, -screensync, -sprites, -videos, -walkers, -webgl.
+  Their only files not in the main checkout were moved here first (local, ignored): `roxy3d/qa-night/job07` (perf60),
+  `astra06` (screensync), `a18`, `a18b` (sprites), `a20`, `a21` (walkers), and `roxy3d/fly/transition-14nov-from-moody-aud`
+  (the 14 Nov fly-through video). The eight worktrees with unmerged branches and standby-xmas were kept.
+- Deleted the old package copies `dist/pkg-emote, -flick, -lag, -panel, -perf, -perf3` (`pkg-trim` stays: the zip's base).
+- Deleted the Christmas RunPod render returns (`standby-xmas/roxy3d/xmas/final26`, `prod09/result`, `canary`); kept the
+  editable scenes `final26/final08.blend` and `canary/winter.blend`. The packs built from them are verified and in git.
+- Earlier today: my scratch (review grabs, recordings) and the emptied `dist/web` (rebuilt by every deploy).
