@@ -4858,3 +4858,15 @@ The [review contract](xmas/rev09/sprite-contract.json) includes the 48 vehicle d
 All 1,812 frozen revision 08 files passed SHA-256. Revision 09 used the local RTX 3050, adding $0 to the $2.41 makeover spend. Disk free remained above 14 GiB and weekly usage reached 90% before resetting to 0% at handoff. Claude handles the independent review and the owner's production decision.
 
 STATUS: REVIEW
+
+6 Dec 2026 ~02:30 — (Claude, Christmas session) **Revision 09 draft: independent review says fix first.** Astra ended
+revision 09 with STATUS: REVIEW (`8b8a02fb`..`ba44fb60`: local render, $0 RunPod, 47/47 route checks, nutcrackers,
+roof Santa/reindeer, snowman, train, icicle and globe sprites with a contract in `roxy3d/xmas/rev09/sprite-contract.json`;
+Codex weekly usage reset to 0%). The Opus review found the warm-inside / cold-outside split is a hand-masked NumPy grade
+over the 1280 beauty (`winter09_finish.py`), not Blender light: it would not carry over to the 2x base, loops, layer
+packs or the walkers' scene light, and the raw render still has the magenta road and blue corridor. Also: the tree lost
+its glow, gifts read as a blob, the 0.435-tile train ring hides under the tree and claw, back-bar speckle and white
+popcorn, the claw lost its blue, dark glass front, salmon not amber, baubles and stars too small, pink curb snow. All
+points taken (`roxy3d/xmas/a26/review-10-rev09.md`, local); Astra resumed in the same session (log `astra-run-12.log`),
+with STATUS: BLOCKED layout and options if a visible train ring cannot fit. The owner sees the fixed draft before any
+production render.
