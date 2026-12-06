@@ -323,11 +323,16 @@
     color: #ff5a4a; text-shadow: 0 1px 2px #000; filter: drop-shadow(0 1px 2px rgba(0, 0, 0, .7)); }
   .w.ko .em { rotate: -84deg; translate: 12px 6px; }
   /* Christmas: PEPE vs YEE as a snowball fight on the sidewalk (stepSnowFight) */
-  .snowball { position: absolute; left: 0; top: 0; width: 7px; height: 7px; margin: -3.5px 0 0 -3.5px; border-radius: 50%;
-    background: radial-gradient(circle at 35% 30%, #fff, #e8eff8 58%, #b7c4d6); box-shadow: 0 1px 2px rgba(0, 0, 0, .5); pointer-events: none; }
-  .snowball.big { width: 11px; height: 11px; margin: -5.5px 0 0 -5.5px; }
-  .snowbit { position: absolute; left: 0; top: 0; width: 3px; height: 3px; margin: -1.5px 0 0 -1.5px; border-radius: 50%;
-    background: #f4f8ff; box-shadow: 0 0 2px rgba(255, 255, 255, .8); pointer-events: none; }
+  /* (second review, 6 Dec 2026: at 7 px the balls read as snowflakes; now bigger, outlined, with a short trail) */
+  .snowball { position: absolute; left: 0; top: 0; width: 13px; height: 13px; margin: -6.5px 0 0 -6.5px; border-radius: 50%;
+    background: radial-gradient(circle at 35% 30%, #fff, #e8eff8 55%, #a9b8cc); pointer-events: none;
+    box-shadow: 0 0 0 1.5px rgba(38, 56, 86, .7), 0 3px 4px rgba(0, 0, 0, .55); }
+  .snowball.big { width: 19px; height: 19px; margin: -9.5px 0 0 -9.5px; }
+  .snowball.trail { box-shadow: none; opacity: .45; }
+  .snowbit { position: absolute; left: 0; top: 0; width: 5px; height: 5px; margin: -2.5px 0 0 -2.5px; border-radius: 50%;
+    background: #f4f8ff; box-shadow: 0 0 0 1px rgba(38, 56, 86, .45), 0 0 3px rgba(255, 255, 255, .8); pointer-events: none; }
+  .fightdim { filter: opacity(.15); }   /* bystanders' bubbles near the snowball fight, while it runs */
+  .fightwin small { display: block; margin-top: 4px; font-size: 22px; text-align: center; color: #fff; }
   .ticket { position: absolute; left: -9px; top: -6px; width: 18px; height: 11px; background: #ffd75a; border-radius: 2px;
     box-shadow: 0 0 8px rgba(255, 215, 90, .9); }
 
@@ -3491,7 +3496,8 @@
       w.nameWant = (w.nameT > 0 || w.jan || w.alwaysName || director.follow?.w === w) && !w.bub && w.alpha > 0.3;
     }
     // vehicles are depth-sliced along their length, so plain depth sorting is right beside them too
-    const z = eventPose?.z ?? (w.thruZ || depth(w.u, frontV(w.u, w.v)));   // (in a doorway: stepThru says)
+    const z = eventPose?.z ?? ((w.thruZ || depth(w.u, frontV(w.u, w.v)))
+      + (XMAS && w.fighting && fight?.fightAt ? 300 : 0));   // (in a doorway: stepThru says; snowball fighters in front of passers-by)
     if (z !== w.z) { w.z = z; w.el.style.zIndex = String(z); }
     const out = w.v > 9.1;
     if (out !== w.out) {
@@ -6137,6 +6143,7 @@ void main() {
     startFollow(a);   // the director always takes the fight
     f.shot = director.follow;
     f.shot.endAt = now + 30000;
+    if (XMAS && f.shot) f.shot.z = clamp(director.zoom * 1.35, 1.6, 4);   // the snowball fight: a bit closer (second review)
     director.next = now + 30000 + director.every * 1000 * 0.5;
     return true;
   }
@@ -6147,6 +6154,8 @@ void main() {
     if (f.shot && director.follow === f.shot) endFollow();
     f.cloud?.remove();
     f.banner?.remove();
+    f.opener?.remove();
+    for (const w of f.dimmed || []) w.bub?.classList.remove('fightdim');
     for (const el of f.bits || []) el.remove();
     for (const trip of f.trips) {
       const { w } = trip;
@@ -6182,37 +6191,67 @@ void main() {
     fx.append(el);
     const lift = 30 + Math.hypot(x1 - x0, y1 - y0) * 0.2, frames = [];
     for (let i = 0; i <= 10; i++) { const s = i / 10; frames.push({ transform: `translate(${x0 + (x1 - x0) * s}px, ${y0 + (y1 - y0) * s - Math.sin(s * Math.PI) * lift}px)` }); }
+    for (const lag of [45, 90]) {   // a short trail, so a ball reads apart from the snowflakes
+      const tr = h('div', `snowball trail${big ? ' big' : ''}`);
+      tr.style.scale = lag > 50 ? '.55' : '.75';
+      f.bits.add(tr);
+      fx.append(tr);
+      tr.animate(frames, { duration: big ? 640 : 520, delay: lag, fill: 'backwards' }).onfinish = () => { tr.remove(); f.bits.delete(tr); };
+    }
     el.animate(frames, { duration: big ? 640 : 520 }).onfinish = () => {
       el.remove(); f.bits.delete(el);
       if (fight !== f) return;
       snowBurst(f, x1, y1, big);
       if (hit && !big && !to.gone) {
         to.bounce = Math.max(to.bounce, 0.8);
-        if (Math.random() < 0.35) floatAt(to, ['\u{1F976}', '\u{1F635}', '❄️'][Math.floor(Math.random() * 3)], '#dff4ff');
+        if (Math.random() < 0.45) floatAt(to, ['OOF!', 'BRR!', '\u{1F976}', 'HEY!'][Math.floor(Math.random() * 4)], '#dff4ff');
       }
     };
   }
   function stepSnowFight(f, now) {
     f.fightAt ||= now;
     const t = now - f.fightAt;
-    const TAUNT = 1400, VOLLEY = 8500;
+    const TAUNT = 2400, VOLLEY = 8500;
+    // bystanders' bubbles over the fight fade while it runs (second review: they hid both fighters and the banner)
+    if (Math.floor(t / 250) !== f.dimK) {
+      f.dimK = Math.floor(t / 250);
+      f.dimmed ||= new Set();
+      for (const w of figures) {
+        if (w === f.a || w === f.b || !w.bub || Math.hypot(w.u - SNOW_AT[0], w.v - SNOW_AT[1]) > 2.6) continue;
+        if (!w.bub.classList.contains('fightdim')) { w.bub.classList.add('fightdim'); f.dimmed.add(w); }
+      }
+    }
     if (!f.crowd) {
       f.crowd = true;
+      f.crowdList = [];
+      // the opener: who fights whom, above the speech bubbles
+      const [cx, cy] = P(SNOW_AT[0], SNOW_AT[1]);
+      const yeeFirst = isYee(f.a.emName), op = f.opener = h('div', 'fightwin', '❄ SNOWBALL FIGHT ❄');
+      op.append(h('small', '', yeeFirst ? 'YEE vs PEPE' : 'PEPE vs YEE'));
+      bubLayer.append(op);
+      op.animate([
+        { transform: `translate(${cx}px, ${cy - 150}px) translate(-50%, 0) scale(.6)`, opacity: 0 },
+        { transform: `translate(${cx}px, ${cy - 158}px) translate(-50%, 0) scale(1.08)`, opacity: 1, offset: 0.12 },
+        { transform: `translate(${cx}px, ${cy - 158}px) translate(-50%, 0) scale(1)`, opacity: 1, offset: 0.85 },
+        { transform: `translate(${cx}px, ${cy - 166}px) translate(-50%, 0) scale(1)`, opacity: 0 },
+      ], { duration: 2600, easing: 'ease-out', fill: 'forwards' }).onfinish = () => { op.remove(); if (f.opener === op) f.opener = null; };
       let n = 0;
       for (const w of figures) {
         if (n >= 6 || w === f.a || w === f.b || w.staff || w.npc || w.gone || w.removing || w.alpha < 0.9) continue;
         if (Math.hypot(w.u - SNOW_AT[0], w.v - SNOW_AT[1]) > 4.5) continue;
         n++;
+        f.crowdList.push(w);
+        w.bounce = Math.max(w.bounce, 0.6);
         SB.faceEmote(w.em, w.emName, (SNOW_AT[0] - w.u) - (SNOW_AT[1] - w.v));
         if (n % 2) setTimeout(() => { if (fight === f && !w.gone) { w.bounce = 1; floatAt(w, n % 3 ? '\u{1F44F}' : '\u{1F62E}', '#ffe27a'); } }, rand(1500, 7000));
       }
     }
     if (t < TAUNT) {
-      const k = Math.floor(t / 450);
+      const k = Math.floor(t / 520);
       if (k !== f.k) {
         f.k = k;
         const w = k % 2 ? f.b : f.a;
-        floatAt(w, ['\u{1F624}', '❄️', '\u{1F620}', '\u{1FAF5}'][k % 4], '#dff4ff');
+        floatAt(w, ['COME AT ME', 'BRING IT', '\u{1F624}', '\u{1FAF5}', 'YOU\'RE ON'][k % 5], '#dff4ff');
         w.bounce = Math.max(w.bounce, 0.7);
       }
       return;
@@ -6239,13 +6278,16 @@ void main() {
       setTimeout(() => { if (fight === f && !win.gone) { win.bounce = 1; floatAt(win, '\u{1F4AA}', '#ffe27a'); } }, 500);
       const [cx, cy] = P(SNOW_AT[0], SNOW_AT[1]);
       const el = f.banner = h('div', `fightwin ${f.result}`, `❄ ${f.result === 'yee' ? 'YEE' : 'PEPE'} WINS! ❄`);
-      fx.append(el);
+      bubLayer.append(el);   // (above the speech bubbles: second review, a bubble hid "YEE WIN")
       el.animate([
-        { transform: `translate(${cx}px, ${cy - 110}px) translate(-50%, 0) scale(.6)`, opacity: 0 },
-        { transform: `translate(${cx}px, ${cy - 118}px) translate(-50%, 0) scale(1.1)`, opacity: 1, offset: 0.05 },
-        { transform: `translate(${cx}px, ${cy - 118}px) translate(-50%, 0) scale(1)`, opacity: 1, offset: 0.9 },
-        { transform: `translate(${cx}px, ${cy - 126}px) translate(-50%, 0) scale(1)`, opacity: 0 },
+        { transform: `translate(${cx}px, ${cy - 150}px) translate(-50%, 0) scale(.6)`, opacity: 0 },
+        { transform: `translate(${cx}px, ${cy - 158}px) translate(-50%, 0) scale(1.1)`, opacity: 1, offset: 0.05 },
+        { transform: `translate(${cx}px, ${cy - 158}px) translate(-50%, 0) scale(1)`, opacity: 1, offset: 0.9 },
+        { transform: `translate(${cx}px, ${cy - 166}px) translate(-50%, 0) scale(1)`, opacity: 0 },
       ], { duration: 5500, easing: 'ease-out' }).onfinish = () => el.remove();
+      (f.crowdList || []).slice(0, 4).forEach((w, i) => setTimeout(() => {
+        if (fight === f && !w.gone && !w.removing) { w.bounce = 1; floatAt(w, ['OOOH!', 'GG', 'OOOH!', '\u{1F44F}'][i], '#ffe27a'); }
+      }, 150 + i * 260));
     }
     const ks = Math.floor(tr / 700);
     if (f.lose && tr > 650 && tr < 3200 && ks !== f.ks) { f.ks = ks; floatAt(f.lose, ks % 2 ? '\u{1F976}' : '❄️', '#dff4ff'); }
