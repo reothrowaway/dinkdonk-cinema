@@ -4644,3 +4644,10 @@ loaded, console clean. Not checked: the carol (needs a jam-emote combo in chat),
 - Deleted the Christmas RunPod render returns (`standby-xmas/roxy3d/xmas/final26`, `prod09/result`, `canary`); kept the
   editable scenes `final26/final08.blend` and `canary/winter.blend`. The packs built from them are verified and in git.
 - Earlier today: my scratch (review grabs, recordings) and the emptied `dist/web` (rebuilt by every deploy).
+
+6 Dec 2026 ~11:20 — (Claude, Christmas session) **Auditorium: no white bars at the sides in a browser** (owner: "auditorium
+has kinda white bars at the sides?"). Cause (not new with Christmas; drafts 15 and 16 both set
+`page_layers.baked_house_lights`): the page makes html/body transparent for OBS, and a browser window that isn't 16:9
+(the hosted cinema on a phone or a wide window) shows its white canvas beside the stage. Fix in `auditorium.html` and
+`auditorium-qa.html`: transparent only in OBS (`window.obsstudio` -> `html.obs`), black elsewhere. Checked at 2400x1000
+with real chat: browser sides black (0,0,0); with `window.obsstudio` set, transparent as before (OBS behavior unchanged).

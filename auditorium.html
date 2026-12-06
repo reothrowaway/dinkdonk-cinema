@@ -29,10 +29,13 @@
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Oswald:wght@400;500;600&display=swap" rel="stylesheet">
 <link rel="stylesheet" href="shared/base.css">
+<script>if (window.obsstudio) document.documentElement.classList.add('obs');</script>
 <style>
   html, body { margin: 0; height: 100%; background: #000; overflow: hidden; }
   #stage { background: #0b0a12; font-family: Oswald, 'Arial Narrow', Arial, sans-serif; color: #fff; }
-  html:has(#stage.baked-house-lights), body:has(#stage.baked-house-lights),
+  /* (only in OBS, where the source is exactly 16:9: in a browser window of another shape a transparent page shows the
+     browser's white at the sides; owner, 6 Dec 2026: "white bars at the sides". OBS sets window.obsstudio, below) */
+  html.obs:has(#stage.baked-house-lights), html.obs body:has(#stage.baked-house-lights),
   #stage.baked-house-lights { background: transparent; }
   /* OBS composites the film through a native alpha aperture. The camera moves the room
      plate and its hole together. Real foreground geometry keeps its usual depth order. */
