@@ -11,7 +11,9 @@ import fs from 'node:fs';
 import crypto from 'node:crypto';
 import { readPng } from './png_io.mjs';
 
-const PACKS = [['out10s', 'manifest.json'], ['out10r', 'manifest.json'], ['out10t', 'manifest.json'], ['out10m', 'marquee.json'], ['out10tm', 'marquee.json']];
+const PACKS = [['out10s', 'manifest.json'], ['out10r', 'manifest.json'], ['out10t', 'manifest.json'], ['out10m', 'marquee.json'], ['out10tm', 'marquee.json'],
+  // Christmas (6 Dec 2026): revision 09 (out10x9, the Christmas lobby) and the frozen revision 08 fallback (out10x, local)
+  ['out10x9', 'manifest.json'], ['out10x9m', 'marquee.json'], ['out10x', 'manifest.json'], ['out10xm', 'marquee.json']];
 const peaks = {}, sources = {};
 for (const [dir, file] of PACKS) {
   if (!fs.existsSync(`${dir}/${file}`)) continue;
