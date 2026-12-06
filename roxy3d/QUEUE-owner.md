@@ -587,3 +587,5 @@ onto real walls; ripples read as ring outlines in a still - check they stay soft
     + 6 Dec 2026 ~03:35, owner on a crop of the right end (the garage door, the EXIT door and the brick wall outside
       them, lit warm by the wall lamp): "this area should look more like the outdoors colder and less lit up, it is
       outside after all" -> cold, dimmer exterior there (crop: `roxy3d/xmas/feedback/owner-east-exit-6dec.png`, local).
+      ~04:00, more precisely: "make that light for the outside part of the alley a lil bit dim, like 50%" -> the alley
+      wall lamp stays, at about 50% of its revision 09c strength.

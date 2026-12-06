@@ -4896,3 +4896,11 @@ checks both ways, bench seat and bench gnome back, 45 moves in the contract (new
 obstacle boxes, train lap 18.85 s. Owner note (~03:35) on the right end: the garage/EXIT strip "should look more like
 the outdoors colder and less lit up" (queue 96; `roxy3d/xmas/a26/review-12-owner-east.md`, local) — goes to Astra with
 the 09c review points. Independent review of 09c (incl. the 09b Blender light) running. Codex 8%, RunPod $2.41.
+
+6 Dec 2026 ~04:05 — (Claude, Christmas session) **Revision 09c: owner GO for production.** The independent review of
+09c cleared it for the owner (real Blender light, all 09b fixes hold, tree/parcels read, track visible on the east arc,
+train seen ~35-40% of the lap; production points: no baked train cars in the base, brighter train windows/headlamp;
+register B's clerk and customer partly behind the tree = page fix by Claude). Owner: alley lamp at the garage/EXIT strip
+"a lil bit dim, like 50%", then "go ahead with runpod". Astra resumed for production (log `astra-run-14.log`, brief
+`roxy3d/xmas/a26/review-12-owner-east.md`, local): pre-checks, one consolidated RunPod run, stage `out10x9` + changed
+layer packs, full manifest, SHA-256, STATUS: DONE-PACKS. Cap: makeover RunPod <= $8 ($2.41 so far). Codex 8%.
