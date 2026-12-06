@@ -269,6 +269,10 @@
   .tvscr.live .bell { transform: rotate(-24deg); transition: transform .2s; }
   .tvscr.flip .bell { transform: rotate(24deg); }
   .tvscr.flip .band { background: #fff; color: #d81f2c; }
+  /* Christmas: the Yule log fills the screen; DGG NEWS shows only while breaking news runs (manifest tv_yule) */
+  .tvscr .yule { position: absolute; left: 0; top: 0; width: 96px; height: 72px; background-repeat: no-repeat; display: none; }
+  .tvscr.yulec .yule { display: block; }
+  .tvscr.yulec > :not(.yule) { display: none; }
   .buddy { position: absolute; bottom: 5px; width: 18px; height: 16px; border-radius: 50% 50% 46% 46%;
     background: radial-gradient(circle at 35% 30%, #a6d8ff, #3f8fe0 70%); box-shadow: 0 1px 2px rgba(0,0,0,.6); }
   .buddy::before { content: ''; position: absolute; left: 4px; top: 6px; width: 3px; height: 3px; border-radius: 50%; background: #10203a; box-shadow: 7px 0 0 #10203a; }
@@ -598,7 +602,8 @@
   // (out10s) and the panel's "Lobby look" are retired. LOOK stays 'gamer' (the look's first name) for the code that
   // checks it. ?artdir= still forces a pack (?artdir=out10s shows the retired art for comparison).
   const URL_LOOK = 'gamer';
-  const LOOK_DIRS = { gamer: 'out10t' };
+  // (Christmas, 6 Dec 2026: the snowy pack out10x is the lobby while XMAS is on; ?xmas=0 or ?artdir=out10t = the normal one)
+  const LOOK_DIRS = { gamer: XMAS ? 'out10x' : 'out10t' };
   let LOOK = null, ART_DIR = '', ART = '', MIST_DIR = '';
   let lookSettled = null;
   const lookReady = new Promise((ok) => { lookSettled = ok; });
@@ -4698,6 +4703,7 @@
       ...via.slice().reverse().map((to) => ({ to })), { call: (x) => { x.plan = x.afterHang || []; x.afterHang = null; } }];
     return true;
   }
+  let YULE = null;   // manifest tv_yule (Christmas): the TV shows the Yule log except during breaking news
   function breakingNews(force) {
     const now = performance.now();
     if (!PROPS.on || !PROPS.tv || (!force && now - PROPS.tvAt < 45000)) return false;
@@ -4720,6 +4726,14 @@
     const el = PROPS.tv = h('div', 'tvscr');
     el.append(h('b', 'bell', '\u{1F514}'), h('span', 'dgg', 'DGG\nNEWS'), h('div', 'band', 'BREAKING\nNEWS'));
     el.style.transform = `matrix(${(TR[0] - TL[0]) / W}, ${(TR[1] - TL[1]) / W}, ${(BL[0] - TL[0]) / H}, ${(BL[1] - TL[1]) / H}, ${TL[0]}, ${TL[1]})`;
+    if (YULE) {
+      const y = PROPS.tvYule = h('div', 'yule'), rows = YULE.rows || Math.ceil(YULE.frames / YULE.columns);
+      const two = dpr() > 1.3 && typeof YULE.file_2x === 'string';
+      y.style.backgroundImage = `url("${ART + (two ? YULE.file_2x : YULE.file)}")`;
+      y.style.backgroundSize = `${YULE.columns * W}px ${rows * H}px`;   // one cell = the 96x72 screen box
+      el.prepend(y);
+      el.classList.add('yulec');
+    }
     el.style.zIndex = String(PROPS.tvZ);
     world.append(el);
     PROPS.tvPos = [(TL[0] + TR[0]) / 2, Math.min(TL[1], TR[1])];
@@ -4772,6 +4786,17 @@
     if (slot !== PROPS.tvSlot) { PROPS.tvSlot = slot; breakingNews(); }
     const live = now < PROPS.tvUntil;
     if (PROPS.tv && live !== PROPS.tvLive) { PROPS.tvLive = live; PROPS.tv.classList.toggle('live', live); }
+    if (PROPS.tvYule) {
+      if (PROPS.tvYuleOn !== !live) { PROPS.tvYuleOn = !live; PROPS.tv.classList.toggle('yulec', !live); }
+      if (!live) {
+        const lv = $('loop'), t = lv && lv.readyState >= 2 && !lv.paused ? lv.currentTime : now / 1000;
+        const f = Math.floor(t * YULE.fps + (YULE.phase_offset || 0)) % YULE.frames;
+        if (f !== PROPS.tvYuleF) {
+          PROPS.tvYuleF = f;
+          PROPS.tvYule.style.backgroundPosition = `${-(f % YULE.columns) * 96}px ${-Math.floor(f / YULE.columns) * 72}px`;
+        }
+      }
+    }
     const g = Math.floor(now / (live ? 250 : 180));
     if (g !== PROPS.glow) { PROPS.glow = g; PROPS.tv?.classList.toggle('flip', live && g % 2 === 1); setAnim('tv_glow', live ? (g % 2 ? 1 : 0.5) : (0.84 + 0.16 * Math.random()).toFixed(2)); }
   }
@@ -7520,6 +7545,8 @@ void main() {
   let lobbyItems = null;
   function setupArt(m) {
     WINTER = XMAS && m.weather === 'snow';
+    const ty = m.tv_yule;   // Christmas: the Yule log sheet for the back-bar TV (Astra job 26; before setupProps)
+    YULE = XMAS && ty && typeof ty.file === 'string' && [ty.frames, ty.columns, ty.fps].every((n) => Number.isFinite(n) && n > 0) ? ty : null;
     if (m.scene_light) loadSceneLight(m.scene_light);   // the moody look's interior light for the chatters (Brief 104)
     buildSlop(m);
     document.body.classList.add('art');

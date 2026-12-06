@@ -4822,3 +4822,15 @@ Installed the approved [out10x](out10x/manifest.json), [out10xm](out10xm/marquee
 All 201 native return files and 1,812 installed pack files passed SHA-256. Both VP9s have 144 frames at 24 fps and 48 distinct phases. The native seam peaks at 3/255, the TV seam at 2/255. The Yule TV is a row-major 8x6 PNG sheet, 48 frames at 24 fps, mapped to tv_yule.screen_quad. One A40 allocation cost $1.53, bringing the makeover to $2.41 of $8, with $7.33 left. Zero pods and volumes, $0/hour. C: had 14.9 GiB free after cleanup. Weekly usage 87%. Claude handles page integration.
 
 STATUS: DONE-PACKS
+
+6 Dec 2026 ~02:05 — (Claude, Christmas session) **Revision 08 packs in the QA lobby.** Astra's final launch ended
+DONE-PACKS (`1c7b95cc`): out10x (1,539 files), out10xm (201), out10xl (5), out10xitems (63) all pass SHA-256 here;
+the assembled still matches revision 08; RunPod checked by Claude: 0 pods, 0 volumes, $0/h, balance $7.33 (final
+$1.53, makeover $2.41 in all). `lobby-qa.html`: the lobby's art folder is out10x while XMAS is on (`?xmas=0` or
+`?artdir=out10t` = the normal one); the back-bar TV shows the Yule log (`tv_yule`, 8x6 sheet, 48 frames at 24 fps on
+the light loop's clock) and switches to DGG NEWS only while breaking news runs. Checked on 18774 with real chat (63
+chatters): out10x base, mist maps, tree slice, Dear Leader (out10xl), marquee (out10xm), menus and street items
+(out10xitems), Santa caps on staff and chatters, the Yule fire registered on the screen, breaking news swaps and swaps
+back; console clean except the worktree's missing fly-through camera JSON (not in git, pre-existing). Auditorium QA
+(draft 16) now loads its Christmas items from out10x (cocoa seen; the usher and janny hats wait for an usher or janny on
+stage to be seen). Astra started revision 09 (same session, log `roxy3d/xmas/a26/astra-run-11.log`). Codex 87%.
