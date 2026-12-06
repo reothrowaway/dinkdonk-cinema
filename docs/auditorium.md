@@ -430,6 +430,12 @@ played by `shared/aud-shots.js` over the page on a WebGL canvas, with the real c
 (per-frame camera, depth occlusion, names, emotes animating). Panel buttons: "Into the film (T1)", "Out of the film
 (T2)", "Back to the room (T3)", "Stop shots" (command `shot` t1/t2/t3/stop).
 
+Christmas (6 Dec 2026, Astra job 27): while the page's XMAS is on (the default; `?xmas=0` = the rainy sets),
+`aud-shots.js` loads the Christmas T1/T2/T3 from `roxy3d/aud101/page/xmas/` and the lobby's `transition.js` the Christmas
+fly-through from `roxy3d/fly/transition-xmas/` (same camera tables, screen corners, frame counts and packing; the T2
+hold plate and its depth are re-rendered). The zip and the hosted edition carry only the Christmas sets while XMAS is
+the default (`package/art.js`), as they carry only draft 16.
+
 **Stop** ends everything at once (16 Nov 2026, Codex audit C1): every start and every stop takes a new generation, and
 a step that resumes after a wait (the pack loading, the emote atlas, the camera ease, the bridge's warm-up) goes on
 only while its generation is current. Before, a Stop while T1 got ready left the room faded out and the camera locked

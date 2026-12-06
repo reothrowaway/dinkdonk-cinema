@@ -30,7 +30,8 @@
   const earlyPrep = q.get('earlyPrep') !== '0';
   // 13 Nov 2026: the re-render (Brief 97) is in fly/transition/; QA only: ?flydir=old = the 7 Nov one, ?flydir=98 = a staged
   // pack in fly/transition98/ (Brief 98: depth of the opening fixed), both local only
-  const BASE = { old: 'roxy3d/fly/transition-7nov/', 98: 'roxy3d/fly/transition98/' }[q.get('flydir')] || 'roxy3d/fly/transition/';
+  const BASE = { old: 'roxy3d/fly/transition-7nov/', 98: 'roxy3d/fly/transition98/' }[q.get('flydir')]
+    || (q.get('xmas') !== '0' ? 'roxy3d/fly/transition-xmas/' : 'roxy3d/fly/transition/');   // Christmas (6 Dec 2026, Astra job 27), ?xmas=0 = rainy
   const ZPP = 73.48469228349535;            // page z px per world unit (mapping.json)
   // Each chatter is one upright quad CARD_W x CARD_H world units: the emote stands at the bottom centre at its lobby size
   // (page px -> world: width / XPP, height / ZPP, so frame 1 matches the lobby sprite), the name label above the head.

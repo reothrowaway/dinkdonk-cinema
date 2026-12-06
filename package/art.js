@@ -66,15 +66,20 @@ function artFiles(standby, fail) {
     // the @2x guesses and provenance-only names may not exist
     if (fs.existsSync(path.join(standby, audArt, rel))) { files.push(audArt + rel); audCount++; }
   }
+  // Christmas (6 Dec 2026, Astra job 27): while the pages' XMAS default is on, the builds carry the Christmas fly-through
+  // (fly/transition-xmas/) and screen shots (aud101/page/xmas/), as they carry draft 16; the rainy sets stay local for
+  // ?xmas=0 and for January
+  const xmasDefault = /\(XMAS \? '\d{2}'/.test(aud);
+  const fly = xmasDefault ? 'roxy3d/fly/transition-xmas' : 'roxy3d/fly/transition';
   // the lobby -> auditorium fly-through (shared/transition.js): packed video, camera table and the layout used to project its cards
-  for (const rel of ['roxy3d/fly/transition/transition.webm', 'roxy3d/fly/transition/transition-camera.json',
+  for (const rel of [`${fly}/transition.webm`, `${fly}/transition-camera.json`,
     'roxy3d/qa11/cinema_layout_13.json']) {
     if (!fs.existsSync(path.join(standby, rel))) fail(`fly-through file missing: ${rel}`);
     if (!files.includes(rel)) files.push(rel);
   }
   // the auditorium's screen shots T1 / T2 / T3 (Brief 102, shared/aud-shots.js): packed videos, cameras, screen corners,
   // the T2 hold plate and its depth
-  const shots = 'roxy3d/aud101/page/final';
+  const shots = xmasDefault ? 'roxy3d/aud101/page/xmas' : 'roxy3d/aud101/page/final';
   const shotFiles = ['T1.webm', 'T2.webm', 'T3.webm', 'T1-camera.json', 'T2-camera.json', 'T3-camera.json',
     't1_screen_corners.json', 't2_screen_corners.json', 't3_screen_corners.json',
     'hold_t2.png', 'hold_t2@2x.png', 'hold_t2.json', 'hold_t2_camera.json', 'hold_t2_depth_tiles.png'];

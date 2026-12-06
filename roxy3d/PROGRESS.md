@@ -4655,3 +4655,25 @@ with real chat: browser sides black (0,0,0); with `window.obsstudio` set, transp
   SHA-256 (hosted `auditorium.html` = `5317f4aa…`); zip rebuilt (sha256 998a31a2cf6cf058…, relay folder identical to the base),
   smoke test from a fresh extract on 18778: auditorium seated 8 of 10, lobby 17, 0 page errors. (The first deploy try
   stopped at the build because `dist/web` was an empty folder after the cleanup; the server kept the previous build.)
+
+6 Dec 2026 ~21:50 — (Claude, Christmas session) **Christmas transitions live: fly-through and T1/T2/T3** (Astra job 27,
+owner: "Go" to the RunPod finals). Finals rendered on RunPod for at most $5.57 (job 27 about $6.01 with the drafts; the
+owner's Christmas renders about $9.92 of the $12 named; 0 pods, 0 volumes, $0/h afterwards). New sets, same file names
+as the rainy ones: `roxy3d/fly/transition-xmas/` (1,600 frames, 1920x1620 VP9 colour + depth; 117 MB, 17.6 Mbit/s vs
+68 MB / 10.3 Mbit/s for the rainy one, because of the snow; local, hosted and zip, not in git like `fly/transition/`) and
+`roxy3d/aud101/page/xmas/` (T1/T2/T3 241/301/331 frames, re-rendered T2 hold plate and depth; tracked like
+`page/final/`). Camera tables and screen corners are byte-identical to the shipped sets (checked); SHA-256 list in the
+branch's `fly/v12-xmas/finals/SHA256SUMS`.
+- Players: `shared/transition(-qa).js` and `shared/aud-shots(-qa).js` pick the Christmas set while `?xmas` isn't `0`
+  (the pages' XMAS default); `?xmas=0` plays the rainy sets; `?shotsdir`/`?flydir` still override. `package/art.js`
+  ships only the Christmas sets while XMAS is the default (as it ships only draft 16). Live files backed up in
+  `backups/xmas-transitions-06dec/`. Docs: `docs/auditorium.md` (screen shots).
+- Checked in the portable QA OBS (copy `OwnerCopy3` of the owner's collection on the QA pages: pages 18771, relay 18772,
+  bridge 18773, film stand-in) with real chat (135 seated): fly-through cutting into the auditorium, and T1 -> film ->
+  T2 -> hold -> T3 -> room; 0 output frames skipped at 60. Independent review of both recordings: **PASS WITH NOTES**
+  (screen shots clean; fly-through no flashes, tearing or stalls). Notes: the end cut snaps on tint (the rooms' page
+  filter directors pick different looks), screen text and labels (page-side, as before); the start swaps the
+  marquee/posters for the render's (already so on 29 Nov) and the live snow stops until ~11 s; the dive's black void
+  reads more as a diorama with the snowy look, plus the thin magenta streak (open since draft01); 1.2 s designed black
+  at the auditorium door (as before); baked snow falling inside the lobby at the door (37-40 s); the live room -> T1
+  hand-over changes the film's crop on the screen (as before).

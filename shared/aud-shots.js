@@ -18,7 +18,7 @@
  * (t1|t2|t3_screen_corners.json) go to the bridge, so OBS pins the film to the frame actually shown.
  *
  * Commands: control panel (control.html) -> {cmd: 'shot', value: 't1' | 't2' | 't3' | 'stop'} -> DD_SHOTS.command().
- * Options: ?shotsdir=<folder> (default roxy3d/aud101/page/final/), ?shottol=0.35 occlusion tolerance (depth steps),
+ * Options: ?shotsdir=<folder> (default roxy3d/aud101/page/xmas/ while ?xmas is on, else roxy3d/aud101/page/final/), ?shottol=0.35 occlusion tolerance (depth steps),
  *          ?shotghost=1 hidden parts faint (QA), ?shotwarm=<ms> wait between the bridge's warm-up and the cut back (2500).
  */
 (() => {
@@ -40,7 +40,8 @@
     .then((b) => createImageBitmap(b, opts));
   // the hold plate and its depth tiles as the <img> path uploaded them: not premultiplied, no colour conversion
   const RAW = { premultiplyAlpha: 'none', colorSpaceConversion: 'none' };
-  const BASE = (q.get('shotsdir') || 'roxy3d/aud101/page/final/').replace(/\/?$/, '/');
+  // Christmas (6 Dec 2026, Astra job 27): the Christmas T1/T2/T3 in page/xmas/ while the page's XMAS is on (?xmas=0 = rainy)
+  const BASE = (q.get('shotsdir') || (q.get('xmas') !== '0' ? 'roxy3d/aud101/page/xmas/' : 'roxy3d/aud101/page/final/')).replace(/\/?$/, '/');
   const ZPP = 73.48469228349535, XPP = 84.8528137423857;   // page z px / horizontal px per world unit, at K = 1
   const TOL = Number(q.get('shottol') ?? 0.35);
   const GHOST = q.get('shotghost') === '1';

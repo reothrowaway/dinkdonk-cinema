@@ -29,7 +29,9 @@
   const primeBuffer = q.get('primeBuffer') !== '0';
   const sliceAtlas = q.get('sliceAtlas') !== '0';
   const earlyPrep = q.get('earlyPrep') !== '0';
-  const BASE = 'roxy3d/fly/transition/';
+  // Christmas (6 Dec 2026, Astra job 27): while the pages' XMAS is on (the default; ?xmas=0 = the rainy set) the
+  // Christmas fly-through in fly/transition-xmas/ (same camera table, frame count and packing as fly/transition/)
+  const BASE = q.get('xmas') !== '0' ? 'roxy3d/fly/transition-xmas/' : 'roxy3d/fly/transition/';
   const ZPP = 73.48469228349535;            // page z px per world unit (mapping.json)
   // Each chatter is one upright quad CARD_W x CARD_H world units: the emote stands at the bottom centre at its lobby size
   // (page px -> world: width / XPP, height / ZPP, so frame 1 matches the lobby sprite), the name label above the head.
