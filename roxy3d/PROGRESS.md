@@ -4813,3 +4813,12 @@ snowflakes, concession baubles, gifts, train track, snow globe, static icicles. 
 reindeer, snowman with the car gag (timed event: video + second reviewer), falling icicles. Revision 08's final launch
 keeps running as the fallback (A40, ~$1.45 at 01:10); Astra starts revision 09 in the same session (job 26) after
 DONE-PACKS. Codex weekly usage 86%.
+
+
+## 6 Dec 2026 - Job 26, revision 08 final Christmas lobby packs (Astra)
+
+Installed the approved [out10x](out10x/manifest.json), [out10xm](out10xm/marquee.json), [out10xl](out10xl/leader.json) and [out10xitems](out10xitems/manifest.json) in the Christmas worktree. The winter manifest carries tree06's 12 obstacles, all five moves including the bench and hangout, the claw approach, independent tree and festoon, holiday sprites, weather maps and the items pack. [Assembled 1280x720 still](xmas/final26/lobby-final.png), [editable production scene](xmas/final26/final08.blend), [wiring and verification](NOTES-A26-final.md).
+
+All 201 native return files and 1,812 installed pack files passed SHA-256. Both VP9s have 144 frames at 24 fps and 48 distinct phases. The native seam peaks at 3/255, the TV seam at 2/255. The Yule TV is a row-major 8x6 PNG sheet, 48 frames at 24 fps, mapped to tv_yule.screen_quad. One A40 allocation cost $1.53, bringing the makeover to $2.41 of $8, with $7.33 left. Zero pods and volumes, $0/hour. C: had 14.9 GiB free after cleanup. Weekly usage 87%. Claude handles page integration.
+
+STATUS: DONE-PACKS

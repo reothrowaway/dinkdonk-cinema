@@ -115,12 +115,14 @@ def run():
     ap.add_argument('--state',default='up')
     ap.add_argument('--crop',choices=list(CROPS))
     ap.add_argument('--single',action='store_true',help='Capture the static native reference only.')
+    ap.add_argument('--native-states',action='store_true',help='Render door and street poses at 3840 x 2160 source resolution.')
     ap.add_argument('--review05',action='store_true',help='Apply the reviewed corrections to the full-tree production master.')
     ap.add_argument('--tree06-asset',type=Path,help='Use the approved collection with its contact shadow and practicals in the base.')
     ap.add_argument('--fixes07',action='store_true',help='Use the revision 07 cornice, props and bench-end lighting.')
     ap.add_argument('--fixes08',action='store_true',help='Use the shelter-material cap, restored street and smoothed velvet.')
     args=ap.parse_args(sys.argv[sys.argv.index('--')+1:]);args.out=args.out.resolve();args.out.mkdir(parents=True,exist_ok=True)
     sc=bpy.context.scene
+    state_width,state_samples=(3840,256) if args.native_states else (960,12)
     gpu=setup(sc);times={}
     if args.mode=='aud':
         sc.frame_set(1 if args.state=='up' else 2)
@@ -171,7 +173,7 @@ def run():
         if args.mode not in ('crops','tree'):
             for o in sc.objects:
                 if o.get('cloud_group')=='xmas_tree':
-                    if args.tree06_asset:o.visible_camera=False
+                    if args.tree06_asset or args.native_states:o.visible_camera=False
                     else:o.hide_render=True
         if args.mode not in ('crops','festoon'):
             for o in sc.objects:
@@ -216,7 +218,7 @@ def run():
                 for i in range(6):
                     pose(group,.5-.5*math.cos(math.pi*i/5))
                     key=e['id']+'-%02d'%i
-                    times[key]=capture(sc,key,args.out,960,12,tuple(e[k] for k in ('x','y','w','h')))
+                    times[key]=capture(sc,key,args.out,state_width,state_samples,tuple(e[k] for k in ('x','y','w','h')))
                 pose(group,0)
         elif args.mode=='items':
             sc.render.film_transparent=True;sc.render.image_settings.color_mode='RGBA'
@@ -241,7 +243,7 @@ def run():
             for e in m['street_states']['overlays']:
                 name=e['name'];key=name.rsplit('_',1)[0]
                 rect=tuple(e[k] for k in ('x','y','w','h'))
-                times[name+'-base']=capture(sc,name+'-base',args.out,960,12,rect)
+                times[name+'-base']=capture(sc,name+'-base',args.out,state_width,state_samples,rect)
                 plan_key='snarkers' if name=='snarkers_glint' else key
                 cfg=plan[plan_key];slots=[];hidden=[];sockets=[]
                 def swap(n,material):
@@ -265,7 +267,7 @@ def run():
                     if ob.get('winter_switch')==key:
                         socket=ob.material_slots[0].material.node_tree.nodes['Principled BSDF'].inputs['Emission Strength']
                         sockets.append((socket,socket.default_value));socket.default_value=0
-                times[name]=capture(sc,name,args.out,960,12,rect)
+                times[name]=capture(sc,name,args.out,state_width,state_samples,rect)
                 for o,mat in slots:o.material_slots[0].material=mat
                 for o,h,v in hidden:o.hide_render=h;o.visible_camera=v
                 for sock,val in sockets:sock.default_value=val

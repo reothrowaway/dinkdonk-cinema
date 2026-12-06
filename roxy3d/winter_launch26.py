@@ -1,4 +1,4 @@
-"""Run exactly one guarded canary allocation; never launches final production."""
+"""Run one guarded allocation for a canary, a review crop or the explicitly selected final worker."""
 import hashlib,io,json,os,subprocess,sys,tarfile,time
 from pathlib import Path
 ART=Path(__file__).resolve().parent
@@ -52,9 +52,9 @@ def close(api,s):
     if any(v['name']==NAME for v in api.api('network-volume','list')):raise RuntimeError('Unexpected named volume')
     acct=api.api('user')
     s.update(closed=time.time(),closing_balance=acct['clientBalance'],account_hourly=acct['currentSpendPerHr'],pods_left=0,volumes_left=0);record(s)
-    print('Canary deleted; closing balance',s['closing_balance'],'account rate',s['account_hourly'],flush=True)
+    print('Render pod deleted; closing balance',s['closing_balance'],'account rate',s['account_hourly'],flush=True)
 
-def launch(api,inputs=None,min_balance=5,fix_crops=False,tree_crops=False):
+def launch(api,inputs=None,min_balance=5,fix_crops=False,tree_crops=False,final_seconds=0,monitor=None):
     if LEDGER.exists():raise RuntimeError('Launch 1 already has a receipt. Use cleanup or inspect it.')
     if any(o['name']==NAME for o in api.api('pod','list')):raise RuntimeError('Named job already exists')
     bundle=package(inputs)
@@ -74,7 +74,7 @@ def launch(api,inputs=None,min_balance=5,fix_crops=False,tree_crops=False):
                 reply=api.api('pod','create','--name',NAME,'--image','runpod/base:0.7.0-ubuntu2004','--gpu-id',g,
                         '--cloud-type','SECURE','--gpu-count','1','--ports','22/tcp','--data-center-ids',dc,
                         '--volume-in-gb','0','--container-disk-in-gb','20','--env',json.dumps({
-                        'NVIDIA_DRIVER_CAPABILITIES':'all','MULTI_ROOT':BASE,'HARD_SECONDS':'3300','STARTUP_SECONDS':'3300'}),
+                        'NVIDIA_DRIVER_CAPABILITIES':'all','MULTI_ROOT':BASE,'HARD_SECONDS':str(final_seconds or 3300),'STARTUP_SECONDS':str(final_seconds or 3300)}),
                         '--docker-args',multi.bootstrap_command())
             except multi.CapacityUnavailable:continue
             pod=reply.get('pod',reply);s.update(pod=pod['id'],start=time.time(),rate=pod.get('costPerHr') or rates[g]);record(s);break
@@ -85,15 +85,20 @@ def launch(api,inputs=None,min_balance=5,fix_crops=False,tree_crops=False):
             except (RuntimeError,subprocess.TimeoutExpired):time.sleep(3)
         else:raise RuntimeError('SSH watchdog startup timed out')
         api.copy(ident,bundle,BASE+'/inputs.tar',True)
-        worker='bash winter_worker26.sh'+(' tree-crops' if tree_crops else ' fix-crops' if fix_crops else '')
+        worker='bash winter_worker26.sh'+(' final' if final_seconds else ' tree-crops' if tree_crops else ' fix-crops' if fix_crops else '')
         api.ssh(ident,'cd '+BASE+' && tar xf inputs.tar && sha256sum --quiet -c INPUTS.sha256 && (nohup '+worker+' >worker.log 2>&1 </dev/null &)',timeout=45)
-        while time.time()-s['start']<3000:
+        while time.time()-s['start']<(final_seconds-180 if final_seconds else 3000):
+            if monitor:monitor(api,ident)
             progress=api.ssh(ident,'cd '+BASE+'; if test -f DONE; then echo DONE; elif test -f FAILED; then tail -c 1200 worker.log; echo FAILED; else tail -c 350 worker.log; fi',timeout=40)
             print(progress.strip(),flush=True)
             if progress.strip().endswith('FAILED'):raise RuntimeError('Render worker failed')
             if progress.strip()=='DONE':break
             time.sleep(15)
-        else:raise RuntimeError('Canary deadline')
+        else:raise RuntimeError('Render allocation reached its deadline')
+        if final_seconds:
+            size=int(api.ssh(ident,'stat -c %s '+BASE+'/result.tar').strip())
+            import shutil
+            if shutil.disk_usage(WORK).free < 11*1024**3+2*size+100*1024**2:raise RuntimeError('Archive would cross the local disk floor')
         dest=WORK/'result.tar';api.copy(ident,dest,BASE+'/result.tar')
         if hashlib.sha256(dest.read_bytes()).hexdigest()!=api.ssh(ident,'sha256sum '+BASE+'/result.tar').split()[0]:raise RuntimeError('Download checksum mismatch')
         with tarfile.open(dest) as bundle_result:bundle_result.extractall(WORK,filter='data')

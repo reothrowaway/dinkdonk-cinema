@@ -7,6 +7,8 @@ WORK=ART/'xmas'/'canary'/'mist-work'
 OUT=ART/'xmas'/'canary'/'mist'
 SOURCE=ART.parents[1]/'standby/roxy3d/lobby104/bundle104/bundle/cache/brief50/render_mist.py'
 MASTER=ART/'xmas'/'canary'/'winter.blend'
+if '--final' in sys.argv:
+    WORK=ART/'mist-work';OUT=ART/'result/mist';SOURCE=ART/'render_mist.py';MASTER=ART/'final08.blend'
 for p in (WORK,OUT,WORK/'temp'):p.mkdir(parents=True,exist_ok=True)
 code=SOURCE.read_text(encoding='utf-8')
 code=code[:code.index("MODE=sys.argv[")]
@@ -18,6 +20,7 @@ ns.update(WORK=WORK,OUT=OUT,MODE='catch')
 original_load=ns['load']
 original_eligible=ns['eligible']
 def eligible(o):
+    if o.name.startswith('08 | five drifts of shelter powder'):return True
     if any('Christmas' in c.name for c in o.users_collection):
         return o.name.startswith(('snow caught on ','deep rounded caps','marquee rounded snow','plowed curb bank','broken salted slush','irregular icicle'))
     return original_eligible(o)
