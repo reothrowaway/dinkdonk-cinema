@@ -49,7 +49,9 @@ function artFiles(standby, fail) {
 
   // The auditorium (roxy3d/qa11, 2 GB of drafts) loads one draft: its layout JSON names every picture it needs.
   const aud = fs.readFileSync(path.join(standby, 'auditorium.html'), 'utf8');
-  const draft = aud.match(/\? q\.get\('draft'\) : '(\d{2})'/)?.[1] || fail('default draft not found in auditorium.html');
+  // (Christmas, 6 Dec 2026: the default reads `(XMAS ? '16' : '15')`; the shipped draft is the Christmas one, 16, and
+  // draft 15 stays in git for ?xmas=0 locally and for January)
+  const draft = aud.match(/\? q\.get\('draft'\) : (?:\(XMAS \? )?'(\d{2})'/)?.[1] || fail('default draft not found in auditorium.html');
   const audArt = aud.match(/const ART = '(roxy3d\/[^']+\/)';/)?.[1] || fail('ART folder not found in auditorium.html');
   const layoutRel = `cinema_layout_${draft}.json`;
   const wanted = new Set([layoutRel, ...with2x(`cinema_draft_${draft}.png`)]);

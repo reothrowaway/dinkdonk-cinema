@@ -4612,3 +4612,17 @@ auditorium is not part of this ship (its Christmas draft 16 stays on the branch)
   30 walkers, 0 page errors (control: only favicon.ico 404). Note: the build overwrote the 5 Dec zip in place (no copy
   kept; it can be rebuilt from `6ff50de6`). Live 18770/18765/18790 were not running; the Christmas lobby shows at the
   next start-all. Test processes stopped, extract removed. Codex weekly usage 26%.
+
+6 Dec 2026 ~09:00 — (Claude, Christmas session) **The Christmas auditorium is live** (owner: "Yes prepare it", after the
+lobby). `auditorium.html` / `auditorium-qa.html` from `experimental/christmas` (`3754356e`): draft 16 (Astra job 26:
+draft 15 dressed for Christmas, same camera, seats, routes and screen: wreaths and garlands, poinsettias, a tree by the
+screen, both light states), Santa hats on the usher and the mop penguin and cocoa cups (from `out10x9`'s items; they
+came from the unshipped revision 08 pack before), holiday wording on the pre-show slides, and a short carol in the seats
+when chat combos a jam emote (pepeJAM, catJAM, ... ; house lights up only, once in 90 s). `?xmas=0` = draft 15.
+Art: the 10,293 draft 16 files the page loads (README recipe; all 10,289 in Astra's `draft16-checksums.json` verified
+after the copy, ~975 MB). `package/art.js` reads the Christmas default draft (the page now says `(XMAS ? '16' : '15')`);
+the zip and hosted carry draft 16, draft 15 stays in git for `?xmas=0` locally and for January. Backups:
+`backups/auditorium*.html.before-xmas-6dec` (local). Checked from this checkout on 18776 with real chat (smokepkg):
+fresh room, auditorium seated 22 of 27 (first by 10 s), lobby 25, 0 page errors; draft 16 plates and out10x9 cocoa
+loaded, console clean. Not checked: the carol (needs a jam-emote combo in chat), the T1/T2/T3 shots and the fly-through
+(they still show the rainy rooms).
