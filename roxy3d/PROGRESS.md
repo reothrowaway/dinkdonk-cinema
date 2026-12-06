@@ -4677,3 +4677,10 @@ branch's `fly/v12-xmas/finals/SHA256SUMS`.
   reads more as a diorama with the snowy look, plus the thin magenta streak (open since draft01); 1.2 s designed black
   at the auditorium door (as before); baked snow falling inside the lobby at the door (37-40 s); the live room -> T1
   hand-over changes the film's crop on the screen (as before).
+- Shipped everywhere 6 Dec (~22:00): GitHub `f9e8587e`; hosted deployed, all 14,798 files match by SHA-256 (hosted
+  `transition.js` = `9ea95647…`, `aud-shots.js` = `3e15e58c…`, the Christmas webms equal to Astra's list); zip rebuilt
+  (sha256 f7c90fd9af9aef98…, relay folder identical to the base, Christmas sets inside, rainy ones not), smoke test from a fresh
+  extract on 18776: auditorium seated 32 of 50 by 40 s, lobby 45 walkers, no page exceptions (only `/dd/data.json` 502
+  and the dinkdonk.mov CDN timing out: dinkdonk.mov was unreachable from this PC at the time). QA OBS, bridge, test
+  server, relay and headless Edge stopped; OwnerCopy3 stays in the portable OBS for the next transition check. Not yet
+  seen in the owner's own OBS on stream; OBS browser sources pick the new players up on their next refresh.
