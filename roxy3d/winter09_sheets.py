@@ -19,7 +19,7 @@ BOXES={
  'stars':('Corridor stars and snowflakes',(673,147,1089,389)),
  'baubles':('Concession ornaments',(622,302,1004,494))}
 def fit(im,w,h):return ImageOps.contain(im,(w,h),Image.Resampling.LANCZOS)
-def card(key,title,box):
+def card(key,title,box,render=NEW,suffix='09',show_atlas=True):
     big=key=='lobby'
     w=960;h=510 if big else 406;bar=55;top=122
     screen=Image.new('RGB',(w,top+3*(h+bar)+20),'#171b20')
@@ -28,10 +28,10 @@ def card(key,title,box):
     ref=fit(ref,153,80);screen.paste(ref,(w-20-ref.width,9))
     d.text((w-178,89),'Viewer reference',font=font(16),fill='#e8dccb')
     concept=Image.open(OUT/('concept-'+key+'09.png')).convert('RGB')
-    for i,(label,panel) in enumerate(zip(['1. Revision 08','2. ImageGen draft','3. Blender render'],[OLD.crop(box),concept,NEW.crop(box)])):
+    for i,(label,panel) in enumerate(zip(['1. Revision 08','2. ImageGen draft','3. Blender render'],[OLD.crop(box),concept,render.crop(box)])):
         y=top+i*(h+bar)
         d.text((26,y+6),label,font=font(29,True),fill='#ffefdb')
-        if i==2 and key in ('train','snowman','roof','icicle'):
+        if i==2 and show_atlas and key in ('train','snowman','roof','icicle'):
             # These are actual animation cells additional to the room crop.
             im=fit(panel,w-30,h-106)
             screen.paste(im,((w-im.width)//2,y+bar+(h-106-im.height)//2))
@@ -48,7 +48,7 @@ def card(key,title,box):
                 tile=fit(tile,190,92);screen.paste(tile,(w//2+(j-1)*180-tile.width//2,y+bar+h-99),tile)
         else:
             im=fit(panel,w-24,h-8);screen.paste(im,((w-im.width)//2,y+bar+(h-im.height)//2))
-    dest='compare-lobby09.jpg' if big else 'compare-item-'+key+'09.jpg'
+    dest=('compare-lobby' if big else 'compare-item-'+key)+suffix+'.jpg'
     screen.save(OUT/dest,quality=94,subsampling=0)
 if __name__=='__main__':
     card('lobby','Christmas lobby',(0,0,1280,720))

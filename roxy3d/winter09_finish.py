@@ -47,7 +47,7 @@ def grade(im,rect=(0,0,1920,1080),subject=False):
     neutral=(l*.84+2)[:,:,None]*np.array([.93,.98,1.055])
     a=mix(a,neutral,road*(.92-.62*warm*pools))
     return Image.fromarray(np.uint8(np.clip(a,0,255)))
-def flakes(im):
+def flakes(im, light_image=None):
     # Sample the page's cell/hash equation at t=1.625. Limit the single review
     # exposure to outside air. Art layers and sprites never receive this pass.
     h,w=SIZE[1],SIZE[0]
@@ -69,7 +69,9 @@ def flakes(im):
         f=np.clip((s-d)/(.75*s),0,1)
         out+=(noise(0)<prob)*f*f*(3-2*f)*(.55+.45*noise(9))*weight
     dry=polygon([(235,250),(605,63),(1279,396),(1279,502),(1010,570),(760,677),(235,411)],1)
-    light=np.asarray(Image.open(ART/'out10x/light.png').convert('RGB').resize(SIZE),dtype=float)/255
+    if light_image is None:
+        light_image=Image.open(ART/'out10x/light.png')
+    light=np.asarray(light_image.convert('RGB').resize(SIZE),dtype=float)/255
     col=np.array([.78,.82,.90])*.34+light*1.6
     a=np.asarray(im,dtype=float)+np.clip(out*(1-dry),0,1)[:,:,None]*col*78
     return Image.fromarray(np.uint8(np.clip(a,0,255)))

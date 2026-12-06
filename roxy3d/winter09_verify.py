@@ -55,10 +55,10 @@ def main():
             p=ART/pack/row['file']
             assert ('bytes' not in row or p.stat().st_size==row['bytes']) and sha(p)==row['sha256'],p
         frozen[pack]=len(rows)+1
-    assert len(list(OUT.glob('compare-*.jpg')))==9
+    assert len(list(OUT.glob('compare-*09.jpg')))==9
     for p in (OUT/'sprites').glob('*.png'):
         with Image.open(p) as im:im.verify()
-    files=[*sorted((OUT/'sprites').glob('*.png')),*sorted(OUT.glob('compare-*.jpg')),*sorted(OUT.glob('concept-*.png')),
+    files=[*sorted((OUT/'sprites').glob('*.png')),*sorted(OUT.glob('compare-*09.jpg')),*sorted(OUT.glob('concept-*.png')),
            *(OUT/p for p in ('lobby09.png','lobby09.blend','sprite-contract.json','sprite-checks.json','routes.json','footprint.json'))]
     write(OUT/'review-sha256.json',{p.relative_to(OUT).as_posix():sha(p) for p in files})
     readings={label:color(Image.open(p)) for label,p in [('08',ART/'xmas/fixes08/lobby-fixes08.png'),('09',OUT/'lobby09.png'),('concept',OUT/'concept-lobby09.png'),('viewer',ART/'xmas/feedback/user-concept-6dec.png')]}
