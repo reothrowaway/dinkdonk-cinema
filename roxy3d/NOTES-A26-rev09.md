@@ -1,5 +1,52 @@
 # Christmas lobby revision 09 · 6 Dec 2026
 
+## Revision 09b · 6 Dec 2026 · owner layout decision
+
+The full-size tree and the bench, claw and east wall leave too little carpet for a railway around the skirt and its parcels. The review still keeps the existing test rail so the owner can judge the lighting and gift arrangement. The options below are drawn to the same scale. [Floor plan](xmas/rev09/train-layout09b.png) · [1280×720 still](xmas/rev09/lobby09b.png) · [lobby comparison](xmas/rev09/compare-lobby09b.jpg) · [raw Cycles exposure](xmas/rev09/beauty09b.png) · [editable scene](xmas/rev09/lobby09b.blend)
+
+### Native light and surfaces
+
+The room uses amber practicals behind the glass, warm transom and sconce emission, the existing A/B neon circuit in amber glass, merlot wool and warm wall finishes. On the street, area lights supply cool sky fill. Curb fixtures light the damp charcoal road and irregular strips of crushed snow between the four wheel tracks. The storefront panes transmit the room behind them. The roof sign and claw retain their own colors. Removing the old pink fascia finish and replacing the restroom parapet snow at its physical edge eliminated color left over from the earlier dressing.
+
+These readings use the same regions as revision 09. The hue column is the HSV hue of the 09b median RGB, in degrees. The roadway includes small warm pools.
+
+| Region | 09 raw RGB | 09b raw RGB | Viewer RGB | 09b hue |
+|---|---|---|---|---|
+| Interior | 123, 65, 38 | 101, 48, 23 | 100, 50, 31 | 19° |
+| Concessions | 140, 92, 61 | 118, 65, 30 | 110, 59, 33 | 24° |
+| Road | 75, 49, 53 | 70, 65, 68 | 61, 42, 37 | — |
+| Roof | 78, 94, 150 | 75, 93, 150 | 105, 106, 143 | — |
+
+The back-bar speckle is visible before weather. In a 263×129 Cycles crop, disabling the three 1,000 W snack action lights and three menu washes reduced pixels above 173 in all RGB channels from 3,609 to 1,252. With the old glass panels, menu-paper faces and miniature lens mesh also hidden, that reading fell to 1,062. The final set retires the snack floods, reduces the menu washes, uses satin metal and enamel on the cases, and lights golden kernels behind clear guards. The nutcrackers, globe and falling-ice actors retain their approved geometry.
+
+The five parcels have individual ribbons and contrasting paper. The native fir and star emission and the floor bounce restore the glow. Using one fixed tree polygon and the same warm-highlight threshold gives 2,081 bright pixels in 09b, 1,346 in raw 09 and 1,305 in revision 08. The concession swag now has pendants 0.254–0.292 m across. The stars and flakes are 1.52 times their old width. Other changes are the longer static sill fringe, a cinched fabric sack and matte gray-brown reindeer. The twelve reindeer poses are distinct and have clear atlas borders. [Train and gifts](xmas/rev09/compare-item-train09b.jpg) · [baubles](xmas/rev09/compare-item-baubles09b.jpg) · [stars](xmas/rev09/compare-item-stars09b.jpg) · [roof party](xmas/rev09/compare-item-roof09b.jpg) · [sill ice](xmas/rev09/compare-item-icicle09b.jpg)
+
+### Railway clearance and walker routes
+
+The measured skirt occupies U 11.952–12.826 and V 5.851–6.947. The east wall at U 13 leaves 0.174 m beside it. The physical track and ties measure 0.184 m across, before allowing any clearance. Four parcels extend beyond U 12.95. The skirt also overlaps the bench footprint in plan. With the current rail centered at (12.45, 6.95), only 85 of 360 centerline samples have a clear camera ray past the fir, parcels, bench and claw. This counts claw glazing as an intervening surface. The ring misses the trunk. [Dimensions and sight lines](xmas/rev09/layout09b/fit.json)
+
+| Test | Result |
+|---|---|
+| Existing 0.435 m test rail, new gifts | The measured car sweep is 0.54335 m in radius. The 22 obstacles pass 47/47 bidirectional checks. All 36 standing marks retain their previous access result. The removed sitter remains inaccessible. [Traces](xmas/rev09/layout09b/routes.json) |
+| 1.05 m rail around this skirt and all five gifts | Center (12.79, 6.40). The outer sweep reaches U 13.95. The first gift-delivery route also fails. [Traces](xmas/rev09/layout09b/wide/routes.json) |
+| Wrap around the bench, skirt and gifts together | The conservative outer footprint reaches U 13.164. The cat, janitor and standing mark 26 lose access. The claw approach still passes. [Traces](xmas/rev09/layout09b/wrap/routes.json) |
+
+**A. Move the full tree west.** At a proposed foot of (10.00, 6.52), a 1.05 m rail around the current skirt and all five parcels clears the physical bench and claw. This preserves the full-size tree. The route preflight with the old marks shows what would need moving: the queue, four hangout targets, cat and janitor, and eight standing marks (17, 25, 26, 27, 29–32). The old removed bench seat becomes accessible. The look, Santa and delivery marks would also need to follow the display. The camera view and replacement marks need a new draft after selection. [Preflight](xmas/rev09/layout09b/option-a/routes.json)
+
+**B. Keep the display in the bench-end bay.** Center a smaller fir at (12.45, 6.95), with the skirt and four small gifts inside a 0.60 m diameter. Lift or taper the low branches enough to expose the front of the 0.435 m rail. This retains the current rail sweep and claw approach. The revised silhouette, present spacing and visible arc would need a new draft after selection.
+
+### Wiring and reproduction
+
+The saved scene supplies the native materials, lights, view transform and HDR glare at any resolution. The review still adds one outside snowfall frame to its raw exposure. The flakes take their illumination from the scene's Cycles diffuse direct plus indirect passes. The dry-room sample is byte-identical to the raw render. The earlier revision 09 finish, subject grades and revision 08 receiver deltas do not enter 09b. [Checks and SHA-256 receipts](xmas/rev09/verification09b.json)
+
+After layout and production approval, use this scene for the 2× base, lights-off exposure, phases, switched street and door states, and layer captures. Build the walkers' light_floor from the registered 18% floor receivers under the same rig. Render the mist illumination, catch, height and rim from this scene. Recut the tree and its depth bands with the selected parcels, then run deliveries, claw access and all standing marks again. The current 09 sprite contract describes the previous draft. The 09b reindeer sheet uses its existing 132×151 cell, anchor (66,118), eight columns and twelve frames. [1× atlas](xmas/rev09/deer09b/reindeer.png) · [2× atlas](xmas/rev09/deer09b/reindeer-atlas.png)
+
+Scripts are in commit 715fbf45. All 1,812 frozen fallback files passed SHA-256. The draft ran on the local RTX 3050. Additional RunPod spend was $0, cumulative $2.41. Production awaits the owner's choice and Claude's go.
+
+**STATUS: BLOCKED layout**
+
+## Earlier revision 09 submission
+
 [Three-panel lobby comparison](xmas/rev09/compare-lobby09.jpg) · [1280×720 weather still](xmas/rev09/lobby09.png) · [editable Blender scene](xmas/rev09/lobby09.blend) · [viewer’s target](xmas/feedback/user-concept-6dec.png)
 
 The draft uses the approved revision 08 camera and scene. The ticket counter, concessions and front glass have warm practicals. The carpet has an oxblood woven finish. Snow stays blue above the roofline, the roof sign keeps its cyan, and the entry spill ends at the near curb. The snowman stands on the near vehicle lane. The fine snowfall is one separate exposure for this still. The page supplies motion.
@@ -78,4 +125,6 @@ After production approval, render a clean base with the review actors and the tw
 
 All 1,812 frozen revision 08 files passed SHA-256 against the final receipts. Revision 09 rendered on the local RTX 3050. Additional RunPod spend was $0, cumulative makeover spend $2.41 of $8. C: had over 14 GiB free and weekly usage reached 90% before resetting to 0% at handoff.
 
-STATUS: REVIEW
+The original revision 09 handoff above was superseded by the 09b layout decision at the top of this file.
+
+STATUS: BLOCKED layout

@@ -4870,3 +4870,9 @@ popcorn, the claw lost its blue, dark glass front, salmon not amber, baubles and
 points taken (`roxy3d/xmas/a26/review-10-rev09.md`, local); Astra resumed in the same session (log `astra-run-12.log`),
 with STATUS: BLOCKED layout and options if a visible train ring cannot fit. The owner sees the fixed draft before any
 production render.
+
+6 Dec 2026 02:55 — Astra 26b, experimental/christmas. Revision 09b uses the Blender scene for the room/street lighting. Native median hues are 19° in the foyer and 24° at concessions. The isolated snack and menu flood test traced the white back-bar highlights to the old lights. Delivered the local 1280×720 still, raw exposure, lobby comparison, five changed item sheets, reindeer poses and editable scene under `roxy3d/xmas/rev09/`. [Notes and wiring](NOTES-A26-rev09.md) · [comparison](xmas/rev09/compare-lobby09b.jpg) · [measured layout choices](xmas/rev09/train-layout09b.png).
+
+The 0.184 m track cannot pass through the 0.174 m skirt-to-wall gap. The retained test rail passes all 47 routes and preserves the 36 standing results, but misses the trunk. An enclosing rail crosses the wall and blocks a delivery. A wrap around the bench also loses the cat, janitor and a standing mark. Owner choice is between moving the full tree west or centering a smaller display in the current bay. No production launch. All 1,812 fallback files passed SHA-256, additional RunPod $0, cumulative $2.41. Weekly usage 4%, disk free 13.7 GiB. Scripts 715fbf45.
+
+STATUS: BLOCKED layout
