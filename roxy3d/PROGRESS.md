@@ -4651,3 +4651,7 @@ has kinda white bars at the sides?"). Cause (not new with Christmas; drafts 15 a
 (the hosted cinema on a phone or a wide window) shows its white canvas beside the stage. Fix in `auditorium.html` and
 `auditorium-qa.html`: transparent only in OBS (`window.obsstudio` -> `html.obs`), black elsewhere. Checked at 2400x1000
 with real chat: browser sides black (0,0,0); with `window.obsstudio` set, transparent as before (OBS behavior unchanged).
+- Shipped everywhere 6 Dec (~11:45): GitHub `c5e6685c` (branch `36102b53`); hosted deployed, all 14,798 files match by
+  SHA-256 (hosted `auditorium.html` = `5317f4aa…`); zip rebuilt (sha256 998a31a2cf6cf058…, relay folder identical to the base),
+  smoke test from a fresh extract on 18778: auditorium seated 8 of 10, lobby 17, 0 page errors. (The first deploy try
+  stopped at the build because `dist/web` was an empty folder after the cleanup; the server kept the previous build.)
