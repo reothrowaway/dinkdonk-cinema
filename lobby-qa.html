@@ -2101,6 +2101,7 @@
   // door (drawFigure). Everyone comes with one (it's pouring); someone heading back out gets theirs again.
   function giveUmbrella(w, r = Math.random()) {   // r: the colour pick (the room's seed: the same colour on every screen)
     w.umb?.remove();
+    if (WINTER) { w.umb = null; return; }   // snow (Christmas pack): no umbrellas; the pack lists none and the CSS one is a rain prop
     const colors = (UMB?.colors || []).filter((c) => UMB.open[c]?.file && validSheet(UMB.fold?.[c]));
     if (colors.length) {
       const c = colors[Math.floor(r * colors.length)];
@@ -2196,7 +2197,7 @@
         { call: () => {
           w.alphaT = 1;
           w.nameT = 7;
-          splash(w.u, w.v);
+          if (!WINTER) splash(w.u, w.v);   // (a rain ring where they step off; none in the snow)
           if (veh.type === 'bus' && !veh.thanked && Math.random() < 0.4) { veh.thanked = true; floatAt(w, 'thanks driver!', '#ffe08a'); }
         } },
         { to: [door[0], lane] },
@@ -4813,6 +4814,7 @@
   const STREET2_ON = q.get('street2') !== '0';
   const street2 = { gustT: 0, paperAt: 0, busStopped: false, pigeons: [], dog: null };
   function puddleSplash(u) {
+    if (WINTER && !SPLASH96) return;   // snow: no puddle to splash (the snowy pack has no slush spray yet)
     if (SPLASH96) {
       // the rendered splash (manifest.puddle_splash, Brief 96): drops and the ring, once, curb point at the anchor
       const [x, y] = P(u, 10.85);
@@ -7545,6 +7547,7 @@ void main() {
   let lobbyItems = null;
   function setupArt(m) {
     WINTER = XMAS && m.weather === 'snow';
+    if (WINTER) for (const w of figures) { w.umb?.remove(); w.umb = null; w.umbLoop = null; w.umbColor = null; w.umbSpec = null; }   // (chatters who came before the art)
     const ty = m.tv_yule;   // Christmas: the Yule log sheet for the back-bar TV (Astra job 26; before setupProps)
     YULE = XMAS && ty && typeof ty.file === 'string' && [ty.frames, ty.columns, ty.fps].every((n) => Number.isFinite(n) && n > 0) ? ty : null;
     if (m.scene_light) loadSceneLight(m.scene_light);   // the moody look's interior light for the chatters (Brief 104)
