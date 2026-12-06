@@ -4604,3 +4604,11 @@ at the default ?loopmin=9), `package/art.js` and `.gitignore` list the six packs
 `backups/lobby.html.before-xmas-6dec`, `backups/lobby-qa.html.before-xmas-6dec` (local). Checked on a test port from
 this checkout with real chat: all actors, staff with register B off duty, no console errors or warnings. The
 auditorium is not part of this ship (its Christmas draft 16 stays on the branch). Hosted and zip follow in this turn.
+- Shipped everywhere 6 Dec (~08:35): GitHub `ae407028`; hosted deployed (`bash web/deploy/deploy.sh`), all 14,486
+  built files match the server by SHA-256 (hosted `lobby.html` = the shipped `997a8b5b…`, 2,520 Christmas pack files);
+  zip `node package/build.js --base-package ../dist/pkg-trim/DinkDonk-Cinema` (1,120 MB, sha256 9e51f5e6ab182c44…; its
+  `chat-relay` is identical file for file to the base package's, the folder start-all.bat falls back to); smoke test from
+  a fresh extract on 18776 with relay 18775: fresh room, auditorium seated 17 of 21 from real chat (first by 30 s), lobby
+  30 walkers, 0 page errors (control: only favicon.ico 404). Note: the build overwrote the 5 Dec zip in place (no copy
+  kept; it can be rebuilt from `6ff50de6`). Live 18770/18765/18790 were not running; the Christmas lobby shows at the
+  next start-all. Test processes stopped, extract removed. Codex weekly usage 26%.
