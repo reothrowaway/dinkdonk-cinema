@@ -1,6 +1,7 @@
 /* The moody lobby's Blender poll screen. All coordinates are logical stage pixels. */
-window.createPollLayers = function ({ world, legacy, width, height, enabled }) {
-  const root = 'roxy3d/out10tpoll/';
+window.createPollLayers = function ({ world, legacy, width, height, enabled, root: dir }) {
+  // (dir: the lobby pack's own poll layers, manifest.brief104.layer_packs.poll; out10tpoll by default)
+  const root = /^roxy3d\/[a-z0-9_-]+\/$/i.test(dir || '') ? dir : 'roxy3d/out10tpoll/';
   let manifest, layers, density, generation = 0, progress = 0, goal = 0, raf = 0, lit = false;
   let picture = [], frame = -1;
 

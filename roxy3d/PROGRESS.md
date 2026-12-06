@@ -4910,3 +4910,34 @@ layer packs, full manifest, SHA-256, STATUS: DONE-PACKS. Cap: makeover RunPod <=
 The 4K light-loop seam peaks at 2/255, the TV seam at 1/255. Both delivered VP9s have 144 frames at 24 fps. The cheap 24-second draft covers a full railway lap, moving roof actors, icicles and outdoor snowfall. Register B needs page handling (47.36% of the clerk and 40.93% of the customer are covered). A and C remain clear. Claude owns the page selection, 45 absolute moves, 23 obstacles, winter poll root, soldier depth and gift initialization. Production spend $1.51, cumulative $3.91. Confirmed zero pods, zero volumes and $0/h. [Assembled still](xmas/prod09/lobby-final.png) · [Receipts](xmas/prod09/pack-hashes.json) · [Wiring and checks](NOTES-A26-rev09.md).
 
 STATUS: DONE-PACKS
+
+6 Dec 2026 ~07:45 — (Claude, Christmas session) **Revision 09c wired into the QA lobby** (`lobby-qa.html`, not live).
+Checked Astra's production first: all 4,324 files of the six revision 09 packs and the four frozen revision 08 packs
+match their SHA-256 lists; RunPod 0 pods, 0 volumes, $0/h, makeover $3.91 of $8 (Astra's `3165624a`, pushed).
+- Art: `out10x9` is the Christmas lobby (`?artdir=out10x` = revision 08 fallback); its mist maps, props and the poll pack
+  (`brief104.layer_packs.poll`; `shared/poll-screen.js` takes a `root`, default `out10tpoll`, so the live pages are unchanged).
+- The 45 moves: queue entry and first-row slots, gate slot, register C's line (east of the tree), the claw trip's lead,
+  the wet-floor sign, the bench and its gnome back (left by its route in reverse), hangout centres and radii; 23 obstacles;
+  `gifts_at_load: 0` (the five parcels are in the art). Register B closed for winter (the tree covers 47%/41% of its clerk
+  and customer; `xmas.register_coverage`), its clerk off duty. Plain walking steps whose line crosses the tree or the
+  ring go round by the guest routes (checked once per step); cat/janitor spots whose way to the hub crosses them are
+  rerouted (the palm cat walked through the tree); restored chatters inside the ring step out; restored snack customers
+  use the pack's places. The tree base and track are a soft rect for speech bubbles.
+- Actors from `manifest.xmas` (`?xmasactors=0` off; hooks `window.__xmasActors`): toy train (4 cars, 96 headings each,
+  canvases drawn from pictures loaded once — the art is served no-store, so img src swaps refetched ~20/s); two reindeer
+  loops; roof Santa (idle by the sack, walks to the reindeer and back, rummages) on a page path in front of the sleigh
+  (the pack's path went over the sleigh's back and onto a vent; no roof cutouts); snowman in the near lane — cars swerve
+  round it, every 5-9 min one doesn't: SPLAT pop word, burst over the bonnet, flat under traffic 70-110 s, the nearest
+  four chatters outside turn and react in bold outlined text (bubbles over it fade ~4 s), pop-up rebuild with a sparkle,
+  soft shadow; four icicles: wobble and glint, streak, fall, shatter sheet plus puff, bits and a small CRACK pop, flinch
+  floats; one every 2-4 min, preferring a moment when someone walks below; regrow over 40 s.
+- QA with real chat on 18774: no page errors; 3,178 walker samples, none inside the tree or ring; register C, register A,
+  bench, claw, both groups, queue entry, tree visit and Santa's gift drop all used.
+- Independent review (Opus, read-only), three rounds on recorded clips at stream size: train and room pass; taken and
+  fixed: Santa's path, SPLAT and the reactions readable (bubbles fade), the burst from the first overlap (no sort flip;
+  swerving cars stay over the snowman), icicle visibility (CRACK reads at stream size), the cat through the tree,
+  rebuild pop, contact shadow, flinching chatters' bubbles fade, smoother capture (1280x720 screencast, held wide shot,
+  gag sent once the camera settles and chatters stand near). The last sort fix was checked frame by frame by Claude on
+  the final clip, not re-reviewed. Icicle sprites keep the art's size and drop points (they land on the awnings).
+  Video: `roxy3d/xmas/events/rev09/xmas-rev09-snowman-icicle-1280.mp4` (local).
+- Open: promotion waits for the owner; the auditorium hat check; fly-through and T1/T2/T3 still show the rainy rooms.

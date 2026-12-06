@@ -182,6 +182,27 @@
     border-radius: 50%; background: radial-gradient(closest-side, rgba(255, 196, 120, .55), rgba(255, 150, 80, .18) 55%, rgba(0,0,0,0));
     mix-blend-mode: plus-lighter; }
   .sheet { position: absolute; left: 0; top: 0; pointer-events: none; background-repeat: no-repeat; }
+  /* Christmas revision 09 actors (manifest.xmas): toy train cars, roof Santa and reindeer, snowman, icicles */
+  .xa-car { position: absolute; left: 0; top: 0; pointer-events: none; }
+  .xa-shadow { position: absolute; left: 0; top: 0; width: 36px; height: 11px; margin: -6px 0 0 -18px; border-radius: 50%;
+    background: radial-gradient(closest-side, rgba(12, 16, 34, .4), rgba(12, 16, 34, 0)); pointer-events: none; }
+  /* (review, 6 Dec 2026: SPLAT and the reactions were too small and faint at stream size) */
+  .xa-pop { position: absolute; left: 0; top: 0; white-space: nowrap; pointer-events: none; font: 700 36px/1 Oswald, sans-serif;
+    letter-spacing: .05em; color: #f4fbff; -webkit-text-stroke: 2px #1b3152; paint-order: stroke fill;
+    text-shadow: 0 0 12px rgba(130, 195, 255, .85), 0 3px 4px rgba(0, 0, 0, .8); }
+  .fl.loud { font-size: 23px; font-weight: 700; color: #f4fbff; -webkit-text-stroke: 1.2px #14243d; paint-order: stroke fill;
+    text-shadow: 0 0 6px rgba(0, 0, 0, .95), 0 2px 3px #000; }
+  .xadim { filter: opacity(.15); }   /* bystanders' speech bubbles over the snowman gag while it plays */
+  /* icicles (review: a fall was invisible at stream size): a glint before it lets go, a streak as it falls, a puff of ice */
+  .xa-glint { position: absolute; left: 0; top: 0; width: 18px; height: 18px; margin: -9px 0 0 -9px; pointer-events: none;
+    background: radial-gradient(circle, #fff 0 16%, rgba(255, 255, 255, 0) 58%),
+      linear-gradient(90deg, transparent 45%, rgba(255, 255, 255, .95) 50%, transparent 55%),
+      linear-gradient(0deg, transparent 45%, rgba(255, 255, 255, .95) 50%, transparent 55%); }
+  .xa-streak { position: absolute; left: 0; top: 0; width: 3px; height: 38px; margin-left: -1.5px; border-radius: 2px; pointer-events: none;
+    background: linear-gradient(rgba(220, 240, 255, 0), rgba(238, 248, 255, .85)); }
+  .xa-puff { position: absolute; left: 0; top: 0; width: 72px; height: 34px; margin: -17px 0 0 -36px; border-radius: 50%; pointer-events: none;
+    background: radial-gradient(closest-side, rgba(255, 255, 255, .97), rgba(214, 234, 255, .8) 45%, rgba(110, 160, 220, .45) 75%, rgba(110, 160, 220, 0)); }
+  .xa-pop.small { font-size: 22px; -webkit-text-stroke-width: 1.5px; }
   .fxsheet { mix-blend-mode: plus-lighter; }
   .mqtext { position: absolute; left: 0; top: 0; width: 640px; height: 116px; transform-origin: 0 0; pointer-events: none;
     display: flex; flex-direction: column; justify-content: center; align-items: center; gap: 4px; color: #17120e;
@@ -608,8 +629,11 @@
   // (out10s) and the panel's "Lobby look" are retired. LOOK stays 'gamer' (the look's first name) for the code that
   // checks it. ?artdir= still forces a pack (?artdir=out10s shows the retired art for comparison).
   const URL_LOOK = 'gamer';
-  // (Christmas, 6 Dec 2026: the snowy pack out10x is the lobby while XMAS is on; ?xmas=0 or ?artdir=out10t = the normal one)
-  const LOOK_DIRS = { gamer: XMAS ? 'out10x' : 'out10t' };
+  // (Christmas, 6 Dec 2026: the snowy pack is the lobby while XMAS is on; ?xmas=0 or ?artdir=out10t = the normal one.
+  // Revision 09 (out10x9: the full tree west with the toy train, the roof Santa, the snowman, icicles, amber inside and
+  // cold outside) since 6 Dec; ?artdir=out10x = revision 08, kept frozen as the fallback)
+  const LOOK_DIRS = { gamer: XMAS ? 'out10x9' : 'out10t' };
+  const SNOWY_PACKS = ['out10x', 'out10x9'];   // the Christmas copies of out10t (same floor plan, mist maps, props)
   let LOOK = null, ART_DIR = '', ART = '', MIST_DIR = '';
   let lookSettled = null;
   const lookReady = new Promise((ok) => { lookSettled = ok; });
@@ -619,7 +643,7 @@
     ART_DIR = (q.get('artdir') || LOOK_DIRS[LOOK]).replace(/[^a-z0-9_-]/gi, '');
     ART = `roxy3d/${ART_DIR}/`;
     // out10s, out10r and out10t carry their own mist maps
-    MIST_DIR = `roxy3d/${(q.get('mistdir') || (['out10s', 'out10r', 'out10t', 'out10x'].includes(ART_DIR) ? ART_DIR : 'out10mist')).replace(/[^a-z0-9_-]/gi, '')}/`;
+    MIST_DIR = `roxy3d/${(q.get('mistdir') || (['out10s', 'out10r', 'out10t', ...SNOWY_PACKS].includes(ART_DIR) ? ART_DIR : 'out10mist')).replace(/[^a-z0-9_-]/gi, '')}/`;
     lookSettled();
   }
   settleLook(URL_LOOK);   // one look: no wait for the panel's settings
@@ -1858,7 +1882,7 @@
     for (const s of snackSpots) {
       s.line = s.line.filter((w) => !w.gone);
       s.line.forEach((w, i) => {
-        if (!w.approaching && w.si !== i) { w.si = i; w.plan = [{ to: [s.at[0] + (i ? (i % 2 ? 0.18 : -0.18) : 0), s.at[1] + 0.6 * i] }]; }
+        if (!w.approaching && w.si !== i) { w.si = i; w.plan = [{ to: s.slots?.[i] || [s.at[0] + (i ? (i % 2 ? 0.18 : -0.18) : 0), s.at[1] + 0.6 * i] }]; }
       });
       const head = s.line[0];
       if (!head || head.approaching || head.plan.length) { s.t = 0; continue; }
@@ -1976,7 +2000,7 @@
         if (benchBusy === w) benchBusy = null;
         w.seated = false;
       } },
-      { wait: 0.4 }, ...L.bench.route.map((to) => ({ to })), { call: joinQueue }];
+      { wait: 0.4 }, ...L.bench.route.slice().reverse().map((to) => ({ to })), { call: joinQueue }];
     return true;
   }
 
@@ -3378,6 +3402,7 @@
     while (w.plan.length && guard--) {
       const s = w.plan[0];
       if (s.to) {
+        if (!s.routed && routeObstacles) { routeStep(w, s); if (w.plan[0] !== s) continue; }   // (Christmas revision 09)
         const [tu, tv] = s.to;
         const du = tu - w.u;
         const dv = tv - w.v;
@@ -4477,14 +4502,15 @@
       const s = WET_SIGN, el = lobbyLife.sign = h('img', 'wetsign');
       el.alt = '';
       setImg(el, s.file, s.file_2x, dpr() > 1.3, () => { el.style.display = 'none'; });
-      Object.assign(el.style, { width: `${s.w}px`, height: `${s.h}px`, transform: `translate(${s.x}px, ${s.y}px)`, zIndex: String(s.z_index ?? depth(10.2, 6.4)) });
+      Object.assign(el.style, { width: `${s.w}px`, height: `${s.h}px`, transform: `translate(${s.x}px, ${s.y}px)`, zIndex: String(s.z_index ?? depth(...(WET_AT || [10.2, 6.4]))) });
       world.append(el);
     } else if (want && !lobbyLife.sign) {
       const el = lobbyLife.sign = h('div', 'wetsign');
       el.append(h('i'));
-      const [x, y] = P(10.2, 6.4);
+      const [wu, wv] = WET_AT || [10.2, 6.4];   // (revision 09: by the claw machine, xmas.tree.moves wetFloorSign)
+      const [x, y] = P(wu, wv);
       el.style.transform = `translate(${x}px, ${y}px)`;
-      el.style.zIndex = String(depth(10.2, 6.4));
+      el.style.zIndex = String(depth(wu, wv));
       world.append(el);
     }
     if (lobbyLife.sign) lobbyLife.sign.style.opacity = want ? '1' : '0';
@@ -4515,9 +4541,24 @@
     // the crown's footprint as floor boxes for the guest routes (at most 24, as guest-routes.js accepts)
     const ob = XMAS_TREE?.obstacles;
     if (Array.isArray(ob) && ob.length && ob.length <= 24 && ob.every((b) => Array.isArray(b) && b.length === 4 && b.every(Number.isFinite) && b[0] <= b[2] && b[1] <= b[3])) routeObstacles = ob;
-    // the gifts are the page's only (none baked in the art, so they never show twice): two lie under the tree when
-    // the room opens, Santa brings more (the oldest goes once all spots are taken)
-    if (XMAS_TREE && !xmasLife.gifts.length) { dropGift(); dropGift(); }
+    rerouteNpcSpots();   // (once the guest routes have loaded; else when they do)
+    // the page's gifts: revision 08 has none in the art, so two lie under the tree when the room opens; revision 09
+    // renders five parcels into the tree (xmas.tree.gifts_at_load: 0), so the page's are only Santa's deliveries.
+    // Santa brings more (the oldest goes once all spots are taken).
+    const atLoad = Number.isFinite(XMAS_TREE?.gifts_at_load) ? XMAS_TREE.gifts_at_load : 2;
+    if (XMAS_TREE && !xmasLife.gifts.length) for (let i = 0; i < Math.min(atLoad, XMAS_TREE.gifts.length); i++) dropGift();
+  }
+  // Registers the tree hides (xmas.register_coverage: the share of each clerk's and customer's card behind the tree,
+  // registers A, B, C): closed for the winter, their clerk off duty (revision 09: B, 47% and 41%). Layout 3 only.
+  function closeHiddenRegisters(cov) {
+    if (!cov || typeof cov !== 'object' || L !== LAYOUTS[3]) return;
+    const L3 = LAYOUTS[3];
+    const shut = ['A', 'B', 'C'].map((k) => Math.max(cov[`clerk${k}`]?.tree_overlap || 0, cov[`customer${k}`]?.tree_overlap || 0) > 0.2);
+    if (!shut.some(Boolean) || shut.slice(0, L3.snack.length).every(Boolean)) return;
+    const off = L3.snack.filter((x, i) => shut[i]).map((x) => x.clerk);
+    L3.snack = L3.snack.filter((x, i) => !shut[i]);
+    L3.staff = Object.fromEntries(Object.entries(L3.staff).filter(([role]) => !off.includes(role)));
+    for (const role of off) if (staff[role]) { staff[role].el.remove(); staff[role].bub?.remove(); delete staff[role]; }
   }
   // The ambient spots the tree stands on or hides (Opus review of the blockout, 5 Dec 2026, for tree A at the bench
   // end): the cat's sleeping spot between bench and claw machine moves in front of the tree (a cat asleep by the
@@ -4538,17 +4579,44 @@
     const lists = { cat: CAT_SPOTS, janny: JAN_SPOTS, gnome: GNOME_SPOTS };
     const near = (p, q) => uvOk(p) && Math.hypot(p[0] - q[0], p[1] - q[1]) < 0.15;
     for (const m of moves) {
-      // { kind: 'bench', from: seat }: the tree takes the bench, nobody sits there (every layout's bench at that seat)
+      // { kind: 'bench', from: seat }: the tree takes the bench, nobody sits there (every layout's bench at that seat);
+      // with `to` (revision 09) the bench is back: seat `to`, reached by `route` (and left by it in reverse)
       if (m?.kind === 'bench' && uvOk(m.from)) {
-        for (const k of Object.keys(LAYOUTS)) if (near(LAYOUTS[k]?.bench?.seat, m.from)) LAYOUTS[k].bench = null;
+        const back = uvOk(m.to) ? { route: Array.isArray(m.route) && m.route.every(uvOk) ? m.route.map((p) => p.slice()) : [], seat: m.to.slice() } : null;
+        for (const k of Object.keys(LAYOUTS)) if (near(LAYOUTS[k]?.bench?.seat, m.from)) LAYOUTS[k].bench = back;
         continue;
       }
-      // { kind: 'hangout', from, to }: a talk spot's centre moves (its ring of four keeps its radius)
+      // { kind: 'hangout', from, to, radius? }: a talk spot's centre moves (its ring of four keeps its radius, or takes
+      // the new one); the ring's four standing marks follow (kind 'standing' lists them for the route checks)
       if (m?.kind === 'hangout' && uvOk(m.from) && uvOk(m.to)) {
         HANGOUTS.forEach((c, i) => { if (near(c, m.from)) HANGOUTS[i] = m.to.slice(); });
-        for (const s of SPOTS.lobby) if (near(s.c, m.from)) s.c = m.to.slice();
+        for (const s of SPOTS.lobby) if (near(s.c, m.from)) { s.c = m.to.slice(); if (Number.isFinite(m.radius) && m.radius > 0) s.r = m.radius; }
         continue;
       }
+      // revision 09 (layout A, the 09c contract): absolute targets for layout 3's queue, the gate's holding spots, the
+      // snack lines, the claw trip's lead and the wet-floor sign. The tree's own marks are the direct fields
+      // (xmas.tree.tree / look / santa / gifts), so their moves need nothing here.
+      if (['treeFoot', 'treeLook', 'santaDelivery', 'giftMark', 'standing'].includes(m?.kind)) continue;
+      const L3 = LAYOUTS[3];
+      if (m?.kind === 'queueEntry' && uvOk(m.to)) { L3.queueEntry = m.to.slice(); continue; }
+      if (m?.kind === 'queueSlot' && uvOk(m.to) && Number.isInteger(m.index)) {
+        if (!L3.slotAt) { const base = L3.slot; L3.slotAt = {}; L3.slot = (i) => L3.slotAt[i] || base(i); }
+        L3.slotAt[m.index] = m.to.slice();
+        continue;
+      }
+      if (m?.kind === 'gateSlot' && uvOk(m.to) && Number.isInteger(m.index)) {
+        if (!L3.ownGate) { L3.gateSlots = (L3.gateSlots || []).map((p) => p.slice()); L3.ownGate = true; }   // (shared with layout 2)
+        if (m.index < L3.gateSlots.length) L3.gateSlots[m.index] = m.to.slice();
+        continue;
+      }
+      if (m?.kind === 'snackSlot' && uvOk(m.to) && Number.isInteger(m.register) && Number.isInteger(m.index)) {
+        if (!L3.ownSnack) { L3.snack = L3.snack.map((x) => ({ ...x })); L3.ownSnack = true; }   // (shared with layout 2)
+        const reg = L3.snack[m.register];
+        if (reg) { (reg.slots ||= [])[m.index] = m.to.slice(); if (m.index === 0) reg.at = m.to.slice(); }
+        continue;
+      }
+      if (m?.kind === 'clawLead' && uvOk(m.to)) { PROPS.clawLead = m.to.slice(); if (uvOk(m.return_to)) PROPS.clawHome = m.return_to.slice(); continue; }
+      if (m?.kind === 'wetFloorSign' && uvOk(m.to)) { WET_AT = m.to.slice(); continue; }
       const list = lists[m?.kind];
       if (!list || !uvOk(m.from)) continue;
       const i = list.findIndex((s) => { const p = Array.isArray(s) ? s : s.at; return Math.hypot(p[0] - m.from[0], p[1] - m.from[1]) < 0.15; });
@@ -4623,6 +4691,439 @@
     else if (xmasLife.treeT <= 0) { xmasLife.treeT = rand(60, 150); treeVisit(); }
   }
   if (XMAS) setInterval(stepXmasLife, 1000);
+
+  // ---------- Christmas revision 09 actors (Astra job 26, pack out10x9; the owner's viewer list, 6 Dec 2026) ----------
+  // From manifest.xmas, each only when its entry is complete (revision 08 and the normal lobby have none of them):
+  //  - train: the toy train (engine, two coaches, caboose) round the tree on its 1.05-tile ring, one of 96 headings per
+  //    car, sorted by its floor spot against the tree's depth bands and the room (a guest on the same spot is in front);
+  //  - roof: two reindeer by the sleigh, looping; Santa walks from his sack to them and back, then rummages in the sack;
+  //  - snowman: stands in the near lane; cars steer round it, and every 5-9 minutes one doesn't (the gag): SPLAT, the
+  //    people outside nearby react, it lies flat under the traffic for a minute or two, then it's built again;
+  //  - icicles: four on the west facade; every 2-4 minutes one falls and shatters on the sidewalk (anyone close
+  //    flinches) and grows back from its root.
+  // ?xmasactors=0: none of it. Test hooks: window.__xmasActors.
+  const XA = { on: XMAS && q.get('xmasactors') !== '0', sheets: [], train: null, roof: null, snow: null, ice: null };
+  const xaSheet = (s, fps) => s && typeof s.file === 'string' && Array.isArray(s.anchor) && [s.w, s.h, s.columns, s.frames, ...s.anchor].every(Number.isFinite)
+    ? { file: s.file, file_2x: s.file_2x, frame_width: s.w, frame_height: s.h, columns: s.columns, rows: s.rows, frames: s.frames, anchor: s.anchor, fps } : null;
+  function xaEl(spec, z) {
+    const el = h('div', 'sheet');
+    sheetStyle(el, spec);
+    sheetFrame(el, spec, 0);
+    el.style.zIndex = String(z);
+    world.append(el);
+    XA.sheets.push([el, spec]);
+    return el;
+  }
+  // an actor with several sheets: one element each, only the current one visible (the art is served no-store, so
+  // swapping a picture on one element would fetch it again every time)
+  function xaSet(specs, z) {
+    const els = {};
+    for (const [k, spec] of Object.entries(specs)) { els[k] = xaEl(spec, z); els[k].style.visibility = 'hidden'; }
+    return els;
+  }
+  function xaShow(A, key, keepMs = 0) {
+    if (A.key === key) return;
+    const old = A.el;
+    A.key = key; A.spec = A.specs[key]; A.el = A.els[key]; A.f = -1;
+    sheetFrame(A.el, A.spec, 0);
+    A.el.style.visibility = '';
+    // (keepMs: the old one stays under the new one that long, for sheets whose first frame matches the old picture: a
+    // sheet's first paint can take a frame or two, which showed as blank frames in the review)
+    if (old && keepMs) setTimeout(() => { if (A.el !== old) old.style.visibility = 'hidden'; }, keepMs);
+    else if (old) old.style.visibility = 'hidden';
+  }
+  const xaPlace = (el, spec, x, y, extra = '') => { el.style.transform = `translate(${(x - spec.anchor[0]).toFixed(1)}px, ${(y - spec.anchor[1]).toFixed(1)}px)${extra}`; };
+  function xaShadow(x, y, z, w = 36) {
+    const el = h('div', 'xa-shadow');
+    if (w !== 36) Object.assign(el.style, { width: `${w}px`, marginLeft: `${-w / 2}px` });
+    el.style.transform = `translate(${x.toFixed(1)}px, ${y.toFixed(1)}px)`;
+    el.style.zIndex = String(z);
+    world.append(el);
+    return el;
+  }
+  const unP = (x, y) => { const a = (x - OX) / 60, b = (y - OY) / 30; return [(a + b) / 2, (b - a) / 2]; };   // P's inverse on the floor
+  function setXmasActors(x, occluders) {
+    if (!XA.on || !x) return;
+    XA.train = setupTrain(x.train);
+    XA.roof = setupRoof(x.roof);
+    XA.snow = setupSnowman(x.snowman);
+    XA.ice = setupIcicles(x.icicles, occluders);
+    // the tree's lower half, its parcels and the ring of track: a soft rect for the speech bubbles (beside it when there
+    // is room), as the poll screen (review: bubbles from the queue in front covered the tree base and the train)
+    const c = x.tree?.cutout, T = XA.train;
+    if (T && c && [c.x, c.y, c.w, c.h].every(Number.isFinite)) {
+      const ring = Array.from({ length: 24 }, (_, i) => P(T.path.center[0] + T.path.radius * Math.cos(i * Math.PI / 12), T.path.center[1] + T.path.radius * Math.sin(i * Math.PI / 12)));
+      const xs = ring.map((p) => p[0]), ys = ring.map((p) => p[1]);
+      softRects.push([Math.min(c.x + 16, ...xs) - 10, c.y + c.h * 0.4, Math.max(c.x + c.w - 10, ...xs) + 10, Math.max(c.y + c.h, ...ys) + 6]);
+    }
+  }
+  function stepXmasActors(dt, t) {
+    if (!XA.on) return;
+    const now = performance.now();
+    if (XA.train) stepTrain(t);
+    if (XA.roof) stepRoof(dt, t);
+    if (XA.snow) stepSnowman(dt, now);
+    if (XA.ice) stepIcicles(dt, now);
+  }
+
+  // --- the toy train: theta = start + direction * (speed * t - i * gap) / radius for car i (engine first); heading
+  // theta + direction * 90 degrees (0 = +u, 90 = +v), the nearest of the car's 96 cells; the foot at rail height ---
+  function setupTrain(t) {
+    const path = t?.path, kinds = Array.isArray(t?.consist) ? t.consist.map((k) => t.cars?.[k]) : [];
+    const okCell = (c) => typeof c?.file === 'string' && Array.isArray(c.anchor) && c.w > 0 && c.h > 0;
+    if (!path || !uvOk(path.center) || !(path.radius > 0) || !kinds.length || !kinds.every((c) => Array.isArray(c) && c.length && c.every(okCell))) return null;
+    const els = kinds.map(() => { const el = h('canvas', 'xa-car'); world.append(el); return el; });
+    const T = { path, kinds, els, cell: kinds.map(() => -1), speed: Number(t.speed_tiles_s) || 0.35, gap: Number(t.gap_tiles) || 0.42,
+      a0: Number(t.start_angle_rad) || 0, dir: t.direction === -1 ? -1 : 1, lift: Number(path.height_px) || 0, two: null, pics: null };
+    trainPics(T);
+    return T;
+  }
+  // every heading's picture, loaded once and kept (each car is a canvas: the art is served no-store, so an <img> whose
+  // src changed at every turn would fetch it again); again when the resolution switches between 1x and 2x
+  function trainPics(T) {
+    const two = dpr() > 1.3;
+    if (T.two === two) return;
+    T.two = two;
+    T.pics = new Map();
+    for (const cells of new Set(T.kinds)) for (const c of cells) {
+      const im = new Image();
+      im.decoding = 'async';
+      if (two && c.file_2x) im.onerror = () => { im.onerror = null; im.src = ART + c.file; };
+      im.src = ART + (two && c.file_2x ? c.file_2x : c.file);
+      T.pics.set(c, im);
+    }
+    T.els.forEach((el, i) => {
+      const c = T.kinds[i][0];
+      el.width = Math.round(c.w * (two ? 2 : 1)); el.height = Math.round(c.h * (two ? 2 : 1));
+      el.style.width = `${c.w}px`; el.style.height = `${c.h}px`;
+    });
+    T.cell.fill(-1);
+  }
+  function stepTrain(t) {
+    const T = XA.train, r = T.path.radius, [cu, cv] = T.path.center, s = t / 1000;
+    trainPics(T);
+    for (let i = 0; i < T.kinds.length; i++) {
+      const cells = T.kinds[i], n = cells.length;
+      const th = T.a0 + T.dir * (T.speed * s - i * T.gap) / r;
+      const u = cu + r * Math.cos(th), v = cv + r * Math.sin(th);
+      const k = ((Math.round((th + T.dir * Math.PI / 2) / (2 * Math.PI) * n) % n) + n) % n;
+      const c = cells[k], el = T.els[i];
+      if (T.cell[i] !== k) {
+        const im = T.pics.get(c), g = el.getContext('2d');
+        if (im?.complete && im.naturalWidth) {
+          T.cell[i] = k;
+          g.clearRect(0, 0, el.width, el.height);
+          g.drawImage(im, 0, 0, el.width, el.height);
+        }
+      }
+      const [x, y] = P(u, v, T.lift);
+      el.style.transform = `translate(${(x - c.anchor[0]).toFixed(1)}px, ${(y - c.anchor[1]).toFixed(1)}px)`;
+      el.style.zIndex = String(depth(u, v) - 1);
+    }
+  }
+
+  // --- the roof (stage px): reindeer loop on the spot, the second half a loop on; Santa: idle by the sack, walks the
+  // path out to the reindeer (19 px/s), looks a moment, walks back, rummages in the sack (two loops), idles ---
+  const roofZ = (y) => 900 + Math.round(y / 4);   // over the roof art, under the floor and its cutouts; lower = nearer
+  // (review, 6 Dec 2026: the pack's path, (1755,180) -> (1740,135) -> (1688,107), skirts the back of the sleigh and ends
+  // on a roof vent, and the roof has no cutouts to put him behind them: he seemed to walk over the sleigh and stand on
+  // the vent. Revision 09 walks him in front of the sleigh instead, from the same spot by the sack to beside the
+  // reindeer, keeping the walk sheets' directions: out = up-left, back = down-right.)
+  const SANTA_PATHS = { out10x9: [[1755, 180], [1748, 210], [1665, 188], [1640, 170]] };
+  function setupRoof(r) {
+    if (r?.space !== 'stage_px') return null;
+    const R = { deer: [], santa: null, fps: Number(r.reindeer?.fps) || 8 };
+    const deer = xaSheet(r.reindeer?.sheet), feet = r.reindeer?.feet;
+    if (deer && Array.isArray(feet)) feet.forEach((p, i) => {
+      if (!Array.isArray(p) || !p.every(Number.isFinite)) return;
+      xaShadow(p[0], p[1], roofZ(p[1]) - 1, 46);
+      const el = xaEl(deer, roofZ(p[1]));
+      xaPlace(el, deer, p[0], p[1]);
+      R.deer.push({ el, spec: deer, ph: i * (Math.floor(deer.frames / 2) + 1), f: -1 });
+    });
+    const S = r.santa;
+    const sh = S && { idle: xaSheet(S.idle), out: xaSheet(S.walk_out), back: xaSheet(S.walk_back), rummage: xaSheet(S.rummage) };
+    const raw = SANTA_PATHS[ART_DIR] || S?.path;
+    const pts = Array.isArray(raw) && raw.length >= 2 && raw.every((p) => Array.isArray(p) && p.length === 2 && p.every(Number.isFinite)) ? raw : null;
+    if (sh && Object.values(sh).every(Boolean) && pts) {
+      const lens = pts.slice(1).map((p, i) => Math.hypot(p[0] - pts[i][0], p[1] - pts[i][1]));
+      R.santa = { specs: sh, els: xaSet(sh, roofZ(pts[0][1])), shadow: xaShadow(pts[0][0], pts[0][1], roofZ(pts[0][1]) - 1), pts, lens,
+        total: lens.reduce((a, b) => a + b, 0), speed: Number(S.speed_px_s) || 19, fps: Number(S.fps) || 8,
+        state: 'idle', t: 0, hold: rand(6, 14), key: null, el: null, spec: null, f: -1, d: 0 };
+      xaShow(R.santa, 'idle');
+      santaAt(R.santa, 0);
+    }
+    return R.deer.length || R.santa ? R : null;
+  }
+  function santaAt(S, d) {   // d px along the path from the sack end
+    S.d = d;
+    let i = 0;
+    while (i < S.lens.length - 1 && d > S.lens[i]) { d -= S.lens[i]; i++; }
+    const k = S.lens[i] ? clamp(d / S.lens[i], 0, 1) : 0, a = S.pts[i], b = S.pts[i + 1];
+    const x = a[0] + (b[0] - a[0]) * k, y = a[1] + (b[1] - a[1]) * k;
+    xaPlace(S.el, S.spec, x, y);
+    S.shadow.style.transform = `translate(${x.toFixed(1)}px, ${y.toFixed(1)}px)`;
+    S.el.style.zIndex = String(roofZ(y));
+    S.shadow.style.zIndex = String(roofZ(y) - 1);
+  }
+  function santaSheet(S, key) { if (S.key !== key) { xaShow(S, key); santaAt(S, S.d); } }
+  function stepRoof(dt, t) {
+    const R = XA.roof, k = Math.floor(t / 1000 * R.fps);
+    for (const d of R.deer) { const f = (k + d.ph) % d.spec.frames; if (f !== d.f) { d.f = f; sheetFrame(d.el, d.spec, f); } }
+    const S = R.santa;
+    if (!S) return;
+    S.t += dt;
+    const play = () => { const f = Math.floor(S.t * S.fps) % S.spec.frames; if (f !== S.f) { S.f = f; sheetFrame(S.el, S.spec, f); } };
+    if (S.state === 'idle' || S.state === 'look') {
+      if (S.t < S.hold) return;
+      S.t = 0;
+      S.state = S.state === 'idle' ? 'out' : 'back';
+      santaSheet(S, S.state);
+    } else if (S.state === 'out' || S.state === 'back') {
+      const d = Math.min(S.total, S.t * S.speed);
+      santaAt(S, S.state === 'out' ? d : S.total - d);
+      play();
+      if (d < S.total) return;
+      S.t = 0;
+      if (S.state === 'out') { S.state = 'look'; S.hold = rand(3, 6); santaSheet(S, 'idle'); }
+      else { S.state = 'rummage'; santaSheet(S, 'rummage'); }
+    } else if (S.state === 'rummage') {
+      play();
+      if (S.t >= 2 * S.spec.frames / S.fps) { S.t = 0; S.state = 'idle'; S.hold = rand(10, 22); santaSheet(S, 'idle'); }
+    }
+  }
+
+  // --- the snowman in the near lane (+u traffic) ---
+  const SNOW_OUCH = ['NOOO', 'RIP FROSTY', 'F', 'hit and run!', 'D:', 'he had a family'];
+  function setupSnowman(sm) {
+    const up = xaSheet(sm?.intact), hit = xaSheet(sm?.hit), flat = xaSheet(sm?.flat);
+    if (!uvOk(sm?.uv) || !up || !hit || !flat) return null;
+    const [x, y] = P(sm.uv[0], sm.uv[1]), z = depth(sm.uv[0], sm.uv[1]);
+    const S = { uv: sm.uv, x, y, z, specs: { up, hit, flat }, els: xaSet({ up, hit, flat }, z), key: null, el: null, spec: null, f: -1,
+      fps: Number(sm.fps) || 16, state: 'up', t: 0, gagAt: performance.now() + rand(240, 420) * 1000, car: null, flatFor: 0 };
+    for (const [k, el] of Object.entries(S.els)) xaPlace(el, S.specs[k], x, y);
+    S.els.flat.style.zIndex = '5';   // lies on the road under the traffic
+    S.els.up.style.transformOrigin = `${up.anchor[0]}px ${up.anchor[1]}px`;
+    S.shadow = xaShadow(x, y, z - 1, 60);   // (review: no contact shadow)
+    xaShow(S, 'up');
+    return S;
+  }
+  // cars in the near lane swing out round it (towards the centre line, in front of it) and back; the gag car doesn't
+  function steerXmasTraffic(dt) {
+    const S = XA.snow;
+    if (!S) return;
+    const standing = S.state === 'up' || S.state === 'rebuild';
+    for (const v of traffic) {
+      if (v.dir !== '+u') continue;
+      if (v.lane0 == null) v.lane0 = v.lane;
+      let want = 0;
+      if (standing && v !== S.car) {
+        const R = v.len / 2 + 2.4, d = v.u - S.uv[0];
+        if (Math.abs(d) < R) want = Math.min(0.85, 0.42 + (v.spec.width_tiles || 0.7) / 2) * (0.5 + 0.5 * Math.cos(Math.PI * d / R));
+      }
+      v.off = (v.off || 0) + clamp(want - (v.off || 0), -dt * 2.2, dt * 2.2);
+      v.lane = v.lane0 + v.off;
+    }
+  }
+  function stepSnowman(dt, now) {
+    const S = XA.snow;
+    S.t += dt;
+    if (S.state === 'up' || S.state === 'rebuild') {
+      // a car swerving round it passes in front: under all its slices for the whole pass (by depth the snowman was in
+      // front of the car's nose for a moment, then behind its body: a flip in the review)
+      let z = S.z;
+      for (const v of traffic) {
+        if (v.dir !== '+u' || v === S.car || !(v.off > 0.2) || Math.abs(v.u - S.uv[0]) > v.len / 2 + 1.2) continue;
+        for (const pt of v.parts || []) z = Math.min(z, (Number(pt.el.style.zIndex) || z) - 1);
+      }
+      if (S.zNow !== z) { S.zNow = z; S.els.up.style.zIndex = String(z); S.shadow.style.zIndex = String(z - 1); }
+    }
+    if (S.state === 'up') {
+      if (S.car?.gone) S.car = null;
+      if (!S.car && now >= S.gagAt && VEH && timedEventsEnabled && !fight && !gag) {
+        S.gagAt = now + rand(300, 540) * 1000;
+        S.car = addVehicle(['sedan_a', 'sedan_b', 'taxi'][Math.floor(Math.random() * 3)], '+u', { cruise: 4.8 });
+        if (!S.car) S.gagAt = now + 5000;   // the lane wasn't clear: in a moment
+      }
+      const c = S.car;
+      // the burst starts on the first frame the car's nose (its far corner) overlaps it on screen (review: before
+      // that, the standing snowman covered the bonnet for a few frames)
+      if (c && c.u + c.len / 2 >= S.uv[0] - 0.85) snowmanHit(c);
+    } else if (S.state === 'hit') {
+      const f = Math.floor(S.t * S.fps);
+      if (f >= S.spec.frames) { S.state = 'flat'; S.t = 0; S.flatFor = S.flatFor || rand(70, 110); xaShow(S, 'flat', 150); }
+      else if (f !== S.f) { S.f = f; sheetFrame(S.el, S.spec, f); }
+    } else if (S.state === 'flat') {
+      // built again once nothing is coming down the near lane towards it
+      if (S.t >= S.flatFor && !traffic.some((v) => v.dir === '+u' && v.u > S.uv[0] - 7 && v.u < S.uv[0] + 2.5)) {
+        S.state = 'rebuild'; S.t = 0; S.car = null; S.flatFor = 0;
+        xaShow(S, 'up');
+        // (review: a see-through fade read like a glitch) it pops up out of the snow with a sparkle
+        S.el.animate([{ scale: '0.15' }, { scale: '1.12', offset: 0.7 }, { scale: '1' }], { duration: 700, easing: 'ease-out' });
+        S.shadow.style.visibility = '';
+        S.shadow.animate([{ scale: '0.2', opacity: 0 }, { scale: '1', opacity: 1 }], { duration: 700 });
+        floatText(S.x, S.y - 125, '\u2728', '#ffffff');
+      }
+    } else if (S.state === 'rebuild') {
+      if (S.t >= 0.7) S.state = 'up';
+    }
+  }
+  function snowmanHit(c) {
+    const S = XA.snow;
+    S.state = 'hit'; S.t = 0;
+    const zTop = Math.max(S.z, ...(c.parts || []).map((p) => Number(p.el.style.zIndex) || 0));
+    S.els.hit.style.zIndex = String(zTop + 2);   // the burst over the car's bonnet
+    xaShow(S, 'hit', 150);   // (its first frame is the standing snowman)
+    S.shadow.style.visibility = 'hidden';
+    xaPop(S.x, S.y - 125, 'SPLAT!');
+    // the nearest four people outside turn to it and react, one after another, in big outlined words; the speech
+    // bubbles over the snowman and the ones reacting fade while it plays (review: the reactions were unreadable)
+    const dist = (w) => Math.hypot(w.u - S.uv[0], w.v - S.uv[1]);
+    const near = [...walkers.values()].filter((w) => !w.gone && !w.removing && w.alpha > 0.5 && w.v > 8.9 && dist(w) < 4.5).sort((a, b) => dist(a) - dist(b)).slice(0, 4);
+    const k0 = Math.floor(Math.random() * SNOW_OUCH.length);
+    near.forEach((w, i) => setTimeout(() => {
+      if (w.gone) return;
+      w.bounce = 1;
+      SB.faceEmote(w.em, w.emName, (S.uv[0] - w.u) - (S.uv[1] - w.v));
+      floatAt(w, SNOW_OUCH[(k0 + i) % SNOW_OUCH.length], null)?.classList.add('loud');
+    }, 300 + i * 420));
+    const pad = (r, x, y) => [r.left - x, r.top - y, r.right + x, r.bottom + 12];
+    const meets = (r, k) => r.left < k[2] && r.right > k[0] && r.top < k[3] && r.bottom > k[1];
+    const areas = () => [pad(S.els.hit.getBoundingClientRect(), 50, 70), ...near.filter((w) => w.el?.isConnected).map((w) => pad(w.el.getBoundingClientRect(), 40, 90))];
+    dimBubbles((w, a) => near.includes(w) || dist(w) < 2.5 || a.some((k) => meets(w.bub.getBoundingClientRect(), k)), areas, 4200);
+  }
+  // a big outlined word that pops in over the action and fades (in #fx: over the room, under the speech bubbles)
+  function xaPop(x, y, text) {
+    const el = h('div', 'xa-pop', text);
+    fx.append(el);
+    el.animate([
+      { transform: `translate(${x}px, ${y}px) translate(-50%, -50%) scale(.3)`, opacity: 0 },
+      { transform: `translate(${x}px, ${y}px) translate(-50%, -50%) scale(1.25)`, opacity: 1, offset: 0.1 },
+      { transform: `translate(${x}px, ${y - 6}px) translate(-50%, -50%) scale(1)`, opacity: 1, offset: 0.22 },
+      { transform: `translate(${x}px, ${y - 26}px) translate(-50%, -50%) scale(1)`, opacity: 0 },
+    ], { duration: 1800, easing: 'ease-out' }).onfinish = () => el.remove();
+    return el;
+  }
+  // fade the speech bubbles that pass test(walker, areas()) for ms (checked every 0.4 s; bubbles are screen space)
+  function dimBubbles(test, areas, ms) {
+    const dimmed = new Set();
+    const run = () => {
+      const a = areas();
+      for (const w of figures) if (w.bub && !w.bub.classList.contains('xadim') && test(w, a)) { w.bub.classList.add('xadim'); dimmed.add(w); }
+    };
+    run();
+    const id = setInterval(run, 400);
+    setTimeout(() => { clearInterval(id); for (const w of dimmed) w.bub?.classList.remove('xadim'); }, ms);
+  }
+
+  // --- icicles on the west facade (stage px): fall straight down, the tip lands on the declared sidewalk point ---
+  const ICE_OUCH = ['!', '\u{1F631}', 'close one!', 'watch out!', 'yikes'];
+  function setupIcicles(list, occluders) {
+    if (!Array.isArray(list)) return null;
+    const ok = (p) => Array.isArray(p) && p.length === 2 && p.every(Number.isFinite);
+    const trims = Array.isArray(occluders) ? occluders.filter((o) => /^winter_trim/.test(o?.name || '') && [o.x, o.y, o.w, o.h, o.z_index].every(Number.isFinite)) : [];
+    const out = [];
+    for (const c of list) {
+      const sp = xaSheet(c?.sprite), sh = xaSheet(c?.shatter, Number(c?.fps) || 16);
+      if (!sp || !sh || !ok(c.hang_px) || !ok(c.land_px)) continue;
+      const [hx, hy] = c.hang_px, [lx, ly] = c.land_px, uv = unP(lx, ly);
+      // in front of the facade trim it hangs over (its root is on the ledge), behind the people on the sidewalk
+      const x0 = hx - sp.anchor[0], y0 = hy - sp.anchor[1];
+      const over = trims.filter((o) => o.x < x0 + sp.frame_width && o.x + o.w > x0 && o.y < y0 + sp.frame_height && o.y + o.h > y0);
+      const z = Math.max(depth(uv[0], uv[1]) - 1, ...over.map((o) => o.z_index + 1));
+      const el = xaEl(sp, z);
+      el.style.transformOrigin = `${sp.anchor[0]}px ${sp.anchor[1]}px`;
+      xaPlace(el, sp, hx, hy);
+      out.push({ sp, sh, hx, hy, lx, ly, uv, z, el, state: 'hang', t: 0, fall: Math.max(0, ly - (sp.frame_height - sp.anchor[1]) - hy) });
+    }
+    return out.length ? { list: out, next: performance.now() + rand(90, 180) * 1000 } : null;
+  }
+  // it wobbles and glints for 0.6 s, then falls (a short bright streak above it), then shatters in a puff of ice with
+  // bits flying (review, 6 Dec 2026: the pack's sliver and shards alone were invisible at stream size)
+  function dropIcicle(I) {
+    I.state = 'wobble'; I.t = 0;
+    const g = h('div', 'xa-glint');
+    Object.assign(g.style, { transform: `translate(${I.hx}px, ${I.hy + (I.sp.frame_height - I.sp.anchor[1]) * 0.75}px)`, zIndex: String(I.z + 1) });
+    world.append(g);
+    g.animate([{ scale: '0.2', opacity: 0 }, { scale: '1.3', opacity: 1, offset: 0.4 }, { scale: '0.6', opacity: 0 }], { duration: 600 }).onfinish = () => g.remove();
+  }
+  const iceNear = (I, r) => [...walkers.values()].filter((w) => !w.gone && !w.removing && w.alpha > 0.5 && Math.hypot(w.u - I.uv[0], w.v - I.uv[1]) < r);
+  function iceImpact(I) {
+    const z = depth(I.uv[0], I.uv[1]) + 1;
+    sheetShot(I.sh, I.lx - I.sh.anchor[0], I.ly - I.sh.anchor[1], z + 1, false);
+    const puff = h('div', 'xa-puff');
+    Object.assign(puff.style, { transform: `translate(${I.lx}px, ${I.ly}px)`, zIndex: String(z) });
+    world.append(puff);
+    puff.animate([{ scale: '0.3', opacity: 1 }, { scale: '1.2', opacity: 0.85, offset: 0.35 }, { scale: '1.5', opacity: 0 }], { duration: 650, easing: 'ease-out' }).onfinish = () => puff.remove();
+    xaPop(I.lx, I.ly - 34, 'CRACK!').classList.add('small');   // (review: the fall alone was invisible at stream size)
+    for (let i = 0; i < 9; i++) {
+      const b = h('i', 'snowbit');
+      b.style.zIndex = String(z + 2);
+      world.append(b);
+      const a = -Math.PI * (0.05 + 0.9 * Math.random()), d = rand(10, 26);
+      b.animate([
+        { transform: `translate(${I.lx}px, ${I.ly}px)`, opacity: 1 },
+        { transform: `translate(${I.lx + Math.cos(a) * d}px, ${I.ly + Math.sin(a) * d * 0.8}px)`, opacity: 0.95, offset: 0.5 },
+        { transform: `translate(${I.lx + Math.cos(a) * d * 1.35}px, ${I.ly + Math.sin(a) * d * 0.2 + 7}px)`, opacity: 0 },
+      ], { duration: 640, easing: 'ease-out' }).onfinish = () => b.remove();
+    }
+    const k0 = Math.floor(Math.random() * ICE_OUCH.length), flinch = iceNear(I, 1.8).slice(0, 3);
+    flinch.forEach((w, i) => { w.bounce = 1; floatAt(w, ICE_OUCH[(k0 + i) % ICE_OUCH.length], null)?.classList.add('loud'); });
+    if (flinch.length) dimBubbles((w) => flinch.includes(w), () => [], 2200);
+  }
+  function stepIcicles(dt, now) {
+    const X = XA.ice;
+    if (now >= X.next) {
+      // one lets go when someone walks below it (a near miss reads), or after a minute's wait anyway
+      const ready = X.list.filter((I) => I.state === 'hang');
+      const below = ready.find((I) => iceNear(I, 1.6).length);
+      if (below || now >= X.next + 60000 || !ready.length) {
+        X.next = now + rand(120, 240) * 1000;
+        if (ready.length) dropIcicle(below || ready[Math.floor(Math.random() * ready.length)]);
+      }
+    }
+    for (const I of X.list) {
+      if (I.state === 'hang') continue;
+      I.t += dt;
+      if (I.state === 'wobble') {
+        const k = Math.min(1, I.t / 0.6);
+        xaPlace(I.el, I.sp, I.hx, I.hy, ` rotate(${(Math.sin(I.t * 38) * 6 * (1 - k * 0.5)).toFixed(2)}deg)`);
+        if (k >= 1) {
+          I.state = 'fall'; I.t = 0;
+          I.streak = h('div', 'xa-streak');
+          I.streak.style.zIndex = String(I.z);
+          I.streak.style.opacity = '0';
+          world.append(I.streak);
+        }
+      } else if (I.state === 'fall') {
+        const T = Math.max(0.3, Math.sqrt(I.fall / 600)), k = Math.min(1, I.t / T);   // (about half a second, speeding up)
+        const y = I.hy + I.fall * k * k;
+        xaPlace(I.el, I.sp, I.hx, y);
+        I.streak.style.transform = `translate(${I.hx}px, ${(y - 38 - I.sp.anchor[1] + 6).toFixed(1)}px)`;
+        I.streak.style.opacity = String(Math.min(0.9, k * 1.6).toFixed(2));
+        if (k < 1) continue;
+        I.state = 'gone'; I.t = 0;
+        I.el.style.visibility = 'hidden';
+        I.streak.remove(); I.streak = null;
+        iceImpact(I);
+      } else if (I.state === 'gone') {
+        if (I.t < 3) continue;
+        I.state = 'grow'; I.t = 0;
+        xaPlace(I.el, I.sp, I.hx, I.hy, ' scaleY(0)');
+        I.el.style.visibility = '';
+      } else if (I.state === 'grow') {
+        const k = Math.min(1, I.t / 40);   // grows back from the root over 40 s
+        xaPlace(I.el, I.sp, I.hx, I.hy, k < 1 ? ` scaleY(${k.toFixed(3)})` : '');
+        if (k >= 1) I.state = 'hang';
+      }
+    }
+  }
+  window.__xmasActors = {
+    get state() { return XA; },
+    // the snowman gag now (flat for `flatSec` s, default 70-110)
+    snowman(flatSec) { const S = XA.snow; if (!S) return 'no snowman'; if (S.state !== 'up') return S.state; if (flatSec) S.flatFor = flatSec; S.gagAt = 0; return 'next car'; },
+    icicle(i) { const X = XA.ice; if (!X) return 'no icicles'; const I = Number.isInteger(i) ? X.list[i] : X.list.find((x) => x.state === 'hang'); if (!I || I.state !== 'hang') return 'busy'; dropIcicle(I); return 'falling'; },
+  };
   window.__xmasLife = { treeVisit: () => XMAS_TREE && treeVisit(), santaVisit: () => XMAS_TREE && santaVisit(), state: xmasLife };   // test hooks
 
   // ---------- lobby props (queue 64: L18 breaking-news TV, L23 jukebox, L24 claw machine; Briefs 89-94) ----------
@@ -4646,7 +5147,7 @@
     const v = String(o);
     for (const el of PROPS.els[name] || []) if (el.style.opacity !== v) { el.style.opacity = v; if (el._add) el._add.style.opacity = v; }
   }
-  function clawTurn(w, returnTo = [8,6.6]) {
+  function clawTurn(w, returnTo = PROPS.clawHome || [8,6.6]) {
     const [cu, cv] = PROPS.clawSpot;
     // (with the rope lane: out past its west end and along below the back rope; then the machine's own way in, Brief
     // 96: (12.95, 7.0), (12.95, 8.5) round its east side to the spot in front of its play side; back the same way)
@@ -4665,15 +5166,16 @@
         } else if (Math.random() < 0.8) floatAt(w, CLAW_LOST[Math.floor(Math.random() * CLAW_LOST.length)], '#9fd4ff');
       } };
     if (L === LAYOUTS[3]) {
-      const path = ambientPath([w.u,w.v],way[0]);
+      const legs = PROPS.clawLead ? [PROPS.clawLead, ...way] : way;   // (revision 09: the lead by the lane's west end first)
+      const path = ambientPath([w.u,w.v],legs[0]);
       if (!path) return null;
       const entryIndex = path.length-1;
-      for (const target of [...way.slice(1),[cu,cv]]) {
+      for (const target of [...legs.slice(1),[cu,cv]]) {
         const leg = ambientPath(path.at(-1),target);
         if (!leg) return null;
         path.push(...leg.slice(1));
       }
-      if (!ambientPath(way[0],returnTo)) return null;
+      if (!ambientPath(legs[0],returnTo)) return null;
       const exit = path.slice(entryIndex,-1).reverse();
       PROPS.clawBusy = w;
       const entry = { call: () => {
@@ -5943,7 +6445,7 @@ void main() {
   const GAG_LEN = 30000;
   let gag = null;
   let publicGuestRoute;
-  import('./concepts/cinema-mods/guest-routes.js').then(m => { publicGuestRoute = m.guestRoute; }).catch(err => console.error('[lobby guest routes]', err));
+  import('./concepts/cinema-mods/guest-routes.js').then(m => { publicGuestRoute = m.guestRoute; rerouteNpcSpots(); }).catch(err => console.error('[lobby guest routes]', err));
   // routeObstacles: extra floor boxes [u0, v0, u1, v1] the guest routes go round (the Christmas tree's crown footprint,
   // xmas.tree.obstacles from the pack's clearance report; setXmasTree)
   let routeObstacles = null;
@@ -5951,6 +6453,55 @@ void main() {
     return L === LAYOUTS[3] ? publicGuestRoute?.(from, to, routeObstacles ? { layout: 3, obstacles: routeObstacles } : { layout: 3 }) : [from, to];
   }
   const ambientSteps = points => points.map(to => ({ to }));
+  // Christmas revision 09: the tree and the toy train's ring stand on the open floor (routeObstacles). A plain walking
+  // step (queue, snack bar, bench, gate, ...) whose straight line would cross one goes round by the guest routes
+  // instead; a step the routes can't take (off the public floor) stays straight. Checked once per step.
+  function segHitsBox([au, av], [bu, bv], box, pad) {
+    let t0 = 0, t1 = 1;
+    for (const [a, d, lo, hi] of [[au, bu - au, box[0] - pad, box[2] + pad], [av, bv - av, box[1] - pad, box[3] + pad]]) {
+      if (Math.abs(d) < 1e-9) { if (a < lo || a > hi) return false; continue; }
+      const n = (lo - a) / d, f = (hi - a) / d;
+      t0 = Math.max(t0, Math.min(n, f)); t1 = Math.min(t1, Math.max(n, f));
+      if (t0 > t1) return false;
+    }
+    return true;
+  }
+  // (review, 6 Dec 2026: the cat's spot by the palm went home along v 5.6, straight through the tree and the parcels)
+  function rerouteNpcSpots() {
+    if (!routeObstacles || !publicGuestRoute || L !== LAYOUTS[3]) return;
+    for (const list of [CAT_SPOTS, JAN_SPOTS]) list.forEach((sp, i) => {
+      const line = [sp.at, ...sp.route, HUB];
+      if (!line.slice(1).some((pt, k) => routeObstacles.some((b) => segHitsBox(line[k], pt, b, 0.1)))) return;
+      const path = ambientPath(sp.at, HUB);
+      if (path && path.length >= 2) list[i] = { ...sp, route: path.slice(1, -1) };
+      else console.warn('[lobby] no way round the tree for the spot at', sp.at);
+    });
+  }
+  // a chatter the room record puts inside the tree or the train's ring (a place from an older layout) steps out of it
+  function keepOutOfTree(w) {
+    if (!w || !routeObstacles || L !== LAYOUTS[3]) return;
+    const inBox = (u, v, pad) => routeObstacles.some((b) => u > b[0] - pad && u < b[2] + pad && v > b[1] - pad && v < b[3] + pad);
+    if (!inBox(w.u, w.v, 0.1)) return;
+    const c = XA.train?.path.center || XMAS_TREE?.tree, r = (XA.train?.path.radius || 0.6) + 0.3;
+    if (!c) return;
+    const a0 = Math.atan2(w.v - c[1], w.u - c[0]);
+    for (let k = 0; k < 24; k++) {
+      const a = a0 + (k % 2 ? 1 : -1) * Math.ceil(k / 2) * Math.PI / 12;
+      const u = c[0] + Math.cos(a) * r, v = c[1] + Math.sin(a) * r;
+      if (v > 4.85 && v < 8.6 && u > 4.7 && u < 12.9 && !inBox(u, v, 0.12)) { w.u = u; w.v = v; w.plan = w.plan || []; return; }
+    }
+  }
+  function routeStep(w, s) {
+    if (!publicGuestRoute) return;   // (the routes module is still loading: next frame)
+    s.routed = true;
+    if (L !== LAYOUTS[3]) return;
+    const a = [w.u, w.v];
+    if (!routeObstacles.some((b) => segHitsBox(a, s.to, b, 0.1))) return;
+    const path = ambientPath(a, s.to);
+    const i = w.plan.indexOf(s);
+    if (!path || path.length < 3 || i < 0) return;
+    w.plan.splice(i, 0, ...path.slice(1, -1).map((to) => ({ to, routed: true })));
+  }
   function ownsAmbientTrip(trip) { return trip && trip.w.ambientTrip === trip && trip.w.plan === trip.plan; }
   function startAmbientTrip(w, path, action) {
     let original = w.plan;
@@ -6959,7 +7510,7 @@ void main() {
       afterTicket(w);
       if (w.snack) {
         const i = w.snack.line.length - 1;
-        [w.u, w.v] = [w.snack.at[0] + (i ? (i % 2 ? 0.18 : -0.18) : 0), w.snack.at[1] + 0.6 * i];
+        [w.u, w.v] = w.snack.slots?.[i] || [w.snack.at[0] + (i ? (i % 2 ? 0.18 : -0.18) : 0), w.snack.at[1] + 0.6 * i];
         joinSnack(w);
       } else inLobby();
     } else {
@@ -7014,6 +7565,7 @@ void main() {
       // (someone the leading screen last saw going through their door is gone)
       if (walkers.has(key) || wi.place === 'going in' || wi.features?.includes('moderator')) continue;
       placeChatter(wi, key);
+      keepOutOfTree(walkers.get(key));   // (Christmas revision 09: a place from an older layout)
     }
     enforceCap();
   }
@@ -7086,7 +7638,9 @@ void main() {
     serveSnacks(dt);
     serveGate(dt);
     stepGroups(dt);
+    steerXmasTraffic(dt);
     stepTraffic(dt, t);
+    stepXmasActors(dt, t);
     stepPropLoops(t);
     stepLeds(t);
     stepShots(dt);
@@ -7161,7 +7715,7 @@ void main() {
   let art = null;
   const artImgs = [];
   // Brief 96 leftover items (set in bakedBy96 when the art has them; null: the page draws them as before)
-  let WET_SIGN = null, POLICE = null, SPLASH96 = null;
+  let WET_SIGN = null, POLICE = null, SPLASH96 = null, WET_AT = null;
   const NEON_PINK = [];   // the entrance_neon pictures and its wet loop: dark while the pink neon's dip patch shows
   // L1 street marquee (owner 8-9 Nov 2026, Brief 83): its own rendered layer pack in roxy3d/out10m/ over the live
   // pack. Body + black shadow slices (source-over) and receiver light slices (plus-lighter) join the occluder stack
@@ -7743,7 +8297,7 @@ void main() {
     }
     // ImageGen fixtures on the ticket wall and counter. Their depths follow the
     // supporting slices so the room's own walkers and foreground glass can pass in front.
-    if (PROPS_ON && ['out10s', 'out10t', 'out10x'].includes(ART_DIR)) {   // (out10x: the Christmas snowy copy of out10t)
+    if (PROPS_ON && ['out10s', 'out10t', ...SNOWY_PACKS].includes(ART_DIR)) {   // (SNOWY_PACKS: the Christmas copies of out10t)
       for (const [name, x, y, width, z] of [
         ['payphone', 799, 490, 40, 1792],
         ['gumball', 1169, 650, 33, 2343],
@@ -7752,7 +8306,7 @@ void main() {
         im.alt = '';
         im.decoding = 'async';
         im.src = 'concepts/cinema-mods/lobby-props/' + name + '.webp';
-        const light = ['out10t', 'out10x'].includes(ART_DIR) ? (name === 'payphone' ? .68 : .98) : .88;
+        const light = ['out10t', ...SNOWY_PACKS].includes(ART_DIR) ? (name === 'payphone' ? .68 : .98) : .88;
         Object.assign(im.style, { left: x + 'px', top: y + 'px', width: width + 'px', height: 'auto',
           zIndex: String(z), filter: 'brightness(' + light + ') drop-shadow(1px 1px 1px #1b1017ab)' });
         im.classList.add('items-fixture');
@@ -7846,6 +8400,11 @@ void main() {
     if (m.umbrella?.open && m.umbrella?.fold) UMB = m.umbrella;
     if (m.items && typeof m.items === 'object') ITEMS = m.items;
     if (XMAS) setXmasTree(m.xmas?.tree);
+    if (XMAS && m.xmas) {
+      closeHiddenRegisters(m.xmas.register_coverage);
+      if (L === LAYOUTS[3]) useLayout(3);   // (the moved snack lines and closed registers; nobody is served yet)
+      setXmasActors(m.xmas, m.occluders);
+    }
     if (m.vehicles && typeof m.vehicles === 'object') {
       VEH = m.vehicles;
       if (m.lanes) LANES = { ...LANES, ...m.lanes };
@@ -8215,9 +8774,10 @@ void main() {
     const standee = artImgs.filter(([, f]) => /corridor_standee_1(_00)?(@2x)?\.png$/.test(f)).map(([im]) => im);
     Object.assign(pollScreen, { el, cloth, img, standee });
     buildProjector();
-    if (['out10t', 'out10x'].includes(ART_DIR) && window.createPollLayers) {
+    if (['out10t', ...SNOWY_PACKS].includes(ART_DIR) && window.createPollLayers) {
+      // (the pack names its poll layers, brief104.layer_packs.poll: revision 09 renders them with the nutcracker behind)
       pollScreen.layers = window.createPollLayers({ world, legacy: pollScreen, width: PS.W - 20,
-        height: PS.H - 34, enabled: () => POLLSCREEN });
+        height: PS.H - 34, enabled: () => POLLSCREEN, root: `roxy3d/${layerDir(art, 'poll', 'out10tpoll')}/` });
       pollScreen.layers.resolution(art.scale2x && dpr() > 1.3);
     }
   }
@@ -8665,6 +9225,8 @@ void main() {
       for (const n of npcs) if (n.spec) { sheetStyle(n.el, n.spec); n.f = -1; }   // keeps clock and frame
       for (const w of figures) if (w.umbSpec && w.umb) setImg(w.umb, w.umbSpec.file, w.umbSpec.file_2x, dpr() > 1.3);
       shots.forEach((sh) => sheetStyle(sh.el, sh.spec));
+      XA.sheets.forEach(([el, spec]) => sheetStyle(el, spec));
+      if (XA.train) XA.train.cell.fill(-1);
     });
     SB.mountStage($('stage'), { cover: FIT_COVER });
     if (!art) document.fonts?.ready.then(() => { redrawBg(); redrawProps(); });
