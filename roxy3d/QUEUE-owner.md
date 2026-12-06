@@ -584,3 +584,6 @@ onto real walls; ripples read as ring outlines in a still - check they stay soft
       bench-end corner: 0.174 m to the east wall, track 0.184 m wide): "A: move tree west" -> the full tree moves about
       2.8 m west into the open floor (foot about (10.00, 6.52)) with a ~1.05 m-radius rail round the skirt and gifts;
       the queue, hangouts, cat, janitor and the affected standing marks move; all route checks again.
+    + 6 Dec 2026 ~03:35, owner on a crop of the right end (the garage door, the EXIT door and the brick wall outside
+      them, lit warm by the wall lamp): "this area should look more like the outdoors colder and less lit up, it is
+      outside after all" -> cold, dimmer exterior there (crop: `roxy3d/xmas/feedback/owner-east-exit-6dec.png`, local).

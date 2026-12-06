@@ -4889,3 +4889,10 @@ with a ~1.05 m railway; the queue, hangouts, cat, janitor and affected marks mov
 6 Dec 2026 — Astra 26, revision 09c. Owner layout A is ready for independent review. The full tree, five parcels and 18 practical lights moved 2.80 m west and 0.44 m toward concessions to (10.00, 6.08). The 1.05 m railway clears all 11 fixtures. Twelve Blender phases show the train passing through the right-hand opening and behind the foreground fixtures. The bench seat and seated gnome can return. All 118 labelled bidirectional route tests pass. All 34 public standing marks have round trips and all 36 cards clear the tree. The sprite contract contains 45 moves, 23 obstacles, 22 tree depth bands and 96 directions per train car. All 1,812 fallback files passed SHA-256. Local draft only, with zero additional cloud spend. [Still](xmas/rev09/lobby09c.png) · [comparison](xmas/rev09/compare-lobby09c.jpg) · [floor plan](xmas/rev09/floor-plan09c.png) · [Claude's wiring notes](NOTES-A26-rev09.md). Production awaits Claude's go.
 
 STATUS: REVIEW
+
+6 Dec 2026 ~03:40 — (Claude, Christmas session) **Revision 09c (layout A) for review.** Astra moved the full tree 2.80 m
+west and 0.44 m toward concessions with a 1.05 m railway round the skirt and five parcels (`88fd4268`): 118/118 route
+checks both ways, bench seat and bench gnome back, 45 moves in the contract (new kinds named in the notes), 23 of 24
+obstacle boxes, train lap 18.85 s. Owner note (~03:35) on the right end: the garage/EXIT strip "should look more like
+the outdoors colder and less lit up" (queue 96; `roxy3d/xmas/a26/review-12-owner-east.md`, local) — goes to Astra with
+the 09c review points. Independent review of 09c (incl. the 09b Blender light) running. Codex 8%, RunPod $2.41.
