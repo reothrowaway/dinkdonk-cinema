@@ -566,3 +566,17 @@ onto real walls; ripples read as ring outlines in a still - check they stay soft
       bench end by the claw machine as in the concept): "Astra was right about the tree btw" -> the ImageGen tree
       (about 3.2 m, 1.8 m across, more warm bulbs, bigger baubles and star, floor glow); the page adapts the bench
       seats, the claw way in and the marks.
+    + 6 Dec 2026 ~00:20, owner forwarded a user's feedback list on the lobby (with a marked sketch Claude has not seen
+      yet: blue = icicles, brown = two figures by the theater doors): awning snow more natural; warmer lobby light,
+      less ground light, reflections and saturation; snowman in the road (optional car runs it over); icicles, a few
+      fall and shatter; Santa, reindeer and gift sack on the roof (Santa walks or rummages, reindeer idle); fewer
+      decorations at the restroom (upper wall, partition); none above the exit and garage on the right; two door-high
+      red-and-gold nutcrackers instead of the brown-marked figures; wrapped gifts under the tree; a toy train round
+      the tree and gifts; Santa hats on staff and janitors; a snow globe on the ticket counter; corridor: keep the door
+      wreaths, glowing stars and snowflakes at different heights; red and gold baubles with warm white lights above
+      concessions; less greenery. Sketch and concept: `roxy3d/xmas/feedback/` (local).
+    + 6 Dec 2026 ~01:10, owner: "Yes, you can take this whole list into one more revision with this concept as the
+      target." On the light: the user's concept "is kind of a little bit more cozy, because it has this kind of the
+      outside that it's cold and blue, and the inside which is orange and warm. Maybe just keep that in mind."
+      -> revision 09 (Astra job 26, same session): cold blue street, warm orange interior, all items on the list; the
+      current final render finishes as the fallback pack.

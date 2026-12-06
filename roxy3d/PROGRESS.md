@@ -4798,3 +4798,18 @@ it"**; independent check of 08 all PASS. **GO for the final launch** (`roxy3d/xm
 RunPod, assemble out10x/out10xm/out10xl/out10xitems with the full winter manifest (tree contract, moves incl. bench and
 hangout, claw way in), SHA-256 checks, motion/flash/seam checks, pods deleted, STATUS: DONE-PACKS. RunPod makeover
 spend before the final $0.88 of $8. Codex weekly usage 79%.
+
+6 Dec 2026 ~01:25 — (Claude, Christmas session) **Owner: revision 09.** The owner forwarded a viewer's feedback list on
+the lobby with a concept picture and a marked screenshot (local: `roxy3d/xmas/feedback/`; the marks were drawn on an
+older still, so the bigger tree and the marquee cap are already in revision 08) and said: "Yes, you can take this whole
+list into one more revision with this concept as the target", keeping the concept's cozy split in mind: "the outside
+that it's cold and blue, and the inside which is orange and warm." Queue item 96 has the list. An independent Opus
+critique of revision 08 against the concept was taken in full into the brief `roxy3d/ASTRA-26b-christmas-revision09.md`
+(warm interior and warm spill out of the front, cool charcoal road without magenta/cyan, fewer larger warm-white
+decorations, the two brown-marked figures = `corridor_standee_1`/`_2`, a small train ring that keeps the bench end and
+the claw front clear, snowman on a driven lane, everything matched to the base re-rendered, the page's own L4/L6
+magenta/cyan toned down by Claude). Baked: light, restroom and right-end garland cuts, nutcrackers, corridor stars and
+snowflakes, concession baubles, gifts, train track, snow globe, static icicles. Page layers: train, roof Santa and
+reindeer, snowman with the car gag (timed event: video + second reviewer), falling icicles. Revision 08's final launch
+keeps running as the fallback (A40, ~$1.45 at 01:10); Astra starts revision 09 in the same session (job 26) after
+DONE-PACKS. Codex weekly usage 86%.
