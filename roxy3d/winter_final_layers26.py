@@ -300,11 +300,14 @@ class Layers:
             target[sel]=clear[sel];write_pair(ITEMS,'bridge-'+name+'.png',target)
 
     def signals(self):
-        props=load(ART/'out10tps/props.json')
-        for q in props['render_layers']:
+        props_dir=ART/self.m['brief104']['layer_packs']['props']
+        if not props_dir.exists():props_dir=MAIN.parent/props_dir.name
+        props=load(props_dir/'props.json')
+        reserve_props=self.m.get('cloud_contract',{}).get('prop_emitters_in_base',True)
+        for q in (props['render_layers'] if reserve_props else []):
             # The existing independent TV and jukebox controls add their own light.
             # Reserve their measured native range before encoding the ambient cycle.
-            r=rect(q);src=np.asarray(read(ART/'out10tps'/q['file_2x']))
+            r=rect(q);src=np.asarray(read(props_dir/q['file_2x']))
             available=crop_array(self.hi,r)-crop_array(self.mn,r)
             self.external.append((r,np.minimum(src,available)))
         for i,q in enumerate(self.m['claw']['chase_layers']):

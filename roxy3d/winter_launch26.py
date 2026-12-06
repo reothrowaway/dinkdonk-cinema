@@ -70,11 +70,12 @@ def launch(api,inputs=None,min_balance=5,fix_crops=False,tree_crops=False,final_
     try:
         for dc,g in pairs:
             s.update(dc=dc,gpu=g,rate=rates[g]);record(s)
+            deadline=final_seconds(rates[g]) if callable(final_seconds) else final_seconds
             try:
                 reply=api.api('pod','create','--name',NAME,'--image','runpod/base:0.7.0-ubuntu2004','--gpu-id',g,
                         '--cloud-type','SECURE','--gpu-count','1','--ports','22/tcp','--data-center-ids',dc,
                         '--volume-in-gb','0','--container-disk-in-gb','20','--env',json.dumps({
-                        'NVIDIA_DRIVER_CAPABILITIES':'all','MULTI_ROOT':BASE,'HARD_SECONDS':str(final_seconds or 3300),'STARTUP_SECONDS':str(final_seconds or 3300)}),
+                        'NVIDIA_DRIVER_CAPABILITIES':'all','MULTI_ROOT':BASE,'HARD_SECONDS':str(deadline or 3300),'STARTUP_SECONDS':str(deadline or 3300)}),
                         '--docker-args',multi.bootstrap_command())
             except multi.CapacityUnavailable:continue
             pod=reply.get('pod',reply);s.update(pod=pod['id'],start=time.time(),rate=pod.get('costPerHr') or rates[g]);record(s);break
@@ -87,7 +88,7 @@ def launch(api,inputs=None,min_balance=5,fix_crops=False,tree_crops=False,final_
         api.copy(ident,bundle,BASE+'/inputs.tar',True)
         worker='bash winter_worker26.sh'+(' final' if final_seconds else ' tree-crops' if tree_crops else ' fix-crops' if fix_crops else '')
         api.ssh(ident,'cd '+BASE+' && tar xf inputs.tar && sha256sum --quiet -c INPUTS.sha256 && (nohup '+worker+' >worker.log 2>&1 </dev/null &)',timeout=45)
-        while time.time()-s['start']<(final_seconds-180 if final_seconds else 3000):
+        while time.time()-s['start']<(deadline-180 if final_seconds else 3000):
             if monitor:monitor(api,ident)
             progress=api.ssh(ident,'cd '+BASE+'; if test -f DONE; then echo DONE; elif test -f FAILED; then tail -c 1200 worker.log; echo FAILED; else tail -c 350 worker.log; fi',timeout=40)
             print(progress.strip(),flush=True)

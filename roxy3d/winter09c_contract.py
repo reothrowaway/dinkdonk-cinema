@@ -22,35 +22,37 @@ def local(row):
     return row
 
 
-def slices():
-    base.OUT=WORK
-    base.FOLD=WORK/'sprites'
+def slices(work=WORK,root=OUT,prefix='layout09c'):
+    def registered(row):
+        return {key:(prefix+'/'+val if key in ('file','file_2x') else val) for key,val in row.items()}
+    base.OUT=work
+    base.FOLD=work/'sprites'
     base.FOLD.mkdir(exist_ok=True)
-    rects=read(WORK/'cutouts.json')
+    rects=read(work/'cutouts.json')
     result={}
     depth=np.zeros((1080,1920),dtype='<u2')
     for key,(x,y,w,h) in rects.items():
-        hi=Image.open(WORK/(key+'.png')).convert('RGBA').crop((0,0,w*2,h*2))
+        hi=Image.open(work/(key+'.png')).convert('RGBA').crop((0,0,w*2,h*2))
         alpha=hi.getchannel('A')
         bounds=alpha.point(lambda a:255 if a>80 else 0).getbbox()
         assert bounds and all((bounds[0]>0,bounds[1]>0,bounds[2]<2*w,bounds[3]<2*h)),(key,bounds)
-        row=dict(**local(base.pair(key,hi)),x=x,y=y,w=w,h=h)
+        row=dict(**registered(base.pair(key,hi)),x=x,y=y,w=w,h=h)
         if key=='xmas_tree':
             bands=base.split_tree(hi,(x,y,w,h),(14.,19.5),FOOT)
-            row.update(z_index=1000+round(100*sum(FOOT)),front_cutouts=[local(b) for b in bands])
+            row.update(z_index=1000+round(100*sum(FOOT)),front_cutouts=[registered(b) for b in bands])
             for scale,field in [(1,'file'),(2,'file_2x')]:
                 acc=Image.new('RGBA',(w*scale,h*scale))
-                for b in bands:
-                    im=Image.open(OUT/b[field]).convert('RGBA')
+                for b in row['front_cutouts']:
+                    im=Image.open(root/b[field]).convert('RGBA')
                     acc.alpha_composite(im,((b['x']-x)*scale,(b['y']-y)*scale))
                     if scale==1:
                         yy,xx=b['y'],b['x'];sub=depth[yy:yy+b['h'],xx:xx+b['w']]
                         sub[np.asarray(im.getchannel('A'))>96]=b['z_index']
-                expected=np.asarray(Image.open(OUT/row[field]).convert('RGBA'));actual=np.asarray(acc)
+                expected=np.asarray(Image.open(root/row[field]).convert('RGBA'));actual=np.asarray(acc)
                 assert np.array_equal(expected[:,:,3],actual[:,:,3]) and np.array_equal(expected[expected[:,:,3]>0],actual[actual[:,:,3]>0])
         result[key]=row
-    (WORK/'tree-z.bin').write_bytes(depth.tobytes())
-    write(WORK/'registered.json',result)
+    (work/'tree-z.bin').write_bytes(depth.tobytes())
+    write(work/'registered.json',result)
 
 
 def build():

@@ -4904,3 +4904,9 @@ register B's clerk and customer partly behind the tree = page fix by Claude). Ow
 "a lil bit dim, like 50%", then "go ahead with runpod". Astra resumed for production (log `astra-run-14.log`, brief
 `roxy3d/xmas/a26/review-12-owner-east.md`, local): pre-checks, one consolidated RunPod run, stage `out10x9` + changed
 layer packs, full manifest, SHA-256, STATUS: DONE-PACKS. Cap: makeover RunPod <= $8 ($2.41 so far). Codex 8%.
+
+6 Dec 2026 06:42 — Astra, job 26b. **Revision 09c production staged on experimental/christmas.** The one RunPod launch returned 300 signed native captures and data files. The garage practical is at 37.5 W with a cold exterior wall, shutter and landing. The four train cars are page sprites with brighter windows and a headlamp. A local CPU correction rendered five independent CRT/jukebox exposures with the authored on strengths. All 2,522 files passed SHA-256 readback across the main winter pack and its five layer packs. The frozen revision 08 inventories also passed.
+
+The 4K light-loop seam peaks at 2/255, the TV seam at 1/255. Both delivered VP9s have 144 frames at 24 fps. The cheap 24-second draft covers a full railway lap, moving roof actors, icicles and outdoor snowfall. Register B needs page handling (47.36% of the clerk and 40.93% of the customer are covered). A and C remain clear. Claude owns the page selection, 45 absolute moves, 23 obstacles, winter poll root, soldier depth and gift initialization. Production spend $1.51, cumulative $3.91. Confirmed zero pods, zero volumes and $0/h. [Assembled still](xmas/prod09/lobby-final.png) · [Receipts](xmas/prod09/pack-hashes.json) · [Wiring and checks](NOTES-A26-rev09.md).
+
+STATUS: DONE-PACKS

@@ -18,7 +18,25 @@ NAMES=('minimum','running-minimum','maximum','off')
 Y=np.array([.2126,.7152,.0722])
 
 
+_resident=None
+
+def load_native_rgb():
+    # Keep one read-only series in RAM when there is limited staging disk.
+    global _resident
+    CACHE.mkdir(parents=True,exist_ok=True)
+    data=np.empty((COUNT,*SHAPE),np.uint8)
+    for i in range(COUNT):
+        f=read(RAW/('phase-%02d.png'%i))
+        if f.size!=(3840,2160):raise ValueError(f.size)
+        data[i]=np.asarray(f)
+    running=np.min(data[:48],axis=0);maximum=np.max(data[:48],axis=0);off=np.asarray(read(RAW/'lights-off.png'))
+    for name,value in zip(NAMES,(np.minimum(running,off),running,maximum,off)):
+        Image.fromarray(value).save(CACHE/(name+'.png'),compress_level=2)
+    data.flags.writeable=False
+    _resident=data
+
 def frames(mode='r'):
+    if _resident is not None:return _resident
     return np.memmap(CACHE/'phases.bin',mode=mode,dtype=np.uint8,shape=(COUNT,*SHAPE))
 
 

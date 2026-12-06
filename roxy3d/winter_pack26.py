@@ -144,8 +144,9 @@ def start():
     return m
 
 
-def static_sheets(m):
-    from winter_receiver26 import corrected
+def static_sheets(m, corrected=None):
+    if corrected is None:
+        from winter_receiver26 import corrected
     doors=m['door_anims']+[m['restroom']['door_anim']]+[s['door_anim'] for s in m['restroom']['stalls']]
     order=[min(i,15-i,5) for i in range(16)]
     report={}

@@ -6,11 +6,9 @@ from PIL import Image
 
 ART=Path(__file__).resolve().parent
 WORK=ART/'xmas/rev09/layout09c'
-def scene_depth():
-    pack=ART/'out10x'
+def scene_depth(pack=ART/'out10x',marquee=ART/'out10xm',tree_depth=WORK/'tree-z.bin'):
     m=json.loads((pack/'manifest.json').read_text())
-    d=np.fromfile(WORK/'tree-z.bin','<u2').reshape((1080,1920)).astype(np.int32)
-    marquee=ART/'out10xm'
+    d=np.fromfile(tree_depth,'<u2').reshape((1080,1920)).astype(np.int32)
     canopy=json.loads((marquee/'marquee.json').read_text())
     for folder,rows in ((pack,m['render_layers']),(marquee,canopy['render_layers'])):
         for row in rows:

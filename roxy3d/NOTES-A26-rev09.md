@@ -1,5 +1,35 @@
 # Christmas lobby revision 09 · 6 Dec 2026
 
+## Revision 09c production · 6 Dec 2026
+
+[Assembled 1280×720 still](xmas/prod09/lobby-final.png) · [Production manifest](out10x9/manifest.json) · [Six SHA-256 receipts](xmas/prod09/pack-hashes.json) · [Motion, flash and seam checks](xmas/prod09/playback.json)
+
+All 2,522 files passed a separate readback after staging. Counts including each checksum index are 2,206 in `out10x9`, 200 in `out10x9m`, 6 in `out10x9l`, 64 in `out10x9items`, 14 in `out10x9ps` and 32 in `out10x9poll`. Each pack lists its new, changed and byte-identical files. The four frozen revision 08 packs still match their original signed inventories.
+
+The signed stage assembles within 0.388 mean RGB codes per channel of the native lit reference at stream size, including the independent switches. The 99th-percentile difference is 3/255. The 4K native wrap has RMS 0.089 and peak 2/255. The TV wrap peaks at 1/255. Both shipped VP9 loops decode to 144 frames at 24 fps and repeat their 48-frame cycles exactly at the comparison resolution. All 24 door, street, WC and menu checks passed. The reported still includes the page actors and outdoor snowfall. Its SHA-256 is `cd44f36281aaadd809a2cdf5dd1b25156d609a5c4db5bbae06d5d0db306fd3a0`.
+
+The garage and EXIT share the street’s cold night light. The practical over the shutter draws 37.5 W, down from 75 W, and the lens emission is halved. Its warm lens and the EXIT lettering remain legible. The cutaway wall blocks warm spill from the lobby. The exterior face of the shared masonry changes to blue-gray at the end of the interior wall. A sample on the shutter went from RGB (107, 79, 47) in 09c to (71, 100, 142) in the canary. The interior reference stayed within two codes per channel. [Alley canary](xmas/prod09/east-canary-east.png) · [Full-room canary](xmas/prod09/east-canary-base.png)
+
+The production scene hides the four train cars from the camera, shadows and indirect rays. The page draws the engine, two coaches and caboose on the fixed 1.05 m rail. The engine headlamp and the cars’ windows use emission strength 12. Each of the three car designs has 96 distinct headings at both resolutions, with a 46×44 logical cell and foot anchor (23, 29). The original west parcels and trunk preserve the reviewed 09c look. The reindeer, Santa, moving snowman and four breakable icicles also draw from separate sprites.
+
+The preflight spans 576 frames at 24 fps and includes a complete train lap, Santa’s roof walk, the snowman hit, the falling icicles and outdoor snowfall. All 48 room lighting phases are distinct. At the wrap the largest channel difference is 2/255 and the RMS is 0.164/255. The largest area with an assembled frame-to-frame channel change above 51/255 is 0.45%. The dry interior test region had zero added snow pixels. [Full draft](xmas/prod09/cheap-full-length.mp4) · [Measurements](xmas/prod09/preflight.json)
+
+The single paid launch returned 300 files with matching SHA-256 digests. The local editable master has the same digest as the scene rendered on the pod. No pods or network volumes remain. The rechecked rate is $0/h. Revision 09c cost $1.51 and brought the whole makeover to $3.91 against the $8 cap. [Native return](xmas/prod09/native-return.json) · [Editable production master](xmas/prod09/production.blend)
+
+The cloud CRT and jukebox switch pairs differed by only one code. Their stored scene values are the off state. The independent switches use the production plan’s on strengths (CRT 0.32, pink 2.10, teal 1.40) and enable their practical lights for the on captures. Five focused 2× exposures use the same production file on the local CPU. The room loop and stage plates use the cloud return. Each shipped switch is the positive RGB difference between successive native exposures, split at foreground objects where needed.
+
+### Production wiring for Claude
+
+Select `out10x9` for the winter lobby. Resolve the marquee, portrait, TV/jukebox and poll folders from `brief104.layer_packs`, and the snack and bridge layers from `xmas.items_pack`. The current shared poll loader has a fixed `out10tpoll` root. Give it the selected manifest’s poll root when enabling these packs. Use the independent TV and jukebox layers once. Their lamps and tube emission are off in the base exposure.
+
+Apply all 45 absolute moves and 23 obstacle boxes before allocating arrivals, seats or queues. The wet-floor sign’s shipped registration is already at its destination. Restore the bench seat and bench gnome. Use the 22 tree and parcel depth bands for the train and walkers. Start with five wrapped parcels and zero page-drawn gifts. The three delivery marks are available to Santa. Use the train, roof, snowman and icicle contracts under `xmas` and draw falling snow in the page. Put the first nutcracker behind the moving poll cloth while the poll is deployed.
+
+The production tree hides 47.36% of register B’s clerk card at (8.20, 3.75) and 40.93% of its customer card at (8.20, 5.05). Use registers A and C for winter, or move B’s marks before opening it. Both roles at A and C have zero tree overlap. All 118 routed pairs passed in both directions. The normal layout still applies outside winter mode.
+
+`tv_yule.png` is an 8-column, 6-row RGB atlas of 48 frames, row-major. The logical frame is 32×24 px. The `@2x` atlas uses 64×48 px per frame. Play at 24 fps and repeat the two-second cycle three times on the six-second room clock. Use the TL, TR, BR, BL quad in `tv_yule.screen_quad`.
+
+STATUS: DONE-PACKS
+
 ## Revision 09c · 6 Dec 2026 · layout A
 
 [1280×720 lobby still](xmas/rev09/lobby09c.png) · [revision 08 / ImageGen / Blender comparison](xmas/rev09/compare-lobby09c.jpg) · [labelled floor plan](xmas/rev09/floor-plan09c.png) · [editable Blender scene](xmas/rev09/lobby09c.blend)

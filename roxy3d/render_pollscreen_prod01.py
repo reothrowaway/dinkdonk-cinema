@@ -22,7 +22,7 @@ SCREEN = (870, 200, 252, 288)
 LIGHT = (734, 245, 180, 122)
 PROPS = bpy.data.collections["A03 | Projector on - additive pass"]
 SCREEN_OBJECTS = bpy.data.collections["A03 | Screen and hardware"]
-WEATHER = bpy.data.collections["104d weather | frame 0"]
+WEATHER = bpy.data.collections.get("104d weather | frame 0")
 
 
 def preflight():
@@ -79,7 +79,8 @@ def configure():
     r.use_persistent_data = r.use_border = r.use_crop_to_border = True
     r.use_motion_blur = r.use_sequencer = False
     r.dither_intensity = 0
-    WEATHER.hide_render = True
+    if WEATHER is not None:
+        WEATHER.hide_render = True
 
 
 def linear_pixels(path):

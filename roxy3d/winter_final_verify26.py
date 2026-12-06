@@ -140,7 +140,7 @@ def painters(m,mq,leader):
     return rows
 
 
-def assembled(m):
+def assembled(m, independent=None, switch_reference=()):
     # Compose the files as shipped, including the first decoded additive video frame.
     # Work in 2x and downsample once for the stream still. Menu and lamp controls use
     # their ordinary, visible phase-zero states; the separate tree/festoon carry their own holdouts.
@@ -153,6 +153,7 @@ def assembled(m):
                    if not (q['name'].startswith('poster_bulbs_') and q['name'].endswith('_chase')))
     entries.append((MAIN,m['claw']['chase_layers'][0]))
     props=ART/m['brief104']['layer_packs']['props']
+    if not props.exists():props=STAGE/props.name
     entries.extend((props,q) for q in load(props/'props.json')['render_layers'])
     item_data=load(ITEMS/'manifest.json')['layers']
     for name in ('soda','nachos'):
@@ -184,9 +185,13 @@ def assembled(m):
     still=result.resize((1280,720),LANCZOS);still.save(WORK/'lobby-final.png')
     if not np.array_equal(np.asarray(still),np.asarray(read(WORK/'lobby-final.png'))):raise ValueError('Still readback')
     target=Image.fromarray(frames()[0]).convert('RGBA')
-    for q in m['occluders']:
-        if q['name'] in ('christmas_tree','christmas_festoon'):
-            target.alpha_composite(read(MAIN/q['file_2x'],'RGBA'),(2*q['x'],2*q['y']))
+    for (x,y,w,h),delta in switch_reference:
+        area=(2*x,2*y,2*(x+w),2*(y+h))
+        lit=ImageChops.add(target.crop(area).convert('RGB'),Image.fromarray(delta))
+        target.paste(lit,(2*x,2*y))
+    if independent is None:independent=[q for q in m['occluders'] if q['name'] in ('christmas_tree','christmas_festoon')]
+    for q in sorted(independent,key=lambda q:q['z_index']):
+        target.alpha_composite(read(MAIN/q['file_2x'],'RGBA'),(2*q['x'],2*q['y']))
     diff=np.abs(np.asarray(target.convert('RGB').resize(still.size,LANCZOS)).astype(np.int16)-np.asarray(still))
     if diff.mean()>=3 or (diff.max(2)>32).mean()>=.02:raise ValueError('Assembled image differs from approved camera '+str(float(diff.mean())))
     return dict(mean_absolute_rgb=float(diff.mean()),p99_channel=float(np.percentile(diff,99)),
@@ -204,7 +209,7 @@ def sign(name,validation):
     save(folder/'copy-list.json',dict(comparison=PACKS[name],source_checksum_manifest=source_check['checksum_manifest_sha256'],counts=counts,files=changes,omitted=sorted(set(previous)-set(new))))
     save(folder/'validation.json',dict(passed=True,complete=True,failures=[],brief=26,**validation,**check_files(folder,DOCS[name])))
     hashes=[dict(file=p.relative_to(folder).as_posix(),bytes=p.stat().st_size,sha256=sha(p)) for p in sorted(folder.rglob('*')) if p.is_file() and p.name!='checksums.json']
-    save(folder/'checksums.json',{r['file']:r['sha256'] for r in hashes} if name=='out10xitems' else hashes)
+    save(folder/'checksums.json',{r['file']:r['sha256'] for r in hashes} if isinstance(load(old/'checksums.json'),dict) else hashes)
     return counts
 
 
