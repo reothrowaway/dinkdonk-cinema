@@ -322,6 +322,7 @@
   .fightbit { position: absolute; left: 0; top: 0; font-size: 28px; line-height: 1; pointer-events: none; font-weight: 700;
     color: #ff5a4a; text-shadow: 0 1px 2px #000; filter: drop-shadow(0 1px 2px rgba(0, 0, 0, .7)); }
   .w.ko .em { rotate: -84deg; translate: 12px 6px; }
+  .w.getup .em { transition: rotate .5s ease-out, translate .5s ease-out; }
   /* Christmas: PEPE vs YEE as a snowball fight on the sidewalk (stepSnowFight) */
   /* (second review, 6 Dec 2026: at 7 px the balls read as snowflakes; now bigger, outlined, with a short trail) */
   .snowball { position: absolute; left: 0; top: 0; width: 13px; height: 13px; margin: -6.5px 0 0 -6.5px; border-radius: 50%;
@@ -6118,7 +6119,7 @@ void main() {
     return ok && !w.npc && w.key !== '#turtle' && w.nick !== 'Aristortle' && w.v > 2.9 && w.v < 8.6 && !w.group?.janitor && w !== lobbyLife.turtle;
   }
   function fightMarks() {
-    if (XMAS) return [[4.7, 9.5], [6.2, 9.45]];
+    if (XMAS) return [[4.85, 9.47], [6.2, 9.45]];   // (4.7 touched the lamp post at stream size: re-review 6 Dec)
     return [[FIGHT_AT[0] - 0.32, FIGHT_AT[1] + 0.12], [FIGHT_AT[0] + 0.32, FIGHT_AT[1] - 0.12]];
   }
   function manualFightPair(candidates) {
@@ -6211,7 +6212,7 @@ void main() {
   function stepSnowFight(f, now) {
     if (!f.fightAt) { f.fightAt = now; if (f.shot && director.follow === f.shot) f.shot.endAt = now + 20000; }
     const t = now - f.fightAt;
-    const TAUNT = 2400, VOLLEY = 8500;
+    const TAUNT = 3500, VOLLEY = 8500;   // (the opener runs 2.6 s; the taunts follow it)
     // bystanders' bubbles over the fight fade while it runs (second review: they hid both fighters and the banner)
     if (Math.floor(t / 250) !== f.dimK) {
       f.dimK = Math.floor(t / 250);
@@ -6254,8 +6255,10 @@ void main() {
         if (n % 2) setTimeout(() => { if (fight === f && !w.gone) { w.bounce = 1; floatAt(w, n % 3 ? '\u{1F44F}' : '\u{1F62E}', '#ffe27a'); } }, rand(1500, 7000));
       }
     }
+    if (t >= TAUNT && f.opener) { f.opener.remove(); f.opener = null; }   // (a throttled source can hold the animation)
     if (t < TAUNT) {
-      const k = Math.floor(t / 520);
+      if (t < 2300 || f.opener?.isConnected) return;
+      const k = Math.floor((t - 2300) / 520);
       if (k !== f.k) {
         f.k = k;
         const w = k % 2 ? f.b : f.a;
@@ -6297,9 +6300,15 @@ void main() {
         if (fight === f && !w.gone && !w.removing) { w.bounce = 1; floatAt(w, ['OOOH!', 'GG', 'OOOH!', '\u{1F44F}'][i], '#ffe27a'); }
       }, 150 + i * 260));
     }
-    const ks = Math.floor(tr / 700);
-    if (f.lose && tr > 650 && tr < 3200 && ks !== f.ks) { f.ks = ks; floatAt(f.lose, ks % 2 ? '\u{1F976}' : '❄️', '#dff4ff'); }
-    if (f.lose && tr >= 3400 && f.lose.el.classList.contains('ko')) { f.lose.el.classList.remove('ko'); f.lose.bounce = 0.6; floatAt(f.lose, '\u{1F633}', '#ffb3c8'); }
+    // (no floats over the loser while the banner shows: re-review, one sat on the banner's E)
+    if (f.lose && tr >= 3400 && f.lose.el.classList.contains('ko')) {
+      const el = f.lose.el;
+      el.classList.add('getup');
+      el.classList.remove('ko');
+      setTimeout(() => el.classList.remove('getup'), 600);
+      f.lose.bounce = 0.6;
+      if (tr >= 5500 || !f.banner?.isConnected) floatAt(f.lose, '\u{1F633}', '#ffb3c8');
+    }
     if (tr > 6000) endFight(f, true);
   }
   function stepFight() {

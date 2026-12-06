@@ -4834,3 +4834,17 @@ chatters): out10x base, mist maps, tree slice, Dear Leader (out10xl), marquee (o
 back; console clean except the worktree's missing fly-through camera JSON (not in git, pre-existing). Auditorium QA
 (draft 16) now loads its Christmas items from out10x (cocoa seen; the usher and janny hats wait for an usher or janny on
 stage to be seen). Astra started revision 09 (same session, log `roxy3d/xmas/a26/astra-run-11.log`). Codex 87%.
+
+6 Dec 2026 ~03:30 — (Claude, Christmas session) **Snowball fight video + second review (timed-event rule).** Headless
+captures of the QA lobby on 18774 with real chat (the event sent through `/ctl/cmd` runEvent). First second review:
+only partly readable (fighters covered by passers-by and bubbles, banner under a bubble, 7 px balls read as snowflakes
+and hit umbrellas, tiny emoji, choppy capture). Fixed in `lobby-qa.html`: no umbrellas, puddle splashes or step-off
+rain rings in the snow (the pack lists none; the page fell back to its CSS rain props); 13/19 px outlined snowballs
+with a trail, bigger bursts; the director 1.35x closer and holding the fight 20 s from its start; fighters drawn in
+front of passers-by while they fight; bubbles near the fight or over a fighter/banner fade to 15%; a SNOWBALL FIGHT /
+YEE vs PEPE opener; word taunts and hit reactions, crowd OOOH!/GG; taunts wait for the opener; an eased get-up; the
+left mark moved off the lamp post (4.85, 9.47); no floats over the banner. Re-review of v2: readable at stream size,
+earlier points fixed or better; its four leftovers fixed in the final take
+(`roxy3d/xmas/events/snowfight4/snowball-fight-final-1080.mp4`, local; sent to the owner). Capture fix: every
+screencast frame at 1280x720 (the first video's 8-12 fps was the recording). Open: the road still reads wet (revision
+09's art), bystanders beyond the four closest don't react. Codex weekly usage **90%** at 02:05 (owner told).
