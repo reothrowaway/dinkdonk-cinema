@@ -4684,3 +4684,31 @@ branch's `fly/v12-xmas/finals/SHA256SUMS`.
   and the dinkdonk.mov CDN timing out: dinkdonk.mov was unreachable from this PC at the time). QA OBS, bridge, test
   server, relay and headless Edge stopped; OwnerCopy3 stays in the portable OBS for the next transition check. Not yet
   seen in the owner's own OBS on stream; OBS browser sources pick the new players up on their next refresh.
+
+7 Dec 2026 ~01:00 — (Claude, Christmas session) **Fly-through keeps the cinema look at the cut; panel event info; Names
+setting** (`3349e6d3`).
+- Look hand-over (owner: "Yes match it", after the job 27 review's end-cut point): `shared/page-look.js` gains
+  `hold(on)` (the lobby keeps its look for the whole flight) and `borrow(look, ms)` (the auditorium shows the lobby's look
+  at the lobby's strength, with its lens, until 15 s after the cut, then until its next regular change, and fades back to
+  its own look in 3 s). Works whether a room's look is picked by hand or by the director (the owner's rooms have manual
+  looks: lobby Anamorphic neon, auditorium Miami dusk on the test server). `shared/transition(-qa).js`: cut mode holds the
+  look and the copy that cuts OBS sends `{cmd:'flylook', page:'auditorium', look, ms}` when the video starts and with
+  'wide' 2.5 s before the cut. The lobby lens (Curved CRT, Neon rain) is left out while the auditorium screen is green
+  (`setGreenScreen`, from `screenFill`).
+- Checked in the portable QA OBS (OwnerCopy3, pages 18771, relay 18772, bridge 18773, real chat, room in Seating):
+  across the cut Y 36.4 -> 35.6 and V 132.2 -> 132.9 (the review measured +1.9 Y and +5.8 V before); the auditorium
+  faded back 46 s after the cut (V to 138.7, its own look); 0 output frames skipped. Clip:
+  `roxy3d/qa-night/rec/flylook-cut-and-fade-720p.mp4`. Still changing at the cut (page-side, not touched): name labels
+  and the screen card text. A first take with the test room in Film phase cut from a lit room to a dark one (expected).
+- Panel (chatter's suggestion): under each Timed events dropdown, "What it does", "What it needs" and the room's rules,
+  from the events' own checks (`control(-qa).html` `eventInfo`; keep in step when an event changes).
+- Names setting (chatter's suggestion; `shared/settings.js` People group, `names`): Everyone / After arriving or
+  chatting / Off; lobby default Everyone, auditorium After arriving or chatting (as before). Lobby with real chat: about
+  21-25 of 60 names shown with Everyone vs 2-7 with the old rule; a shown name keeps its place over an idle one and a
+  hidden one needs 12 px of room to come back. Most name changes come from speech bubbles (a name hides under its
+  bubble). Panel setting needs a restart of the 18770 server (settings schema).
+- Backups: `backups/flylook-07dec/`. Docs: `docs/owner-workflow.md` (Names, Cinema filters, Timed events).
+- Shipped everywhere 7 Dec (~01:15): GitHub `3349e6d3`; hosted deployed, all 14,798 files match by SHA-256; zip rebuilt
+  (sha256 4bd7519778ef054f…, new files inside), smoke test from a fresh extract on 18777: auditorium seated 31 by 35 s, lobby 46
+  walkers, no page errors (only a favicon 404 on the panel). Test server, relay, bridge and QA OBS stopped. Not yet seen
+  in the owner's own OBS; the 18770 server needs a restart for the panel's Names setting (pages default to it anyway).
