@@ -272,7 +272,7 @@
   .w .phone > svg { position:absolute; left:-12px; top:-12px; }
   .w .phone.on { display: block; }
   .w .phone.check-phone::after { display:none; }
-  .w .phone.check-phone::before { content:''; position:absolute; left:-15px; top:-14px; width:36px; height:36px;
+  .w .phone.check-phone::before { content:''; position:absolute; left:-38px; top:-37px; width:82px; height:82px;
     background:url('concepts/cinema-mods/preshow/phone-check-glow.png') center / contain; z-index:1; }
   #names .fl { position: absolute; left: 0; top: 0; white-space: nowrap; font: 600 16px/1 Oswald, sans-serif; letter-spacing: .04em;
     text-shadow: 0 0 6px rgba(255, 140, 200, .8), 0 1px 2px #000; }
@@ -1623,9 +1623,9 @@
   function drawCheckGlow(out, w, px, py, point) {
     const tex = glRoom.texture(checkGlowURL);
     if (!tex.ready) return;
-    const x = px - 14, y = py - 13;
+    const x = px - 37, y = py - 36;
     out.push({tex, z:w.g.zi, alpha:w.alpha, uv:{u0:0,v0:0,u1:1,v1:1},
-      quad:[point(x,y),point(x+36,y),point(x,y+36),point(x+36,y+36)]});
+      quad:[point(x,y),point(x+82,y),point(x,y+82),point(x+82,y+82)]});
   }
   // each prop image's atlas key is resolved once (Astra job 16: building the URLs cost ~20 ms/s with a full house)
   const imageKeys = new Map();
@@ -3571,9 +3571,7 @@
     w.task = null;
     // At this waypoint the previous walk has finished. Give a waiting cue one
     // turn before assigning the next visit, even when chat keeps the queue full.
-    w.atPatrolHandoff = true;
     const checking = preshowEvents?.patrolReady();
-    w.atPatrolHandoff = false;
     if (checking) return;
     if (!finishedGuide && guideLateGuest(w)) return;
     if (w.queued) {
@@ -3719,7 +3717,9 @@
     svg.setAttribute('viewBox', '0 0 1920 1080');
     svg.innerHTML = '<defs><linearGradient id="beam-g" gradientUnits="userSpaceOnUse"><stop offset="0" stop-color="#fff1c8" stop-opacity=".5"/>' +
       '<stop offset="1" stop-color="#fff1c8" stop-opacity=".1"/></linearGradient><radialGradient id="beam-s"><stop offset="0" stop-color="#fff4d6" stop-opacity=".45"/>' +
-      '<stop offset="1" stop-color="#fff4d6" stop-opacity="0"/></radialGradient></defs><polygon fill="url(#beam-g)"/><ellipse fill="url(#beam-s)"/><circle r="2.5" fill="#fffbe8"/>';
+      '<stop offset="1" stop-color="#fff4d6" stop-opacity="0"/></radialGradient>' +
+      '<radialGradient id="check-pool"><stop stop-color="#fffdea" stop-opacity=".95"/><stop offset=".32" stop-color="#ffe2a5" stop-opacity=".68"/><stop offset="1" stop-color="#ffe3ad" stop-opacity="0"/></radialGradient></defs>' +
+      '<polygon fill="url(#beam-g)"/><ellipse fill="url(#beam-s)"/><circle r="2.5" fill="#fffbe8"/>';
     nameLayer.prepend(svg);
     return { svg, g: svg.querySelector('linearGradient'), poly: svg.querySelector('polygon'), spot: svg.querySelector('ellipse'),
       lens: svg.querySelector('circle'), shown: false, key: '' };
@@ -3766,11 +3766,22 @@
     if (len < 6) return;
     const nx = -dy / len, ny = dx / len, r = clamp(len * 0.12, 14, 34);
     const f1 = (v) => v.toFixed(1);
-    const key = `${f1(hx)},${f1(hy)},${f1(t[0])},${f1(t[1])}`;
+    const staged = w.task === 'phone-check', aiming = staged && !!w.phoneTarget;
+    const key = `${staged},${aiming},${f1(hx)},${f1(hy)},${f1(t[0])},${f1(t[1])}`;
     if (!beam.shown) { beam.svg.style.display = 'block'; beam.shown = true; }
     beam.svg.style.opacity = w.alpha.toFixed(2);
     if (key === beam.key) return;
     beam.key = key;
+    if (beam.staged !== staged || beam.aiming !== aiming) {
+      beam.staged = staged; beam.aiming = aiming;
+      const [source, tip] = beam.g.children;
+      source.setAttribute('stop-opacity', aiming ? '.82' : '.5');
+      tip.setAttribute('stop-opacity', aiming ? '.32' : '.1');
+      beam.spot.setAttribute('fill', aiming ? 'url(#check-pool)' : 'url(#beam-s)');
+      beam.lens.setAttribute('r', staged ? '4.5' : '2.5');
+      beam.lens.setAttribute('stroke', staged ? '#f5be70' : 'none');
+      beam.lens.setAttribute('stroke-width', '2');
+    }
     beam.g.setAttribute('x1', f1(hx)); beam.g.setAttribute('y1', f1(hy));
     beam.g.setAttribute('x2', f1(t[0])); beam.g.setAttribute('y2', f1(t[1]));
     beam.poly.setAttribute('points', [[hx + nx * 2, hy + ny * 2], [hx - nx * 2, hy - ny * 2], [t[0] - nx * r, t[1] - ny * r], [t[0] + nx * r, t[1] + ny * r]]
@@ -4209,7 +4220,9 @@
     // so the emote is cut on that diagonal, not on a level line. A hop lifts it out from behind the backs.
     const hide = Math.max(0, cut - lift) / grow;   // in the emote's own (unscaled) pixels
     if (w.sitting && !lift && Math.abs(hide - w.hideLocal) > 0.5) { w.hideLocal = hide; placeItem(w); }
-    const zi = layers ? depthZ(u, v, z) : Math.round((u + v) * 100) + 10;
+    // At a phone stop the usher is standing in the clear aisle beside the row.
+    // Keep the cap and hand visible above foreground backrests in both renderers.
+    const zi = w.phoneTarget ? 30000 : layers ? depthZ(u, v, z) : Math.round((u + v) * 100) + 10;
     w.band = bandOf(zi);
     if (WALK_REF) {
       if (hide > 0) {
@@ -5652,12 +5665,14 @@
   const ANIMLAYER = q.get('animlayer') !== '0';
   const timedPreshows = q.get('events') !== '0' && (!q.has('event') || q.get('events') === '1');
   {
-    Promise.all([import('./concepts/cinema-mods/preshow/house-events.js'), import('./concepts/cinema-mods/preshow/phone-check.js')]).then(([{ createHouseEvents }, { startPhoneCheck }]) => {
+    Promise.all([import('./concepts/cinema-mods/preshow/house-events.js'), import('./concepts/cinema-mods/preshow/phone-check.js')]).then(([{ createHouseEvents }, { startPhoneCheck, availablePhoneUsher }]) => {
       const active = w => walkers.get(w.key) === w && w.sitting && w.seat && w.seen && !w.leaving && !w.out && !w.reeducating;
       preshowEvents = createHouseEvents({
         startPhoneCheck,
         phoneDim: () => show.phase === 'dim' && dark(),
+        phoneWide: () => Math.abs(cam.z-WIDE_Z)<.025,
         phoneUsher: () => usher,
+        waitingForUsher: () => !availablePhoneUsher(usher),
         phoneRows: () => rows,
         phoneTreads: () => treads,
         phoneCrossV: () => L.walk_route.rear_portal_to_cross_aisle.at(-1)[1],
@@ -5667,13 +5682,13 @@
           placeItem(w);
           w.phone.classList.add('on','check-phone');
         },
-        phoneFloat: w => floatAt(w, '📵', '#d2e7ff', 26),
+        phoneFloat: w => floatAt(w, '📵', '#d2e7ff', 39),
         resumePatrol: usherNext,
         ready: kind => {
           if (show.discussion) return false;
           if (!L || !screenPoly || houseOut || shotsActive || director.follow || director.wantNext || director.outro) return false;
           if (kind === 'phone-check') return show.phase === 'dim' && dark() && $('stage').classList.contains('dim-done')
-            && show.screen === 'auto' && !alwaysGreen && !show.intermissionUntil && !pushWanted && !shotCam && Math.abs(cam.z-WIDE_Z)<.025;
+            && show.screen === 'auto' && !alwaysGreen && !show.intermissionUntil && !pushWanted && !shotCam;
           if (kind === 'popcorn-run') return HALL_ON && dark();
           if (kind === 'aisle-vendor') return HALL_ON && show.phase === 'seating';
           if (kind === 'interval-ices') return HALL_ON && show.intermissionUntil > Date.now() && !alwaysGreen;

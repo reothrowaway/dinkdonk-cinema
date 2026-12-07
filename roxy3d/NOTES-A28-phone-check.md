@@ -6,11 +6,33 @@
 
 All three files are 1920 × 1080. Image 1 is the unedited page on `experimental/phone-check` at `df4b0d0c`. The isolated pages server on 18774 served `auditorium.html?everyone=1&relay=127.0.0.1:18775&director=0&bridge=0`. The relay received real DGG presence and messages. The page loaded layout 16 and its 2× art. At capture, 16 guests were seated, WebGL was active, and the stage reported `dim`, `lights-down` and `dim-done`. The capture recorded no page exceptions, console errors or HTTP errors.
 
-## Stage 2 QA result
+## Follow-up 2 · Stream-size readability
+
+Image 3 now shows the first beam hold from the revised QA page. The full recording opens wide, follows the checks and ends on the usher walking away. It runs 32.47 seconds at 1920 × 1080 and 30 fps. All 974 frames decoded at 1280 × 720. The recording had 121 seated guests and received 98 real chat messages. Claude's preceding QA OBS recording was reviewed at a higher reported occupancy. [Revised recording](phonecheck/phone-check-event-2.mp4) · [Revised image 3](phonecheck/03-phone-check-qa.png)
+
+The director now frames both rows and their aisle stops with its usual camera easing. It holds up to 3.2× through the checks, then returns to wide after the last phone. Reduced-motion mode keeps the wide view. Each event phone uses an 82 px baked glow with a 2× texture in the DOM and WebGL renderers. The usher favors phones a few seats into a row. A brighter cone ends in a warm spot on the handset, and the light at his hand and his cap stay visible at each stop. The 📵 float grew from 26 to 39 stage pixels. The final guest dips 10 stage pixels and tilts 12°. The bubble layout reserves space for the cast, the floats and the usher until he reaches the cross-aisle. He takes another 2.4 tiles along that aisle before accepting ordinary patrol work.
+
+An independent reviewer watched decoded frames at 720p. The three bright phone faces measured 26–29 pixels across, excluding their halos. The center, right and left phones went dark by 14.5, 16.5 and 20.5 seconds. The reviewer could follow the hand light to each landing spot, read all three red floats, and see the last guest straighten by 21.4 seconds. Chat cleared the action and the return walk. The view was wide again by about 25 seconds, and the usher moved on without checking the same guests again.
+
+Run event can take over an unassigned patrol between waypoints, including the return leg. Queued visits keep their place. An usher still in the tunnel or handling an assigned visit, guide or escort keeps the cue waiting. In the 30 fps run the cue started within 0.13 seconds. A separate busy-room run waited 62.5 seconds for the usher. The QA panel showed “Phone Check · waiting for the usher” during a cold lights-down entry, then “Playing Phone Check.” This panel run began with zero carriers. A Film command after the first phone went dark interrupted the cue and cleared all three borrowed phones within 250 ms.
+
+With 121 seated guests, both the manual recording and an automatic lights-down entry completed in 27.2 seconds. Both reached 3.2×, extinguished three phones in order and returned to 1×. Auto declined a second check in the same dim. These runs and the film-cut test reported zero page exceptions, console errors or HTTP errors. Tests used headless Edge with real chat on 18775 and the QA pages on 18774.
+
+**Frame timing.** Each run paired a settled, dim wide shot with the entire event in the same 1920 × 1080 room on the RTX 3050. The table shows average fps, then p95, p99 and worst frame interval in milliseconds. There were 120–121 seated guests. The harness paced animation callbacks for the 60 and 30 fps legs and removed the frame limit for the uncapped leg. Cinema filters were off. The baseline lasted 16 seconds at 60 and 10 seconds at 30 and uncapped. The process guard discarded attempts that overlapped Blender. These are page measurements. A stream-load OBS measurement of this revision remains open.
+
+| Period | 60 fps · fps / p95 / p99 / worst | 30 fps · fps / p95 / p99 / worst | Uncapped · fps / p95 / p99 / worst |
+|---|---:|---:|---:|
+| Settled dim | 60.0 / 17.6 / 18.2 / 19.5 | 30.0 / 33.9 / 37.6 / 49.1 | 329.8 / 4.4 / 5.6 / 8.8 |
+| Full event | 60.0 / 17.3 / 18.4 / 23.9 | 30.0 / 33.9 / 34.8 / 53.4 | 360.4 / 4.2 / 5.5 / 16.0 |
+| Push-in | 60.0 / 17.4 / 17.6 / 18.2 | 30.0 / 33.9 / 43.5 / 53.4 | 295.7 / 5.2 / 7.2 / 9.0 |
+| Hold | 60.0 / 17.3 / 18.4 / 23.9 | 30.0 / 33.8 / 35.0 / 46.4 | 387.5 / 3.9 / 5.2 / 16.0 |
+| Return | 60.0 / 17.3 / 18.6 / 21.2 | 30.0 / 34.0 / 34.5 / 34.8 | 333.6 / 4.2 / 5.4 / 9.9 |
+
+## Stage 2 QA result before follow-up 2
 
 The Stage 2 screenshot and recording are in the local `standby-phonecheck/roxy3d/phonecheck/` review folder.
 
-[Watch the full event](phonecheck/phone-check-event.mp4). Image 3 shows the first hold in the QA build with three phones lit. The recorded manual cue ran for 15.0 seconds with 121 seated guests. The H.264 recording includes the lead-in and walk-away, runs for 17.77 seconds at 1920 × 1080 and 30 fps, and decoded through all 533 frames.
+The original manual cue ran for 15.0 seconds with 121 seated guests. Its H.264 recording includes the lead-in and walk-away, runs for 17.77 seconds at 1920 × 1080 and 30 fps, and decoded through all 533 frames. [Original recording](phonecheck/phone-check-event.mp4)
 
 The [Stage 1 review](phonecheck/review-1.md) supersedes the earlier proposal below. Both Auto and Run event light two or three phones, preferring carriers and lending phones to other awake guests when needed. The cast spans two adjacent rows within 4.5 tiles of the same stair aisle. The existing capped patrol usher walks at normal patrol pace and holds the existing lens and beam on each phone for about 1.8 seconds. Each guest pockets the phone and gets a small 📵 float. The last guest dips, then the usher lowers the torch and walks back. Each event screen uses the existing phone tile and one 72 × 72 baked glow drawn at 36 × 36, including in the WebGL renderer.
 

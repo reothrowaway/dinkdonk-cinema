@@ -287,7 +287,7 @@ export function createHouseEvents(host, query, { allowed = ids, automatic = quer
     bubbleClearance:project=>live?.native?.bubbleClearance?.(project),
     clearOfGuests,
     message(m){if(live?.kind==='laser-choir'&&live.t>10&&live.t<13.5&&m?.nick)live.encore=true;},
-    status:()=>({enabled,cue:cue&&{...cue},event:live?.kind||null,seconds:live?.t||0,cast:live?.rows?.map(row=>row.map(w=>w.nick))||[],
+    status:()=>({enabled,cue:cue&&{...cue,waitingForUsher:cue.kind==='phone-check'&&cue.state==='waiting'&&!checkedDim&&host.ready('phone-check')&&host.waitingForUsher?.()},event:live?.kind||null,seconds:live?.t||0,cast:live?.rows?.map(row=>row.map(w=>w.nick))||[],
       encore:!!live?.encore,reduced:!!live?.reduced,lastStop:reason,
       nextIn:enabled&&(pending||automatic)?Math.max(0,due-performance.now())/1000:null})};
 }

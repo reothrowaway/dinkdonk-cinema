@@ -885,7 +885,7 @@
       if (submitted && submitted.id !== cue?.id) { status.textContent = 'The screen has not acknowledged this request.'; return; }
       if (cue?.id === submitted?.id) submitted = null;
       const name = names[cue?.kind];
-      if (cue?.state === 'waiting') status.textContent = info.event ? 'Queued '+name+' after '+(names[info.event] || 'the current event')+'.' : 'Waiting for '+name+' · checking the room and cast.';
+      if (cue?.state === 'waiting') status.textContent = info.event ? 'Queued '+name+' after '+(names[info.event] || 'the current event')+'.' : cue.waitingForUsher ? 'Phone Check · waiting for the usher.' : 'Waiting for '+name+' · checking the room and cast.';
       else if (info.event) status.textContent = 'Playing '+(names[info.event] || info.event)+'.';
       else if (cue?.state === 'finished') status.textContent = name+' finished.';
       else if (cue?.state === 'unavailable') status.textContent = name+' could not start. Check the cast and room phase.';
