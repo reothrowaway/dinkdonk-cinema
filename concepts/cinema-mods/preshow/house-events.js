@@ -280,7 +280,9 @@ export function createHouseEvents(host, query, { allowed = ids, automatic = quer
   window.addEventListener('pagehide',interrupt);
   window.addEventListener('obsSourceVisibleChanged',e=>{sourceVisible=e.detail?.visible!==false;if(!sourceVisible)interrupt();});
   window.addEventListener('obsSourceActiveChanged',e=>{sourceActive=e.detail?.active!==false;if(!sourceActive)interrupt();});
-  return {play,request,step,stop,interrupt,checkPhase,patrolReady,setEnabled,playing:()=>!!live,pose:w=>live?.native?.pose?.(w) ?? live?.poses?.get(w),
+  const wantsPhoneCheck = () => !live && !checkedDim && visible() && allowed.includes('phone-check') &&
+    (cue?.state==='waiting' ? cue.kind==='phone-check' : enabled && (pending ? pending==='phone-check' : automatic));
+  return {wantsPhoneCheck,play,request,step,stop,interrupt,checkPhase,patrolReady,setEnabled,playing:()=>!!live,pose:w=>live?.native?.pose?.(w) ?? live?.poses?.get(w),
     camera:()=>live?.native?.camera?.(),
     actionBounds:()=>live?.native?.bounds,
     occlusionBox:()=>live?.native?.occlusionBox,

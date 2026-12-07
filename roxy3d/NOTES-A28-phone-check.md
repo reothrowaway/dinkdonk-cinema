@@ -2,13 +2,36 @@
 
 | 1. Auditorium today, dim phase | 2. Researched ImageGen draft | 3. Updated room |
 |---|---|---|
-| [![Christmas auditorium with real chat](phonecheck/01-auditorium-dim.png)](phonecheck/01-auditorium-dim.png) | [![Usher checking a row of phones](phonecheck/02-phone-check-imagegen.png)](phonecheck/02-phone-check-imagegen.png) | [![QA usher's beam lands on one of three lit phones](phonecheck/03-phone-check-qa.png)](phonecheck/03-phone-check-qa.png) |
+| [![Christmas auditorium with real chat](phonecheck/01-auditorium-dim.png)](phonecheck/01-auditorium-dim.png) | [![Usher checking a row of phones](phonecheck/02-phone-check-imagegen.png)](phonecheck/02-phone-check-imagegen.png) | [![QA usher's beam lands on the second handset](phonecheck/03-phone-check-qa.png)](phonecheck/03-phone-check-qa.png) |
 
 All three files are 1920 × 1080. Image 1 is the unedited page on `experimental/phone-check` at `df4b0d0c`. The isolated pages server on 18774 served `auditorium.html?everyone=1&relay=127.0.0.1:18775&director=0&bridge=0`. The relay received real DGG presence and messages. The page loaded layout 16 and its 2× art. At capture, 16 guests were seated, WebGL was active, and the stage reported `dim`, `lights-down` and `dim-done`. The capture recorded no page exceptions, console errors or HTTP errors.
 
+## Follow-up 3 · Timing and sightlines
+
+The revised 1920 × 1080 recording runs 25.27 seconds at 30 fps. All 758 frames decoded at 1280 × 720. Image 3 shows the second check, with two phones still lit. This take had 122 seated guests and received 113 real chat messages. [Full local recording](phonecheck/phone-check-event-3.mp4) · [Updated image 3](phonecheck/03-phone-check-qa.png)
+
+The usher takes the entrance ramp when needed, then goes directly to two adjacent rows chosen for their short stair approach. He can also turn on the stairs after completing a visit. A pending check calls him in sooner at lights-down. Assigned visits and escorts retain their walker. In the recorded cold entry, the cue waited 12.83 seconds for the fade and usher, then spent 4.95 seconds on the wide approach with the event phones dark. The first beam hold came 2.41 seconds after the phones lit. From reveal through the return, the staged action lasted **15.41 seconds**.
+
+The cast follows walking direction, then distance from the aisle within each row. In the first take the usher hid the nearest handset from the fixed camera. The revised blocking tests offsets along the stair against the projected handset positions and keeps the usher above the flanking backrests. The camera ramps into its usual easing over 0.85 seconds. At the final phone the torch lowers and fades to 24% while the guest rises above the seat, bows and straightens. The remaining return walk retains its chat clearance.
+
+Each event phone is now a slightly tilted, dark-edged blue-white handset with a soft reflection toward the chin. Its 42 px sprite replaces the earlier 82 px glow and is baked at 2× for both renderers. In the independent 720p review, the handset screens measured 14–15 px wide and the hand light and first phone were about 150 px apart. The phones went dark by 9.75, 13.75 and 16.00 seconds, each with a separate 📵. The reviewer saw the final bow and recovery, a clear stair walk and an eased return to wide around 21 seconds. Chat stayed clear and all event props cleared.
+
+The three settled-dim timing runs acknowledged the cue in 0.02–0.63 seconds. Each paired a ten-second dim baseline with the complete cue, including the wide approach, on the RTX 3050 in 1920 × 1080 headless Edge. The capped legs paced page animation callbacks. The uncapped leg disabled the frame limit. Real chat was on, cinema filters were off, and the process guard excluded Blender throughout each accepted run. The table gives average fps followed by p95, p99 and worst frame intervals in milliseconds.
+
+| Period | 60 fps · fps / p95 / p99 / worst | 30 fps · fps / p95 / p99 / worst | Uncapped · fps / p95 / p99 / worst |
+|---|---:|---:|---:|
+| Settled dim | 59.9 / 17.2 / 18.5 / 34.4 | 30.0 / 33.9 / 34.2 / 43.6 | 458.6 / 3.0 / 3.9 / 11.6 |
+| Full event including approach | 59.9 / 17.3 / 17.9 / 37.8 | 30.0 / 34.2 / 35.0 / 43.3 | 471.6 / 3.1 / 3.9 / 16.7 |
+| Wide approach | 60.0 / 17.3 / 17.8 / 21.3 | 30.0 / 34.0 / 39.6 / 43.3 | 419.7 / 3.3 / 4.0 / 7.8 |
+| Push-in | 60.0 / 17.4 / 17.7 / 17.9 | 30.0 / 33.8 / 34.4 / 35.8 | 420.1 / 3.2 / 4.4 / 16.7 |
+| Held framing | 59.8 / 17.2 / 18.5 / 37.8 | 30.0 / 34.1 / 34.8 / 35.9 | 578.7 / 2.4 / 3.3 / 13.8 |
+| Pullback and walk-away | 60.0 / 17.3 / 18.1 / 25.4 | 30.0 / 34.6 / 35.1 / 35.4 | 401.1 / 3.3 / 5.0 / 6.7 |
+
+With Auto off, the QA panel showed “waiting for the usher” before the cue played. Auto completed with 122 seated guests and declined a repeat that dim. The three event phones went dark in order in both runs. Two Film cuts, one before the reveal and one after the first pocketed phone, cleared the cue within 250 ms. The latter started with zero carriers and removed all three loaned phones. Escape during the wide approach also canceled the cue and kept the camera wide. The room console and HTTP checks were clean. Claude’s portable QA OBS review of this revision is open.
+
 ## Follow-up 2 · Stream-size readability
 
-Image 3 now shows the first beam hold from the revised QA page. The full recording opens wide, follows the checks and ends on the usher walking away. It runs 32.47 seconds at 1920 × 1080 and 30 fps. All 974 frames decoded at 1280 × 720. The recording had 121 seated guests and received 98 real chat messages. Claude's preceding QA OBS recording was reviewed at a higher reported occupancy. [Revised recording](phonecheck/phone-check-event-2.mp4) · [Revised image 3](phonecheck/03-phone-check-qa.png)
+The follow-up 2 recording opens wide, follows the checks and ends on the usher walking away. It runs 32.47 seconds at 1920 × 1080 and 30 fps. All 974 frames decoded at 1280 × 720. The recording had 121 seated guests and received 98 real chat messages. Claude's preceding QA OBS recording was reviewed at a higher reported occupancy. [Revised recording](phonecheck/phone-check-event-2.mp4)
 
 The director now frames both rows and their aisle stops with its usual camera easing. It holds up to 3.2× through the checks, then returns to wide after the last phone. Reduced-motion mode keeps the wide view. Each event phone uses an 82 px baked glow with a 2× texture in the DOM and WebGL renderers. The usher favors phones a few seats into a row. A brighter cone ends in a warm spot on the handset, and the light at his hand and his cap stay visible at each stop. The 📵 float grew from 26 to 39 stage pixels. The final guest dips 10 stage pixels and tilts 12°. The bubble layout reserves space for the cast, the floats and the usher until he reaches the cross-aisle. He takes another 2.4 tiles along that aisle before accepting ordinary patrol work.
 
