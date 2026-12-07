@@ -1202,7 +1202,7 @@
     const g = Math.min(meta.frames, Math.max(1, Math.round(m.mediaTime * meta.fps) + 1));
     render(g);
     if (cutMode) {
-      if (!wideSent && g >= meta.frames - 75) { wideSent = true; auditoriumWide(); }   // 2.5 s before: still wide?
+      if (!wideSent && g >= meta.frames - 75) { wideSent = true; auditoriumWide(); lendLook((meta.frames - g) / meta.fps * 1000); }   // 2.5 s before: still wide?
       if (!cutSent && g >= meta.frames - 2) { cutSent = true; askCut(); }
     }
     video.requestVideoFrameCallback(onFrame);
@@ -1222,6 +1222,17 @@
   function auditoriumWide() {
     fetch('/ctl/cmd', { method: 'POST', headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({ cmd: 'wide', page: 'auditorium' }) }).catch(() => {});
+  }
+  // The cut keeps its colors (owner, 7 Dec 2026): the lobby holds the cinema look it has for the whole flight, and the
+  // copy that cuts OBS lends that look to the auditorium when the video starts and again with 'wide' 2.5 s before the cut
+  // (OBS may load the auditorium only during the flight). page-look.js keeps it there until a while after the cut.
+  const holdLook = (on) => window.CinemaPageLook?.hold?.(on);
+  function lendLook(msToCut) {
+    const look = document.getElementById('stage').dataset.cinemaFilter;
+    if (!inObs() || look === undefined) return;
+    fetch('/ctl/cmd', { method: 'POST', headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ cmd: 'flylook', page: 'auditorium', look: look === 'off' ? 'off' : Number(look), ms: Math.round(msToCut) }) })
+      .catch(() => {});
   }
   async function askCut() {
     if (!inObs()) { cutOk = null; return; }   // a preview screen plays along but does not switch the stream
@@ -1248,6 +1259,7 @@
       canvas.style.transform = '';
       canvas.style.display = hud.style.display = video.style.display = 'none';
       showBubbles(true);
+      holdLook(false);
       const every = Number(q.get('fly'));
       if (every > 0) repeatTimer = setTimeout(play, every * 1000);
     }, cutMode && cutOk === false ? Math.max(HOLD, 20000) : HOLD);
@@ -1282,13 +1294,14 @@
     clearTimeout(repeatTimer);
     cutMode = !!opts.cut; cutSent = false; wideSent = false; cutOk = null;
     if (cutMode) {
+      holdLook(true);
       auditoriumWide();
       // OBS only loads the auditorium once it has been shown: have the bridge load it off-screen now (OBS copy only)
       if (inObs() && q.get('flycutdry') !== '1') fetch(WARM, { method: 'POST', body: '{}', signal: AbortSignal.timeout(4000) })
         .then((r) => r.text()).then((t) => console.log('[fly] bridge warm-up:', t)).catch((err) => console.warn('[fly] warm-up failed:', err.message || err));
     }
     try {
-      if (!await prepareFlight()) return;
+      if (!await prepareFlight()) { holdLook(false); return; }
       if (idleAtlas) await idleAtlas;
       window.DD_FLY?.wide?.();
       await new Promise((r) => setTimeout(r, 1200));   // let the lobby camera settle on the wide shot (frame 1 = it)
@@ -1305,6 +1318,7 @@
         await video.play();
       }
       playing = true;
+      if (cutMode) lendLook((meta.frames - 1) / meta.fps * 1000);
       canvas.style.display = 'block';
       hud.style.display = cutMode || q.get('flyhud') === '0' ? 'none' : 'block';   // the debug line never goes on stream
       showBubbles(false);
@@ -1312,6 +1326,7 @@
     } catch (err) {
       console.error('[fly]', err);
       playing = false;
+      holdLook(false);
       if (video) video.style.display = 'none';
     }
   }

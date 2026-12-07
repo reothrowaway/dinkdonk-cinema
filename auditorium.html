@@ -1141,6 +1141,7 @@
     const aperture = bridge.keyed && filmOnScreen();
     document.documentElement.classList.toggle('film-aperture', aperture);
     CinemaPageLook.setFilmAperture(aperture);
+    CinemaPageLook.setGreenScreen(alwaysGreen || filmOnScreen());
     const parent = aperture ? nameLayer : $('stage');
     if (bubLayer.parentNode !== parent) {
       parent.appendChild(bubLayer);
@@ -2761,6 +2762,8 @@
   // auto: around the screen while a show mode is on (dutyActive), else the front floor; screen: always around the
   // screen; front: the front floor; all: the whole cinema (front floor, cross-aisle, the rows' legroom, the corridor).
   let JAN_AREA = ['auto', 'screen', 'front', 'all'].includes(q.get('janarea')) ? q.get('janarea') : 'auto';
+  const NAME_MODES = ['recent', 'always', 'off'];
+  let NAMES = NAME_MODES.includes(q.get('names')) ? q.get('names') : 'recent';   // panel setting "Names" (7 Dec 2026)
   const janArea = () => (JAN_AREA === 'auto' ? (dutyActive() ? 'screen' : 'front') : JAN_AREA);
   const janCrossV = () => L.walk_route.rear_portal_to_cross_aisle.at(-1)[1];
   function janSpots(area) {
@@ -4259,7 +4262,8 @@
     }
     style(w.nm, 'visibility', w.seen && !w.bub ? '' : 'hidden');
     // shown (or not) in tick(), after every walker has moved: names that would land on each other show one at a time
-    w.nameWant = (w.nameT > 0 || w.jan || director.follow?.w === w) && !w.bub && w.seen && !w.usher;   // (the usher has none)
+    // Names setting (owner, 7 Dec 2026): recent = new or talking (default), always = everyone (overlaps take turns), off
+    w.nameWant = (NAMES === 'always' || (NAMES === 'recent' && w.nameT > 0) || w.jan || director.follow?.w === w) && !w.bub && w.seen && !w.usher;   // (the usher has none)
     w.nx = x; w.ny = y - lift;
     if (!w.nameWant) style(w.nm, 'opacity', '0');
   }
@@ -4733,6 +4737,7 @@
     slidefade: { get: () => (SEQ_FADE ? 'seq' : 'cross'), set: (v) => setSeqFade(v === 'seq') },
     sitscale: { get: () => SIT_SCALE, set: (v) => { SIT_SCALE = clamp(Number(v) || 1.2, 0.5, 2); } },
     widezoom: { get: () => WIDE_Z, set: (v) => { WIDE_Z = clamp(Number(v) || 1, 1, 1.6); } },
+    names: { get: () => NAMES, set: (v) => { NAMES = NAME_MODES.includes(v) ? v : 'recent'; } },
     sitz: {
       get: () => SIT_Z,
       set: (v) => {
@@ -4772,6 +4777,8 @@
     const now = performance.now();
     const key = typeof c.nick === 'string' ? c.nick.trim().toLowerCase() : '';
     switch (c.cmd) {
+      // the lobby's fly-through lends its cinema look for the cut (shared/transition.js, page-look.js; 7 Dec 2026)
+      case 'flylook': CinemaPageLook.borrow(c.look, c.ms); break;
       case 'runEvent':
         if (typeof c.event === 'string' && typeof c.requestId === 'string' && c.requestId.length <= 80)
           preshowEvents?.request(c.event, c.requestId);

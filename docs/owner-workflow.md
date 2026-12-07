@@ -37,6 +37,13 @@ listed in [lobby.md](lobby.md) and [auditorium.md](auditorium.md).
 
 Keep "hardware acceleration" on for browser sources in OBS. The lobby uses WebGL and video loops.
 
+### Names
+
+**Names** (People settings of each room, 7 Dec 2026): **Everyone** shows every chatter's name, and names that would overlap
+take turns; **After arriving or chatting** shows a name for a few seconds after someone arrives or talks; **Off** keeps
+only jannies' and the followed chatter's names. The lobby defaults to Everyone, the auditorium to After arriving or
+chatting. A name hides while its chatter's speech bubble shows.
+
 ### Cinema filters
 
 The Lobby and Auditorium cards in the control panel each have a filter dropdown. Pick a look to hold it, or pick
@@ -46,9 +53,15 @@ rotation enabled at 30 seconds per look. The interval is adjustable from 5 to 60
 For the same controls directly in a scene, use OBS **Interact**, then press **Shift+F**. Close the menu with Escape.
 You can also open a separate browser view of that room with `filtercontrols=1` in its URL. The room page applies the look to the art, chatters and bubbles in every browser. The auditorium preserves the green film cutout. Off restores the original picture.
 
+The fly-through keeps its colors at the cut (7 Dec 2026). During the flight the lobby holds the look it had when the
+flight started. The auditorium shows that same look at the lobby's strength from the start of the flight until 15 to
+45 seconds after the cut, then fades back to its own look in 3 seconds. This applies whether a room's look was picked
+by hand or by the director. The lobby's lens bend (Curved CRT, Neon rain) is left out while the auditorium screen shows
+the film.
+
 ### Cinema events
 
-In **Timed events** on the Lobby or Auditorium card, leave **Auto** on for the director to pick shows. To cue one yourself, choose it in the dropdown and click **Run event**. This works with Auto off. The request waits up to 90 seconds for the current show, suitable guests and the right room phase. The panel reports when it plays or when the room can’t stage it. Turning Auto off during an automatic show stops it. Cinema filters have their own controls.
+In **Timed events** on the Lobby or Auditorium card, leave **Auto** on for the director to pick shows. To cue one yourself, choose it in the dropdown and click **Run event**. This works with Auto off. The request waits up to 90 seconds for the current show, suitable guests and the right room phase. The panel reports when it plays or when the room can’t stage it. Turning Auto off during an automatic show stops it. Cinema filters have their own controls. Under the dropdown the panel shows what the chosen event does, what it needs to start, and the room's rules (7 Dec 2026).
 
 The lobby choices are Black Hole Matinee, Mirrorball Ballroom, Infinity Foyer, Glyph Cascade (PEPE WINS), PEPE vs. YEE, Restroom rendezvous, Quickdraw, Nothing Burger, Aristortle crossing, Marquee photo, Share an umbrella, Dish Night giveaway, VHS tape swap and Free movie poster. In **Free movie poster**, one guest visits the corridor bin, opens a poster from a rated film in the watch log, and carries the roll away. If the artwork is unavailable, the sheet keeps its printed film title and year. In VHS tape swap, two guests meet on the carpet outside the screens and exchange cassettes labeled with two films the cinema has shown. In Dish Night, the cashier gives a patterned saucer to a real ticket buyer. The design changes each week, and the buyer carries it away with their ticket. In Share an umbrella, a gust turns an umbrella inside out and a second guest offers shelter on the sidewalk. In Marquee photo, a chatter takes a sidewalk portrait of one or two other guests. The director waits for their emotes to load. Open the [event screening room](../concepts/cinema-mods/events.html) for named previews. In Glyph Cascade eight chatters draw their own cards, raise them overhead and tuck them away. In Aristortle crossing the camera follows the turtle out to the street and a passing vehicle hits it. Automatic fights and Quickdraw use the matching emotes. When you click **Run event**, the director can fill missing roles using two distinct active chatter identities.
 

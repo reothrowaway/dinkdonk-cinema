@@ -42,6 +42,9 @@ function cinemaFilters(initial) {
   ].map(def => ({ ...def, card: 'filters' }));
 }
 
+// which chatters wear their name (owner, 7 Dec 2026, from a chatter's suggestion): names that would overlap take turns
+const names = (def) => pick('names', 'Names', [['always', 'Everyone (overlaps take turns)'], ['recent', 'After arriving or chatting'],
+  ['off', 'Off (jannies and the followed chatter only)']], def, 'People');
 const TIMED_EVENTS = { ...bool('timedEvents', 'Timed events', true, 'Director'), card: 'events' };
 
 const SCHEMA = {
@@ -61,6 +64,7 @@ const SCHEMA = {
     bool('pollscreen', 'Poll screen on the back wall', true, 'Look', 'off hides it (the Poll screen card still rolls it up/down)'),
     // owner, 15 Nov 2026: "zoom in into the poll screen a little bit more" (lobby-qa.html pollZoom; 1 = as before)
     num('pollzoomx', 'Poll screen zoom', 0.5, 2.5, 0.05, 1, 'Look', 'Zoom to the poll, on top of the Zoom slider: 1 = as before, 2 = twice as close'),
+    names('always'),
     num('crowd', 'Crowd before new chatters are thinned', 0, 60, 1, 14, 'People', 'people outside or in line; 0 = never thin'),
     num('quit', 'Chance to give up in the ticket line', 0, 1, 0.01, 0.06, 'People', '0-1, for people joining the line'),
     pick('janitor', 'Janitor', [['none', "Only mods' jannies"], ['always', 'cpMOP penguin always'], ['3d', 'Rendered 3D janitor']], 'none', 'People'),
@@ -83,6 +87,7 @@ const SCHEMA = {
     num('sitscale', 'Seated emote size', 0.5, 2, 0.05, 1.2, 'Look'),
     num('sitz', 'Seated emote lift', 0, 120, 1, 48, 'Look', 'px above the seat'),
     WIDEZOOM,
+    names('recent'),
     num('leave', 'Dozers go home when full after', 0, 240, 1, 0, 'People', 'min quiet; 0 = off'),
     num('doze', 'Nod off after', 10, 7200, 10, 600, 'People', 's quiet (x0.8-1.6 each)'),
     num('chatty', 'Phone out in the dark after', 2, 20, 1, 3, 'People', 'messages within a minute'),

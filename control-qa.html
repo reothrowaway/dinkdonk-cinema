@@ -99,6 +99,10 @@
   .state:empty { display: none; }
   .grp .state { margin-top: 8px; }
   .grp .state + .state { margin-top: 3px; }
+  /* what the chosen timed event does and needs (7 Dec 2026, from a chatter's suggestion) */
+  .event-info { margin-top: 8px; font-size: 13px; color: var(--dim); display: grid; gap: 3px; }
+  .event-info:empty { display: none; }
+  .event-info b { color: var(--text); font-weight: 600; margin-right: 6px; }
   .empty { color: var(--dim); padding: 10px 0 2px; }
   .hint { margin: 0; padding-top: 11px; border-top: 1px dashed var(--line); color: var(--faint); font-size: 12.5px; }
 
@@ -475,6 +479,7 @@
               <select data-event-choice aria-label="Choose a lobby event"></select>
               <button type="button" data-run-event disabled>Run event</button>
             </div>
+            <div class="event-info" data-event-info="lobby"></div>
             <div class="state" data-event-status="lobby" role="status"></div>
           </div>
           <div class="grp aud-only">
@@ -484,6 +489,7 @@
               <select data-event-choice aria-label="Choose an auditorium event"></select>
               <button type="button" data-run-event disabled>Run event</button>
             </div>
+            <div class="event-info" data-event-info="auditorium"></div>
             <div class="state" data-event-status="auditorium" role="status"></div>
           </div>
           <div class="grp aud-only">
@@ -807,6 +813,31 @@
     },
     auditorium: { 'aisle-vendor': 'Aisle vendor', 'popcorn-run': 'Popcorn run', 'popcorn-pass': 'Pass the popcorn', 'beach-ball': 'Festival beach ball', 'interval-ices': 'Interval ice creams' }
   };
+  // What each timed event does and needs, under its dropdown (7 Dec 2026, from a chatter's suggestion). Keep in step with
+  // the events' own checks: lobby.html nativeIncidents / lobbyLifeIncidents, concepts/cinema-mods/ (lobby-events.js,
+  // incidents/, preshow/house-events.js) and auditorium.html's preshow conditions.
+  const eventInfo = {
+    lobby: {
+      rule: 'Lobby events run while the auditorium is in Seating or Lights up, and wait while the director follows, zooms or the poll is open. Run event works with Auto off and waits up to 90 s.',
+      'black-hole': ['A portal opens by the snack counter and swallows the guests inside. They pop back out of the claw machine.', 'The claw machine on and 2 guests inside the lobby. Auto plays it every 12-20 min (shared with Mirrorball).'],
+      mirrorball: ['A mirrorball drops by the jukebox and the guests dance: one solo kick, then everyone copies it.', 'The jukebox on and 2 guests inside who can reach the dance floor. Auto plays it after 1-2 Black Holes.'],
+      'infinity-foyer': ['A guest at Screen 3 sees endless copies of themselves waving behind the door and says "wtf".', 'A guest already walking down the screen corridor and a free Screen 3 door. It waits for one; it does not send anyone there.'],
+      'glyph-cascade': ['Eight guests line up under the marquee and hold up letter cards that spell PEPE WINS.', '8 guests who can reach the sidewalk.'],
+      'yee-vs-pepe': ['A Yee and a Pepe fight it out (a snowball fight at Christmas) and the winner is announced.', 'Auto: a free Yee wearer and a free Pepe wearer in the lobby. Run event fills missing roles with active chatters in costume.'],
+      'restroom-gag': ['Two guests share a stall and hearts float out.', 'A free stall and 2 free guests. Auto waits for 6 free guests before picking a pair. Run event does not fill roles.'],
+      quickdraw: ['A western duel: HIGH NOON, a tumbleweed, DRAW!, BANG!, and the loser gets back up.', 'Auto: a PARDNER and a YEEHAW wearer near each other in the lobby. Run event fills missing roles with active chatters in costume.'],
+      aristortle: ['Aristortle the turtle crawls to the curb and gets bonked by a passing car.', 'No guests: the PepoTurtle emote and no turtle already out.'],
+      'marquee-photo': ['A guest photographs one or two others in front of the marquee, and a DINKDONK print pops out.', '2-3 guests wearing picture emotes who can reach the marquee.'],
+    },
+    auditorium: {
+      rule: 'Auditorium events wait during house-out, screen shots, director follows and outros. Run event works with Auto off, waits up to 90 s and never fills roles.',
+      'aisle-vendor': ['A vendor walks the cross-aisle calling "popcorn! soda!" and hands snacks to three front-row guests.', 'The Seating phase and at least 8 seated guests.'],
+      'popcorn-run': ['A seated guest heads out through the tunnel and comes back with popcorn.', 'Lights down (Dim or Film) and a seated guest who is not dozing or texting.'],
+      'popcorn-pass': ['A guest passes their popcorn to the neighbor beside them.', 'Seating or Lights up with no film on the screen, and a guest with popcorn next to a seated neighbor without.'],
+      'beach-ball': ['A beach ball is batted around the house for about 20 seconds, then sails off.', 'The Seating phase, no intermission, and at least 4 awake seated guests.'],
+      'interval-ices': ['An usher brings ice cream to an aisle-seat guest and feeds them a spoonful.', 'A running intermission with at least 50 s left, a free usher, and an awake guest near an aisle.'],
+    },
+  };
   async function sendRunEvent(page,event,requestId){
     const reply=await fetch('/ctl/cmd',{method:'POST',headers:{'Content-Type':'application/json'},
       body:JSON.stringify({page,cmd:'runEvent',event,requestId}),signal:AbortSignal.timeout(3500)});
@@ -820,6 +851,14 @@
     const select = group.querySelector('[data-event-choice]'), button = group.querySelector('[data-run-event]');
     const status = document.querySelector('[data-event-status="'+page+'"]');
     for (const [id, label] of Object.entries(names)) select.add(new Option(label, id));
+    const infoBox = document.querySelector('[data-event-info="'+page+'"]');
+    const showInfo = () => {
+      const info = eventInfo[page], [does, needs] = info?.[select.value] || [];
+      const line = (label, text) => { const d = document.createElement('div'); if (label) d.append(Object.assign(document.createElement('b'), { textContent: label })); d.append(text); return d; };
+      infoBox?.replaceChildren(...(does ? [line('What it does', does), line('What it needs', needs)] : []), ...(info?.rule ? [line('', info.rule)] : []));
+    };
+    select.addEventListener('change', showInfo);
+    showInfo();
     let submitted = null, sending = false, ready = false;
     button.onclick = async () => {
       if (!ready || sending) return;

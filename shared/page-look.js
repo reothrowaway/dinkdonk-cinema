@@ -45,15 +45,27 @@
     const href = new URL('assets/cinema-filters/' + name + '.png', document.baseURI).href;
     primitive('feImage', { href, result, x:0, y:0, width, height, preserveAspectRatio:'none' });
   }
-  let filmAperture = false;
-  function apply(preset) {
+  let filmAperture = false, greenScreen = false, shownFrom = room, mixNode = null, lensNode = null, fullAmount = 0, fullLensK = 0;
+  // from: whose version of the look - this room's, or (a borrowed look, see borrow below) the lobby's strength and lens
+  function apply(preset, from = room) {
     filter.replaceChildren();
     stage.dataset.cinemaFilter = preset;
+    shownFrom = from;
+    mixNode = lensNode = null;
     if (preset === 'off') { stage.style.removeProperty('filter'); return; }
-    const amount = director.strengthFor(room, preset) / 100;
+    const amount = director.strengthFor(from, preset) / 100;
     const [shadow, light, tint, saturation, contrast, glow] = grades[preset];
     const keyed = room === 'auditorium';
     let source = 'SourceGraphic';
+    // The lobby's lens (Curved CRT, Neon rain). A borrowed lobby look brings it into the auditorium, but only while the
+    // screen is not green (film or key color): the film capture OBS puts there is not curved.
+    if ((preset === 7 || preset === 12) && from === 'lobby' && !(keyed && (filmAperture || greenScreen))) {
+      const k = fullLensK = (preset === 7 ? .12 : .027) * amount;
+      const scale = 1920 * 1.2 * k / (1 + 2*k);
+      image('lens','lens');
+      lensNode = primitive('feDisplacementMap', { in:source, in2:'lens', xChannelSelector:'R', yChannelSelector:'G', scale, result:'curved' });
+      source = 'curved';
+    }
     if (keyed) {
       // Only a pure green source pixel reaches alpha 1. Occluding seat backs, walkers,
       // and their antialiased edges supply their own colors at this point in the composite.
@@ -61,12 +73,6 @@
         '0 0 0 0 0  0 0 0 0 1  0 0 0 0 0  -255 255 -255 0 -254' });
       primitive('feComposite', { in:source, in2:'key', operator:'out', result:'room' });
       source = 'room';
-    } else if (preset === 7 || preset === 12) {
-      const k = (preset === 7 ? .12 : .027) * amount;
-      const scale = 1920 * 1.2 * k / (1 + 2*k);
-      image('lens','lens');
-      primitive('feDisplacementMap', { in:source, in2:'lens', xChannelSelector:'R', yChannelSelector:'G', scale, result:'curved' });
-      source = 'curved';
     }
     primitive('feColorMatrix', { in:source, type:'saturate', values:saturation, result:'sat' });
     curves('sat','grade',(i,v) => {
@@ -105,7 +111,8 @@
       primitive('feComposite',{in:'texture',in2:result,operator:'atop',result:'textured'});
       result='textured';
     }
-    primitive('feComposite', { in:result, in2:source, operator:'arithmetic', k2:amount, k3:1-amount, result:'mixed' });
+    fullAmount = amount;
+    mixNode = primitive('feComposite', { in:result, in2:source, operator:'arithmetic', k2:amount, k3:1-amount, result:'mixed' });
     if (keyed) {
       // Reserve #00ff00 for the original aperture. Saturated highlights outside it can
       // otherwise round to the key color when the grade is clamped to eight bits.
@@ -118,25 +125,101 @@
     }
     stage.style.filter = 'url(#cinema-page-look)';
   }
-  let settings = {}, timer, serverEpoch;
+  let settings = {}, timer, serverEpoch, held = false, borrowed = null;
+  const clock = () => serverEpoch === undefined ? Date.now() : serverEpoch + performance.now();
+  // The look on screen at a share of its strength, set in place (no rebuild): for the fade below.
+  function setShare(share) {
+    if (!mixNode) return;
+    const amount = fullAmount * share, k = fullLensK * share;
+    mixNode.setAttribute('k2', amount);
+    mixNode.setAttribute('k3', 1 - amount);
+    lensNode?.setAttribute('scale', 1920 * 1.2 * k / (1 + 2*k));
+  }
+  // A fade from the look on screen to another (3 s: the old one out, then the new one in), for the end of a borrowed look.
+  let fadeTimer = 0, fadeTarget = '';
+  function fadeTo(preset, from, ms = 3000) {
+    clearInterval(fadeTimer);
+    fadeTarget = preset + '/' + from;
+    const t0 = performance.now(), half = ms / 2;
+    let swapped = false;
+    fadeTimer = setInterval(() => {
+      const t = performance.now() - t0;
+      if (!swapped && t >= half) { swapped = true; apply(preset, from); }
+      setShare(swapped ? Math.min(1, (t - half) / half) : Math.max(0, 1 - t / half));
+      if (t >= ms) { clearInterval(fadeTimer); fadeTarget = ''; }
+    }, 50);
+  }
+  function show(preset, from) {
+    if (fadeTarget) {
+      if (fadeTarget === preset + '/' + from) return;   // already fading there
+      clearInterval(fadeTimer);
+      fadeTarget = '';
+      apply(preset, from);
+      return;
+    }
+    if (stage.dataset.cinemaFilter !== String(preset) || shownFrom !== from) apply(preset, from);
+  }
   function update(values = settings, serverTime) {
     // The same settings snapshot reaches every screen. Anchor its wall time to the
     // monotonic clock so a viewer's local clock setting cannot shift the rotation.
     if (Number.isFinite(serverTime)) serverEpoch = serverTime - performance.now();
     settings = values || {};
     clearTimeout(timer);
-    const now = serverEpoch === undefined ? Date.now() : serverEpoch + performance.now();
+    if (held) return;   // the lobby during a fly-through keeps the look on screen; the settings apply when it ends
+    const now = clock();
+    let release = false;
+    if (borrowed && now >= borrowed.until) { borrowed = null; release = true; }
+    if (borrowed) {
+      show(borrowed.preset, 'lobby');
+      timer = setTimeout(update, Math.ceil(borrowed.until - now));
+      return;
+    }
     const preset = director.choosePreset(room,settings,'',now);
-    if (stage.dataset.cinemaFilter !== String(preset)) apply(preset);
+    if (release && (stage.dataset.cinemaFilter !== String(preset) || shownFrom !== room)) fadeTo(preset, room);
+    else show(preset, room);
     if (settings.filterDirector !== false) timer = setTimeout(update, Math.ceil(director.untilNextPreset(room, settings, '', now)));
+  }
+  function reapply() {
+    if (fadeTarget) {   // finish a running fade at once, with the new screen state
+      const [target, from] = fadeTarget.split('/');
+      clearInterval(fadeTimer);
+      fadeTarget = '';
+      apply(target === 'off' ? 'off' : Number(target), from);
+      return;
+    }
+    const preset = stage.dataset.cinemaFilter;
+    if (preset && preset !== 'off') apply(Number(preset), shownFrom);
   }
   function setFilmAperture(on) {
     if (filmAperture === on) return;
     filmAperture = on;
-    const preset = stage.dataset.cinemaFilter;
-    if (preset && preset !== 'off') apply(Number(preset));
+    reapply();
   }
-  window.CinemaPageLook = { update, setFilmAperture };
+  // the auditorium's screen is green (the film, or "Screen always green"): only a borrowed lobby lens cares
+  function setGreenScreen(on) {
+    on = !!on;
+    if (greenScreen === on) return;
+    greenScreen = on;
+    if (shownFrom === 'lobby' || fadeTarget) reapply();
+  }
+  // The fly-through cut keeps its colors (owner, 7 Dec 2026). hold(true): the lobby keeps the look on screen for the
+  // whole flight. borrow(look, ms): the auditorium shows the lobby's look (at the lobby's strength, with its lens) from
+  // now until the cut (ms from now) and 15 s after it, then fades back to its own look (picked by hand or by its filter
+  // director) at its next regular change.
+  function hold(on) {
+    if (held === !!on) return;
+    held = !!on;
+    update();
+  }
+  function borrow(look, ms) {
+    const preset = look === 'off' ? 'off' : Number(look);
+    if (preset !== 'off' && !(Number.isInteger(preset) && preset >= 0 && preset < director.presets.length)) return false;
+    const end = clock() + Math.min(120000, Math.max(0, Number(ms) || 0)) + 15000;
+    borrowed = { preset, until: end + director.untilNextPreset(room, settings, '', end) };
+    update();
+    return true;
+  }
+  window.CinemaPageLook = { update, setFilmAperture, setGreenScreen, hold, borrow };
   document.addEventListener('visibilitychange', () => { if (!document.hidden) update(); });
   update();
 })();

@@ -610,6 +610,8 @@
   // Christmas makeover (owner, 5 Dec 2026: "always on, remove later"): snowy street, decorations, Santa hats, holiday
   // life and text. ?xmas=0 shows the normal room for comparison; in January the default flips.
   const XMAS = q.get('xmas') !== '0';
+  const NAME_MODES = ['always', 'recent', 'off'];
+  let NAMES = NAME_MODES.includes(q.get('names')) ? q.get('names') : 'always';   // panel setting "Names" (7 Dec 2026)
   let WINTER = false;   // the snowy pack is in (manifest "weather": "snow"): no rain-only page effects (setupArt)
   if (q.get('wcontain') === '0') document.getElementById('stage')?.classList.add('no-wcontain');   // (perf 29 Nov: see .w CSS)
   // out = pass 1 (islands), out2 = counters on the walls + light loop, out3 = out2 + vehicles + lit_bg,
@@ -3519,7 +3521,8 @@
     if (!w.staff) {
       w.nameT = Math.max(0, (w.nameT ?? 5) - dt);
       // (a janny always wears their name; shown or not in showNames(), so neighbours' names never print on top of each other)
-      w.nameWant = (w.nameT > 0 || w.jan || w.alwaysName || director.follow?.w === w) && !w.bub && w.alpha > 0.3;
+      // Names setting (owner, 7 Dec 2026): always = everyone (overlaps still take turns), recent = new or talking, off = none
+      w.nameWant = (NAMES === 'always' || (NAMES === 'recent' && w.nameT > 0) || w.jan || w.alwaysName || director.follow?.w === w) && !w.bub && w.alpha > 0.3;
     }
     // vehicles are depth-sliced along their length, so plain depth sorting is right beside them too
     const z = eventPose?.z ?? ((w.thruZ || depth(w.u, frontV(w.u, w.v)))
@@ -3565,7 +3568,8 @@
   // Names that would land on each other show one at a time (QA 05 Nov, as in the auditorium): placed in order (followed,
   // jannies, then the most recent), a name that would overlap one already shown fades out until it is clear.
   // World px; a name sits 7 px under its walker's feet (.w .nm), 14 px Oswald.
-  const nameRank = (w) => (director.follow?.w === w ? 1e6 : 0) + (w.jan || w.alwaysName ? 1e5 : 0) + w.nameT;
+  // (Names "Everyone": a name already showing keeps its place over an idle one (not over someone who just arrived or talked), so passers-by don't swap names all the time)
+  const nameRank = (w) => (director.follow?.w === w ? 1e6 : 0) + (w.jan || w.alwaysName ? 1e5 : 0) + w.nameT + (NAMES === 'always' && w.nameOn ? 4 : 0);
   function showNames() {
     const shown = [];
     const list = [];
@@ -3574,7 +3578,9 @@
     for (const w of list) {
       if (w.nmW == null) continue;   // measured in measurePending() (next frame)
       const r = [w.x - w.nmW / 2, w.y + 7, w.x + w.nmW / 2, w.y + 23];
-      const clash = shown.some((o) => r[0] < o[2] + 2 && r[2] > o[0] - 2 && r[1] < o[3] && r[3] > o[1]);
+      // (Names "Everyone": a hidden name comes back only with room to spare, so names at the edge of touching don't blink)
+      const pad = NAMES === 'always' && !w.nameOn ? 12 : 0;
+      const clash = shown.some((o) => r[0] < o[2] + 2 + pad && r[2] > o[0] - 2 - pad && r[1] < o[3] + pad / 2 && r[3] > o[1] - pad / 2);
       if (!clash) shown.push(r);
       if (!clash !== w.nameOn) { w.nameOn = !clash; w.nm.style.opacity = clash ? '0' : '1'; }
     }
@@ -7383,6 +7389,7 @@ void main() {
     mist: { get: () => MIST, set: (v) => setMist(v) },
     mistgain: { get: () => MIST_GAIN, set: (v) => setMist(undefined, v) },
     widezoom: { get: () => WIDE_Z, set: (v) => { WIDE_Z = clamp(Number(v) || 1, 1, 1.6); } },
+    names: { get: () => NAMES, set: (v) => { NAMES = NAME_MODES.includes(v) ? v : 'always'; } },
     seethru: { get: () => MQ_FADE, set: (v) => { MQ_FADE = clamp(Number(v), 0, 1); if (!Number.isFinite(MQ_FADE)) MQ_FADE = 0.75; } },
     marquee1: { get: () => MARQ.custom[0], set: (v) => { MARQ.custom[0] = mqClean(v); showMarquee(); } },
     marquee2: { get: () => MARQ.custom[1], set: (v) => { MARQ.custom[1] = mqClean(v); showMarquee(); } },
