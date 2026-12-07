@@ -4712,3 +4712,9 @@ setting** (`3349e6d3`).
   (sha256 4bd7519778ef054f…, new files inside), smoke test from a fresh extract on 18777: auditorium seated 31 by 35 s, lobby 46
   walkers, no page errors (only a favicon 404 on the panel). Test server, relay, bridge and QA OBS stopped. Not yet seen
   in the owner's own OBS; the 18770 server needs a restart for the panel's Names setting (pages default to it anyway).
+
+7 Dec 2026 - Astra job 28, Phone Check, Stage 1 (experimental/phone-check, df4b0d0c). Captured the shipped Christmas auditorium in dim with 16 seated guests and real DGG chat on 18774/18775. No page or console errors. The two 1920 x 1080 stills are in `roxy3d/phonecheck/`; references, timings, start conditions and performance checks are in `roxy3d/NOTES-A28-phone-check.md`. The warm beam reads at wide scale; the first phone going dark needs a clearer tilt at the beam tip. Claude gets the independent review before the owner decides on Stage 2.
+
+7 Dec 2026 ~02:20 — (Claude) Job 28 Phone Check Stage 1 done (Codex session `01a24e3f-532f-7e33-abd1-942cde7fafed`,
+branch `experimental/phone-check`, worktree `standby-phonecheck`): research, one ImageGen draft, plan. Independent review
+PASS WITH FIXES (`roxy3d/phonecheck/review-1.md`, all 12 points taken for Stage 2). Waiting for the owner's go.
