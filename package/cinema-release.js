@@ -14,6 +14,7 @@ const eventFiles = [
   'preshow/beach-ball.js', 'preshow/beach-ball.webp',
   'preshow/visual-applause.js', 'preshow/glasses.js',
   'preshow/interval-ices.js',
+  'preshow/phone-check.js', 'preshow/phone-check-glow.png',
 ].map(file => base + file);
 const extrasFiles = [
   'ticket-counter/index.html', 'ticket-counter/ticket.js',
