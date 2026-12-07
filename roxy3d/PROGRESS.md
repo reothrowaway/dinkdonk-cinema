@@ -4733,3 +4733,18 @@ walking order, smooth push-in, no relights or leftovers, 0 skipped frames. Open,
 corridor right after lights-down (my test sent Run event at once; Astra measured a 0.63 s start in settled dim), the last
 guest's dip does not read on a dark emote, the walk-off is not visible, a bubble crossed the phone rows once in the wide
 shot. QA copies only; nothing promoted. Codex weekly 75%.
+
+7 Dec 2026 ~04:45 — (Claude) **Phone Check is live** (owner: "Yes, ship it"; Astra job 28, branch
+`experimental/phone-check` fast-forwarded into main at `d670c85c`, promoted in `6b7a2944`). `auditorium.html` =
+`auditorium-qa.html` minus the QA screen-shots script and QA counter; `control.html` = `control-qa.html` (Phone Check in
+the dropdown with its panel text). Once per lights-down before the film, the usher sweeps a row with his flashlight, the
+camera pushes in, three guests pocket their phones one by one (~15 s), outside the 3-6 min timer. Live page check with
+real chat on 18771: Run event in dim played and finished, console clean. Backups: `backups/phonecheck-07dec/`.
+- Shipping slip, fixed: `package/cinema-release.js` lists the event modules for both builds; the first hosted deploy and
+  zip lacked `phone-check.js`/its glow, and the live auditorium imports it together with `house-events.js`, so for about
+  10 minutes (~04:20-04:30) the hosted auditorium's timed events could not load. Added both files (`6bb628b1`),
+  redeployed: all 14,800 hosted files match by SHA-256; zip rebuilt (sha256 b326239fb35f0b08…), fresh-extract smoke test on 18773:
+  auditorium seated 32 by 35 s, lobby 49 walkers, no page errors (favicon 404 only). New event modules must be added to
+  that list.
+- Open (minor, from the last review): the last guest's dip doesn't read on a dark emote; the usher's walk-off isn't
+  visible; a bubble crossed the phone rows once in the wide shot. Not yet seen in the owner's own OBS.
