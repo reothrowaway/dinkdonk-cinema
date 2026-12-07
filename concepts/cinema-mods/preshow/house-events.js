@@ -158,6 +158,7 @@ export function createHouseEvents(host, query, { allowed = ids, automatic = quer
   let live=null, reason='', pending=enabled&&allowed.includes(query.get('event'))?query.get('event'):null;
   let sourceVisible=true, sourceActive=true, lastAuto=null;
   let servedBreak=0,iceRetry=0;
+  let checkedDim=false, phoneRetry=0;
   let cue=null, expires=0, retry=0;
   const recent=new Set();
   const automaticKinds=['laser-choir','aisle-vendor','popcorn-run',...Object.keys(guestEvents)].filter(kind=>allowed.includes(kind));
@@ -193,11 +194,13 @@ export function createHouseEvents(host, query, { allowed = ids, automatic = quer
   }
   function start(kind,cueId=null) {
     if(live||!allowed.includes(kind)||!visible()||!host.ready(kind)||host.canStart?.()===false)return false;
-    if(kind==='aisle-vendor'||kind==='popcorn-run'||Object.hasOwn(guestEvents,kind)){
-      const startGuestEvent=guestEvents[kind];
+    if(kind==='aisle-vendor'||kind==='popcorn-run'||kind==='phone-check'||Object.hasOwn(guestEvents,kind)){
+      if(kind==='phone-check'&&checkedDim)return false;
+      const startGuestEvent=kind==='phone-check'?host.startPhoneCheck:guestEvents[kind];
       const native=startGuestEvent?startGuestEvent(host,motion.matches):host.startNative?.(kind);
       if(!native)return false;
       if(kind==='interval-ices')servedBreak=host.breakDeadline();
+      if(kind==='phone-check')checkedDim=true;
       live={kind,native,cueId,at:performance.now(),t:0};return true;
     }
     const rows=cast(host,kind); if(!rows)return false;
@@ -215,13 +218,29 @@ export function createHouseEvents(host, query, { allowed = ids, automatic = quer
     return true;
   }
   const play=kind=>enabled&&cue?.state!=='waiting'&&start(kind);
+  function patrolReady() {
+    if(checkedDim || !host.phoneDim?.())return false;
+    if(cue?.state==='waiting'){
+      if(cue.kind!=='phone-check'||performance.now()>=expires||!start(cue.kind,cue.id))return false;
+      cue.state='playing';
+      return true;
+    }
+    if(!enabled || (pending ? pending!=='phone-check' : !automatic) || !start('phone-check'))return false;
+    if(pending==='phone-check')pending=null;
+    return true;
+  }
   const checkPhase=()=>{if(live&&!host.ready(live.kind))stop('interrupted');};
   function step(now) {
+    if(checkedDim&&!host.phoneDim()){checkedDim=false;phoneRetry=0;}
     if(cue?.state==='waiting'&&now>=expires)cue.state='unavailable';
     if(!live){
       if(cue?.state==='waiting'){
         if(now>=retry){retry=now+500;if(start(cue.kind,cue.id))cue.state='playing';}
         return;
+      }
+      if(enabled&&automatic&&!pending&&!checkedDim&&host.phoneDim?.()&&visible()&&now>=phoneRetry){
+        phoneRetry=now+500;
+        if(start('phone-check'))return;
       }
       // Each timed break gets an early opportunity while the ice creams can still be served.
       if(enabled&&automatic&&!pending&&visible()&&allowed.includes('interval-ices')&&now>=iceRetry){
@@ -261,7 +280,7 @@ export function createHouseEvents(host, query, { allowed = ids, automatic = quer
   window.addEventListener('pagehide',interrupt);
   window.addEventListener('obsSourceVisibleChanged',e=>{sourceVisible=e.detail?.visible!==false;if(!sourceVisible)interrupt();});
   window.addEventListener('obsSourceActiveChanged',e=>{sourceActive=e.detail?.active!==false;if(!sourceActive)interrupt();});
-  return {play,request,step,stop,interrupt,checkPhase,setEnabled,playing:()=>!!live,pose:w=>live?.native?.pose?.(w) ?? live?.poses?.get(w),
+  return {play,request,step,stop,interrupt,checkPhase,patrolReady,setEnabled,playing:()=>!!live,pose:w=>live?.native?.pose?.(w) ?? live?.poses?.get(w),
     camera:()=>live?.native?.camera?.(),
     actionBounds:()=>live?.native?.bounds,
     occlusionBox:()=>live?.native?.occlusionBox,

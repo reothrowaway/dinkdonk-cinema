@@ -1,10 +1,37 @@
-# Phone Check · Stage 1 · 7 Dec 2026
+# Phone Check · 7 Dec 2026
 
 | 1. Auditorium today, dim phase | 2. Researched ImageGen draft | 3. Updated room |
 |---|---|---|
-| [![Christmas auditorium with real chat](phonecheck/01-auditorium-dim.png)](phonecheck/01-auditorium-dim.png) | [![Usher checking a row of phones](phonecheck/02-phone-check-imagegen.png)](phonecheck/02-phone-check-imagegen.png) | Reserved for Stage 2 after review. |
+| [![Christmas auditorium with real chat](phonecheck/01-auditorium-dim.png)](phonecheck/01-auditorium-dim.png) | [![Usher checking a row of phones](phonecheck/02-phone-check-imagegen.png)](phonecheck/02-phone-check-imagegen.png) | [![QA usher's beam lands on one of three lit phones](phonecheck/03-phone-check-qa.png)](phonecheck/03-phone-check-qa.png) |
 
-Both files are 1920 × 1080. Image 1 is the unedited page on `experimental/phone-check` at `df4b0d0c`. The isolated pages server on 18774 served `auditorium.html?everyone=1&relay=127.0.0.1:18775&director=0&bridge=0`. The relay received real DGG presence and messages. The page loaded layout 16 and its 2× art. At capture, 16 guests were seated, WebGL was active, and the stage reported `dim`, `lights-down` and `dim-done`. The capture recorded no page exceptions, console errors or HTTP errors.
+All three files are 1920 × 1080. Image 1 is the unedited page on `experimental/phone-check` at `df4b0d0c`. The isolated pages server on 18774 served `auditorium.html?everyone=1&relay=127.0.0.1:18775&director=0&bridge=0`. The relay received real DGG presence and messages. The page loaded layout 16 and its 2× art. At capture, 16 guests were seated, WebGL was active, and the stage reported `dim`, `lights-down` and `dim-done`. The capture recorded no page exceptions, console errors or HTTP errors.
+
+## Stage 2 QA result
+
+The Stage 2 screenshot and recording are in the local `standby-phonecheck/roxy3d/phonecheck/` review folder.
+
+[Watch the full event](phonecheck/phone-check-event.mp4). Image 3 shows the first hold in the QA build with three phones lit. The recorded manual cue ran for 15.0 seconds with 121 seated guests. The H.264 recording includes the lead-in and walk-away, runs for 17.77 seconds at 1920 × 1080 and 30 fps, and decoded through all 533 frames.
+
+The [Stage 1 review](phonecheck/review-1.md) supersedes the earlier proposal below. Both Auto and Run event light two or three phones, preferring carriers and lending phones to other awake guests when needed. The cast spans two adjacent rows within 4.5 tiles of the same stair aisle. The existing capped patrol usher walks at normal patrol pace and holds the existing lens and beam on each phone for about 1.8 seconds. Each guest pockets the phone and gets a small 📵 float. The last guest dips, then the usher lowers the torch and walks back. Each event screen uses the existing phone tile and one 72 × 72 baked glow drawn at 36 × 36, including in the WebGL renderer.
+
+The scheduler waits for `dim-done`, an available patrol usher and a wide pre-feature view. It tries once successfully per lights-down outside the random pool. A named Run event works with Auto off and has the usual 90-second wait. The QA panel and screening room expose the event. During testing, continuous chatter initially kept the usher's queue full. The scheduler now also offers a waiting cue at the waypoint between duties. New visits stay queued through the sweep and return. The event owns the selected guests' phone timers until cleanup, removes loans, and applies the usual post-shush cooldown. Interval ices keeps its own crew walker.
+
+**Real-chat checks.** Headless Edge used `?everyone=1`, the isolated room on 18774 and relay on 18775. With Auto off, the auditorium panel command progressed from waiting to playing to finished. On a separate dim entry, Auto completed in 15.0 seconds and declined an immediate repeat. Both runs showed 3 → 2 → 1 → 0 lit phones and released all three guests. Neither run produced a page exception, console error or HTTP error.
+
+A third run began with zero phone carriers. Guests borrowed phones, the first phone went dark, then a panel Film command interrupted the sweep. Within 250 ms the room reported Film, the cue reported interrupted, and the borrowed phones and event floats were gone. The room's ordinary patrol beam remained available. This run also had a clean console.
+
+**Frame timing.** The comparison measured the auditorium page at 1920 × 1080 in headless Edge on the RTX 3050 with real chat, the wide camera and cinema filters off. Each run paired 14.7–16 seconds of settled dim with a full event in the same room. The harness paced page animation callbacks for the 60 and 30 fps legs and removed the frame limit for the uncapped leg. Blender process checks ran throughout. A render interrupted the first uncapped attempt. The table uses the subsequent Blender-free run. These measurements cover page callbacks. The stream-load OBS and 4K playback test remains with Claude.
+
+| Target and period | Frame intervals | Average fps | p95 ms | p99 ms | Worst ms |
+|---|---:|---:|---:|---:|---:|
+| 60 · settled | 959 | 60.0 | 17.4 | 18.0 | 19.0 |
+| 60 · event | 900 | 60.0 | 17.2 | 18.7 | 32.5 |
+| 30 · settled | 479 | 30.0 | 34.0 | 34.4 | 52.9 |
+| 30 · event | 450 | 30.0 | 33.9 | 36.3 | 48.9 |
+| Uncapped · settled | 6,350 | 432.2 | 3.8 | 6.1 | 12.1 |
+| Uncapped · event | 6,323 | 421.5 | 4.4 | 6.0 | 16.5 |
+
+**Playback review.** On the first take, chat overlapped the usher and the final dip was hard to distinguish at 720p. The QA build now reserves the beam, cast and floats in the existing bubble layout and gives the last guest a 6 px dip with an 8° tilt. On the final recording, an independent reviewer saw the right, left and middle phones go dark at roughly 4.9, 8.9 and 10.9 seconds. All three red symbols and beam endpoints were visible. The final guest straightened by 11.8 seconds. Opening chat cleared before the first check. Claude's portable QA OBS recording is the next review step.
 
 Image 2 uses image 1 as the camera and lighting reference. The single generation was resized from 1672 × 941 to the delivery size. The warm beam and cool phones read separately. The guest pocketing the first phone is hard to pick out at the beam tip. In motion, align the tip with that lap and hold it there through the turn of the phone. Keep incoming chat bubbles on their ordinary queue.
 
@@ -15,7 +42,7 @@ Image 2 uses image 1 as the camera and lighting reference. The single generation
 - The museum's metal cinema torch supplies the barrel and lens shape. Use a pocket-sized version, carried low against the existing capped sprite. [Bill Douglas Cinema Museum, item 72077](https://www.bdcmuseum.org.uk/explore/item/72077/) · [Cincinnati Arts Association usher manual, flashlight guidance](https://www.cincinnatiarts.org/assets/doc/2019-CAA-Manual-for-all-Volunteer-Ushers-d9f022b92d.pdf#page=34)
 - A phone held near the lap picks out the underside of one face. In the wide shot, use the shipped pale-blue phone tile and let its reflection disappear with it. Alamo's pre-feature phone PSA supplies the timing of the reminder. Here, the last guest quietly putting the phone away delivers the punch line. [Cinema audience phone photograph](https://cnalifestyle.channelnewsasia.com/entertainment/checking-phone-impulse-watching-tv-movie-462181) · [Alamo Drafthouse pre-feature PSA](https://www.youtube.com/watch?v=_1COD6IIcwI)
 
-## When it runs
+## Stage 1 proposal · When it runs
 
 Choose **dim only**. In [the page](../auditorium.html), `autoPhase` enters dim at 90% download and enters film on a poll at least 10 seconds after detecting completion. Polls recur about two seconds after the preceding request finishes. A download first seen complete can give the usher roughly ten seconds, while a slow last 10% can give minutes. The panel can also hold dim indefinitely. Our manually cued frame was captured 7.8 seconds after the dim command, with the six-second fade settled. A typical automatic dwell was not measured. The normal usher starts entering four seconds after lights-down and still has to walk in. A short dim may legitimately pass without a check.
 
@@ -35,7 +62,7 @@ Choose **dim only**. In [the page](../auditorium.html), `autoPhase` enters dim a
 | What it does | An usher sweeps a row with a flashlight, and guests quietly pocket their phones one by one. |
 | What it needs | Lights down before the film, a wide shot, a free usher and two seated phone carriers in one row. Auto waits for two lit screens. |
 
-## Stage 2 implementation and checks
+## Stage 1 proposal · Implementation and checks
 
 Use the [house event scheduler](../concepts/cinema-mods/preshow/house-events.js) and the existing patrol's aisle geometry, lens, gradient polygon and oval pool in `updateBeam`. Own the cast's `phoneT` only during the cue. Avoid triggering `noteMessage`, shush or kick logic to stage it. The [shipped auditorium items](../shared/auditorium-items.js) already include the Blender phone tile. Draw its tilt and small underglow locally in both the WebGL guest path and DOM fallback. The one new modeled detail proposed is a small editable torch barrel aligned to the current lens on the existing usher. Stage 2 supplies its room-lit sprite and checks the fit against image 2 at stream size.
 
