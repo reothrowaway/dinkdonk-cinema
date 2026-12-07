@@ -811,7 +811,7 @@
       quickdraw: 'PARDNER vs. YEEHAW quickdraw',
       aristortle: 'Aristortle crossing', 'marquee-photo': 'Marquee photo'
     },
-    auditorium: { 'aisle-vendor': 'Aisle vendor', 'popcorn-run': 'Popcorn run', 'popcorn-pass': 'Pass the popcorn', 'beach-ball': 'Festival beach ball', 'interval-ices': 'Interval ice creams' }
+    auditorium: { 'aisle-vendor': 'Aisle vendor', 'popcorn-run': 'Popcorn run', 'popcorn-pass': 'Pass the popcorn', 'beach-ball': 'Festival beach ball', 'interval-ices': 'Interval ice creams', 'phone-check': 'Phone Check' }
   };
   // What each timed event does and needs, under its dropdown (7 Dec 2026, from a chatter's suggestion). Keep in step with
   // the events' own checks: lobby.html nativeIncidents / lobbyLifeIncidents, concepts/cinema-mods/ (lobby-events.js,
@@ -836,6 +836,7 @@
       'popcorn-pass': ['A guest passes their popcorn to the neighbor beside them.', 'Seating or Lights up with no film on the screen, and a guest with popcorn next to a seated neighbor without.'],
       'beach-ball': ['A beach ball is batted around the house for about 20 seconds, then sails off.', 'The Seating phase, no intermission, and at least 4 awake seated guests.'],
       'interval-ices': ['An usher brings ice cream to an aisle-seat guest and feeds them a spoonful.', 'A running intermission with at least 50 s left, a free usher, and an awake guest near an aisle.'],
+      'phone-check': ['An usher sweeps a row with a flashlight, and guests quietly pocket their phones one by one.', 'Lights down before the film, the usher in the room and free, a wide shot, and awake guests in two neighboring rows near one stair aisle. Once per lights-down.'],
     },
   };
   async function sendRunEvent(page,event,requestId){
@@ -884,7 +885,7 @@
       if (submitted && submitted.id !== cue?.id) { status.textContent = 'The screen has not acknowledged this request.'; return; }
       if (cue?.id === submitted?.id) submitted = null;
       const name = names[cue?.kind];
-      if (cue?.state === 'waiting') status.textContent = info.event ? 'Queued '+name+' after '+(names[info.event] || 'the current event')+'.' : 'Waiting for '+name+' · checking the room and cast.';
+      if (cue?.state === 'waiting') status.textContent = info.event ? 'Queued '+name+' after '+(names[info.event] || 'the current event')+'.' : cue.waitingForUsher ? 'Phone Check · waiting for the usher.' : 'Waiting for '+name+' · checking the room and cast.';
       else if (info.event) status.textContent = 'Playing '+(names[info.event] || info.event)+'.';
       else if (cue?.state === 'finished') status.textContent = name+' finished.';
       else if (cue?.state === 'unavailable') status.textContent = name+' could not start. Check the cast and room phase.';
