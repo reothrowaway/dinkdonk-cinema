@@ -116,6 +116,12 @@ itself and does not hand it to Fable. Every design follows one workflow
 Claude (Opus 5.5) orchestrates: it writes the briefs (`roxy3d/ASTRA-NN-*.md`), runs the Astra jobs, gets the
 independent reviews, checks the results, wires approved art into the pages and ships it.
 
+**QA passes go to GPT-6.1 Terra at ultra effort** (owner, 8 Dec 2026, after its first full QA of the Anything Else?
+club: "terra as QA was actually ok, we'll keep using it in the future for QA"). Claude writes the QA brief (report
+only, real chat, its own ports, no owner apps), runs it with `codex exec -m gpt-6.1-terra -c
+model_reasoning_effort=ultra`, watches the Codex weekly usage, then checks every finding against the code before
+fixing it. Example: `mrmouton/briefs/TERRA-QA1-full-pass.md`.
+
 A brief states what to change, what must stay the same, the exact deliverable (for example the single draft
 image) and "write only inside roxy3d/". It ends with a STATUS line.
 
