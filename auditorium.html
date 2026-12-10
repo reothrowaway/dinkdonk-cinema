@@ -198,6 +198,12 @@
   /* purple Cabge (owner 11 Nov 2026), as in the lobby */
   .w.purple .aura { background: radial-gradient(closest-side, rgba(200, 140, 255, .5), rgba(160, 90, 240, .34) 50%, rgba(140, 60, 230, 0)); }
   .w.purple .aura i { background: #f6ecff; box-shadow: 0 0 5px 2px rgba(200, 150, 255, .9); }
+  /* DGG's WEOW and Cabge are one picture each since Dec 2026 (the old sheets' gold and purple cells are gone; glorp's
+     sheet still has its gold cell at x 166): a rare WEOW or Cabge gets its face tinted instead (data-tint on the face,
+     set by gild; the WebGL auditorium bakes the same filter into its atlas, shared/gl-emotes.js 'tint:' keys).
+     Owner, 10 Dec 2026, after the club's golden WEOW Dear Leader: "Yes, fix it". */
+  .em > [data-tint="gold"] { filter: sepia(1) saturate(3.4) hue-rotate(-12deg) brightness(1.12) contrast(1.05); }
+  .em > [data-tint="purple"] { filter: sepia(1) saturate(3) hue-rotate(228deg) brightness(1.02) contrast(1.05); }
   #names .nm.purple { color: #d9a8ff !important; text-shadow: 0 0 6px rgba(170, 90, 255, .9); }
   /* popcorn / soda (the lobby's rendered item sprites) and the phone some seated chatters check */
   .w .item { position: absolute; pointer-events: none; }
@@ -1813,9 +1819,11 @@
           out.push({ kind: gold ? 5 : 6, z: g.zi, alpha: w.alpha * tw * ad, quad: [pt(m, -hw, -hw), pt(m, hw, -hw), pt(m, -hw, hw), pt(m, hw, hw)] });
         }
       }
-      // (a rare chatter wears DGG's own gold/purple cell of the sheet: the page sets it on the face; the atlas samples it)
+      // (a rare chatter wears DGG's own gold/purple cell of the sheet, or a tinted face where the sheet has none: the
+      // page sets it on the face; the atlas samples the cell or bakes the tint)
       const face = w.rare ? w.em.firstElementChild : null;
-      const key = w.dozing ? `sleep:${w.emName}` : face?.style.backgroundPosition ? `pos:${w.emName}@${face.style.backgroundPosition}` : w.emName;
+      const key = w.dozing ? `sleep:${w.emName}` : face?.dataset.tint ? `tint:${face.dataset.tint}:${w.emName}`
+        : face?.style.backgroundPosition ? `pos:${w.emName}@${face.style.backgroundPosition}` : w.emName;
       const inf = E.info(key);
       if (!inf || inf === 'pending') glMiss.add(key);
       if (inf && inf !== 'pending') {
@@ -2010,9 +2018,11 @@
           out.push({ kind: gold ? 5 : 6, z: g.zi, alpha: w.alpha * tw * ad, quad: [pt(m, -hw, -hw), pt(m, hw, -hw), pt(m, -hw, hw), pt(m, hw, hw)] });
         }
       }
-      // (a rare chatter wears DGG's own gold/purple cell of the sheet: the page sets it on the face; the atlas samples it)
+      // (a rare chatter wears DGG's own gold/purple cell of the sheet, or a tinted face where the sheet has none: the
+      // page sets it on the face; the atlas samples the cell or bakes the tint)
       const face = w.rare ? w.em.firstElementChild : null;
-      const key = w.dozing ? `sleep:${w.emName}` : face?.style.backgroundPosition ? `pos:${w.emName}@${face.style.backgroundPosition}` : w.emName;
+      const key = w.dozing ? `sleep:${w.emName}` : face?.dataset.tint ? `tint:${face.dataset.tint}:${w.emName}`
+        : face?.style.backgroundPosition ? `pos:${w.emName}@${face.style.backgroundPosition}` : w.emName;
       const inf = E.info(key);
       if (!inf || inf === 'pending') glMiss.add(key);
       if (inf && inf !== 'pending') {
@@ -2427,9 +2437,11 @@
   // ?goldtest=1 (test only, to look at it when nobody wears WEOW): one arrival in five is dressed in WEOW.
   const GOLD_P = q.has('gold') ? clamp(Number(q.get('gold')) || 0, 0, 1) : 1 / 20;
   const GOLD_TEST = q.has('goldtest') && q.get('goldtest') !== '0';   // =1: WEOW, =cabge: Cabge (the purple one)
-  const GOLD_X = { WEOW: 166, glorp: 166 };
+  // 'tint': no rare cell, the face is tinted (DGG's WEOW is one 36x35 picture since Dec 2026, its gold cell at x 166
+  // gone; glorp's sheet keeps it): data-tint on the face, CSS above, and the WebGL atlas key 'tint:<kind>:<emote>'
+  const GOLD_X = { WEOW: 'tint', glorp: 166 };
   // Purple Cabge (owner, 11 Nov 2026), as in the lobby: DGG's purple cabbage (x 42 of the Cabge sheet), 1 in 20.
-  const PURPLE_X = { Cabge: 42 };
+  const PURPLE_X = { Cabge: 'tint' };   // (was x 42 of the old 84x30 sheet; Cabge is one 36x30 picture since Dec 2026)
   function gild(w) {
     if (w.jan || w.crew || w.usher) return;
     const r = w.goldRoll ?? 1;
@@ -2438,8 +2450,9 @@
     w.gold = true;
     w.rare = k;
     if (k === 'purple') w.el.classList.add('purple');
-    const face = w.em.firstElementChild;
-    if (face) face.style.backgroundPosition = `-${(k === 'purple' ? PURPLE_X : GOLD_X)[w.emName]}px 0`;
+    const face = w.em.firstElementChild, cell = (k === 'purple' ? PURPLE_X : GOLD_X)[w.emName];
+    if (face && cell === 'tint') face.dataset.tint = k;
+    else if (face) face.style.backgroundPosition = `-${cell}px 0`;
     const d = Math.round(w.emH * 2.5);   // the lobby's 124 px around a 50 px emote
     w.aura = h('div', 'aura');
     w.aura.style.cssText = `left:${-d / 2}px;top:${-w.emH / 2 - d / 2}px;width:${d}px;height:${d}px`;

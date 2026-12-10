@@ -207,6 +207,9 @@
   }
 
   // ---------- one atlas per WebGL context ----------
+  // the rare looks' face tints ('tint:' keys; keep equal to the pages' .em > [data-tint] filters)
+  const TINTS = { gold: 'sepia(1) saturate(3.4) hue-rotate(-12deg) brightness(1.12) contrast(1.05)',
+    purple: 'sepia(1) saturate(3) hue-rotate(228deg) brightness(1.02) contrast(1.05)' };
   function create(gl, { cellH = 128, tag = 'gl-emotes' } = {}) {
     const tex = gl.createTexture();
     gl.bindTexture(gl.TEXTURE_2D, tex);
@@ -245,8 +248,12 @@
       // 'pos:<name>@<background-position>': a fixed cell of the sheet (the page's gold WEOW / purple Cabge)
       const at = key.startsWith('pos:') ? key.indexOf('@') : -1;
       const posName = at > 0 ? key.slice(4, at) : null, pos = at > 0 ? key.slice(at + 1) : null;
+      // 'tint:<gold|purple>:<name>': the emote with its face tinted (the page's golden WEOW / purple Cabge since DGG's
+      // Dec 2026 sheets have no rare cell; the same filter as the page's .em > [data-tint] CSS, baked into the cell)
+      const tc = key.startsWith('tint:') ? key.indexOf(':', 5) : -1;
+      const tint = tc > 0 ? TINTS[key.slice(5, tc)] || null : null, tintName = tc > 0 ? key.slice(tc + 1) : null;
       const limit = (p, ms) => Promise.race([p, new Promise((r) => setTimeout(() => r(null), ms))]);
-      limit((item ? plainFrames(key.slice(4)) : emoteFrames(sleeper || posName || key, !!sleeper, pos)).catch(() => null), 6000)
+      limit((item ? plainFrames(key.slice(4)) : emoteFrames(sleeper || posName || tintName || key, !!sleeper, pos)).catch(() => null), 6000)
         .then((job) => enqueue(pack(job)));
       function* pack(job) {
         const w = job?.w || 40, h = job?.h || 30;
@@ -274,7 +281,9 @@
               ctx.translate(-job.origin[0], -job.origin[1]);
             }
             ctx.globalAlpha = fr.op;
+            if (tint) ctx.filter = tint;
             ctx.drawImage(fr.src, fr.sx, fr.sy, fr.sw, fr.sh, 0, 0, w, h);
+            if (tint) ctx.filter = 'none';
             if (sleeper) window.SB?.drawSleepLids?.(ctx, sleeper);
           } else if (!item) {
             ctx.fillStyle = 'rgba(30,26,48,.85)';
