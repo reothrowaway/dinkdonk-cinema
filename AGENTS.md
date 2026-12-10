@@ -96,6 +96,14 @@ to fill it, and look at it (screenshot) and at the browser console (it should sh
 
 ## Model assignments for art
 
+**From 10 Dec 2026 every Codex job runs on GPT-6.2 Sol at high effort, and every Codex job stops at 90% weekly
+usage** (owner, 10 Dec 2026: "we need to start chilling with Astra because the usage is getting kind of high ...
+everything else is done on 6.2 sol, high, and ... everything stops after 90% usage"). This covers all Codex work:
+design and Blender jobs, code jobs and QA passes. Run them with `codex exec -m gpt-6.2-sol -c model_reasoning_effort=high`
+(normal speed, default service tier). Wherever this file or a brief says Astra or Terra, read GPT-6.2 Sol at high
+effort; the workflow, briefs, reviews and usage watch stay the same. Jobs that were already running on Astra when the
+owner said this finish on Astra, under the 90% stop.
+
 **All design and visual work goes to GPT-6.2 Astra (owner, 28 Nov 2026).** Every design or visual job, in both rooms
 and for every item, scene, prop, look, sprite or animation, is Astra's, at **high effort** and **normal speed**
 (default service tier). That includes the Blender work Claude Fable 5.2 used to do (the 12 Nov assignment, now
@@ -116,7 +124,7 @@ itself and does not hand it to Fable. Every design follows one workflow
 Claude (Opus 5.5) orchestrates: it writes the briefs (`roxy3d/ASTRA-NN-*.md`), runs the Astra jobs, gets the
 independent reviews, checks the results, wires approved art into the pages and ships it.
 
-**QA passes go to GPT-6.1 Terra at ultra effort** (owner, 8 Dec 2026, after its first full QA of the Anything Else?
+**QA passes went to GPT-6.1 Terra at ultra effort; since 10 Dec 2026 they run on GPT-6.2 Sol, high (rule above)** (owner, 8 Dec 2026, after its first full QA of the Anything Else?
 club: "terra as QA was actually ok, we'll keep using it in the future for QA"). Claude writes the QA brief (report
 only, real chat, its own ports, no owner apps), runs it with `codex exec -m gpt-6.1-terra -c
 model_reasoning_effort=ultra`, watches the Codex weekly usage, then checks every finding against the code before
@@ -149,7 +157,7 @@ folder on the same PC, often at the same time.
   working session, and every 5 minutes while an Astra job runs (owner, 28 Nov 2026; Claude starts
   `bash roxy3d/tools/codex-usage-watch.sh <job output folder>` in the background, which logs each reading and wakes
   Claude at 90% used, at 95% used and when the job ends). As soon as less than 10% remains (90% or more used), Claude tells the owner so the owner can act.
-  Astra pauses at a clean point when 5% or less remains (95% or more used), owner, 28 Nov 2026.
+  Every Codex job stops at a clean point once 90% or more is used (owner, 10 Dec 2026; it was a pause at 95%).
   The owner has Codex usage resets: a low reading is a reason to tell the owner, not to move work away from Astra.
 - **Hand-offs.** Leave work so the other agent can continue it without asking: a `PROGRESS.md` entry with what
   changed, what was checked, and what is open or unverified. Notes from art jobs go in `roxy3d/NOTES-NN.md` as before.
@@ -219,7 +227,7 @@ From the owner, 7-18 Nov 2026. They apply to every agent.
   auditorium, also measure the lights going down and coming up, including zooms during the fades. Report frame
   timing during the moves and fades separately from the settled-room baseline.
 - Preserve visual fidelity when fixing stutter. Compare the original and candidate at wide and close framing and during lighting changes before promoting a performance fix.
-- During extended Codex runs, check the account’s weekly usage and pause at a clean point with 5% remaining (owner, 28 Nov 2026).
+- During extended Codex runs, check the account’s weekly usage and stop at a clean point at 90% used (owner, 10 Dec 2026; was 95%).
 - More RAM or VRAM for less stutter is fine; note the memory cost in `PROGRESS.md`.
 - Check the baseline against what a normal scene should look like (people outside, chatting, at the jukebox), using
   a page that has been open a while and the room record (`/ctl/room-state`, `/ctl/room-roster`). Fix causes, not
