@@ -4848,3 +4848,17 @@ pass at its request). Live files backed up in `backups/xmas-ship-10dec/` (list i
   next start-all (shared/settings.js labels need that server start too).
 - Note for next time: the zip's own chat relay (or `scratchpad/relay`, `DGG_OBS_PORT=<port> node server.js`) gives real
   chat for tests when the owner's 18765 is down.
+
+10 Dec 2026 ~23:00 — (Claude) **Seat-edge transition change recorded in the portable QA OBS** (owner: "Yes, record it").
+- The portable OBS (`roxy3d/qa-night/obs-portable`, OBS 32.2.2) no longer started: its `data/` and `obs-plugins/` folders
+  were empty since 9 Dec 08:59 (not in the Y: move log). Restored both from the identical archived copy
+  `Y:\Angelthump-archive\standby\roxy3d\qa-night\astra06\obs` (same obs.dll SHA-256); it runs again (websocket 4466).
+- Setup: test server 18771 (live code) with a test relay on 18772 (`dist/DinkDonk-Cinema/chat-relay`, DGG_OBS_PORT),
+  pages `?relay=127.0.0.1:18772`, `obs-rec-fly.mjs`. The first take showed no flight; through a console-logging proxy
+  (18779) the next takes flew normally (no error was ever logged; cause of the first miss unknown).
+- Three takes through the proxy, swapping only `shared/transition.js`: the original (backup), the shipped fix (3x3
+  depth share) and a candidate (sub-texel tent). At the landing the original punches red speckle holes through seated
+  emotes along the seat backs; the shipped fix is clean with soft edges; the candidate is only marginally smoother, so
+  it was dropped (not shipped). Videos: `qa-night/rec/fly-xmas-seatfix-10dec-720p.mp4` (shipped, 720p, 20 MB) and
+  `qa-night/rec/seat-edges-before-after-10dec.mp4` (landing close-up, before | after). 0 skipped frames in all takes.
+- Not recorded: the T1/T2/T3 screen shots (they need the QA bridge setup); they use the same change in aud-shots.js.
