@@ -4367,7 +4367,9 @@
   // and stays while the lights are down. Lights down on its own keeps the wide shot. Always the same
   // framing, so OBS's corner-pin of the film can use these zoomed corners. No automatic follows meanwhile (F, R and
   // the control panel still cut away; W / "wide" cancels the shot until the lights go down again).
-  const onScreen = (now) => director.on && director.screenAt > 0 && now >= director.screenAt && !!screenPoly;
+  // the push onto the screen (Film, Push to the screen) works with the Automatic director off too: that switch only
+  // decides the automatic guest follows (owner, 10 Dec 2026)
+  const onScreen = (now) => director.screenAt > 0 && now >= director.screenAt && !!screenPoly;
   function screenShot() {
     const xs = screenPoly.map((p) => p[0]), ys = screenPoly.map((p) => p[1]);
     const x0 = Math.min(...xs), x1 = Math.max(...xs), y0 = Math.min(...ys), y1 = Math.max(...ys);
@@ -4843,8 +4845,9 @@
           preshowEvents?.request(c.event, c.requestId);
         break;
       case 'phase': {
-        // Film again after Movie / Film outro: push in now (the lights are already down, so no 10 s wait)
-        const again = c.value === 'film' && show.phase === 'film' && (show.shot !== 'push' || show.lightsOn || !!show.house);
+        // Film again after Movie / Film outro / Wide shot: push in now (the lights are already down, so no 10 s wait;
+        // Wide shot clears the push, owner 10 Dec 2026)
+        const again = c.value === 'film' && show.phase === 'film' && (show.shot !== 'push' || show.lightsOn || !!show.house || !director.screenAt);
         if (c.value === show.phase) { show.lightsOn = false; show.house = ''; }   // the scene's own button sets its lights again
         if (c.value === 'film') { HouseNotice.forget(show); show.screen = 'auto'; show.intermissionUntil = 0; }   // Film puts the film on the screen
         setPhase(c.value, true);
@@ -5081,7 +5084,7 @@
       const f = director.follow;
       // obs: this screen is the OBS source (the panel shows it before a bigger preview tab)
       const body = { id: pageId, page: 'auditorium', ts: Date.now(), size: [innerWidth, innerHeight], obs: !!window.obsstudio,
-        timedShow: preshowEvents && { event: preshowEvents.status().event, cue: preshowEvents.status().cue },
+        timedShow: preshowEvents && eventShowState(preshowEvents.status()),
         settings: currentSettings(), urlSettings,   // the panel shows what this screen uses, and its URL's values
         preshow: { phase: show.phase, shot: show.shot, lightsOn: show.lightsOn, house: show.house, lightsDown: houseDark, push: pushWanted, houseOut, auto: show.auto, download: show.download, alwaysGreen,
           screen: show.screen, noticeText: show.noticeText || '', intermissionRemaining: breakSeconds(), litter: show.litter, litterIn: litterIn(), litterPieces: litterShown },
@@ -5683,6 +5686,45 @@
   // pixels. Only these chatters: a layer for every chatter thrashed tile memory when zoomed in (see .w in the styles).
   // Checked 40 chatters at a time, so a new emote or a nap is picked up within about 2 s.
   const ANIMLAYER = q.get('animlayer') !== '0';
+  // why a requested event is still waiting, in plain words for the panel's Run event line (owner, 10 Dec 2026); the
+  // same checks, in the same order, as the events' ready() and canStart() below
+  const PHASE_NAMES = { seating: 'Seating', dim: 'Pre-show', film: 'Film', up: 'After the film' };
+  function eventWhy(kind) {
+    const now = 'now: ' + (PHASE_NAMES[show.phase] || show.phase);
+    if (show.discussion) return 'the audience Q&A is on';
+    if (!L || !screenPoly) return 'the room is still loading';
+    if (houseOut) return 'everyone is leaving (house out)';
+    if (shotsActive) return 'a screen shot (T1/T2/T3) is playing';
+    if (director.follow || director.wantNext) return 'the camera is following someone';
+    if (director.outro) return 'the camera is easing out after the film';
+    if (alwaysGreen && kind !== 'popcorn-run' && kind !== 'aisle-vendor') return 'the screen is set to always green';
+    if (kind === 'phone-check') {
+      if (show.phase !== 'dim' || !dark()) return 'it needs Pre-show with the lights down (' + now + ')';
+      if (!$('stage').classList.contains('dim-done')) return 'the lights are still going down';
+      if (show.screen !== 'auto') return 'the screen is held on one slide';
+      if (show.intermissionUntil) return 'an intermission is running';
+      if (pushWanted || shotCam) return 'the camera is on the screen';
+    } else if (kind === 'popcorn-run' || kind === 'aisle-vendor' || kind === 'interval-ices') {
+      if (!HALL_ON) return 'the hallway is switched off';
+      if (kind === 'popcorn-run' && !dark()) return 'it needs the lights down';
+      if (kind === 'aisle-vendor' && show.phase !== 'seating') return 'it needs Seating (' + now + ')';
+      if (kind === 'interval-ices' && !(show.intermissionUntil > Date.now())) return 'it needs a running intermission';
+    } else if (kind === 'beach-ball') {
+      if (show.phase !== 'seating') return 'it needs Seating (' + now + ')';
+      if (show.screen !== 'auto') return 'the screen is held on one slide';
+      if (show.intermissionUntil) return 'an intermission is running';
+    } else {
+      if (filmOnScreen()) return 'the film is on the screen';
+      if (show.phase !== 'seating' && show.phase !== 'up') return 'it needs Seating or After the film (' + now + ')';
+    }
+    if (hall.snacker || walkers.has('#vendor') || hall.cleaning) return 'the hallway staff are busy';
+    return 'looking for guests who can take part';
+  }
+  function eventShowState(st) {   // (a declaration: postState above may run first)
+    const cue = st.cue, out = { event: st.event, cue };
+    if (cue && ['waiting', 'unavailable'].includes(cue.state)) try { out.why = eventWhy(cue.kind); } catch { /* not ready */ }
+    return out;
+  }
   const timedPreshows = q.get('events') !== '0' && (!q.has('event') || q.get('events') === '1');
   {
     Promise.all([import('./concepts/cinema-mods/preshow/house-events.js'), import('./concepts/cinema-mods/preshow/phone-check.js')]).then(([{ createHouseEvents }, { startPhoneCheck, availablePhoneUsher }]) => {

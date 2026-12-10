@@ -101,6 +101,18 @@
       ivec2 t = ivec2(clamp(floor(px.x * 0.5), 0.0, 959.0), 1080.0 + clamp(floor(px.y * 0.5), 0.0, 539.0));
       float myQ = log(max(vZ, uNear) / uNear) / log(uFar / uNear) * 254.0;
       float hidden = sceneQ(t) < myQ - uTol ? 1.0 : 0.0;
+      // a sprite's own pixels: the share of the 3x3 depth texels around it that stand in front (tent weights), as the
+      // film screen's cover below. The depth is half resolution and video-compressed: one texel per pixel cut seated
+      // emotes along the seat backs in 2 px blocks that changed every frame (owner, 10 Dec 2026)
+      if (vAnchor.z < 0.5) {
+        ivec2 tc = ivec2(clamp(floor(px * 0.5), vec2(1.0), vec2(958.0, 538.0))) + ivec2(0, 1080);
+        float vis = 0.0;
+        for (int dy = -1; dy <= 1; dy++) for (int dx = -1; dx <= 1; dx++) {
+          float w = (dx == 0 ? 2.0 : 1.0) * (dy == 0 ? 2.0 : 1.0);
+          vis += w * (sceneQ(tc + ivec2(dx, dy)) < myQ - uTol ? 0.0 : 1.0);
+        }
+        hidden = 1.0 - vis / 16.0;
+      }
       float a = card.a * vAlpha * mix(1.0, uGhost, hidden);
       if (a < 0.01) discard;
       o = vec4(card.rgb * a, a);

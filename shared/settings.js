@@ -23,11 +23,11 @@ const text = (key, label, max, group, hint = '') => ({ key, label, kind: 'text',
 // where a chat bubble sits (owner, 18 Nov 2026): static = right above its chatter, newer ones may cover older ones
 // (the default); leash = moves aside to stay free but at most ~170 px away, with a line to the chatter; stack = the old
 // free layout (bubbles could end up far from their chatter)
-const BUBMODE = pick('bubmode', 'Bubble placement', [['static', 'Above the chatter (may overlap)'], ['leash', 'Kept free, on a short leash'], ['stack', 'Old free layout']], 'static', 'Look');
-const BUBSTYLE = pick('bubstyle', 'Bubble look', [[0, 'Old dialog box'], [1, 'Marquee'], [2, 'Ticket stub'], [3, 'Neon'], [4, 'Comic'], [5, 'RPG window']], 3, 'Look');
-const JANIDLE = num('janidle', 'Janny clocks off after', 20, 3600, 10, 600, 'People', 's without a message');
+const BUBMODE = pick('bubmode', 'Where chat bubbles sit', [['static', 'Right above the chatter (bubbles may overlap)'], ['leash', 'Moved aside to stay readable, with a line to the chatter'], ['stack', 'Old free layout (can end up far from the chatter)']], 'static', 'Look');
+const BUBSTYLE = pick('bubstyle', 'Chat bubble style', [[0, 'Old dialog box'], [1, 'Marquee'], [2, 'Ticket stub'], [3, 'Neon'], [4, 'Comic'], [5, 'RPG window']], 3, 'Look');
+const JANIDLE = num('janidle', 'A janny (mod) goes home after', 20, 3600, 10, 600, 'People', 'seconds without chatting');
 // the wide shot's own zoom (owner, 11 Nov 2026): the camera's resting view; follows and the film push are not changed
-const WIDEZOOM = num('widezoom', 'Wide shot zoom', 1, 1.6, 0.01, 1, 'Look', '1 = the whole scene');
+const WIDEZOOM = num('widezoom', 'Wide shot zoom', 1, 1.6, 0.01, 1, 'Look', '1 = the whole room fits; higher = a little closer');
 // IDs and labels match the Preset selector in concepts/vaporwave/cinema-looks.shader.
 const FILTER_OPTIONS = [['off', 'Off'], ...[
   'After-hours mall', 'Pearl diffusion', 'Chrome & cyan', 'Pink halation', 'Miami dusk',
@@ -36,44 +36,44 @@ const FILTER_OPTIONS = [['off', 'Off'], ...[
 ].map((name, index) => [String(index), name])];
 function cinemaFilters(initial) {
   return [
-    pick('cinemaFilter', 'Manual look', FILTER_OPTIONS, initial, 'Cinema filters'),
-    bool('filterDirector', 'Auto', true, 'Cinema filters'),
-    num('filterSeconds', 'Interval (seconds)', 5, 600, 1, 30, 'Cinema filters'),
+    pick('cinemaFilter', 'Filter', FILTER_OPTIONS, initial, 'Cinema filters'),
+    bool('filterDirector', 'Change automatically', true, 'Cinema filters'),
+    num('filterSeconds', 'Change every (seconds)', 5, 600, 1, 30, 'Cinema filters'),
   ].map(def => ({ ...def, card: 'filters' }));
 }
 
 // which chatters wear their name (owner, 7 Dec 2026, from a chatter's suggestion): names that would overlap take turns
-const names = (def) => pick('names', 'Names', [['always', 'Everyone (overlaps take turns)'], ['recent', 'After arriving or chatting'],
-  ['off', 'Off (jannies and the followed chatter only)']], def, 'People');
+const names = (def) => pick('names', 'Name tags', [['always', 'Everyone (overlapping names take turns)'], ['recent', 'Only right after arriving or chatting'],
+  ['off', 'Off (only jannies and the followed chatter)']], def, 'People');
 const TIMED_EVENTS = { ...bool('timedEvents', 'Timed events', true, 'Director'), card: 'events' };
 
 const SCHEMA = {
   lobby: [
     // the street marquee's letterboard (lobby.html showMarquee): empty = the automatic film text, "-" = a blank line
-    text('marquee1', 'Marquee line 1', 40, 'Marquee', 'empty = tonight\'s film ("NOW SHOWING · title"); - = blank'),
-    text('marquee2', 'Marquee line 2', 40, 'Marquee', 'empty = screen and rating; - = blank'),
+    text('marquee1', 'Marquee line 1', 40, 'Marquee', 'leave empty for tonight\'s film ("NOW SHOWING · title"); type - for a blank line'),
+    text('marquee2', 'Marquee line 2', 40, 'Marquee', 'leave empty for the screen and rating; type - for a blank line'),
     // (owner, 28 Nov 2026: the 'look' setting, Normal or Moody lobby, is retired; the moody lobby is the only lobby. A
     // stored 'look' value is ignored by the pages.)
     TIMED_EVENTS,
     ...cinemaFilters('12'),
     BUBSTYLE,
     BUBMODE,
-    num('bubbles', 'Bubbles on screen at most', 2, 14, 1, 8, 'Look', 'the oldest fades for a new one'),
+    num('bubbles', 'Most chat bubbles at once', 2, 14, 1, 8, 'Look', 'when full, the oldest bubble fades out for a new one'),
     WIDEZOOM,
-    num('seethru', 'See-through when zoomed in', 0, 1, 0.05, 0.75, 'Look', 'street marquee and front glass; 0 = solid, 1 = gone'),
-    bool('pollscreen', 'Poll screen on the back wall', true, 'Look', 'off hides it (the Poll screen card still rolls it up/down)'),
+    num('seethru', 'Front fades when zoomed in', 0, 1, 0.05, 0.75, 'Look', 'how much the street marquee and front glass fade so you see inside: 0 = not at all, 1 = fully gone'),
+    bool('pollscreen', 'Poll screen on the back wall', true, 'Look', 'off hides the screen; the Poll screen buttons still lower and raise it'),
     // owner, 15 Nov 2026: "zoom in into the poll screen a little bit more" (lobby-qa.html pollZoom; 1 = as before)
-    num('pollzoomx', 'Poll screen zoom', 0.5, 2.5, 0.05, 1, 'Look', 'Zoom to the poll, on top of the Zoom slider: 1 = as before, 2 = twice as close'),
+    num('pollzoomx', 'Poll screen zoom', 0.5, 2.5, 0.05, 1, 'Look', 'how close "Zoom to the poll" goes, on top of the camera Zoom: 1 = normal, 2 = twice as close'),
     names('always'),
-    num('crowd', 'Crowd before new chatters are thinned', 0, 60, 1, 14, 'People', 'people outside or in line; 0 = never thin'),
-    num('quit', 'Chance to give up in the ticket line', 0, 1, 0.01, 0.06, 'People', '0-1, for people joining the line'),
-    pick('janitor', 'Janitor', [['none', "Only mods' jannies"], ['always', 'cpMOP penguin always'], ['3d', 'Rendered 3D janitor']], 'none', 'People'),
+    num('crowd', 'Crowd limit outside', 0, 60, 1, 14, 'People', 'once this many people are outside or in the ticket line, fewer new chatters walk in; 0 = no limit'),
+    num('quit', 'Chance to give up in the ticket line', 0, 1, 0.01, 0.06, 'People', '0 = nobody, 1 = everyone; 0.06 = about 6 in 100 who join the line walk off'),
+    pick('janitor', 'Who mops the lobby', [['none', 'Only mods (jannies)'], ['always', 'Always the cpMOP penguin'], ['3d', 'The 3D janitor']], 'none', 'People'),
     JANIDLE,
     pick('morerain', 'Extra rain', [[5, 'Follows the weather'], [0, 'Off'], [1, 'Steady'], [2, 'Downpour'], [3, 'Curtains'], [4, 'Deluge']], 5, 'Weather'),
     num('moreraingain', 'Extra-rain brightness', 0.1, 4, 0.1, 1, 'Weather'),
-    num('rainspeed', 'Rain fall speed', 0, 2, 0.02, 0, 'Weather', '0 = follows the weather'),
-    num('rainfps', 'Extra-rain steps per second', 0, 120, 1, 24, 'Weather', '0 = every display frame'),
-    num('weather', 'Weather clock speed', 0.1, 100, 0.1, 1, 'Weather', 'x faster, for testing'),
+    num('rainspeed', 'Rain fall speed', 0, 2, 0.02, 0, 'Weather', '0 = set by the weather'),
+    num('rainfps', 'Extra-rain animation rate', 0, 120, 1, 24, 'Weather', 'steps per second; lower is lighter on the PC; 0 = every frame'),
+    num('weather', 'Weather clock speed', 0.1, 100, 0.1, 1, 'Weather', 'for testing: 1 = normal, 10 = the weather changes 10 times faster'),
     pick('mist', 'Splash mist', [[0, 'Off'], [1, 'Sparkle'], [2, 'Edge spray'], [3, 'Lamp-lit mist'], [4, 'Wind sheets']], 0, 'Weather'),
     num('mistgain', 'Mist brightness', 0.1, 4, 0.1, 1, 'Weather'),
   ],
@@ -82,20 +82,20 @@ const SCHEMA = {
     ...cinemaFilters('1'),
     BUBSTYLE,
     BUBMODE,
-    bool('screen', 'Screen always green', false, 'Look', 'never the pre-show slides'),
-    pick('slidefade', 'Pre-show slide change', [['cross', 'Cross-fade'], ['seq', 'Fade out, then in']], 'cross', 'Look'),
+    bool('screen', 'Screen always green', false, 'Look', 'a plain green screen all the time, never the pre-show slides'),
+    pick('slidefade', 'How pre-show slides change', [['cross', 'Cross-fade'], ['seq', 'Fade out, then in']], 'cross', 'Look'),
     num('sitscale', 'Seated emote size', 0.5, 2, 0.05, 1.2, 'Look'),
-    num('sitz', 'Seated emote lift', 0, 120, 1, 48, 'Look', 'px above the seat'),
+    num('sitz', 'Seated emote height', 0, 120, 1, 48, 'Look', 'pixels above the seat'),
     WIDEZOOM,
     names('recent'),
-    num('leave', 'Dozers go home when full after', 0, 240, 1, 0, 'People', 'min quiet; 0 = off'),
-    num('doze', 'Nod off after', 10, 7200, 10, 600, 'People', 's quiet (x0.8-1.6 each)'),
-    num('chatty', 'Phone out in the dark after', 2, 20, 1, 3, 'People', 'messages within a minute'),
-    num('phones', 'Share who carry a phone', 0, 1, 0.05, 0.3, 'People', '0-1, for new arrivals'),
-    num('kick', 'Chance an usher visit ends in a kick', 0, 1, 0.05, 0.5, 'People'),
+    num('leave', 'Sleepers give up their seat when the cinema is full', 0, 240, 1, 0, 'People', 'when every seat is taken and people wait outside, someone asleep (silent) this many minutes goes home; 0 = never'),
+    num('doze', 'Fall asleep after', 10, 7200, 10, 600, 'People', 'seconds without chatting (each person varies: 0.8 to 1.6 times this)'),
+    num('chatty', 'Phone comes out in the dark after', 2, 20, 1, 3, 'People', 'this many chat messages within one minute'),
+    num('phones', 'How many people carry a phone', 0, 1, 0.05, 0.3, 'People', '0 = nobody, 1 = everyone; 0.3 = about 3 in 10 new arrivals'),
+    num('kick', 'Chance an usher visit ends in a kick', 0, 1, 0.05, 0.5, 'People', '0 = never, 1 = always'),
     JANIDLE,
     // where the mopping mods work (owner, 15 Nov 2026); the panel's status line shows where they are now
-    pick('janarea', 'Janny area', [['auto', 'Auto: at the screen while lights are down / film / shots, else the front floor'],
+    pick('janarea', 'Where the jannies mop', [['auto', 'Auto: by the screen while the lights are down, the film or a shot plays; otherwise the front floor'],
       ['screen', 'Around the screen'], ['front', 'Front floor'], ['all', 'Whole cinema and the hallway']], 'auto', 'People'),
   ],
 };

@@ -1,7 +1,7 @@
 (() => {
   'use strict';
   const storageKey='dinkdonk.show-caller.v1';
-  const label={ready:'Standby',called:'Sent',waiting:'Waiting for the room',playing:'Playing',finished:'Finished',
+  const label={ready:'Next up',called:'Sent',waiting:'Waiting for the room',playing:'Playing',finished:'Finished',
     interrupted:'Interrupted',unavailable:'Could not start',unconfirmed:'Awaiting confirmation',skipped:'Skipped'};
   const active=s=>['called','waiting','playing','unconfirmed'].includes(s);
   const roomName=room=>room==='lobby'?'Lobby':'Auditorium';
@@ -69,7 +69,7 @@
         }));
       }
       const r=selected();
-      $('standby').textContent=r?(active(r.state)?label[r.state]:'Standby')+' · '+roomName(r.room)+' · '+names[r.room][r.kind]:
+      $('standby').textContent=r?(active(r.state)?label[r.state]:'Next up')+' · '+roomName(r.room)+' · '+names[r.room][r.kind]:
         rows.length?'Cue list complete.':'Add an event to begin.';
       $('go').disabled=locked||!r||active(r.state)||!compatible(r.room);
       $('skip').disabled=locked||!r;$('skip').textContent=r&&active(r.state)?'Release this cue':'Skip next cue';
