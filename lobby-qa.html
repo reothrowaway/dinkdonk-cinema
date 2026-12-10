@@ -110,6 +110,12 @@
   .aura i { position: absolute; width: 5px; height: 5px; border-radius: 50%; background: #fffbe0;
     box-shadow: 0 0 6px 2px rgba(255, 220, 110, .9); animation: twinkle 1.2s ease-in-out infinite; }
   @keyframes twinkle { 0%, 100% { transform: scale(.2); opacity: 0; } 50% { transform: scale(1); opacity: 1; } }
+  /* DGG's WEOW and Cabge are one picture each since Dec 2026 (the old sheets' gold and purple cells are gone; glorp's
+     sheet still has its gold cell at x 166): a rare WEOW or Cabge gets its face tinted instead (data-tint on the face,
+     set by gild; the WebGL auditorium bakes the same filter into its atlas, shared/gl-emotes.js 'tint:' keys).
+     Owner, 10 Dec 2026, after the club's golden WEOW Dear Leader: "Yes, fix it". */
+  .em > [data-tint="gold"] { filter: sepia(1) saturate(3.4) hue-rotate(-12deg) brightness(1.12) contrast(1.05); }
+  .em > [data-tint="purple"] { filter: sepia(1) saturate(3) hue-rotate(228deg) brightness(1.02) contrast(1.05); }
   .umbs { position: absolute; display: none; pointer-events: none; }
   .w.out .umbs { display: block; }
   /* lobby props drawn by the page (queue 65): the Dear Leader portrait (L38), two posters on the corridor's end wall
@@ -1513,12 +1519,14 @@
   const GOLD_P = q.has('gold') ? clamp(Number(q.get('gold')) || 0, 0, 1) : 1 / 20;
   const GOLD_TEST = q.has('goldtest') && q.get('goldtest') !== '0';
   const GOLD_TEST_EM = q.get('goldtest') === 'cabge' ? 'Cabge' : 'WEOW';   // ?goldtest=cabge: dressed in Cabge (the purple one)
-  const GOLD_X = { WEOW: 166, glorp: 166 };   // the gold cell in each sheet (glorp: queue 64, L27, same odds as WEOW)
+  // the gold cell in each sheet (glorp: queue 64, L27, same odds as WEOW); 'tint': no rare cell, the face is tinted
+  // (DGG's WEOW is one 36x35 picture since Dec 2026, its gold cell at x 166 gone: data-tint, CSS above)
+  const GOLD_X = { WEOW: 'tint', glorp: 166 };
   // Purple Cabge (owner, 11 Nov 2026: "just like the golden weow, there should be a similar purple cabge"): DGG's
   // Cabge sheet (84x30) holds the green cabbage at 0 and the purple one at x 42. A chatter wearing Cabge is the purple
   // one when the roll is under GOLD_P (1 in 20, as the golden WEOW). Everything the golden one gets (aura, name, the
   // bus and the director in the lobby) the purple one gets too: w.gold means "a rare one", w.rare says which.
-  const PURPLE_X = { Cabge: 42 };
+  const PURPLE_X = { Cabge: 'tint' };   // (was x 42 of the old 84x30 sheet; Cabge is one 36x30 picture since Dec 2026)
   function rareKind(w) {
     if (w.staff || w.jan || w.npc) return null;
     const r = w.goldRoll ?? 1;
@@ -1529,14 +1537,19 @@
   function gild(w) {
     const k = rareKind(w);
     const on = !!k;
+    // the face: DGG's rare cell, or the tint (set on every call: a new emote element starts plain)
+    const cell = on ? (k === 'purple' ? PURPLE_X : GOLD_X)[w.emName] : null;
+    const face = w.em?.firstElementChild;
+    if (face && (on || w.gold)) {
+      face.style.backgroundPosition = on && cell !== 'tint' ? `-${cell}px 0` : '';
+      if (on && cell === 'tint') face.dataset.tint = k; else delete face.dataset.tint;
+    }
     if (on === !!w.gold && k === (w.rare || null)) return;
     if (w.gold) { w.aura?.remove(); w.aura = null; }
     w.gold = on;
     w.rare = k;
     w.el.classList.toggle('gold', k === 'gold');
     w.el.classList.toggle('purple', k === 'purple');
-    const face = w.em?.firstElementChild;
-    if (face) face.style.backgroundPosition = on ? `-${(k === 'purple' ? PURPLE_X : GOLD_X)[w.emName]}px 0` : '';
     if (on) {
       w.aura = h('div', 'aura');
       for (const [x, y, d] of [[14, 30, 0], [96, 22, 0.4], [104, 78, 0.8], [22, 92, 0.2]]) {

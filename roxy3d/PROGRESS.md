@@ -4755,3 +4755,21 @@ real chat on 18771: Run event in dim played and finished, console clean. Backups
   `Desktop\Projects\customchat`, so `start-all.bat` could no longer find it. The launcher now tries the new path first
   and keeps the old one as a fallback. Started all three through `start-all.bat` (own windows): all listening,
   control panel 200. Local launcher only: the zip and the hosted edition do not ship it.
+
+## 10 Dec 2026: golden WEOW and purple Cabge, tinted (Claude)
+
+- Owner, after the club's golden WEOW Dear Leader: "Yes, fix it". DGG changed two sheets: WEOW is one 36x35 picture and
+  Cabge one 36x30 picture now, so the gold cell (x 166) and the purple cell (x 42) the pages pointed at are gone; the
+  rare ones showed a shifted, wrapped face. glorp's 278x28 sheet still has its gold cell at x 166 and keeps it.
+- `GOLD_X.WEOW` and `PURPLE_X.Cabge` are now `'tint'`: `gild` puts `data-tint="gold|purple"` on the face and the
+  pages' CSS tints it (`.em > [data-tint]`: sepia, saturate, hue-rotate); the aura, sparkles, gold name and bus are
+  unchanged. In the lobby `gild` sets or clears the face on every call (a new emote element starts plain). The WebGL
+  auditorium asks the atlas for `tint:<kind>:<emote>`; `shared/gl-emotes.js` bakes the same filter into that cell
+  (`TINTS`, Canvas 2D `ctx.filter`). The T1/T2/T3 screen shots draw plain faces, as before.
+- Files: lobby.html, lobby-qa.html, auditorium.html, auditorium-qa.html (same hunks), shared/gl-emotes.js (copy,
+  `node --check`, swapped in). Backups in `backups/tint-10dec/`.
+- Checked in headless Edge on a local hosted-edition build (18772, real DGG chat, `?gold=1` with `?goldtest=1` or
+  `=cabge`): golden WEOWs in the lobby and the WebGL auditorium, purple Cabges in the lobby, no console errors or
+  warnings. The local services (18770, 18765, 18790) were down at the time, so not checked on the live local server.
+- Not deployed or zipped by me: the Christmas-fixes session merges experimental/xmas-fixes and xmas-visual into main
+  next and redeploys and rezips, which carries this.
