@@ -49,6 +49,11 @@
   let lastNow = 0;
   const COLS = Math.floor(ATLAS / CELL_W), MAX_CARDS = COLS * Math.floor(ATLAS / CELL_H);
   const TOL = Number(q.get('flytol') ?? 0.35);
+  // a seated chatter's own backrest, as the page cuts them (auditorium.html BACK_DV, BACK_Z): world y = -(row v + 0.29),
+  // z = (row floor + 62) / ZPP. The depth test leaves out anything nearer than SEAT_GAP to them (?flyseatgap=; rows are
+  // 1.4 apart), so only that exact cut decides their seat back.
+  const BACK_DV = 0.29, BACK_Z = 62, NO_BACK = [0, -1e9, 0, 0], VSTRIDE = 18;
+  const SEAT_GAP = Number(q.get('flyseatgap') ?? 0.6);
   const GHOST = q.get('flyghost') === '1';
   const HOLD = Number(q.get('flyhold') ?? 4) * 1000;
   const FADE_NEAR = 0.35, FADE_LEN = 0.9;   // world units from the camera: fade out before the lens goes through someone
@@ -63,6 +68,15 @@
   const mul = (m, x, y, z) => [m[0] * x + m[1] * y + m[2] * z + m[3], m[4] * x + m[5] * y + m[6] * z + m[7],
     m[8] * x + m[9] * y + m[10] * z + m[11], m[12] * x + m[13] * y + m[14] * z + m[15]];
 
+  // [world y, world z] of the seat's backrest top (the page's cut), its u, and which neighbours the row has (1 left,
+  // 2 right; 0.8 apart, none across an aisle), or null
+  function seatBack(id) {
+    const [row, , us] = String(id).split(':');
+    const r = layout?.rows?.find((x) => x.row === row);
+    if (!r) return null;
+    const u = Number(us), has = (d) => (r.seat_u || []).some((x) => Math.abs(x - (u + d)) < 0.05);
+    return [-(r.v + BACK_DV), ((r.floor_zpx_world || 0) + BACK_Z) / ZPP, u, (has(-0.8) ? 1 : 0) + (has(0.8) ? 2 : 0)];
+  }
   function seatWorld(id) {
     const [row, , us] = String(id).split(':');
     const r = layout?.rows?.find((x) => x.row === row);
@@ -72,14 +86,15 @@
 
   // ---------- GL setup ----------
   const VS = `#version 300 es
-    in vec4 aClip; in vec2 aUv; in float aZ; in float aAlpha; in vec3 aAnchor;
-    out vec2 vUv; out float vZ; out float vAlpha; flat out vec3 vAnchor;
-    void main() { gl_Position = aClip; vUv = aUv; vZ = aZ; vAlpha = aAlpha; vAnchor = aAnchor; }`;
+    in vec4 aClip; in vec2 aUv; in float aZ; in float aAlpha; in vec3 aAnchor; in vec3 aWorld; in vec4 aBack;
+    out vec2 vUv; out float vZ; out float vAlpha; flat out vec3 vAnchor; out vec3 vWorld; flat out vec4 vBack;
+    void main() { gl_Position = aClip; vUv = aUv; vZ = aZ; vAlpha = aAlpha; vAnchor = aAnchor; vWorld = aWorld; vBack = aBack; }`;
   const FS = `#version 300 es
     precision highp float;
     uniform sampler2D uVid; uniform sampler2D uAtlas;
-    uniform vec2 uCanvas; uniform float uNear, uFar, uPeriod, uTol, uGhost;
-    in vec2 vUv; in float vZ; in float vAlpha; flat in vec3 vAnchor; out vec4 o;
+    uniform vec2 uCanvas; uniform float uNear, uFar, uPeriod, uTol, uGhost, uOrtho, uSeatGap; uniform vec3 uEye, uFwd;
+    const float SEAT_STEP = 0.8, BACK_HALF = 0.32;   // seats every 0.8 along a row (cinema_layout_13 seat_u); backs 0.64 wide
+    in vec2 vUv; in float vZ; in float vAlpha; flat in vec3 vAnchor; in vec3 vWorld; flat in vec4 vBack; out vec4 o;
     float sceneQ(ivec2 t) {
       float c = texelFetch(uVid, t, 0).r * 255.0;
       if (c > 254.5) return 1e9;                                 // no surface: nothing in front
@@ -94,6 +109,23 @@
       return best;
     }
     void main() {
+      // A seated chatter is cut by their own backrest exactly, from the seat's geometry, as the page cuts them (owner,
+      // 10 Dec 2026): the video's depth is half resolution and compressed, and along the seat backs it cut the emotes in
+      // 2 px blocks that shimmered while the camera moved. d > 0: this pixel is below the backrest top, seen from here.
+      // (computed before any discard, so its screen-space width is defined)
+      bool seated = vBack.y > -1e8;
+      vec3 E = uOrtho > 0.5 ? vWorld - uFwd * 1000.0 : uEye;
+      float dy = vWorld.y - E.y;
+      float sb = abs(dy) > 1e-6 ? (vBack.x - E.y) / dy : -1.0;
+      float dBack = vBack.y - (E.z + (vWorld.z - E.z) * sb);
+      float wBack = max(fwidth(dBack), 1e-5);
+      // only where the line of sight passes through a seat back: their own or the one beside it in the row (vBack.z =
+      // their seat's u, vBack.w: 1 = a seat on the left, 2 = on the right), not the gaps between seats or the aisles
+      float kx = E.x + (vWorld.x - E.x) * sb - vBack.z;
+      float off = abs(kx);
+      if (mod(vBack.w, 2.0) > 0.5) off = min(off, abs(kx + SEAT_STEP));
+      if (vBack.w > 1.5) off = min(off, abs(kx - SEAT_STEP));
+      float inSeat = clamp(0.5 + (BACK_HALF - off) / max(fwidth(kx), 1e-5), 0.0, 1.0);
       vec4 card = texture(uAtlas, vUv);
       if (card.a < 0.02) discard;
       vec2 px = vec2(gl_FragCoord.x, uCanvas.y - gl_FragCoord.y) / uCanvas * vec2(1920.0, 1080.0);
@@ -106,12 +138,17 @@
       // emotes along the seat backs in 2 px blocks that changed every frame (owner, 10 Dec 2026)
       if (vAnchor.z < 0.5) {
         ivec2 tc = ivec2(clamp(floor(px * 0.5), vec2(1.0), vec2(958.0, 538.0))) + ivec2(0, 1080);
+        // seated: the depth only hides what stands clearly in front (other rows, rails, walls), not their own seat back
+        float myLin = uSeatGap > 0.0 ? vZ - uSeatGap : 0.0, logRange = log(uFar / uNear) / 254.0;
         float vis = 0.0;
-        for (int dy = -1; dy <= 1; dy++) for (int dx = -1; dx <= 1; dx++) {
-          float w = (dx == 0 ? 2.0 : 1.0) * (dy == 0 ? 2.0 : 1.0);
-          vis += w * (sceneQ(tc + ivec2(dx, dy)) < myQ - uTol ? 0.0 : 1.0);
+        for (int ky = -1; ky <= 1; ky++) for (int kx = -1; kx <= 1; kx++) {
+          float w = (kx == 0 ? 2.0 : 1.0) * (ky == 0 ? 2.0 : 1.0);
+          float sq = sceneQ(tc + ivec2(kx, ky));
+          bool front = seated ? sq < 1e8 && uNear * exp(sq * logRange) < myLin : sq < myQ - uTol;
+          vis += w * (front ? 0.0 : 1.0);
         }
         hidden = 1.0 - vis / 16.0;
+        if (seated && sb > 0.0 && sb < 1.0) hidden = max(hidden, clamp(0.5 + dBack / wBack, 0.0, 1.0) * inSeat);
       }
       float a = card.a * vAlpha * mix(1.0, uGhost, hidden);
       if (a < 0.01) discard;
@@ -237,7 +274,7 @@
         let color = null, rainbow = false;
         try { const m = window.SB?.parseMessage?.(e.d || { nick: e.nick, data: '' }); color = m?.color || null; rainbow = !!m?.rainbow; } catch { /* default colour */ }
         out.push({ part: 'B', nick: e.nick, color, rainbow, tag: e.seat.split(':')[0] + ' row', p, em, flip: false,
-          age: e.last ? (snap.now - e.last) / 1000 : Infinity });
+          age: e.last ? (snap.now - e.last) / 1000 : Infinity, back: seatBack(e.seat) });
       }
     } catch (err) { console.warn('[fly] no auditorium roster', err); }
     const list = out.slice(0, MAX_CARDS);
@@ -1091,7 +1128,7 @@
         const wx = bx + rx * s, wy = by + ry * s, wz = bz + lift + hop + h;
         const pc = mul(V, wx, wy, wz);
         const clip = mul(Pm, pc[0], pc[1], pc[2]);
-        return { clip, z: -pc[2] };
+        return { clip, z: -pc[2], w: [wx, wy, wz] };
       });
       if (corners.some((c) => c.z <= cam.near + 0.01 || c.clip[3] <= 0)) return;   // behind / too close to the camera
       const fr = frameOf(info, cd, now);
@@ -1117,14 +1154,14 @@
               [nx(ax - w2), ny(top), lu0, lv0], [nx(ax + w2), ny(top), lu1, lv0]] };
         }
       }
-      quads.push({ zc, corners, uv, alpha, label });
+      quads.push({ zc, corners, uv, alpha, label, back: cd.part === 'B' && !live && cd.back ? cd.back : NO_BACK });
     });
     quads.sort((a, b) => b.zc - a.zc);   // far to near: nearer cards cover farther ones
     const data = [], labels = [];
-    for (const { corners, uv, alpha } of quads) {
+    for (const { corners, uv, alpha, back } of quads) {
       for (const k of [0, 1, 2, 2, 1, 3]) {
-        const c = corners[k].clip;
-        data.push(c[0], c[1], 0, c[3], uv[k][0], uv[k][1], corners[k].z, alpha, 0, 0, 0);
+        const c = corners[k].clip, w = corners[k].w;
+        data.push(c[0], c[1], 0, c[3], uv[k][0], uv[k][1], corners[k].z, alpha, 0, 0, 0, w[0], w[1], w[2], back[0], back[1], back[2], back[3]);
       }
     }
     // the lobby's rule: most recent first; a name overlapping one already placed fades out until it is clear
@@ -1145,7 +1182,7 @@
       const alpha = a0 * L.cd.nameA;
       for (const k of [0, 1, 2, 2, 1, 3]) {
         const p = L.pts[k];
-        labels.push(p[0], p[1], 0, 1, p[2], p[3], L.z, alpha, L.ax, L.ay, 1);
+        labels.push(p[0], p[1], 0, 1, p[2], p[3], L.z, alpha, L.ax, L.ay, 1, 0, 0, 0, ...NO_BACK);
       }
     }
     const drawn = quads.length;
@@ -1180,8 +1217,8 @@
       gl.blendFunc(gl.ONE, gl.ONE_MINUS_SRC_ALPHA);
       gl.bindBuffer(gl.ARRAY_BUFFER, buf);
       gl.bufferData(gl.ARRAY_BUFFER, data, gl.STREAM_DRAW);
-      const stride = 11 * 4;
-      for (const [name, size, off] of [['aClip', 4, 0], ['aUv', 2, 16], ['aZ', 1, 24], ['aAlpha', 1, 28], ['aAnchor', 3, 32]]) {
+      const stride = VSTRIDE * 4;
+      for (const [name, size, off] of [['aClip', 4, 0], ['aUv', 2, 16], ['aZ', 1, 24], ['aAlpha', 1, 28], ['aAnchor', 3, 32], ['aWorld', 3, 44], ['aBack', 4, 56]]) {
         const l = gl.getAttribLocation(prog, name);
         gl.enableVertexAttribArray(l);
         gl.vertexAttribPointer(l, size, gl.FLOAT, false, stride, off);
@@ -1196,13 +1233,18 @@
       gl.uniform1f(gl.getUniformLocation(prog, 'uPeriod'), meta.packing.fine_period);
       gl.uniform1f(gl.getUniformLocation(prog, 'uTol'), TOL);
       gl.uniform1f(gl.getUniformLocation(prog, 'uGhost'), (window.DD_FLY_GHOST ?? GHOST) ? 0.25 : 0);
-      gl.drawArrays(gl.TRIANGLES, 0, data.length / 11);
+      const V = cam.view, ortho = cam.type === 'ORTHO';
+      gl.uniform1f(gl.getUniformLocation(prog, 'uOrtho'), ortho ? 1 : 0);
+      gl.uniform3f(gl.getUniformLocation(prog, 'uEye'), cam.eye?.[0] ?? 0, cam.eye?.[1] ?? 0, cam.eye?.[2] ?? 0);
+      gl.uniform3f(gl.getUniformLocation(prog, 'uFwd'), -V[8], -V[9], -V[10]);
+      gl.uniform1f(gl.getUniformLocation(prog, 'uSeatGap'), SEAT_GAP);
+      gl.drawArrays(gl.TRIANGLES, 0, data.length / VSTRIDE);
       if (labels.length) {
         gl.bufferData(gl.ARRAY_BUFFER, labels, gl.STREAM_DRAW);
         gl.activeTexture(gl.TEXTURE2);
         gl.bindTexture(gl.TEXTURE_2D, labelTex);
         gl.uniform1i(gl.getUniformLocation(prog, 'uAtlas'), 2);
-        gl.drawArrays(gl.TRIANGLES, 0, labels.length / 11);
+        gl.drawArrays(gl.TRIANGLES, 0, labels.length / VSTRIDE);
       }
     }
     const local = cam.part === 'A' ? g : g - meta.parts.B[0] + 1;

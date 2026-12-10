@@ -4862,3 +4862,18 @@ pass at its request). Live files backed up in `backups/xmas-ship-10dec/` (list i
   it was dropped (not shipped). Videos: `qa-night/rec/fly-xmas-seatfix-10dec-720p.mp4` (shipped, 720p, 20 MB) and
   `qa-night/rec/seat-edges-before-after-10dec.mp4` (landing close-up, before | after). 0 skipped frames in all takes.
 - Not recorded: the T1/T2/T3 screen shots (they need the QA bridge setup); they use the same change in aud-shots.js.
+
+10 Dec 2026 ~23:50 — (Claude) **Fly-through seat-back cut** on `experimental/fly-seat-cut` (owner: the shipped depth
+smoothing still flickered, "you can still clearly see it"; "Sure, yeah" to cutting with the seat geometry). Not live.
+- Cause: seated emotes were hidden by the video's depth picture, which is half resolution and compressed; along the
+  seat backs it cut them in 2 px blocks that slid and shimmered while the camera moved. The 3x3 smoothing shipped
+  earlier today removed the speckles but not the crawling blocks.
+- Fix (`shared/transition.js`): a seated chatter is cut exactly at their own seat back, from the layout (the page's
+  cut: row v + 0.29, floor + 62 px; seat backs 0.64 wide every 0.8, own seat and the one beside it, never the gaps or
+  aisles), softened over one pixel. Their depth test ignores anything nearer than 0.6 (`?flyseatgap=`; rows are 1.4
+  apart), so only that cut decides the seat back; walkers and labels are unchanged.
+- Checked in the portable QA OBS with real chat (relay 18772, server 18771, proxy 18779 swapping only transition.js):
+  first version passed on stability but cut the gaps and one chatter in the low pass (independent review PASS WITH
+  FIXES); with the seat widths it passed (review PASS): edges follow each seat back and stay the same frame to frame.
+  Videos: `qa-night/rec/seat-cut-live-vs-new-10dec.mp4` (landing, live | new), `fly-xmas-seatcut-new-720p.mp4`.
+- Open: the T1/T2/T3 shots still use their own cut (aud-shots.js: own backrest line + depth); not changed.
