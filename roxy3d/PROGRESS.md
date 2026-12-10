@@ -4877,3 +4877,9 @@ smoothing still flickered, "you can still clearly see it"; "Sure, yeah" to cutti
   FIXES); with the seat widths it passed (review PASS): edges follow each seat back and stay the same frame to frame.
   Videos: `qa-night/rec/seat-cut-live-vs-new-10dec.mp4` (landing, live | new), `fly-xmas-seatcut-new-720p.mp4`.
 - Open: the T1/T2/T3 shots still use their own cut (aud-shots.js: own backrest line + depth); not changed.
+
+11 Dec 2026 ~00:20 — (Claude) **Fly-through seat-back cut shipped everywhere** (owner: "Ship it"). Main fast-forwarded to
+`b60df8af` (backup `backups/seatcut-11dec/shared/transition.js`), pushed. Hosted deployed: all 14,780 built files match
+the server by SHA-256 (`transition.js` 666506fc…). Zip rebuilt (`--base-package ../dist/pkg-trim/DinkDonk-Cinema`,
+sha256 7f207258bb1294f4…); fresh-extract smoke test with the zip's relay (18775/18776): 94 seated, 44 in the lobby from
+real chat, no page errors; processes stopped, extract removed.
