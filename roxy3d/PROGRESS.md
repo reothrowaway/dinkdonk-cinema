@@ -4748,3 +4748,10 @@ real chat on 18771: Run event in dim played and finished, console clean. Backups
   that list.
 - Open (minor, from the last review): the last guest's dip doesn't read on a dark emote; the usher's walk-off isn't
   visible; a bubble crossed the phone rows once in the wide shot. Not yet seen in the owner's own OBS.
+
+## 10 Dec 2026: services down, relay path (Claude)
+
+- 18770, 18765 and 18790 were all down. The chat relay had moved from `Desktop\customchat` to
+  `Desktop\Projects\customchat`, so `start-all.bat` could no longer find it. The launcher now tries the new path first
+  and keeps the old one as a fallback. Started all three through `start-all.bat` (own windows): all listening,
+  control panel 200. Local launcher only: the zip and the hosted edition do not ship it.

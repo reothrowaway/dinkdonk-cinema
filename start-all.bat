@@ -29,7 +29,9 @@ exit /b 0
 
 :startRelay
 setlocal
-set "relayStart=%USERPROFILE%\Desktop\customchat\destinygg-obs-overlay\start-windows.bat"
+rem The relay moved to Desktop\Projects\customchat (10 Dec 2026); the old Desktop\customchat path stays as a fallback.
+set "relayStart=%USERPROFILE%\Desktop\Projects\customchat\destinygg-obs-overlay\start-windows.bat"
+if not exist "%relayStart%" set "relayStart=%USERPROFILE%\Desktop\customchat\destinygg-obs-overlay\start-windows.bat"
 if not exist "%relayStart%" set "relayStart=%~dp0..\dist\DinkDonk-Cinema\chat-relay\start-windows.bat"
 if not exist "%relayStart%" (
   echo Chat relay          missing
