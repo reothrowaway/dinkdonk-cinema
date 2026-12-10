@@ -104,6 +104,13 @@ design and Blender jobs, code jobs and QA passes. Run them with `codex exec -m g
 effort; the workflow, briefs, reviews and usage watch stay the same. Jobs that were already running on Astra when the
 owner said this finish on Astra, under the 90% stop.
 
+**At 90% or more Codex weekly usage, Claude Opus 5.5 does the work instead** (owner, 10 Dec 2026: "when codex is at 90%
+or more, opus 5.5 does it instead"). Work that would go to a Codex job (design, visual and Blender work included) is then
+done by Claude Opus 5.5, itself or through an Opus 5.5 subagent, from the same brief and with the same workflow. The
+independent review stays with a separate read-only Opus 5.5 agent that didn't do the work. This overrides "Claude does
+not do design or Blender work itself" below while usage is at 90% or more; once the weekly usage resets below 90%, new
+jobs go back to Sol.
+
 **All design and visual work goes to GPT-6.2 Astra (owner, 28 Nov 2026).** Every design or visual job, in both rooms
 and for every item, scene, prop, look, sprite or animation, is Astra's, at **high effort** and **normal speed**
 (default service tier). That includes the Blender work Claude Fable 5.2 used to do (the 12 Nov assignment, now
