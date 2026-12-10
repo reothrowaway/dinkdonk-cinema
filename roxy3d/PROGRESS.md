@@ -4759,3 +4759,15 @@ real chat on 18771: Run event in dim played and finished, console clean. Backups
 10 Dec 2026 — Sol job 29 on `experimental/xmas-visual`. Diagnosed the Christmas poll and Screen 1 door from the owner's stills and the native sprites. The garland draws above one poll depth band, shading is baked into the right cloth band, and the open-door sheet contains the floating decorations. The page's independently sampled depth bands are the leading explanation for the vertical lines. Real-chat reproduction is blocked by the relay refusing connections on 18765, and the referenced revision 09c Blender master is missing from its documented location. Test server 18780 stopped. Runtime edits and the comparison stills are pending. [Job notes](NOTES-29.md)
 
 10 Dec 2026 — Sol job 29 follow-up. Claude supplied the archived revision 09c master and authorized offline QA. The local Blender renders clear the nutcracker from the poll cloth and the wreath and crossing garland from the open Screen 1 door. Native-resolution compositing and trim depth corrections remove the three long lines and both garland tips at director zoom. The five matched-view and wide captures, closed-plate checks, pack verification and two faint traces at wide scale are in the [job notes](NOTES-29.md). The poll controls, depth restoration and 16-pose door cycle passed in the worktree. Real-chat crossings remain to be checked when the relay is back.
+
+10 Dec 2026 ~19:15 — (Claude) Sol job 29 (Codex session `01a2612f-33d2-78c1-81c5-2de0b8ba3373`, branch
+`experimental/xmas-visual`, pushed at `cbaa29bf`; comparison stills local in `roxy3d/xmasfix29/`). Checksums of
+`out10x9` (2,205 files) and `out10x9poll` (31) verified. Independent Opus review at stream size:
+- Poll screen: PASS WITH FIXES. At the director's poll zoom the seams, the garland sprig and the baked standee shadow
+  are gone; in the wide shot three faint hairline seams remain at x≈938/995/1053 (the wide path still shows the joins).
+- Screen 1 door: FAIL on motion. The open door is right (no floating wreath, no garland across the opening), but the
+  new sheet drops the wreath and garland from every pose, even the nearly closed ones, while the closed plate keeps
+  them, so they pop off as the door starts to open; the wall garland ends abruptly at both sides of the opening.
+  Needed: the wreath parented to the leaf (turns and hides with it), the wall garland either draped over the doorway
+  or tied off at the frame in both states, then a check of the full sequence.
+Codex weekly usage reached 90% (owner's stop) at the end of the job; follow-ups wait. Not live.
