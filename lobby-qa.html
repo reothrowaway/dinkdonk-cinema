@@ -8165,6 +8165,8 @@ void main() {
     return dead;
   }
   let lobbyItems = null;
+  const POLL_TRIM = 'winter_trim_1313_3';
+  const pollTrim = [];
   function setupArt(m) {
     WINTER = XMAS && m.weather === 'snow';
     if (WINTER) for (const w of figures) { w.umb?.remove(); w.umb = null; w.umbLoop = null; w.umbColor = null; w.umbSpec = null; }   // (chatters who came before the art)
@@ -8283,6 +8285,7 @@ void main() {
         if (s.mqfade || /^glass_(left|right)/.test(o.name || '')) im.classList.add('mqfade');   // the marquee's canopy and the front glass (see-through when zoomed in)
         world.append(im);
         if (o.name === 'bridge_board') im.classList.add('items-bridge');
+        if (ART_DIR === 'out10x9' && o.name === POLL_TRIM) pollTrim.push([im, 1295, im.style.zIndex]);
         artImgs.push([im, s.file]);
         if (s.anim) (PROPS.els[s.anim] ||= []).push(im);   // lobby props: lights the page animates
         if (o.name === 'entrance_neon') NEON_PINK.push(im);   // the pink script neon: dark while its patch shows (Brief 96)
@@ -8363,6 +8366,7 @@ void main() {
         world.append(el);
         const br = LOOPCV === 2 && ADDGL && p.blend !== 'source-over' ? sheet.getContext('bitmaprenderer') : null;
         propLoops.push({ el, p, frame: -1, g: LOOPCV === 1 ? el.getContext('2d') : LOOPCV === 2 && !br ? sheet.getContext('2d') : null, br, sheet, bmp: null });
+        if (ART_DIR === 'out10x9' && p.parent === POLL_TRIM) pollTrim.push([el, 1296, el.style.zIndex]);
         if (/^wet_entrance_neon/.test(p.name || '')) NEON_PINK.push(el);   // dark while the pink neon dips (Brief 96)
       }
     }
@@ -8784,7 +8788,10 @@ void main() {
     if (['out10t', ...SNOWY_PACKS].includes(ART_DIR) && window.createPollLayers) {
       // (the pack names its poll layers, brief104.layer_packs.poll: revision 09 renders them with the nutcracker behind)
       pollScreen.layers = window.createPollLayers({ world, legacy: pollScreen, width: PS.W - 20,
-        height: PS.H - 34, enabled: () => POLLSCREEN, root: `roxy3d/${layerDir(art, 'poll', 'out10tpoll')}/` });
+        height: PS.H - 34, enabled: () => POLLSCREEN, root: `roxy3d/${layerDir(art, 'poll', 'out10tpoll')}/`,
+        clothDepth: ART_DIR === 'out10x9' ? (lowered) => {
+          for (const [el, behind, original] of pollTrim) el.style.zIndex = lowered ? behind : original;
+        } : null });
       pollScreen.layers.resolution(art.scale2x && dpr() > 1.3);
     }
   }
