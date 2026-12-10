@@ -512,13 +512,13 @@
     },
     {
       "file": "hold_03.png",
-      "bytes": 9773,
-      "sha256": "34800c77e4ba4eb2efe0da66779b986becf16c3d246a4563109840093ed50015"
+      "bytes": 7331,
+      "sha256": "10c6d8bdd43398c0f771e0bef2d7e2bd5087c9d41814a25a1b10be93f8f25c1f"
     },
     {
       "file": "hold_03@2x.png",
-      "bytes": 28329,
-      "sha256": "e917c909668771ef0e3e501475ccd3eb0ed0b4a46973263d327449c299b9a716"
+      "bytes": 21019,
+      "sha256": "17491f3bd523261f58d0770c36542e95a2874f4defbc2adc9123ddc72615096f"
     },
     {
       "file": "projector_beam0.png",
@@ -612,13 +612,13 @@
     },
     {
       "file": "unroll_03.png",
-      "bytes": 93219,
-      "sha256": "17617a39d2fc03e5409a8c764f8bd56b9174d30f675be24473b6f9b35b518e73"
+      "bytes": 74386,
+      "sha256": "31ba4e7330a2969c162cbe4c1e3933c7001e45576a395d12422c069811292e33"
     },
     {
       "file": "unroll_03@2x.png",
-      "bytes": 292393,
-      "sha256": "f6d6e7c0d48a353c02e0b504e03de3a63badb700716b63aca8f660dab10f231d"
+      "bytes": 238363,
+      "sha256": "9302f2a19bdf825033edecb6f50dca8c17f0da7a084ae042ab5a321a6c2fa8cc"
     }
   ]
 }
