@@ -64,11 +64,14 @@ closed plate keeps them) and the wall garland ended abruptly at the doorway. Rev
   is clear, the wall garland ends at the jambs. Optional polish left: the garland end overlaps the right jamb edge by a
   few pixels at 720p.
 
-## Poll screen in the wide shot (Claude, 10 Dec 2026): still open
+## Poll screen in the wide shot (Claude, 10 Dec 2026): fixed
 
-Three faint one-pixel darker lines remain at the band joins in the wide shot (x 937, 994, 1053; 10-17 of 255 darker).
-Diagnosis: with the projected picture hidden the cloth is seamless, so the picture panes cause them. Each band's
-plus-lighter picture and its cloth are clipped together; where a join falls between device pixels (the wide camera's
-translate(-0.72px, -0.39px) scale(1.0007)), the edge pixel comes out darker. Moving the blend into an inner isolated
-layer cleared the first join but not the other two; removing the panes' own polygon clip did not help either. Both
-tries were reverted (`shared/poll-screen.js` is Sol's revision 1). The director's poll zoom is clean.
+Three faint one-pixel darker lines remained at the band joins in the wide shot. With the projected picture hidden the
+cloth was seamless: each band's plus-lighter picture and cloth were cut by a hard `clip-path` at a join that falls
+between device pixels (wide camera translate(-0.72px, -0.39px) scale(1.0007); 2560x1440 scales by 4/3), and the edge
+pixel came out nearly black. `shared/poll-screen.js` now masks each finished band instead (`bandMask`): the front band
+fades in over the 2 px where both bands hold the same cloth and picture, the band underneath fades out beyond them.
+Column means down the screen (text skipped), darkest column vs the median: 1920x1080 before -6.1/-15.2/-13.9, after
+within the grain (-2.0 or less); 2560x1440 before -3.3/-12.6/-7.5, after -2.7/-2.1/-0.5. The capture's checks (zoom,
+unroll, lamp, trim depths, roll-up) pass. Independent Opus review of before/after crops at both sizes, the close zoom
+and the wide lobby: PASS.

@@ -32,6 +32,17 @@ window.createPollLayers = function ({ world, legacy, width, height, enabled, roo
   // Give each depth band native pixels from its neighbors around the join. The
   // front band's clip blends onto finished cloth and picture on the rear band.
   const bleed = 2;
+  // Each band shows its cloth and picture from its join to 2 px past the next one, where the band in front takes
+  // over. A hard clip-path there left a dark hairline in the wide shot: the join fell between device pixels and the
+  // edge pixel was cut before the plus-lighter picture was added. A mask applies to the finished band instead, and
+  // the front band fades in over the 2 px where both bands hold the same pixels (Claude, 10 Dec 2026).
+  const bandMask = (fadeIn, under, w) => {
+    if (!fadeIn && !under) return '';
+    const stops = [fadeIn ? `transparent ${bleed}px, #000 ${bleed * 2}px` : '#000 0px',
+      under ? `#000 ${w - bleed}px, transparent ${w}px` : '#000 100%'];
+    const g = `linear-gradient(to right, ${stops.join(', ')})`;
+    return `-webkit-mask-image:${g};mask-image:${g}`;
+  };
   function drawFabric({ fabric, spec }, pose) {
     if (fabric.pose === pose) return;
     const { ctx, scale, sources, x, canvas } = fabric;
@@ -106,7 +117,7 @@ window.createPollLayers = function ({ world, legacy, width, height, enabled, roo
       const end = right == null ? spec.x + spec.w : right + bleed * 2;
       const canvas = document.createElement('canvas');
       canvas.style.cssText = `display:block;width:${end - x}px;height:${spec.h}px`;
-      el.style.cssText = `position:absolute;pointer-events:none;left:${x}px;top:${spec.y}px;width:${end - x}px;height:${spec.h}px;z-index:${spec.z_index};isolation:isolate;clip-path:inset(0 ${right == null ? 0 : bleed}px 0 ${left == null ? 0 : bleed}px)`;
+      el.style.cssText = `position:absolute;pointer-events:none;left:${x}px;top:${spec.y}px;width:${end - x}px;height:${spec.h}px;z-index:${spec.z_index};isolation:isolate;${bandMask(left != null, right != null, end - x)}`;
       el.append(canvas);
       return { spec, el, fabric: { canvas, ctx: canvas.getContext('2d'), x, w: end - x } };
     });

@@ -4771,3 +4771,10 @@ real chat on 18771: Run event in dim played and finished, console clean. Backups
   Needed: the wreath parented to the leaf (turns and hides with it), the wall garland either draped over the doorway
   or tied off at the frame in both states, then a check of the full sequence.
 Codex weekly usage reached 90% (owner's stop) at the end of the job; follow-ups wait. Not live.
+
+10 Dec 2026 ~21:00 — (Claude; owner: "opus can do it instead of astra") Job 29 finished on `experimental/xmas-visual`.
+Screen 1 door revision 2: the wreath and the doorway garland ride the leaves (moved along the view direction onto the
+leaf faces, split at the seam), what lies past a hinge stays on the wall; re-rendered locally from the archived 09c
+master; review PASS after one fix. Poll screen wide-shot hairlines fixed in `shared/poll-screen.js` (soft band masks
+instead of hard clips); measured clean at 1920x1080 and 2560x1440; review PASS. Details in `roxy3d/NOTES-29.md`. Open:
+checks with real chat (the relay was down), owner's look, promotion.
