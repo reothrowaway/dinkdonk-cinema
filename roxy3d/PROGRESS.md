@@ -4832,3 +4832,19 @@ checks with real chat (the relay was down), owner's look, promotion.
   warnings. The local services (18770, 18765, 18790) were down at the time, so not checked on the live local server.
 - Not deployed or zipped by me: the Christmas-fixes session merges experimental/xmas-fixes and xmas-visual into main
   next and redeploys and rezips, which carries this.
+
+10 Dec 2026 ~22:30 — (Claude) **Christmas fixes shipped everywhere** (owner: "ok ship it everywhere"). Main = merge of
+`experimental/xmas-fixes` (Reset all, Film push without the director, event reasons, plain panel words, softer seat
+edges in the transitions) and `experimental/xmas-visual` (poll screen seams and wide-shot hairlines, Screen 1 door
+revision 2), plus the other session's golden WEOW / purple Cabge tint fix (`a3d3b111`, merged and shipped in the same
+pass at its request). Live files backed up in `backups/xmas-ship-10dec/` (list in files.txt).
+- Checked before the merge, headless on 18776 with empty rooms: all 11 panel/camera checks pass, no page errors.
+- GitHub main `694978c6`. Hosted deployed: all 14,780 built files match the server by SHA-256, service up with chat.
+- Zip `node package/build.js --base-package ../dist/pkg-trim/DinkDonk-Cinema` (1,520 MB, sha256 8c37b7ce6a7104e4…);
+  smoke test from a fresh extract (relay 18775, screens 18776, pages `?relay=127.0.0.1:18775`): fresh room filled from
+  real DGG chat, 48 seated in the auditorium and 36 in the lobby, no page errors. Test processes stopped, extract removed.
+- Not done: the portable-OBS recording of the transition change (seat-edge softening) and a look at it with seated
+  chatters; the owner's live 18770/18765/18790 were not running, so the local stream setup picks the changes up at the
+  next start-all (shared/settings.js labels need that server start too).
+- Note for next time: the zip's own chat relay (or `scratchpad/relay`, `DGG_OBS_PORT=<port> node server.js`) gives real
+  chat for tests when the owner's 18765 is down.
