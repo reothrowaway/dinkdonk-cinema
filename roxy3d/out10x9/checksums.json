@@ -196,13 +196,13 @@
   },
   {
     "file": "doors/screen_1.png",
-    "bytes": 319553,
-    "sha256": "04697d80fe14c8e394c645f9bdfe08c1eacb2910a325acffb9885a371d442a4a"
+    "bytes": 328323,
+    "sha256": "a3128bafac70d66b2e491fed862636ce7f00bb35a0b886ec08cc6bb7bccc78b1"
   },
   {
     "file": "doors/screen_1@2x.png",
-    "bytes": 674238,
-    "sha256": "6797fc4d3e73ff9b71e7c9b13f4f40a6cd13413e099489fb05f61e0c57aae983"
+    "bytes": 966192,
+    "sha256": "b07daa2e88634ea20646dd5af85e23abe82443cd72bd0dbc41ad7f4ed6694c61"
   },
   {
     "file": "doors/screen_2.png",

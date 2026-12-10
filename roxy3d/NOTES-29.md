@@ -43,3 +43,32 @@ The corrected `hold_03` and all 16 poses of `unroll_03` preserve the original al
 The poll comparison uses a 1920×1080 headless browser at DPR 1 and the director's approximately 7.76× zoom. A DPR 2 diagnostic capture dropped compositor tiles at that zoom and was discarded. The open-door pair uses the same fixed-camera crop at DPR 2. The remaining stream check is to repeat both matched views and the wide shot with real walkers crossing when the DGG relay is running. The worktree also lacks the ignored Christmas fly-through camera asset, which produced a warning during offline QA.
 
 At matched director zoom the three full-height lines, the mark through the first T, both garland tips and the nutcracker silhouette cleared. The poll picture lit after deployment, switched off and on with the panel, and rolled back up. The original trim depths returned. On close inspection of the wide still there are two faint single-pixel traces at the first two band positions. [Before at director zoom](xmasfix29/before-poll.png) · [After at director zoom](xmasfix29/after-poll.png) · [Wide lobby after](xmasfix29/after-wide.png)
+
+## Revision 2 · Screen 1 door (Claude, 10 Dec 2026; owner: "opus can do it instead of astra")
+
+Review of revision 1: the decorations popped off as the door started to move (gone from every moving pose while the
+closed plate keeps them) and the wall garland ended abruptly at the doorway. Revision 2, from the same archived master:
+
+- The door-leaf wreath (about 11 cm in front of the leaves) and the doorway stretch of the fascia garland (about 25 cm in
+  front) slide along the camera's own view direction (-0.612, 0.612, -0.5) onto the leaf faces, so the closed picture
+  keeps its pixels (only shading differs: the garland's shadow on the carpet and the bulbs' glow; 16% of the cell's
+  pixels change by more than 8 of 255, no visible jump at frame 1). They are cut at the seam between the leaves; each
+  half, with its mounted bulb lenses, turns with its own leaf. What lies past a hinge stays on the wall as the end of
+  the wall garland.
+- Scripts: `roxy3d/render_xmas29_door_rev2.py` (Blender, run from `roxy3d/xmasfix29/work/` with Sol's
+  `winter_render26.py`, `production.json`, `manifest-input.json` and the local copy of the master) and
+  `roxy3d/pack_xmas29_door_rev2.py` (patches main's sheets where the new poses differ from Sol's original renders).
+  `out10x9/doors/screen_1(@2x).png` replaced; `out10x9/checksums.json` updated; all 2,205 entries verified.
+- Independent Opus review at stream size: first PASS WITH FIXES (a garland tuft past the right hinge swung into the
+  opening; fixed by keeping it on the wall), then PASS: no pop at frame 1, decorations leave with the door, the doorway
+  is clear, the wall garland ends at the jambs. Optional polish left: the garland end overlaps the right jamb edge by a
+  few pixels at 720p.
+
+## Poll screen in the wide shot (Claude, 10 Dec 2026): still open
+
+Three faint one-pixel darker lines remain at the band joins in the wide shot (x 937, 994, 1053; 10-17 of 255 darker).
+Diagnosis: with the projected picture hidden the cloth is seamless, so the picture panes cause them. Each band's
+plus-lighter picture and its cloth are clipped together; where a join falls between device pixels (the wide camera's
+translate(-0.72px, -0.39px) scale(1.0007)), the edge pixel comes out darker. Moving the blend into an inner isolated
+layer cleared the first join but not the other two; removing the panes' own polygon clip did not help either. Both
+tries were reverted (`shared/poll-screen.js` is Sol's revision 1). The director's poll zoom is clean.
