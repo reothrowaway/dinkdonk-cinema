@@ -4755,3 +4755,41 @@ real chat on 18771: Run event in dim played and finished, console clean. Backups
   `Desktop\Projects\customchat`, so `start-all.bat` could no longer find it. The launcher now tries the new path first
   and keeps the old one as a fallback. Started all three through `start-all.bat` (own windows): all listening,
   control panel 200. Local launcher only: the zip and the hosted edition do not ship it.
+
+## 10 Dec 2026: Christmas feedback fixes on `experimental/xmas-fixes` (Claude)
+
+Owner feedback after the Christmas update, items 2, 4, 5 and 6 plus event reasons (items 1 and 3 are Sol job 29 on
+`experimental/xmas-visual`). Branch only: nothing is live, hosted or zipped; promotion waits for the owner.
+
+- **Why the hosted "Test" room's events didn't run:** its auditorium sat in Film with the outro shot (show auto off)
+  after the panel's Empty; lobby events need Seating or After the film, so every cue waited 90 s and gave up.
+- **Reset all** (item 2): a red button next to Empty (`control.html`/`control-qa.html`). After a confirm it empties
+  both rooms, closes the poll screen, sends both cameras wide, ends any intermission, sets the screen to auto and the
+  auditorium to Seating (Auto scenes kept on if they were on). Settings are not touched. Panel commands only, so it
+  works with the current local and hosted servers.
+- **Film push with Automatic director off** (item 5): `onScreen()` in `auditorium(-qa).html` no longer checks
+  `director.on` (the switch only decides the automatic follows); Film again after Wide shot pushes in again
+  (`again` also when `director.screenAt` is 0). Film, no zoom stays wide.
+- **Why an event waits:** lobby and auditorium screens add `timedShow.why` (the same checks, in the same order, as the
+  events) and the panel shows it ("Waiting for X · lobby events need the auditorium in Seating or After the film (now:
+  Film)", "could not start: it needs Seating (now: Film)").
+- **Plain words** (item 6): every setting label and hint in `shared/settings.js` (keys, values and defaults unchanged;
+  for example "Dozers go home when full after / min quiet; 0 = off" is now "Sleepers give up their seat when the cinema
+  is full / when every seat is taken and people wait outside, someone asleep (silent) this many minutes goes home;
+  0 = never"), the panel's tooltips and labels (scene buttons, transitions, camera, director, filters, cue list),
+  "Reset all to the screen links" renamed "Undo all scene settings" (no clash with Reset all), cue desk "Standby" ->
+  "Next up", `docs/owner-workflow.md`.
+- **Seat-edge flicker in the transitions** (item 4, from the owner's recording): sprites were hidden by one texel of the
+  half-resolution, video-compressed depth per pixel, so seated emotes were cut along the seat backs in 2 px blocks
+  that changed every frame. `shared/transition.js` and `shared/aud-shots.js` now use the share of the 3x3 texels in
+  front (tent weights), as the film screen's cover already did; name labels keep the single test.
+- **Checked** (headless Edge, empty rooms, test server 18772; the chat relay 18765, the live server 18770 and the OBS
+  bridge 18790 were all down, so no real chat): Film pushes in with the director off (scale 2.07), Wide shot goes out
+  (1.00), Film again pushes in at once (2.18), Film, no zoom stays wide (1.00), Push to the screen with the director
+  off (2.18), the lobby cue reason with the auditorium in Film, Reset all (Seating, no break, screen auto, camera
+  wide, director setting kept), the red button, the new setting labels; inline scripts and JS pass `node --check`.
+  Note: headless tabs in one window pause animation; open each page with `newWindow: true`.
+- **Open:** the transition change is not yet recorded in the portable QA OBS with real chat (rule for transition
+  changes) and the flicker fix is not yet seen on seated chatters; the panel's screen list throws when a screen state
+  has no `size` (seen on 18772 when a club test page from another session posted its state there; not from this
+  change).

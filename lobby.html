@@ -1376,6 +1376,7 @@
 
   // ---------- walkers ----------
   let lobbyEvents;
+  let lobbyBlock = () => null;   // why a lobby event can't start right now (the panel shows it; owner, 10 Dec 2026)
   let timedEventsEnabled = true;
   const walkers = new Map();   // lowercase nick -> their current walker
   const figures = new Set();   // every walker on screen, incl. ones finishing a door/purge (insertion order = age)
@@ -7604,12 +7605,30 @@ void main() {
     let statePending = false;   // one post at a time, 3.5 s at most (as the auditorium): slow posts never pile up
     const es = new EventSource(`/ctl/events?page=lobby&id=${pageId}`);
     es.onmessage = (e) => { try { control(JSON.parse(e.data)); } catch (error) { console.error('[lobby] control', error); } };
+    // the panel's Run event line: what is playing, the requested cue, and in plain words why a cue is still waiting
+    const PHASE_NAMES = { seating: 'Seating', dim: 'Pre-show', film: 'Film', up: 'After the film' };
+    const BLOCK_WHY = { 'room loading': 'the lobby is still loading', 'director follow': 'the camera is following someone',
+      'director spot': 'the camera is zoomed in on a spot or the poll screen', 'director next': 'the camera is waiting to follow the next arrival',
+      'restroom gag': 'the restroom gag is playing', fight: 'a fight is playing', 'poll open': 'the poll screen is open' };
+    const eventShowState = (st) => {
+      const cue = st.cue, out = { event: st.event, cue };
+      if (!cue || !['waiting', 'unavailable'].includes(cue.state)) return out;
+      // in the order the events check: what blocks the lobby now, then the auditorium's scene (read only once nothing
+      // blocks), then the cast
+      const block = lobbyBlock(cue.kind);
+      out.why = block ? (BLOCK_WHY[block] || block)
+        : document.hidden ? 'the lobby screen is hidden'
+        : !st.phase ? 'checking the auditorium\u2019s scene'
+        : !['seating', 'up'].includes(st.phase) ? 'lobby events need the auditorium in Seating or After the film (now: ' + (PHASE_NAMES[st.phase] || st.phase) + ')'
+        : 'looking for chatters who can take part';
+      return out;
+    };
     const postState = () => {
       if (!alive || statePending) return;
       const f = director.follow;
       // obs: this screen is the OBS source (the panel shows it before a bigger preview tab)
       const body = { id: pageId, page: 'lobby', ts: Date.now(), size: [innerWidth, innerHeight], obs: !!window.obsstudio,
-        timedShow: lobbyEvents && { event: lobbyEvents.status().event, cue: lobbyEvents.status().cue },
+        timedShow: lobbyEvents && eventShowState(lobbyEvents.status()),
         settings: currentSettings(), urlSettings,   // the panel shows what this screen uses, and its URL's values
         director: { on: director.on, every: director.every, zoom: director.zoom, wantNext: director.wantNext,
           following: f && !f.w.gone ? f.w.nick : null, nextIn: Math.max(0, Math.round((director.next - performance.now()) / 1000)) },
@@ -9282,7 +9301,7 @@ void main() {
       };
       lobbyEvents = createLobbyEvents({
         world, project: P, toScreen, depth, walkers, incidents, readHouse, preview: q.get('event'), timed, enabled: timedEventsEnabled,
-        blocked: label => !lobbyReady ? 'room loading' : director.follow && !incidents[label]?.ownsFollow?.() ? 'director follow' : director.spot ? 'director spot' :
+        blocked: lobbyBlock = label => !lobbyReady ? 'room loading' : director.follow && !incidents[label]?.ownsFollow?.() ? 'director follow' : director.spot ? 'director spot' :
           director.wantNext ? 'director next' : gag && label !== 'restroom-gag' ? 'restroom gag' : fight && label !== 'yee-vs-pepe' ? 'fight' : pollScreen.open ? 'poll open' : null,
         anchors: () => ({
           injectChatterMessage,

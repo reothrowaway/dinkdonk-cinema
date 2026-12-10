@@ -54,6 +54,9 @@
   .seg button.on, .seg button.on:hover { background: var(--scene); color: #0a0c12; }
   .top-empty { margin-left: auto; }
   .top-empty .seg button:hover { color: var(--warn); }
+  /* Reset all (owner, 10 Dec 2026): red, next to Empty */
+  button.reset-all { background: #4a1a1f; border-color: #a5383f; color: #ffd9d9; font-weight: 650; }
+  button.reset-all:hover { background: #6b2128; border-color: var(--warn); color: #fff; }
   .conn { flex: 1 1 300px; min-width: 0; display: flex; align-items: flex-start; gap: 9px; color: var(--dim); font-size: 13px; }
   .conn::before { content: ''; flex: none; width: 9px; height: 9px; margin-top: 5px; border-radius: 50%; background: var(--faint); }
   .conn[data-tone="ok"]::before { background: var(--ok); box-shadow: 0 0 8px rgba(79, 209, 139, .6); }
@@ -319,7 +322,8 @@
     <div class="conn" id="screens">looking for open screens…</div>
     <!-- used a lot (owner, 28 Nov 2026): top right. Everyone leaves; chat fills the rooms again. Each one asks first. -->
     <div class="scene top-empty" role="group" aria-label="Empty the rooms"><span class="scene-l">Empty</span><div class="seg">
-      <button id="clearlobby" class="room-only" title="Empties the lobby on every screen; chat fills it again">Lobby</button><button id="clearaud" class="room-only" title="Everyone leaves the auditorium on every screen; chat fills it again">Auditorium</button><button id="emptyall" title="Everyone leaves the lobby and the auditorium at once, on every screen (chat fills them again)">Both</button></div></div>
+      <button id="clearlobby" class="room-only" title="Empties the lobby on every screen; chat fills it again">Lobby</button><button id="clearaud" class="room-only" title="Everyone leaves the auditorium on every screen; chat fills it again">Auditorium</button><button id="emptyall" title="Everyone leaves the lobby and the auditorium at once, on every screen (chat fills them again)">Both</button></div>
+      <button id="resetall" class="reset-all" title="Starts the night over on every screen: everyone leaves both rooms, the auditorium goes back to Seating (lights up, slides on the screen), the cameras go wide, running events stop and the poll screen rolls up. Your settings stay as they are.">Reset all</button></div>
   </div>
 </header>
 
@@ -336,14 +340,14 @@
     </div>
   </section>
 
-  <details id="cue-desk" class="card"><summary>Show caller · event cue list</summary>
+  <details id="cue-desk" class="card"><summary>Event cue list · line up events and start them in order</summary>
     <div class="cue-compose">
       <label>Room<select data-desk="room"><option value="lobby">Lobby</option><option value="auditorium">Auditorium</option></select></label>
-      <label>Event<select data-desk="event"></select></label><label>Standby note<input data-desk="note" type="text" maxlength="240" placeholder="Optional"></label>
+      <label>Event<select data-desk="event"></select></label><label>Note<input data-desk="note" type="text" maxlength="240" placeholder="Optional"></label>
       <button type="button" data-desk="add">Add cue</button>
     </div>
     <strong data-desk="standby" role="status"></strong><div class="cue-call"><button type="button" data-desk="go" disabled>GO</button>
-      <button type="button" data-desk="skip" disabled>Skip next cue</button><button type="button" data-desk="again" disabled>Rearm list</button></div>
+      <button type="button" data-desk="skip" disabled>Skip next cue</button><button type="button" data-desk="again" disabled>Start the list over</button></div>
     <p data-desk="reason"></p><ol data-desk="list" aria-label="Event cues"></ol><p data-desk="feedback" role="status"></p>
   </details>
   <div class="cols">
@@ -352,14 +356,14 @@
            several things at once (lights, screen, camera), and each says what it sets; Transitions are the OBS cuts and
            rendered shots; then Camera, Lights, Screen, People, Events and Look each change only their own thing. -->
       <section class="card scene-card" id="scenecard">
-        <div class="card-h"><h2>Scenes</h2><button id="phaseauto" class="tog aud-only" title="Automatic scenes: Pre-show at 90% of the film download, Film 10 s after it is complete. Any scene button turns it off">Auto scenes: on</button></div>
+        <div class="card-h"><h2>Scenes</h2><button id="phaseauto" class="tog aud-only" title="When on, the scenes change by themselves: Pre-show once the film is 90% downloaded, Film 10 s after the download finishes. Pressing any scene button turns this off">Auto scenes: on</button></div>
         <div class="grps">
           <div class="grp" id="preshow" hidden>
             <div class="grp-l">Scenes · each sets several things at once</div>
             <div class="btns scene-btns">
-              <button class="scene-btn" data-phase="seating" title="House lights up, the pre-show slides on the screen, the camera follows people; ends Everyone leaves so arrivals take seats again"><b>Seating</b><small>lights up · slides · people take seats</small></button>
+              <button class="scene-btn" data-phase="seating" title="House lights up, the pre-show slides on the screen, and the camera follows people as they arrive. Also ends Everyone leaves, so new arrivals take seats again"><b>Seating</b><small>lights up · slides · people take seats</small></button>
               <button class="scene-btn" data-phase="dim" title="House lights dim; the slides stay on the screen; the camera stays on the wide shot"><b>Pre-show</b><small>lights down · slides · wide shot</small></button>
-              <button class="scene-btn" data-phase="film" title="Lights down, the film on the screen, and 10 s later the camera pushes onto the screen"><b>Film</b><small>lights down · film · camera pushes in</small></button>
+              <button class="scene-btn" data-phase="film" title="Lights down, the film on the screen, and 10 s later the camera pushes onto the screen (also with Automatic director off). After Wide shot, press it again to push back in"><b>Film</b><small>lights down · film · camera pushes in</small></button>
               <button class="scene-btn" id="movie" title="Lights down and the film on the screen; the camera stays on the wide shot"><b>Film, no zoom</b><small>lights down · film · wide shot</small></button>
               <button class="scene-btn" id="scene-credits" title="During the film: the house lights come up and the camera eases back out to the wide shot while the film keeps playing"><b>Credits</b><small>lights up · camera eases out · film plays on</small></button>
               <button class="scene-btn" data-phase="up" title="House lights up after the film; the screen shows the vote slide and the audience Q&amp;A"><b>After the film</b><small>lights up · vote slide · Q&amp;A</small></button>
@@ -368,16 +372,16 @@
           <div class="grp">
             <div class="grp-l">Transitions · OBS cuts and rendered shots</div>
             <div class="btns lobby-only">
-              <button id="fly" class="primary" title="Lobby: the camera flies through the street into the auditorium (about 50 s), then OBS cuts to the cinema scene (needs obs-bridge.js)">Fly to the auditorium</button>
-              <button id="cutwarm" title="Lobby: a plain cut to the cinema scene without the fly-through. OBS first runs the auditorium off-canvas for 5 s (obs-bridge.js warm-up), so the cut does not freeze (~0.45 s otherwise, from a hidden source)">Cut to cinema</button>
+              <button id="fly" class="primary" title="Lobby: the camera flies through the street into the auditorium (about 50 s), then OBS cuts to the cinema scene (needs the OBS bridge running)">Fly to the auditorium</button>
+              <button id="cutwarm" title="Lobby: a plain cut to the cinema scene, without the fly-through. OBS quietly loads the auditorium for 5 s first, so the cut does not freeze (needs the OBS bridge running)">Cut to cinema</button>
             </div>
             <!-- Brief 102: the three rendered screen shots; each is enabled only when it makes sense (T2 after T1, T3 after T2) -->
             <div class="btns aud-only" id="shotrow">
-              <button id="shot1" title="From the zoomed Film shot the camera flies into the screen (8 s); OBS then cuts to the fullscreen film scene (needs obs-bridge.js). Needs the Film scene with the house lights down">Into the film (T1)</button>
+              <button id="shot1" title="From the zoomed-in Film shot the camera flies into the screen (8 s), then OBS cuts to the fullscreen film. Needs the Film scene with the house lights down and the OBS bridge running">Into the film (T1)</button>
               <button id="shot2" title="OBS cuts back to the auditorium and the camera comes out of the screen over the heads (10 s), then holds there with everyone live">Out of the film (T2)</button>
               <button id="shot3" title="From the hold back to the default view of the room (11 s); the page carries on live, lights still down, film on the screen">Back to the room (T3)</button>
               <button id="shotstop" class="danger" title="Ends whatever shot is playing or held and shows the live page again (OBS stays on the scene it is on)">Stop shots</button>
-              <button id="cutlobby" title="Warm the lobby off-canvas for 5 seconds, then cut to it in OBS. Requires obs-bridge.js.">Cut to lobby</button>
+              <button id="cutlobby" title="Cuts back to the lobby in OBS. OBS quietly loads the lobby for 5 s first, so the cut does not freeze (needs the OBS bridge running)">Cut to lobby</button>
             </div>
             <div class="state aud-only" id="shotstate"></div>
           </div>
@@ -390,9 +394,9 @@
           <div class="grp">
             <div class="grp-l">Shot</div>
             <div class="btns">
-              <button id="wide">Wide shot</button>
-              <button id="next">Follow the next arrival</button>
-              <button id="random">Follow someone now</button>
+              <button id="wide" title="The camera stops following and shows the whole room">Wide shot</button>
+              <button id="next" title="The camera follows the next chatter who walks in">Follow the next arrival</button>
+              <button id="random" title="The camera picks someone in the room and follows them now">Follow someone now</button>
               <button id="pollzoom" class="lobby-only" title="Lobby: the camera moves in on the poll screen; Wide shot comes back">Zoom to the poll</button>
               <button id="campush" class="aud-only" title="The camera moves onto the cinema screen now and holds it, in any scene; the lights and the screen stay as they are">Push to the screen</button>
               <button id="outro" class="aud-only" title="The camera eases back out to the wide shot; the film, the lights and the people stay as they are">Ease out</button>
@@ -401,9 +405,9 @@
           <div class="grp">
             <div class="grp-l">Director</div>
             <div class="btns">
-              <button id="auto" class="tog">Automatic director</button>
-              <label>Every <input id="every" type="number" min="30" max="1800" step="10"> s</label>
-              <label>Zoom <input id="zoom" type="range" min="1.2" max="3" step="0.05"> <span id="zoomv"></span>×</label>
+              <button id="auto" class="tog" title="On: every so often the camera follows a guest by itself. Off: it stays where you put it. Scenes and Push to the screen move the camera either way">Automatic director</button>
+              <label title="How often the automatic director follows someone">Follow someone every <input id="every" type="number" min="30" max="1800" step="10"> s</label>
+              <label title="How close the camera gets when it follows someone (Zoom to the poll scales with it)">Follow zoom <input id="zoom" type="range" min="1.2" max="3" step="0.05"> <span id="zoomv"></span>×</label>
             </div>
           </div>
         </div>
@@ -432,7 +436,7 @@
               <button id="houseout" class="tog" title="Everyone stands up and walks out, one after another; new arrivals wait. Press again (or Seating) to let them sit again">Everyone leaves</button>
               <button id="yeefront" title="Every seated chatter wearing a Yee emote who is not in the front row stands up and walks to a free front seat">Yee to the front</button>
             </div>
-            <div class="state">Empty a room: top right.</div>
+            <div class="state">Empty a room or reset everything: top right.</div>
           </div>
         </section>
       </div>
@@ -515,18 +519,18 @@
           <div class="grp lobby-only" data-filter-room="lobby">
             <div class="grp-l">Cinema filters</div>
             <fieldset class="filter-controls" aria-label="Lobby cinema filters" disabled>
-              <label>Manual look <select data-filter-choice><option value="" disabled>Choose a look…</option></select></label>
-              <label><input type="checkbox" data-filter-auto> Auto</label>
-              <label>Interval (seconds) <input type="number" min="5" max="600" step="1" data-filter-seconds></label>
+              <label>Filter <select data-filter-choice><option value="" disabled>Choose a look…</option></select></label>
+              <label><input type="checkbox" data-filter-auto> Change automatically</label>
+              <label>Change every (seconds) <input type="number" min="5" max="600" step="1" data-filter-seconds></label>
             </fieldset>
             <div class="state" role="status">Loading filter settings…</div>
           </div>
           <div class="grp aud-only" data-filter-room="auditorium">
             <div class="grp-l">Cinema filters</div>
             <fieldset class="filter-controls" aria-label="Auditorium cinema filters" disabled>
-              <label>Manual look <select data-filter-choice><option value="" disabled>Choose a look…</option></select></label>
-              <label><input type="checkbox" data-filter-auto> Auto</label>
-              <label>Interval (seconds) <input type="number" min="5" max="600" step="1" data-filter-seconds></label>
+              <label>Filter <select data-filter-choice><option value="" disabled>Choose a look…</option></select></label>
+              <label><input type="checkbox" data-filter-auto> Change automatically</label>
+              <label>Change every (seconds) <input type="number" min="5" max="600" step="1" data-filter-seconds></label>
             </fieldset>
             <div class="state" role="status">Loading filter settings…</div>
           </div>
@@ -580,17 +584,17 @@
       <details class="card fold" id="setcard" hidden data-keep>
         <summary><span class="fold-t">Scene settings</span><span class="fold-n"><span class="scene-name"></span> · look, people, weather</span></summary>
         <div class="fold-body">
-          <div class="state" style="margin-bottom:12px">Live on every screen of this scene. The server remembers them, so a reloaded
-            OBS source keeps them. <span style="color:var(--acc)">●</span> = set here; the rest come from the screen's link (URL).</div>
+          <div class="state" style="margin-bottom:12px">Changes apply at once on every screen of this scene, and the server remembers them, so a reloaded
+            OBS source keeps them. <span style="color:var(--acc)">●</span> = changed here; the others use the screen's link (URL).</div>
           <div class="sets" id="sets"></div>
-          <div class="row" style="margin:14px 0 0"><button id="setreset" class="danger" title="Every setting of this scene goes back to what the screen links say">Reset all to the screen links</button></div>
+          <div class="row" style="margin:14px 0 0"><button id="setreset" class="danger" title="Undoes every change made here for this scene; each screen goes back to the settings in its own link (URL)">Undo all scene settings</button></div>
         </div>
       </details>
     </div>
 
     <div class="col col-side">
       <section class="card people" id="peoplecard">
-        <div class="card-h"><h2>In the cinema</h2><button id="reset" class="danger" hidden>Reset auditorium — everyone leaves</button></div>
+        <div class="card-h"><h2>In the cinema</h2><button id="reset" class="danger" hidden>Empty the auditorium (everyone leaves)</button></div>
         <div class="state" id="housestate" hidden style="margin-bottom:8px"></div>
         <div class="people-scroll">
           <table>
@@ -737,6 +741,22 @@
   $('emptyall').onclick = () => {
     if (!confirm('Empty BOTH the lobby and the auditorium on every screen? Everyone in them is gone (chat fills them again).')) return;
     Promise.all([send({ cmd: 'reset', page: 'lobby' }), send({ cmd: 'reset', page: 'auditorium' })]).then(refresh);
+  };
+  // Reset all (owner, 10 Dec 2026): both rooms back to the start of the night, every setting kept. Empty alone left the
+  // auditorium in Film with the outro shot, so the lobby's timed events kept waiting for Seating or After the film.
+  $('resetall').onclick = async () => {
+    if (!confirm('Reset ALL on every screen?\n\n'
+      + '- Everyone leaves the lobby and the auditorium (chat fills them again).\n'
+      + '- The auditorium goes back to Seating: lights up, slides on the screen, no intermission, no notice.\n'
+      + '- Both cameras go back to the wide shot, running events stop, the poll screen rolls up.\n\n'
+      + 'Your settings (filters, director, events on or off, looks) stay as they are.')) return;
+    const autoShow = !!preshow?.auto;   // the automatic show is a setting: keep it on if it was
+    await Promise.all([send({ cmd: 'reset', page: 'lobby' }), send({ cmd: 'reset', page: 'auditorium' })]);
+    for (const c of [{ cmd: 'wide', page: 'lobby' }, { cmd: 'pollscreen', on: false, page: 'lobby' },
+      { cmd: 'intermission', minutes: 0 }, { cmd: 'screen', value: 'auto' }, { cmd: 'phase', value: 'seating' }, { cmd: 'wide' }])
+      await (c.page ? send(c) : aud(c));
+    if (autoShow) await aud({ cmd: 'phaseAuto', on: true });
+    refresh(); refreshPoll();
   };
   $('clearlobby').onclick = () => { if (confirm('Empty the lobby on every screen?')) Promise.resolve(send({ cmd: 'reset', page: 'lobby' })).then(refresh); };
   $('clearaud').onclick = () => { if (confirm('Empty the auditorium on every screen?')) Promise.resolve(send({ cmd: 'reset', page: 'auditorium' })).then(refresh); };
@@ -885,10 +905,10 @@
       if (submitted && submitted.id !== cue?.id) { status.textContent = 'The screen has not acknowledged this request.'; return; }
       if (cue?.id === submitted?.id) submitted = null;
       const name = names[cue?.kind];
-      if (cue?.state === 'waiting') status.textContent = info.event ? 'Queued '+name+' after '+(names[info.event] || 'the current event')+'.' : cue.waitingForUsher ? 'Phone Check · waiting for the usher.' : 'Waiting for '+name+' · checking the room and cast.';
+      if (cue?.state === 'waiting') status.textContent = info.event ? 'Queued '+name+' after '+(names[info.event] || 'the current event')+'.' : cue.waitingForUsher ? 'Phone Check · waiting for the usher.' : 'Waiting for '+name+' · '+(info.why || 'checking the room and cast')+'.';
       else if (info.event) status.textContent = 'Playing '+(names[info.event] || info.event)+'.';
       else if (cue?.state === 'finished') status.textContent = name+' finished.';
-      else if (cue?.state === 'unavailable') status.textContent = name+' could not start. Check the cast and room phase.';
+      else if (cue?.state === 'unavailable') status.textContent = name+' could not start: '+(info.why || 'check the cast and room phase')+'.';
       else if (cue?.state === 'interrupted') status.textContent = name+' was interrupted.';
       else status.textContent = '';
     });
@@ -966,7 +986,7 @@
     seconds.onblur = () => { if (!seconds.checkValidity() || seconds.value === '') seconds.value = setValues[page]?.filterSeconds ?? 30; };
     roomSettingCards.push(render);
   }
-  $('setreset').onclick = () => { if (confirm('Every setting of this scene goes back to the screen links?')) Promise.resolve(send({ cmd: 'settingsReset' })).then(refreshSettings); };
+  $('setreset').onclick = () => { if (confirm('Undo every scene setting changed here? Each screen goes back to the settings in its own link (URL).')) Promise.resolve(send({ cmd: 'settingsReset' })).then(refreshSettings); };
   function buildSettings(page) {
     const box = $('sets');
     box.textContent = '';
