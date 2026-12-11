@@ -96,22 +96,23 @@ to fill it, and look at it (screenshot) and at the browser console (it should sh
 
 ## Model assignments for art
 
-**From 10 Dec 2026 every Codex job runs on GPT-6.2 Sol at high effort, and every Codex job stops at 90% weekly
-usage** (owner, 10 Dec 2026: "we need to start chilling with Astra because the usage is getting kind of high ...
-everything else is done on 6.2 sol, high, and ... everything stops after 90% usage"). This covers all Codex work:
-design and Blender jobs, code jobs and QA passes. Run them with `codex exec -m gpt-6.2-sol -c model_reasoning_effort=high`
-(normal speed, default service tier). Wherever this file or a brief says Astra or Terra, read GPT-6.2 Sol at high
-effort; the workflow, briefs, reviews and usage watch stay the same. Jobs that were already running on Astra when the
-owner said this finish on Astra, under the 90% stop.
+**Every Codex job runs on GPT-6.3 Astra at high effort, and every Codex job stops at 90% weekly usage** (owner,
+11 Dec 2026, the day GPT-6.3 Astra came out: "Switch all to 6.3". It replaces the 10 Dec rule that put every job on
+GPT-6.2 Sol to save Astra usage; GPT-6.3 Astra comes with 3x the included Astra usage). This covers all Codex work:
+design and Blender jobs, code jobs and QA passes. Run them with `codex exec -m gpt-6.3-astra -c model_reasoning_effort=high`
+(normal speed, default service tier; Codex CLI 0.172 lists the model). Wherever this file or a brief says GPT-6.2 Astra,
+Sol or Terra, read GPT-6.3 Astra at high effort; the workflow, briefs, reviews and usage watch stay the same. Jobs
+already running on another model finish on it, under the 90% stop. The 90% stop is the owner's (10 Dec 2026:
+"everything stops after 90% usage").
 
 **At 90% or more Codex weekly usage, Claude Opus 5.5 does the work instead** (owner, 10 Dec 2026: "when codex is at 90%
 or more, opus 5.5 does it instead"). Work that would go to a Codex job (design, visual and Blender work included) is then
 done by Claude Opus 5.5, itself or through an Opus 5.5 subagent, from the same brief and with the same workflow. The
 independent review stays with a separate read-only Opus 5.5 agent that didn't do the work. This overrides "Claude does
 not do design or Blender work itself" below while usage is at 90% or more; once the weekly usage resets below 90%, new
-jobs go back to Sol.
+jobs go back to GPT-6.3 Astra.
 
-**All design and visual work goes to GPT-6.2 Astra (owner, 28 Nov 2026).** Every design or visual job, in both rooms
+**All design and visual work goes to Astra (owner, 28 Nov 2026; GPT-6.3 Astra since 11 Dec 2026, rule above).** Every design or visual job, in both rooms
 and for every item, scene, prop, look, sprite or animation, is Astra's, at **high effort** and **normal speed**
 (default service tier). That includes the Blender work Claude Fable 5.2 used to do (the 12 Nov assignment, now
 retired): blockouts, styled drafts, layer and production renders, art packs. Claude does not do design or Blender work
@@ -131,7 +132,7 @@ itself and does not hand it to Fable. Every design follows one workflow
 Claude (Opus 5.5) orchestrates: it writes the briefs (`roxy3d/ASTRA-NN-*.md`), runs the Astra jobs, gets the
 independent reviews, checks the results, wires approved art into the pages and ships it.
 
-**QA passes went to GPT-6.1 Terra at ultra effort; since 10 Dec 2026 they run on GPT-6.2 Sol, high (rule above)** (owner, 8 Dec 2026, after its first full QA of the Anything Else?
+**QA passes went to GPT-6.1 Terra at ultra effort; since 11 Dec 2026 they run on GPT-6.3 Astra, high (rule above)** (owner, 8 Dec 2026, after its first full QA of the Anything Else?
 club: "terra as QA was actually ok, we'll keep using it in the future for QA"). Claude writes the QA brief (report
 only, real chat, its own ports, no owner apps), runs it with `codex exec -m gpt-6.1-terra -c
 model_reasoning_effort=ultra`, watches the Codex weekly usage, then checks every finding against the code before
@@ -140,9 +141,9 @@ fixing it. Example: `mrmouton/briefs/TERRA-QA1-full-pass.md`.
 A brief states what to change, what must stay the same, the exact deliverable (for example the single draft
 image) and "write only inside roxy3d/". It ends with a STATUS line.
 
-## Working together: Claude and GPT 6.2 Astra
+## Working together: Claude and GPT Astra
 
-Owner, 27 Nov 2026: GPT 6.2 Astra (OpenAI) is a full collaborator on the whole project: pages, server, hosting,
+Owner, 27 Nov 2026: GPT Astra (OpenAI, GPT-6.3 Astra since 11 Dec 2026) is a full collaborator on the whole project: pages, server, hosting,
 packaging, art, Blender, QA and performance. Both agents can pick up or review each other's work, subject to the
 art assignments above. Claude Code (Opus 5.5) and Astra work in the same
 folder on the same PC, often at the same time.
@@ -153,8 +154,8 @@ folder on the same PC, often at the same time.
   left, and hand the job (or a self-contained part of it) to the other agent when its side has more room.
 - **Claude orchestrates** (owner, 28 Nov 2026). Claude Code (Opus 5.5) is the main orchestrator: it plans the work,
   divides it between itself and Astra along the line above, hands Astra its briefs and checks the results.
-  Claude runs an Astra job with `codex exec` (owner, 28 Nov 2026): model `gpt-6.2-astra`, high effort, default
-  service tier, from a brief file (`roxy3d/ASTRA-NN-*.md`) on the job's own branch and worktree. GPT-6.2 Astra needs
+  Claude runs an Astra job with `codex exec` (owner, 28 Nov 2026): model `gpt-6.3-astra` (since 11 Dec 2026), high effort, default
+  service tier, from a brief file (`roxy3d/ASTRA-NN-*.md`) on the job's own branch and worktree. GPT-6.2 and 6.3 Astra need
   Codex CLI 0.172 or newer (0.159 and 0.167 were refused); run `codex update` from PowerShell, not Git Bash, if the
   CLI falls behind. Each job keeps one Codex session: Claude notes the session id in `PROGRESS.md` and sends
   follow-ups with `codex exec resume <id>`, so Astra keeps its context. Astra ends with a STATUS line; Claude then

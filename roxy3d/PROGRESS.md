@@ -4883,3 +4883,13 @@ smoothing still flickered, "you can still clearly see it"; "Sure, yeah" to cutti
 the server by SHA-256 (`transition.js` 666506fc…). Zip rebuilt (`--base-package ../dist/pkg-trim/DinkDonk-Cinema`,
 sha256 7f207258bb1294f4…); fresh-extract smoke test with the zip's relay (18775/18776): 94 seated, 44 in the lobby from
 real chat, no page errors; processes stopped, extract removed.
+
+11 Dec 2026 — (Claude) **Codex jobs move to GPT-6.3 Astra** (owner: "Switch all to 6.3", the day it came out).
+- AGENTS.md "Model assignments for art": every Codex job (design, Blender, code, QA) now runs on `gpt-6.3-astra` at
+  high effort (`codex exec -m gpt-6.3-astra -c model_reasoning_effort=high`), replacing the 10 Dec GPT-6.2 Sol rule.
+  The 90% weekly stop and "Opus 5.5 does the work at 90% or more" are unchanged.
+- Why: GPT-6.3 Astra is pitched for coding and visual design, and Plus/Pro/Business plans get 3x the included Astra
+  usage (the Sol switch was made to save Astra usage). Codex CLI 0.172 already lists the model.
+- Not used: Persistent mode (hours-long runs, many more tokens; the system card says it is more likely to proceed
+  without asking). No 6.3 vs 6.2 Sol coding comparison exists yet; watch how fast the first jobs use the weekly budget.
+- Last usage reading 90.0% (10 Dec 19:08), resets 14 Dec 2026 16:24: until then Opus 5.5 does Codex work.
