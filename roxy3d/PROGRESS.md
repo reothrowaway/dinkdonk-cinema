@@ -4893,3 +4893,31 @@ real chat, no page errors; processes stopped, extract removed.
 - Not used: Persistent mode (hours-long runs, many more tokens; the system card says it is more likely to proceed
   without asking). No 6.3 vs 6.2 Sol coding comparison exists yet; watch how fast the first jobs use the weekly budget.
 - Last usage reading 90.0% (10 Dec 19:08), resets 14 Dec 2026 16:24: until then Opus 5.5 does Codex work.
+
+## 12 Dec 2026 (Claude): reverses of the two zoom-out screen shots (T3r, T2r), in QA
+
+- Owner: "can we add the reverse of both zoom out transitions?" = T2 (out of the film) and T3 (back to the room)
+  played backwards. New: `T3r` "Over the heads" (from the wide view, Film phase with lights down, up to the hold over
+  the heads, held live) and `T2r` "Into the film from above" (from the hold down into the screen; at its last, all-green
+  frame OBS cuts to the fullscreen film as after T1, and T2 brings the room back).
+- Videos: `roxy3d/aud101/page/{final,xmas}/T2r.webm, T3r.webm` (new files, nothing replaced) = the T2/T3 webm reversed
+  with ffmpeg 9.0.1 (hermes build), VP9 crf 6, same colour tags. Checked against the originals frame by frame: same
+  frame counts, colour mean diff <= 0.3 levels, coarse depth tile within 1 step for 97-99% of pixels (crf 16 was 94-98%,
+  lossless was exact but 23 MB for T2 alone). Sizes: final 5.1 + 18.8 MB, xmas 6.0 + 24.7 MB (every page preloads them).
+  Staging copy in `aud101/page/rev-staging/` (local).
+- Code (QA only so far): `shared/aud-shots-qa.js` (refreshed from live first, then T3r/T2r: cameras and corners are
+  T2's/T3's reversed; T3r holds the screen green for its first 40 frames as T3 does for its last; facing turns mirrored),
+  `auditorium-qa.html` (`DD_AUD.camera('wide', true)` eases out instead of jumping, so T3r can start from the Film push),
+  `control-qa.html` (two buttons, enabled like T1 / from the hold). Backups: `backups/2026-12-12-pre-reverse-shots/`.
+- Checked on 18771 with real chat (test relay 18772, 138 walkers, xmas pack): T3r -> hold -> T2r -> film -> T2 -> hold
+  -> T3 -> idle, then T1 -> film -> Stop; no console errors; panel buttons enable correctly. Not checked: the OBS cut at
+  T2r's end and the look in OBS (no portable-OBS recording yet); timings taken in a hidden pane, not judged.
+- Owner: "Just ship it" (no portable-OBS recording). Promoted: `shared/aud-shots.js` = the QA copy, `auditorium.html`
+  (camera ease), `control.html` (= control-qa.html), `package/art.js` (T2r/T3r in shotFiles). Commit d3829c51 on main,
+  pushed. Hosted deployed: all 14,802 built files match the server by SHA-256 (healthz ok). Zip rebuilt
+  (`--base-package ../dist/pkg-trim/DinkDonk-Cinema`, 1,549 MB, sha256 21c3d627a1b7e76d…); fresh-extract smoke test on
+  18775/18776 with the zip's relay (server `DGG_RELAY=127.0.0.1:18776`): 34 walked in, 19 seated in ~2 min from real
+  chat, T3r -> hold -> T2r -> film in the zip, no page errors; processes stopped, extract removed.
+- Still not verified: the OBS cut at T2r's end and how both look in OBS (no recording, owner's call).
+- Note: a test server only gets new chat with `DGG_RELAY=<host:port>`; the page's `?relay=` alone is not enough (the
+  room is server-owned).
