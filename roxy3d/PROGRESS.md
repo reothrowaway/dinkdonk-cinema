@@ -4921,3 +4921,47 @@ real chat, no page errors; processes stopped, extract removed.
 - Still not verified: the OBS cut at T2r's end and how both look in OBS (no recording, owner's call).
 - Note: a test server only gets new chat with `DGG_RELAY=<host:port>`; the page's `?relay=` alone is not enough (the
   room is server-owned).
+
+## 12 Dec 2026 (Claude): lobby lag at the wide shot with the poll screen up (profiling), fix in QA only
+
+- Owner: on stream today the lobby lagged badly and layers flickered at the wide shot while the poll screen showed 8
+  films (about 20 suggestions in total with the rejected ones); zooming in on the poll made it smooth again.
+- Setup: test server 18771 with a test relay 18772 (`DGG_RELAY`), real chat; the poll rebuilt from today's real data
+  (`cache/movie-suggest.json` round 9: 8 films, building, suggestions open) in `cache/poll-draft-18771.json`. Headless
+  Edge 2560x1440 uncapped. New local tools: `qa-night/tools/pollprof.mjs` (states back to back on one load: rAF frame
+  times, thread CPU, render passes/raster per frame, `draft:N` posts the test poll with N films) and `memcensus.mjs`
+  (tile memory per process, biggest layers). Your own apps used the GPU (~47 %), so frame rates are noisy; render
+  passes per frame are the stable measure.
+- Findings: (1) wide vs poll zoom: at the wide shot the whole room is on screen and Chromium re-rasters ~15-20 tiles
+  per frame (animated emotes, bubbles, life effects) vs ~2 at poll zoom; GPU-process and viz CPU about 2x. (2) The poll
+  picture is drawn in 4 copies (one per cloth depth band, `shared/poll-screen.js`), each with blended grain, soft-light
+  tint, a flicker animation and, past 6 films, a scrolling row with `will-change: transform`; under the skewed clip
+  each composited part costs an offscreen render pass: wide 47-48 passes/frame with the poll vs 22-24 without.
+  Ablations (passes): no `will-change` on the row -6, no flicker animation -3 more, no film overlay -12 more.
+  (3) Tile memory 260-400 MB per renderer, under the limit (as Astra job 22 found); not the cause. On stream the GPU
+  also captures the 4K film and encodes, so the poll's extra passes on top of the wide shot's raster tip it over.
+- Fix in `lobby-qa.html` only (look unchanged): `.pscr-strip` without `will-change` (the slide still runs on the
+  compositor while it moves), and the flicker as a black veil at 1-7 % (`.pscr-img::before`, z-index inside the
+  picture) instead of the picture's opacity at 93-99 % (same added light under plus-lighter). Measured: poll's extra
+  passes ~25 -> ~16 (wide 47-48 -> 39-40). Screenshots at poll zoom match the live page. Not measured: frame times
+  under stream load (GPU busy with the club session's Astra jobs from 17:48), the portable OBS, the film overlay option.
+- Owner: "Before shipping also fix the film overlay so it costs less". Film effects made paint-only in lobby-qa.html:
+  grain and dust jitter by background-position (same offsets, the tiles repeat), scratches and the flicker veil change
+  colour instead of opacity; nothing inside the 4 copies keeps a layer of its own, so the overlay/soft-light blends
+  are drawn with the picture. Passes at the wide shot (headless, separate run): QA 41 -> paint-only 32-33, no film at
+  all 27-28 (the film's cost ~14 -> ~5); poll zoom 22-23 -> 13-16; raster per frame not higher. Picture check: all
+  animations frozen at 5 moments, camera and poster row pinned: mean diff 1.2 levels, only anti-aliasing at text and
+  poster edges; 2x crops side by side look the same. Variant/check tools: qa-night/tools/variants/film-paint.css,
+  filmcmp.mjs.
+- The final live-vs-QA run with all three changes was stopped (owner: the PC's CPU was pegged; my uncapped headless
+  Edge was ~27 % of it, the club session's job F1 ~10 %). Owner: "Ship without it".
+- Shipped: lobby.html = lobby-qa.html (apart from its transition script), backup
+  `backups/2026-12-12-poll-perf/lobby.html.before`; commit 0d71af72 on main, pushed. Hosted deployed: all 14,802 built
+  files match the server by SHA-256. Zip rebuilt (`--base-package ../dist/pkg-trim/DinkDonk-Cinema`, 1,549 MB, sha256
+  f3caac90a8ada5ae…), its lobby.html = live; fresh-extract smoke test 18775/18776 with the zip's relay: lobby 33 from real chat,
+  auditorium filling and seating, the poll fix active in the live page (4 copies, 56 cards, no will-change, new
+  keyframes), no page errors. Processes stopped, extract removed.
+- Not verified: frame times under stream load (OBS + 4K film + encode) with the three changes together.
+- Seen in passing (not from this change): on a cold browser cache the zip's lobby fired ~60 fetches of the marquee
+  pack (`out10x9m`) at once and Chromium refused them (ERR_INSUFFICIENT_RESOURCES); a reload loaded all. Could hit a
+  fresh OBS browser source on first start.
