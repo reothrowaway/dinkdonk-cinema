@@ -4965,3 +4965,21 @@ real chat, no page errors; processes stopped, extract removed.
 - Seen in passing (not from this change): on a cold browser cache the zip's lobby fired ~60 fetches of the marquee
   pack (`out10x9m`) at once and Chromium refused them (ERR_INSUFFICIENT_RESOURCES); a reload loaded all. Could hit a
   fresh OBS browser source on first start.
+
+## 12 Dec 2026 (Claude): lobby light loops no longer stay dark on a cold first load (shipped everywhere)
+
+- Found during the poll-fix smoke test: on a cold browser cache the lobby fetched all 268 light-loop sheets at once
+  (`loopSheet()`, the marquee chase sheets alone ~70 at @2x); the app's browser refused ~60
+  (net::ERR_INSUFFICIENT_RESOURCES), the loop fell back to its 1x sheet, also refused, and the rejected promise stayed
+  cached, so those lights stayed dark until a reload. Owner: "Yes, fix it".
+- Fix (`lobby.html`, `lobby-qa.html`): sheet downloads go through a queue, at most 64 in flight, and a refused one
+  (network error, not an HTTP error) is retried up to 4 times with backoff; an HTTP error still falls back to 1x.
+  Caps tried: 6 -> last sheet at 9.5-11.5 s, 24 -> 7-9 s, 64 -> 6-8 s, uncapped (before) 3-6 s, all on cold loads in
+  headless Edge (new tool `qa-night/tools/coldload.mjs`: fresh profile, sheet fetches in flight/finished/failed,
+  FAILFIRST=1 refuses every first .png fetch on purpose). With every first attempt refused: before 0 of 268 sheets
+  loaded, after 268 of 268. Cost: on a cold first load the last lights come on ~2 s later; warm loads unaffected.
+- Shipped: commit 4435ceda on main, pushed (backup `backups/2026-12-12-poll-perf/lobby.html.before-sheet-queue`).
+  Hosted deployed: all 14,802 files match by SHA-256. Zip rebuilt (1,549 MB, sha256 3be9279ebeaf95d1…), lobby.html = live;
+  fresh-extract smoke test 18775/18776 with the zip's relay: cold lobby got all 268 sheets (64 in flight), rooms
+  filled from real chat (lobby 31, auditorium 33 with seats). Processes stopped, extract removed.
+- Not reproduced in headless Edge: the refusals themselves (seen in the app's browser pane); OBS's browser not tried.
