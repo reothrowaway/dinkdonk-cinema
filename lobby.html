@@ -8710,7 +8710,9 @@ void main() {
       .pscr-clock.done b { font-size: 40px; }
       @keyframes pscr-tick { 0% { transform: scale(1.06); } 50% { transform: none; } }
       .pscr-track { height: var(--ah); overflow: hidden; display: flex; align-items: center; }
-      .pscr-strip { display: flex; gap: var(--gap); will-change: transform; padding-top: 16px; }
+      /* (no will-change, 12 Dec 2026: a layer of its own made every one of the poll picture's 4 skewed, clipped copies
+         draw an extra offscreen pass each frame while 7+ films scrolled; the slide still runs on the compositor) */
+      .pscr-strip { display: flex; gap: var(--gap); padding-top: 16px; }
       .pscr-strip .pscr-card { flex: none; }
       .pscr-grid { display: grid; gap: var(--gap); justify-content: center; align-content: center; height: var(--ah); }
       .pscr-card { position: relative; display: flex; flex-direction: column; min-width: 0; }
@@ -8737,24 +8739,42 @@ void main() {
       /* projected, not printed: the picture only appears once the projector is on (.lit), with film grain, a flicker,
          a vignette, a warm lamp tint and now and then a scratch */
       .pscr-img, .pscr-film { opacity: 0; transition: opacity .5s; }
-      .pscr.lit .pscr-img { opacity: 1; animation: pscr-flick 3.2s steps(1) infinite; }
+      /* Paint-only film effects (12 Dec 2026, lobby lag at the wide shot with the poll up): the picture is drawn in 4
+         skewed, clipped copies (shared/poll-screen.js), and every part inside them that ran on the compositor (the
+         flicker's opacity, the grain and dust jitter as transforms, the scratches' opacity) made each copy draw extra
+         offscreen passes every frame, ~13 of the poll's ~25. Now nothing inside the picture has a layer of its own:
+         the grain and dust jitter by background-position (the same offsets: the tiles repeat), the scratches and the
+         flicker change colour instead of opacity, so the overlay and soft-light blends are drawn with the picture and
+         the copies repaint only at those steps. Same picture (checked frozen at 5 moments: only anti-aliasing at edges).
+         The flicker: a black veil at 1-7 % over the picture, which added onto the screen (plus-lighter) gives the same
+         light as the picture's own opacity at 93-99 %. z-index 0: the veil stays inside the picture. */
+      .pscr-img { z-index: 0; }
+      .pscr.lit .pscr-img { opacity: 1; }
+      .pscr.lit .pscr-img::before { content: ''; position: absolute; inset: 0; z-index: 2; pointer-events: none;
+        animation: pscr-flick 3.2s steps(1) infinite; }
       .pscr.lit .pscr-film { opacity: 1; }
-      @keyframes pscr-flick { 0% { opacity: 1; } 7% { opacity: .93; } 8% { opacity: 1; } 41% { opacity: .96; } 42% { opacity: 1; }
-        63% { opacity: .94; } 64% { opacity: .99; } 88% { opacity: .97; } }
+      @keyframes pscr-flick { 0% { background-color: rgba(0,0,0,0); } 7% { background-color: rgba(0,0,0,.07); } 8% { background-color: rgba(0,0,0,0); }
+        41% { background-color: rgba(0,0,0,.04); } 42% { background-color: rgba(0,0,0,0); } 63% { background-color: rgba(0,0,0,.06); }
+        64% { background-color: rgba(0,0,0,.01); } 88% { background-color: rgba(0,0,0,.03); } }
       .pscr-film { position: absolute; left: 0; top: 0; width: ${PS.W - 20}px; height: ${PS.H - 34}px; pointer-events: none; overflow: hidden; }
       .pscr-film > div { position: absolute; inset: 0; }
       .pscr-grain { inset: -64px !important; background-size: 128px 128px; mix-blend-mode: overlay; opacity: .4;
         animation: pscr-grain .5s steps(1) infinite; }
-      @keyframes pscr-grain { 0% { transform: translate(0, 0); } 12.5% { transform: translate(-37px, 21px); } 25% { transform: translate(19px, -44px); }
-        37.5% { transform: translate(-52px, -9px); } 50% { transform: translate(33px, 48px); } 62.5% { transform: translate(-11px, -57px); }
-        75% { transform: translate(55px, 13px); } 87.5% { transform: translate(-24px, 36px); } }
+      @keyframes pscr-grain { 0% { background-position: 0 0; } 12.5% { background-position: -37px 21px; } 25% { background-position: 19px -44px; }
+        37.5% { background-position: -52px -9px; } 50% { background-position: 33px 48px; } 62.5% { background-position: -11px -57px; }
+        75% { background-position: 55px 13px; } 87.5% { background-position: -24px 36px; } }
       .pscr-tint { background: radial-gradient(75% 85% at 50% 45%, rgba(255,236,200,.10), rgba(255,200,140,.06) 55%, rgba(20,10,0,.55) 100%); mix-blend-mode: soft-light; }
       .pscr-vig { background: radial-gradient(70% 80% at 50% 48%, transparent 55%, rgba(0,0,0,.55) 100%); }
-      .pscr-scratch { left: 0; width: 2px !important; right: auto !important; background: rgba(255,250,235,.55); opacity: 0;
-        animation: pscr-scratch 7.3s steps(1) infinite; }
-      .pscr-scratch.b { width: 1px !important; background: rgba(20,12,4,.6); animation-duration: 11.1s; animation-delay: -4s; }
-      @keyframes pscr-scratch { 0% { opacity: 0; } 61% { opacity: 1; left: 23%; } 63% { left: 23.4%; } 65% { opacity: 0; }
-        82% { opacity: .8; left: 71%; } 83% { left: 70.6%; } 84% { opacity: 0; } }
+      .pscr-scratch { left: 0; width: 2px !important; right: auto !important; animation: pscr-scratch 7.3s steps(1) infinite; }
+      .pscr-scratch.b { width: 1px !important; animation-name: pscr-scratch-b; animation-duration: 11.1s; animation-delay: -4s; }
+      @keyframes pscr-scratch { 0% { background-color: rgba(255,250,235,0); left: 0; } 61% { background-color: rgba(255,250,235,.55); left: 23%; }
+        63% { background-color: rgba(255,250,235,.55); left: 23.4%; } 65% { background-color: rgba(255,250,235,0); left: 23.4%; }
+        82% { background-color: rgba(255,250,235,.44); left: 71%; } 83% { background-color: rgba(255,250,235,.44); left: 70.6%; }
+        84% { background-color: rgba(255,250,235,0); left: 70.6%; } }
+      @keyframes pscr-scratch-b { 0% { background-color: rgba(20,12,4,0); left: 0; } 61% { background-color: rgba(20,12,4,.6); left: 23%; }
+        63% { background-color: rgba(20,12,4,.6); left: 23.4%; } 65% { background-color: rgba(20,12,4,0); left: 23.4%; }
+        82% { background-color: rgba(20,12,4,.48); left: 71%; } 83% { background-color: rgba(20,12,4,.48); left: 70.6%; }
+        84% { background-color: rgba(20,12,4,0); left: 70.6%; } }
       .pscr-dust { background-size: 600px 400px; opacity: .5; animation: pscr-grain 1.7s steps(1) infinite reverse; }
       .pscr-cloth { background: #ddd8cc; }
       /* movie suggestions from chat (movie-suggest.js, 15 Nov 2026): how to suggest, and rejected films with a stamp */
