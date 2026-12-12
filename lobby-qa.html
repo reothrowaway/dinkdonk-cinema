@@ -8585,13 +8585,35 @@ void main() {
   // wide shot (perf 9 Nov). Now each loop is its own small canvas at the sheet's own resolution, the sheet is decoded
   // once into an ImageBitmap, and a step is one drawImage of one frame: no repaint of the lobby, no re-decode.
   const sheetBmps = new Map();   // src -> Promise<ImageBitmap> (loops sharing a sheet share one bitmap)
+  // (12 Dec 2026) At most 64 sheet downloads at a time, and a refused one is tried again: on a cold cache the lobby
+  // asked for ~150 sheets at once (the marquee chase sheets alone are ~70 at @2x) and Chromium refused ~60 of them
+  // (net::ERR_INSUFFICIENT_RESOURCES); the loop then fell back to its 1x sheet, also refused, and stayed dark until a
+  // reload. A missing file (an HTTP error) is not retried: the 1x fallback below handles that as before.
+  const sheetQueue = [];
+  let sheetActive = 0;
+  function sheetFetch(src) {
+    return new Promise((resolve, reject) => {
+      const go = (tries) => {
+        sheetActive++;
+        fetch(src).then((r) => { if (!r.ok) throw Object.assign(new Error(r.status), { http: true }); return r.blob(); })
+          .then(resolve, (e) => {
+            if (!e.http && tries < 4) setTimeout(() => sheetQueue.push(() => go(tries + 1)) && pump(), 400 * 2 ** tries);
+            else reject(e);
+          })
+          .finally(() => { sheetActive--; pump(); });
+      };
+      sheetQueue.push(() => go(0));
+      pump();
+    });
+  }
+  function pump() { while (sheetActive < 64 && sheetQueue.length) sheetQueue.shift()(); }
   function loopSheet(l, src, fallback, want = src) {
     if (!sheetBmps.has(src)) {
       // from the file's bytes, not from an <img>: a bitmap made from an <img> stays lazily decoded and went back
       // through the same image cache on every draw
       // ... and even one from the bytes was decoded again on every draw, so it is copied once into an offscreen canvas:
       // what comes out of that is pixels already, not an image to decode
-      sheetBmps.set(src, fetch(src).then((r) => { if (!r.ok) throw new Error(r.status); return r.blob(); }).then((b) => createImageBitmap(b))
+      sheetBmps.set(src, sheetFetch(src).then((b) => createImageBitmap(b))
         .then((b) => {
           if (typeof OffscreenCanvas !== 'function') return b;
           const oc = new OffscreenCanvas(b.width, b.height);
