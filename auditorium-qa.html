@@ -5154,10 +5154,11 @@
     },
     // 'film': ease onto the Film framing (unless already there), then hold it exactly; 'wide': the default view, held;
     // null: the director again
-    camera: (mode) => new Promise((res) => {
+    // ('wide' with ease = true: eases out to the default view like 'film' does, for T3r, which starts there in view)
+    camera: (mode, ease = false) => new Promise((res) => {
       if (!mode) { shotCam = null; res(); return; }
-      if (mode === 'wide') { shotCam = { mode: 'lock', to: [960, 540, 1] }; Object.assign(cam, { x: 960, y: 540, z: 1, vx: 0, vy: 0, vz: 0 }); res(); return; }
-      const [sx, sy, sz] = screenShot();
+      if (mode === 'wide' && !ease) { shotCam = { mode: 'lock', to: [960, 540, 1] }; Object.assign(cam, { x: 960, y: 540, z: 1, vx: 0, vy: 0, vz: 0 }); res(); return; }
+      const [sx, sy, sz] = mode === 'wide' ? [960, 540, 1] : screenShot();
       const to = [clamp(sx, 960 / sz, 1920 - 960 / sz), clamp(sy, 540 / sz, 1080 - 540 / sz), sz];
       const d = Math.hypot((cam.x - to[0]) * sz, (cam.y - to[1]) * sz) + Math.abs(Math.log(cam.z / sz)) * 800;
       if (d < 0.3) { shotCam = { mode: 'lock', to }; res(); return; }

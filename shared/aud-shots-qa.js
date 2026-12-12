@@ -1,10 +1,16 @@
-/* QA only (Brief 102, 15 Nov 2026): the auditorium's three screen shots, played by auditorium-qa.html.
+/* Brief 102 (15 Nov 2026): the auditorium's three screen shots, played by auditorium.html (QA copy: aud-shots-qa.js).
  *   T1 "Into the film"   8 s: from the zoomed Film shot until the screen fills the frame; OBS then cuts to the
- *                              fullscreen film scene (obs-bridge-qa.js).
+ *                              fullscreen film scene (obs-bridge.js).
  *   T2 "Out of the film" 10 s: OBS cuts back to the auditorium (frame 1 = all green = the film full frame), the camera
  *                              comes out over the heads and HOLDS there: the 4K hold plate with the chatters drawn in, live.
  *   T3 "Back to the room" 11 s: from the hold to the page's default view; its last frame is the page's own dim plate,
  *                              then the page carries on live (lights still down, wide shot).
+ * The reverses (owner, 12 Dec 2026: "add the reverse of both zoom out transitions"), the same renders played backwards
+ * (T2r.webm / T3r.webm: the T2 / T3 videos reversed with ffmpeg, VP9 crf 6; cameras and corners are T2's / T3's, read
+ * from the end):
+ *   T3r "Over the heads" 11 s: from the wide view (Film phase, lights down) up to the hold over the heads, held live.
+ *   T2r "Into the film"  10 s: from the hold down into the screen until it fills the frame (T2's frame 1, all green);
+ *                              OBS then cuts to the fullscreen film as after T1, and T2 brings the room back.
  * Modelled on shared/transition.js (the fly-through player): the rendered colour + two depth tiles per frame
  * (roxy3d/aud101/build_page101.py) in a WebGL canvas over the stage, the real chatters drawn as upright cards at their
  * spots through each frame's camera, hidden behind seat backs by the video's depth (and, for a seated chatter, by
@@ -17,7 +23,7 @@
  * bubbles) is drawn over the screen while a shot plays. Per video frame the screen's corners
  * (t1|t2|t3_screen_corners.json) go to the bridge, so OBS pins the film to the frame actually shown.
  *
- * Commands: control panel (control-qa.html) -> {cmd: 'shot', value: 't1' | 't2' | 't3' | 'stop'} -> DD_SHOTS.command().
+ * Commands: control panel (control.html) -> {cmd: 'shot', value: 't1' | 't2' | 't3' | 't3r' | 't2r' | 'stop'} -> DD_SHOTS.command().
  * Options: ?shotsdir=<folder> (default roxy3d/aud101/page/xmas/ while ?xmas is on, else roxy3d/aud101/page/final/), ?shottol=0.35 occlusion tolerance (depth steps),
  *          ?shotghost=1 hidden parts faint (QA), ?shotwarm=<ms> wait between the bridge's warm-up and the cut back (2500).
  */
@@ -62,8 +68,9 @@
   const turnState = new Map();
   const keyHash = (k) => { let h = 2166136261; for (let i = 0; i < k.length; i++) h = Math.imul(h ^ k.charCodeAt(i), 16777619); return (h >>> 0) / 4294967296; };
   function wantFlip(f, bx, by, bz) {
-    const over = FORCE_OVER || cur === 'T2' || (state === 'hold' && !cur) ||
-      (cur === 'T3' && curFrame < meta.T3.frames * (0.35 + 0.25 * keyHash(f.key)));
+    const over = FORCE_OVER || cur === 'T2' || cur === 'T2r' || (state === 'hold' && !cur) ||
+      (cur === 'T3' && curFrame < meta.T3.frames * (0.35 + 0.25 * keyHash(f.key))) ||
+      (cur === 'T3r' && meta.T3.frames + 1 - curFrame < meta.T3.frames * (0.35 + 0.25 * keyHash(f.key)));
     const facing = window.SB?.emoteFacing?.(f.em) || 'front';
     if (!over || !hold || facing === 'front') return f.flip;
     const c = mul(hold.cam.proj, ...mul(hold.cam.view, bx, by, bz).slice(0, 3));
@@ -80,7 +87,8 @@
     if (p >= 1 || st.from === st.flip) return [st.flip, 1];
     return [p < 0.5 ? st.from : st.flip, Math.max(0.04, Math.abs(Math.cos(Math.PI * p)))];
   }
-  const SHOTS = ['T1', 'T2', 'T3'];
+  const SHOTS = ['T1', 'T2', 'T3', 'T3r', 'T2r'];
+  const REV = { T2r: 'T2', T3r: 'T3' };   // the reverses: their shot's video backwards, its cameras and corners from the end
   const TAIL_GREEN = 40;   // T3's last frames: the screen is held green (the plate handover would fade it to dark)
   const page = () => window.DD_AUD;
 
@@ -163,7 +171,18 @@
         vec2 dp = vAnchor.z > 0.5 ? vAnchor.xy : px;
         ivec2 t = ivec2(clamp(floor(dp.x * 0.5), 0.0, 959.0), clamp(floor(dp.y * 0.5), 0.0, 539.0));
         float myQ = log(max(vZ, uNear) / uNear) / log(uFar / uNear) * 254.0;
-        if (sceneQ(t) < myQ - uTol) hidden = 1.0;
+        if (vAnchor.z > 0.5) { if (sceneQ(t) < myQ - uTol) hidden = 1.0; }
+        else {
+          // the share of the 3x3 depth texels around this pixel that stand in front (tent weights): the half-resolution
+          // depth cut seated emotes along the seat backs in 2 px blocks (owner, 10 Dec 2026)
+          ivec2 tc = ivec2(clamp(floor(dp * 0.5), vec2(1.0), vec2(958.0, 538.0)));
+          float vis = 0.0;
+          for (int dy = -1; dy <= 1; dy++) for (int dx = -1; dx <= 1; dx++) {
+            float w = (dx == 0 ? 2.0 : 1.0) * (dy == 0 ? 2.0 : 1.0);
+            vis += w * (sceneQ(tc + ivec2(dx, dy)) < myQ - uTol ? 0.0 : 1.0);
+          }
+          hidden = 1.0 - vis / 16.0;
+        }
         // a seated chatter's own backrest top (a line along u at world y = vBack.x, height vBack.y), as the page cuts them
         if (vBack.y > -1e8) {
           vec3 E = uOrtho > 0.5 ? vWorld - uFwd * 1000.0 : uEye;
@@ -260,6 +279,10 @@
         json('t1_screen_corners.json'), json('t2_screen_corners.json'), json('t3_screen_corners.json'), json('hold_t2_camera.json')]);
       [meta.T1, meta.T2, meta.T3] = [m1, m2, m3];
       for (const [s, c] of [['T1', c1], ['T2', c2], ['T3', c3]]) corners[s] = c.corners.map((f) => [f.TL, f.TR, f.BR, f.BL]);
+      for (const [r, s] of Object.entries(REV)) {
+        meta[r] = { ...meta[s], cam: meta[s].cam.slice().reverse(), packing: { ...meta[s].packing, video: `${s}r.webm` } };
+        corners[r] = corners[s].slice().reverse();
+      }
       const sc = hc.screen_corners_1x;
       hold = { cam: { type: 'PERSP', view: hc.view, proj: hc.proj, near: hc.near, far: hc.far, eye: hc.eye }, corners: [sc.TL, sc.TR, sc.BR, sc.BL] };
       const img = (src) => new Promise((res, rej) => { const i = new Image(); i.onload = () => res(i); i.onerror = () => rej(new Error(src)); i.src = BASE + src; });
@@ -916,7 +939,8 @@
     curFrame = g;
     const cam = meta[s].cam[g - 1];
     const quad = corners[s][g - 1];
-    render({ kind: 'video', video: videos[s], cam, quad, force: s === 'T3' && g > meta[s].frames - TAIL_GREEN });
+    // (T3r starts where T3 ends: its first TAIL_GREEN frames hold the screen green the same way)
+    render({ kind: 'video', video: videos[s], cam, quad, force: (s === 'T3' && g > meta[s].frames - TAIL_GREEN) || (s === 'T3r' && g <= TAIL_GREEN) });
     sendQuad(quad);
   }
   function onFrame(s) {
@@ -925,7 +949,7 @@
       const g = videoFrame(s, m.mediaTime);
       showVideoFrame(s, g);
       if (canvas.style.display === 'none') canvas.style.display = 'block';
-      if (s === 'T1' && g >= meta.T1.frames && !cutSent) { cutSent = true; cutToFilm(); }
+      if ((s === 'T1' || s === 'T2r') && g >= meta[s].frames && !cutSent) { cutSent = true; cutToFilm(); }
       videos[s].requestVideoFrameCallback(onFrame(s));
     };
   }
@@ -957,17 +981,18 @@
     if (cur !== s) return;
     const v = videos[s];
     showVideoFrame(s, meta[s].frames);
-    if (s === 'T1') {
+    if (s === 'T1' || s === 'T2r') {
       if (!cutSent) { cutSent = true; cutToFilm(); }
       state = 'film'; note = 'the film is full screen (OBS: fullscreen film scene); T2 brings the room back';
       cur = null;
       page()?.camHidden(true);
       // keep the last frame (all green) on the canvas while OBS shows the film full screen
       clearInterval(filmTimer);
-      filmTimer = setInterval(() => { if (state === 'film') render({ kind: 'video', video: v, cam: meta.T1.cam[meta.T1.frames - 1], quad: corners.T1[meta.T1.frames - 1] }); }, 1000);
-    } else if (s === 'T2') {
+      const n = meta[s].frames;
+      filmTimer = setInterval(() => { if (state === 'film') render({ kind: 'video', video: v, cam: meta[s].cam[n - 1], quad: corners[s][n - 1] }); }, 1000);
+    } else if (s === 'T2' || s === 'T3r') {
       cur = null;
-      state = 'hold'; note = 'holding over the heads (live); T3 goes back to the room';
+      state = 'hold'; note = 'holding over the heads (live); T3 goes back to the room, T2r into the film';
       v.style.display = 'none';
       holdLoop();
     } else if (s === 'T3') {
@@ -1098,12 +1123,57 @@
       finishShots();
     }
   }
+  // T3r (owner, 12 Dec 2026): from the wide view up over the heads. Same start as T1 (Film phase, lights down; the
+  // page's lights, glow and bubbles fade out first), but the camera eases to the wide view, where T3 ends.
+  async function startT3r() {
+    const P = page();
+    const ok = P?.filmReady();
+    if (ok !== true) { note = `T3r needs ${ok || 'the auditorium page'}`; return; }
+    const my = ++gen;
+    state = 'prep'; note = 'getting ready: the wide shot, then T3r';
+    try {
+      await prepare();
+      if (!isCurrent(my)) return;
+      P.shotsOn(true);
+      const fadeEnd = performance.now() + 1700;
+      for (const f of P.figures()) { ensure(emKey(f)); for (const it of f.items) ensure(`img:${it.src}`); }
+      await P.camera('wide', true);   // eases out to the default view if it is not there, then holds it exactly
+      await new Promise((r) => setTimeout(r, Math.max(0, fadeEnd - performance.now())));
+      if (!isCurrent(my) || state !== 'prep') return;
+      state = 't3r'; note = 'T3r: up over the heads';
+      await play('T3r', my);
+    } catch (e) {
+      if (!isCurrent(my)) return;
+      console.error('[shots] T3r', e);
+      note = `T3r failed: ${e.message || e}`;
+      finishShots();
+    }
+  }
+  // T2r (owner, 12 Dec 2026): from the hold down into the screen; at its last frame (all green) OBS cuts to the
+  // fullscreen film, as at T1's end, and T2 can bring the room back
+  async function startT2r() {
+    const my = ++gen;
+    cancelAnimationFrame(holdRaf);
+    clearInterval(holdTimer);
+    state = 't2r'; note = 'T2r: into the film';
+    try {
+      cutSent = false;
+      await play('T2r', my);
+    } catch (e) {
+      if (!isCurrent(my)) return;
+      console.error('[shots] T2r', e);
+      note = `T2r failed: ${e.message || e}`;
+      finishShots();
+    }
+  }
   function command(v) {
     const s = String(v || '').toLowerCase();
     if (s === 'stop') { finishShots(); note = 'stopped: the live page is back'; return true; }
     if (s === 't1' && state === 'idle') { startT1(); return true; }
     if (s === 't2' && state === 'film') { startT2(); return true; }
     if (s === 't3' && state === 'hold') { startT3(); return true; }
+    if (s === 't3r' && state === 'idle') { startT3r(); return true; }
+    if (s === 't2r' && state === 'hold') { startT2r(); return true; }
     console.warn(`[shots] ${s} ignored in state ${state}`);
     return false;
   }

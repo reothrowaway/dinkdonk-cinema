@@ -380,6 +380,9 @@
               <button id="shot1" title="From the zoomed-in Film shot the camera flies into the screen (8 s), then OBS cuts to the fullscreen film. Needs the Film scene with the house lights down and the OBS bridge running">Into the film (T1)</button>
               <button id="shot2" title="OBS cuts back to the auditorium and the camera comes out of the screen over the heads (10 s), then holds there with everyone live">Out of the film (T2)</button>
               <button id="shot3" title="From the hold back to the default view of the room (11 s); the page carries on live, lights still down, film on the screen">Back to the room (T3)</button>
+              <!-- owner, 12 Dec 2026: the reverses of the two zoom-outs, T3 and T2 played backwards -->
+              <button id="shot3r" title="T3 backwards: from the wide view the camera rises over the heads (11 s), then holds there with everyone live. Needs the Film scene with the house lights down">Over the heads (T3 reversed)</button>
+              <button id="shot2r" title="T2 backwards: from the hold over the heads the camera goes down into the screen (10 s), then OBS cuts to the fullscreen film, as after T1; Out of the film (T2) brings the room back. Needs the OBS bridge running">Into the film from above (T2 reversed)</button>
               <button id="shotstop" class="danger" title="Ends whatever shot is playing or held and shows the live page again (OBS stays on the scene it is on)">Stop shots</button>
               <button id="cutlobby" title="Cuts back to the lobby in OBS. OBS quietly loads the lobby for 5 s first, so the cut does not freeze (needs the OBS bridge running)">Cut to lobby</button>
             </div>
@@ -670,6 +673,8 @@
   $('shot1').onclick = () => send({ cmd: 'shot', value: 't1', page: 'auditorium' });
   $('shot2').onclick = () => send({ cmd: 'shot', value: 't2', page: 'auditorium' });
   $('shot3').onclick = () => send({ cmd: 'shot', value: 't3', page: 'auditorium' });
+  $('shot3r').onclick = () => send({ cmd: 'shot', value: 't3r', page: 'auditorium' });
+  $('shot2r').onclick = () => send({ cmd: 'shot', value: 't2r', page: 'auditorium' });
   $('shotstop').onclick = () => send({ cmd: 'shot', value: 'stop', page: 'auditorium' });
   let shotInfo = null;   // the shown screen's shot player state (Brief 102)
   // the lobby's roll-up poll screen (lobby.html "POLL SCREEN"; the server remembers up/down for every screen)
@@ -1132,23 +1137,26 @@
     $('housestate').hidden = page !== 'auditorium' || !house;
     $('housestate').textContent = house ? `${house.occupied}/${house.capacity} seats reserved or occupied · ${house.waiting} waiting outside (up to ${house.queueLimit}). A free seat admits the next arrival; the front row is for Yee only.` : '';
     preshow = s?.preshow || null;
-    // screen shots: T1 from the Film phase with the lights down, T2 once T1 has ended (film full screen), T3 from the hold
+    // screen shots: T1 from the Film phase with the lights down, T2 once T1 has ended (film full screen), T3 from the hold;
+    // the reverses: T3r like T1 (Film, lights down), T2r from the hold (12 Dec 2026)
     shotInfo = s?.shots || null;
     const st = shotInfo?.state || '';
     const filmOk = preshow?.phase === 'film' && !preshow.lightsOn;
     $('shot1').disabled = blocked || st !== 'idle' || !filmOk;
     $('shot2').disabled = blocked || st !== 'film';
     $('shot3').disabled = blocked || st !== 'hold';
+    $('shot3r').disabled = blocked || st !== 'idle' || !filmOk;
+    $('shot2r').disabled = blocked || st !== 'hold';
     $('shotstop').disabled = blocked || !st || st === 'idle';
-    const shotLabel = { idle: 'ready', prep: 'getting ready for T1', t1: 'T1 playing', film: 'film full screen (T2 next)', t2wait: 'T2: OBS cuts back',
-      t2: 'T2 playing', hold: 'holding over the heads (T3 next)', t3: 'T3 playing' }[st];
+    const shotLabel = { idle: 'ready', prep: 'getting ready', t1: 'T1 playing', film: 'film full screen (T2 next)', t2wait: 'T2: OBS cuts back',
+      t2: 'T2 playing', hold: 'holding over the heads (T3 or T2 reversed next)', t3: 'T3 playing', t3r: 'T3 reversed playing', t2r: 'T2 reversed playing' }[st];
     // where the jannies mop now (Scene settings: Janny area; owner 15 Nov 2026)
     const ji = s?.jannies;
     const where = { screen: 'around the screen', front: 'on the front floor', all: 'across the whole cinema and the hallway' }[ji?.area] || ji?.area;
     $('janstate').textContent = page !== 'auditorium' || !ji ? ''
       : `Jannies: ${ji.count ? `${ji.count} mopping` : 'none in the hall'}, ${where}${ji.setting === 'auto' ? ` (Auto: ${ji.duty ? 'a show mode is on' : 'no show mode on'})` : ''}. Change it in Scene settings: Janny area.`;
     $('shotstate').textContent = page !== 'auditorium' ? '' : !shotInfo ? 'Screen shots: this screen has no shot player.'
-      : `Screen shots: ${shotLabel || st}${shotInfo.frames ? ` · frame ${shotInfo.frame}/${shotInfo.frames}` : ''}${st === 'idle' && !filmOk ? ' · T1 needs the Film scene with the house lights down' : ''}${shotInfo.note && st !== 'idle' ? ` · ${shotInfo.note}` : shotInfo.note && /failed|needs|stopped/.test(shotInfo.note) ? ` · ${shotInfo.note}` : ''}`;
+      : `Screen shots: ${shotLabel || st}${shotInfo.frames ? ` · frame ${shotInfo.frame}/${shotInfo.frames}` : ''}${st === 'idle' && !filmOk ? ' · T1 and T3 reversed need the Film scene with the house lights down' : ''}${shotInfo.note && st !== 'idle' ? ` · ${shotInfo.note}` : shotInfo.note && /failed|needs|stopped/.test(shotInfo.note) ? ` · ${shotInfo.note}` : ''}`;
     const labels = { seating: 'Seating', dim: 'Pre-show', film: 'Film', up: 'After the film' };
     // the film phase has three framings; screens without shot (older pages) count as Film
     const shot = preshow?.phase === 'film' || preshow?.shot === 'screen' ? preshow.shot || 'push' : '';
