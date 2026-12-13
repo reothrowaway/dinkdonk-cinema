@@ -417,7 +417,8 @@
 
   // ---------- sleeping emotes (owner, 15 Nov 2026): eyes closed, no animation ----------
   // shared/emote-sleep.json (tools/emote-sleep-build.mjs): per emote the open eyes of its still frame, in native px of
-  // the emote's own box, each [x, y, rx, ry, rot, lid colour, line colour]; emotes without open eyes have { kind } only;
+  // the emote's own box, each [x, y, rx, ry, rot, lid colour, line colour, optional mask].
+  // A mask replaces the oval with an SVG path in native box px, before rotation, for cropped or irregular eyes.
   // `bg` = a background-position for the still frame when DGG's resting one is off the sprite sheet.
   // sleepEmote(box, name, on) works on an emoteEl box: CSS animations stop (the emote shows DGG's still frame), an
   // animated image is frozen on its selected frame (a 3x canvas over it), and each open eye gets a lid in the
@@ -513,11 +514,11 @@
   // the lids of one emote, in its own box px: [{ x, y, rot, rx, ry, lid, line, sw, d }] (one source for the page's SVG
   // and the screen shots' canvas, aud-shots.js)
   function lidShapes(info) {
-    return (info?.eyes || []).map(([x, y, rx, ry, rot, lid, line]) => {
+    return (info?.eyes || []).map(([x, y, rx, ry, rot, lid, line, mask]) => {
       // the closed eye: a soft downward arc (a sleepy "u") across the lid, a little below its middle
       const sw = Math.max(0.7, Math.min(1.4, Math.min(rx, ry * 1.6) * 0.45));
       const yy = y + ry * 0.15, dip = Math.max(0.5, Math.min(ry * 0.7, rx * 0.32));   // (big eyes: a flatter arc)
-      return { x, y, rot, rx: rx + 0.35, ry: ry + 0.35, lid, line, sw, d: `M${x - rx * 0.95} ${yy} Q${x} ${yy + dip * 2} ${x + rx * 0.95} ${yy}` };
+      return { x, y, rot, rx: rx + 0.35, ry: ry + 0.35, lid, line, mask, sw, d: `M${x - rx * 0.95} ${yy} Q${x} ${yy + dip * 2} ${x + rx * 0.95} ${yy}` };
     });
   }
   // the same lids into a 2D canvas whose units are the emote's box px
@@ -527,8 +528,9 @@
       ctx.translate(e.x, e.y);
       if (e.rot) ctx.rotate(e.rot * Math.PI / 180);
       ctx.translate(-e.x, -e.y);
-      ctx.beginPath(); ctx.ellipse(e.x, e.y, e.rx, e.ry, 0, 0, Math.PI * 2);
-      ctx.fillStyle = e.lid; ctx.fill();
+      ctx.fillStyle = e.lid;
+      if (e.mask) ctx.fill(new Path2D(e.mask));
+      else { ctx.beginPath(); ctx.ellipse(e.x, e.y, e.rx, e.ry, 0, 0, Math.PI * 2); ctx.fill(); }
       ctx.lineWidth = e.sw; ctx.lineCap = 'round'; ctx.strokeStyle = e.line;
       ctx.stroke(new Path2D(e.d));
       ctx.restore();
@@ -579,8 +581,10 @@
     for (const e of lidShapes(info)) {
       const g = document.createElementNS(SVGNS, 'g');
       if (e.rot) g.setAttribute('transform', `rotate(${e.rot} ${e.x} ${e.y})`);
-      const el = document.createElementNS(SVGNS, 'ellipse');
-      for (const [k2, v] of [['cx', e.x], ['cy', e.y], ['rx', e.rx], ['ry', e.ry], ['fill', e.lid]]) el.setAttribute(k2, String(v));
+      const el = document.createElementNS(SVGNS, e.mask ? 'path' : 'ellipse');
+      el.setAttribute('fill', e.lid);
+      if (e.mask) el.setAttribute('d', e.mask);
+      else for (const [k2, v] of [['cx', e.x], ['cy', e.y], ['rx', e.rx], ['ry', e.ry]]) el.setAttribute(k2, String(v));
       const p = document.createElementNS(SVGNS, 'path');
       p.setAttribute('d', e.d);
       for (const [k2, v] of [['fill', 'none'], ['stroke', e.line], ['stroke-width', e.sw], ['stroke-linecap', 'round']]) p.setAttribute(k2, String(v));

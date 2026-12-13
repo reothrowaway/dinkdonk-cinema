@@ -1,16 +1,16 @@
 # Job 31 | Sleeping emotes | 13 Dec 2026
 
-Reviewed all 347 [current emotes](https://r2cdn.destiny.gg/emotes/emotes.json) including 233 holiday designs, and all 325 [November emotes](https://cdn.destiny.gg/4.68.0/emotes/emotes.json). Of the 325 returning names, 210 have a different file. Hats, scarves, new poses and recolored faces moved or covered the eyes. Other old labels painted over shut eyes or left pupils visible. I changed 184 current results against the original map, including the 22 missing entries, and corrected 54 November results. The counts overlap.
+Reviewed all 347 [current emotes](https://r2cdn.destiny.gg/emotes/emotes.json) including 233 holiday designs, and all 325 [November emotes](https://cdn.destiny.gg/4.68.0/emotes/emotes.json). Of the 325 returning names, 210 have a different file. Hats, scarves, new poses and recolored faces moved or covered the eyes. Other old labels painted over shut eyes or left pupils visible. I changed 194 current results against the original map, including the 22 missing entries, and corrected 74 November results. The counts overlap.
 
 | Catalog | Faces needing lids | Lids | Already closed | Covered | No eyes | Frozen canvases |
 | --- | ---: | ---: | ---: | ---: | ---: | ---: |
-| Christmas | 265 | 519 | 22 | 34 | 26 | 65 |
-| November | 245 | 481 | 24 | 32 | 24 | 54 |
+| Christmas | 264 | 519 | 22 | 35 | 26 | 65 |
+| November | 245 | 480 | 24 | 31 | 25 | 54 |
 
 ## Matching the face
 
 - The page, T1/T2/T3 and WebGL read the computed CSS background. They look up `Name@filename.ext` first and the plain name second. Query strings, fragments and CDN paths do not change the choice. The same geometry drives the SVG and canvas arcs. The two shot readers are byte-identical.
-- The 325 November defaults survive a switch back without a rebuild. BlueWave, Cucked and TRUTHED add three ordinary defaults. There are 152 current file matches, including 19 new holiday names with no November reference. Matching labels reuse the default. Two extra file entries fit the cinema's Halloween coMMMMfy and local 36 x 32 MOPPING. Awake rendering is unchanged, including the existing local MOPPING shortcut in the awake atlases.
+- The 325 November defaults survive a switch back without a rebuild. BlueWave, Cucked and TRUTHED add three ordinary defaults. There are 156 current file matches, including 19 new holiday names with no November reference. Matching labels reuse the default. Two extra file entries fit the cinema's Halloween coMMMMfy and local 36 x 32 MOPPING. Awake rendering is unchanged, including the existing local MOPPING shortcut in the awake atlases.
 - Listening begins with its face offscreen. The still now shows frame 108 of the current GIF or 89 of the November APNG, counting from zero. The decoder shares a cached still per source and frame. On a missing decoder or a failed selection the fallback freezes frame zero without drawing lids in empty space. Frame zero also explicitly freezes animated PNGs. The page keeps its 3x canvas. BINGQILIN, Clap and Klappa use the first visible sprite cell instead of a blank resting position.
 - The build tool merges labels so baking one catalog preserves the other. It preserves frame numbers and handles the two case-sensitive monkaVirus / monkaVIRUS names on Windows. The sheet mounts each emote before calling SB.sleepEmote. Both sides use the same pose, with the original eyes on the left and the sleeping result on the right. This keeps moving sprites from disappearing mid-capture.
 
@@ -27,7 +27,7 @@ The two sheet numbers refer to Christmas and November respectively. Bold entries
 
 | Emote | Sheets | Christmas | November |
 | --- | --- | --- | --- |
-| Abathur | 00 / 00 | hidden | hidden |
+| Abathur | 00 / 00 | hidden | **hidden to 1 lid** |
 | AbaW | 00 / 00 | **moved, resized, tilted, recolored** | **moved, resized, tilted, recolored** |
 | ACKSHUALLY | 00 / 00 | 2 lids | 2 lids |
 | ALARMA | 00 / 00 | 2 lids | 2 lids |
@@ -41,7 +41,7 @@ The two sheet numbers refer to Christmas and November respectively. Bold entries
 | Askers | 00 / 00 | 2 lids | 2 lids |
 | ASLAN | 00 / 00 | **moved, resized, tilted, recolored** | 2 lids |
 | Aware | 00 / 00 | **moved, resized, recolored** | **moved, resized, tilted, recolored** |
-| AWAWA | 00 / 00 | **moved, resized, recolored** | **moved, resized, recolored** |
+| AWAWA | 00 / 00 | **moved, resized, recolored, fitted fill** | **moved, resized, recolored, fitted fill** |
 | AwShoot | 00 / 00 | **froze APNG** | 2 lids |
 | AYAYA | 01 / 01 | closed | closed |
 | AYYYLMAO | 01 / 01 | **closed to 2 lids** | closed |
@@ -49,7 +49,7 @@ The two sheet numbers refer to Christmas and November respectively. Bold entries
 | BasedWatM8 | 01 / 01 | 2 lids | 2 lids |
 | BEARSLEEP | 01 / 01 | **2 lids to closed** | **2 lids to closed** |
 | BERN | 01 / 01 | **closed to 2 lids** | closed |
-| BibleThump | 01 / 01 | **closed to 2 lids** | closed |
+| BibleThump | 01 / 01 | **closed to 2 lids, fitted fill** | closed |
 | BINGQILIN | 01 / 01 | **moved, resized, recolored, fixed blank sprite** | 2 lids |
 | BlackGuyLaptop | 01 / 01 | hidden | hidden |
 | BLADE | 01 / 01 | none | none |
@@ -57,7 +57,7 @@ The two sheet numbers refer to Christmas and November respectively. Bold entries
 | BLICKY | 01 / 01 | hidden | hidden |
 | BLUBSTINY | 01 / 01 | **2 lids to 4 lids** | 2 lids |
 | BlueWave | 01 / - | **Added 2 lids** | Absent |
-| BOGGED | 01 / 01 | 2 lids | 2 lids |
+| BOGGED | 01 / 01 | **moved, resized, tilted, recolored** | **moved, resized, tilted, recolored** |
 | BONK | 01 / 01 | 1 lid | 1 lid |
 | BOOMER | 02 / 01 | hidden | hidden |
 | BoomerSippy | 02 / 02 | none | none |
@@ -72,8 +72,8 @@ The two sheet numbers refer to Christmas and November respectively. Bold entries
 | CHEERSTINY | 02 / 02 | closed | closed |
 | ChibiDesti | 02 / 02 | 2 lids | 2 lids |
 | CHILLS | 02 / 02 | **froze APNG** | **froze APNG** |
-| ChokeDank | 02 / 02 | **moved, resized, recolored** | **moved, resized, recolored** |
-| Chud | 02 / 02 | 2 lids | 2 lids |
+| ChokeDank | 02 / 02 | **moved, resized, tilted, recolored** | **moved, resized, tilted, recolored** |
+| Chud | 02 / 02 | **moved, resized, recolored** | **moved, resized, recolored** |
 | CINEMA | 02 / 02 | 2 lids | 2 lids |
 | Clap | 03 / 02 | **fixed blank sprite** | none |
 | Classic | 03 / 03 | **moved, resized, recolored** | 2 lids |
@@ -99,7 +99,7 @@ The two sheet numbers refer to Christmas and November respectively. Bold entries
 | CUTESTINY | 04 / 04 | closed | closed |
 | CUX | 04 / 04 | 2 lids | 2 lids |
 | DaFeels | 04 / 04 | **moved, resized, recolored** | 2 lids |
-| DAFUK | 04 / 04 | **moved, resized, recolored** | 2 lids |
+| DAFUK | 04 / 04 | **moved, resized, recolored** | **moved, resized, recolored** |
 | Dancer | 04 / - | **Added 2 lids** | Absent |
 | DANKMEMES | 04 / 04 | 2 lids | 2 lids |
 | DankWave | 04 / 04 | **moved, resized, tilted, recolored** | **froze APNG** |
@@ -116,12 +116,12 @@ The two sheet numbers refer to Christmas and November respectively. Bold entries
 | DISGUSTINY | 05 / 04 | closed | closed |
 | DITCHSTINY | 05 / 04 | hidden | hidden |
 | DonoWall | 05 / 05 | hidden | hidden |
-| DONTSAYIT | 05 / 05 | 2 lids | 2 lids |
+| DONTSAYIT | 05 / 05 | **moved, resized, tilted, recolored** | **moved, resized, tilted, recolored** |
 | DOUBT | 05 / 05 | 2 lids | 2 lids |
 | DRAMA | 05 / - | **Added 2 lids** | Absent |
 | Dravewin | 05 / - | **Added 2 lids** | Absent |
 | DuckerZ | 05 / 05 | **recolored** | 1 lid |
-| DURRSTINY | 05 / 05 | **moved, resized, recolored** | 2 lids |
+| DURRSTINY | 05 / 05 | **moved, resized, recolored** | **resized, recolored** |
 | EatFresh | 05 / 05 | **froze APNG** | **froze APNG** |
 | ECH | 06 / 05 | **moved, resized, tilted, recolored** | 1 lid |
 | EVIL | 06 / 05 | **moved, resized, tilted, recolored** | 2 lids |
@@ -148,7 +148,7 @@ The two sheet numbers refer to Christmas and November respectively. Bold entries
 | FLIPMYBURGER | 07 / 06 | **froze APNG** | **froze APNG** |
 | ForYou | 07 / 06 | **2 lids to hidden** | 2 lids |
 | FourHead | 07 / 06 | **moved, resized, recolored** | 2 lids |
-| FrankerZ | 07 / 06 | **moved, resized, recolored** | 2 lids |
+| FrankerZ | 07 / 06 | **moved, resized, recolored** | **moved, resized, recolored** |
 | gachiGASM | 07 / 06 | closed | closed |
 | GAENGSTALKED-IN-YOUR-ATTIC-OHIO-STATE-STUDENT-MAKES-THOUSANDS-A-MONTH-AS-A-GAMING-STREAMER | 07 / 06 | 2 lids | 2 lids |
 | GAGAGA | 07 / 06 | closed | closed |
@@ -163,12 +163,12 @@ The two sheet numbers refer to Christmas and November respectively. Bold entries
 | GSN | 08 / 07 | closed | closed |
 | guh | 08 / 07 | **moved, resized, recolored** | 2 lids |
 | HACKERMAN | 08 / 07 | hidden | hidden |
-| haHAA | 08 / 07 | **moved, resized, recolored** | 2 lids |
+| haHAA | 08 / 07 | **moved, resized, recolored** | **moved, resized, tilted, recolored** |
 | HEIMERDONGER | 08 / 07 | hidden | hidden |
 | hesRight | 08 / 07 | **moved, resized, recolored** | **moved, resized, recolored** |
 | hhhehhehe | 08 / 07 | 1 lid | 1 lid |
 | Hmm | 08 / 07 | 2 lids | 2 lids |
-| HMMSTINY | 08 / 08 | **moved, resized, recolored** | 2 lids |
+| HMMSTINY | 08 / 08 | **moved, resized, recolored** | **resized, recolored** |
 | Hollow | 08 / 08 | none | none |
 | HUH | 08 / 08 | **closed to 2 lids** | closed |
 | IDidntKnowThat | 09 / 08 | 2 lids | 2 lids |
@@ -179,9 +179,9 @@ The two sheet numbers refer to Christmas and November respectively. Bold entries
 | INFESTINY | 09 / 08 | hidden | hidden |
 | INREALLIFE | 09 / 08 | 2 lids | 2 lids |
 | ITSBECAUSEYOUREYELLING | 09 / 08 | 2 lids | 2 lids |
-| ItsFine | 09 / 08 | 3 lids | 3 lids |
+| ItsFine | 09 / 08 | **moved, resized, recolored** | **moved, resized, recolored** |
 | JAMSTINY | 09 / 08 | **moved, resized, tilted, recolored** | 2 lids |
-| JARVIS | 09 / 08 | 2 lids | 2 lids |
+| JARVIS | 09 / 08 | **moved, resized, recolored** | **moved, resized, recolored** |
 | JOEVER | 09 / 08 | 2 lids | 2 lids |
 | JustCantProveItYet | 09 / 08 | hidden | hidden |
 | Kappa | 09 / 09 | **hidden to 2 lids** | **hidden to 2 lids** |
@@ -198,9 +198,9 @@ The two sheet numbers refer to Christmas and November respectively. Bold entries
 | Listening | 10 / 09 | **none to 2 lids, frame 108** | **none to 2 lids, frame 89** |
 | LOCKEDIN | 10 / 09 | 2 lids | 2 lids |
 | Lonely | 10 / 09 | **moved, resized, recolored, froze APNG** | 2 lids |
-| lookDown | 10 / - | **Added 2 lids** | Absent |
+| lookDown | 10 / - | **Added 2 lids, fitted fill** | Absent |
 | Looking | 10 / 09 | **moved, resized, tilted, recolored** | 1 lid |
-| LookUp | 10 / 09 | **moved, resized, recolored** | 2 lids |
+| LookUp | 10 / 09 | **moved, resized, recolored, fitted fill** | 2 lids |
 | LUL | 10 / 09 | closed | closed |
 | LULW | 10 / 10 | closed | closed |
 | LUPUS | 11 / 10 | **moved, resized, tilted, recolored** | **moved, resized, tilted, recolored** |
@@ -211,14 +211,14 @@ The two sheet numbers refer to Christmas and November respectively. Bold entries
 | mhm | 11 / 10 | **hidden to 2 lids** | **hidden to 2 lids** |
 | MICROAGGRESSIONS | 11 / 10 | **1 lid to 2 lids** | **1 lid to 2 lids** |
 | MILKERINO | 11 / 10 | **moved, resized, recolored** | 2 lids |
-| MiyanoBird | 11 / 10 | **moved, resized, recolored** | 2 lids |
+| MiyanoBird | 11 / 10 | **moved, resized, recolored** | **recolored** |
 | MiyanoHype | 11 / 10 | **moved, resized, recolored** | 2 lids |
 | MLADY | 11 / 10 | hidden | hidden |
 | MMMM | 11 / 10 | **moved, resized, recolored** | 1 lid |
 | MODS | 11 / 10 | 2 lids | 2 lids |
-| monkaGun | 11 / 10 | **moved, resized, recolored** | **moved, resized, recolored** |
+| monkaGun | 11 / 10 | **moved, resized, tilted, recolored** | **moved, resized, tilted, recolored** |
 | monkaS | 11 / 10 | **moved, resized, recolored** | 2 lids |
-| monkaSMEGA | 11 / 11 | **moved, resized, recolored, froze APNG** | **moved, resized, recolored, froze APNG** |
+| monkaSMEGA | 11 / 11 | **moved, resized, recolored, fitted fill, froze APNG** | **moved, resized, recolored, fitted fill, froze APNG** |
 | monkaVirus | 12 / - | **Added 2 lids** | Absent |
 | monkaVIRUS | 12 / 11 | **moved, resized, tilted, recolored, froze APNG** | **moved, resized, tilted, recolored, froze APNG** |
 | MonkeyListening | 12 / 11 | **1 lid to 2 lids** | **froze APNG** |
@@ -232,9 +232,9 @@ The two sheet numbers refer to Christmas and November respectively. Bold entries
 | nathanOOO | 12 / 11 | **moved, resized, recolored** | 1 lid |
 | nathanPEPE | 12 / 11 | 2 lids | 2 lids |
 | nathanTiny1 | 12 / 11 | 2 lids | 2 lids |
-| nathanTiny2 | 12 / 11 | **2 lids to none** | 2 lids |
+| nathanTiny2 | 12 / 11 | **2 lids to none** | **2 lids to none** |
 | nathanW | 12 / 11 | 2 lids | 2 lids |
-| nathanWeeb | 12 / 11 | **moved, resized, recolored** | 2 lids |
+| nathanWeeb | 12 / 11 | **moved, resized, recolored** | **moved, resized, recolored, fitted fill** |
 | nathanYee | 13 / 11 | 2 lids | 2 lids |
 | NiceMeMe | 13 / 11 | **moved, resized, recolored** | 2 lids |
 | NOBULLY | 13 / 12 | **moved, resized, recolored** | 2 lids |
@@ -244,14 +244,14 @@ The two sheet numbers refer to Christmas and November respectively. Bold entries
 | Normgasm | 13 / 12 | **moved, resized, tilted, recolored** | 2 lids |
 | NOSHOT | 13 / 12 | 2 lids | 2 lids |
 | NoTears | 13 / 12 | **moved, resized, recolored** | 2 lids |
-| NoThanks | 13 / 12 | 2 lids | 2 lids |
+| NoThanks | 13 / 12 | **moved, resized, tilted, recolored** | **moved, resized, tilted, recolored** |
 | NOTHINGBURGER | 13 / 12 | 2 lids | 2 lids |
 | NOTMYTEMPO | 13 / 12 | **moved, resized, tilted, recolored** | 4 lids |
 | NOWWHAT | 13 / 12 | **1 lid to 2 lids** | 1 lid |
 | OBJECTION | 13 / 12 | **1 lid to 2 lids** | 1 lid |
 | OhBrother | 13 / 12 | **moved, resized, tilted, recolored, froze APNG** | **moved, resized, tilted, recolored, froze APNG** |
 | OhKrappa | 13 / 12 | **moved, resized, recolored** | 2 lids |
-| OhMyDog | 14 / - | **Added 1 lid** | Absent |
+| OhMyDog | 14 / - | **Added 2 lids** | Absent |
 | OhNo | 14 / 12 | 2 lids | 2 lids |
 | OkaygeBusiness | 14 / 12 | 2 lids | 2 lids |
 | OMEGALUL | 14 / 13 | none | none |
@@ -259,14 +259,14 @@ The two sheet numbers refer to Christmas and November respectively. Bold entries
 | OneGuy | 14 / 13 | 8 lids | 8 lids |
 | OOOO | 14 / 13 | **moved, resized, recolored** | 1 lid |
 | OverRustle | 14 / 13 | none | **none to 2 lids** |
-| PAINSTINY | 14 / 13 | 2 lids | 2 lids |
+| PAINSTINY | 14 / 13 | **moved, resized, tilted, recolored** | **moved, tilted, recolored** |
 | PARDNER | 14 / 13 | **moved, resized, recolored** | 2 lids |
-| PEEKSTINY | 14 / 13 | 2 lids | 2 lids |
+| PEEKSTINY | 14 / 13 | **moved, resized, recolored** | **moved, resized, recolored** |
 | peepoHug | 14 / 13 | closed | closed |
 | peepoRiot | 14 / 13 | **moved, resized, recolored** | 2 lids |
 | peepoShy | 14 / 13 | **moved, resized, tilted, recolored, froze APNG** | **moved, resized, tilted, recolored, froze APNG** |
 | PEPE | 14 / 13 | **moved, resized, recolored** | 2 lids |
-| PepegaCredit | 14 / - | **Added 1 lid, froze APNG** | Absent |
+| PepegaCredit | 14 / - | **Added hidden, froze APNG** | Absent |
 | PepeHands | 15 / 13 | closed | closed |
 | pepeJAM | 15 / 13 | **moved, resized, recolored** | 2 lids |
 | PepeLaugh | 15 / 13 | **moved, resized, recolored** | 2 lids |
@@ -294,7 +294,7 @@ The two sheet numbers refer to Christmas and November respectively. Bold entries
 | RapThis | 16 / 15 | **froze APNG** | **froze APNG** |
 | RATTED | 16 / 15 | hidden | hidden |
 | RaveDoge | 16 / 15 | **moved, resized, recolored** | 2 lids |
-| REE | 16 / 15 | **moved, resized, recolored** | 2 lids |
+| REE | 16 / 15 | **moved, resized, recolored** | **moved, resized, tilted, recolored** |
 | RightThere | 16 / 15 | 2 lids | 2 lids |
 | RIPBOZO | 16 / 15 | 2 lids | 2 lids |
 | SALUTE | 16 / 15 | 2 lids | 2 lids |
@@ -304,7 +304,7 @@ The two sheet numbers refer to Christmas and November respectively. Bold entries
 | ShrimpleAs | 17 / 15 | **4 lids to 1 lid** | 4 lids |
 | SHROOMSTINY | 17 / 15 | 2 lids | 2 lids |
 | SHRUGSTINY | 17 / 16 | 2 lids | 2 lids |
-| SICKO | 17 / 16 | 2 lids | 2 lids |
+| SICKO | 17 / 16 | **moved, resized, tilted, recolored** | **moved, resized, tilted, recolored** |
 | SideEye | 17 / 16 | 2 lids | 2 lids |
 | Sippy | 17 / 16 | none | none |
 | Skip | 17 / 16 | 1 lid | 1 lid |
@@ -346,7 +346,7 @@ The two sheet numbers refer to Christmas and November respectively. Bold entries
 | TRUTHED | 19 / - | **Added 2 lids** | Absent |
 | UWOTM8 | 19 / 18 | 2 lids | 2 lids |
 | VeryPog | 19 / 18 | **froze APNG** | **froze APNG** |
-| WAOW | 19 / 18 | 2 lids | 2 lids |
+| WAOW | 19 / 18 | **moved, resized, recolored, fitted fill** | **moved, resized, recolored, fitted fill** |
 | WarmWaterPort | 20 / 18 | 2 lids | 2 lids |
 | wcat | 20 / 18 | 2 lids | **moved, resized, recolored** |
 | WEEWOO | 20 / 18 | hidden | hidden |
@@ -374,3 +374,60 @@ The two sheet numbers refer to Christmas and November respectively. Bold entries
 | YouWouldntGetIt | 21 / 20 | hidden | hidden |
 | ZOOMER | 21 / 20 | **moved, resized, recolored** | 2 lids |
 | ZoomerSippy | 21 / 20 | none | none |
+
+## Review-01 | 13 Dec 2026
+
+I checked the independent Opus 5.5 review against the native captures, pixel grids and enlarged sheet pairs. I also scanned both full sets for the same problems. All 12 stream-size findings were valid. This pass changed 27 Christmas and 27 November results. The table above includes the revisions.
+
+**Why the colors persisted.** All 763 eye records supplied to the previous two bakes already had explicit lid colors. The tool uses those before the optional ring sampler. The fallback doubles the weight of pixels above the eye and can pick up a hat, another eye or an outline, but it never selected these colors on this run. I compared the saved values with nearby face pixels and replaced the mismatches directly. A blanket ban on white would break white faces such as WAOW. I left the fallback calculation alone and clarified the precedence in the tool.
+
+**Shape and season.** For cropped and irregular eyes, the bake now retains an optional native-pixel fill path. The page and both canvas readers use the same path and closed arc. Other eyes keep the oval. Six names in the shared list have different source files across seasons (BOGGED, PAINSTINY, DAFUK, SICKO, NOPERS and NoThanks). I checked both versions separately. The Christmas candy cane on Abathur still has no lid. The November stalk eye now has one.
+
+### Stream size
+
+| Catalog | Emote | Decision and reason |
+| --- | --- | --- |
+| Christmas | OhMyDog | Fixed. Added a wider red-lit lid over the glowing center and matched the other lid to the lighter fur. |
+| Christmas | FeelsAmazingMan | Fixed. Matched the green face under the hat and refitted the slanted pair. |
+| Both | Fishge | Fixed. Used blue from the Christmas face and orange from November, with a matching darker arc in each. |
+| Christmas | lookDown | Fixed. Green fills follow the tapered whites down to the pupils. |
+| Christmas | LookUp | Fixed. Replaced the white discs with green fills fitted to the top of the head. |
+| Christmas | Smadge | Fixed. Matched the green face and the cooler color near the tears. Kept the green November lids. |
+| Christmas | BibleThump | Fixed. Extended the fill into the surrounding reindeer fur and shortened the arc above the muzzle. |
+| Christmas | Looking | Fixed. Narrowed and angled the green lid along the visible sliver at the edge. |
+| November | Abathur | Fixed. Covered the illuminated stalk eye with a blue-green lid. |
+| November | nathanTiny2 | Fixed. The red shirt shows a logo and no head. Removed both lids and marked it none, like the Christmas sweater. |
+| November | monkaSMEGA | Fixed. Matched the green face and bounded both fills inside the crop. Also fitted the white Christmas snowman's eyes to the crop. |
+
+### Close-ups
+
+| Catalog | Emote | Decision and reason |
+| --- | --- | --- |
+| Both | DONTSAYIT | Fixed. Raised and shortened the pair to clear the bottom crop and matched the reddish shadows. |
+| Both | Chud | Fixed. Small gray lids fit inside the glasses. |
+| Both | ChokeDank | Fixed. Switched from olive-tan to cheek green and adjusted the angles. |
+| Both | BOGGED | Fixed. The original fills were muted pink-brown. Softened the near-black arcs and separated the tan holiday lighting from November's rose tones. |
+| Both | tinySuffer | Fixed. Matched each side to the adjacent cheek and moved the left lid over the eye. |
+| Both | JARVIS | Fixed. Replaced beige with the cooler, darker tones of the eye sockets. |
+| Both | PEEKSTINY | Fixed. Sampled the blue face and tightened the pair inside the outline. |
+| Both | PAINSTINY | Fixed. Moved the Christmas eyes onto the blue-lit face. Kept the November purple lighting with a darker right lid. |
+| Both | ItsFine | Fixed. The rear face's red mark is the mouth. Moved that arc to the faint eye above it and used neutral ink on white. |
+| Both | DAFUK | Fixed. Used pale cream to soften the saturated peach and fit each pose separately. |
+| Both | SICKO | Fixed. Centered the angled lids over the dark sockets in each pose and reduced the heavy outlines. |
+| Both | NOPERS | Fixed. Pulled the left lid inside the silhouette and adjusted the right to cover the white corners. |
+| Both | NoThanks | Fixed. Shortened the left lid and followed the narrower Christmas pose separately. |
+| Both | WAOW | Fixed. Fitted the white fills between the hair strokes and narrowed the arcs. |
+| Both | AWAWA | Fixed. Fitted the tall irises with shorter arcs and warmer skin fills that follow the hairline. |
+| Christmas | dggL | Fixed. Recentered both small blue lids on the dark dots. |
+| Christmas | monkaGun | Fixed. Enlarged and lowered the left fill to cover the rim. November uses the same file. |
+| Christmas | PepegaCredit | Fixed. The striped box hides the eyes. Removed the green spot from the stripe and marked the eyes hidden. |
+| Christmas | Nappa | Not changed. A white snowflake covers the far eye in the frozen globe. The near eye is visible. November shows two unobscured eyes and keeps two lids. |
+| November | nathanWeeb | Fixed. Followed the iris boundaries under the bangs and shortened the arcs. |
+| November | haHAA | Fixed. Lightened both sides with a warmer left and pinker right. |
+| November | REE | Fixed. Used reddish orange and flattened the arcs along the narrow eyes. |
+| November | DURRSTINY | Fixed. Matched the shaded skin around the eyes instead of the forehead highlight. |
+| November | MiyanoBird | Fixed. Replaced gray-tan with cream from the face. |
+| November | FrankerZ | Fixed. Darkened the left lid to match the brown fur, clear of the white blaze. |
+| November | HMMSTINY | Fixed. Darkened the right lid in the shaded fur. |
+
+**Verification.** Re-baked both catalogs and regenerated all 43 sheets on port 18781. Checked the revised cells at enlarged and small sizes. All 672 entries matched the intended lookup. The isolated Edge checks covered both tool modes, the shot and WebGL frame readers, nonblank stills, wake-up, SVG and canvas ellipse geometry, and matching mask and arc paths. All passed without console errors. The review PNGs keep their original names in the local sleep31 folder. The room check and independent re-review are still pending. On enlarged photos, a flat lid can remain distinguishable from the surrounding texture.

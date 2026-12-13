@@ -1,8 +1,10 @@
 // Sleeping emotes (15 Nov 2026): closed eyes for every DGG emote, kept in shared/emote-sleep.json.
 //   node tools/emote-sleep-build.mjs capture <dir>      still frame of every emote: <dir>/native/<name>.png (1x, see-through)
 //                                                       and <dir>/zoom/<name>.png (pixel-exact, native-pixel rulers, for labelling)
-//   node tools/emote-sleep-build.mjs bake <labels.json>  eye boxes (native px) -> shared/emote-sleep.json, with the lid colour
-//                                                       sampled just above each eye and the line colour from around it
+//   node tools/emote-sleep-build.mjs bake <labels.json>  eye boxes (native px) -> shared/emote-sleep.json
+// Explicit lid and line colors win. Otherwise sample a ring around the eye. Check the result against
+// the cheek, especially under hats and next to white eyes. An optional eye.mask is a native-px SVG
+// fill path for non-elliptical eyes. The arc still uses x, y, rx and ry. Both rotate together.
 //   node tools/emote-sleep-build.mjs sheets <dir>        review sheets (awake | asleep) -> <dir>/sheet-NN.png
 // Set CATALOG=/path/to/snapshot to use local emotes.json + emotes.css and their images for another season.
 // Bake merges into the existing map. Use Name@filename.ext for a variant, Name for the default.
@@ -98,7 +100,7 @@ if (cmd === 'bake') {
     const png = join(dir, 'native', `${frameStem(n.split('@')[0], names)}.png`);
     if (!existsSync(png)) throw new Error('No frame for ' + n);
     const data = readFileSync(png).toString('base64');
-    // in the page: canvas pixels of the still frame; lid = median of the skin just above each eye, line = darkest
+    // in the page: canvas pixels of the still frame; lid = explicit color or median of nearby pixels, line = darkest
     // outline pixel around it (kept clearly darker than the lid)
     const eyes = await js(`(async () => {
       const im = new Image(); im.src = 'data:image/png;base64,${data}'; await im.decode();
@@ -109,7 +111,6 @@ if (cmd === 'bake') {
         const i = (y * c.width + x) * 4; return px[i + 3] < 160 ? null : [px[i], px[i + 1], px[i + 2]]; };
       const lum = (p) => 0.299 * p[0] + 0.587 * p[1] + 0.114 * p[2];
       const hex = (p) => '#' + p.map((v) => Math.round(v).toString(16).padStart(2, '0')).join('');
-      const med = (arr) => { arr.sort((a, b) => lum(a) - lum(b)); return arr[Math.floor(arr.length / 2)]; };
       return ${JSON.stringify(L.eyes)}.map((e) => {
         const [x, y, rx, ry] = [e.x, e.y, e.rx, e.ry];
         let lid = null;
@@ -135,7 +136,7 @@ if (cmd === 'bake') {
           const L0 = lum(best || [0, 0, 0]);
           line = !best || L0 > 70 ? '#1c1414' : hex(best);
         }
-        return [Math.round(x * 4) / 4, Math.round(y * 4) / 4, Math.round(rx * 4) / 4, Math.round(ry * 4) / 4, Math.round(e.rot || 0), lid, line];
+        return [Math.round(x * 4) / 4, Math.round(y * 4) / 4, Math.round(rx * 4) / 4, Math.round(ry * 4) / 4, Math.round(e.rot || 0), lid, line, ...(e.mask ? [e.mask] : [])];
       });
     })()`);
     out[n] = { eyes, ...still };
