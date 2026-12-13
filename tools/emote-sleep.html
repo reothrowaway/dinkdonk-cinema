@@ -10,6 +10,7 @@
 <head>
 <meta charset="utf-8">
 <title>Emote sleep</title>
+<link rel="icon" href="data:,">
 <link rel="stylesheet" href="/shared/base.css">
 <style>
   html, body { margin: 0; background: #808080; overflow: hidden; }
@@ -35,12 +36,15 @@
 (async () => {
   const q = new URLSearchParams(location.search);
   const mode = q.get('mode') || 'sheet';
-  const list = await (await fetch('/dgg/emotes.json')).json();
+  // A local capture of a previous season can include its own emotes.json and emotes.css.
+  const dir = q.get('catalog') || '/dgg';
+  const list = await (await fetch(`${dir}/emotes.json`)).json();
+  SB.emotes.imageUrls = new Map(list.map(e => [e.prefix, e.image[0].url]));
   const names = list.map((e) => e.prefix).filter(Boolean).sort((a, b) => a.localeCompare(b));
   await new Promise((resolve) => {
     const link = document.createElement('link');
     link.rel = 'stylesheet';
-    link.href = '/dgg/emotes.css';
+    link.href = `${dir}/emotes.css`;
     link.onload = resolve;
     link.onerror = resolve;
     document.head.append(link);
@@ -76,7 +80,7 @@
       const holder = document.getElementById('holder');
       holder.replaceChildren();
       const { h: bh } = SB.emoteSize(name);
-      // exactly as a sleeping walker shows it, minus the lids: still frame, GIFs frozen on their first frame
+      // exactly as a sleeping walker shows it, minus the lids: still frame, including the selected frame of an animated image
       const wrap = SB.emoteEl(name, bh * scale);   // (inner scale = scale)
       wrap.style.position = 'absolute';
       wrap.style.left = `${M * scale}px`;
@@ -121,7 +125,7 @@
       }
       const sp = wrap.querySelector(':scope > .emote');
       if (wrap.querySelector('.sb-still')) for (let i = 0; i < 80 && sp.style.visibility !== 'hidden'; i++) await new Promise((r) => setTimeout(r, 50));
-      return { x: M * scale + offX, y: M * scale + offY, w, h, W: cv.width, H: cv.height, scale, animated: window.animated(name) };
+      return { x: M * scale + offX, y: M * scale + offY, w, h, W: cv.width, H: cv.height, scale, animated: !!wrap.querySelector('.sb-still') || window.animated(name) };
     };
     window.READY = true;
     return;
@@ -133,6 +137,10 @@
   let pick = q.get('names') ? q.get('names').split(',') : names;
   if (only !== 'all') pick = pick.filter((n) => (only === 'eyes') === !!SB.sleepInfo?.(n)?.eyes?.length);
   const per = Number(q.get('per') || 16), page = Number(q.get('page') || 0);
+  // Measure untransformed CSS boxes before DGG's entrance animations start.
+  document.body.classList.add('cap');
+  pick.slice(page * per, page * per + per).forEach(n => SB.emoteSize(n));
+  document.body.classList.remove('cap');
   const sheet = document.getElementById('sheet');
   document.getElementById('grid').remove();
   pick.slice(page * per, page * per + per).forEach((n, i) => {
@@ -141,19 +149,36 @@
     const { w, h } = SB.emoteSize(n);
     const H = Math.min(200, (210 * h) / w);
     const a = SB.emoteEl(n, H), b = SB.emoteEl(n, H);
-    SB.sleepEmote(b, n, true);
     c.append(a, b);
+    sheet.append(c);
+    // Computed backgrounds, margins and GIF freezing need a connected element, as in the room.
+    // Hold the awake reference at the same instant, without eyelids. A moving sprite can
+    // otherwise be between cells (or fully off the sheet) when the screenshot is taken.
+    SB.sleepEmote(a, n, true, { lids: false });
+    SB.sleepEmote(b, n, true);
     const lab = document.createElement('div'); lab.className = 'n'; lab.textContent = n;
     const idx = document.createElement('div'); idx.className = 'i'; idx.textContent = String(page * per + i + 1);
     c.append(lab, idx);
     const info = SB.sleepInfo?.(n);
     const k = document.createElement('div'); k.className = 'k';
     k.textContent = info?.eyes?.length ? `${info.eyes.length} eye${info.eyes.length > 1 ? 's' : ''}` : (info?.kind || '?');
-    if (window.animated(n)) k.textContent += ' · anim';
+    if (window.animated(n) || b.querySelector('.sb-still')) k.textContent += ' · anim';
     c.append(k);
-    sheet.append(c);
   });
+  const urls = new Set();
+  for (const el of sheet.querySelectorAll('.emote')) {
+    for (const pe of [null, '::before', '::after']) {
+      for (const m of getComputedStyle(el, pe).backgroundImage.matchAll(/url\(["']?(.*?)["']?\)/g)) urls.add(m[1]);
+    }
+  }
+  await Promise.all([...urls].map(src => { const im = new Image(); im.src = src; return im.decode(); }));
+  await new Promise(r => requestAnimationFrame(() => requestAnimationFrame(r)));
   document.title = `Emote sleep ${page} (${pick.length})`;
+  const stills = [...sheet.querySelectorAll('.sb-still')];
+  for (let i = 0; stills.some(c => c.previousElementSibling.style.visibility !== 'hidden'); i++) {
+    if (i === 120) throw new Error('A sleeping frame did not load');
+    await new Promise(r => setTimeout(r, 50));
+  }
   window.READY = true;
 })();
 </script>

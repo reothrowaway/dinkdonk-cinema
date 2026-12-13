@@ -4,6 +4,9 @@
 //   node tools/emote-sleep-build.mjs bake <labels.json>  eye boxes (native px) -> shared/emote-sleep.json, with the lid colour
 //                                                       sampled just above each eye and the line colour from around it
 //   node tools/emote-sleep-build.mjs sheets <dir>        review sheets (awake | asleep) -> <dir>/sheet-NN.png
+// Set CATALOG=/path/to/snapshot to use local emotes.json + emotes.css and their images for another season.
+// Bake merges into the existing map. Use Name@filename.ext for a variant, Name for the default.
+// A numeric frame selects a decoded image frame (0 also freezes APNGs). bg selects a CSS sprite.
 // Headless Edge against the local server (BASE, default http://127.0.0.1:18770); closed by tools/edgeguard.mjs.
 import { spawn } from 'node:child_process';
 import { writeFileSync, readFileSync, mkdirSync, existsSync } from 'node:fs';
@@ -15,6 +18,7 @@ import { guard } from './edgeguard.mjs';
 const HERE = dirname(fileURLToPath(import.meta.url));
 const ROOT = join(HERE, '..');
 const BASE = process.env.BASE || 'http://127.0.0.1:18770';
+const catalog = encodeURIComponent(process.env.CATALOG || '/dgg');
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 const [cmd, arg] = process.argv.slice(2);
 if (!['capture', 'bake', 'sheets'].includes(cmd) || !arg) { console.error('capture <dir> | bake <labels.json> | sheets <dir>'); process.exit(1); }
@@ -30,6 +34,8 @@ let t; for (let i = 0; i < 80 && !t; i++) { await sleep(250); try { t = (await (
 const ws = new WebSocket(t.webSocketDebuggerUrl); await new Promise((r) => ws.addEventListener('open', r));
 let id = 0; const pend = new Map(); const errs = [];
 ws.addEventListener('message', (e) => { const m = JSON.parse(e.data); if (m.id && pend.has(m.id)) { pend.get(m.id)(m); pend.delete(m.id); }
+  if (m.method === 'Runtime.consoleAPICalled' && m.params.type === 'error') errs.push(JSON.stringify(m.params.args).slice(0, 300));
+  if (m.method === 'Log.entryAdded' && m.params.entry.level === 'error') errs.push(m.params.entry.text + ' ' + m.params.entry.url);
   if (m.method === 'Runtime.exceptionThrown') errs.push(JSON.stringify(m.params.exceptionDetails).slice(0, 300)); });
 const send = (method, params = {}) => new Promise((r) => { const i = ++id; pend.set(i, r); ws.send(JSON.stringify({ id: i, method, params })); });
 const js = async (expression) => {
@@ -37,12 +43,12 @@ const js = async (expression) => {
   if (r.exceptionDetails) throw new Error(JSON.stringify(r.exceptionDetails).slice(0, 400));
   return r.result?.value;
 };
-await send('Page.enable'); await send('Runtime.enable');
+await send('Log.enable'); await send('Page.enable'); await send('Runtime.enable');
 const open = async (url, w = 1920, h = 1080) => {
   await send('Emulation.setDeviceMetricsOverride', { width: w, height: h, deviceScaleFactor: 1, mobile: false });
   await send('Page.navigate', { url });
   for (let i = 0; i < 120; i++) { await sleep(250); if (await js('!!window.READY').catch(() => false)) break; }
-  await sleep(500);
+  if (!await js('!!window.READY')) throw new Error('Page not ready: ' + url + ' ' + errs.join(' '));
 };
 const shot = async (clip, transparent = false) => {
   await send('Emulation.setDefaultBackgroundColorOverride', transparent ? { color: { r: 0, g: 0, b: 0, a: 0 } } : {});
@@ -50,22 +56,28 @@ const shot = async (clip, transparent = false) => {
   return Buffer.from(r.result.data, 'base64');
 };
 
+// DGG names are case-sensitive, Windows filenames aren't (monkaVirus and monkaVIRUS).
+function frameStem(name, names) {
+  return names.some(n => n !== name && n.toLowerCase() === name.toLowerCase())
+    ? name + '-' + Buffer.from(name).toString('hex') : name;
+}
+
 if (cmd === 'capture') {
   mkdirSync(join(arg, 'native'), { recursive: true });
   mkdirSync(join(arg, 'zoom'), { recursive: true });
-  await open(`${BASE}/tools/emote-sleep.html?mode=cap`, 3000, 3000);
+  await open(`${BASE}/tools/emote-sleep.html?catalog=${catalog}&mode=cap`, 3000, 3000);
   await js("document.body.style.background = 'transparent'; document.documentElement.style.background = 'transparent'");
   const names = await js('NAMES');
   const index = {};
   for (const n of names) {
     const b = await js(`show(${JSON.stringify(n)}, 1, 0)`);
     await sleep(60);
-    writeFileSync(join(arg, 'native', `${n}.png`), await shot({ x: b.x, y: b.y, width: b.w, height: b.h }, true));
+    writeFileSync(join(arg, 'native', `${frameStem(n, names)}.png`), await shot({ x: b.x, y: b.y, width: b.w, height: b.h }, true));
     const s = Math.max(4, Math.min(12, Math.floor(Math.min(360 / b.h, 900 / b.w))));
     await js(`document.body.style.background = '#808080'`);
     const z = await js(`show(${JSON.stringify(n)}, ${s}, 1)`);
     await sleep(60);
-    writeFileSync(join(arg, 'zoom', `${n}.png`), await shot({ x: z.x - 9 * s, y: z.y - 9 * s, width: (z.w + 18) * s, height: (z.h + 18) * s }));
+    writeFileSync(join(arg, 'zoom', `${frameStem(n, names)}.png`), await shot({ x: z.x - 9 * s, y: z.y - 9 * s, width: (z.w + 18) * s, height: (z.h + 18) * s }));
     await js(`document.body.style.background = 'transparent'`);
     index[n] = { w: b.w, h: b.h, zoom: s, animated: b.animated };
   }
@@ -76,12 +88,15 @@ if (cmd === 'capture') {
 if (cmd === 'bake') {
   const labels = JSON.parse(readFileSync(arg, 'utf8'));
   const dir = dirname(arg);
-  await open(`${BASE}/tools/emote-sleep.html?mode=cap`);
-  const out = {};
+  await open(`${BASE}/tools/emote-sleep.html?catalog=${catalog}&mode=cap`);
+  const names = await js('NAMES');
+  const dest = join(ROOT, 'shared', 'emote-sleep.json');
+  const out = existsSync(dest) ? JSON.parse(readFileSync(dest, 'utf8')) : {};
   for (const [n, L] of Object.entries(labels).sort(([a], [b]) => a.localeCompare(b))) {
-    if (!L.eyes?.length) { out[n] = { kind: L.kind || 'none', ...(L.bg ? { bg: L.bg } : {}) }; continue; }
-    const png = join(dir, 'native', `${n}.png`);
-    if (!existsSync(png)) { console.log('no frame for', n); continue; }
+    const still = { ...(L.bg ? { bg: L.bg } : {}), ...(L.frame != null ? { frame: L.frame } : {}) };
+    if (!L.eyes?.length) { out[n] = { kind: L.kind || 'none', ...still }; continue; }
+    const png = join(dir, 'native', `${frameStem(n.split('@')[0], names)}.png`);
+    if (!existsSync(png)) throw new Error('No frame for ' + n);
     const data = readFileSync(png).toString('base64');
     // in the page: canvas pixels of the still frame; lid = median of the skin just above each eye, line = darkest
     // outline pixel around it (kept clearly darker than the lid)
@@ -123,25 +138,25 @@ if (cmd === 'bake') {
         return [Math.round(x * 4) / 4, Math.round(y * 4) / 4, Math.round(rx * 4) / 4, Math.round(ry * 4) / 4, Math.round(e.rot || 0), lid, line];
       });
     })()`);
-    out[n] = { eyes, ...(L.bg ? { bg: L.bg } : {}) };
+    out[n] = { eyes, ...still };
     if (L.curve) out[n].curve = L.curve;   // 'down' (default, sleepy arc) | 'flat'
   }
-  writeFileSync(join(ROOT, 'shared', 'emote-sleep.json'), JSON.stringify(out, null, 0).replace(/\},"/g, '},\n"'));
+  writeFileSync(dest, JSON.stringify(Object.fromEntries(Object.entries(out).sort(([a], [b]) => a.localeCompare(b)))).replace(/\},"/g, '},\n"'));
   console.log('baked', Object.keys(out).length, 'with eyes', Object.values(out).filter((v) => v.eyes).length);
 }
 
 if (cmd === 'sheets') {
   mkdirSync(arg, { recursive: true });
   const filt = process.env.ONLY || 'all', names = process.env.NAMES || '';
-  const base = `${BASE}/tools/emote-sleep.html?mode=sheet&only=${filt}${names ? `&names=${names}` : ''}`;
+  const base = `${BASE}/tools/emote-sleep.html?catalog=${catalog}&mode=sheet&only=${filt}${names ? `&names=${names}` : ''}`;
   await open(`${base}&page=0`);
   const total = Number(/\((\d+)\)/.exec(await js('document.title'))?.[1] || 0);
   for (let p = 0; p * 16 < total; p++) {
-    await open(`${base}&page=${p}`);
+    if (p) await open(`${base}&page=${p}`);
     const r = await send('Page.captureScreenshot', { format: 'png' });
     writeFileSync(join(arg, `sheet-${String(p).padStart(2, '0')}.png`), Buffer.from(r.result.data, 'base64'));
   }
   console.log("sheets", Math.ceil(total / 16));
 }
 if (errs.length) console.log('PAGE ERRORS', errs.join('\n'));
-ws.close(); done(); process.exit(0);
+ws.close(); done(); process.exit(errs.length ? 1 : 0);

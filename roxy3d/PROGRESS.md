@@ -5064,3 +5064,5 @@ at alpha 1-11), no specks or halos at 1x or 2x, every changed background pixel i
 Not new: Screen 3's mottled open leaf (original master) and faint dark-green specks along the pink neon at 2x that are
 also in the live lit_bg@2x (later cleanup). Not checked: lights-off with doors moving; the Christmas fly-through still
 shows the old decorations (separate update). Sent to the owner; promotion waits for the OK.
+
+13 Dec 2026 - Astra job 31 result (experimental/xmas-sleep-eyes, session 01a270da-a19f-72f1-b18b-538c741e4df2). Reviewed 347 current and 325 November emotes. Corrected 184 current results including 22 missing labels and 54 November results. The page, T1/T2/T3 and WebGL now select lids by the displayed image with a normal name fallback. Froze animated PNGs, fixed three blank sprites and selected a visible face for Listening. Both tool modes and 672 isolated checks passed on 18781, including wake-up and 3x stills. Verified cleanup. See NOTES-31.md and 43 local review sheets in sleep31/. Claude to check the QA auditorium with real chat after integration. No room pack in this checkout.

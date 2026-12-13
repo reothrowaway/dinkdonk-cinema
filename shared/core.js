@@ -420,7 +420,7 @@
   // the emote's own box, each [x, y, rx, ry, rot, lid colour, line colour]; emotes without open eyes have { kind } only;
   // `bg` = a background-position for the still frame when DGG's resting one is off the sprite sheet.
   // sleepEmote(box, name, on) works on an emoteEl box: CSS animations stop (the emote shows DGG's still frame), an
-  // animated GIF / WebP / AVIF is frozen on its first frame (a canvas over it), and each open eye gets a lid in the
+  // animated image is frozen on its selected frame (a 3x canvas over it), and each open eye gets a lid in the
   // skin colour above it with a closed-eye arc across. Mirroring the box mirrors all of it. Off puts it all back.
   const CORE_SRC = document.currentScript?.src || location.href;
   let sleepData = {};
@@ -428,8 +428,48 @@
   async function loadSleep() {
     try { sleepData = await (await fetch(new URL('emote-sleep.json', CORE_SRC), { cache: 'no-store', signal: AbortSignal.timeout(8000) })).json(); } catch { sleepData = {}; }
   }
-  const sleepInfo = (name) => sleepData[name] || null;
-  const ANIM_IMG = /\.(gif|webp|avif)(\?|$)/i;
+  // Match the file the renderer sampled, even during a CSS/list cache mismatch or a local override.
+  // The November labels stay under the plain name. A new CDN path or query string keeps the same art.
+  function sleepInfo(name, src = emotes.imageUrls.get(name) || LOCAL_EMOTES[name]?.url) {
+    const file = src?.split(/[?#]/)[0].split('/').pop();
+    return (file && sleepData[`${name}@${file}`]) || sleepData[name] || null;
+  }
+
+  // Sleepers use the exact CSS image even if a newer list has dropped it. The cinema's
+  // Halloween override predates r2 and needs the versioned URL accepted by the image proxy.
+  function sleepSource(src) {
+    const url = new URL(src, location.href);
+    if (url.origin === location.origin) return url.href;
+    if (url.href === EMOTE_OVERRIDES.coMMMMfy.url) url.pathname = '/4.68.0' + url.pathname;
+    if (!/^https:\/\/(?:r2cdn\.destiny\.gg|cdn\.destiny\.gg\/[0-9.]+)\/emotes\//.test(url.href)) return null;
+    return '/dgg/emote-img?u=' + encodeURIComponent(url.origin + url.pathname);
+  }
+
+  // A few animations start before the face enters the picture. Decode only the chosen still, once
+  // per source, through the same-origin emote proxy. The page and both atlases share this canvas.
+  const sleepFrames = new Map();
+  async function sleepFrame(src, frame) {
+    if (!frame || typeof ImageDecoder === 'undefined') return null;
+    const path = sleepSource(src);
+    if (!path) return null;
+    const key = path + '#' + frame;
+    if (!sleepFrames.has(key)) sleepFrames.set(key, (async () => {
+      const res = await fetch(path, { signal: AbortSignal.timeout(4000) });
+      if (!res.ok) throw new Error(res.status);
+      const dec = new ImageDecoder({ data: await res.arrayBuffer(), type: res.headers.get('Content-Type').split(';')[0] });
+      try {
+        const { image } = await dec.decode({ frameIndex: frame });
+        try {
+          const cv = document.createElement('canvas');
+          cv.width = image.displayWidth; cv.height = image.displayHeight;
+          cv.getContext('2d').drawImage(image, 0, 0);
+          return cv;
+        } finally { image.close(); }
+      } finally { dec.close(); }
+    })().catch(() => { sleepFrames.delete(key); return null; }));
+    return sleepFrames.get(key);
+  }
+  const ANIM_IMG = /\.(gif|webp|avif)([?#]|$)/i;
   const SVGNS = 'http://www.w3.org/2000/svg';
   // where a CSS background lands in a lw x lh box (background-size / -position as computed)
   function bgRect(cs, lw, lh, nw, nh) {
@@ -447,22 +487,24 @@
     const off = (v, free) => (v?.endsWith('%') ? free * parseFloat(v) / 100 : parseFloat(v) || 0);
     return [off(pos[0], lw - dw), off(pos[1] ?? '50%', lh - dh), dw, dh];
   }
-  function frozenFrame(inner, lw, lh, ox, oy) {
-    const cs = getComputedStyle(inner);
-    const src = cs.backgroundImage.match(/^url\(["']?(.*?)["']?\)$/)?.[1];
-    if (!src || !ANIM_IMG.test(src)) return null;
+  function frozenFrame(inner, lw, lh, ox, oy, cs, src, info) {
+    // frame: 0 also flags animated PNGs, which share their extension with stills and sprite sheets.
+    if (!src || (info?.frame == null && !ANIM_IMG.test(src))) return null;
     const R = 3;   // drawn at 3x, so director zoom-ins stay sharp
     const cv = document.createElement('canvas');
     cv.className = 'sb-still';
     cv.width = Math.round(lw * R); cv.height = Math.round(lh * R);
     cv.style.cssText = `position:absolute;left:${ox}px;top:${oy}px;width:${lw}px;height:${lh}px;transform:${inner.style.transform || 'none'};transform-origin:0 0`;
     const im = new Image();
-    im.onload = () => {
-      // canvas drawImage of an animated image paints its first frame (HTML spec), whatever the page shows right now
-      const [x, y, dw, dh] = bgRect(cs, lw, lh, im.naturalWidth, im.naturalHeight);
+    im.onload = async () => {
+      const selected = await sleepFrame(src, info?.frame);
+      const still = selected || im;
+      // Listening enters from offscreen. If decoding fails, keep frame zero free of floating lids.
+      if (selected && cv.isConnected) cv.parentElement.querySelector(':scope > .sb-lids')?.style.removeProperty('visibility');
+      const [x, y, dw, dh] = bgRect(cs, lw, lh, still.naturalWidth || still.width, still.naturalHeight || still.height);
       const g = cv.getContext('2d');
       g.imageSmoothingQuality = 'high';
-      g.drawImage(im, x * R, y * R, dw * R, dh * R);
+      g.drawImage(still, x * R, y * R, dw * R, dh * R);
       if (cv.isConnected) inner.style.visibility = 'hidden';
     };
     im.src = src;
@@ -470,8 +512,8 @@
   }
   // the lids of one emote, in its own box px: [{ x, y, rot, rx, ry, lid, line, sw, d }] (one source for the page's SVG
   // and the screen shots' canvas, aud-shots.js)
-  function lidShapes(name) {
-    return (sleepData[name]?.eyes || []).map(([x, y, rx, ry, rot, lid, line]) => {
+  function lidShapes(info) {
+    return (info?.eyes || []).map(([x, y, rx, ry, rot, lid, line]) => {
       // the closed eye: a soft downward arc (a sleepy "u") across the lid, a little below its middle
       const sw = Math.max(0.7, Math.min(1.4, Math.min(rx, ry * 1.6) * 0.45));
       const yy = y + ry * 0.15, dip = Math.max(0.5, Math.min(ry * 0.7, rx * 0.32));   // (big eyes: a flatter arc)
@@ -479,8 +521,8 @@
     });
   }
   // the same lids into a 2D canvas whose units are the emote's box px
-  function drawSleepLids(ctx, name) {
-    for (const e of lidShapes(name)) {
+  function drawSleepLids(ctx, name, src) {
+    for (const e of lidShapes(sleepInfo(name, src))) {
       ctx.save();
       ctx.translate(e.x, e.y);
       if (e.rot) ctx.rotate(e.rot * Math.PI / 180);
@@ -507,11 +549,13 @@
     box.classList.toggle('sb-asleep', !!on);
     box.querySelectorAll(':scope > .sb-lids, :scope > .sb-still').forEach((n) => n.remove());
     if (!inner) return;
-    const info = sleepData[name];
     inner.style.visibility = '';
     inner.style.transformOrigin = on ? '0 0' : '';   // (some DGG emotes scale about their centre: one frame for all)
     if (inner.dataset.sleepBg != null) { inner.style.backgroundPosition = inner.dataset.sleepBg; delete inner.dataset.sleepBg; }
     if (!on) return;
+    const cs = getComputedStyle(inner);
+    const src = cs.backgroundImage.match(/^url\(["']?(.*?)["']?\)$/)?.[1];
+    const info = sleepInfo(name, src);
     if (info?.bg) { inner.dataset.sleepBg = inner.style.backgroundPosition; inner.style.backgroundPosition = info.bg; }
     // the emote's own box (DGG's size, before any scaling) and the page's scale of it
     const fb = emoteSize(name);
@@ -519,19 +563,20 @@
     const k = Number(/scale\(([\d.e+-]+)\)/.exec(inner.style.transform)?.[1]) || 1;
     // (where the emote itself sits in its box: a few DGG emotes carry a margin, e.g. GODSTINY -4 px)
     const ox = inner.offsetLeft || 0, oy = inner.offsetTop || 0;
-    const still = frozenFrame(inner, lw, lh, ox, oy);
+    const still = frozenFrame(inner, lw, lh, ox, oy, cs, src, info);
     if (still) inner.after(still);
     const eyes = opts.lids === false ? null : info?.eyes;
     if (!eyes?.length) return;
     const svg = document.createElementNS(SVGNS, 'svg');
     svg.setAttribute('class', 'sb-lids');
+    if (info?.frame) svg.style.visibility = 'hidden';
     svg.setAttribute('viewBox', `0 0 ${lw} ${lh}`);
     svg.setAttribute('width', String(lw));
     svg.setAttribute('height', String(lh));
     svg.style.transform = `scale(${k})`;
     svg.style.left = `${ox}px`;
     svg.style.top = `${oy}px`;
-    for (const e of lidShapes(name)) {
+    for (const e of lidShapes(info)) {
       const g = document.createElementNS(SVGNS, 'g');
       if (e.rot) g.setAttribute('transform', `rotate(${e.rot} ${e.x} ${e.y})`);
       const el = document.createElementNS(SVGNS, 'ellipse');
@@ -832,7 +877,7 @@
 
   window.SB = {
     cfg, on, emit, start, mountStage, cacheArtPlate, fitCanvas, mountChat, command, stats, ...api,
-    emoteEl, emoteSize, emoteFacing, emoteBackgroundRect: bgRect, faceEmote, loadSleep, sleepInfo, sleepEmote, drawSleepLids, tokenize, parseMessage, renderTokens, nickColor, hashHue, timerText, clockText,
+    emoteEl, emoteSize, emoteFacing, emoteBackgroundRect: bgRect, faceEmote, loadSleep, sleepInfo, sleepSource, sleepFrame, sleepEmote, drawSleepLids, tokenize, parseMessage, renderTokens, nickColor, hashHue, timerText, clockText,
     rand, pick, get status() { return status; }, get emotes() { return emotes; }, get view() { return stage.view; }, W, H,
     // For testing from the console: SB.say('someone', '!claw')
     say: (nick, data, features = []) => handleFrame(`MSG ${JSON.stringify({ nick, data, features })}`),

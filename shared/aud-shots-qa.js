@@ -472,17 +472,15 @@
     const el = doc.createElement('span');
     el.className = `emote ${name}`;
     el.style.cssText = 'position:absolute;left:-9999px;top:0';
-    if (still) {
-      el.style.animation = 'none';
-      const bg = window.SB?.sleepInfo?.(name)?.bg;
-      if (bg) el.style.backgroundPosition = bg;
-    }
+    if (still) el.style.animation = 'none';
     doc.body.append(el);
     try {
       const cs = doc.defaultView.getComputedStyle(el);
       const w = parseFloat(cs.width), h = parseFloat(cs.height);
       const url = /url\(["']?([^"')]+)["']?\)/.exec(cs.backgroundImage)?.[1];
       if (!url || !(w > 1) || !(h > 1)) return null;
+      const bg = still && window.SB?.sleepInfo?.(name, url)?.bg;
+      if (bg) el.style.backgroundPosition = bg;
       const origin = cs.transformOrigin.split(/\s+/).map((v) => parseFloat(v) || 0);
       const read = (ms) => ({ pos: cs.backgroundPosition, bs: cs.backgroundSize, tf: still ? 'none' : cs.transform, op: parseFloat(cs.opacity) || 1, ms });
       const anims = el.getAnimations().filter((a) => a.effect);
@@ -522,17 +520,22 @@
     return { w, h, origin: [w / 2, h / 2], frames: frames.map((f) => ({ src: f.src, sx: 0, sy: 0, sw: w, sh: h, tf: 'none', op: 1, ms: f.ms })) };
   }
   async function emoteFrames(name, still = false) {
-    if (LOCAL_IMG[name]) {
-      const job = await plainFrames(LOCAL_IMG[name], still ? null : 'image/webp');
-      return job;
-    }
+    // DGG can now supply MOPPING. Sample the sleeper's CSS just like the page, including its
+    // local 36 x 32 fallback when the catalog has no MOPPING. Leave awake atlas keys alone.
+    if (LOCAL_IMG[name] && !still) return plainFrames(LOCAL_IMG[name], 'image/webp');
     const s = await sampleEmote(name, still);
+    if (!s && LOCAL_IMG[name]) {
+      const job = await plainFrames(LOCAL_IMG[name]);
+      return job && { ...job, w: 36, h: 32, url: LOCAL_IMG[name] };
+    }
     if (!s) return null;
-    const src = await proxied(s.url);
+    const src = (still && window.SB?.sleepSource?.(s.url)) || await proxied(s.url);
     if (!src) return null;
-    let gif = s.samples.length === 1 && /\.gif(\?|$)/i.test(s.url) ? await decodeFrames(src, 'image/gif') : null;
-    if (gif && still) gif = gif.slice(0, 1);   // (asleep: the first frame, as the page's frozen canvas)
-    const base = gif ? null : await loadImg(src);
+    const frame = still && window.SB?.sleepInfo?.(name, s.url)?.frame;
+    const selected = frame && await window.SB?.sleepFrame?.(src, frame);
+    const gif = !still && s.samples.length === 1 && /\.gif(\?|$)/i.test(s.url) ? await decodeFrames(src, 'image/gif') : null;
+    // Canvas drawImage freezes animated images on frame zero unless a different still was selected.
+    const base = gif ? null : selected || await loadImg(src);
     if (!gif && !base) return null;
     const rect = (im, smp) => {
       const nw = im.naturalWidth || im.width, nh = im.naturalHeight || im.height;
@@ -566,7 +569,7 @@
     const frames = gif
       ? gif.map((g) => ({ src: g.src, ...rect(g.src, s.samples[0]), tf: s.samples[0].tf, op: s.samples[0].op, ms: g.ms }))
       : s.samples.map((smp) => ({ src: base, ...rect(base, smp), tf: smp.tf, op: smp.op, ms: smp.ms }));
-    return { w: s.w, h: s.h, origin: s.origin, frames };
+    return { w: s.w, h: s.h, origin: s.origin, frames, url: s.url, skipLids: frame && !selected };
   }
   // each cell keeps a transparent gutter: without it the mipmaps bled the neighbouring cell's edge into a card's top or
   // bottom row, a thin line that showed over the green (QA 15 Nov)
@@ -646,7 +649,7 @@
           }
           actx.globalAlpha = fr.op;
           actx.drawImage(fr.src, fr.sx, fr.sy, fr.sw, fr.sh, 0, 0, w, h);
-          if (sleeper) window.SB?.drawSleepLids?.(actx, sleeper);   // the page's lids, same box px
+          if (sleeper && !job.skipLids) window.SB?.drawSleepLids?.(actx, sleeper, job.url);   // the page's lids, same box px
         } else if (!item) {
           actx.fillStyle = 'rgba(30,26,48,.85)';
           actx.fillRect(bx, by + boxH * 0.3, boxW, boxH * 0.4);

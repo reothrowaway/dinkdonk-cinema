@@ -1,0 +1,376 @@
+# Job 31 | Sleeping emotes | 13 Dec 2026
+
+Reviewed all 347 [current emotes](https://r2cdn.destiny.gg/emotes/emotes.json) including 233 holiday designs, and all 325 [November emotes](https://cdn.destiny.gg/4.68.0/emotes/emotes.json). Of the 325 returning names, 210 have a different file. Hats, scarves, new poses and recolored faces moved or covered the eyes. Other old labels painted over shut eyes or left pupils visible. I changed 184 current results against the original map, including the 22 missing entries, and corrected 54 November results. The counts overlap.
+
+| Catalog | Faces needing lids | Lids | Already closed | Covered | No eyes | Frozen canvases |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: |
+| Christmas | 265 | 519 | 22 | 34 | 26 | 65 |
+| November | 245 | 481 | 24 | 32 | 24 | 54 |
+
+## Matching the face
+
+- The page, T1/T2/T3 and WebGL read the computed CSS background. They look up `Name@filename.ext` first and the plain name second. Query strings, fragments and CDN paths do not change the choice. The same geometry drives the SVG and canvas arcs. The two shot readers are byte-identical.
+- The 325 November defaults survive a switch back without a rebuild. BlueWave, Cucked and TRUTHED add three ordinary defaults. There are 152 current file matches, including 19 new holiday names with no November reference. Matching labels reuse the default. Two extra file entries fit the cinema's Halloween coMMMMfy and local 36 x 32 MOPPING. Awake rendering is unchanged, including the existing local MOPPING shortcut in the awake atlases.
+- Listening begins with its face offscreen. The still now shows frame 108 of the current GIF or 89 of the November APNG, counting from zero. The decoder shares a cached still per source and frame. On a missing decoder or a failed selection the fallback freezes frame zero without drawing lids in empty space. Frame zero also explicitly freezes animated PNGs. The page keeps its 3x canvas. BINGQILIN, Clap and Klappa use the first visible sprite cell instead of a blank resting position.
+- The build tool merges labels so baking one catalog preserves the other. It preserves frame numbers and handles the two case-sensitive monkaVirus / monkaVIRUS names on Windows. The sheet mounts each emote before calling SB.sleepEmote. Both sides use the same pose, with the original eyes on the left and the sleeping result on the right. This keeps moving sprites from disappearing mid-capture.
+
+## Checks and handoff
+
+1. Used this worktree's server on port 18781 and headless Edge. Saved the current proxy catalog and version 4.68.0 with their CSS and original image files locally. Rewrote image paths to local copies for repeatable comparison. Ran capture, labeled against native and magnified stills, baked and inspected the paired sheets. Adjusted individual colors, angles and coverage on further passes.
+2. To regenerate from the local snapshots set `BASE=http://127.0.0.1:18781` and `CATALOG=/roxy3d/sleep31/xmas` or `/roxy3d/sleep31/normal`. Run `node tools/emote-sleep-build.mjs sheets roxy3d/sleep31/<catalog>` with that catalog name. The copied review sets in this worktree are `roxy3d/sleep31/xmas-sheet-00.png` through `-21.png` and `normal-sheet-00.png` through `-20.png`. All 43 copies matched their source hashes. The ignored folder stays local.
+3. No console errors in capture or sheet mode. Also checked the current /dgg endpoint in both modes. All 672 catalog entries matched the intended labels. Checked CSS animation stop, 3x still size, restoration on wake, one nonblank frame from each shot and WebGL frame reader, eye centers over opaque art, and SVG vs canvas ellipse coordinates and sizes. Tested Listening with the decoder disabled too. Neither half of any review pair was blank. Checked JS syntax and LF. Closed the isolated Edge sessions and port 18781 server and verified cleanup.
+4. Claude still needs the in-room check on auditorium-qa.html?everyone=1 after integration. The room pack is absent here and the relay was down at the start. The checks exercised frame sampling and canvas drawing in isolation. They do not cover a full GPU room, an OBS recording, the actual shot transitions or in-room local overrides. Fine texture on photos can still show the edge of a flat lid at high zoom. New art with an unseen filename can only use an existing plain default until reviewed.
+
+## Decisions by emote
+
+The two sheet numbers refer to Christmas and November respectively. Bold entries show changes from the pre-job label, including changes to the still alone. Other entries show the retained result. Hidden means covered or obscured eyes, closed means already shut, and none means no visible eyes to close.
+
+| Emote | Sheets | Christmas | November |
+| --- | --- | --- | --- |
+| Abathur | 00 / 00 | hidden | hidden |
+| AbaW | 00 / 00 | **moved, resized, tilted, recolored** | **moved, resized, tilted, recolored** |
+| ACKSHUALLY | 00 / 00 | 2 lids | 2 lids |
+| ALARMA | 00 / 00 | 2 lids | 2 lids |
+| AlienPls | 00 / 00 | 2 lids | 2 lids |
+| ALO | 00 / 00 | **moved, resized, recolored** | 2 lids |
+| AMAZIN | 00 / 00 | none | none |
+| AMOGUS | 00 / 00 | none | none |
+| AngelThump | 00 / 00 | **2 lids to closed, froze APNG** | 2 lids |
+| ApeHands | 00 / 00 | none | none |
+| ARRIVE | 00 / 00 | 2 lids | 2 lids |
+| Askers | 00 / 00 | 2 lids | 2 lids |
+| ASLAN | 00 / 00 | **moved, resized, tilted, recolored** | 2 lids |
+| Aware | 00 / 00 | **moved, resized, recolored** | **moved, resized, tilted, recolored** |
+| AWAWA | 00 / 00 | **moved, resized, recolored** | **moved, resized, recolored** |
+| AwShoot | 00 / 00 | **froze APNG** | 2 lids |
+| AYAYA | 01 / 01 | closed | closed |
+| AYYYLMAO | 01 / 01 | **closed to 2 lids** | closed |
+| BasedGod | 01 / 01 | hidden | hidden |
+| BasedWatM8 | 01 / 01 | 2 lids | 2 lids |
+| BEARSLEEP | 01 / 01 | **2 lids to closed** | **2 lids to closed** |
+| BERN | 01 / 01 | **closed to 2 lids** | closed |
+| BibleThump | 01 / 01 | **closed to 2 lids** | closed |
+| BINGQILIN | 01 / 01 | **moved, resized, recolored, fixed blank sprite** | 2 lids |
+| BlackGuyLaptop | 01 / 01 | hidden | hidden |
+| BLADE | 01 / 01 | none | none |
+| BLESSTINY | 01 / 01 | hidden | hidden |
+| BLICKY | 01 / 01 | hidden | hidden |
+| BLUBSTINY | 01 / 01 | **2 lids to 4 lids** | 2 lids |
+| BlueWave | 01 / - | **Added 2 lids** | Absent |
+| BOGGED | 01 / 01 | 2 lids | 2 lids |
+| BONK | 01 / 01 | 1 lid | 1 lid |
+| BOOMER | 02 / 01 | hidden | hidden |
+| BoomerSippy | 02 / 02 | none | none |
+| buddy-nutcheck | 02 / 02 | **2 lids to 3 lids** | **2 lids to 3 lids** |
+| BUTTSTINY | 02 / 02 | 2 lids | 2 lids |
+| Cabge | 02 / 02 | none | none |
+| CamOnIngerland | 02 / 02 | hidden | hidden |
+| catJAM | 02 / 02 | **froze APNG** | none |
+| CAUGHT | 02 / 02 | hidden | hidden |
+| Chatting | 02 / 02 | none | none |
+| CheckEm | 02 / 02 | 2 lids | 2 lids |
+| CHEERSTINY | 02 / 02 | closed | closed |
+| ChibiDesti | 02 / 02 | 2 lids | 2 lids |
+| CHILLS | 02 / 02 | **froze APNG** | **froze APNG** |
+| ChokeDank | 02 / 02 | **moved, resized, recolored** | **moved, resized, recolored** |
+| Chud | 02 / 02 | 2 lids | 2 lids |
+| CINEMA | 02 / 02 | 2 lids | 2 lids |
+| Clap | 03 / 02 | **fixed blank sprite** | none |
+| Classic | 03 / 03 | **moved, resized, recolored** | 2 lids |
+| Clueless | 03 / 03 | **moved, resized, tilted, recolored** | **moved, resized, recolored** |
+| COGGERS | 03 / 03 | **moved, resized, recolored** | 2 lids |
+| COKEJAW | 03 / 03 | 2 lids | 2 lids |
+| ComfyAYA | 03 / - | **Added closed** | Absent |
+| ComfyBuddy | 03 / 03 | closed | closed |
+| ComfyCat | 03 / 03 | 2 lids | 2 lids |
+| ComfyDog | 03 / - | **Added 2 lids** | Absent |
+| ComfYEE | 03 / 03 | **moved, resized, recolored** | **moved, resized, recolored** |
+| ComfyFerret | 03 / 03 | **moved, resized, recolored** | 2 lids |
+| coMMMMfy | 03 / 03 | **moved, resized, recolored** | 1 lid |
+| Concerned | 03 / 03 | 2 lids | 2 lids |
+| Cooked | 03 / 03 | 1 lid | 1 lid |
+| COOMER | 03 / 03 | **moved, resized, recolored** | 2 lids |
+| COPIUM | 03 / 03 | **froze APNG** | hidden |
+| CORNPOP | 04 / 03 | 2 lids | 2 lids |
+| CRACKED | 04 / - | **Added 2 lids** | Absent |
+| CROPSTINY | 04 / 03 | 2 lids | 2 lids |
+| CuckCrab | 04 / 03 | hidden | hidden |
+| Cucked | 04 / - | **Added 2 lids** | Absent |
+| CUTESTINY | 04 / 04 | closed | closed |
+| CUX | 04 / 04 | 2 lids | 2 lids |
+| DaFeels | 04 / 04 | **moved, resized, recolored** | 2 lids |
+| DAFUK | 04 / 04 | **moved, resized, recolored** | 2 lids |
+| Dancer | 04 / - | **Added 2 lids** | Absent |
+| DANKMEMES | 04 / 04 | 2 lids | 2 lids |
+| DankWave | 04 / 04 | **moved, resized, tilted, recolored** | **froze APNG** |
+| DatGeoff | 04 / - | **Added 2 lids** | Absent |
+| DCOLON | 04 / 04 | **moved, resized, recolored** | 2 lids |
+| DEATH | 04 / 04 | none | none |
+| DEPRESSTINY | 04 / 04 | hidden | hidden |
+| DERPSTINY | 05 / 04 | **moved, recolored** | 2 lids |
+| DestiSenpaii | 05 / - | **Added 2 lids** | Absent |
+| dggL | 05 / 04 | **moved, resized, recolored** | 2 lids |
+| DinkDonk | 05 / 04 | **moved, resized, recolored, froze APNG** | **froze APNG** |
+| diNoThanks | 05 / 04 | 2 lids | 2 lids |
+| diNOWAY | 05 / 04 | **moved, resized, recolored** | **moved, resized, recolored** |
+| DISGUSTINY | 05 / 04 | closed | closed |
+| DITCHSTINY | 05 / 04 | hidden | hidden |
+| DonoWall | 05 / 05 | hidden | hidden |
+| DONTSAYIT | 05 / 05 | 2 lids | 2 lids |
+| DOUBT | 05 / 05 | 2 lids | 2 lids |
+| DRAMA | 05 / - | **Added 2 lids** | Absent |
+| Dravewin | 05 / - | **Added 2 lids** | Absent |
+| DuckerZ | 05 / 05 | **recolored** | 1 lid |
+| DURRSTINY | 05 / 05 | **moved, resized, recolored** | 2 lids |
+| EatFresh | 05 / 05 | **froze APNG** | **froze APNG** |
+| ECH | 06 / 05 | **moved, resized, tilted, recolored** | 1 lid |
+| EVIL | 06 / 05 | **moved, resized, tilted, recolored** | 2 lids |
+| FeedNathan | 06 / 05 | **moved, recolored** | 2 lids |
+| FeelsAmazingMan | 06 / - | **Added 2 lids** | Absent |
+| FeelsBadMan | 06 / 05 | 2 lids | 2 lids |
+| FeelsBirthdayMan | 06 / 05 | **moved, resized, recolored** | **moved, resized, recolored** |
+| FeelsDankMan | 06 / - | **Added 2 lids** | Absent |
+| FeelsGimiMan | 06 / 05 | 2 lids | 2 lids |
+| FeelsGoodMan | 06 / 05 | **moved, resized, recolored** | 2 lids |
+| FeelsOkayMan | 06 / 05 | **moved, resized, recolored** | 2 lids |
+| FeelsOrbMan | 06 / 05 | 2 lids | 2 lids |
+| FeelsPeekMan | 06 / 05 | **moved, resized, recolored** | 2 lids |
+| FeelsStrongMan | 06 / 06 | **moved, resized, recolored** | 2 lids |
+| FeelsWeirdMan | 06 / 06 | **moved, resized, recolored** | 2 lids |
+| FellForItAgain | 06 / 06 | none | none |
+| FerretLOL | 06 / 06 | **moved, resized, recolored** | **1 lid to 2 lids** |
+| fishEZ | 07 / - | **Added hidden** | Absent |
+| Fishge | 07 / 06 | **moved, resized, recolored** | **moved, resized, recolored** |
+| FISHIES | 07 / 06 | **hidden to 1 lid, froze APNG** | **hidden to 1 lid** |
+| FishShy | 07 / 06 | **froze APNG** | **froze APNG** |
+| FiveHead | 07 / 06 | **moved, resized, tilted, recolored** | 2 lids |
+| FlawlessVictory | 07 / 06 | closed | closed |
+| FLIPMYBURGER | 07 / 06 | **froze APNG** | **froze APNG** |
+| ForYou | 07 / 06 | **2 lids to hidden** | 2 lids |
+| FourHead | 07 / 06 | **moved, resized, recolored** | 2 lids |
+| FrankerZ | 07 / 06 | **moved, resized, recolored** | 2 lids |
+| gachiGASM | 07 / 06 | closed | closed |
+| GAENGSTALKED-IN-YOUR-ATTIC-OHIO-STATE-STUDENT-MAKES-THOUSANDS-A-MONTH-AS-A-GAMING-STREAMER | 07 / 06 | 2 lids | 2 lids |
+| GAGAGA | 07 / 06 | closed | closed |
+| GAMBA | 07 / 07 | **froze APNG** | **froze APNG** |
+| GameOfThrows | 07 / 07 | none | none |
+| GatoPls | 07 / 07 | **froze APNG** | **froze APNG** |
+| GIGACHAD | 08 / 07 | 2 lids | 2 lids |
+| GLIZZY | 08 / 07 | 2 lids | 2 lids |
+| glorp | 08 / 07 | **moved, resized, recolored** | 2 lids |
+| GODSTINY | 08 / 07 | **moved, resized, recolored** | 2 lids |
+| GRUG | 08 / 07 | **moved, resized, recolored** | 2 lids |
+| GSN | 08 / 07 | closed | closed |
+| guh | 08 / 07 | **moved, resized, recolored** | 2 lids |
+| HACKERMAN | 08 / 07 | hidden | hidden |
+| haHAA | 08 / 07 | **moved, resized, recolored** | 2 lids |
+| HEIMERDONGER | 08 / 07 | hidden | hidden |
+| hesRight | 08 / 07 | **moved, resized, recolored** | **moved, resized, recolored** |
+| hhhehhehe | 08 / 07 | 1 lid | 1 lid |
+| Hmm | 08 / 07 | 2 lids | 2 lids |
+| HMMSTINY | 08 / 08 | **moved, resized, recolored** | 2 lids |
+| Hollow | 08 / 08 | none | none |
+| HUH | 08 / 08 | **closed to 2 lids** | closed |
+| IDidntKnowThat | 09 / 08 | 2 lids | 2 lids |
+| IKneel | 09 / 08 | hidden | hidden |
+| IKnowWhatYouAre | 09 / 08 | 2 lids | 2 lids |
+| IMEANNN | 09 / 08 | 2 lids | 2 lids |
+| IMPRESSED | 09 / 08 | 2 lids | 2 lids |
+| INFESTINY | 09 / 08 | hidden | hidden |
+| INREALLIFE | 09 / 08 | 2 lids | 2 lids |
+| ITSBECAUSEYOUREYELLING | 09 / 08 | 2 lids | 2 lids |
+| ItsFine | 09 / 08 | 3 lids | 3 lids |
+| JAMSTINY | 09 / 08 | **moved, resized, tilted, recolored** | 2 lids |
+| JARVIS | 09 / 08 | 2 lids | 2 lids |
+| JOEVER | 09 / 08 | 2 lids | 2 lids |
+| JustCantProveItYet | 09 / 08 | hidden | hidden |
+| Kappa | 09 / 09 | **hidden to 2 lids** | **hidden to 2 lids** |
+| KappaRoss | 09 / 09 | 2 lids | 2 lids |
+| KEK | 09 / 09 | 2 lids | 2 lids |
+| KING | 10 / - | **Added 2 lids** | Absent |
+| Klappa | 10 / 09 | **hidden to 2 lids, fixed blank sprite** | **hidden to 2 lids** |
+| KYEK | 10 / 09 | 2 lids | 2 lids |
+| KYSNOW | 10 / 09 | 2 lids | 2 lids |
+| LeRuse | 10 / 09 | 2 lids | 2 lids |
+| LETHIMCOOK | 10 / 09 | **3 lids to 4 lids** | **3 lids to 4 lids** |
+| LIES | 10 / 09 | **moved, resized, tilted, recolored** | 2 lids |
+| LifeIsGreat | 10 / 09 | 2 lids | 2 lids |
+| Listening | 10 / 09 | **none to 2 lids, frame 108** | **none to 2 lids, frame 89** |
+| LOCKEDIN | 10 / 09 | 2 lids | 2 lids |
+| Lonely | 10 / 09 | **moved, resized, recolored, froze APNG** | 2 lids |
+| lookDown | 10 / - | **Added 2 lids** | Absent |
+| Looking | 10 / 09 | **moved, resized, tilted, recolored** | 1 lid |
+| LookUp | 10 / 09 | **moved, resized, recolored** | 2 lids |
+| LUL | 10 / 09 | closed | closed |
+| LULW | 10 / 10 | closed | closed |
+| LUPUS | 11 / 10 | **moved, resized, tilted, recolored** | **moved, resized, tilted, recolored** |
+| MALARKEY | 11 / 10 | **moved, recolored** | 2 lids |
+| MarioPissing | 11 / 10 | 1 lid | 1 lid |
+| MASTERB8 | 11 / 10 | **2 lids to 1 lid** | 2 lids |
+| Memegasm | 11 / 10 | 2 lids | 2 lids |
+| mhm | 11 / 10 | **hidden to 2 lids** | **hidden to 2 lids** |
+| MICROAGGRESSIONS | 11 / 10 | **1 lid to 2 lids** | **1 lid to 2 lids** |
+| MILKERINO | 11 / 10 | **moved, resized, recolored** | 2 lids |
+| MiyanoBird | 11 / 10 | **moved, resized, recolored** | 2 lids |
+| MiyanoHype | 11 / 10 | **moved, resized, recolored** | 2 lids |
+| MLADY | 11 / 10 | hidden | hidden |
+| MMMM | 11 / 10 | **moved, resized, recolored** | 1 lid |
+| MODS | 11 / 10 | 2 lids | 2 lids |
+| monkaGun | 11 / 10 | **moved, resized, recolored** | **moved, resized, recolored** |
+| monkaS | 11 / 10 | **moved, resized, recolored** | 2 lids |
+| monkaSMEGA | 11 / 11 | **moved, resized, recolored, froze APNG** | **moved, resized, recolored, froze APNG** |
+| monkaVirus | 12 / - | **Added 2 lids** | Absent |
+| monkaVIRUS | 12 / 11 | **moved, resized, tilted, recolored, froze APNG** | **moved, resized, tilted, recolored, froze APNG** |
+| MonkeyListening | 12 / 11 | **1 lid to 2 lids** | **froze APNG** |
+| MOPPING | 12 / - | **Added 2 lids** | Absent |
+| MotherFuckinGame | 12 / 11 | **moved, resized, recolored** | 2 lids |
+| NAHH | 12 / 11 | none | none |
+| NAILS | 12 / 11 | **moved, resized, recolored** | 2 lids |
+| Nappa | 12 / 11 | **hidden to 1 lid** | **hidden to 2 lids** |
+| nathanFeels | 12 / - | **Added hidden** | Absent |
+| nathanLook | 12 / 11 | 2 lids | 2 lids |
+| nathanOOO | 12 / 11 | **moved, resized, recolored** | 1 lid |
+| nathanPEPE | 12 / 11 | 2 lids | 2 lids |
+| nathanTiny1 | 12 / 11 | 2 lids | 2 lids |
+| nathanTiny2 | 12 / 11 | **2 lids to none** | 2 lids |
+| nathanW | 12 / 11 | 2 lids | 2 lids |
+| nathanWeeb | 12 / 11 | **moved, resized, recolored** | 2 lids |
+| nathanYee | 13 / 11 | 2 lids | 2 lids |
+| NiceMeMe | 13 / 11 | **moved, resized, recolored** | 2 lids |
+| NOBULLY | 13 / 12 | **moved, resized, recolored** | 2 lids |
+| NODDERS | 13 / 12 | **moved, resized, recolored** | 2 lids |
+| NOOOO | 13 / 12 | 1 lid | 1 lid |
+| NOPERS | 13 / 12 | **moved, resized, tilted, recolored** | **moved, resized, tilted, recolored** |
+| Normgasm | 13 / 12 | **moved, resized, tilted, recolored** | 2 lids |
+| NOSHOT | 13 / 12 | 2 lids | 2 lids |
+| NoTears | 13 / 12 | **moved, resized, recolored** | 2 lids |
+| NoThanks | 13 / 12 | 2 lids | 2 lids |
+| NOTHINGBURGER | 13 / 12 | 2 lids | 2 lids |
+| NOTMYTEMPO | 13 / 12 | **moved, resized, tilted, recolored** | 4 lids |
+| NOWWHAT | 13 / 12 | **1 lid to 2 lids** | 1 lid |
+| OBJECTION | 13 / 12 | **1 lid to 2 lids** | 1 lid |
+| OhBrother | 13 / 12 | **moved, resized, tilted, recolored, froze APNG** | **moved, resized, tilted, recolored, froze APNG** |
+| OhKrappa | 13 / 12 | **moved, resized, recolored** | 2 lids |
+| OhMyDog | 14 / - | **Added 1 lid** | Absent |
+| OhNo | 14 / 12 | 2 lids | 2 lids |
+| OkaygeBusiness | 14 / 12 | 2 lids | 2 lids |
+| OMEGALUL | 14 / 13 | none | none |
+| omgBruh | 14 / 13 | hidden | hidden |
+| OneGuy | 14 / 13 | 8 lids | 8 lids |
+| OOOO | 14 / 13 | **moved, resized, recolored** | 1 lid |
+| OverRustle | 14 / 13 | none | **none to 2 lids** |
+| PAINSTINY | 14 / 13 | 2 lids | 2 lids |
+| PARDNER | 14 / 13 | **moved, resized, recolored** | 2 lids |
+| PEEKSTINY | 14 / 13 | 2 lids | 2 lids |
+| peepoHug | 14 / 13 | closed | closed |
+| peepoRiot | 14 / 13 | **moved, resized, recolored** | 2 lids |
+| peepoShy | 14 / 13 | **moved, resized, tilted, recolored, froze APNG** | **moved, resized, tilted, recolored, froze APNG** |
+| PEPE | 14 / 13 | **moved, resized, recolored** | 2 lids |
+| PepegaCredit | 14 / - | **Added 1 lid, froze APNG** | Absent |
+| PepeHands | 15 / 13 | closed | closed |
+| pepeJAM | 15 / 13 | **moved, resized, recolored** | 2 lids |
+| PepeLaugh | 15 / 13 | **moved, resized, recolored** | 2 lids |
+| pepeMODS | 15 / 13 | **moved, resized, recolored** | 2 lids |
+| pepeSmug | 15 / 14 | **moved, resized, tilted, recolored** | **moved, resized, tilted, recolored** |
+| PepeSteer | 15 / 14 | **moved, resized, recolored, froze APNG** | 2 lids |
+| pepeW | 15 / 14 | **moved, resized, tilted, recolored, froze APNG** | 2 lids |
+| pepoComfy | 15 / 14 | 2 lids | 2 lids |
+| PepoG | 15 / 14 | 2 lids | 2 lids |
+| PepOk | 15 / 14 | **moved, resized, tilted, recolored** | 2 lids |
+| PepoPunch | 15 / 14 | **moved, resized, tilted, recolored, froze APNG** | 2 lids |
+| PepoThink | 15 / 14 | **moved, resized, tilted, recolored** | 2 lids |
+| PepoTurkey | 15 / 14 | 2 lids | 2 lids |
+| PepoTurtle | 15 / 14 | 2 lids | 2 lids |
+| PepoWant | 15 / 14 | **moved, resized, tilted, recolored** | 2 lids |
+| Pog | 15 / 14 | none | none |
+| POGGERS | 16 / 14 | **moved, resized, recolored** | 2 lids |
+| Pointless | 16 / 14 | **moved, resized, recolored** | **moved, resized, recolored** |
+| POOTUBE | 16 / 14 | **2 lids to 3 lids** | 2 lids |
+| POPPERS | 16 / 14 | closed | closed |
+| PoroPls | 16 / 15 | hidden | hidden |
+| POTATO | 16 / 15 | **moved, resized, recolored** | 2 lids |
+| RAGEBAIT | 16 / 15 | 2 lids | 2 lids |
+| RainbowPls | 16 / 15 | **froze APNG** | **froze APNG** |
+| RapThis | 16 / 15 | **froze APNG** | **froze APNG** |
+| RATTED | 16 / 15 | hidden | hidden |
+| RaveDoge | 16 / 15 | **moved, resized, recolored** | 2 lids |
+| REE | 16 / 15 | **moved, resized, recolored** | 2 lids |
+| RightThere | 16 / 15 | 2 lids | 2 lids |
+| RIPBOZO | 16 / 15 | 2 lids | 2 lids |
+| SALUTE | 16 / 15 | 2 lids | 2 lids |
+| SCHEMING | 16 / 15 | 2 lids | 2 lids |
+| SCHIZO | 17 / 15 | 2 lids | 2 lids |
+| SHOCKSTINY | 17 / 15 | 2 lids | 2 lids |
+| ShrimpleAs | 17 / 15 | **4 lids to 1 lid** | 4 lids |
+| SHROOMSTINY | 17 / 15 | 2 lids | 2 lids |
+| SHRUGSTINY | 17 / 16 | 2 lids | 2 lids |
+| SICKO | 17 / 16 | 2 lids | 2 lids |
+| SideEye | 17 / 16 | 2 lids | 2 lids |
+| Sippy | 17 / 16 | none | none |
+| Skip | 17 / 16 | 1 lid | 1 lid |
+| SLEEPSTINY | 17 / 16 | closed | closed |
+| SLUGSTINY | 17 / 16 | **moved, resized, tilted, recolored** | 2 lids |
+| Slumlord | 17 / 16 | 2 lids | 2 lids |
+| Smadge | 17 / 16 | **moved, resized, tilted, recolored** | 2 lids |
+| SMASHit | 17 / 16 | 2 lids | 2 lids |
+| smolguh | 17 / 16 | **moved, resized, tilted, recolored** | 2 lids |
+| SNAP | 17 / 16 | 1 lid | 1 lid |
+| SNARKMAN | 18 / 16 | 2 lids | 2 lids |
+| SNIFFA | 18 / 16 | hidden | hidden |
+| SoDoge | 18 / 16 | **moved, resized, tilted, recolored** | 2 lids |
+| SOTRIGGERED | 18 / 16 | **moved, resized, recolored** | 2 lids |
+| SOY | 18 / 17 | **moved, resized, recolored** | 2 lids |
+| SoyPoint | 18 / 17 | 2 lids | 2 lids |
+| SpeedLaugh | 18 / 17 | **moved, resized, recolored** | 2 lids |
+| SpookerZ | 18 / 17 | **moved, recolored** | 2 lids |
+| Stare | 18 / 17 | **moved, resized, recolored** | 2 lids |
+| SURPRISE | 18 / 17 | none | none |
+| Susge | 18 / 17 | **moved, resized, recolored, froze APNG** | **froze APNG** |
+| SWEATSTINY | 18 / 17 | **1 lid to hidden** | **1 lid to hidden** |
+| SWEEPING | 18 / 17 | 2 lids | 2 lids |
+| TeaTime | 18 / 17 | none | none |
+| TeddYEE | 18 / 17 | 2 lids | 2 lids |
+| TeddyPepe | 18 / 17 | **moved, recolored** | 2 lids |
+| temmieDank | 19 / 17 | **moved, resized, recolored** | 2 lids |
+| TF | 19 / 17 | 2 lids | 2 lids |
+| THATNINJA | 19 / 17 | **2 lids to hidden** | **2 lids to hidden** |
+| ThisIsFine | 19 / 17 | **froze APNG** | **froze APNG** |
+| TINYING | 19 / 18 | 1 lid | 1 lid |
+| tinySuffer | 19 / 18 | **hidden to 2 lids** | **hidden to 2 lids** |
+| tinyWoah | 19 / 18 | 2 lids | 2 lids |
+| tonyW | 19 / 18 | **moved, resized, recolored** | 2 lids |
+| TRIAD | 19 / 18 | none | none |
+| triHarder | 19 / - | **Added 2 lids** | Absent |
+| TRUELOVE | 19 / 18 | closed | closed |
+| TRUMPED | 19 / 18 | 2 lids | 2 lids |
+| TRUTHED | 19 / - | **Added 2 lids** | Absent |
+| UWOTM8 | 19 / 18 | 2 lids | 2 lids |
+| VeryPog | 19 / 18 | **froze APNG** | **froze APNG** |
+| WAOW | 19 / 18 | 2 lids | 2 lids |
+| WarmWaterPort | 20 / 18 | 2 lids | 2 lids |
+| wcat | 20 / 18 | 2 lids | **moved, resized, recolored** |
+| WEEWOO | 20 / 18 | hidden | hidden |
+| WEOW | 20 / 18 | **hidden to 2 lids** | hidden |
+| WHAAAAT | 20 / 18 | **moved, resized, recolored** | 2 lids |
+| WHISPERING | 20 / 18 | hidden | hidden |
+| WhoahDude | 20 / 19 | **moved, resized, recolored** | 2 lids |
+| WICKED | 20 / 19 | hidden | hidden |
+| widepeepoHappy | 20 / 19 | **moved, resized, tilted, recolored** | **moved, resized, tilted, recolored** |
+| WOOF | 20 / 19 | 1 lid | 1 lid |
+| WooYeah | 20 / 19 | none | none |
+| WORTH | 20 / 19 | hidden | hidden |
+| Wowee | 20 / 19 | **hidden to 1 lid** | **hidden to 1 lid** |
+| WWWWaiting | 20 / 19 | **moved, resized, recolored** | 1 lid |
+| YAM | 20 / 19 | **moved, resized, tilted, recolored** | **moved, resized, tilted, recolored** |
+| YAP | 20 / 19 | 2 lids | 2 lids |
+| YEE | 21 / 19 | **1 lid to 2 lids** | **1 lid to 2 lids** |
+| YEEHAW | 21 / 19 | **moved, resized, recolored** | 2 lids |
+| YeeLaugh | 21 / 19 | **moved, resized, recolored** | 2 lids |
+| YeeMODS | 21 / 19 | **moved, resized, recolored** | 2 lids |
+| YeeSmug | 21 / 19 | **moved, resized, tilted, recolored** | **moved, resized, tilted, recolored** |
+| YesHoney | 21 / 19 | **moved, resized, recolored** | 2 lids |
+| YIKESTINY | 21 / 20 | 2 lids | 2 lids |
+| Yoda1 | 21 / 20 | **moved, resized, recolored** | 2 lids |
+| YouWouldntGetIt | 21 / 20 | hidden | hidden |
+| ZOOMER | 21 / 20 | **moved, resized, recolored** | 2 lids |
+| ZoomerSippy | 21 / 20 | none | none |
