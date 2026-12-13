@@ -5028,3 +5028,13 @@ difference. Draft 02 (same Codex session): review PASS. Ends tied with bows, wre
 sliver gone; swag dip only slightly deeper (title-board clearance is the limit); Screen 3's mottled leaf and the fascia
 garland are the original master, not changes. Still visible: the low garland across each poster lightbox (kept, as
 today) and the swag sitting under the fascia garland. Sent to the owner for a look; production sheets wait for the OK.
+
+13 Dec 2026 — (Astra) Job 30 production after draft 02 approval. Staged `roxy3d/out10x9d/` on
+`experimental/xmas-doors`. Rendered three whole screen-door animations, matching closed plates and low cord ends
+locally. Re-rendered the full still with the soldiers visible to keep the Screen 2 leg intact. Six sheets, twelve
+plates and 26 foreground slices changed. Both 144-frame light loops and the manifest stayed byte-identical.
+Verified 2,205 SHA-256 entries, all 96 cells and the real-chat QA page at DPR 1 and 2. Clear openings and no
+visible frame-zero jump. Fallback titles after a movie feed timeout, missing local flight camera JSON and an
+image timeout on a 2× pass. All test processes ended. See [production notes](NOTES-30.md#production),
+[sequence](xmasdoors30/doors-sequence03.jpg) and [lobby](xmasdoors30/lobby-qa03.png). Awaiting Claude's
+independent review and the owner's decision. No push, promotion, live edits or flight changes.

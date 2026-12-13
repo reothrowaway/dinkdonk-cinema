@@ -1,6 +1,6 @@
 # Job 30 · Christmas screen doors
 
-13 Dec 2026 · Astra · `experimental/xmas-doors` · [Draft 02](#draft-02) ready for review
+13 Dec 2026 · Astra · `experimental/xmas-doors` · [Production](#production) staged for review
 
 ## Draft 01
 
@@ -90,3 +90,54 @@ Reopened `xmas_doors30b.blend` and tested the 16 production positions plus the e
 Local Cycles OptiX, 256 samples, seed 26. Closed 34.8 s, hold 19.1 s, room 108.9 s. The disk cache warning persisted. The original master and draft 01 scene hashes still match the values above. Draft 02 SHA-256 `fb9feb1018f44b22fdeb5b1e509c6782a71921696d86c4da1a1fdbe4fdc175a4`.
 
 To reproduce, use the commands above with the current builder, `xmas_doors30b.blend` for the two render calls and the local `work/finish02.py` for assembly. For the original builder see commit `2a4186d2`. Draft 02 now awaits review. No production pack, transition or runtime changes.
+
+## Production
+
+13 Dec 2026 · [Sequence at stream size with 2× detail](xmasdoors30/doors-sequence03.jpg) · [1920×1080 lobby](xmasdoors30/lobby-qa03.png) · [Staged pack](out10x9d/)
+
+Opus passed draft 02 and the owner approved the render. I used the approved scene above, verified its SHA-256 again after rendering and worked from a separate copy of the main checkout's `out10x9`. The stage and captures stay local to `standby-xmasdoors`.
+
+### File changes
+
+All PNG entries below cover both densities. The copy has 44 changed art files and a new `checksums.json`. Both source and stage passed byte count, path inventory and SHA-256 verification for all 2,205 listed files. The staged checksum list itself hashes to `a0b607414ffdaae53b53d1719b74433c4aaacd6b647380d270cfac78d0bc576f`.
+
+| Files | Change |
+|---|---|
+| `doors/screen_1.png`, `screen_2.png`, `screen_3.png` | Whole rendered cells with a projected jamb, header and sill matte. Each sheet retains its original 4×4 row-major layout and 18 fps. Cells are 115×181, 120×181 and 115×181 respectively at 1×. The six angles follow the original cosine swing to 79°. Cells 0 and 15 are transparent, 5–10 hold open, and the return mirrors the opening. The 1× matte is evaluated at pixel centers to prevent resampling from introducing small holes. |
+| `bg.png`, `lit_bg.png`, `lit_bg_dry.png` | Phase-zero closed exposures inside each door, swag and low return region. |
+| `base.png` | Same closed exposures less the measured first frame of the additive light loop at each density. |
+| `lights_off.png` | Separate dark-room exposures using the original circuits and street controls. |
+| `full.png` | Separate closed renders with the still's foreground actors visible. A comparison caught a clipped soldier leg near Screen 2 in the first assembly. Re-rendering restored the leg in front of the cord. Only this pair changed on the second assembly. |
+| `slices/winter_trim_*.png` | Replaced the low ends where foreground greenery would otherwise cover the new ties beside the posters. Used first-hit coverage and kept the existing depth bands, bounds and anchors. Suffixes are `1388_2`, `1463_3`, `1538_3`, `1613_2`, `1688_2`, `1763_3`, `1838_3`, `1913_3`, `1988_2`, `2063_2`, `2138_3`, `2213_3`, `2288_3`. |
+| `lobby-qa.html` | Recognizes the stage as Christmas revision 09, including Santa's route and poll depth. Only on this pack, `__doors.still(screen, frame)` holds the page's actual sheet and `null` releases it. |
+
+`manifest.json`, including all three `door_anims`, is byte-identical. Both light WebMs are unchanged. I decoded all 144 frames of each and inspected the peak signal against the new doors. No old wreath or strand appeared. Inside the openings the mean of the per-pixel peak channel stayed below 0.70 on a 0–255 scale for each screen. The 99th percentile was at most 4 at 1× and 7 at 2×. The separate winter trim light sheets had at most 10 levels of signal in the low return masks at 2×. The existing pink jukebox overlay accounts for the faint red variation low on Screen 3. No visible old decoration there. The exterior maps, floor lighting, other props, other doors, fly-through and live page are untouched.
+
+### Rendering and checks
+
+Local Blender 5.2.3, Cycles OptiX on the RTX 3050, 3840×2160 projection, 348×408 native crops at 256 samples. Render times in seconds include the first setup in each run. The OptiX disk cache remained unavailable. All renders completed on the GPU.
+
+| Pass | Screen 1 | Screen 2 | Screen 3 | Total |
+|---|---:|---:|---:|---:|
+| Six distinct poses per screen | 124.6 | 115.8 | 113.0 | 353.4 |
+| Lights off | 32.6 | 16.2 | 16.7 | 65.5 |
+| Full still | 30.3 | 16.9 | 16.8 | 64.1 |
+
+The shared 1116×792 coverage pass took 14.7 s at 16 samples. Total capture time was 497.7 s. No cloud spend.
+
+I checked all 96 cells for dimensions, hold, symmetry, opaque interiors on moving frames and transparent endpoints. Headless Edge loaded the three 1× sheets at DPR 1 and the three @2x sheets at DPR 2. I held cells with the page's own door call at a fixed wide view and disabled the cinema filter. The sequence uses unscaled page pixels from frames 0, 2, 7 and 12 and a DPR 2 inset of frame 7. The full PNG is the original page capture with all three doors open. The real relay was running from the zip on 18781, with 52 non-staff figures reporting alpha above 0.3 at capture.
+
+The rings turn with their leaves, the jamb bows and headers stay fixed and the openings are clear. I checked the closed page against frame 0, repeating Screen 1 when a walker or speech bubble crossed it. No visible jump at either density. At full hold the clear side of each opening had zero pixels where green exceeded red by more than four levels in the sampled interior at either density. No page exceptions or door download failures. The separate fly-through camera JSON returned 404 in this checkout, the movie listing returned 502 after an upstream timeout, and an image request timed out on a 2× run. The page used fallback titles. These checks cover door playback with real chat, not a flight or a live schedule change.
+
+To reproduce from the job checkout, keep the same ignored inputs in `xmasdoors30/work` as for draft 02, plus `street-plan.json` (the archived Brief 96 production JSON) and `ffmpeg-check.exe`. Run each Blender command in a fresh background process. Matching native crops in `work/native03` are reused. The packer writes the local file and loop report to `work/report03.json`.
+
+```text
+blender -b -t 6 --factory-startup --disable-autoexec roxy3d/xmasdoors30/xmas_doors30b.blend --python-exit-code 1 -P roxy3d/render_xmas_doors30.py -- poses
+blender -b -t 6 --factory-startup --disable-autoexec roxy3d/xmasdoors30/xmas_doors30b.blend --python-exit-code 1 -P roxy3d/render_xmas_doors30.py -- off
+blender -b -t 6 --factory-startup --disable-autoexec roxy3d/xmasdoors30/xmas_doors30b.blend --python-exit-code 1 -P roxy3d/render_xmas_doors30.py -- full
+python roxy3d/pack_xmas_doors30.py
+python roxy3d/pack_xmas_doors30.py --verify
+http://127.0.0.1:18780/lobby-qa.html?everyone=1&artdir=out10x9d&relay=127.0.0.1:18781&director=0&events=0
+```
+
+The QA server, relay and browser sessions have ended. No test listeners or render processes remain. Claude's independent production review and owner sign-off are pending. Nothing pushed or promoted.
