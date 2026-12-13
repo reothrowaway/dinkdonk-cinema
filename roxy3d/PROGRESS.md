@@ -4983,3 +4983,15 @@ real chat, no page errors; processes stopped, extract removed.
   fresh-extract smoke test 18775/18776 with the zip's relay: cold lobby got all 268 sheets (64 in flight), rooms
   filled from real chat (lobby 31, auditorium 33 with seats). Processes stopped, extract removed.
 - Not reproduced in headless Edge: the refusals themselves (seen in the app's browser pane); OBS's browser not tried.
+
+13 Dec 2026 ~18:00 — (Claude) **Astra job 30: Christmas decorations on the three screen doors** (owner: "Yes, Astra job").
+The Screen 1 fix of 10 Dec (job 29, revision 2) is wrong when the door is open: the wreath was cut at the seam (half a
+wreath per leaf, a broken green "C" on the open left leaf), the doorway garland split the same way (a piece down the
+left leaf, a stub at the right jamb), and blocky green specks along the fascia garland and beside the poster in the
+open poses only (leftovers of the diff-patch packing). Screens 2 and 3 were never fixed: their 6 Dec sheets keep the
+wreath and garland floating in the open doorway. Owner-approved design for all three: one wreath per leaf (swings and
+hides with it), the garland as a swag over the door frame tied off at the jambs, nothing across the opening.
+Brief `roxy3d/ASTRA-30-xmas-doors.md`, branch `experimental/xmas-doors` (from `284da322`), worktree `../standby-xmasdoors`,
+Codex session `01a27087-3f7d-76e2-8f7b-df3e633f1c2d` (GPT-6.3 Astra, high, web search on); log and results in
+`roxy3d/xmasdoors30/`. Codex weekly usage 27% at the start. This job stops at the draft (three-image sheet + one lobby
+still); production sheets after the Opus review and the owner's look. Not live.
