@@ -5065,6 +5065,23 @@ Not new: Screen 3's mottled open leaf (original master) and faint dark-green spe
 also in the live lit_bg@2x (later cleanup). Not checked: lights-off with doors moving; the Christmas fly-through still
 shows the old decorations (separate update). Sent to the owner; promotion waits for the OK.
 
+13 Dec 2026 ~20:00 — (Claude) **Christmas screen doors shipped everywhere** (owner: "Yes, ship everywhere").
+- Live: the 44 changed files and `checksums.json` copied byte-exact from the staged `out10x9d` into `roxy3d/out10x9`
+  (backup of the old files in `backups/xmasdoors-13dec/out10x9/`); all 2,205 entries verify. Merged
+  `experimental/xmas-doors` without its `lobby-qa.html` preview hook (only for the staged folder name). GitHub main
+  `c062982a`, pushed.
+- Hosted deployed: all 14,802 built files match the server by SHA-256 (new screen_1@2x sheet dcdb03e7…).
+- Zip rebuilt (`--base-package ../dist/pkg-trim/DinkDonk-Cinema`, 1,548 MB, sha256 1c9eb10f949051ec…). Fresh-extract
+  smoke test, relay 18775 + screens 18776, real DGG chat: auditorium 51 seated (first by 10 s), lobby 46, no page errors
+  except outside ones (dinkdonk.mov unreachable from this PC: /dd/data.json 502, cdn image timeout; favicon 404).
+  Processes stopped, extract removed.
+- Note for smoke tests: the screens server's own room takes chat from `DGG_RELAY` (default 127.0.0.1:18765), not from
+  the pages' `?relay=`. With the owner's relay down, start it with `DGG_RELAY=127.0.0.1:<test relay port>`; otherwise
+  the fresh room stays empty (first try here: 0 seated in 3 minutes).
+- Not done: the Christmas fly-through still shows the old decorations around 32-34 s (separate update); lights-off with
+  doors moving not checked; the owner's 18770/18765 were not running, so the local stream setup picks the new art up
+  at the next start.
+
 13 Dec 2026 — (Claude) Astra job 31: closed eyes for every emote with DGG's Christmas art (owner: "astra should go over all of them and fix the ones that dont do this properly, remember that it's christmas emotes atm"). DGG's r2cdn list today: 347 emotes, 233 holiday (theme 2), 137 changed size since the 15 Nov labels, 22 with no entry. Brief `roxy3d/ASTRA-31-xmas-sleep-eyes.md`, branch `experimental/xmas-sleep-eyes`, worktree `../standby-sleepeyes` from `c062982a`, Codex session `01a270da-a19f-72f1-b18b-538c741e4df2` (GPT-6.3 Astra, high); log in `roxy3d/sleep31/`. Codex weekly at start: 28%. 18770, 18765 and 18790 were all down at the start (not touched).
 
 13 Dec 2026 - Astra job 31 result (experimental/xmas-sleep-eyes, session 01a270da-a19f-72f1-b18b-538c741e4df2). Reviewed 347 current and 325 November emotes. Corrected 184 current results including 22 missing labels and 54 November results. The page, T1/T2/T3 and WebGL now select lids by the displayed image with a normal name fallback. Froze animated PNGs, fixed three blank sprites and selected a visible face for Listening. Both tool modes and 672 isolated checks passed on 18781, including wake-up and 3x stills. Verified cleanup. See NOTES-31.md and 43 local review sheets in sleep31/. Claude to check the QA auditorium with real chat after integration. No room pack in this checkout.
