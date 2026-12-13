@@ -5064,3 +5064,20 @@ at alpha 1-11), no specks or halos at 1x or 2x, every changed background pixel i
 Not new: Screen 3's mottled open leaf (original master) and faint dark-green specks along the pink neon at 2x that are
 also in the live lit_bg@2x (later cleanup). Not checked: lights-off with doors moving; the Christmas fly-through still
 shows the old decorations (separate update). Sent to the owner; promotion waits for the OK.
+
+13 Dec 2026 ~20:00 — (Claude) **Christmas screen doors shipped everywhere** (owner: "Yes, ship everywhere").
+- Live: the 44 changed files and `checksums.json` copied byte-exact from the staged `out10x9d` into `roxy3d/out10x9`
+  (backup of the old files in `backups/xmasdoors-13dec/out10x9/`); all 2,205 entries verify. Merged
+  `experimental/xmas-doors` without its `lobby-qa.html` preview hook (only for the staged folder name). GitHub main
+  `c062982a`, pushed.
+- Hosted deployed: all 14,802 built files match the server by SHA-256 (new screen_1@2x sheet dcdb03e7…).
+- Zip rebuilt (`--base-package ../dist/pkg-trim/DinkDonk-Cinema`, 1,548 MB, sha256 1c9eb10f949051ec…). Fresh-extract
+  smoke test, relay 18775 + screens 18776, real DGG chat: auditorium 51 seated (first by 10 s), lobby 46, no page errors
+  except outside ones (dinkdonk.mov unreachable from this PC: /dd/data.json 502, cdn image timeout; favicon 404).
+  Processes stopped, extract removed.
+- Note for smoke tests: the screens server's own room takes chat from `DGG_RELAY` (default 127.0.0.1:18765), not from
+  the pages' `?relay=`. With the owner's relay down, start it with `DGG_RELAY=127.0.0.1:<test relay port>`; otherwise
+  the fresh room stays empty (first try here: 0 seated in 3 minutes).
+- Not done: the Christmas fly-through still shows the old decorations around 32-34 s (separate update); lights-off with
+  doors moving not checked; the owner's 18770/18765 were not running, so the local stream setup picks the new art up
+  at the next start.
