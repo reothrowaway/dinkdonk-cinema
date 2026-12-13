@@ -4995,3 +4995,16 @@ Brief `roxy3d/ASTRA-30-xmas-doors.md`, branch `experimental/xmas-doors` (from `2
 Codex session `01a27087-3f7d-76e2-8f7b-df3e633f1c2d` (GPT-6.3 Astra, high, web search on); log and results in
 `roxy3d/xmasdoors30/`. Codex weekly usage 27% at the start. This job stops at the draft (three-image sheet + one lobby
 still); production sheets after the Opus review and the owner's look. Not live.
+
+## 13 Dec 2026 (Astra) · Job 30 · Christmas screen doors, draft 01
+
+On `experimental/xmas-doors`, built six intact wreaths parented to the original upholstered leaves and three
+fixed header swags. The low wall garland now stops outside each opening. Recessed the far-side lamps after the
+first fitting. A narrow green edge remains at the right jamb in the hold. Reopened the edited scene and checked
+all six attachments and three fixed transforms through 16 slots. Rendered locally with the original camera.
+
+[Screen 1 comparison](xmasdoors30/doors-compare01.jpg) · [1280×720 snow frame](xmasdoors30/xmasdoors-draft01.png)
+· [Editable scene](xmasdoors30/xmas_doors30.blend) (all local) · [Builder](build_xmas_doors30.py)
+· [References, timings and production plan](NOTES-30.md). The old trim is also visible in the Christmas fly-through.
+No stranded decorations found on the restroom or stall leaves. Awaiting independent Opus review and the owner's look.
+No production assets, runtime pages, main, hosted files or release zip changed. No push.
