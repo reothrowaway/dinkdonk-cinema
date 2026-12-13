@@ -4983,3 +4983,19 @@ real chat, no page errors; processes stopped, extract removed.
   fresh-extract smoke test 18775/18776 with the zip's relay: cold lobby got all 268 sheets (64 in flight), rooms
   filled from real chat (lobby 31, auditorium 33 with seats). Processes stopped, extract removed.
 - Not reproduced in headless Edge: the refusals themselves (seen in the app's browser pane); OBS's browser not tried.
+
+## 13 Dec 2026 (Claude): README rewrite for newcomers, with screenshots
+
+Owner: "redo the README ... not really understandable for someone that doesn't understand the project. Make it really
+nice and have screenshots", with this week's top GitHub READMEs as inspiration (they share: centered header, badges,
+one-line tagline, a screenshot at the top, feature rows with pictures, a short quick start, a Mermaid "how it works",
+collapsible details, an FAQ). New `README.md`: what it is, a DGG/OBS glossary, the two rooms with screenshots, a movie
+night (Mermaid flow), how it works (Mermaid architecture), run it, other ways to use it (zip, hosted), FAQ, project map,
+docs, contributor notes. The qa11 art recipe that AGENTS.md rule 11 points to is kept. The old map's lobby packs
+(out10/out10mist/out10m) and "web/ work in progress" were out of date and are fixed.
+Screenshots in `docs/images/` (7 JPEGs, 2.3 MB): real chat (`everyone=1`) on my own test server 18771 with the zip's
+chat relay on 18772 (18770 and 18765 were not running), headless Edge at 1920x1080, DPR 2 (`edgeguard`). Live chat had
+profanity and slurs in most takes: the hero is the one clean take of four, and the two close-ups have the speech
+bubbles hidden by an injected style (the people are real). Filter director on 18771 turned off for the shots and back
+on afterwards. Repo only: README.md is not in the zip and not on the hosted edition. Before this, main matched GitHub
+(0 ahead, 0 behind); only experimental/xmas-doors (Astra job 30, running) has unpushed commits.
