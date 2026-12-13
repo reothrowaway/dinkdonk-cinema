@@ -5020,3 +5020,11 @@ decorations through 16 positions and the half-angle. Draft 01 preserved.
 [Comparison](xmasdoors30/doors-compare02.jpg) · [Snow frame](xmasdoors30/xmasdoors-draft02.png)
 · [New scene](xmasdoors30/xmas_doors30b.blend) (local) · [Builder](build_xmas_doors30.py)
 · [Draft 02 checks and times](NOTES-30.md#draft-02). Awaiting review. No production sheets, live changes or push.
+
+13 Dec 2026 ~18:30 — (Claude) Job 30 reviews. Draft 01: independent Opus review PASS WITH FIXES; all six points taken
+(`roxy3d/xmasdoors30/review01-fixes.md`): tie off the old low-cord ends, smaller warmer wreath lamps, deeper header swag
+and left bow nearer the jamb, darken Screen 2's edge-on far wreath, check Screen 3's leaf material, check the fascia
+difference. Draft 02 (same Codex session): review PASS. Ends tied with bows, wreaths read green with a red bow, Screen 2
+sliver gone; swag dip only slightly deeper (title-board clearance is the limit); Screen 3's mottled leaf and the fascia
+garland are the original master, not changes. Still visible: the low garland across each poster lightbox (kept, as
+today) and the swag sitting under the fascia garland. Sent to the owner for a look; production sheets wait for the OK.
