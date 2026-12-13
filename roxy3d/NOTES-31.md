@@ -1,6 +1,6 @@
 # Job 31 | Sleeping emotes | 13 Dec 2026
 
-Reviewed all 347 [current emotes](https://r2cdn.destiny.gg/emotes/emotes.json) including 233 holiday designs, and all 325 [November emotes](https://cdn.destiny.gg/4.68.0/emotes/emotes.json). Of the 325 returning names, 210 have a different file. Hats, scarves, new poses and recolored faces moved or covered the eyes. Other old labels painted over shut eyes or left pupils visible. I changed 194 current results against the original map, including the 22 missing entries, and corrected 74 November results. The counts overlap.
+Reviewed all 347 [current emotes](https://r2cdn.destiny.gg/emotes/emotes.json) including 233 holiday designs, and all 325 [November emotes](https://cdn.destiny.gg/4.68.0/emotes/emotes.json). Of the 325 returning names, 210 have a different file. Hats, scarves, new poses and recolored faces moved or covered the eyes. Other old labels painted over shut eyes or left pupils visible. Before the line colour pass I changed 194 current results against the original map, including the 22 missing entries, and corrected 74 November results. The counts overlap.
 
 | Catalog | Faces needing lids | Lids | Already closed | Covered | No eyes | Frozen canvases |
 | --- | ---: | ---: | ---: | ---: | ---: | ---: |
@@ -10,7 +10,7 @@ Reviewed all 347 [current emotes](https://r2cdn.destiny.gg/emotes/emotes.json) i
 ## Matching the face
 
 - The page, T1/T2/T3 and WebGL read the computed CSS background. They look up `Name@filename.ext` first and the plain name second. Query strings, fragments and CDN paths do not change the choice. The same geometry drives the SVG and canvas arcs. The two shot readers are byte-identical.
-- The 325 November defaults survive a switch back without a rebuild. BlueWave, Cucked and TRUTHED add three ordinary defaults. There are 156 current file matches, including 19 new holiday names with no November reference. Matching labels reuse the default. Two extra file entries fit the cinema's Halloween coMMMMfy and local 36 x 32 MOPPING. Awake rendering is unchanged, including the existing local MOPPING shortcut in the awake atlases.
+- The 325 November defaults survive a switch back without a rebuild. BlueWave, Cucked and TRUTHED add three ordinary defaults. There are 183 current file matches, including 19 new holiday names with no November reference. Matching labels reuse the default. Two extra file entries fit the cinema's Halloween coMMMMfy and local 36 x 32 MOPPING. Awake rendering is unchanged, including the existing local MOPPING shortcut in the awake atlases.
 - Listening begins with its face offscreen. The still now shows frame 108 of the current GIF or 89 of the November APNG, counting from zero. The decoder shares a cached still per source and frame. On a missing decoder or a failed selection the fallback freezes frame zero without drawing lids in empty space. Frame zero also explicitly freezes animated PNGs. The page keeps its 3x canvas. BINGQILIN, Clap and Klappa use the first visible sprite cell instead of a blank resting position.
 - The build tool merges labels so baking one catalog preserves the other. It preserves frame numbers and handles the two case-sensitive monkaVirus / monkaVIRUS names on Windows. The sheet mounts each emote before calling SB.sleepEmote. Both sides use the same pose, with the original eyes on the left and the sleeping result on the right. This keeps moving sprites from disappearing mid-capture.
 
@@ -23,7 +23,7 @@ Reviewed all 347 [current emotes](https://r2cdn.destiny.gg/emotes/emotes.json) i
 
 ## Decisions by emote
 
-The two sheet numbers refer to Christmas and November respectively. Bold entries show changes from the pre-job label, including changes to the still alone. Other entries show the retained result. Hidden means covered or obscured eyes, closed means already shut, and none means no visible eyes to close.
+This table covers the initial fit and review-01. See [Line colour](#line-colour) for the later stroke changes. The two sheet numbers refer to Christmas and November respectively. Bold entries show changes from the pre-job label, including changes to the still alone. Other entries show the retained result. Hidden means covered or obscured eyes, closed means already shut, and none means no visible eyes to close.
 
 | Emote | Sheets | Christmas | November |
 | --- | --- | --- | --- |
@@ -431,3 +431,26 @@ I checked the independent Opus 5.5 review against the native captures, pixel gri
 | November | HMMSTINY | Fixed. Darkened the right lid in the shaded fur. |
 
 **Verification.** Re-baked both catalogs and regenerated all 43 sheets on port 18781. Checked the revised cells at enlarged and small sizes. All 672 entries matched the intended lookup. The isolated Edge checks covered both tool modes, the shot and WebGL frame readers, nonblank stills, wake-up, SVG and canvas ellipse geometry, and matching mask and arc paths. All passed without console errors. The review PNGs keep their original names in the local sleep31 folder. The room check and independent re-review are still pending. On enlarged photos, a flat lid can remain distinguishable from the surrounding texture.
+
+## Line colour
+
+13 Dec 2026. The bake used to keep an explicit line color, even if it came from an older drawing. Without one it searched for the darkest pixel, including the pupil. Both paths could put a black arc on a face drawn in green.
+
+The bake now keeps the fitted lid fill and samples the seventh field of every eye again from its own native still. It excludes the inner 78% of each rotated eye and pixels with alpha below 160. It favors dark strokes near the eye rim, brow or face contour with adjacent lighter pixels and nearby pixels of similar darkness. It scores color against the lid palette, strongly favoring dark greens on green faces and penalizing bright trim. Where a photo has no drawn line, it uses a nearby shaded edge. The result is one source pixel. Black remains eligible when the artwork supports it.
+
+Colors below follow the saved eye order. A single value applies to both eyes.
+
+| Emote | Christmas before | Christmas after | November before | November after |
+| --- | --- | --- | --- | --- |
+| FeelsStrongMan | #161011 | #3b592b / #354f27 | #000000 | #2c3928 |
+| FeelsGoodMan | #161011 | #1c3610 / #1f3d0e | #000000 | #172f0f / #1c2f16 |
+| PEPE | #161011 | #131f09 / #283c13 | #000000 / #0b0906 | #234300 / #283c20 |
+| monkaS | #161011 | #3d5330 / #36401f | #000000 | #203c13 / #20490a |
+| FeelsOkayMan | #161011 | #1e3712 / #132909 | #000000 | #102e03 / #14260d |
+
+At close range the widest arcs looked heavier than the roughly one-pixel contours on Pepe. I reduced the shared SVG and canvas width multiplier from 0.45 to 0.36 and the range from 0.7-1.4 to 0.65-1.0 native pixels. Eye positions, arc paths, masks, fills, frame choices and classifications stayed the same.
+
+- Inspected zoomed awake and asleep pairs across both catalogs, including every green face and Pepe variant. Rechecked noses and Christmas trim after adjusting the sampler. The local comparison `roxy3d/sleep31/linecolour-before-after.png` shows the previous and revised sleeping versions of 24 emotes, 12 per catalog.
+- Checked every sampled color against the corresponding still outside the eye centers. Of 519 Christmas lids, 508 changed. Of 480 November lids, 453 changed. All three lids on the two local overrides changed. All 260 green-lid occurrences use strokes with green stronger than red or blue.
+- At 151ba98c I counted 123 pure black strokes and 286 instances of #161011 among 770 stored lids. There are now zero of either among 822 stored lids. The map grew from 486 to 513 entries because 27 more Christmas files need their own ink even though their eye positions match November. Catalog totals count shared labels in both sets.
+- Rebuilt twice on port 18781 with identical SHA-256 results. To repeat, use the BASE setting above and set CATALOG for each of normal, xmas and local in turn. Run `node tools/emote-sleep-build.mjs bake roxy3d/sleep31/<catalog>/bake.json` for each, then regenerate the two sets of sheets. Verified all 43 copies by hash. All 672 isolated checks passed, including SVG and canvas stroke color and width, freeze and wake. No room or OBS run in this pass.

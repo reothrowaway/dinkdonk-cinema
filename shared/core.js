@@ -516,7 +516,8 @@
   function lidShapes(info) {
     return (info?.eyes || []).map(([x, y, rx, ry, rot, lid, line, mask]) => {
       // the closed eye: a soft downward arc (a sleepy "u") across the lid, a little below its middle
-      const sw = Math.max(0.7, Math.min(1.4, Math.min(rx, ry * 1.6) * 0.45));
+      // The native outlines are about a pixel wide even on the largest Pepe eyes.
+      const sw = Math.max(0.65, Math.min(1, Math.min(rx, ry * 1.6) * 0.36));
       const yy = y + ry * 0.15, dip = Math.max(0.5, Math.min(ry * 0.7, rx * 0.32));   // (big eyes: a flatter arc)
       return { x, y, rot, rx: rx + 0.35, ry: ry + 0.35, lid, line, mask, sw, d: `M${x - rx * 0.95} ${yy} Q${x} ${yy + dip * 2} ${x + rx * 0.95} ${yy}` };
     });

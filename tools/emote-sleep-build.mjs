@@ -2,7 +2,8 @@
 //   node tools/emote-sleep-build.mjs capture <dir>      still frame of every emote: <dir>/native/<name>.png (1x, see-through)
 //                                                       and <dir>/zoom/<name>.png (pixel-exact, native-pixel rulers, for labelling)
 //   node tools/emote-sleep-build.mjs bake <labels.json>  eye boxes (native px) -> shared/emote-sleep.json
-// Explicit lid and line colors win. Otherwise sample a ring around the eye. Check the result against
+// Explicit lid colors win. Always resample the stroke from the still, even in old labels with line.
+// Otherwise sample a ring for the lid. Check the result against
 // the cheek, especially under hats and next to white eyes. An optional eye.mask is a native-px SVG
 // fill path for non-elliptical eyes. The arc still uses x, y, rx and ry. Both rotate together.
 //   node tools/emote-sleep-build.mjs sheets <dir>        review sheets (awake | asleep) -> <dir>/sheet-NN.png
@@ -87,6 +88,63 @@ if (cmd === 'capture') {
   console.log('captured', names.length, 'animated', Object.values(index).filter((x) => x.animated).length);
 }
 
+// Run on the native still in the page. Return one real pixel of the outline, brow or
+// nearby face contour. A global darkest pixel usually belongs to the pupil or a hat.
+function sampleStroke(eye, eyes, lid, at, lum) {
+  const { x, y, rx, ry } = eye;
+  const skin = lid.slice(1).match(/../g).map(v => parseInt(v, 16));
+  const light = lum(skin);
+  const green = skin[1] > Math.max(skin[0], skin[2]) + 8;
+  const spread = p => Math.max(...p) - Math.min(...p);
+  const radius = (e, dx, dy) => {
+    const t = (e.rot || 0) * Math.PI / 180;
+    return Math.hypot((dx * Math.cos(t) + dy * Math.sin(t)) / e.rx,
+      (dy * Math.cos(t) - dx * Math.sin(t)) / e.ry);
+  };
+  const neutral = spread(skin) < 20;
+  const hi = skin.indexOf(Math.max(...skin)), lo = skin.indexOf(Math.min(...skin));
+  let best = null, score = Infinity;
+  const r = Math.ceil(Math.max(rx, ry)) + (green ? 12 : 10);
+  for (let j = Math.floor(y) - r; j <= y + r; j++) for (let i = Math.floor(x) - r; i <= x + r; i++) {
+    const p = at(i, j);
+    if (!p) continue;
+    const dx = i + .5 - x, dy = j + .5 - y;
+    const d = radius(eye, dx, dy);
+    if (d < .78 || eyes.some(e => e !== eye && radius(e, i + .5 - e.x, j + .5 - e.y) < .78)) continue;
+    const distance = Math.hypot(dx, dy) * Math.abs(1 - 1 / d);
+    const l = lum(p);
+    // Prefer a dark run beside lighter pixels over an isolated speck or a solid shadow.
+    let support = 0, edge = 0;
+    for (const [u, v] of [[1,0],[-1,0],[0,1],[0,-1],[1,1],[-1,1],[1,-1],[-1,-1]]) {
+      const q = at(i + u, j + v);
+      if (!q) continue;
+      if (Math.abs(lum(q) - l) < 32 && lum(q) < light * .85) support++;
+      edge = Math.max(edge, lum(q) - l);
+    }
+    const ink = p[1] - Math.max(p[0], p[2]);
+    // Dark green strokes are easy to lose to a black pupil, white highlight or red trim.
+    // Other colored faces favor ink with a similar hue. Keep neutral ink on monochrome art.
+    let color = 0;
+    if (green) color = ink < 2 ? 500 : Math.max(0, 20 - ink) * 1.65 + Math.max(0, 7 - ink) * 5;
+    else if (!neutral) {
+      // Exclude bright trim, red noses and props beside a tiny face.
+      color = Math.max(0, 10 - (p[hi] - p[lo])) * 1.4 + Math.max(0, spread(p) - 64) * 1.5;
+      if (skin[0] > skin[1] && skin[1] > skin[2]) color += Math.max(0, p[2] - p[1]);
+    } else color = Math.max(0, spread(p) - 18) * .65;
+    // Rank actual pixels by palette, contrast and distance to this eye. Penalize
+    // reaching sideways for a different eye's brow. Never tint or synthesize the winner.
+    const tint = Math.hypot(...p.map((v, k) => v - skin[k] * .38));
+    const contrast = Math.abs(l - light * (neutral ? .15 : .34)) + 1.2 * Math.max(0, l - light * .54)
+      + 6 * Math.max(0, l - light * .62);
+    const proximity = distance * 6 + Math.max(0, Math.abs(dx) - rx - 1) * 9;
+    const cost = color + contrast + proximity + tint * (neutral ? .1 : .42)
+      + Math.max(0, 2 - support) * 5 + Math.max(0, 36 - edge) * .35;
+    if (cost < score) { best = p; score = cost; }
+  }
+  if (!best) throw new Error('No outline pixel near ' + x + ',' + y);
+  return best;
+}
+
 if (cmd === 'bake') {
   const labels = JSON.parse(readFileSync(arg, 'utf8'));
   const dir = dirname(arg);
@@ -100,8 +158,6 @@ if (cmd === 'bake') {
     const png = join(dir, 'native', `${frameStem(n.split('@')[0], names)}.png`);
     if (!existsSync(png)) throw new Error('No frame for ' + n);
     const data = readFileSync(png).toString('base64');
-    // in the page: canvas pixels of the still frame; lid = explicit color or median of nearby pixels, line = darkest
-    // outline pixel around it (kept clearly darker than the lid)
     const eyes = await js(`(async () => {
       const im = new Image(); im.src = 'data:image/png;base64,${data}'; await im.decode();
       const c = document.createElement('canvas'); c.width = im.width; c.height = im.height;
@@ -111,7 +167,9 @@ if (cmd === 'bake') {
         const i = (y * c.width + x) * 4; return px[i + 3] < 160 ? null : [px[i], px[i + 1], px[i + 2]]; };
       const lum = (p) => 0.299 * p[0] + 0.587 * p[1] + 0.114 * p[2];
       const hex = (p) => '#' + p.map((v) => Math.round(v).toString(16).padStart(2, '0')).join('');
-      return ${JSON.stringify(L.eyes)}.map((e) => {
+      const sampleStroke = ${sampleStroke};
+      const labels = ${JSON.stringify(L.eyes)};
+      return labels.map((e) => {
         const [x, y, rx, ry] = [e.x, e.y, e.rx, e.ry];
         let lid = null;
         if (e.lid) lid = e.lid;
@@ -127,15 +185,7 @@ if (cmd === 'bake') {
           const chan = (i) => { const v = ring.map((p) => p[i]).sort((a, b) => a - b); return v[Math.floor(v.length / 2)]; };
           lid = ring.length >= 4 ? hex([chan(0), chan(1), chan(2)]) : '#c8a080';
         }
-        let line = e.line || null;
-        if (!line) {
-          let best = null;
-          for (let dy = -ry - 2; dy <= ry + 2; dy += 0.5) for (let dx = -rx - 2; dx <= rx + 2; dx += 0.5) {
-            const p = at(x + dx, y + dy); if (p && (!best || lum(p) < lum(best))) best = p;
-          }
-          const L0 = lum(best || [0, 0, 0]);
-          line = !best || L0 > 70 ? '#1c1414' : hex(best);
-        }
+        const line = hex(sampleStroke(e, labels, lid, at, lum));
         return [Math.round(x * 4) / 4, Math.round(y * 4) / 4, Math.round(rx * 4) / 4, Math.round(ry * 4) / 4, Math.round(e.rot || 0), lid, line, ...(e.mask ? [e.mask] : [])];
       });
     })()`);
