@@ -1,10 +1,12 @@
 # Job 30 · Christmas screen doors
 
-13 Dec 2026 · Astra · `experimental/xmas-doors` · draft 01 only
+13 Dec 2026 · Astra · `experimental/xmas-doors` · [Draft 02](#draft-02) ready for review
+
+## Draft 01
 
 [Screen 1 closed and open](xmasdoors30/doors-compare01.jpg) · [Snow frame](xmasdoors30/xmasdoors-draft01.png) · [Editable scene](xmasdoors30/xmas_doors30.blend) · [Builder](build_xmas_doors30.py)
 
-The images, scene and work files are local to the job checkout. Opus review and the owner's look are pending. Nothing shipped.
+The images, scenes and work files are local to the job checkout. Opus passed draft 01 with fixes. Nothing shipped.
 
 ## Design references
 
@@ -67,3 +69,24 @@ Work in a separate staged copy. Preserve the existing clocks, projection, resolu
 ### Other door sheets
 
 Checked the restroom entry and stalls 1–4 at both densities for frame structure (six unique cells each, mirrored playback, transparent endpoints). Compared closed room art with 2× intermediate and hold views. No leaf decoration remains floating when any opens. The greenery along the lower edge of stall 3 and the red bow, lights and greenery in front of stall 4 belong to the snow-capped foreground wall. Leave those five pairs unchanged.
+
+## Draft 02
+
+13 Dec 2026 · Astra · [Screen 1 comparison](xmasdoors30/doors-compare02.jpg) · [Snow frame](xmasdoors30/xmasdoors-draft02.png) · [Editable scene](xmasdoors30/xmas_doors30b.blend)
+
+Opus passed draft 01 with fixes. I took all six points from [the review](xmasdoors30/review01-fixes.md). The first two panels keep the original shipped-sheet comparison and the same ImageGen concept.
+
+1. **Low cord ends.** A spruce cap, claret cuff and folded bow now finish both low cord ends at every opening. All six ties stay on the wall.
+2. **Wreath lamps.** Reduced lens radii from 0.009 × 0.008 × 0.010 to 0.006 × 0.006 × 0.0065 scene units and reduced the sockets. The wreaths have their own warmer gold material at strength 3.2, down from 5.5. Jamb lamps retain their original color and brightness.
+3. **Header.** Lowered the center by 0.019 units, increased the curve's nominal dip from 0.083 to 0.106 and made the greenery slimmer. Moved the left knot about 8 stage pixels right toward the jamb. The tips tuck under the live lettering. The revised mesh projects from 108.52 to 119.75 stage pixels above the sloping threshold. The lowest text row begins at 120.32. The title board limits how pronounced the curve can be.
+4. **Far leaf.** The ring, bulbs and ribbon share a gradual change to dark backing when seen edge-on or from behind. This follows the viewing angle in the wreath's own coordinates. It uses no visibility switch or frame-specific cut. At 39.5° the right wreath is almost edge-on, while the left one still shows its lit face. In the review rectangle (939–943, 340–360) the number of pixels with green more than five levels above red fell from 22 to zero.
+5. **Screen 3 leather.** Compared the master and both saved drafts. All 306 original screen-door parts matched in transform, mesh coordinates, material assignments and render visibility. The oxblood leather node inputs and links, 383 scene lights, world and camera also matched. Screens 1 and 3 use the same leather materials. I left the local differences in sheen and color alone.
+6. **Fascia.** The upper garland, its sprays and the pink tube match the master. Panel 1 uses the shipped base plus the door sheet, before the foreground trim is drawn. Panel 3 includes the existing upper trim. Adding the shipped `winter_trim` slices back to the base reduced mean absolute RGB error against the closed render from 78.2 to 2.2 levels out of 255 across 5,632 affected upper-band pixels. The shipped `full@2x.png` also shows the garland. No fascia correction needed.
+
+### Draft 02 verification and timing
+
+Reopened `xmas_doors30b.blend` and tested the 16 production positions plus the exact halfway angle. All six parent-relative transforms held, and the three swags and six low ties stayed fixed. These were transform checks. Only the two comparison poses and the one room still were rendered. The 1280×720 room uses the same snow frame and actor setup as draft 01.
+
+Local Cycles OptiX, 256 samples, seed 26. Closed 34.8 s, hold 19.1 s, room 108.9 s. The disk cache warning persisted. The original master and draft 01 scene hashes still match the values above. Draft 02 SHA-256 `fb9feb1018f44b22fdeb5b1e509c6782a71921696d86c4da1a1fdbe4fdc175a4`.
+
+To reproduce, use the commands above with the current builder, `xmas_doors30b.blend` for the two render calls and the local `work/finish02.py` for assembly. For the original builder see commit `2a4186d2`. Draft 02 now awaits review. No production pack, transition or runtime changes.

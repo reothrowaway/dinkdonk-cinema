@@ -5008,3 +5008,15 @@ all six attachments and three fixed transforms through 16 slots. Rendered locall
 · [References, timings and production plan](NOTES-30.md). The old trim is also visible in the Christmas fly-through.
 No stranded decorations found on the restroom or stall leaves. Awaiting independent Opus review and the owner's look.
 No production assets, runtime pages, main, hosted files or release zip changed. No push.
+
+## 13 Dec 2026 (Astra) · Job 30 · Christmas screen doors, draft 02
+
+Took all six Opus review points. Tied off the six low cord ends, reduced and warmed the wreath bulbs, deepened
+the swags within the title clearance, moved the left knots to the jambs and shaded the wreath backs. The green
+sliver at Screen 2 is gone in the half-open still. Screen 3's leather and lights match the master. The upper
+garland is an existing foreground layer missing from the base-only crop. Verified six moving and nine fixed
+decorations through 16 positions and the half-angle. Draft 01 preserved.
+
+[Comparison](xmasdoors30/doors-compare02.jpg) · [Snow frame](xmasdoors30/xmasdoors-draft02.png)
+· [New scene](xmasdoors30/xmas_doors30b.blend) (local) · [Builder](build_xmas_doors30.py)
+· [Draft 02 checks and times](NOTES-30.md#draft-02). Awaiting review. No production sheets, live changes or push.
