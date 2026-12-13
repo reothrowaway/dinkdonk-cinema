@@ -436,21 +436,43 @@ I checked the independent Opus 5.5 review against the native captures, pixel gri
 
 13 Dec 2026. The bake used to keep an explicit line color, even if it came from an older drawing. Without one it searched for the darkest pixel, including the pupil. Both paths could put a black arc on a face drawn in green.
 
-The bake now keeps the fitted lid fill and samples the seventh field of every eye again from its own native still. It excludes the inner 78% of each rotated eye and pixels with alpha below 160. It favors dark strokes near the eye rim, brow or face contour with adjacent lighter pixels and nearby pixels of similar darkness. It scores color against the lid palette, strongly favoring dark greens on green faces and penalizing bright trim. Where a photo has no drawn line, it uses a nearby shaded edge. The result is one source pixel. Black remains eligible when the artwork supports it.
+The bake now keeps the fitted lid fill and samples the seventh field of every eye again from its own native still. The automatic search excludes the inner 78% of each rotated eye and pixels with alpha below 160. It favors dark strokes near the eye rim, brow or face contour with adjacent lighter pixels and nearby pixels of similar darkness. It scores color against the lid palette, strongly favoring dark greens on green faces and penalizing bright trim. Where a photo has no drawn line, it uses a nearby shaded edge. The result is one source pixel. Black remains eligible when the artwork supports it.
 
 Colors below follow the saved eye order. A single value applies to both eyes.
 
 | Emote | Christmas before | Christmas after | November before | November after |
 | --- | --- | --- | --- | --- |
-| FeelsStrongMan | #161011 | #3b592b / #354f27 | #000000 | #2c3928 |
+| FeelsStrongMan | #161011 | #283b1e / #273b1f | #000000 | #2c3928 |
 | FeelsGoodMan | #161011 | #1c3610 / #1f3d0e | #000000 | #172f0f / #1c2f16 |
-| PEPE | #161011 | #131f09 / #283c13 | #000000 / #0b0906 | #234300 / #283c20 |
+| PEPE | #161011 | #131f09 / #283c13 | #000000 / #0b0906 | #172c01 / #1b2615 |
 | monkaS | #161011 | #3d5330 / #36401f | #000000 | #203c13 / #20490a |
 | FeelsOkayMan | #161011 | #1e3712 / #132909 | #000000 | #102e03 / #14260d |
 
 At close range the widest arcs looked heavier than the roughly one-pixel contours on Pepe. I reduced the shared SVG and canvas width multiplier from 0.45 to 0.36 and the range from 0.7-1.4 to 0.65-1.0 native pixels. Eye positions, arc paths, masks, fills, frame choices and classifications stayed the same.
 
 - Inspected zoomed awake and asleep pairs across both catalogs, including every green face and Pepe variant. Rechecked noses and Christmas trim after adjusting the sampler. The local comparison `roxy3d/sleep31/linecolour-before-after.png` shows the previous and revised sleeping versions of 24 emotes, 12 per catalog.
-- Checked every sampled color against the corresponding still outside the eye centers. Of 519 Christmas lids, 508 changed. Of 480 November lids, 453 changed. All three lids on the two local overrides changed. All 260 green-lid occurrences use strokes with green stronger than red or blue.
+- In the first pass I checked every sampled color against the corresponding still outside the eye centers. Of 519 Christmas lids, 508 changed. Of 480 November lids, 453 changed. All three lids on the two local overrides changed. All 260 green-lid occurrences use strokes with green stronger than red or blue.
 - At 151ba98c I counted 123 pure black strokes and 286 instances of #161011 among 770 stored lids. There are now zero of either among 822 stored lids. The map grew from 486 to 513 entries because 27 more Christmas files need their own ink even though their eye positions match November. Catalog totals count shared labels in both sets.
 - Rebuilt twice on port 18781 with identical SHA-256 results. To repeat, use the BASE setting above and set CATALOG for each of normal, xmas and local in turn. Run `node tools/emote-sleep-build.mjs bake roxy3d/sleep31/<catalog>/bake.json` for each, then regenerate the two sets of sheets. Verified all 43 copies by hash. All 672 isolated checks passed, including SVG and canvas stroke color and width, freeze and wake. No room or OBS run in this pass.
+
+### Independent review follow-up, 13 Dec 2026
+
+At 30-60 px, the automatic search sometimes favored a blended edge, a nearby decoration or a brighter stroke. The inner exclusion also skipped real rim pixels on small eyes. For 15 arcs on 10 drawings the sampler now reads reviewed native pixel coordinates on each bake, keyed by emote and image filename. These points can reach inside the automatic search boundary. Unmarked eyes and new filenames keep the automatic search. Only stroke colors changed in this follow-up.
+
+| Art | Review result | Sample and reason |
+| --- | --- | --- |
+| Christmas FeelsStrongMan | Fixed both | #3b592b / #354f27 became #283b1e / #273b1f. The brows blend into the skin. The darker greens come from the bottom edge of this drawing at (13,31) and (23,30). |
+| Christmas Cucked | Fixed both | #40541b / #334015 became #142012 from the upper left eye rim. The old left sample was on the propeller. |
+| ItsFine, both sets | Fixed rear eye | #3e1f24 became #2c2c2c from the neutral face outline beside the maroon mouth mark. |
+| Christmas ASLAN | Fixed right | #802c28 became #4c3204 from the cheek contour away from the nose. |
+| Christmas ComfyFerret | Fixed left | #877a70 became #292929 from the upper rim above the black center. |
+| ALARMA, both sets | Fixed both | #824940 / #70433b became #1a0c0b / #261412 from the outer edges above the glow. Both catalogs use the same drawing. |
+| November PEPE | Fixed both | #234300 / #283c20 became #172c01 / #1b2615 from the darker side and upper contours. |
+| November pepeJAM | Fixed left | #224618 became #142d11 to match the darker right outline. Kept the right arc. |
+| peepoShy, both sets | Fixed both | #253919 / #1b300f became #0e1909 / #070d05 from the top outline of the shared drawing. |
+| November PepOk | Unchanged | #1c5000 already matches the dark green line between the eyes. The darker pixels under the eyes belong to the pupils and their blended edges. |
+| November PepoPunch | Fixed right | The catalog spells PepePunch as PepoPunch. Kept #15240e on the left and replaced #284215 with the darker upper contour #19250f on the right. |
+
+Compared the original face, previous arcs and revised arcs at 30, 45 and 60 px in headless Edge on 18781, then checked enlarged pairs. The local size checks are in `sleep31/lc2-xmas-sizes.png` and `sleep31/lc2-normal-sizes.png`. Each group runs awake, previous, revised from left to right. The 24-pair comparison also shows the new colors.
+
+Both bakes matched by SHA-256. All 1,002 lid occurrences matched source pixels and all 672 isolated checks passed. Verified no blank halves in 43 regenerated sheets. Overwrote and byte-checked the 10 affected review copies, Christmas 00, 03, 04, 06, 09, 14 and November 00, 08, 13, 14. No room or OBS run.

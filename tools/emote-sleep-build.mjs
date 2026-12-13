@@ -88,9 +88,30 @@ if (cmd === 'capture') {
   console.log('captured', names.length, 'animated', Object.values(index).filter((x) => x.animated).length);
 }
 
+// Reviewed native stroke pixels in eye order. Some tiny rims blend into the skin,
+// or a nearby prop outranks the outline. Pin the sampling location to that drawing
+// only. A replacement image and any unmarked eyes use the ordinary search.
+const strokePoints = {
+  'FeelsStrongMan@674bfb8c767d5.png': [[13, 31], [23, 30]], // dark lower contour, brows are washed out
+  'Cucked@6af524fb3534d.gif': [[13, 11], [13, 11]], // upper rim, clear of the propeller
+  'ItsFine@66b1b204d51fc.png': [[14, 14]], // neutral outline beside the maroon mark
+  'ASLAN@5de1769d04221.png': [null, [2, 15]], // cheek, clear of the red nose
+  'ComfyFerret@5fc72756d0d9a.png': [[15, 15]], // upper eye rim
+  'ALARMA@6976cd604d448.gif': [[14, 4], [51, 5]], // dark outer edges above the glow
+  'PEPE@6157386b7d2fc.png': [[8, 13], [26, 6]],
+  'pepeJAM@62bed8c0a191c.png': [[30, 7]],
+  'peepoShy@672490abdbdb5.png': [[19, 5], [34, 6]],
+  'PepoPunch@6900117b76697.png': [null, [36, 7]],
+};
+
 // Run on the native still in the page. Return one real pixel of the outline, brow or
 // nearby face contour. A global darkest pixel usually belongs to the pupil or a hat.
-function sampleStroke(eye, eyes, lid, at, lum) {
+function sampleStroke(eye, eyes, lid, at, lum, point) {
+  if (point) {
+    const pixel = at(...point);
+    if (!pixel) throw new Error('Missing reviewed outline pixel at ' + point);
+    return pixel;
+  }
   const { x, y, rx, ry } = eye;
   const skin = lid.slice(1).match(/../g).map(v => parseInt(v, 16));
   const light = lum(skin);
@@ -150,6 +171,7 @@ if (cmd === 'bake') {
   const dir = dirname(arg);
   await open(`${BASE}/tools/emote-sleep.html?catalog=${catalog}&mode=cap`);
   const names = await js('NAMES');
+  const sources = await js('Object.fromEntries(SB.emotes.imageUrls)');
   const dest = join(ROOT, 'shared', 'emote-sleep.json');
   const out = existsSync(dest) ? JSON.parse(readFileSync(dest, 'utf8')) : {};
   for (const [n, L] of Object.entries(labels).sort(([a], [b]) => a.localeCompare(b))) {
@@ -158,6 +180,8 @@ if (cmd === 'bake') {
     const png = join(dir, 'native', `${frameStem(n.split('@')[0], names)}.png`);
     if (!existsSync(png)) throw new Error('No frame for ' + n);
     const data = readFileSync(png).toString('base64');
+    const file = sources[n]?.split(/[?#]/)[0].split('/').pop();
+    const points = strokePoints[n.includes('@') ? n : n + '@' + file] || [];
     const eyes = await js(`(async () => {
       const im = new Image(); im.src = 'data:image/png;base64,${data}'; await im.decode();
       const c = document.createElement('canvas'); c.width = im.width; c.height = im.height;
@@ -169,7 +193,8 @@ if (cmd === 'bake') {
       const hex = (p) => '#' + p.map((v) => Math.round(v).toString(16).padStart(2, '0')).join('');
       const sampleStroke = ${sampleStroke};
       const labels = ${JSON.stringify(L.eyes)};
-      return labels.map((e) => {
+      const points = ${JSON.stringify(points)};
+      return labels.map((e, index) => {
         const [x, y, rx, ry] = [e.x, e.y, e.rx, e.ry];
         let lid = null;
         if (e.lid) lid = e.lid;
@@ -185,7 +210,7 @@ if (cmd === 'bake') {
           const chan = (i) => { const v = ring.map((p) => p[i]).sort((a, b) => a - b); return v[Math.floor(v.length / 2)]; };
           lid = ring.length >= 4 ? hex([chan(0), chan(1), chan(2)]) : '#c8a080';
         }
-        const line = hex(sampleStroke(e, labels, lid, at, lum));
+        const line = hex(sampleStroke(e, labels, lid, at, lum, points[index]));
         return [Math.round(x * 4) / 4, Math.round(y * 4) / 4, Math.round(rx * 4) / 4, Math.round(ry * 4) / 4, Math.round(e.rot || 0), lid, line, ...(e.mask ? [e.mask] : [])];
       });
     })()`);
