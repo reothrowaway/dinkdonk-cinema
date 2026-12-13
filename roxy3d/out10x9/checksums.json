@@ -41,23 +41,23 @@
   },
   {
     "file": "base.png",
-    "bytes": 3452187,
-    "sha256": "76e001fc758ab617be3616dd9c81f0275164bc83b9c84b79951cc55ce61abc24"
+    "bytes": 3448290,
+    "sha256": "3eb762476b243a579bb664aca2c05b4c987f3f50dd9d04cec9e67fee543c2864"
   },
   {
     "file": "base@2x.png",
-    "bytes": 11361410,
-    "sha256": "e02f5776ee8ecd5ccca9a9418456168d95328a473783f2cd9a4b3a9b9b656113"
+    "bytes": 11348648,
+    "sha256": "0ffb6235b626fe237271bd99669b22edf0f80eac90db1f7e7cf4a8074ac7a589"
   },
   {
     "file": "bg.png",
-    "bytes": 3457875,
-    "sha256": "c67ee215203a7b8f195027e92a7026420974e112e8a33cf3efdb1ef3a80419f8"
+    "bytes": 3454027,
+    "sha256": "7b74795e2ef5e27d0c6c162d339902e80427de918451c783585a6757482b0439"
   },
   {
     "file": "bg@2x.png",
-    "bytes": 11378621,
-    "sha256": "1e17d39263d7747b03bb54a6ddb4c54b2e9be9fbbf318c586502aea7ba55b457"
+    "bytes": 11363543,
+    "sha256": "8326578c3548303ad061d119804f6307d2fda0938aa6dc9a1398f23bcab7c63a"
   },
   {
     "file": "cat/sit.png",
@@ -196,33 +196,33 @@
   },
   {
     "file": "doors/screen_1.png",
-    "bytes": 328323,
-    "sha256": "a3128bafac70d66b2e491fed862636ce7f00bb35a0b886ec08cc6bb7bccc78b1"
+    "bytes": 168561,
+    "sha256": "535b5a3ed20a7cc0458ecc657833dacc4783f2a47f5745066c78566553017bf2"
   },
   {
     "file": "doors/screen_1@2x.png",
-    "bytes": 966192,
-    "sha256": "b07daa2e88634ea20646dd5af85e23abe82443cd72bd0dbc41ad7f4ed6694c61"
+    "bytes": 564361,
+    "sha256": "dcdb03e7dc45cfe9718acd7ddd00e47e6913c9cc8112022f57e284fa3981dfa8"
   },
   {
     "file": "doors/screen_2.png",
-    "bytes": 373556,
-    "sha256": "1f8d2039de2ef73ea228b32bfe4e7ad657388c8436f26f77f52bd5e0f63f732c"
+    "bytes": 173454,
+    "sha256": "b23312d1b5bb15f721dd66e2f6780c5cfcca5e59742c846d6498dda8d091c8a2"
   },
   {
     "file": "doors/screen_2@2x.png",
-    "bytes": 792190,
-    "sha256": "e278e5c35330d036b711870eb7cbfde265eb672948904ccdc4d9b7bf995407a4"
+    "bytes": 581177,
+    "sha256": "d5981c01c5f41713af7d12f8b8f46aac2c99f7621667354cf9e88b5393096f10"
   },
   {
     "file": "doors/screen_3.png",
-    "bytes": 339317,
-    "sha256": "fba0dc87e29d99be0985ce7433c7e148bacd9fb479a9d14fc459a10214004729"
+    "bytes": 179830,
+    "sha256": "422e29ba4d485b26255a31e61b9bc1c367ffb1d676f8b24626bd7a7dd96cacf2"
   },
   {
     "file": "doors/screen_3@2x.png",
-    "bytes": 754960,
-    "sha256": "f01aaad06fa6cd381f4db04e1b2e8e95e0e34c1b6c5ca8e1150141861a2ba569"
+    "bytes": 598097,
+    "sha256": "1991f81db912a7982685d33bf2b395a253e1972730380fb3688a408499beb984"
   },
   {
     "file": "doors/stall_1.png",
@@ -266,13 +266,13 @@
   },
   {
     "file": "full.png",
-    "bytes": 3571281,
-    "sha256": "39d8bad7b556ca48fda130b892757aa59dd98ed58f3061daca8b648dd45e92a5"
+    "bytes": 3566075,
+    "sha256": "6e93d5c4800e5815a786d749f8619e251f97b76f9e7e70eca23b28e20e40450e"
   },
   {
     "file": "full@2x.png",
-    "bytes": 11674107,
-    "sha256": "e7c8088f23d971cd6dfc38db637dbca02b6542664bcb77e8ebad9bcfd6c26914"
+    "bytes": 11656065,
+    "sha256": "6c123cdb1a7692ec62ff10fb56a1f91a2c85b99d82e0ddb952808e3bebfcae60"
   },
   {
     "file": "height.png",
@@ -526,33 +526,33 @@
   },
   {
     "file": "lights_off.png",
-    "bytes": 3540284,
-    "sha256": "a55b120d2155e266a6554964e83fdf4d0fe13122b6166d0603baacd3aa1b8b2a"
+    "bytes": 3535222,
+    "sha256": "71eacabdba7c9254646a739419fe5f79eb37abc0549b49e21a3eb1a07d907a7e"
   },
   {
     "file": "lights_off@2x.png",
-    "bytes": 11539523,
-    "sha256": "e29a1c6f56202aeb75980fd2f7e08ee9fe9e63b9d9a28d6b63be0970b4048ab5"
+    "bytes": 11523448,
+    "sha256": "db8d47d93659317f1b8a9c10e85116ddf1ded8e331710fea70e84f945a176d82"
   },
   {
     "file": "lit_bg.png",
-    "bytes": 3457875,
-    "sha256": "c67ee215203a7b8f195027e92a7026420974e112e8a33cf3efdb1ef3a80419f8"
+    "bytes": 3454027,
+    "sha256": "7b74795e2ef5e27d0c6c162d339902e80427de918451c783585a6757482b0439"
   },
   {
     "file": "lit_bg@2x.png",
-    "bytes": 11378621,
-    "sha256": "1e17d39263d7747b03bb54a6ddb4c54b2e9be9fbbf318c586502aea7ba55b457"
+    "bytes": 11363543,
+    "sha256": "8326578c3548303ad061d119804f6307d2fda0938aa6dc9a1398f23bcab7c63a"
   },
   {
     "file": "lit_bg_dry.png",
-    "bytes": 3457875,
-    "sha256": "c67ee215203a7b8f195027e92a7026420974e112e8a33cf3efdb1ef3a80419f8"
+    "bytes": 3454027,
+    "sha256": "7b74795e2ef5e27d0c6c162d339902e80427de918451c783585a6757482b0439"
   },
   {
     "file": "lit_bg_dry@2x.png",
-    "bytes": 11378621,
-    "sha256": "1e17d39263d7747b03bb54a6ddb4c54b2e9be9fbbf318c586502aea7ba55b457"
+    "bytes": 11363543,
+    "sha256": "8326578c3548303ad061d119804f6307d2fda0938aa6dc9a1398f23bcab7c63a"
   },
   {
     "file": "manifest.json",
@@ -5486,13 +5486,13 @@
   },
   {
     "file": "slices/winter_trim_1388_2.png",
-    "bytes": 18245,
-    "sha256": "c81c7b4cc34f1cda601839bb40e3161cafdc3cdcb41da58307cf9c489da93acb"
+    "bytes": 17936,
+    "sha256": "97e7da6a2365a6691d0d8139365f26e4edbf655f5efb2fb2e7d936e63021f1e0"
   },
   {
     "file": "slices/winter_trim_1388_2@2x.png",
-    "bytes": 38090,
-    "sha256": "e7635aee96fe6d26380461e9398a8d8fecf84a9191e63e5a2c45d3bc75c9e718"
+    "bytes": 39404,
+    "sha256": "f695243c290ef1f9b2770123f7b1e75e368abe8c40d20ab4a219ada124a81356"
   },
   {
     "file": "slices/winter_trim_1463_0.png",
@@ -5526,13 +5526,13 @@
   },
   {
     "file": "slices/winter_trim_1463_3.png",
-    "bytes": 1369,
-    "sha256": "f0fd7cdd28226bcb09482733057c5320959576c90d6317b8cdc89ade3894057c"
+    "bytes": 975,
+    "sha256": "85fe11744058fc5650d99c73734c7ab8cf193c28a86b0415f00741ef568fb742"
   },
   {
     "file": "slices/winter_trim_1463_3@2x.png",
-    "bytes": 2544,
-    "sha256": "8036b1c04cf16379f5fd1cc3ed4290135cce187c173ae359e353d1d2cddb45a2"
+    "bytes": 2041,
+    "sha256": "06148ac41fac4cd4be9547c2af83929c1ad971ab4f2822f9cd0601bc27a5241e"
   },
   {
     "file": "slices/winter_trim_1538_0.png",
@@ -5566,13 +5566,13 @@
   },
   {
     "file": "slices/winter_trim_1538_3.png",
-    "bytes": 638,
-    "sha256": "065bc700d125d5dae844d1f2c4b54569ace41b4503dc38ca017875ebd92afdc9"
+    "bytes": 526,
+    "sha256": "fc73765ae5d3ed2fa29009e0e7ed13ff36b215c0046ad4e8f2ef7bdb95341d56"
   },
   {
     "file": "slices/winter_trim_1538_3@2x.png",
-    "bytes": 1044,
-    "sha256": "1b6c873d94d4bc45d7ed651f669ae486d0884b08d918597447878e8e2a1bca3b"
+    "bytes": 888,
+    "sha256": "bd6c8926356dbbfff06f077b36ab91162b5320736d9b760158c338d105038d00"
   },
   {
     "file": "slices/winter_trim_1613_0.png",
@@ -5596,13 +5596,13 @@
   },
   {
     "file": "slices/winter_trim_1613_2.png",
-    "bytes": 17269,
-    "sha256": "29a93cd9b5c9495da617b0ac91b6ba36aeee2fc1d76058ff9489cfdc250089b8"
+    "bytes": 17388,
+    "sha256": "0f2ba4d4b069452640820300fd7e1460a2f102a62350ae40b0d57c476757006a"
   },
   {
     "file": "slices/winter_trim_1613_2@2x.png",
-    "bytes": 36325,
-    "sha256": "e3018aca78fd3b38b9cbb08335cc4c333ab93a45e49aa5c4dd9446a85ba92941"
+    "bytes": 38135,
+    "sha256": "58fcc7560e1916e23dfa39b09de1abca61ebdeb5769807d107b5aea53284f7d9"
   },
   {
     "file": "slices/winter_trim_1688_0.png",
@@ -5626,13 +5626,13 @@
   },
   {
     "file": "slices/winter_trim_1688_2.png",
-    "bytes": 17752,
-    "sha256": "c03b700e28749b11b8d46f793ddb995e522a417ff7cc99b2210500cffcc5b385"
+    "bytes": 17341,
+    "sha256": "e5385abdc9094cee0bb40634ccfcfc5f28d4688d4c4e4de467354c74f0640543"
   },
   {
     "file": "slices/winter_trim_1688_2@2x.png",
-    "bytes": 39399,
-    "sha256": "2f2f34e3729f5cbd0e45d24293c8ebb48f42e7caed1c6fb40ac9a3193bfe63ca"
+    "bytes": 39109,
+    "sha256": "fff01f347f08133a3e643c5f66947bee4f5679ea6f08581c5c0688fcb8262ea4"
   },
   {
     "file": "slices/winter_trim_1763_0.png",
@@ -5666,13 +5666,13 @@
   },
   {
     "file": "slices/winter_trim_1763_3.png",
-    "bytes": 16905,
-    "sha256": "8197c952b564aff379e30bd39e9620a134b2089b254e369ebcf90e5aa0a142ca"
+    "bytes": 16272,
+    "sha256": "6b947a97d5bacdcf2b0c361501cd4be07b787aa1926587d9418e29dda93ed9f3"
   },
   {
     "file": "slices/winter_trim_1763_3@2x.png",
-    "bytes": 37199,
-    "sha256": "0119c28a4eb5f8fed36854bd251402a1f8d7a9de43f88e4fa6a305813bcb5d45"
+    "bytes": 37451,
+    "sha256": "9bcf1b102fdc7239a3b1c40ba9b3d013dd24d02cd70a0165b2962c9b1f675192"
   },
   {
     "file": "slices/winter_trim_1838_0.png",
@@ -5706,13 +5706,13 @@
   },
   {
     "file": "slices/winter_trim_1838_3.png",
-    "bytes": 12178,
-    "sha256": "7ee5a18f1a8fb32121f2f79aa208f6b80bd7964ccf366d1c910c77b0ff3835e8"
+    "bytes": 11930,
+    "sha256": "e7371004ae997706211cc22501b21ab58486dbdeae32fe139767f09a43541273"
   },
   {
     "file": "slices/winter_trim_1838_3@2x.png",
-    "bytes": 27814,
-    "sha256": "2cf20ef4ea7e470fc9238f32ccf7dff2979ee6bdfbb9a92150c24d9507296c92"
+    "bytes": 27532,
+    "sha256": "d4f847cd5491153eaafde165b98a25417e710eed37c17df125c0e951e2f744e2"
   },
   {
     "file": "slices/winter_trim_1913_0.png",
@@ -5746,13 +5746,13 @@
   },
   {
     "file": "slices/winter_trim_1913_3.png",
-    "bytes": 3284,
-    "sha256": "149d05fb23b4755d4c8fd81148a69d799c8730ddfa3af78c6f50dffb5c4d7ccf"
+    "bytes": 3481,
+    "sha256": "3368c9a5062206e1afa6f0ee578afef5305d263e48347c8e308ca6e80828168a"
   },
   {
     "file": "slices/winter_trim_1913_3@2x.png",
-    "bytes": 5461,
-    "sha256": "29730bd2e3067d1506ca547dd9dd5546d6dab55c757c4730aecd21e63fd9842e"
+    "bytes": 7172,
+    "sha256": "daf0690488dc75e1c303b3a59b809923d04d27fea6b0509865017953d4cf30af"
   },
   {
     "file": "slices/winter_trim_1988_0.png",
@@ -5776,13 +5776,13 @@
   },
   {
     "file": "slices/winter_trim_1988_2.png",
-    "bytes": 18098,
-    "sha256": "32c950f5e2a8bf9736a00cf80d2bda1d4cec2e87b9056a6eff8dd884104b88c1"
+    "bytes": 17761,
+    "sha256": "bdbb6f5ca7d2a904c261784867e62c4188d09b937978d7717ab808bfd160615c"
   },
   {
     "file": "slices/winter_trim_1988_2@2x.png",
-    "bytes": 39446,
-    "sha256": "d05ec9bf7b9b0c90769b4d300ff95f68990f7e80cafa845509eba60e254808e9"
+    "bytes": 39415,
+    "sha256": "e3c678cdced3236b0e1297721b01fd7d05d8eeb7f51218f1c2c7771fa164ea8a"
   },
   {
     "file": "slices/winter_trim_2063_0.png",
@@ -5806,13 +5806,13 @@
   },
   {
     "file": "slices/winter_trim_2063_2.png",
-    "bytes": 16375,
-    "sha256": "bbe7757447adb3841914158baa19129a2824417701b421d744f321fb1d3659b6"
+    "bytes": 15891,
+    "sha256": "960fc31725ea07553a4ee96d0b0e2746a8a77b4c47cc9c854c3be25c2fce534c"
   },
   {
     "file": "slices/winter_trim_2063_2@2x.png",
-    "bytes": 36369,
-    "sha256": "0941689ef45587b261e3c5b7cd45596a0f3cfad19d51995cb49cd08ebbd584ad"
+    "bytes": 36590,
+    "sha256": "99abd7974f1a3ce392bad8d583ef2e3ec9215f26d8a5eb26245ae560626b55cf"
   },
   {
     "file": "slices/winter_trim_2138_0.png",
@@ -5846,13 +5846,13 @@
   },
   {
     "file": "slices/winter_trim_2138_3.png",
-    "bytes": 234,
-    "sha256": "60bd6bf5fa315d031c868ffc189a60d0f895d79e40f549c534a046ce44ab2322"
+    "bytes": 203,
+    "sha256": "2a0c1a70764748aa5a8c5fb272536773a9b1ab35b83bfe21cbea48f60eb09ae0"
   },
   {
     "file": "slices/winter_trim_2138_3@2x.png",
-    "bytes": 201,
-    "sha256": "5d35f9292ac90eec0b257af7a64dce04652ba048e14ff40146b3888c7ffc9ffb"
+    "bytes": 187,
+    "sha256": "0ed05c110d2dd600d1620bd5c13e6015fec3c3aa312b582fbdc7b4d0346f923e"
   },
   {
     "file": "slices/winter_trim_2213_0.png",
@@ -5886,13 +5886,13 @@
   },
   {
     "file": "slices/winter_trim_2213_3.png",
-    "bytes": 13695,
-    "sha256": "9969671337ac02ae74416271acc68f9f146ac104a844ebc40aaffe6bd19a89fb"
+    "bytes": 13811,
+    "sha256": "72421926b18c82d6f7d702d1cb2610ece4510869645eb922566e893b3d1deca4"
   },
   {
     "file": "slices/winter_trim_2213_3@2x.png",
-    "bytes": 29862,
-    "sha256": "9f2b1c87ec4467ca245a797a57b99b7f35fdee4472782696b252a42afae59e49"
+    "bytes": 31497,
+    "sha256": "e97b329f015ff7765c2c1273d499c1181f0bd5bb50c7dac49088f23af3c57bd3"
   },
   {
     "file": "slices/winter_trim_2288_0.png",
@@ -5926,13 +5926,13 @@
   },
   {
     "file": "slices/winter_trim_2288_3.png",
-    "bytes": 13473,
-    "sha256": "4541f73168bce0c0bf1e689f0c3cab377d5f29536e10a1354631783d4608b2c9"
+    "bytes": 13280,
+    "sha256": "5e91cc5a1b062c77f39f74adf2995eda73c3264e12d28cf8c86e11bb33737c85"
   },
   {
     "file": "slices/winter_trim_2288_3@2x.png",
-    "bytes": 29500,
-    "sha256": "95ecc23b568cebca48b52c87b2a69d4782fbc54f53ec510d087c297eb9ae5c3a"
+    "bytes": 29434,
+    "sha256": "be311eb72171140900ea06e2719842b6c90459946323aa4ff0293c1d11227438"
   },
   {
     "file": "slices/winter_trim_2363_0.png",

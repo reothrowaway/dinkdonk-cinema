@@ -4999,3 +4999,68 @@ profanity and slurs in most takes: the hero is the one clean take of four, and t
 bubbles hidden by an injected style (the people are real). Filter director on 18771 turned off for the shots and back
 on afterwards. Repo only: README.md is not in the zip and not on the hosted edition. Before this, main matched GitHub
 (0 ahead, 0 behind); only experimental/xmas-doors (Astra job 30, running) has unpushed commits.
+
+13 Dec 2026 ~18:00 — (Claude) **Astra job 30: Christmas decorations on the three screen doors** (owner: "Yes, Astra job").
+The Screen 1 fix of 10 Dec (job 29, revision 2) is wrong when the door is open: the wreath was cut at the seam (half a
+wreath per leaf, a broken green "C" on the open left leaf), the doorway garland split the same way (a piece down the
+left leaf, a stub at the right jamb), and blocky green specks along the fascia garland and beside the poster in the
+open poses only (leftovers of the diff-patch packing). Screens 2 and 3 were never fixed: their 6 Dec sheets keep the
+wreath and garland floating in the open doorway. Owner-approved design for all three: one wreath per leaf (swings and
+hides with it), the garland as a swag over the door frame tied off at the jambs, nothing across the opening.
+Brief `roxy3d/ASTRA-30-xmas-doors.md`, branch `experimental/xmas-doors` (from `284da322`), worktree `../standby-xmasdoors`,
+Codex session `01a27087-3f7d-76e2-8f7b-df3e633f1c2d` (GPT-6.3 Astra, high, web search on); log and results in
+`roxy3d/xmasdoors30/`. Codex weekly usage 27% at the start. This job stops at the draft (three-image sheet + one lobby
+still); production sheets after the Opus review and the owner's look. Not live.
+
+## 13 Dec 2026 (Astra) · Job 30 · Christmas screen doors, draft 01
+
+On `experimental/xmas-doors`, built six intact wreaths parented to the original upholstered leaves and three
+fixed header swags. The low wall garland now stops outside each opening. Recessed the far-side lamps after the
+first fitting. A narrow green edge remains at the right jamb in the hold. Reopened the edited scene and checked
+all six attachments and three fixed transforms through 16 slots. Rendered locally with the original camera.
+
+[Screen 1 comparison](xmasdoors30/doors-compare01.jpg) · [1280×720 snow frame](xmasdoors30/xmasdoors-draft01.png)
+· [Editable scene](xmasdoors30/xmas_doors30.blend) (all local) · [Builder](build_xmas_doors30.py)
+· [References, timings and production plan](NOTES-30.md). The old trim is also visible in the Christmas fly-through.
+No stranded decorations found on the restroom or stall leaves. Awaiting independent Opus review and the owner's look.
+No production assets, runtime pages, main, hosted files or release zip changed. No push.
+
+## 13 Dec 2026 (Astra) · Job 30 · Christmas screen doors, draft 02
+
+Took all six Opus review points. Tied off the six low cord ends, reduced and warmed the wreath bulbs, deepened
+the swags within the title clearance, moved the left knots to the jambs and shaded the wreath backs. The green
+sliver at Screen 2 is gone in the half-open still. Screen 3's leather and lights match the master. The upper
+garland is an existing foreground layer missing from the base-only crop. Verified six moving and nine fixed
+decorations through 16 positions and the half-angle. Draft 01 preserved.
+
+[Comparison](xmasdoors30/doors-compare02.jpg) · [Snow frame](xmasdoors30/xmasdoors-draft02.png)
+· [New scene](xmasdoors30/xmas_doors30b.blend) (local) · [Builder](build_xmas_doors30.py)
+· [Draft 02 checks and times](NOTES-30.md#draft-02). Awaiting review. No production sheets, live changes or push.
+
+13 Dec 2026 ~18:30 — (Claude) Job 30 reviews. Draft 01: independent Opus review PASS WITH FIXES; all six points taken
+(`roxy3d/xmasdoors30/review01-fixes.md`): tie off the old low-cord ends, smaller warmer wreath lamps, deeper header swag
+and left bow nearer the jamb, darken Screen 2's edge-on far wreath, check Screen 3's leaf material, check the fascia
+difference. Draft 02 (same Codex session): review PASS. Ends tied with bows, wreaths read green with a red bow, Screen 2
+sliver gone; swag dip only slightly deeper (title-board clearance is the limit); Screen 3's mottled leaf and the fascia
+garland are the original master, not changes. Still visible: the low garland across each poster lightbox (kept, as
+today) and the swag sitting under the fascia garland. Sent to the owner for a look; production sheets wait for the OK.
+
+13 Dec 2026 — (Astra) Job 30 production after draft 02 approval. Staged `roxy3d/out10x9d/` on
+`experimental/xmas-doors`. Rendered three whole screen-door animations, matching closed plates and low cord ends
+locally. Re-rendered the full still with the soldiers visible to keep the Screen 2 leg intact. Six sheets, twelve
+plates and 26 foreground slices changed. Both 144-frame light loops and the manifest stayed byte-identical.
+Verified 2,205 SHA-256 entries, all 96 cells and the real-chat QA page at DPR 1 and 2. Clear openings and no
+visible frame-zero jump. Fallback titles after a movie feed timeout, missing local flight camera JSON and an
+image timeout on a 2× pass. All test processes ended. See [production notes](NOTES-30.md#production),
+[sequence](xmasdoors30/doors-sequence03.jpg) and [lobby](xmasdoors30/lobby-qa03.png). Awaiting Claude's
+independent review and the owner's decision. No push, promotion, live edits or flight changes.
+
+13 Dec 2026 ~19:20 — (Claude) Job 30 production checked. Staged pack `roxy3d/out10x9d` (local, ignored): all 2,205
+checksums verify; the live `out10x9` is untouched and still verifies. 44 files differ from live: the three screen door
+sheets (1x/2x), base, bg, full, lights_off, lit_bg, lit_bg_dry (1x/2x) and 14 `slices/winter_trim_*` pairs.
+Independent Opus review: PASS, nothing to fix. Wreaths ride their leaves in all 14 moving frames, the doorway is clear,
+frames 0/15 transparent and frame 1 matches the closed background (matte-edge mean 6-10 levels, larger differences only
+at alpha 1-11), no specks or halos at 1x or 2x, every changed background pixel inside (1104,354)-(1636,716) at 1x.
+Not new: Screen 3's mottled open leaf (original master) and faint dark-green specks along the pink neon at 2x that are
+also in the live lit_bg@2x (later cleanup). Not checked: lights-off with doors moving; the Christmas fly-through still
+shows the old decorations (separate update). Sent to the owner; promotion waits for the OK.
