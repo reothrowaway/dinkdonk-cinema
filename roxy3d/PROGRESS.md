@@ -5038,3 +5038,13 @@ visible frame-zero jump. Fallback titles after a movie feed timeout, missing loc
 image timeout on a 2× pass. All test processes ended. See [production notes](NOTES-30.md#production),
 [sequence](xmasdoors30/doors-sequence03.jpg) and [lobby](xmasdoors30/lobby-qa03.png). Awaiting Claude's
 independent review and the owner's decision. No push, promotion, live edits or flight changes.
+
+13 Dec 2026 ~19:20 — (Claude) Job 30 production checked. Staged pack `roxy3d/out10x9d` (local, ignored): all 2,205
+checksums verify; the live `out10x9` is untouched and still verifies. 44 files differ from live: the three screen door
+sheets (1x/2x), base, bg, full, lights_off, lit_bg, lit_bg_dry (1x/2x) and 14 `slices/winter_trim_*` pairs.
+Independent Opus review: PASS, nothing to fix. Wreaths ride their leaves in all 14 moving frames, the doorway is clear,
+frames 0/15 transparent and frame 1 matches the closed background (matte-edge mean 6-10 levels, larger differences only
+at alpha 1-11), no specks or halos at 1x or 2x, every changed background pixel inside (1104,354)-(1636,716) at 1x.
+Not new: Screen 3's mottled open leaf (original master) and faint dark-green specks along the pink neon at 2x that are
+also in the live lit_bg@2x (later cleanup). Not checked: lights-off with doors moving; the Christmas fly-through still
+shows the old decorations (separate update). Sent to the owner; promotion waits for the OK.
