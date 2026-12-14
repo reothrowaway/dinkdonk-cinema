@@ -5107,3 +5107,15 @@ shows the old decorations (separate update). Sent to the owner; promotion waits 
 - Before/after close-up: `roxy3d/qa-night/poll-readable-14dec/poll-before-after.jpg` (local). Test server 18771 + test relay 18772 (the zip's relay), the owner's 18770/18765 down and untouched; screenshots only while Astra's portable OBS was closed.
 - Shipped: backup `backups/2026-12-14-poll-readable/lobby.html.before`; commit 34480e7d on main, pushed. Hosted deployed: all 14,802 built files match the server by SHA-256. Zip rebuilt (`--base-package ../dist/pkg-trim/DinkDonk-Cinema`, 1,548 MB, sha256 04856b74981a5b3b…), its lobby.html = live; fresh-extract smoke test (relay 18775, screens 18776, real chat): auditorium 32 seated (first by 40 s), lobby 56, no page errors except the known favicon 404. Processes stopped by PID, extract removed.
 - Note for Astra job 32 (branch `experimental/perf-14dec`): its `lobby-qa.html` predates this change; merge main before promoting its lobby candidate.
+
+## 14 Dec 2026, ~22:10 - Astra job 32: method switched to short profile tours (Claude)
+
+Owner: the long OBS measurement sessions take too long; the real complaint is the lobby poll zoom in and out, where fps
+collapse and the scene fogs, stutters, emotes turn into black blocks and layers pop in black, sometimes without
+recovering. He is open to any method, a new renderer or a full rewrite included (three.js, WebGL, Godot, others), if
+the gains are there. Claude stopped the 12-visit uncapped prop-cache series (exact PIDs: series 24172, run 28176, codex
+31952) and resumed the same Codex session (01a275b5-4dc6-7a40-80b1-264b615bbe65) with Addendum 2 of the brief
+(bab40dd8 on `experimental/perf-14dec`): profile tours per room, explain the black blocks, research online and on
+GitHub, quick prototype A/Bs by the same tour, one short OBS confirmation for winners only. Prop cache: rejected (faster
+lobby returns, 365 to 240 ms worst at 60, but slower in every zoom pair and +171 MiB). New standing rule "Profile first,
+in short tours" in AGENTS.md (7f53b37f).
