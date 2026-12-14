@@ -2575,12 +2575,23 @@
     return pts;
   }
 
-  function spawn(m) {
+  // Job 32. No failed seat search changes capacity or the entrance. A successful
+  // search ends findIndex, so the gate can be tested once per queue pass.
+  const gateMode = q.get('entrygate');
+  let gateOnce = gateMode === '1';
+  if (gateMode === 'ab') window.DD_ENTRY_GATE = (on = gateOnce) => {
+    gateOnce = on;
+    return { on, waiting: arrivals.length, occupied: guests(), capacity: seats.length };
+  };
+  function canEnter() {
     if (guests() >= seats.length) return false;
     const portal = CORRIDOR[0] || L.walk_route.rear_portal_to_cross_aisle[0];
     for (const w of walkers.values()) {
       if (w.passStage !== 'outside' && !w.sitting && Math.hypot(w.pos[0] - portal[0], w.pos[1] - portal[1], (w.pos[2] - portal[2]) / 60) < WALK_GAP) return false;
     }
+    return true;
+  }
+  function spawn(m) {
     // shared room: the server picked the seat (waiting outside until it has one); a seat already taken here (this
     // screen drifted) falls back to the page's own choice
     let seat;
@@ -4033,7 +4044,8 @@
     }
     if (L && arrivals.length && now >= nextArrival && !houseOut) {
       // oldest first, but a non-Yee who can't get in (only front seats left) doesn't block a Yee behind them
-      const i = arrivals.findIndex((m) => spawn(m));
+      const i = gateOnce ? (canEnter() ? arrivals.findIndex(spawn) : -1)
+                         : arrivals.findIndex((m) => canEnter() && spawn(m));
       if (i >= 0) { arrivals.splice(i, 1); nextArrival = now + rand(900, 1600); }
     }
     tickBands(now);
