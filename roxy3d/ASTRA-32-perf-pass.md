@@ -90,3 +90,56 @@ Owner: "i don't care there's no drops at 30 or 60 fps, if you can find any gains
 every measured gain"). Judge every candidate by uncapped headroom and CPU/GPU per frame, not by late frames at 30/60.
 Recommend promoting any candidate that measurably cuts cost and keeps the look, **in both rooms**: look for gains in
 the auditorium too, even though it is clean at 30 and 60. The four-candidate limit is lifted while usage allows.
+
+## Addendum 2 (Claude, 14 Dec 2026, ~22:05): new method, profile first
+
+Claude stopped your session during the uncapped prop-cache series (`pair-unlimited-1 A`), at the owner's direction.
+**First clean up what is still running from it**: portable OBS (PID 36472, ports 18787/18789, it may still be
+recording: stop and delete the recording), bridge 34700 (18783), screens server 26500 (18782), test relay 7888 (18781),
+and any headless Edge. Reuse them later if you like, but don't leave them idle on the GPU.
+
+**What the owner wants, in his words (14 Dec):** the long measurement sessions take far too long. The rooms are "at the
+end of the day just static images", so it makes no sense that they take so much CPU and GPU. His real complaint: when
+he zooms in and out in the lobby (zoom in to the poll, then out), fps drop hard, and then "the whole scene starts
+getting really foggy", stutters, emotes and layers disappear, emotes turn into **black blocks**, other layers pop in
+black, "and sometimes it doesn't even recover". The goal is to cut the CPU and GPU cost of both rooms and avoid fps
+collapses. He is open to **anything**: different methods found online or on GitHub, and even "completely changing the
+whole method of how we render stuff ... maybe we use three.js, maybe WebGL, maybe Godot, maybe something completely
+different. A complete rewrite is not out of the question if the performance gains are there."
+
+**Drop** the 12-visit ABBA OBS series and the prop cache (it targets returns, slowed every zoom pair and cost about 171
+MiB; write its result into the notes as rejected). The entry gate can be checked in the auditorium tour below.
+
+**New method:**
+
+1. **Profile tours (short).** One scripted tour per room, about 2-3 minutes each, headless Edge, 2560x1440, GPU
+   rasterization, uncapped, real chat, using every feature of the room:
+   - Lobby: settled wide; poll on; **zoom in to the poll and back out, three times** (the owner's case); the other
+     director close-ups; cinema filters cycling and off; one event; speech bubbles; a return from hidden.
+   - Auditorium: settled; zooms; lights down and up with zooms during the fades; the page side of the screen shots.
+   Trace with timeline, cc, gpu, viz, frame and **memory-infra** categories, plus a CPU profile. Out of it, a ranked
+   table of what costs the most, per feature and per element or layer: main thread (script, style, paint, layerize),
+   raster, compositor, GPU process, layer count, GPU and tile memory against Chromium's budget, decoded image memory,
+   dropped and partial frames, checkerboarded or missing tiles.
+2. **Explain the black blocks** with evidence. Likely suspects to confirm or rule out: GPU tile memory over budget at
+   the poll close-up (2x art times zoom, many large layers), so tiles are evicted and drawn empty or black; decoded
+   emote frames discarded under memory pressure; a lost WebGL context that is never restored ("doesn't recover").
+   Reproduce it if you can (the portable OBS at the owner's 2560x1440 canvas) and show it in a frame.
+3. **Research online** (web and GitHub): how comparable projects (browser stream overlays, OBS browser-source scenes,
+   2D isometric scenes made of layered pre-rendered art with many sprites, Chromium/CEF compositor and tile-memory
+   limits) got their pages cheaper. Weigh the renderer options against our ranked costs: tune the current DOM lobby;
+   move the lobby to one WebGL canvas like the auditorium's `shared/gl-room.js`; PixiJS; three.js; a Godot web export;
+   anything else you find. For each: expected gain, risk in OBS's CEF, what it means for the art packs, the walkers and
+   the control panel, and how big the job is. Link the sources. `roxy3d/RESEARCH-perf-14dec.md` (on main) has
+   Claude's earlier research.
+4. **Quick prototypes, quick A/B.** Build the most promising options as small prototypes in QA copies or new
+   `*-qa`/concept pages (a rewrite starts as a spike: the lobby plates plus walkers at the poll zoom is enough to
+   measure). Judge each with the **same tour trace**, 3 runs off and 3 runs on, in minutes. Only a winner gets one short
+   confirmation in the portable OBS: one visit each at 30, 60 and uncapped, focused on the poll zoom in and out, plus
+   the picture check at wide and close framing. Full render resolution and the look stay (hard rules 2 and 3).
+5. **Write the ranked table, the black-block explanation and the research early** in `NOTES-32-perf-pass.md` (by
+   about 45 minutes in), before the prototypes, so Claude can show the owner. Then add each prototype's result.
+
+A full rewrite is the owner's call: recommend it with the numbers from your spike and a plan, but don't port the whole
+room. Small in-page wins that pass the tour A/B are recommended for promotion as before. All other rules of this brief
+stay.
