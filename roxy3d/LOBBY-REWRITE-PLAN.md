@@ -135,3 +135,27 @@ Claude plans, writes the briefs, builds phase 0 and the core of phase 2, reviews
 weekly usages even (Codex was at 32% on 14 Dec). Rough size: phase 0 one session; phases 1-2 two to three sessions;
 phase 3 three to five sessions; phases 4-5 two to three sessions. The auditorium's port took about two days. The lobby
 has several times as many systems.
+
+## Review taken (Astra job 33, 14 Dec 2026, `NOTES-33-lobby-rewrite.md`)
+
+Claude took all of these points:
+- **The slices are not plate pixels** (96.7% of opaque samples differ from `lit_bg_dry@2x`). The fixed pieces (151) are
+  composited once, in z order, into `roxy3d/out10tdepth/foreground@2x.png`. Over a moving sprite the shader draws the
+  foreground's colour by its coverage (source-over), not only attenuation. Depth maps: `_depth@2x`, `_depth2@2x`
+  (same-z alpha combined first; the lower-depth layer is an approximation where three depths overlap).
+- **No z-range fades.** Glass (11) and canopy (25) placements stay sprites in the atlas with their own fades, as do the
+  entrance neon, the claw and prop lights, the poll pieces, both menu states and the item-pack animations
+  (`out10tdepth/pieces.json`).
+- **The light loop adds to the base below everything** (`#world` has no stacking z). Keep the matched 4K pair and the
+  lit fallback; check bright additive overlaps against the real backdrop.
+- **The poll stays HTML at first**, with its real fabric masks, roll state, hidden standee and the empty soft-light
+  layer that keeps its text sharp (34480e7d). Covers use the foreground colours at each band's z.
+- **Reuse `shared/gl-emotes.js`**; budget its 4096 atlas, the two depth textures (63 MiB) and long-session churn.
+- **The gate compares against the same-day HTML control**, settled and moving separately, and also counts presented
+  frames, not only animation callbacks. Recheck after each system. `out10x9` (the Christmas pack, today's default) is a
+  separate bake.
+
+Phase 0 result: the floor runs 2.2-3.0x the HTML lobby in the portable OBS during zooms (27x settled), holds 60 synced
+where HTML falls to 38-54, and had no missing content in either engine. Open before phase 2: the poll group's close-up
+tile memory (~440 MiB of a 512 MiB pool at the close hold), a 114.6 ms return gap in Edge, uncapped CEF presentation
+not keeping up with callbacks.
