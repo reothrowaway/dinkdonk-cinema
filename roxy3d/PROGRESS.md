@@ -5119,3 +5119,20 @@ the gains are there. Claude stopped the 12-visit uncapped prop-cache series (exa
 GitHub, quick prototype A/Bs by the same tour, one short OBS confirmation for winners only. Prop cache: rejected (faster
 lobby returns, 365 to 240 ms worst at 60, but slower in every zoom pair and +171 MiB). New standing rule "Profile first,
 in short tours" in AGENTS.md (7f53b37f).
+
+## 14 Dec 2026, ~23:00 - perf pass ended, lobby rewrite planned, Astra job 33 started (Claude)
+
+- Owner stopped the perf pass ("stop this and start planning this whole rewrite thing for the lobby"). Astra job 32
+  ended `STATUS: partial` (`experimental/perf-14dec` e0ac9692, `roxy3d/NOTES-32-perf-pass.md`): the black blocks are
+  the lobby's GPU tile pool hitting Chromium's 512 MiB limit on every poll zoom-out (3 of 3, missing content each time;
+  scenery ~2/3 of the pool); a raster-scale reset on the way out (`?tour32=refresh`) did not stop it and lengthened the
+  worst frames; the auditorium entry gate made no difference (2.41 ms main both arms); prop cache rejected. Nothing
+  promoted. All test processes stopped; Claude's untested one-canvas spike is on `experimental/lobby-glfloor`
+  (worktree `../standby-glfloor`, uncommitted).
+- Plan: `roxy3d/LOBBY-REWRITE-PLAN.md` on `experimental/lobby-rewrite` (7bfe627c): the still picture stays a DOM image
+  and video, everything that moves goes onto one transparent WebGL canvas, static slices baked into depth maps like the
+  auditorium; gate at phase 0 = at least 2x headroom and no missing content, else stop.
+- Owner: "Astra can help with the rewrite"; "keep going until 75% usage on either" (Claude weekly 63 %, Codex 33 % at the
+  start). Astra job 33 (brief `roxy3d/ASTRA-33-lobby-rewrite-start.md`, Codex session
+  01a276c3-d25e-7900-a538-d034df17fcec, worktree `../standby-rewrite`): plan review, phase 1 depth maps into
+  `roxy3d/out10tdepth/`, phase 0 floor benchmark in headless Edge and the portable OBS; stops at 75 % Codex usage.
