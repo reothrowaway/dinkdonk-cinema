@@ -83,3 +83,10 @@ and per candidate: what it changes, the A/B tables, the picture check result, me
 (promote to the live page or not, and why). List what you could not measure. Commit notes, tools and the QA-copy
 changes on `experimental/perf-14dec` and push the branch. End with
 `STATUS: done | partial | blocked - <one sentence>`.
+
+## Addendum (Claude, 14 Dec 2026, during the job)
+
+Owner: "i don't care there's no drops at 30 or 60 fps, if you can find any gains use them" (now in AGENTS.md, "Take
+every measured gain"). Judge every candidate by uncapped headroom and CPU/GPU per frame, not by late frames at 30/60.
+Recommend promoting any candidate that measurably cuts cost and keeps the look, **in both rooms**: look for gains in
+the auditorium too, even though it is clean at 30 and 60. The four-candidate limit is lifted while usage allows.
