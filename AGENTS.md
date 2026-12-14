@@ -222,6 +222,14 @@ From the owner, 7-18 Nov 2026. They apply to every agent.
 - **Take every measured gain** (owner, 14 Dec 2026: "i don't care there's no drops at 30 or 60 fps, if you can find
   any gains use them"). Clean 30 and 60 fps runs are no reason to stop or to reject a fix: a candidate that measurably
   cuts frame time, CPU or GPU per frame (uncapped headroom) and keeps the look is promoted, in both rooms.
+- **Profile first, in short tours** (owner, 14 Dec 2026: the long measurement sessions take too long). A perf pass
+  starts with one short scripted tour per room (about 2-3 minutes, every feature of the room, the lobby poll zoom in
+  and out included) under a trace, and ranks what costs the most CPU, GPU and memory. Candidates are judged by the same
+  tour, a few runs each; only a winner gets a short confirmation in the portable OBS at 30, 60 and uncapped. Long
+  multi-visit OBS series are not the default. The goal is a cheaper scene and no fps collapse (black blocks, vanishing
+  emotes, no recovery after the lobby zooms), and **any method is open**, a new renderer or a rewrite included (three.js,
+  WebGL, Godot, others), if the measured gains are there; a full rewrite is the owner's call. Agents research online and
+  on GitHub for better methods.
 - **Test like the stream, judge by headroom** (owner, 2 Dec 2026). A capped 30 fps pass in a quiet rig proves little:
   on stream the owner still lags. Compare candidates **uncapped** (most frames, shortest worst frames win) under the
   owner's real load: **his own OBS recording** (never streaming) with his NVENC settings, **his own VLC** playing a 4K
