@@ -5119,3 +5119,17 @@ the gains are there. Claude stopped the 12-visit uncapped prop-cache series (exa
 GitHub, quick prototype A/Bs by the same tour, one short OBS confirmation for winners only. Prop cache: rejected (faster
 lobby returns, 365 to 240 ms worst at 60, but slower in every zoom pair and +171 MiB). New standing rule "Profile first,
 in short tours" in AGENTS.md (7f53b37f).
+
+## 14 Dec 2026 - Astra 33, lobby rewrite plan review, depth bake and floor benchmark
+
+On experimental/lobby-rewrite from 7bfe627c, see [NOTES-33](NOTES-33-lobby-rewrite.md) for the review, comparisons,
+windows and reproduction. Added the out10tdepth bake, concepts/lobby-glfloor.html and isolated QA tools. Checked 262
+placements. 96.71% of opaque fixed samples differ from the lit image, so bake foreground color once alongside the
+two depth maps. Budget 63.28 MiB for depth, about 149.33 MiB for both atlases and 14.06 MiB per viewport buffer.
+
+Real chat, out10t, 2560×1440, poll open. Three Edge tours per arm plus one pair each in portable OBS at 30, 60 and
+uncapped. No floor missing reports. OBS held 30/60 on average and cleared 2× uncapped rAF, narrowly on zoom-out
+(2.16×). Fully presented reports did not keep pace uncapped. Edge zoom-out was 1.96× with a 114.6 ms worst gap.
+All three Edge floor close samples reached 510.5–511.7 MiB, mostly labeled poll-render-layer. Investigate that
+group before porting more. The floor omits staff, events, weather and other systems. No parity or promotion.
+Isolated services, headless Edge and portable OBS closed. Live files, plan, hosted edition and zip unchanged.

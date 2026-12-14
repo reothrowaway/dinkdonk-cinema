@@ -1,0 +1,260 @@
+// node roxy3d/tools/glfloor-tour.mjs edge|30|60|unlimited label dom gl ...
+// Local QA only. The first HTML load supplies a snapshot of the actual poll DOM.
+// Based on Claude's glfloor-tour and A32's trace, memory and portable OBS tools.
+import fs from 'node:fs';
+import {spawn,execFileSync} from 'node:child_process';
+import {gunzipSync} from 'node:zlib';
+import path from 'node:path';
+import assert from 'node:assert/strict';
+import {rpc,sleep,until} from './walker-audit-cdp.mjs';
+
+const [rate,label,...arms]=process.argv.slice(2);
+const edge=rate==='edge', picture=label==='picture';
+assert(['edge','30','60','unlimited'].includes(rate)&&/^[a-z0-9-]+$/.test(label));
+assert(arms.length&&arms.every(x=>['dom','gl'].includes(x)));
+const dir='cache/a33/',out=dir+label, base='http://127.0.0.1:18782';
+const debug='http://127.0.0.1:'+(edge?18786:18789);
+const get=async what=>(await fetch(debug+'/json/'+what,{signal:AbortSignal.timeout(1800)})).json();
+const save=(name,data)=>fs.writeFileSync(out+name,JSON.stringify(data));
+const query='?everyone=1&xmas=0&fit=cover&relay=127.0.0.1:18781&bridge=0&flybridge=127.0.0.1:18783&ctl=0&director=0&uncap=1';
+const domURL=base+'/lobby-qa.html'+query;
+function guard(){
+  const lines=fs.readFileSync('../standby/WORKING-ON.md','utf8').split('\n');
+  assert(lines.some(s=>s.startsWith('Codex job 33')&&s.includes('TIMING')));
+  assert(!lines.some(s=>!s.startsWith('Codex job 33')&&/headless|TIMING/i.test(s)));
+  const check=(cmd,args)=>execFileSync(cmd,args,{encoding:'utf8',windowsHide:true});
+  assert(!/blender\.exe/i.test(check('nvidia-smi',[])));
+  const used=Number(check('bash',['roxy3d/tools/codex-usage.sh']).match(/weekly used: ([\d.]+)%/)?.[1]);
+  console.log('weekly',used);assert(used<75);
+}
+let p,browser,child,layers=[],complete,poll,errors=[],captures=[];
+const ev=async expression=>{
+  const r=await p.call('Runtime.evaluate',{expression,returnByValue:true,awaitPromise:true});
+  if(r.exceptionDetails)throw Error(r.exceptionDetails.exception?.description||r.exceptionDetails.text);
+  return r.result.value;
+};
+const handler=m=>{
+  if(m.method==='Tracing.tracingComplete')complete(m.params);
+  if(m.method==='LayerTree.layerTreeDidChange'&&m.params.layers)layers=m.params.layers;
+  if(m.method==='Runtime.exceptionThrown')errors.push(m.params.exceptionDetails.exception?.description||m.params.exceptionDetails.text);
+  if(m.method==='Runtime.consoleAPICalled'&&m.params.type==='error')errors.push(m.params.args.map(a=>a.value||a.description).join(' '));
+  if(m.method==='Fetch.requestPaused'){
+    const {requestId,request}=m.params;
+    assert.equal(request.url,domURL);
+    let html=fs.readFileSync('lobby-qa.html','utf8').replace('function control(c) {',
+      'window.control33=control; window.view33=()=>({cam,actors:[...walkers.values()].filter(w=>w.emName&&w.alpha>0&&Number.isFinite(w.x)&&Number.isFinite(w.z)).map(w=>({x:w.x,y:w.y,z:w.z,lift:w.lift,emote:w.emName,alpha:w.alpha}))}); function control(c) {');
+    if(picture)html=html.replace('<head>',`<head><script>
+      const raf33=requestAnimationFrame.bind(window),int33=setInterval.bind(window);
+      window.requestAnimationFrame=f=>raf33(t=>{if(!window.stop33)f(t)});
+      window.setInterval=(cb,ms,...a)=>int33(()=>{if(!window.stop33)cb(...a)},ms);
+    </script>`);
+    p.call('Fetch.fulfillRequest',{requestId,responseCode:200,responseHeaders:[{name:'Content-Type',value:'text/html; charset=utf-8'}],body:Buffer.from(html).toString('base64')});
+  }
+};
+const state=()=>ev(`(()=>{
+  const v=document.getElementById('loop'),f=window.FLOOR;
+  return {size:[innerWidth,innerHeight,devicePixelRatio],live:window.Cinema?.room.live,
+    zoom:Number(document.getElementById('cam')?.style.transform.match(/scale\\(([.0-9]+)/)?.[1]),
+    walkers:f?f.stats().ready:document.querySelectorAll('.w:not(.staff)').length,
+    floor:f?.stats(),video:[v?.videoWidth,v?.currentTime,v?.paused],
+    panes:document.querySelectorAll('.poll-render-picture:not([hidden])').length,
+    cards:document.querySelectorAll('.pscr-card').length,loss:window.loss33?.length};
+})()`);
+async function load(gl){
+  const url=gl?base+'/concepts/lobby-glfloor.html'+query:domURL;
+  errors=[];layers=[];
+  await p.call('Page.navigate',{url});
+  await sleep(2200);
+  await until(async()=>await ev(gl?'!!window.FLOOR':'!!window.control33'),'page init',22);
+  await ev(`window.loss33=[];document.addEventListener('webglcontextlost',e=>loss33.push(e.target.id),true);void 0`);
+  if(!gl){
+    await ev(`for(const c of [{cmd:'director',on:false},{cmd:'settings',values:{timedEvents:false}},{cmd:'wide'},{cmd:'pollscreen',on:true}])control33({...c,page:'lobby'});
+      window.CinemaPageLook?.update({filterDirector:false,cinemaFilter:'off'});void 0`);
+    await sleep(4500);
+    await until(async()=>{let s=await state();return s.panes===4&&s.cards>=56},'populated poll',24);
+    poll=await ev(`({css:[...document.querySelectorAll('style')].find(x=>x.textContent.includes('.pscr-cloth')).textContent,
+      html:[...document.querySelectorAll('.poll-render-layer:not([hidden]),.poll-render-picture:not([hidden])')].map(e=>e.outerHTML).join('')})`);
+  }else{
+    assert(poll);
+    await ev(`(()=>{const data=${JSON.stringify(poll)},s=document.createElement('style');s.textContent=data.css;document.head.append(s);
+      document.getElementById('poll').innerHTML=data.html;FLOOR.poll()})()`);
+  }
+  await until(async()=>{let s=await state();return s.live&&s.walkers>9&&s.video[0]===3840&&!s.video[2]},'real crowd and 4K video',40);
+  await sleep(7000);
+  const s=await state();console.log('start',gl?'gl':'dom',s,errors.slice(0,2));
+  assert.deepEqual(s.size,[2560,1440,1]);assert.equal(s.panes,4);assert(s.cards>=56);
+  await p.call('DOM.getDocument',{depth:0});
+  await p.call('LayerTree.enable');
+  await sleep(600);
+  console.log('renderer',await ev("(()=>{let g=document.createElement('canvas').getContext('webgl');return g.getParameter(g.getExtension('WEBGL_debug_renderer_info').UNMASKED_RENDERER_WEBGL)})()"));
+  if(gl)for(const l of layers.filter(l=>l.backendNodeId&&l.width>=1900)){
+    const {node}=await p.call('DOM.describeNode',{backendNodeId:l.backendNodeId});
+    console.log('layer',node.nodeName,node.attributes?.slice(0,2),l.width,l.height,l.paintCount);
+  }
+}
+const go=(gl,on)=>ev(gl?'FLOOR.go('+on+')':"void control33({page:'lobby',cmd:'"+(on?'pollzoom':'wide')+"'})");
+async function sample(){
+  const [m,pr]=await Promise.all([p.call('Performance.getMetrics'),browser.call('SystemInfo.getProcessInfo')]);
+  const gpu=pr.processInfo.find(x=>x.type==='GPU');
+  return {gpu:gpu.cpuTime,id:gpu.id,main:m.metrics.find(x=>x.name==='ThreadTime').value};
+}
+const round=n=>+n.toFixed(3);
+async function timed(gl,tag,memory=false){
+  const rows=[];
+  const end=new Promise(r=>{complete=r});
+  await browser.call('Tracing.start',{categories:memory?'-*,blink.user_timing,disabled-by-default-memory-infra':'-*,blink.user_timing,disabled-by-default-devtools.timeline.frame',
+    transferMode:'ReturnAsStream',streamCompression:'gzip'});
+  await ev(`window.times33=[];if(!window.sampling33){window.sampling33=true;requestAnimationFrame(function tick(){times33.push(performance.now());requestAnimationFrame(tick)})}void 0`);
+  const take=async(name,ms,on,dump)=>{
+    const a=await sample();
+    const t0=await ev("performance.mark('begin"+name+"').startTime");
+    if(on!==undefined)await go(gl,on);
+    if(dump && memory){
+      const offset=name.startsWith('out')?1900:name.startsWith('wide')&&name!=='wide'?500:ms*.65;
+      await sleep(offset);
+      const r=await browser.call('Tracing.requestMemoryDump',{levelOfDetail:tag.includes('-1-')||tag.includes('-2-')?'detailed':'light',deterministic:false});
+      assert(r.success);
+    }
+    await sleep(Math.max(0,ms-(await ev('performance.now()')-t0)));
+    const t1=await ev("performance.mark('end"+name+"').startTime");
+    const b=await sample(); assert.equal(b.id,a.id);
+    const ts=await ev('times33.splice(0,Math.max(0,times33.length-1)).concat(times33)'),s=await state();
+    const gaps=ts.slice(1).map((t,i)=>t>=t0&&t<t1?t-ts[i]:null).filter(t=>t!==null).sort((a,b)=>a-b);
+    const n=ts.filter(t=>t>=t0&&t<t1).length;
+    assert(n&&gaps.length&&s.live&&s.video[0]===3840&&!s.video[2]&&!s.loss&&s.panes===4);
+    const row={name,n,ms:round(t1-t0),fps:round(n*1000/(t1-t0)),p95:round(gaps[Math.ceil(.95*gaps.length)-1]),worst:round(gaps.at(-1)),
+      main:round(1000*(b.main-a.main)/n),gpu:round(1000*(b.gpu-a.gpu)/n),layers:layers.length,...s};
+    console.log(tag,name,row.fps,s.zoom,row.worst);
+    rows.push(row);save(tag+'.json',rows);
+    if(name.startsWith('hold'))assert(s.zoom>3.9&&s.zoom<4.02,'wrong close');
+    if(name.startsWith('wide'))assert(s.zoom<1.04,'wrong wide');
+  };
+  await take('wide',memory?2200:6000,undefined,true);
+  for(let i=1;i<=(memory?1:3);i++){
+    await take('in'+i,2500,true);
+    await take('hold'+i,3000,undefined,i===1);
+    await take('out'+i,2500,false,true);
+    await take('wide'+i,3000,undefined,memory);
+  }
+  await browser.call('Tracing.end');
+  const result=await end;
+  assert(!result.dataLossOccurred&&result.stream,'trace incomplete');console.log('exporting',tag);
+  const handle=result.stream,parts=[];
+  for(;;){
+    const x=await browser.call('IO.read',{handle,size:4*1024*1024});
+    parts.push(Buffer.from(x.data,x.base64Encoded?'base64':'utf8'));
+    if(x.eof)break;
+  }
+  await browser.call('IO.close',{handle});
+  console.log('trace bytes',parts.reduce((s,b)=>s+b.length,0));
+  // CEF exports can exceed V8's maximum string size. Chromium emits one event per line.
+  // Retain only the markers, frame reports and allocator snapshots.
+  const compressed=Buffer.concat(parts);
+  fs.writeFileSync(out+tag+'.trace.gz',compressed);
+  const raw=gunzipSync(compressed), events=raw.length<256*1024*1024?JSON.parse(raw).traceEvents:[];
+  for(let off=0;raw.length>=256*1024*1024&&off<raw.length;){
+    const limit=off+2**20;
+    const end=limit>=raw.length?raw.length:raw.indexOf(10,limit);
+    const next=end<0?raw.length:end+1;
+    for(const line of raw.toString('utf8',off,next).split('\n')){
+      if(!/"name"\s*:\s*"(?:PipelineReporter|(?:begin|end)(?:wide|in|out|hold)\d?)"|"allocators"\s*:/.test(line))continue;
+      events.push(JSON.parse(line.trim().replace(/^.*?"traceEvents":\s*\[/,'').replace(/\],"metadata":.*$/,'').replace(/,$/,'')));
+    }
+    off=next;
+  }
+  const report=e=>e.args?.frame_reporter??e.args?.chrome_frame_reporter;
+  const reports=events.filter(e=>e.name==='PipelineReporter'&&report(e));
+  const dumps=events.filter(e=>e.ph==='v'&&e.args?.dumps?.allocators);
+  console.log('reports',reports.length,'dumps',dumps.length,'errors',errors.slice(0,3));
+  for(const row of rows){
+    const mark=events.find(e=>e.name==='begin'+row.name);
+    const lo=mark.ts,hi=events.find(e=>e.name==='end'+row.name).ts;
+    const inside=e=>e.ts>=lo&&e.ts<hi;
+    const r=reports.filter(inside).map(report);
+    row.reports=r.length;row.missing=r.filter(f=>f.has_missing_content).length;row.rasterMiss=r.some(f=>'checkerboarded_needs_raster' in f)?r.filter(f=>f.checkerboarded_needs_raster).length:null;
+    for(const e of dumps.filter(inside)){
+      if(e.pid!==mark.pid)continue;
+      const a=e.args.dumps.allocators;
+      if(!a['cc/tile_memory']||Object.keys(a).some(k=>/DesktopNativeWidgetAura|LocationBarView/.test(k)))continue;
+      const size=k=>parseInt(a[k].attrs.size.value,16)/1048576;
+      row.pool=Math.max(row.pool||0,round(size('cc/tile_memory')));
+      for(const k in a)if(k.startsWith('cc/tile_memory/')&&k.split('/').length===4&&/IMG|#plate|foreground/.test(k)){
+        const key=k.includes('foreground')?'foreground':k.includes('plate')?'plate':'otherImg';
+        row[key]=round((row[key]||0)+size(k));
+      }
+    }
+    if(row.pool!=null)console.log(row.name,row.pool,row.plate,row.foreground,row.otherImg,row.missing);
+  }
+  save(tag+'.json',rows);
+  assert((memory||rows.every(r=>r.reports>0))&&(!memory||rows.some(r=>r.pool>0)),'missing trace coverage');
+  assert(!errors.length,'console errors');
+}
+async function stills(gl){
+  for(const [i,name] of ['wide','close'].entries()){
+    if(!gl){
+      if(i){
+        await ev(`(()=>{const a=view33().actors.filter(w=>w.x>600&&w.x<1380&&w.y>480&&w.y<930&&w.alpha>.95);
+          const t=a.sort((a,b)=>Math.hypot(a.x-890,a.y-645)-Math.hypot(b.x-890,b.y-645))[0];if(!t)throw Error('no subject');
+          Object.assign(view33().cam,{x:t.x,y:t.y-28,z:2.6});document.getElementById('cam').style.transform='translate('+(960-t.x*2.6)+'px,'+(540-(t.y-28)*2.6)+'px) scale(2.6)';
+          document.getElementById('cam').style.setProperty('--mqa','.26')})()`);
+      }else await ev(`window.stop33=true;for(const a of document.getAnimations())a.pause();for(const v of document.querySelectorAll('video'))v.pause();
+        const s=document.createElement('style');s.textContent='#bubbles,.nm,.name{visibility:hidden!important}';document.head.append(s);void 0`);
+      captures.push(await ev(`({...view33(),time:document.getElementById('loop').currentTime})`));
+    }else{
+      await ev('FLOOR.freeze('+JSON.stringify(captures[i])+')');
+      await sleep(2400);console.log(await state());
+    }
+    await sleep(700);
+    const im=await p.call('Page.captureScreenshot',{format:'png',fromSurface:true});
+    fs.writeFileSync(out+'-'+name+(gl?'-gl':'-dom')+'.png',Buffer.from(im.data,'base64'));
+  }
+}
+try{
+  guard();
+  fs.mkdirSync(dir,{recursive:true});
+  const draftFile=process.env.A33_DRAFT_FILE||'../standby-perf14/cache/poll-draft-18782.json';
+  const draft=JSON.parse(fs.readFileSync(draftFile)).drafts.local;
+  assert.equal(draft.options.length,8);
+  if(edge){
+    assert(!await get('version').catch(()=>false));
+    const profile=path.resolve(out+'-edge-'+Date.now());
+    child=spawn('C:/Program Files (x86)/Microsoft/Edge/Application/msedge.exe',['--headless=new','--ignore-gpu-blocklist',
+      '--enable-gpu-rasterization','--disable-gpu-vsync','--disable-frame-rate-limit','--no-first-run','--disable-extensions',
+      '--hide-scrollbars','--disable-renderer-backgrounding','--disable-background-timer-throttling','--autoplay-policy=no-user-gesture-required',
+      '--remote-debugging-port=18786','--user-data-dir='+profile,'--window-size=2560,1440','about:blank'],{stdio:'ignore',windowsHide:true});
+    console.log('Edge PID',child.pid);fs.writeFileSync(out+'.pid',String(child.pid));
+  }
+  const v=await until(()=>get('version').catch(()=>null),'CDP',22);
+  const tab=(await get('list')).find(t=>t.type==='page'&&(edge?t.url==='about:blank':t.url===base+'/lobby-qa.html?everyone=1&xmas=0&relay=127.0.0.1:18781&bridge=0&flybridge=127.0.0.1:18783&ctl=0&director=0&fit=cover'));
+  assert(tab,'isolated QA tab');
+  browser=await rpc(v.webSocketDebuggerUrl,handler);
+  p=await rpc(tab.webSocketDebuggerUrl,handler);
+  if(edge)await p.call('Emulation.setDeviceMetricsOverride',{width:2560,height:1440,deviceScaleFactor:1,mobile:false});
+  for(const domain of ['Runtime','DOM','Page'])await p.call(domain+'.enable');
+  await p.call('Performance.enable',{timeDomain:'timeTicks'});
+  await p.call('Fetch.enable',{patterns:[{urlPattern:base+'/lobby-qa.html*',resourceType:'Document'}]});
+  assert((await fetch(base+'/dd/draft',{method:'POST',headers:{'content-type':'application/json','x-dd-draft':'1'},body:JSON.stringify(draft)})).ok);
+  if(arms[0]==='gl')await load(false);
+  for(const [i,arm] of arms.entries()){
+    if(i)guard();
+    if(i)await p.call('LayerTree.disable');
+    const gl=arm==='gl';
+    await load(gl);
+    if(picture)await stills(gl);
+    else {
+      const tag='-'+(i+1)+'-'+arm;
+      await timed(gl,tag);
+      // Dedicated post-tour memory replay. Dumps can stall rendering.
+      if(edge)await timed(gl,tag+'-tiles',true);
+    }
+  }
+}catch(e){
+  console.error(errors.slice(0,3),await state().catch(()=>null));throw e;
+}finally{
+  p?.close();
+  if(child){
+    await browser?.call('Browser.close').catch(()=>{});
+    await until(()=>child.exitCode!==null,'Edge exit',12).catch(()=>{if(child.exitCode===null)child.kill()});
+  }
+  browser?.close();
+}
