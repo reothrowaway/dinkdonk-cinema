@@ -219,6 +219,9 @@ From the owner, 7-18 Nov 2026. They apply to every agent.
 - **Depend on OBS as little as possible** (owner, 28 Nov 2026). Use OBS only for what needs its scenes: the scene
   switches and cinema transitions (fly-through cut, screen shots T1/T2/T3) and the film capture they show. Visual
   effects such as the cinema filters belong in the page itself, so they show in any browser, not only in OBS.
+- **Take every measured gain** (owner, 14 Dec 2026: "i don't care there's no drops at 30 or 60 fps, if you can find
+  any gains use them"). Clean 30 and 60 fps runs are no reason to stop or to reject a fix: a candidate that measurably
+  cuts frame time, CPU or GPU per frame (uncapped headroom) and keeps the look is promoted, in both rooms.
 - **Test like the stream, judge by headroom** (owner, 2 Dec 2026). A capped 30 fps pass in a quiet rig proves little:
   on stream the owner still lags. Compare candidates **uncapped** (most frames, shortest worst frames win) under the
   owner's real load: **his own OBS recording** (never streaming) with his NVENC settings, **his own VLC** playing a 4K
