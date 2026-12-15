@@ -5347,3 +5347,30 @@ room that covers the half-built room until it is really ready (GL room started /
 seats and WebGL room), real progress and "what loads" line like the club's `loading.js`; low-priority cache warming of
 the other room's first-needed assets (fly-through, auditorium pack, T1-T3; lobby art for the return cut), measured in
 the portable OBS at 30/60/uncapped. Claude reviews and ships.
+## 15 Dec 2026 · Job 40 · Reveal a finished room (Codex, experimental/room-preload)
+
+- Owner clarified the priority during the job. A fresh lobby or auditorium should appear fully built in one fade.
+  Both room pages and QA copies start black, then hold the new shared/room-loading.js marquee or ?loading=black.
+  The gate waits for decoded artwork, video frames, initial data and roster, and drawn GL or fallback frames.
+  ?loading=0 bypasses it. ?preload=1 opts into warming the other room after the earlier comparison showed no consistent gain.
+- Portable OBS 30 fps card fades began at 4.94 s lobby and 1.70 s auditorium, black at 4.77 s and 1.77 s.
+  Uncapped card starts were 6.29 s and 1.65 s. The roster gate moved a large auditorium setup pause behind the cover.
+  No OBS skips. The longest settled callback gaps were 67.3 ms at 30 and 64.2 ms uncapped.
+  All 1,112 frames decoded across the four clips. No white flash, progressive scenery or late startup image.
+- Real-chat Edge checks passed both seasons and GL/HTML in both rooms. Forced GL refusal also reached HTML, with
+  the existing auditorium GL and shot warnings. Scratch hosted key checks passed and 118 seated in the package.
+  Retained moving sprites cost about 2.75 MiB compressed snowy, 5.29 MiB rainy and 0.89 MiB auditorium at 2x.
+  Full decoded sizes, measurement limits, draft, cards and videos in [NOTES-40](NOTES-40-room-preload.md).
+- Test ports and processes closed, portable settings restored, scratch art removed. Branch only. Claude handles
+  independent review and any subsequent merge, live update, hosted deployment and zip.
+
+## 15 Dec 2026 · Job 40 · Opus review fixes (Codex, experimental/room-preload)
+
+- Closed the D–O gap and aligned the N stems, lowered the runner, kept the kernel yellow through the hop,
+  and held loading captions for at least half a second in milestone order. Both covers now sit outside the
+  room filter. No changes to page-look.js or the room gates. The revised held cards matched byte for byte
+  with VHS rental on and off in both rooms. Replaced both screenshots and only the lobby card recording.
+- Fresh portable OBS lobby at 30 fps with live chat. Fade at 4.905 s, zero skips or late room images.
+  Decoded 327 frames, including 149 after the fade, with no progressive fill. The auditorium color shift at
+  frame 164 matched the scheduled switch from 35 mm midnight to Chrome & cyan. See [NOTES-40](NOTES-40-room-preload.md).
+- Portable settings restored and test processes stopped. Branch only, no deployment.
