@@ -207,6 +207,10 @@ From the owner, 7-18 Nov 2026. They apply to every agent.
 - Back up a live file before replacing it. QA copies first for risky work.
 
 ### Services and processes
+- **Never ask or offer to start the owner's services** (owner, 15 Dec 2026: "Whenever I want to start it, I'll start
+  it ... If it's off, it's because I turned that off, or maybe it was never turned on ... You don't need to ask"). If
+  18770, 18765 or 18790 is down, that is the owner's choice: test on your own ports, mention it only when it matters
+  for a result, and leave starting to the owner (`start-all.bat`).
 - The live server (18770), chat relay (18765) and OBS bridge (18790) always run in their own visible console window,
   started with `explorer.exe "<full path>.bat"` (`start-standby.bat`, `start-obs-bridge.bat`). Never run them hidden.
   To restart one, stop exactly that PID, start the .bat again, then check the port.
