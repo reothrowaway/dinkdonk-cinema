@@ -699,7 +699,7 @@
     const actors = [...figures].filter(w => !pairedDoubles.has(w.key));
     actors.push(...pairedDoubles.values(), ...Object.values(staff));
     if (mopper) actors.push(mopper);
-    try { glDraws++; glWorld.draw({actors:actors.filter(w=>!w.glPerformer),cam,scale,t,standee:glStandee}); }
+    try { glDraws++; glWorld.draw({actors,cam,scale,t,standee:glStandee}); }
     catch (error) { fallbackWorld(error); }
   }
   const NAME_MODES = ['always', 'recent', 'off'];
@@ -1348,6 +1348,12 @@
     return { plane:[[x0,y0],[x0+len*60,y0+b*cv.width],[x0,y0+z1-z0]], door: spec.door, cv, g: cv.getContext('2d'), cols, rows, rowTop, key: '', lines: ['', ''], data: [[], []] };
   }
   function stepLeds(t) {
+    // GL reads LED canvases only when their 75 ms scroll cell advances.
+    if (bodiesInGL()) {
+      const cell = Math.floor(t/75);
+      if (cell === stepLeds.cell) return;
+      stepLeds.cell = cell;
+    }
     for (const l of leds) {
       const s = signs[l.door - 1];
       if (!s) continue;
@@ -1803,17 +1809,17 @@
   function screenOf(w) { return P(w.u, w.v); }
 
   const recentFloats = [];   // [x, y, time] - floats close together stack upwards instead of overlapping
-  function floatText(x, y, text, color) {
+  function floatText(x, y, text, color, loud = false) {
     const now = performance.now();
     while (recentFloats.length && now - recentFloats[0][2] > 1500) recentFloats.shift();   // = animation length
     for (const [fx0, fy0] of recentFloats) if (Math.abs(fx0 - x) < 90 && Math.abs(fy0 - y) < 18) y = fy0 - 20;
     recentFloats.push([x, y, now]);
     if (glWorld) {
-      const effect={x,y,at:now,ms:1500,text,color,remove(){this.done=true}};
+      const effect={x,y,at:now,ms:1500,text,color,loud,remove(){this.done=true}};
       glEffects.push(effect);
       if (bodiesInGL()) return effect;
     }
-    const el = h('div', 'fl', text);
+    const el = h('div', loud ? 'fl loud' : 'fl', text);
     if (wantWorld) el.classList.add('gl-piece');
     if (color) el.style.color = color;
     fx.append(el);
@@ -1824,7 +1830,7 @@
     ], { duration: 1500, easing: 'ease-out' }).onfinish = () => el.remove();
     return el;
   }
-  const floatAt = (w, text, color) => { const [x, y] = screenOf(w); return floatText(x, y - EH - 26, text, color); };
+  const floatAt = (w, text, color, loud) => { const [x, y] = screenOf(w); return floatText(x, y - EH - 26, text, color, loud); };
 
   function flyTicket(from, to, torn) {
     if (glWorld) {
@@ -5195,7 +5201,7 @@
       if (w.gone) return;
       w.bounce = 1;
       SB.faceEmote(w.em, w.emName, (S.uv[0] - w.u) - (S.uv[1] - w.v));
-      floatAt(w, SNOW_OUCH[(k0 + i) % SNOW_OUCH.length], null)?.classList.add('loud');
+      floatAt(w, SNOW_OUCH[(k0 + i) % SNOW_OUCH.length], null, true);
     }, 300 + i * 420));
     const pad = (r, x, y) => [r.left - x, r.top - y, r.right + x, r.bottom + 12];
     const meets = (r, k) => r.left < k[2] && r.right > k[0] && r.top < k[3] && r.bottom > k[1];
@@ -5278,7 +5284,7 @@
       ], { duration: 640, easing: 'ease-out' }).onfinish = () => b.remove();
     }
     const k0 = Math.floor(Math.random() * ICE_OUCH.length), flinch = iceNear(I, 1.8).slice(0, 3);
-    flinch.forEach((w, i) => { w.bounce = 1; floatAt(w, ICE_OUCH[(k0 + i) % ICE_OUCH.length], null)?.classList.add('loud'); });
+    flinch.forEach((w, i) => { w.bounce = 1; floatAt(w, ICE_OUCH[(k0 + i) % ICE_OUCH.length], null, true); });
     if (flinch.length) dimBubbles((w) => flinch.includes(w), () => [], 2200);
   }
   function stepIcicles(dt, now) {
@@ -8787,7 +8793,8 @@ void main() {
     const now = performance.now();
     if (now > nextChase) { chaseUntil[1 + Math.floor(Math.random() * signs.length)] = now + 3500; nextChase = now + rand(20000, 45000); }
     for (const l of propLoops) {
-      const bk = bulbKind(l.p.name);
+      if (l.fixed && bodiesInGL()) continue;
+      const bk = l.bulb ??= bulbKind(l.p.name) || false;
       if (bk) {
         const chasing = (chaseUntil[bk[1]] || 0) > now;
         const o = (bk[2].toLowerCase() === 'chase') === chasing ? '' : '0';
@@ -8891,6 +8898,7 @@ void main() {
     // Chrome's image cache holds, so it re-decoded them every frame (~10 fps; 1x: ~53 fps). ?wet2x=1 = old way
     const wet2x = q.get('wet2x') === '1';
     for (const l of propLoops) {
+      if (worldAssets()) break; // GL decodes the native sheets directly.
       const src = ART + (two && l.p.file_2x && (wet2x || !/(^|\/)wet_/.test(l.p.file)) ? l.p.file_2x : l.p.file);
       if (l.src === src) continue;
       l.src = src;
@@ -8898,6 +8906,7 @@ void main() {
       else l.el.style.backgroundImage = `url("${src}")`;
     }
     for (const [im, file] of artImgs) {
+      if (worldAssets() && (im.classList.contains('gl-static') || im.classList.contains('walltop'))) continue;
       const src = ART + (two ? file.replace(/\.png$/, '@2x.png') : file);
       if (im.dataset.src !== src) {
         im.dataset.src = src;

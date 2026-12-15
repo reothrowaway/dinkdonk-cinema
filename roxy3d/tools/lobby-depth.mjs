@@ -59,6 +59,54 @@ const packName=process.argv.includes('--xmas')?'out10x9':'out10t';
 const dest = join(root, packName+'depth');
 const json = (suffix, name='manifest') => JSON.parse(readFileSync(join(root, packName+suffix, name+'.json')));
 const m=json(''), mq=json('m','marquee'), poll=json('poll'), items=json('items').layers;
+// Precompute transparent margins common to ALL frames. No pack writes.
+// Keep a one-texel transparent guard on every cut edge for bilinear sampling.
+function bounds({root,readPng,packName,m,poll,items}){
+  let total=0,saved=0;
+  const result={},seen=new Set();
+  function add(pack,s){
+    if(!s?.file_2x)return;
+    const file=pack+'/'+s.file_2x;
+    if(seen.has(file))return;
+    seen.add(file);
+    const cols=s.columns||s.grid?.[0]||1,rows=s.rows||s.grid?.[1]||1;
+    const {w,h,px}=readPng(join(root,file));
+    if(w*h<16384)return;
+    const cw=w/cols,ch=h/rows;
+    assert(Number.isInteger(cw)&&Number.isInteger(ch),file);
+    let l=cw,t=ch,r=0,b=0;
+    for(let i=3;i<px.length;i+=4)if(px[i]){
+      const x=(i>>2)%cw,y=Math.floor((i>>2)/w)%ch;
+      l=Math.min(l,x);r=Math.max(r,x+1);t=Math.min(t,y);b=Math.max(b,y+1);
+    }
+    if(!r)l=t=0;
+    l=Math.max(0,l-1);t=Math.max(0,t-1);
+    r=Math.min(cw,r+1);b=Math.min(ch,b+1);
+    const delta=w*h-(r-l)*(b-t)*cols*rows;
+    total+=4*w*h;
+    if(delta<w*h*.12||delta<8192)return;
+    result[file]=[cols,rows,cw,ch,l,t,r-l,b-t];
+    saved+=4*delta;
+  }
+  for(const s of poll.render_layers)if(s.state==='motion')add(packName+'poll',s);
+  for(const s of m.prop_loops)add(packName,s);
+  for(const key of ['beam-a','beam-b','haze','tv-flicker'])add(packName+'items',items[key]);
+  for(const dirs of Object.values(m.vehicles))for(const base of Object.values(dirs)){
+    for(const v of [base,base.door_open].filter(Boolean)){
+      for(const key of ['light','light_indicator_only','light_brake','light_indicator'])add(packName,{file_2x:v[key+'_2x']});
+      for(const s of [...v.slices||[],...v.roof_rain||[],v.spray,v.wake])add(packName,s);
+    }
+  }
+  for(const s of [...m.door_anims||[],...Object.values(m.cat||{})])add(packName,s);
+  const dir=join(root,'out10bounds');
+  mkdirSync(dir,{recursive:true});
+  writeFileSync(join(dir,packName+'-bounds.json'),JSON.stringify(result,null,0)+'\n');
+  console.log(packName,Object.keys(result).length,total/1048576,saved/1048576);
+}
+if(process.argv.includes('--bounds')){
+  bounds({root,readPng,packName,m,poll,items});
+  process.exit(0);
+}
 const plate=readPng(join(root,packName,m.lit_bg_dry_2x));
 const {w:W,h:H}=plate;
 assert(W===3840 && H===2160 && m.brief95 && m.brief104);

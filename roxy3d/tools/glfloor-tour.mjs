@@ -59,7 +59,7 @@ const handler=m=>{
       return p.call('Fetch.failRequest',{requestId,errorReason:'Aborted'});
     }
     let html=fs.readFileSync('lobby-qa.html','utf8').replace('function control(c) {',
-      'window.control33=control; window.view33=()=>({cam,actors:[...walkers.values()].filter(w=>w.emName&&w.alpha>0&&Number.isFinite(w.x)&&Number.isFinite(w.z)).map(w=>({x:w.x,y:w.y,z:w.z,lift:w.lift,emote:w.emName,alpha:w.alpha}))}); function control(c) {');
+      'window.zoom36=()=>cam.z; window.autofollow36=()=>director.on; window.control33=control; window.view33=()=>({cam,actors:[...walkers.values()].filter(w=>w.emName&&w.alpha>0&&Number.isFinite(w.x)&&Number.isFinite(w.z)).map(w=>({x:w.x,y:w.y,z:w.z,lift:w.lift,emote:w.emName,alpha:w.alpha}))}); function control(c) {');
     if(qa)html=html.replace('function stepThru(w) {','window.doors34=new Set(); function stepThru(w) {')
       .replace('w.inDoor = behind;', 'w.inDoor = behind; if(behind)doors34.add(d.key);');
     if(freeze)html=html.replace("function worldAssets() { return wantWorld && (ART_DIR === 'out10t' || ART_DIR === 'out10x9'); }","function worldAssets() { return false; }")
@@ -172,7 +172,7 @@ async function timed(gl,tag,memory=false){
     await p.call('Profiler.start');
   }
   const end=new Promise(r=>{complete=r});
-  await browser.call('Tracing.start',{...(profile&&!memory?{traceConfig:{recordMode:'recordUntilFull',traceBufferSizeInKb:524288,includedCategories:['blink.user_timing','disabled-by-default-devtools.timeline.frame','devtools.timeline','gpu','toplevel'],excludedCategories:['*']}}:{categories:memory?'-*,blink.user_timing,disabled-by-default-memory-infra':'-*,blink.user_timing,disabled-by-default-devtools.timeline.frame'}),
+  await browser.call('Tracing.start',{...(profile&&!memory?{traceConfig:{recordMode:'recordUntilFull',traceBufferSizeInKb:524288,includedCategories:['blink.user_timing','disabled-by-default-devtools.timeline.frame','devtools.timeline'],excludedCategories:['*']}}:{categories:memory?'-*,blink.user_timing,disabled-by-default-memory-infra':'-*,blink.user_timing,disabled-by-default-devtools.timeline.frame'}),
     transferMode:'ReturnAsStream',streamCompression:'gzip'});
   await ev(`window.times33=[];if(!window.sampling33){window.sampling33=true;requestAnimationFrame(function tick(){times33.push(performance.now());requestAnimationFrame(tick)})}void 0`);
   const take=async(name,ms,on,dump)=>{
@@ -382,14 +382,20 @@ try{
   await p.call('Performance.enable',{timeDomain:'timeTicks'});
   await p.call('Fetch.enable',{patterns:[{urlPattern:base+'/lobby-qa.html*',resourceType:'Document'}]});
   assert((await fetch(base+'/dd/draft',{method:'POST',headers:{'content-type':'application/json','x-dd-draft':'1'},body:JSON.stringify(draft)})).ok);
-  if(phase4&&!event)assert((await fetch(base+'/ctl/cmd',{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify({page:'lobby',cmd:'pollscreen',on:true})})).ok);
   if(!qa&&arms[0]==='gl')await load(false);
   for(const [i,arm] of arms.entries()){
     if(i)await guard();
     if(i||!qa&&arms[0]==='gl')await p.call('LayerTree.disable');
     const gl=arm==='gl';
+    // The busy visit closes the poll on the QA server. Restore it for each arm.
+    if(phase4&&!event)for(const cmd of [{cmd:'director',on:false},{cmd:'wide'},{cmd:'pollscreen',on:true}]){
+      assert((await fetch(base+'/ctl/cmd',{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify({page:'lobby',...cmd})})).ok);
+    }
     await load(gl);
-    if(show)await (await import('./glfloor-show.mjs')).show({label,base,get,browser,p,ev,dir,errors,guard});
+    if(phase4&&['qa-busy','qa-soak','qa-memory'].includes(label))await (await import('./glfloor-monitor.mjs')).monitor({
+      p,browser,ev,state,sample,guard,label,gl,dir,errors,layers:()=>layers.length,traceEnd:()=>new Promise(r=>{complete=r})
+    });
+    else if(show)await (await import('./glfloor-show.mjs')).show({label,base,get,browser,p,ev,dir,errors,guard});
     else if(freeze)await compareQA(i);
     else if(picture)await stills(gl);
     else {

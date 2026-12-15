@@ -5176,3 +5176,7 @@ Baked out10x9depth and selected seasonal actors and packs without changing the H
 ## 15 Dec 2026 | Job 36 B, shows and flight
 
 Ran all nine QA panel cues with real chat, the rainy cloud and separate Reeducate. Shifted the Christmas Quickdraw marks after the existing path planner rejected the east target behind the tree. Verified the new pair, corrected turtle depth, checked a director follow and all 13 looks plus off. Event overlays can cover a bystander or the claw differently. See NOTES-36 for the comparisons and remaining differences. Portable A36 OBS recording in cache/a36/obs/recordings/2026-12-15 03-04-20.mkv, decoded through the populated return. No bridge or live cut. Weekly usage 39%.
+
+## 15 Dec 2026 | Job 36 C, December memory and recovery
+
+Packed steady lights, trimmed empty texture space in both seasons, indexed the quads and cached reaction lettering. Fixed an ice/snowman reaction exception found during the soak. Verified both seasons at wide and close and forced context loss. Fresh Edge saved 664 MiB dedicated wide and 710 close. Switching pages in one process had higher usage in an earlier test. The complete 30-minute real-chat Christmas run had four atlas swaps, no context loss or errors, 13 of 160,614 sampled presentations incomplete and 2.66 ms main per callback. Memory increased late in the run. See NOTES-36 for the caveats and data. Weekly usage 39%.

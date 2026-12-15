@@ -44,12 +44,27 @@ export async function createScenery(gl,state,fail){
     tex.version=version;
     return upload(tex,tex.canvas);
   }
+  const bounds=await (await fetch('roxy3d/out10bounds/'+state.pack+'-bounds.json')).json();
+  function trimmed(b,url){
+    const rect=bounds[url.slice('roxy3d/'.length)];
+    if(!rect)return upload({},b);
+    const [cols,rows,cw,ch,l,t,w,h]=rect;
+    if(b.width!==cols*cw||b.height!==rows*ch)return upload({},b);
+    const canvas=new OffscreenCanvas(w*cols,h*rows);
+    const c=canvas.getContext('2d',{willReadFrequently:true});
+    for(let i=0;i<rows;i++)for(let j=0;j<cols;j++){
+      c.drawImage(b,j*cw+l,i*ch+t,w,h,j*w,i*h,w,h);
+    }
+    const tex=upload({crop:{x:l/cw,y:t/ch,w:w/cw,h:h/ch}},canvas);
+    canvas.width=canvas.height=1;
+    return tex;
+  }
   async function load(url,backup){
     let res=await fetch(url);
     if(!res.ok&&backup&&backup!==url)res=await fetch(backup);
     if(!res.ok)throw Error('missing scenery '+url);
     const b=await createImageBitmap(await res.blob(),{premultiplyAlpha:'premultiply'});
-    try{return upload({},b)}finally{b.close()}
+    try{return trimmed(b,url)}finally{b.close()}
   }
   function prepare(spec){
     if(!spec||assets.has(spec))return;
@@ -80,7 +95,9 @@ export async function createScenery(gl,state,fail){
     const col=k%cols,row=Math.floor(k/cols);
     const dx=.5/tex.width,dy=.5/tex.height;
     const uv=cols*rows===1?whole:{u0:col/cols+dx,u1:(col+1)/cols-dx,v0:row/rows+dy,v1:(row+1)/rows-dy};
-    sprite(tex,x,y,w,h,z,alpha,plus,uv,pose);
+    const crop=tex.crop;
+    if(crop)sprite(tex,x+w*crop.x,y+h*crop.y,w*crop.w,h*crop.h,z,alpha,plus,uv,pose);
+    else sprite(tex,x,y,w,h,z,alpha,plus,uv,pose);
   }
   const ring=paint('ring',0,36,14,c=>{
     c.strokeStyle='rgba(200,225,255,.35)';c.beginPath();c.ellipse(18,7,17,6,0,0,Math.PI*2);c.stroke();
@@ -123,6 +140,42 @@ export async function createScenery(gl,state,fail){
       sprite(tex,x,y,w,h,l.z,.5+.5*fade);
     }
   }
+  // Winter has over two hundred single-cell lights. Share a texture and
+  // a prebuilt quad per steady light without changing sorted draw order.
+  async function packLights(){
+    const fixed=state.loops.filter(l=>l.p.frames===1&&l.p.name.startsWith('winter_light_'))
+      .sort((a,b)=>b.p.h-a.p.h);
+    if(!fixed.length)return;
+    const width=4096;
+    let x=1,y=1,row=0;
+    for(const l of fixed){
+      const w=l.p.w*2,h=l.p.h*2;
+      if(x+w+1>width){x=1;y+=row+2;row=0}
+      l.tile={x,y,w,h};x+=w+2;row=Math.max(row,h);
+    }
+    const height=y+row+1;
+    const sheet=new OffscreenCanvas(width,height),ctx=sheet.getContext('2d',{willReadFrequently:true});
+    let i=0;
+    async function worker(){
+      while(i<fixed.length){
+        const {p,tile}=fixed[i++],r=await fetch(dir+p.file_2x);
+        if(!r.ok)throw Error('missing winter light '+p.name);
+        const b=await createImageBitmap(await r.blob(),{premultiplyAlpha:'premultiply'});
+        if(b.width!==tile.w||b.height!==tile.h)throw Error('winter light dimensions');
+        ctx.drawImage(b,tile.x,tile.y);b.close();
+      }
+    }
+    await Promise.all(Array.from({length:6},worker));
+    const tex=upload({},sheet);
+    sheet.width=sheet.height=1;
+    for(const l of fixed){
+      const {x,y,w,h}=l.tile,p=l.p;
+      const uv={u0:x/width,v0:y/height,u1:(x+w)/width,v1:(y+h)/height};
+      assets.set(p,{tex});
+      l.fixed={texture:tex.handle,x:p.x,y:p.y,w:p.w,h:p.h,z:p.z_index,alpha:1,plus:p.blend==='plus-lighter',uv};
+    }
+  }
+  await packLights();
   await warm([...state.loops.map(l=>l.p),...Object.values(art.cat||{}).filter(s=>s.file),
     ...art.door_anims||[],art.items.wet_print]);
   const lamps=new Map(),vehicles=[];
@@ -451,6 +504,10 @@ export async function createScenery(gl,state,fail){
     for(const l of state.loops){
       const p=l.p;
       if(l.off)continue;
+      if(l.fixed){
+        if(p.parent==='winter_trim_1313_3')l.fixed.z=state.hold||state.roll>0?1296:p.z_index;
+        queue.push(l.fixed);continue;
+      }
       const opacity=p.mqfade||/^wet_glass_/.test(p.name)?fade:/^wet_entrance_neon/.test(p.name)?pink:1;
       const z=p.parent==='winter_trim_1313_3'&&(state.hold||state.roll>0)?1296:p.z_index??3;
       sheet(p,p.x,p.y,z,Math.max(0,l.frame),opacity,p.blend!=='source-over');

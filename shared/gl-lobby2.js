@@ -96,12 +96,49 @@ export async function createLobbyWorld({art,world,camEl,lights,attach,held,grip,
   const camera=loc('camera'),halfView=loc('halfView'),pollOpen=loc('pollOpen');
   ['faces','nearMap','farMap','props','foreground','moving','cloth'].forEach((n,i)=>gl.uniform1i(loc(n),i));
   gl.enable(gl.BLEND);gl.blendFunc(gl.ONE,gl.ONE_MINUS_SRC_ALPHA);
-  const stride=22, buffer=gl.createBuffer(), vertices=new Float32Array(4096*6*stride);
+  const stride=22, buffer=gl.createBuffer(), vertices=new Float32Array(4096*4*stride);
+  const indices=new Uint16Array(4096*6);
+  for(let i=0;i<4096;i++){
+    const v=i*4;
+    indices.set([v,v+1,v+2,v+2,v+1,v+3],i*6);
+  }
+  gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER,gl.createBuffer());
+  gl.bufferData(gl.ELEMENT_ARRAY_BUFFER,indices,gl.STATIC_DRAW);
   gl.bindBuffer(gl.ARRAY_BUFFER,buffer);
   for(const [i,n,offset] of [[0,2,0],[1,2,8],[2,4,16],[3,3,32],[4,3,44],[5,4,56],[6,4,72]]){
     gl.enableVertexAttribArray(i);gl.vertexAttribPointer(i,n,gl.FLOAT,false,stride*4,offset);
   }
-  const atlas=GLEmotes.create(gl,{cellH:128,tag:'lobby2'});
+  // GLEmotes has no evict operation. Rebuild only the current cast before
+  // the sheet fills. Never reuse UVs across textures or drop a pending upload.
+  function bank(){
+    return {atlas:GLEmotes.create(gl,{cellH:128,tag:'lobby2'}),movies:new Map(),keys:new Set(),decodes:0};
+  }
+  let active=bank(),atlas=active.atlas,warming=null,retired=null,cycles=0;
+  let nextRepack=3000;
+  function busy(b){
+    if(b.decodes)return true;
+    for(const key of b.keys)if(b.atlas.info(key)==='pending')return true;
+    return false;
+  }
+  function repack(actors){
+    if(retired&&!busy(retired)){
+      gl.deleteTexture(retired.atlas.tex);
+      retired=null;
+    }
+    if(!warming){
+      if(retired||atlas.stats().used<nextRepack)return;
+      warming=bank();
+      warming.keys.add('NiceMeMe');
+      warming.atlas.ensure('NiceMeMe');
+    }
+    for(const w of actors)if(!w.gone&&w.emName)faceFor(w,warming);
+    if(busy(warming))return;
+    if(warming.atlas.stats().full)throw Error('active cast exceeds atlas');
+    retired=active;
+    active=warming;warming=null;atlas=active.atlas;cycles++;
+    nextRepack=Math.max(3000,Math.min(3800,atlas.stats().used+512));
+    for(const w of actors)w.glPrevious=null;
+  }
 
   async function bitmap(url){
     const r=await fetch(url);
@@ -116,6 +153,7 @@ export async function createLobbyWorld({art,world,camEl,lights,attach,held,grip,
     gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_WRAP_S,gl.CLAMP_TO_EDGE);
     gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_WRAP_T,gl.CLAMP_TO_EDGE);
   }
+  let fixtureBytes=0;
   async function loadRoom(){
     for(const [i,file] of [[1,'_depth'],[2,'_depth2']]){
       const b=await bitmap(dir+file+'@2x.png');
@@ -145,9 +183,15 @@ export async function createLobbyWorld({art,world,camEl,lights,attach,held,grip,
       s.uv={u0:x/size,v0:y/size,u1:(x+b.width)/size,v1:(y+b.height)/size};
       x+=b.width+4;row=Math.max(row,b.height);b.close();
     }
+    // Retain full native pixels but don't allocate the empty bottom rows.
+    const height=y+row+2,trimmed=new OffscreenCanvas(size,height);
+    trimmed.getContext('2d').drawImage(sheet,0,0);
+    for(const s of sprites){s.uv.v0*=size/height;s.uv.v1*=size/height}
+    fixtureBytes=4*size*height;
+    sheet.width=sheet.height=1;
     bind(3,gl.LINEAR);
     gl.pixelStorei(gl.UNPACK_PREMULTIPLY_ALPHA_WEBGL,true);
-    gl.texImage2D(gl.TEXTURE_2D,0,gl.RGBA,gl.RGBA,gl.UNSIGNED_BYTE,sheet);
+    gl.texImage2D(gl.TEXTURE_2D,0,gl.RGBA,gl.RGBA,gl.UNSIGNED_BYTE,trimmed);
     bind(4,gl.NEAREST);
     gl.texImage2D(gl.TEXTURE_2D,0,gl.RGBA,gl.RGBA,gl.UNSIGNED_BYTE,front);
     gl.pixelStorei(gl.UNPACK_PREMULTIPLY_ALPHA_WEBGL,false);
@@ -159,7 +203,7 @@ export async function createLobbyWorld({art,world,camEl,lights,attach,held,grip,
   const {createScenery}=await import('./gl-lobby-scenery.js');
   const scenery=await createScenery(gl,scene,fail);
   gl.uniform2f(halfView,960,540);
-  const none=[0,0,0,0,0,0,0,0],white=[1,1,1],unit={u0:0,v0:0,u1:1,v1:1},corners=[0,1,2,2,1,3];
+  const none=[0,0,0,0,0,0,0,0],white=[1,1,1],unit={u0:0,v0:0,u1:1,v1:1},corners=[0,1,2,3];
   let n=0,ready=0,waiting=0,people=0,clip=none,frameScale=0,view,stamp;
   function quad(x,y,w,h,uv,z,type,alpha,pose=null,light=white,flip=false,mirror=0,shade=1){
     if(alpha<=0)return;
@@ -232,8 +276,7 @@ export async function createLobbyWorld({art,world,camEl,lights,attach,held,grip,
   // Local animated WebP, GIF and CSS sheets use GLEmotes directly. For a
   // standalone CDN WebP the shared loader normally returns a single still.
   // Decode its extra frames once, then put them in the same mipmapped atlas.
-  const movies=new Map();
-  async function webp(key,url){
+  async function webp(key,url,{atlas,movies}){
     if(!window.ImageDecoder)return;
     const res=await fetch('/dgg/emote-img?u='+encodeURIComponent(url));
     if(!res.ok)return;
@@ -255,14 +298,17 @@ export async function createLobbyWorld({art,world,camEl,lights,attach,held,grip,
       movies.set(key,{mx:0,mt:0,frames,total:frames.reduce((n,f)=>n+f.ms,0)});
     }finally{decoder.close()}
   }
-  function faceFor(w){
+  function faceFor(w,b=active){
+    const {atlas,movies}=b;
     const key=w.glFace||w.emName;
+    b.keys.add(key);
     if(!movies.has(key)){
       const url=SB.emotes.imageUrls.get(key);
       if(url){
         movies.set(key,null);
         if(/\.webp(?:\?|$)/i.test(url)&&!['cpMOP','MOPPING'].includes(key)){
-          webp(key,url).catch(()=>{}); // shared still if decoding is unavailable
+          b.decodes++;
+          webp(key,url,b).catch(()=>{}).finally(()=>b.decodes--); // shared still if decoding is unavailable
         }
       }
     }
@@ -272,11 +318,11 @@ export async function createLobbyWorld({art,world,camEl,lights,attach,held,grip,
     let inf=faceFor(w);
     if(inf?.frames){
       ready++;
-      w.glPrevious=inf;
+      w.glPrevious=inf;w.glGeneration=cycles;
     }else{
       waiting++;
       // Keep the previous pose visible during a sheet change.
-      inf=w.glPrevious;
+      inf=w.glGeneration===cycles?w.glPrevious:null;
       if(!inf)return;
     }
     const {x,y,z}=w,alpha=w.vis>=0?w.vis:w.alpha;
@@ -347,6 +393,27 @@ export async function createLobbyWorld({art,world,camEl,lights,attach,held,grip,
     }
     return a*a*(3-2*a);
   }
+  function caption(e,density){
+    if(e.image&&e.density>=density)return;
+    const k=Math.ceil(density);
+    const font=e.loud?'700 23px Oswald, sans-serif':'600 16px Oswald, sans-serif',spacing=e.loud?'.92px':'.64px';
+    metrics.font=font;metrics.letterSpacing=spacing;
+    const w=Math.ceil(metrics.measureText(e.text).width)+48,h=64;
+    metrics.letterSpacing='0px';
+    const image=new OffscreenCanvas(w*k,h*k),g=image.getContext('2d');
+    g.scale(k,k);g.translate(w/2,h/2);
+    g.font=font;g.letterSpacing=spacing;
+    g.textAlign='center';g.textBaseline='middle';
+    g.fillStyle=e.color||'#ffe08a';
+    g.shadowColor='rgba(255,140,200,.8)';g.shadowBlur=6*k;
+    if(e.loud){
+      g.strokeStyle='#14243d';g.lineWidth=1.2;g.fillStyle='#f4fbff';
+      g.shadowColor='rgba(0,0,0,.95)';g.strokeText(e.text,0,10);
+      g.shadowBlur=3*k;g.shadowOffsetY=2*k;g.shadowColor='#000';
+    }
+    g.fillText(e.text,0,e.loud?10:6);
+    e.image=image;e.density=k;e.width=w;
+  }
   function reactions(z,dx,dy,ratio,inverse){
     if(reactions.dirty){
       ink.resetTransform();ink.clearRect(0,0,fx.width,fx.height);
@@ -381,11 +448,8 @@ export async function createLobbyWorld({art,world,camEl,lights,attach,held,grip,
         ink.drawImage(im,-w/2,-h/2,w,h);
       }else{
         ink.globalAlpha=Math.min(p/.15,(1-p)/.85);
-        ink.font='600 16px Oswald, sans-serif';ink.letterSpacing='.64px';
-        ink.textAlign='center';ink.textBaseline='middle';
-        ink.fillStyle=e.color||'#ffe08a';
-        ink.shadowColor='rgba(255,140,200,.8)';ink.shadowBlur=6*z*ratio;
-        ink.fillText(e.text,0,6);
+        caption(e,z*ratio);
+        ink.drawImage(e.image,-e.width/2,-32,e.width,64);
       }
       ink.restore();
     }
@@ -431,6 +495,7 @@ export async function createLobbyWorld({art,world,camEl,lights,attach,held,grip,
   function draw({actors,cam,scale,t,standee}){
     if(gl.isContextLost())return;
     stamp=t;
+    repack(actors);
     const ratio=scale*devicePixelRatio;
     if(ratio!==frameScale){
       frameScale=ratio;
@@ -451,12 +516,13 @@ export async function createLobbyWorld({art,world,camEl,lights,attach,held,grip,
       if(f.role==='poll-up'&&!standee)continue;
       items.push(f.role==='poll-trim'&&(scene.hold||scene.roll>0)?{...f,z:1295}:f);
     }
-    for(const w of actors)if(!w.gone&&w.emName&&w.glPose)items.push(w);
+    for(const w of actors)if(!w.gone&&w.emName&&w.glPose&&!w.glPerformer)items.push(w);
     scenery.collect(items,t,cam);
     items.sort((a,b)=>a.z-b.z);
     runs.length=0;
     for(const f of items){
       if(f.gnome){
+        active.keys.add('NiceMeMe');
         const head=atlas.info('NiceMeMe');
         if(head?.frames){
           const width=scene.gnome.width;
@@ -487,7 +553,7 @@ export async function createLobbyWorld({art,world,camEl,lights,attach,held,grip,
       for(let i=0;i<runs.length;i++){
         const start=i?runs[i].start:0,end=runs[i+1]?.start??n/stride;
         gl.bindTexture(gl.TEXTURE_2D,runs[i].tex);
-        gl.drawArrays(gl.TRIANGLES,start,end-start);
+        gl.drawElements(gl.TRIANGLES,(end-start)*1.5,gl.UNSIGNED_SHORT,start*3);
       }
       gl.activeTexture(gl.TEXTURE0);
     }
@@ -496,6 +562,6 @@ export async function createLobbyWorld({art,world,camEl,lights,attach,held,grip,
       draw.checked=true;
     }
   }
-  return {draw,nameWidth,stats:()=>({people,ready,waiting,scenery:scenery.stats(),quads:n/(6*stride),pollOpen:pollOpenNow,
-    atlas:atlas.stats(),size:[canvas.width,canvas.height]})};
+  return {draw,nameWidth,stats:()=>({people,ready,waiting,fixtureBytes,scenery:scenery.stats(),quads:n/(4*stride),pollOpen:pollOpenNow,
+    atlas:{...atlas.stats(),cycles,warming:!!warming},size:[canvas.width,canvas.height]})};
 }
