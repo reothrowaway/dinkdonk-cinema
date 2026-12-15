@@ -5461,3 +5461,18 @@ portable OBS; optional short real-load check only if the gain justifies it. Code
 - Optional installed recording stopped before timing. VLC decode was unconfirmed in the first log and OBS reported
   an unclean shutdown on retry. Restored five original hashes and removed the test recording and copies. Two OBS
   startup markers fall outside the specified edit list. No stream. Branch only for Claude review. No release.
+
+## 15 Dec 2026 - Auditorium perf pass (Astra job 41) live everywhere (Claude)
+
+Owner: "do the auditorium pass". Job 41 (session 01a27b91-…, notes `roxy3d/NOTES-41-auditorium-perf.md`) profiled one
+short tour: the cinema filter was the auditorium's main cost (wide 241-272 fps with a look, 822 without; the GL room
+itself 2 draws/frame, no uploads). Fix: `shared/page-look.js` skips its three green-key steps when no green screen is
+showing (seating, the alpha-keyed film); `auditorium.html` turns the key on for the green screen and the T1-T3 shots
+(`syncScreenKey`). Lobby unaffected (`keyed` = auditorium only). Measured ABBA: uncapped Edge 282.7 -> 372.8 fps (+32%);
+portable OBS GPU time per frame -19 % at 30, -21 % at 60 and uncapped; uncapped OBS throughput flat; worst moving
+light fade still 117 ms (open). The optional real-load recording stopped before its tour; Astra restored and verified
+the owner's OBS/VLC files; Claude removed the two empty OBS run markers it left in `obs-studio/.sentinel` (no Safe
+Mode prompt). An empty `Z:/dd-a41-rec` folder remains (removal blocked by a safety check; harmless).
+Shipped: merged 681d3a5c (backups `backups/preload-15dec2026/*.before-a41`); Claude compared before/after stills (film,
+same look). Hosted: all 14,817 files match by SHA-256. Zip rebuilt (sha256 20fbf01cc988f61e…); fresh-extract smoke:
+auditorium 80 seated, lobby revealed at 7.3 s, no page errors. Worktree and branch removed (merged).
