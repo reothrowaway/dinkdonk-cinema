@@ -5407,3 +5407,14 @@ load logged one 502, a slow /dd/data.json on the fresh server; the endpoint took
 Correction to the earlier entry: the zip ships `screens/cache/dinkdonk.json`, which the default port 18770 reads, so a
 zip user on the normal port already has a saved list; the 36 s wait came from my test port having no cache file. The
 cap still covers a missing or slow list. The live server on 18770 was up during this (owner's); not touched.
+
+## 15 Dec 2026 - Cleanup: experimental lobby worktrees and branches removed (Claude)
+
+Owner: "clean up". Removed the worktrees `standby-rewrite` (experimental/lobby-rewrite, 8.3 GB with local traces),
+`standby-preload` (experimental/room-preload, 3.5 GB) and `standby-glfloor` (experimental/lobby-glfloor, 3.1 GB).
+Both job branches were fully contained in main and are deleted locally and on GitHub; the glfloor spike branch had no
+commits of its own (local only, deleted). Its two untracked spike files, older than the versions now on main, are kept
+in `backups/glfloor-spike-15dec2026/`. Leftover junctions in `standby-rewrite/cache/a33-a37/obs` pointed at the
+portable QA OBS; removed as links only (rmdir), the portable OBS still has all its files (data 2,178, plugins 132).
+Local job traces under those worktrees' `cache/` are gone; notes and evidence are in git. C: now 35.7 GB free. The
+older NAS worktrees were not touched.
