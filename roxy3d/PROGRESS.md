@@ -5316,3 +5316,22 @@ Added lobby-gl-candidate.html on experimental/lobby-rewrite. Kept the live trans
 ### 15 Dec 2026 • Astra 39, uncapped GL stalls
 
 [Trace evidence, installed comparisons and stills](NOTES-39-uncapped-stalls.md). Grouped eight scenery sheets, limited outstanding room work to five fences with a nonblocking yield, and deferred mipmap rebuilds until animated entries are usable. Uncapped GL wide/recovery reached 425/381 presentations/s with 23.8/28.6 ms worst gaps. Fresh first six ready seconds 310/s, but GL took 11.36 s to ready vs HTML 7.17. At 30 fps GL had 0 missing in 9,881, 4.43 ms poll renderer CPU and 41.5 ms worst gap. **Hold promotion.** Uncapped director had a 349.7 ms gap and 183 ms recorded pause. Zoom in, close and return also missed the gap limit. One flight logged 12/12 skips vs HTML 0/0. Owner stopped further work. Verified original files by SHA-256, removed QA copies and 27 recordings, closed job processes and freed ports. Experimental branch only. Weekly usage 49%.
+
+## 15 Dec 2026 - GL lobby promoted to live everywhere (Claude)
+
+Owner: "push it live". Merged `experimental/lobby-rewrite` into main and made `lobby-gl-candidate.html` the live
+`lobby.html` (d3d70271; backup `backups/lobby.html.before-gl-15dec2026`). `?glroom=0` gives the old HTML lobby; WebGL2
+refusal, context loss and atlas overflow fall back to it on their own.
+- Found while testing: for ~5 s after a fresh load, before the WebGL room starts, every GL prop `<img>` (no src on
+  purpose) showed Chromium's grey placeholder border, a screen of white boxes. Fixed with
+  `#stage img:not([src]) { visibility:hidden; }` in lobby.html, the candidate and lobby-qa.html. The props themselves
+  still appear only once the GL room is up (~5 s in a foreground page); the preload work comes next.
+- Also seen: the GL room does not start while its page is a background tab (rAF throttled). OBS sources are fine
+  (job 38 fresh-start and return-cut runs), but hidden browser tabs show the HTML stand-in until focused.
+- Checked: real chat on test ports (relay 18772, server 18771, headless Edge): GL on (gl-lobby2, 43-45 people, ~600
+  scenery textures, 0 page errors), `?glroom=0` HTML fallback looks right. Hosted deployed: all 14,815 built files
+  match the server by SHA-256. Zip rebuilt (`--base-package ../dist/pkg-trim/DinkDonk-Cinema`, 1,555 MB, sha256
+  3eb11fd7e1409a4c…), its lobby.html and GL files = live; fresh-extract smoke test (relay 18775, screens 18776, real
+  chat): lobby in GL with 39 people, auditorium 56 of 135 seated by 50 s, no page errors. Test processes stopped by PID,
+  extract removed.
+- The experimental branch does not have the placeholder fix yet; merge main into it before more GL work there.
