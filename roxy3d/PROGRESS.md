@@ -5395,3 +5395,15 @@ warming (off: no measured gain). Memory: moving street sprites held as page-loca
   dinkdonk.mov data fetch lands (no `cache/dinkdonk-<port>.json` yet; the card waits for the poster/film data). The
   owner's server has its cache, so not seen there. Possible fix: cap that wait (~10 s) and let posters use their text
   fallback.
+
+## 15 Dec 2026 - Loading card: 10 s cap on the film-list wait, live everywhere (Claude)
+
+Owner: "yes cap it". `shared/room-loading.js` (c078bcac): the card stops waiting for the dinkdonk.mov film list after
+10 s; the auditorium screen shows "The feature will begin shortly" until the list lands. Edited on a copy, node --check,
+swapped. Tested with no saved list (test port 18778, no `cache/dinkdonk-18778.json`): auditorium revealed at 10.8 s,
+the list arrived ~40 s in. Hosted deployed: all 14,816 files match by SHA-256. Zip rebuilt (sha256 eec00f0de4600e71…);
+fresh-extract smoke on 18776: auditorium revealed at 10.75 s, 12 seated, no page errors on the second load (the first
+load logged one 502, a slow /dd/data.json on the fresh server; the endpoint took ~17 s).
+Correction to the earlier entry: the zip ships `screens/cache/dinkdonk.json`, which the default port 18770 reads, so a
+zip user on the normal port already has a saved list; the 36 s wait came from my test port having no cache file. The
+cap still covers a missing or slow list. The live server on 18770 was up during this (owner's); not touched.
