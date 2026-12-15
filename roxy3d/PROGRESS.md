@@ -5436,3 +5436,13 @@ use `?fps=0`. Backups in `backups/preload-15dec2026/*.before-fps`.
   smoke: auditorium seated, cap 30/60/uncapped/30, top bar present.
 - The owner's live server (18770) was not listening at the end of this (it was up earlier; not stopped by Claude). The
   top-bar choice needs a server started with the new `shared/settings.js`; OBS sources pick up the cap on refresh.
+
+## 15 Dec 2026 - Astra job 41 started: auditorium performance pass (Claude)
+
+Owner: "do the auditorium pass". The lobby is now the cheap room (GL rewrite, uncapped headless 294-690 fps today), the
+auditorium the heavier one (84-130 fps uncapped in the same rough checks). Brief `roxy3d/ASTRA-41-auditorium-perf.md`
+(11ad2ed9), branch `experimental/auditorium-perf`, worktree `standby-audperf` (from main 18511c8a), new Codex session
+(id in `standby-audperf/roxy3d/rewrite41/astra-run.log`), GPT-6.3 Astra high. Profile first in one short tour (zooms,
+lights down/up, zooms during fades, T1-T3, keyed film, an event, a filter change, the loading reveal; `?fps=0`), rank
+costs, candidates by the same tour ABBA at uncapped/60/30, keep only measured gains with the same look, confirm in the
+portable OBS; optional short real-load check only if the gain justifies it. Codex had reset to 2 %; GPU idle at start.
