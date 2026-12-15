@@ -1153,12 +1153,16 @@
     bridge.key = key;
     ws.send(JSON.stringify({ film, w: innerWidth, h: innerHeight, quad }));
   }
+  function syncScreenKey() {
+    // The shot canvas uses exact green even when it covers an alpha-keyed room.
+    CinemaPageLook.setGreenScreen(shotsActive || (alwaysGreen || filmOnScreen()) && !(bridge.keyed && filmOnScreen()));
+  }
   function screenFill() {
     if (!screenPoly) return;
     const aperture = bridge.keyed && filmOnScreen();
     document.documentElement.classList.toggle('film-aperture', aperture);
     CinemaPageLook.setFilmAperture(aperture);
-    CinemaPageLook.setGreenScreen(alwaysGreen || filmOnScreen());
+    syncScreenKey();
     const parent = aperture ? nameLayer : $('stage');
     if (bubLayer.parentNode !== parent) {
       parent.appendChild(bubLayer);
@@ -5225,6 +5229,7 @@
     // before T1 and back in after T3 (glow, beam and dust follow shotsActive in stepGlow), so nothing pops at the handovers
     shotsOn: (on) => {
       shotsActive = !!on;
+      syncScreenKey();
       bubLayer.style.transition = 'opacity .5s';
       bubLayer.style.opacity = on ? '0' : '';
       for (const a of shotFades) a.cancel();

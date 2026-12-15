@@ -66,7 +66,9 @@
       lensNode = primitive('feDisplacementMap', { in:source, in2:'lens', xChannelSelector:'R', yChannelSelector:'G', scale, result:'curved' });
       source = 'curved';
     }
-    if (keyed) {
+    // The pre-show and transparent film opening have no green screen to extract.
+    // Keep the green clamp below for every auditorium look, including those frames.
+    if (keyed && greenScreen) {
       // Only a pure green source pixel reaches alpha 1. Occluding seat backs, walkers,
       // and their antialiased edges supply their own colors at this point in the composite.
       primitive('feColorMatrix', { in:source, result:'key', values:
@@ -118,10 +120,10 @@
       // otherwise round to the key color when the grade is clamped to eight bits.
       const cap = primitive('feComponentTransfer', { in:'mixed', result:'foreground' });
       element('feFuncG', { type:'table', tableValues:greenTable }, cap);
-      primitive('feComposite', { in:'key', in2:'foreground', operator:'over', result:'keyedRoom' });
+      if (greenScreen) primitive('feComposite', { in:'key', in2:'foreground', operator:'over', result:'keyedRoom' });
       // A blur or VHS echo may spread across the transparent screen. Keep the source
       // alpha, including the antialiasing on foreground heads and seat backs.
-      if (filmAperture) primitive('feComposite', { in:'keyedRoom', in2:'SourceGraphic', operator:'atop' });
+      if (filmAperture) primitive('feComposite', { in:greenScreen ? 'keyedRoom' : 'foreground', in2:'SourceGraphic', operator:'atop' });
     }
     stage.style.filter = 'url(#cinema-page-look)';
   }
@@ -195,12 +197,12 @@
     filmAperture = on;
     reapply();
   }
-  // the auditorium's screen is green (the film, or "Screen always green"): only a borrowed lobby lens cares
+  // The manual screen and rendered shots use a green key. The live aperture uses alpha.
   function setGreenScreen(on) {
     on = !!on;
     if (greenScreen === on) return;
     greenScreen = on;
-    if (shownFrom === 'lobby' || fadeTarget) reapply();
+    if (room === 'auditorium' || shownFrom === 'lobby' || fadeTarget) reapply();
   }
   // The fly-through cut keeps its colors (owner, 7 Dec 2026). hold(true): the lobby keeps the look on screen for the
   // whole flight. borrow(look, ms): the auditorium shows the lobby's look (at the lobby's strength, with its lens) from

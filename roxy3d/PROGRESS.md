@@ -5446,3 +5446,18 @@ auditorium the heavier one (84-130 fps uncapped in the same rough checks). Brief
 lights down/up, zooms during fades, T1-T3, keyed film, an event, a filter change, the loading reveal; `?fps=0`), rank
 costs, candidates by the same tour ABBA at uncapped/60/30, keep only measured gains with the same look, confirm in the
 portable OBS; optional short real-load check only if the gain justifies it. Codex had reset to 2 %; GPU idle at start.
+## 15 Dec 2026 — Job 41, auditorium filter cost (experimental/auditorium-perf)
+
+- Started at 11ad2ed9. Profiled the 2560×1440 room first. Look on/off/on isolated the SVG path. Tested in
+  auditorium-qa.html with a separate script, then brought the checked change to auditorium.html and shared/page-look.js
+  here. Skip green extraction and two composites during seating and alpha film. Keep the clamp, aperture alpha,
+  manual green and T1/T2/T3. No art, timing, resolution, panel or renderer change.
+- Real chat, usually 118 seated. ABBA at fps=0, 60 and 30. Uncapped Edge full presentations 282.7 → 372.8/s,
+  renderer CPU 5.23 → 3.97 ms/full frame, peak board allocation 2,634 → 2,651 MiB. Capped browser CPU per
+  presentation rose slightly. Both rooms passed the final 30 fps filter check. See [measurements and stills](NOTES-41-auditorium-perf.md).
+- Portable OBS held 30 and nearly 60. Estimated board ms/full frame fell 4.81 → 3.92 at 30, 4.46 → 3.53 at 60
+  and 3.54 → 2.81 uncapped. Uncapped throughput was flat at 194.2 → 193.3/s. The moving fade still reached 117 ms.
+  VRAM changes at 30, 60 and uncapped were −64, +6 and −58 MiB.
+- Optional installed recording stopped before timing. VLC decode was unconfirmed in the first log and OBS reported
+  an unclean shutdown on retry. Restored five original hashes and removed the test recording and copies. Two OBS
+  startup markers fall outside the specified edit list. No stream. Branch only for Claude review. No release.
