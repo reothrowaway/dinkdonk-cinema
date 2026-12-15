@@ -216,3 +216,26 @@ GL had 1756 of 12807 presented with missing content, including 593 of 4950 durin
 **First result.** The 2× headroom condition passes in all five views. [Native poll header at the close hold](NOTES-35-evidence/hold-poll.png), separate memory replays. The oversampled single picture is sharp and free of the four-pane seam here. The other targets still fail. The 30 visit reached 40 layers. The wide recovery still costs over 2.5 ms. OBS showed large sustained missing-content bursts in approaches and holds despite much lower close tile usage. At 60, the second approach and hold had 90 consecutive incomplete presented frames. The third hold had another 90, lasting 1.5 s. The uncapped first hold had 622 from 1.58 s to the end. CEF only exposed the frame-wide flag. One possible source is the 1.5 s floating text animation in the camera world. Test that before concluding the poll is responsible.
 
 The 30 visit's first cleanup attempt refused the new window title because the helper still expected A34. The corrected helper verified the A35 title and exact portable PID and closed it before the next rate. The timing windows and memory replay were already complete. No owner OBS was used.
+
+### Follow-up on the sustained OBS misses
+
+Some 60 fps bursts spanned 90 consecutive frames, the lifetime of a 1.5 s floating label. The short ticket toss also generated a camera-world animation and the blanket item rule could hide its sprite. Replaced both in GL mode with one screen-sized transparent surface above the rain and below speech. Its transform cancels the camera, with glyphs rasterized at the current stage × DPR × zoom and the original 2× tickets. Flights follow the original control points, easing and lifetimes. Culling keeps offscreen effects out of the paint path. This adds 14.1 MiB per full-size color buffer at 2560×1440, with actual buffering up to the browser. The canvas approximates the CSS text shadow.
+
+[Popcorn reaction](NOTES-35-evidence/fx-counter.png) from the same paused room, original above candidate. I raised the canvas baseline two logical pixels after this check. The first 60 fps diagnostic (GL only, before that baseline adjustment) had 0 raw missing reports in all 13 windows, down from 430 in the first full gate. The change is evidence for an offscreen animation issue, without a layer ID in the CEF reports to prove causality. For the paired Edge measurement after this group, the first two visits of the fresh full gate form the pair.
+
+| Visit | Crowd | Layers | Tile pool | Poll labels | Raw misses | Reports |
+|---|---:|---:|---:|---:|---:|---:|
+| qa-final-1-dom | 55–55 | 307–371 | 318.43 | 46.02 | 54 | 6229 |
+| qa-final-2-gl | 44–46 | 29–40 | 107.06 | 66.13 | 2 | 35220 |
+
+DOM had 23 of 2781 presented with missing content, including 10 of 1058 during travel. Layers 307–371, median close 318.43 MiB.
+
+GL had 1 of 16909 presented with missing content, including 0 of 6410 during travel. Layers 29–40, median close 107.06 MiB.
+
+| View | Callbacks/s | Ratio | Presented/s | Ratio | p95 | Worst | Main | GPU process | Presented missing |
+|---|---:|---:|---:|---:|---:|---:|---:|---:|---:|
+| wide | 79.67 / 579.47 | 7.27× | 79.01 / 517.84 | 6.55× | 16.80 / 2.70 | 25.40 / 8.50 | 12.42 / 1.70 | 8.63 / 2.42 | 0 / 1 |
+| in | 70.64 / 452.61 | 6.41× | 70.11 / 439.42 | 6.27× | 22.00 / 3.50 | 27.40 / 13.80 | 14.03 / 2.17 | 7.05 / 2.02 | 4 / 0 |
+| hold | 73.92 / 498.91 | 6.75× | 73.48 / 487.58 | 6.64× | 16.70 / 2.60 | 28.00 / 12.20 | 13.40 / 1.97 | 4.01 / 1.79 | 0 / 0 |
+| out | 70.41 / 426.63 | 6.06× | 69.75 / 414.38 | 5.94× | 19.20 / 3.40 | 26.30 / 46.00 | 14.12 / 2.31 | 6.99 / 2.13 | 6 / 0 |
+| wide again | 64.33 / 336.70 | 5.23× | 64.33 / 332.93 | 5.18× | 24.60 / 4.40 | 33.80 / 10.60 | 15.47 / 2.91 | 10.35 / 2.53 | 13 / 0 |

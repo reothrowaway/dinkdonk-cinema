@@ -9,7 +9,7 @@ import assert from 'node:assert/strict';
 import {rpc,sleep,until} from './walker-audit-cdp.mjs';
 
 const [rate,label,...arms]=process.argv.slice(2);
-const edge=rate==='edge', qa=label.startsWith('qa-'),depth=label==='qa-depth',freeze=depth||(label==='qa-freeze'||label==='qa-roll'||label==='qa-life'),picture=label==='picture'||freeze;
+const edge=rate==='edge', qa=label.startsWith('qa-'),depth=label==='qa-depth',freeze=depth||(label==='qa-freeze'||label==='qa-roll'||label==='qa-life'||label==='qa-reaction'),picture=label==='picture'||freeze;
 assert(['edge','30','60','unlimited'].includes(rate)&&/^[a-z0-9-]+$/.test(label));
 if(depth)assert.deepEqual(arms,['gl','gl']);
 if(label==='qa-freeze')assert.deepEqual(arms,['gl']);
@@ -77,7 +77,7 @@ const handler=m=>{
         });
         return true;
       };
-      window.freezeData35=()=>({gnome:gnome&&P(gnome.u,gnome.v),traffic:traffic.filter(v=>!v.gone).map(v=>P(v.u,v.lane)),cat:npcs.map(n=>P(n.u,n.v))});
+      window.freezeData35=()=>({effects:glEffects.map(({x,y,ms})=>[x,y,ms]),gnome:gnome&&P(gnome.u,gnome.v),traffic:traffic.filter(v=>!v.gone).map(v=>P(v.u,v.lane)),cat:npcs.map(n=>P(n.u,n.v))});
       window.frame34=(gl,x,y,z,mqa)=>{
         for(const w of [...figures,...pairedDoubles.values()])w.glLabel=0;
         Object.assign(cam,{x,y,z,mqa});
@@ -290,6 +290,10 @@ async function compareQA(i){
   if(depth){
     await until(async()=>await ev('waitAtDoor34('+!!i+')'),'free walker',12);
     await until(async()=>await ev('!!window.target34'),'real walker through door',70);
+  }
+  if(label==='qa-reaction'){
+    await until(async()=>await ev('freezeData35().effects.some(([x,y,ms])=>ms===1500&&x>100&&x<1820&&y>100&&y<1050)'),'floating reaction',45);
+    await sleep(175);
   }
   if(label==='qa-roll'){
     await ev("void control33({page:'lobby',cmd:'pollscreen',on:false})");

@@ -314,6 +314,9 @@
   #stage.gl-lobby2 :is(#gl-foreground,#gl-walkers) { display:block; }
   #stage.gl-lobby2 #world :is(.w,.gl-static,.walltop,.gl-duplicate,[data-item="payphone"],[data-item="gumball"],[data-item="j6"]) { display:none !important; }
   #stage.gl-lobby2 :is(.proploop,.frontdoor,.gl-piece,.splash) { display:none !important; }
+  #gl-reactions { position:absolute; inset:0; transform-origin:0 0; width:1920px; height:1080px;
+    pointer-events:none; z-index:85000; display:none; }
+  #stage.gl-lobby2 #gl-reactions { display:block; }
   #gl-cloth { display:none; position:absolute; left:870px; top:200px; width:252px; height:288px;
     z-index:1391; pointer-events:none; will-change:transform; }
   #stage.gl-lobby2 #gl-cloth:not([hidden]) { display:block; }
@@ -634,7 +637,7 @@
   const wantWorld = q.get('glroom') === '1';
   const XMAS = q.get('xmas') !== '0' && (!wantWorld || q.has('xmas'));
   let glWorld = null, glFailed = false, glStandee = true, glGust = false;
-  const glSpills = [], glOverlays = [];
+  const glSpills = [], glOverlays = [], glEffects = [];
   const dipKeys = [[0, 0.9], [0.08, 0], [0.16, 0.7], [0.24, 0], [0.46, 0.95], [0.78, 0.3], [0.88, 0], [1, 0]];
   const glLights = {}, glMarks = [], glPropAlpha = {}, glLamps = [], glStickers = [], glWC = {};
   let glNeon = null;
@@ -659,7 +662,7 @@
           leds, signs, props:PROPS, marquee:MARQ, menus:SLOP, stickers:glStickers, wc:glWC,
           posterReady:(s,on)=>s.img.parentElement.classList.toggle('gl-piece',on),
           birds:street2.pigeons, gnome, life:lobbyLife, sign:WET_SIGN,
-          spills:glSpills, overlays:glOverlays, dipKeys,
+          effects:glEffects, spills:glSpills, overlays:glOverlays, dipKeys,
           sky:q.get('sky')!=='0', lifeOn:q.get('life')!=='0',
           plate:()=>'bridge-'+artImgs[0][1].split('/').pop().replace(/(@2x)?\.png$/, ''),
           world, traffic, police:POLICE, sirens }
@@ -1782,7 +1785,13 @@
     while (recentFloats.length && now - recentFloats[0][2] > 1500) recentFloats.shift();   // = animation length
     for (const [fx0, fy0] of recentFloats) if (Math.abs(fx0 - x) < 90 && Math.abs(fy0 - y) < 18) y = fy0 - 20;
     recentFloats.push([x, y, now]);
+    if (glWorld) {
+      const effect={x,y,at:now,ms:1500,text,color,remove(){this.done=true}};
+      glEffects.push(effect);
+      if (bodiesInGL()) return effect;
+    }
     const el = h('div', 'fl', text);
+    if (wantWorld) el.classList.add('gl-piece');
     if (color) el.style.color = color;
     fx.append(el);
     el.animate([
@@ -1795,6 +1804,11 @@
   const floatAt = (w, text, color) => { const [x, y] = screenOf(w); return floatText(x, y - EH - 26, text, color); };
 
   function flyTicket(from, to, torn) {
+    if (glWorld) {
+      const [x,y]=P(from.u,from.v,EH*.6),[toX,toY]=P(to.u,to.v,EH*.5);
+      glEffects.push({x,y,toX,toY,mid:Math.min(y,toY)-40,torn:!!torn,at:performance.now(),ms:650});
+      if (bodiesInGL()) return;
+    }
     const el = itemEl(torn ? 'stub' : 'ticket', torn ? 'ticket torn' : 'ticket');
     const it = ITEMS?.[el.dataset.item];
     if (it) { el.style.position = 'absolute'; el.style.left = `${-it.anchor[0]}px`; el.style.top = `${-it.anchor[1]}px`; }

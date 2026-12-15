@@ -321,6 +321,69 @@ export async function createLobbyWorld({art,world,camEl,lights,attach,held,grip,
   // Keep the shared driver as the source for clocks, poster animation,
   // roll poses, density changes and data. Observe installation and hold
   // visibility only. No layout/style reads while building a frame.
+  // Tickets and short reactions live above rain but below speech. A
+  // camera-sized surface keeps offscreen flights out of the compositor.
+  const fx=document.createElement('canvas'),ink=fx.getContext('2d');
+  if(!ink)throw Error('floating text canvas');
+  fx.id='gl-reactions';
+  camEl.append(fx);
+  const tickets=await Promise.all(['ticket','stub'].map(async name=>{
+    const im=new Image();
+    im.src=scene.dir+art.items[name].file_2x;await im.decode();
+    return {im,...art.items[name]};
+  }));
+  function curve(t,first,second){
+    // Solve the time coordinate of the original CSS easing curve.
+    let a=0,b=1;
+    for(let i=0;i<12;i++){
+      const u=(a+b)*.5,v=1-u;
+      if(u*(3*v*(v*first+u*second)+u*u)<t)a=u;else b=u;
+    }
+    return a*a*(3-2*a);
+  }
+  function reactions(z,dx,dy,ratio,inverse){
+    if(reactions.dirty){
+      ink.resetTransform();ink.clearRect(0,0,fx.width,fx.height);
+      reactions.dirty=false;
+    }
+    if(!scene.effects.length)return;
+    for(let i=scene.effects.length-1;i>=0;i--){
+      const e=scene.effects[i];
+      if(e.done||stamp-e.at>=e.ms)scene.effects.splice(i,1);
+    }
+    for(const e of scene.effects){
+      const t=Math.max(0,(stamp-e.at)/e.ms),ticket=e.ms===650;
+      const p=curve(t,ticket ? .42 : 0,.58),k=Math.min(1,p*2),j=Math.max(0,p*2-1);
+      const x=ticket?e.x+(e.toX-e.x)*p:e.x;
+      const y=ticket?e.y+(e.mid-e.y)*k+(e.toY-e.mid)*j:
+        e.y-10*Math.min(1,p/.15)-28*Math.max(0,(p-.15)/.85);
+      const margin=ticket?40:32;
+      if(x<view.left-220||x>view.right+220||y<view.top-margin||y>view.bottom+margin)continue;
+      if(!reactions.dirty){
+        if(fx.width!==canvas.width||fx.height!==canvas.height){fx.width=canvas.width;fx.height=canvas.height}
+        if(reactions.last!==inverse){fx.style.transform=inverse;reactions.last=inverse}
+        ink.setTransform(ratio*z,0,0,ratio*z,ratio*dx,ratio*dy);
+        reactions.dirty=true;
+      }
+      ink.save();
+      ink.translate(x,y);
+      if(ticket){
+        const {im,w,h,anchor}=tickets[+e.torn];
+        ink.translate(w/2-anchor[0],h/2-anchor[1]);
+        ink.rotate((200*k+180*j)*Math.PI/180);
+        ink.globalAlpha=1-.8*p;
+        ink.drawImage(im,-w/2,-h/2,w,h);
+      }else{
+        ink.globalAlpha=Math.min(p/.15,(1-p)/.85);
+        ink.font='600 16px Oswald, sans-serif';ink.letterSpacing='.64px';
+        ink.textAlign='center';ink.textBaseline='middle';
+        ink.fillStyle=e.color||'#ffe08a';
+        ink.shadowColor='rgba(255,140,200,.8)';ink.shadowBlur=6*z*ratio;
+        ink.fillText(e.text,0,6);
+      }
+      ink.restore();
+    }
+  }
   let pollOpenNow=false;
   function installPoll(){
     const panes=[...world.querySelectorAll('.poll-render-picture')];
@@ -375,6 +438,7 @@ export async function createLobbyWorld({art,world,camEl,lights,attach,held,grip,
     if(inverse!==draw.last){canvas.style.transform=inverse;draw.last=inverse}
     gl.uniform3f(camera,(960-dx)/z,(540-dy)/z,z);gl.uniform1i(pollOpen,pollOpenNow);
     view={left:-dx/z,right:(1920-dx)/z,top:-dy/z,bottom:(1080-dy)/z};
+    reactions(z,dx,dy,ratio,inverse);
     n=ready=waiting=0;
     items.length=0;
     for(const f of fixtures)if(f.role!=='poll-up'||standee)items.push(f);
