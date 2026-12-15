@@ -119,7 +119,12 @@ export const createLobbyAtlas = (() => {
     el.style.cssText = 'position:absolute;left:-9999px;top:0';
     if (pos) el.style.backgroundPosition = pos;   // (as the page sets it inline: an animation would still win)
     if (still) el.style.animation = 'none';
-    doc.body.append(el);
+    // The real face is the only child of its .sb-emote. Sibling selectors
+    // such as AMOGUS:nth-child(6n-5) must see the same index in the probe.
+    const wrap=doc.createElement('span');
+    wrap.className='sb-emote';
+    wrap.append(el);
+    doc.body.append(wrap);
     try {
       const cs = doc.defaultView.getComputedStyle(el);
       const w = parseFloat(cs.width), h = parseFloat(cs.height);
@@ -128,7 +133,7 @@ export const createLobbyAtlas = (() => {
       const bg = still && window.SB?.sleepInfo?.(name, url)?.bg;
       if (bg) el.style.backgroundPosition = bg;
       const origin = cs.transformOrigin.split(/\s+/).map((v) => parseFloat(v) || 0);
-      const read = (ms) => ({ pos: cs.backgroundPosition, bs: cs.backgroundSize, tf: still ? 'none' : cs.transform, op: parseFloat(cs.opacity) || 1, ms });
+      const read = (ms) => ({ pos: cs.backgroundPosition, bs: cs.backgroundSize, tf: still ? 'none' : cs.transform, op: parseFloat(cs.opacity) || 1, hue: /^hue-rotate\(/.test(cs.filter) ? cs.filter : '', ms });
       const anims = el.getAnimations().filter((a) => a.effect);
       let samples;
       if (anims.length) {
@@ -152,7 +157,7 @@ export const createLobbyAtlas = (() => {
         }
       } else samples = [read(1000)];
       return { url, w, h, origin, samples };
-    } finally { el.remove(); }
+    } finally { wrap.remove(); }
   }
   async function plainFrames(src, type) {
     let frames = type ? await decodeFrames(src, type) : null;
@@ -210,8 +215,8 @@ export const createLobbyAtlas = (() => {
       return { sx: wrap(-px / kx, nw, s.w / kx), sy: wrap(-py / ky, nh, s.h / ky), sw: s.w / kx, sh: s.h / ky };
     };
     const frames = gif
-      ? gif.map((g) => ({ src: g.src, ...rect(g.src, s.samples[0]), tf: s.samples[0].tf, op: s.samples[0].op, ms: g.ms }))
-      : s.samples.map((smp) => ({ src: base, ...rect(base, smp), tf: smp.tf, op: smp.op, ms: smp.ms }));
+      ? gif.map((g) => ({ src: g.src, ...rect(g.src, s.samples[0]), hue: s.samples[0].hue, tf: s.samples[0].tf, op: s.samples[0].op, ms: g.ms }))
+      : s.samples.map((smp) => ({ src: base, ...rect(base, smp), hue: smp.hue, tf: smp.tf, op: smp.op, ms: smp.ms }));
     return { w: s.w, h: s.h, origin: s.origin, frames, url: s.url, skipLids: frame && !selected };
   }
 
@@ -295,9 +300,9 @@ export const createLobbyAtlas = (() => {
               ctx.translate(-job.origin[0], -job.origin[1]);
             }
             ctx.globalAlpha = fr.op;
-            if (tint) ctx.filter = tint;
+            if (tint || fr.hue) ctx.filter = tint || fr.hue;
             ctx.drawImage(fr.src, fr.sx, fr.sy, fr.sw, fr.sh, 0, 0, w, h);
-            if (tint) ctx.filter = 'none';
+            if (tint || fr.hue) ctx.filter = 'none';
             if (sleeper && !job.skipLids) window.SB?.drawSleepLids?.(ctx, sleeper, job.url);
           } else if (!item) {
             ctx.fillStyle = 'rgba(30,26,48,.85)';

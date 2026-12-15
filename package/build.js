@@ -23,6 +23,10 @@ const base = baseIndex === -1 ? null : path.resolve(args[baseIndex + 1]);
 if (base && (!fs.existsSync(path.join(base, 'START.bat')) || [path.relative(OUT, base), path.relative(base, OUT)].some(p => !p || (!path.isAbsolute(p) && p.split(path.sep)[0] !== '..')))) {
   throw Error('The base package and output must be separate package directories.');
 }
+// Isolated GL rehearsal only. Never replace a release, a previous build or a live file.
+const glQA = args.includes('--gl-qa');
+if (glQA && (!base || !args.includes('--out') || !OUT.startsWith(path.join(STANDBY, 'cache') + path.sep) ||
+    fs.existsSync(OUT) || fs.existsSync(OUT + '.zip'))) throw Error('Use --base-package and a fresh --out under cache/ for --gl-qa');
 const template = base && path.join(base, 'obs', 'DinkDonk Cinema 1440p.json');
 const RELAY = base ? path.join(base, 'chat-relay') : path.join(process.env.USERPROFILE || '', 'Desktop', 'customchat', 'destinygg-obs-overlay');
 const OBS_SCENES = template || path.join(process.env.APPDATA || '', 'obs-studio', 'basic', 'scenes', 'Moobies_1440p_poll.json');
@@ -64,7 +68,7 @@ fs.mkdirSync(SCREENS, { recursive: true });
 // (movie-suggest.js + movie-test-list.js: chat movie suggestions, required by the server since 15 Nov 2026)
 for (const f of ['lobby.html', 'auditorium.html', 'control.html', 'standby-server.js', 'dinkdonk.js', 'poll-draft.js', 'movie-suggest.js', 'movie-test-list.js', 'obs-bridge.js', 'lan-proxy.js',
   'userscripts/dinkdonk-poll-draft.user.js']) {
-  copy(path.join(STANDBY, f), path.join(SCREENS, f));
+  copy(path.join(STANDBY, glQA && f === 'lobby.html' ? 'lobby-qa.html' : f), path.join(SCREENS, f));
 }
 copyTree(path.join(STANDBY, 'shared'), path.join(SCREENS, 'shared'));
 copyTree(path.join(STANDBY, 'assets'), path.join(SCREENS, 'assets'));

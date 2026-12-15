@@ -316,7 +316,7 @@
   #stage.gl-lobby2.gl-flying :is(#gl-foreground,#gl-walkers,#gl-reactions,#gl-cloth) { display:none !important; }
   #stage.gl-lobby2 :is(#gl-foreground,#gl-walkers) { display:block; }
   #stage.gl-lobby2 #world :is(.w:not(.gl-performer),.gl-static,.walltop,.gl-duplicate,[data-item="payphone"],[data-item="gumball"],[data-item="j6"]) { display:none !important; }
-  #stage.gl-lobby2 :is(.xa-car,.xa-shadow,.proploop,.frontdoor,.gl-piece,.splash) { display:none !important; }
+  #stage.gl-lobby2 :is(.scuffle.sims,.xa-car,.xa-shadow,.proploop,.frontdoor,.gl-piece,.splash) { display:none !important; }
   #gl-reactions { position:absolute; inset:0; transform-origin:0 0; width:1920px; height:1080px;
     pointer-events:none; z-index:85000; display:none; }
   #stage.gl-lobby2 #gl-reactions { display:block; }
@@ -662,7 +662,7 @@
       glWorld = await mod.createLobbyWorld({art,world,camEl,lights:glLights,attach:ATTACH,held:HELD,grip:UMB_GRIP,fail:fallbackWorld,
         scene: { art, dir:ART, pack:ART_DIR, winter:XA, gifts:xmasLife.gifts, loops:propLoops, npcs, shots, front:FRONT, box:FRONT_BOX, frontHeight:FRONT_Z,
           depth, P, marks:glMarks, lights:glPropAlpha, neon:()=>glNeon, lamps:glLamps,
-          leds, signs, props:PROPS, marquee:MARQ, menus:SLOP, stickers:glStickers, wc:glWC,
+          leds, signs, cloud:()=>fight?.glCloud, props:PROPS, marquee:MARQ, menus:SLOP, stickers:glStickers, wc:glWC,
           posterReady:(s,on)=>s.img.parentElement.classList.toggle('gl-piece',on),
           birds:street2.pigeons, gnome, life:lobbyLife, sign:WET_SIGN,
           effects:glEffects, spills:glSpills, overlays:glOverlays, dipKeys,
@@ -3703,11 +3703,11 @@
       w.glLabel = clamp((w.glLabel ?? 0) + (w.nameOn ? dt : -dt) / .4, 0, 1);
     }
     // The short shows attach SVG, animated costumes and props to the original body.
-    // Let its own DOM carry those, including KO and visibility changes. Doorway
-    // crossings, dancers and the portal keep their projected GL poses.
+    // Keep an entire shrinking body (including the name) above its portal.
     if (glWorld) {
       const role = lobbyEvents?.performer(w);
       const html = !!(w.reeducating || w.fighting ||
+        eventPose?.overRing ||
         role === 'infinity-foyer' || role === 'glyph-cascade' || role === 'marquee-photo' || role === 'quickdraw');
       if (html !== !!w.glPerformer) {
         w.glPerformer = html;
@@ -3785,7 +3785,7 @@
   function showNames() {
     const shown = [];
     const list = [];
-    for (const w of figures) if (w.nameWant && !w.gone) list.push(w); else if (w.nameOn !== false && !w.staff) { w.nameOn = false; if (!bodiesInGL()) w.nm.style.opacity = '0'; }
+    for (const w of figures) if (w.nameWant && !w.gone) list.push(w); else if (w.nameOn !== false && !w.staff) { w.nameOn = false; if (!bodiesInGL() || w.glPerformer) w.nm.style.opacity = '0'; }
     list.sort((a, b) => nameRank(b) - nameRank(a));
     for (const w of list) {
       if (w.nmW == null) continue;   // measured in measurePending() (next frame)
@@ -3794,7 +3794,7 @@
       const pad = NAMES === 'always' && !w.nameOn ? 12 : 0;
       const clash = shown.some((o) => r[0] < o[2] + 2 + pad && r[2] > o[0] - 2 - pad && r[1] < o[3] + pad / 2 && r[3] > o[1] - pad / 2);
       if (!clash) shown.push(r);
-      if (!clash !== w.nameOn) { w.nameOn = !clash; if (!bodiesInGL()) w.nm.style.opacity = clash ? '0' : '1'; }
+      if (!clash !== w.nameOn) { w.nameOn = !clash; if (!bodiesInGL() || w.glPerformer) w.nm.style.opacity = clash ? '0' : '1'; }
     }
   }
   function placeBubble(w, dt) {
@@ -7169,6 +7169,7 @@ void main() {
       // the cloud rolls about on the spot and puffs
       const tc = (t - ARGUE) / 1000;
       const ox = Math.sin(tc * 5.1) * 9 + Math.sin(tc * 13.7) * 3, oy = Math.cos(tc * 4.3) * 4 + Math.sin(tc * 11.3) * 2;
+      if (wantWorld) f.glCloud = {x:cx + ox,y:cy + oy,z:+f.cloud.style.zIndex,tc,puffs:f.puffs};
       f.cloud.style.transform = `translate(${(cx + ox).toFixed(1)}px, ${(cy + oy).toFixed(1)}px)`;
       f.puffs.forEach((pf, i) => { const ph = tc * (6 + i * 0.9) + i * 1.7; pf.style.transform = `translate(${(Math.sin(ph) * 4).toFixed(1)}px, ${(Math.cos(ph * 1.3) * 3).toFixed(1)}px) scale(${(1 + Math.sin(ph * 1.7) * 0.1).toFixed(3)})`; });
       // fists, feet, stars and symbols fly out of it
@@ -7192,6 +7193,7 @@ void main() {
       // the cloud clears with a last puff
       const c = f.cloud;
       f.cloud = null;
+      if (f.glCloud) f.glCloud.fade = performance.now();
       c?.animate([{ opacity: 1 }, { opacity: 0 }], { duration: 400 }).finished.then(() => c.remove(), () => c.remove());
       for (const w of [f.a, f.b]) w.el.style.visibility = '';
       const yee = isYee(f.a.emName) ? f.a : f.b, pepe = yee === f.a ? f.b : f.a;
@@ -7238,7 +7240,10 @@ void main() {
 
   const nativeIncidents = {
     'yee-vs-pepe': {
-      automatic: FIGHT_ON, anchor: () => FIGHT_ON ? (XMAS ? SNOW_AT : FIGHT_AT) : null, minCast: 2, duration: XMAS ? 18 : 15,
+      automatic: FIGHT_ON, anchor: () => FIGHT_ON ? (XMAS ? SNOW_AT : FIGHT_AT) : null, minCast: 2,
+      // Snow completes only after 3.5 + 8.5 + 6 s. The watchdog runs before
+      // the fight on each frame. Leave room for it to signal completion.
+      duration: XMAS ? (wantWorld ? 20 : 18) : 15,
       ownsFollow: () => fight?.shot && fight.shot === director.follow,
       selectCast(candidates, anchors, named, cue) {
         if (cue?.manual) return manualFightPair(candidates);

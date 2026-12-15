@@ -422,6 +422,9 @@ export function createLobbyEvents({world,project,toScreen,depth,walkers,anchors,
         y:e.center[1]+(1-pull)*(dy*Math.cos(a)+dx*Math.sin(a)*.45),scale:1-pull,tilt:pull*85};
     }else p={...common,x:mix(e.prize[0],x,home),y:mix(e.prize[1],y,home)-Math.sin(out*Math.PI)*35,
       scale:out,tilt:Math.sin(out*Math.PI)*-22};
+    // Only the cast crossing the SVG ring needs to share its stacking
+    // context. Keep the rest of the spiral behind room fixtures in GL.
+    if(p)p.overRing=Math.abs(p.x-e.center[0])<135 && Math.abs(p.y-e.center[1])<115;
     return p;
   }
   function concealed(w){

@@ -498,6 +498,28 @@ export async function createScenery(gl,state,fail){
       if(g)sheet(art.items.gift_floor,g.x,g.y,g.z,0,Math.min(1,(stamp-g.at)/300));
     }
   }
+  // Match the eight CSS puffs in the rainy fight. Sort them at the cloud's
+  // world depth so the witnesses keep their usual occlusion and name tags.
+  function dust(cloud){
+    if(!cloud)return;
+    const alpha=cloud.fade?Math.min(1,1-(stamp-cloud.fade)/400):1;
+    if(alpha<=0)return;
+    const {x,y,z,tc,puffs}=cloud;
+    for(const [i,p] of puffs.entries()){
+      const w=parseFloat(p.style.width),h=parseFloat(p.style.height);
+      const tex=paint('puff'+w,0,w+24,h+24,c=>{
+        c.beginPath();c.ellipse(12+w/2,12+h/2,w/2,h/2,0,0,2*Math.PI);
+        const a=12+w*.38,b=12+h*.32;
+        const g=c.createRadialGradient(a,b,0,a,b,Math.hypot(w*.62,h*.68));
+        g.addColorStop(0,'#fbf7ee');g.addColorStop(.55,'#e2d8c4');g.addColorStop(1,'#b9ac93');
+        c.fillStyle=g;c.shadowColor='rgba(0,0,0,.35)';c.shadowBlur=12;c.shadowOffsetY=4;c.fill();
+      });
+      const phase=tc*(6+i*.9)+i*1.7,k=1+Math.sin(phase*1.7)*.1;
+      const cx=x-85+parseFloat(p.style.left)+w/2+Math.sin(phase)*4;
+      const cy=y-104+parseFloat(p.style.top)+h/2+Math.cos(phase*1.3)*3;
+      sprite(tex,cx-(w+24)*k/2,cy-(h+24)*k/2,(w+24)*k,(h+24)*k,z,alpha);
+    }
+  }
   function collect(items,t,cam){
     queue=items;stamp=t;fade=cam.mqa??1;
     const dip=state.neon();
@@ -520,6 +542,7 @@ export async function createScenery(gl,state,fail){
     }
     for(const s of state.shots)sheet(s.spec,s.x,s.y,s.z,Math.floor(s.t*(s.spec.fps||24)),1,s.additive);
     if(winter.on)christmas();
+    dust(state.cloud());
     ground();leaves();traffic();lettering();extras(pink);projection();street();
   }
   if(gl.getError()!==gl.NO_ERROR)throw Error('scenery upload');

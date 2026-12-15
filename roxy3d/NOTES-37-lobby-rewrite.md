@@ -52,3 +52,50 @@ The first run failed on private bytes. No loss or console error in either hour. 
 For the repeat I cached native LED columns (bounded by the seven-dot masks per color), skipped redundant bubble and hidden winter transforms, explicitly released expired caption backing stores and guarded against individual cells wider than the texture. I also sampled the compositor layer tree once a minute instead of keeping a continuous inspector stream. With A37_HEAP=1, non-deterministic browser dumps taken *after* minutes 1, 15, 30, 45 and 59 showed 257 MiB committed to Blink at all five readings, 77–81 MiB in V8 and 24–29 MiB in the resource cache. No forced collections. The second run met the 5% criterion, at a higher absolute private footprint and with fewer people (37 peak versus 47). That verifies a plateau in this run. It does not isolate a unique cause of the earlier growth or prove a lower memory ceiling.
 
 Frozen wide and 2.6x comparisons in local cache/a37/last-wide.png and last-close.png show the same populated room. Mean RGB differences were 0.83 and 2.85 out of 255. Some animated faces and edges under the faded canopy differ. The comparison keeps both render paths available for the same instant. It also recovered into HTML after forced context loss.
+
+## B. QA and delivery rehearsal
+
+The test room uses real DGG arrivals with everyone=1, Christmas by default, rain via xmas=0. Local `glfloor-qa.mjs` drives control-qa.html. It blocks the three owner ports. No panel file or live scene edits.
+
+### Panel
+
+Switched the target room both ways and confirmed each of 13 lobby looks and Off with the auditorium left independently on Miami dusk. Checked the default 30 s automatic change. The filter surrounds the stage containing the GL surface. Tested camera director on and off, random follow, wide, poll close-up and return, automatic events both ways, manual cues, all three bubble positions and six styles, count, all name modes, crowd, queue, janitor, weather, mist, front fade, zoom and both custom marquee lines. A saved eight-film draft produced the poll cards, the open voting display and the closed cloth in the QA room. Three automatic lobby posters reached the renderer.
+
+The old appearance selector is retired in shared/settings.js. Neither panel offers a Christmas switch, a local vote button or a file upload for movie posters. The season is a URL choice. Only the local draft's state was changed to exercise the voting screen. No external vote, poll creation or file upload. Local stills include `cache/a37/panel-{marquee,poll,vote,wide}.png`.
+
+### Event review
+
+I took the two blocking points from the independent job 36 review. The event driver now marks the part of the Black Hole spiral crossing the SVG ring. Only there do the cast use their original transformed bodies, with their own name and visibility. Outside the ring the GL name scales around the foot with the emote. For the rainy fight, the same eight puff positions, motion, CSS colors and dimensions now render at the fight's world depth. Moving witnesses to a DOM overlay instead caused them to cover the claw machine, so I dropped that approach. The snowball cue used to time out at exactly 18 s, before the next tick could report a completed 3.5 + 8.5 + 6 s sequence. GL now allows 20 s without lengthening the show. The retry finished.
+
+[Black Hole](NOTES-37-evidence/black-hole.png) and [rain fight](NOTES-37-evidence/cloud.png) show HTML above GL from the same paused action. In the first pair the tiny walkers are visible on the lip of the ring. In the second the bystanders in front of the puffs remain readable. The [Reeducate comparison](NOTES-37-evidence/reeducate.png) catches the burst on a different real guest. The lettering animation advances slightly between captures.
+
+DGG's AMOGUS uses an nth-child hue filter. The probe now samples the single child inside the same wrapper as the visible emote and bakes the CSS hue into the atlas. I did not force a particular emote, cast or route. The previous edge cases with a guest behind the snowman, the glass and the claw, shifted ducks, or a very faint name cannot be ruled out with different guests. The speech and animation frames in a frozen pair can differ. This is not a pixel match. The portal and cloud were the priority.
+
+### Local clips for Claude
+
+All files below are relative to `cache/a37/obs/recordings/`. Verified 1920×1080 at 30 fps. Times in seconds are approximate cue observations in each recording, with lead-in and tail outside them. Reviewed decoded frames across every clip. Use the complete takes listed here. Earlier interrupted takes remain private. One rain cue lost the house phase during the package build and was repeated successfully. Reeducate waited for a live eligible guest.
+
+| Action | MKV | Action interval | Decoded check |
+|---|---|---|---|
+| marquee-photo | `2026-12-15 08-09-33.mkv` | 8.52–20.59 | Three people group for the print. Card appears above the crowd. |
+| black-hole | `2026-12-15 08-10-05.mkv` | 2.48–20.59 | 34 participants. The ring now contains the shrinking cast and names. |
+| mirrorball | `2026-12-15 08-10-37.mkv` | 9.54–23.68 | 18 dancers, ball, light patch and changing floor poses. Patch timing can differ. |
+| infinity-foyer | `2026-12-15 08-11-13.mkv` | 6.9–21.86 | Doorway loop, disappearing body and repeated return visible. |
+| glyph-cascade | `2026-12-15 08-11-46.mkv` | 8.22–21.87 | Eight cards spell PEPE WINS in order. Street occlusion still needs close review. |
+| restroom-gag | `2026-12-15 08-12-54.mkv` | 14.23–30.67 | Two guests, approach and reaction at the stalls. |
+| quickdraw | `2026-12-15 08-13-36.mkv` | 3.24–13.44 | Both duelists, costumes and DRAW/BANG readable above the room. |
+| aristortle | `2026-12-15 08-14-02.mkv` | 2.46–32.98 | Road crossing and reaction with moving traffic. No named actor required. |
+| yee-vs-pepe | `2026-12-15 08-16-44.mkv` | 5.88–23.73 | Christmas costumes, snowballs, KO and banner, finished after timeout fix. |
+| flight | `2026-12-15 08-22-25.mkv` | 3.79–71.2 | Lobby, flight, populated auditorium, warm return and populated lobby. |
+| cloud | `2026-12-15 08-24-08.mkv` | 3.51–16.58 | Rain, solid fight puffs, front spectators, KO and banner. |
+| reeducate | `2026-12-15 08-25-15.mkv` | 4.31–14.77 | Eligible real Yee, transformation and victory text with camera recovery. |
+
+The return test used a local stand-in at 18783 for the bridge's warm and cut requests, with an OBS Lua timer switching the actual disposable scenes. The auditorium source was kept warm offscreen. Draw count stopped while the GL canvas was hidden and resumed with live actors. Consecutive frames around 69 seconds show a direct cut to an occupied lobby with speech. The QA lobby loads transition-qa.js. The candidate uses the live transition.js and needs the live collection checked at promotion.
+
+### Remaining checks
+
+- [Native walker crops](NOTES-37-evidence/looks-walk.png) show Off, Anamorphic neon, 35 mm midnight and Neon rain in reading order. Both figures and text receive the filter. With xmas=0 the same panel path passed a shorter look, marquee, bubbles, weather, camera and voting-display pass.
+- A page-scoped WebGL2 refusal, WEBGL_lose_context on the populated lobby and a 256×256 atlas override each reloaded glroom=0 in the same season with 60 HTML walker elements and no JS exceptions or console errors. The context test had 55 people before loss. The real chat load reached 56 on the picture pass. No fake flood or extrapolation to a larger crowd.
+- Both builds include `shared/gl-lobby2.js`, `shared/gl-lobby-emotes.js` and `shared/gl-lobby-scenery.js` via the shared tree and the updated `concepts/cinema-mods/lobby-events.js` via cinema-release.js. The last file exposes the performer role and the crossing marker. No other event file changed.
+- `package/art.js` adds `_depth@2x.png`, `_depth2@2x.png`, `foreground@2x.png` and `pieces.json` in **each** of `roxy3d/out10tdepth/` and `roxy3d/out10x9depth/`, plus `roxy3d/out10bounds/out10t-bounds.json` and `roxy3d/out10bounds/out10x9-bounds.json`. All ten exist in the 14,655-entry list also used by web/build.js. Hosted list only, no deployment.
+- Built `node package/build.js --base-package ../dist/pkg-trim/DinkDonk-Cinema --out cache/a37/package-final/DinkDonk-Cinema --gl-qa`. The rehearsal switch is restricted to new scratch outputs and maps lobby-qa.html to lobby.html. Normal builds still take the live file. Extracted the 1,555 MiB ZIP into cache/a37/extracted-final and matched SHA-256 for the QA page and all 14 files above. Port 18784, real relay 18781, glroom=1. The fresh package reached 22 ready GL actors and 12 seated in auditorium draft 16. Stills and console passed. Stopped the test server.

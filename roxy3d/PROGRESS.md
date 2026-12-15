@@ -5188,3 +5188,7 @@ The independent poll close showed a winter garland across the posters. Moved the
 ### 15 Dec 2026 • Astra 37A, GL lobby hitches and soak
 
 On experimental/lobby-rewrite only. Isolated the delayed Chromium discardable-memory purge after the old rainy HTML preload, cut atlas staging, repeated lettering and hidden DOM work. Seven Christmas GL-first cycles at each OBS rate peaked at 41.9 / 23.4 / 27.6 ms (30 / 60 / uncapped), zero incomplete in 29,341 presentations. HTML-first navigation can still hitch. Three Edge visits had 12 incomplete in 38,102. First hour failed the private-memory check. After changes, eight repacks over another hour passed (+0.60% dedicated, +1.39% renderer private, higher absolute private footprint). See [measurements and limitations](NOTES-37-lobby-rewrite.md). QA opt-in only. Panel, events, package and candidate follow.
+
+### 15 Dec 2026 • Astra 37B, QA room and scratch package
+
+Fixed Black Hole stacking and name scale, rain fight depth, CSS emote sampling and the winter fight timeout on the GL path. Real-chat Christmas and rain panel checks, all nine event clips plus Reeducate, rain fight and two-room flight, three forced HTML fallback paths, ZIP hash and fresh seating checks passed. [Frozen pairs, local clip list, control limits and residual review items](NOTES-37-lobby-rewrite.md). Shared package/web art list covers both seasons. No release or deploy. Candidate gate follows.

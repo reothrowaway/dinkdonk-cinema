@@ -30,7 +30,7 @@ for($i=0;$i -lt 100;$i++){
   if($proc.HasExited){throw 'OBS startup failed'}
   try{
     $tabs=Invoke-RestMethod 'http://127.0.0.1:18789/json/list' -TimeoutSec 1
-    if(@($tabs | Where-Object url -like 'http://127.0.0.1:18782/*.html?*').Count -eq 1){break}
+    if(@($tabs | Where-Object url -like 'http://127.0.0.1:18782/*.html?*').Count -ge 1){break}
   } catch {}
   Start-Sleep -Milliseconds 400
 }

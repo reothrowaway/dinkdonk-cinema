@@ -243,7 +243,7 @@ export async function createLobbyWorld({art,world,camEl,lights,attach,held,grip,
     metrics.font=font;
     return Math.ceil(metrics.measureText(w.nick).width)+8;
   }
-  function label(w,x,y,z,alpha){
+  function label(w,x,y,z,alpha,scale){
     const width=w.nmW||nameWidth(w);
     const ink=w.rare==='gold'?'#ffd75a':w.rare==='purple'?'#d9a8ff':w.glInk;
     const inf=atlas.custom('nm:'+ink+':'+w.nick+':'+width,width+8,23,2,ctx=>{
@@ -259,7 +259,7 @@ export async function createLobbyWorld({art,world,camEl,lights,attach,held,grip,
       ctx.shadowColor=w.rare?ink:'#000';ctx.shadowBlur=w.rare?10:4;
       ctx.fillText(w.nick,4+width/2,12);
     });
-    if(inf)quad(x-inf.w/2,y+3,inf.w,inf.h,inf.frames[0],z,0,alpha);
+    if(inf)quad(x-inf.w*scale/2,y+3*scale,inf.w*scale,inf.h*scale,inf.frames[0],z,0,alpha);
   }
   function aura(w,x,y,z,alpha){
     const ink=w.rare==='purple'?'200,140,255':'255,205,70';
@@ -375,7 +375,7 @@ export async function createLobbyWorld({art,world,camEl,lights,attach,held,grip,
     }
     if(w.wet)drawBody(y);
     drawBody(0);
-    if(!w.staff&&w.glLabel>0)label(w,x,y,z,alpha*w.glLabel);
+    if(!w.staff&&w.glLabel>0)label(w,x,y,z,alpha*w.glLabel,sx);
     clip=none;
   }
   // Keep the shared driver as the source for clocks, poster animation,
