@@ -4,7 +4,7 @@ import path from 'node:path';
 import assert from 'node:assert/strict';
 const [rate]=process.argv.slice(2);
 assert(['30','60','unlimited'].includes(rate));
-const name=process.env.A36==='1'?'A36':process.env.A35==='1'?'A35':'A34';
+const name=process.env.A37==='1'?'A37':process.env.A36==='1'?'A36':process.env.A35==='1'?'A35':'A34';
 const root=path.resolve('cache/'+name.toLowerCase()+'/obs'), base=path.resolve('../standby/roxy3d/qa-night/obs-portable');
 const cfg='config/obs-studio/';
 const original=file=>fs.readFileSync(path.join(base,cfg,file),'utf8').replace(/^\uFEFF/,'');
@@ -24,6 +24,7 @@ for(const file of ['global.ini','user.ini']){
   put(file,original(file).replace(/^(Profile|ProfileDir|SceneCollection|SceneCollectionFile)=.*$/gm,
     (s,k)=>k+'='+name+(s.endsWith('.json')?'.json':'')));
 }
+if(name==='A37')fs.writeFileSync('cache/a37/wait.html','<!doctype html><title>QA source ready</title>');
 const rec=root.replaceAll('\\','/')+'/recordings';
 let ini=original('basic/profiles/QA/basic.ini');
 for(const [k,v] of Object.entries({Name:name,OutputCX:2560,OutputCY:1440,FilePath:rec,RecFilePath:rec,FFFilePath:rec,
@@ -67,7 +68,7 @@ for(const s of sc.sources){
   else {
     assert.equal(s.id,'browser_source');
     Object.assign(s.settings,{
-      url:'http://127.0.0.1:18782/lobby-qa.html?everyone=1&xmas=0&relay=127.0.0.1:18781&bridge=0&flybridge=127.0.0.1:18783&ctl=0&director=0&fit=cover',
+      url:process.env.A37_EMPTY==='1'?'http://127.0.0.1:18782/cache/a37/wait.html?everyone=1':'http://127.0.0.1:18782/lobby-qa.html?everyone=1&xmas=0&relay=127.0.0.1:18781&bridge=0&flybridge=127.0.0.1:18783&ctl=0&director=0&fit=cover',
       width:2560,height:1440,shutdown:false,restart_when_active:false,fps_custom:rate!=='60',fps:rate==='unlimited'?1000:+rate
     });
   }

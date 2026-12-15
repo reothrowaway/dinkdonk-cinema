@@ -8,7 +8,7 @@ const phase4=process.env.A36==='1';
 if((phase4||process.env.A35==='1')&&process.env.A35_PRESENTED==='1'){
   const group=process.env.A35_GROUP;
   if(group)assert(/^[a-z]+$/.test(group));
-  const [header,...data]=readFileSync((phase4?'cache/a36/qa-':'cache/a35/qa-')+(group?group+'-':'')+'windows.csv','utf8').trim().split('\n');
+  const [header,...data]=readFileSync((process.env.A37==='1'?'cache/a37/qa-':phase4?'cache/a36/qa-':'cache/a35/qa-')+(group?group+'-':'')+'windows.csv','utf8').trim().split('\n');
   const h=header.split(',').indexOf('presentedMissing');
   assert(h>=0);
   for(const line of data){
@@ -18,7 +18,7 @@ if((phase4||process.env.A35==='1')&&process.env.A35_PRESENTED==='1'){
 }
 const tags=process.argv.slice(2);
 assert(tags.length && tags.every(s=>/^[a-z0-9-]+-(gl|dom)$/.test(s)));
-const read=tag=>JSON.parse(readFileSync((phase4?'cache/a36/':process.env.A35==='1'?'cache/a35/':'cache/a34/')+tag+'.json'));
+const read=tag=>JSON.parse(readFileSync((process.env.A37==='1'?'cache/a37/':phase4?'cache/a36/':process.env.A35==='1'?'cache/a35/':'cache/a34/')+tag+'.json'));
 const med=list=>{
   const a=list.toSorted((a,b)=>a-b);
   return (a[Math.floor((a.length-1)/2)]+a[Math.floor(a.length/2)])/2;

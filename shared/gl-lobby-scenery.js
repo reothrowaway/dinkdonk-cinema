@@ -27,7 +27,8 @@ export async function createScenery(gl,state,fail){
     if(mips)gl.generateMipmap(gl.TEXTURE_2D);
     gl.pixelStorei(gl.UNPACK_PREMULTIPLY_ALPHA_WEBGL,false);
     gl.activeTexture(gl.TEXTURE0);
-    if(first&&gl.getError()!==gl.NO_ERROR)throw Error('scenery upload');
+    // Never synchronously drain the GPU queue inside an active frame.
+    // The full initial upload is checked once before the first draw.
     return tex;
   }
   const blank=upload({},new OffscreenCanvas(1,1)).handle;
@@ -521,5 +522,6 @@ export async function createScenery(gl,state,fail){
     if(winter.on)christmas();
     ground();leaves();traffic();lettering();extras(pink);projection();street();
   }
+  if(gl.getError()!==gl.NO_ERROR)throw Error('scenery upload');
   return {collect,blank,stats:()=>({textures:textures.size,bytes,posters:state.signs.filter(s=>s.ready).length})};
 }

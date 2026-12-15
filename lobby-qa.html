@@ -658,7 +658,7 @@
       if (!art || !['out10t','out10x9'].includes(ART_DIR) || (!WINTER && !art.umbrella) || !art.items || q.get('bridge') === '1') {
         return fallbackWorld('no matching depth bake');
       }
-      const [,mod] = await Promise.all([import('./shared/gl-emotes.js'),import('./shared/gl-lobby2.js')]);
+      const mod = await import('./shared/gl-lobby2.js');
       glWorld = await mod.createLobbyWorld({art,world,camEl,lights:glLights,attach:ATTACH,held:HELD,grip:UMB_GRIP,fail:fallbackWorld,
         scene: { art, dir:ART, pack:ART_DIR, winter:XA, gifts:xmasLife.gifts, loops:propLoops, npcs, shots, front:FRONT, box:FRONT_BOX, frontHeight:FRONT_Z,
           depth, P, marks:glMarks, lights:glPropAlpha, neon:()=>glNeon, lamps:glLamps,
@@ -1349,6 +1349,19 @@
       ? spec.rows_px.map((r) => Math.round((z1 - r[0]) / pitch)) : [top, top + 8];
     return { plane:[[x0,y0],[x0+len*60,y0+b*cv.width],[x0,y0+z1-z0]], door: spec.door, cv, g: cv.getContext('2d'), cols, rows, rowTop, key: '', lines: ['', ''], data: [[], []] };
   }
+  // Cache the native 7-dot columns, including the glow outside each cell.
+  // This bounds the cache at 127 patterns per color and preserves clipping
+  // on both ends when the sign scrolls. No scaling or per-frame snapshots.
+  function ledColumn(sprite, bits) {
+    const cache = sprite.columns ||= [];
+    if (!cache[bits]) {
+      const strip = new OffscreenCanvas(3 * LED_S, 9 * LED_S);
+      const ctx = strip.getContext('2d');
+      for (let y = 0; y < 7; y++) if (bits & (1 << y)) ctx.drawImage(sprite, 0, y * LED_S);
+      cache[bits] = strip.transferToImageBitmap();
+    }
+    return cache[bits];
+  }
   function stepLeds(t) {
     // GL reads LED canvases only when their 75 ms scroll cell advances.
     if (bodiesInGL()) {
@@ -1382,6 +1395,10 @@
           if (d.length > l.cols) i %= loop;
           const bits = i >= 0 && i < d.length ? d[i] : 0;
           if (!bits) continue;
+          if (bodiesInGL()) {
+            g.drawImage(ledColumn(sprite, bits), (c - 1) * LED_S, (y0 - 1) * LED_S);
+            continue;
+          }
           for (let y = 0; y < 7; y++) if (bits & (1 << y)) g.drawImage(sprite, (c - 1) * LED_S, (y0 + y - 1) * LED_S);
         }
       });
@@ -2926,6 +2943,7 @@
   }
   function sheetFrame(el, spec, f) {
     if (wantWorld) el.glFrame = f;
+    if (worldAssets() && el.classList.contains('gl-piece')) return;
     el.style.backgroundPosition = `${-(f % spec.columns) * spec.frame_width}px ${-Math.floor(f / spec.columns) * spec.frame_height}px`;
   }
   // a sprite-sheet animation played once at a screen position (top-left), then removed
@@ -3963,7 +3981,11 @@
       // a new bubble takes its room as it fades in, so the one above it is eased up instead of shoved
       const grow = clamp(w.bubAge / 0.3, 0, 1);
       drawn.push({ x: cx, half, top: cy - w.bubH * grow * grow * (3 - 2 * grow), bottom: cy });
-      w.bub.style.transform = `translate(${cx.toFixed(1)}px, ${cy.toFixed(1)}px) translate(-50%, -100%)`;
+      const position = `translate(${cx.toFixed(1)}px, ${cy.toFixed(1)}px) translate(-50%, -100%)`;
+      if (!bodiesInGL() || w.bub.glPosition !== position) {
+        w.bub.style.transform = position;
+        if (bodiesInGL()) w.bub.glPosition = position;
+      }
       const tail = Math.round(clamp(w.sx - cx, -half + 12, half - 12));
       if (tail !== w.bubTail) { w.bubTail = tail; w.bub.style.setProperty('--tail', `${tail}px`); }
       // the tail can't reach the speaker (moved sideways or up): a tether line from its tip to their head
@@ -4016,7 +4038,11 @@
       }
       w.bubBlocked = false;
       w.bubShown = false;   // (a switch back to leash/stack snaps)
-      w.bub.style.transform = `translate(${cx.toFixed(1)}px, ${cy.toFixed(1)}px) translate(-50%, -100%)`;
+      const position = `translate(${cx.toFixed(1)}px, ${cy.toFixed(1)}px) translate(-50%, -100%)`;
+      if (!bodiesInGL() || w.bub.glPosition !== position) {
+        w.bub.style.transform = position;
+        if (bodiesInGL()) w.bub.glPosition = position;
+      }
       const tail = Math.round(clamp(w.sx - cx, -half + 12, half - 12));
       if (tail !== w.bubTail) { w.bubTail = tail; w.bub.style.setProperty('--tail', `${tail}px`); }
     }
@@ -4918,7 +4944,7 @@
     ? { file: s.file, file_2x: s.file_2x, frame_width: s.w, frame_height: s.h, columns: s.columns, rows: s.rows, frames: s.frames, anchor: s.anchor, fps } : null;
   function xaEl(spec, z) {
     const el = h('div', 'sheet');
-    sheetStyle(el, spec);
+    if (!worldAssets()) sheetStyle(el, spec);
     sheetFrame(el, spec, 0);
     el.style.zIndex = String(z);
     world.append(el);
@@ -4946,7 +4972,7 @@
   }
   const xaPlace = (el, spec, x, y, extra = '') => {
     if (wantWorld) el.glAt = { x,y, angle:extra.includes('rotate') ? parseFloat(extra.slice(8))*Math.PI/180 : 0, sy:extra.includes('scaleY') ? parseFloat(extra.slice(8)) : 1 };
-    el.style.transform = `translate(${(x - spec.anchor[0]).toFixed(1)}px, ${(y - spec.anchor[1]).toFixed(1)}px)${extra}`; };
+    if (!worldAssets()) el.style.transform = `translate(${(x - spec.anchor[0]).toFixed(1)}px, ${(y - spec.anchor[1]).toFixed(1)}px)${extra}`; };
   function xaShadow(x, y, z, w = 36) {
     const el = h('div', 'xa-shadow');
     if (wantWorld) XA.shadows.push({el,x,y,w});
@@ -4996,6 +5022,7 @@
   // every heading's picture, loaded once and kept (each car is a canvas: the art is served no-store, so an <img> whose
   // src changed at every turn would fetch it again); again when the resolution switches between 1x and 2x
   function trainPics(T) {
+    if (worldAssets()) return; // the GL train already owns every heading
     const two = dpr() > 1.3;
     if (T.two === two) return;
     T.two = two;
@@ -5025,7 +5052,7 @@
       const c = cells[k], el = T.els[i];
       const [x, y] = P(u, v, T.lift);
       if (wantWorld) el.glCar = {spec:c,x:x-c.anchor[0],y:y-c.anchor[1],z:depth(u,v)-1};
-      if (bodiesInGL()) continue;
+      if (worldAssets()) continue;
       if (T.cell[i] !== k) {
         const im = T.pics.get(c), g = el.getContext('2d');
         if (im?.complete && im.naturalWidth) {
@@ -5080,7 +5107,7 @@
     const x = a[0] + (b[0] - a[0]) * k, y = a[1] + (b[1] - a[1]) * k;
     xaPlace(S.el, S.spec, x, y);
     if (wantWorld) S.shadow.glAt = {x,y};
-    S.shadow.style.transform = `translate(${x.toFixed(1)}px, ${y.toFixed(1)}px)`;
+    if (!worldAssets()) S.shadow.style.transform = `translate(${x.toFixed(1)}px, ${y.toFixed(1)}px)`;
     S.el.style.zIndex = String(roofZ(y));
     S.shadow.style.zIndex = String(roofZ(y) - 1);
   }
@@ -5627,7 +5654,10 @@
         if (v.cur > 3 && Math.random() < 0.45) puddleSplash(6.6);
       }
     }
-    street2.dog?.classList.toggle('up', busNear);
+    if (street2.busNear !== busNear) {
+      street2.busNear = busNear;
+      street2.dog?.classList.toggle('up', busNear);
+    }
     if (busStopped && !street2.busStopped) {
       street2.pigeons.forEach(({ el, x, y }, i) => {
         const tr = (dx, dy, r = 0) => `translate(${x + dx}px, ${y + dy}px) rotate(${r}deg)`;
@@ -8908,7 +8938,7 @@ void main() {
       else l.el.style.backgroundImage = `url("${src}")`;
     }
     for (const [im, file] of artImgs) {
-      if (worldAssets() && (im.classList.contains('gl-static') || im.classList.contains('walltop'))) continue;
+      if (worldAssets() && (im.classList.contains('gl-static') || im.parentElement?.classList.contains('walltop'))) continue;
       const src = ART + (two ? file.replace(/\.png$/, '@2x.png') : file);
       if (im.dataset.src !== src) {
         im.dataset.src = src;
@@ -9572,7 +9602,7 @@ void main() {
       for (const n of npcs) if (n.spec) { sheetStyle(n.el, n.spec); n.f = -1; }   // keeps clock and frame
       for (const w of figures) if (w.umbSpec && w.umb) setImg(w.umb, w.umbSpec.file, w.umbSpec.file_2x, dpr() > 1.3);
       shots.forEach((sh) => sheetStyle(sh.el, sh.spec));
-      XA.sheets.forEach(([el, spec]) => sheetStyle(el, spec));
+      if (!worldAssets()) XA.sheets.forEach(([el, spec]) => sheetStyle(el, spec));
       if (XA.train) XA.train.cell.fill(-1);
     });
     SB.mountStage($('stage'), { cover: FIT_COVER });

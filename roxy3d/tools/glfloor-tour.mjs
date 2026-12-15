@@ -16,9 +16,10 @@ assert(['edge','30','60','unlimited'].includes(rate)&&/^[a-z0-9-]+$/.test(label)
 if(depth)assert.deepEqual(arms,['gl','gl']);
 if(label==='qa-freeze')assert.deepEqual(arms,['gl']);
 assert(arms.length&&arms.every(x=>['dom','gl'].includes(x)));
-const phase4=process.env.A36==='1',phase3=phase4||process.env.A35==='1',profile=phase3&&label==='qa-profile';
-const claim=phase4?'Codex job 36':phase3?'Codex job 35':'Codex job 34';
-const dir=phase4?'cache/a36/':phase3?'cache/a35/':'cache/a34/',out=dir+label, base='http://127.0.0.1:18782';
+const phase5=process.env.A37==='1',stacks=phase5&&process.env.A37_STACKS==='1';
+const phase4=phase5||process.env.A36==='1',phase3=phase4||process.env.A35==='1',tasks=phase5&&process.env.A37_TASKS==='1',profile=stacks||phase3&&label==='qa-profile';
+const claim=phase5?'Codex job 37':phase4?'Codex job 36':phase3?'Codex job 35':'Codex job 34';
+const dir=phase5?'cache/a37/':phase4?'cache/a36/':phase3?'cache/a35/':'cache/a34/',out=dir+label, base='http://127.0.0.1:18782';
 const debug='http://127.0.0.1:'+(edge?18786:18789);
 const get=async what=>(await fetch(debug+'/json/'+what,{signal:AbortSignal.timeout(1800)})).json();
 const save=(name,data)=>fs.writeFileSync(out+name,JSON.stringify(data));
@@ -93,6 +94,16 @@ const handler=m=>{
     if(label==='qa-life')html=html
       .replace('n.spot = Math.floor(Math.random() * spots.length);','n.spot = 0;')
       .replace('const want = Math.floor(Date.now() / 45000) % GNOME_SPOTS.length;', 'const want = GNOME_SPOTS.findIndex(([u,v])=>u===8&&v===1.2);');
+    if(stacks)html=html.replace('<head>',`<head><script>
+      for(const name of ['texSubImage2D','texImage2D','generateMipmap','compileShader','linkProgram','bufferData','getError','getParameter','readPixels']){
+        const proto=WebGL2RenderingContext.prototype,fn=proto[name];
+        proto[name]=function(...args){
+          const t=performance.now(),r=fn.apply(this,args);
+          if(performance.now()-t>=.5||name==='linkProgram'||name==='compileShader')performance.measure('gl37-'+name,{start:t});
+          return r;
+        };
+      }
+    </script>`);
     if(picture)html=html.replace('<head>',`<head><script>
       const raf33=requestAnimationFrame.bind(window),int33=setInterval.bind(window);
       window.requestAnimationFrame=f=>raf33(t=>{if(!window.stop33)f(t)});
@@ -167,12 +178,12 @@ async function inventory(name){
 }
 async function timed(gl,tag,memory=false){
   const rows=[];
-  if(profile&&!memory){
+  if(profile&&!memory&&(!stacks||gl)){
     await p.call('Profiler.enable');await p.call('Profiler.setSamplingInterval',{interval:500});
     await p.call('Profiler.start');
   }
   const end=new Promise(r=>{complete=r});
-  await browser.call('Tracing.start',{...(profile&&!memory?{traceConfig:{recordMode:'recordUntilFull',traceBufferSizeInKb:524288,includedCategories:['blink.user_timing','disabled-by-default-devtools.timeline.frame','devtools.timeline'],excludedCategories:['*']}}:{categories:memory?'-*,blink.user_timing,disabled-by-default-memory-infra':'-*,blink.user_timing,disabled-by-default-devtools.timeline.frame'}),
+  await browser.call('Tracing.start',{...((profile||tasks)&&!memory&&(!stacks||gl)?{traceConfig:{recordMode:'recordUntilFull',traceBufferSizeInKb:524288,includedCategories:['blink.user_timing','disabled-by-default-devtools.timeline.frame','devtools.timeline',...tasks?['toplevel']:stacks?(rate==='unlimited'?['gpu']:['gpu','v8','disabled-by-default-devtools.timeline','toplevel']):[]],excludedCategories:['*']}}:{categories:memory?'-*,blink.user_timing,disabled-by-default-memory-infra':'-*,blink.user_timing,disabled-by-default-devtools.timeline.frame'}),
     transferMode:'ReturnAsStream',streamCompression:'gzip'});
   await ev(`window.times33=[];if(!window.sampling33){window.sampling33=true;requestAnimationFrame(function tick(){times33.push(performance.now());requestAnimationFrame(tick)})}void 0`);
   const take=async(name,ms,on,dump)=>{
@@ -193,7 +204,9 @@ async function timed(gl,tag,memory=false){
     const gaps=ts.slice(1).map((t,i)=>t>=t0&&t<t1?t-ts[i]:null).filter(t=>t!==null).sort((a,b)=>a-b);
     const n=ts.filter(t=>t>=t0&&t<t1).length;
     assert(n&&gaps.length&&s.live&&s.video[0]===3840&&!s.video[2]&&!s.loss&&s.panes===(gl?1:4)&&s.cards>=14*s.panes);
-    const row={name,n,ms:round(t1-t0),fps:round(n*1000/(t1-t0)),p95:round(gaps[Math.ceil(.95*gaps.length)-1]),worst:round(gaps.at(-1)),
+    const long=phase5?ts.flatMap((t,i)=>i&&t>=t0&&t<t1&&t-ts[i-1]>34?[[round(ts[i-1]-t0),round(t-ts[i-1])]]:[]):[];
+    if(long.length&&gl&&!memory&&rate!=='30')console.log('QA37',name,long.length,Math.max(...long.map(a=>a[1])));
+    const row={name,n,...phase5?{long}:{},ms:round(t1-t0),fps:round(n*1000/(t1-t0)),p95:round(gaps[Math.ceil(.95*gaps.length)-1]),worst:round(gaps.at(-1)),
       main:round(1000*(b.main-a.main)/n),gpu:round(1000*(b.gpu-a.gpu)/n),layers:layers.length,...s};
     console.log(tag,name,row.fps,s.zoom,row.worst);
     rows.push(row);save(tag+'.json',rows);
@@ -201,7 +214,7 @@ async function timed(gl,tag,memory=false){
     if(name.startsWith('wide'))assert(s.zoom<1.04,'wrong wide');
   };
   await take('wide',memory?2200:6000,undefined,true);
-  for(let i=1;i<=(memory?1:3);i++){
+  for(let i=1;i<=(memory?1:process.env.A37_LONG==='1'?7:3);i++){
     await take('in'+i,2500,true);
     await take('hold'+i,3000,undefined,i===1);
     if(memory&&edge&&['-1-dom-tiles','-2-gl-tiles'].includes(tag)){
@@ -212,8 +225,8 @@ async function timed(gl,tag,memory=false){
     await take('wide'+i,3000,undefined,memory);
   }
   await browser.call('Tracing.end');
-  if(profile&&!memory)save('-cpu.json',(await p.call('Profiler.stop')).profile);
-  const result=await end;
+  if(profile&&!memory&&(!stacks||gl))save('-cpu.json',(await p.call('Profiler.stop')).profile);
+  const result=await Promise.race([end,new Promise((_,reject)=>setTimeout(()=>reject(Error('trace export timed out')),90000).unref())]);
   assert(!result.dataLossOccurred&&result.stream,'trace incomplete');console.log('exporting',tag);
   const handle=result.stream,parts=[];
   for(;;){
@@ -373,7 +386,7 @@ try{
     console.log('Edge PID',child.pid);fs.writeFileSync(out+'.pid',String(child.pid));
   }
   const v=await until(()=>get('version').catch(()=>null),'CDP',22);
-  const tab=(await get('list')).find(t=>t.type==='page'&&(edge?t.url==='about:blank':t.url===base+'/lobby-qa.html?everyone=1&xmas=0&relay=127.0.0.1:18781&bridge=0&flybridge=127.0.0.1:18783&ctl=0&director=0&fit=cover'));
+  const tab=(await get('list')).find(t=>t.type==='page'&&(edge?t.url==='about:blank':t.url===base+'/cache/a37/wait.html?everyone=1'||t.url===base+'/lobby-qa.html?everyone=1&xmas=0&relay=127.0.0.1:18781&bridge=0&flybridge=127.0.0.1:18783&ctl=0&director=0&fit=cover'));
   assert(tab,'isolated QA tab');
   browser=await rpc(v.webSocketDebuggerUrl,handler);
   p=await rpc(tab.webSocketDebuggerUrl,handler);
@@ -404,7 +417,7 @@ try{
       const tag='-'+(i+first)+'-'+arm;
       await timed(gl,tag);
       // Dedicated post-tour memory replay. Dumps can stall rendering.
-      await timed(gl,tag+'-tiles',true);
+      if((!stacks||!gl)&&process.env.A37_QUICK!=='1')await timed(gl,tag+'-tiles',true);
     }
   }
 }catch(e){

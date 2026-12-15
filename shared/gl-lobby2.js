@@ -1,5 +1,7 @@
 // Rainy and Christmas packs. State comes from the QA lobby's existing simulation.
 // Decoding and layer preparation happen outside the drawing loop.
+import { createLobbyAtlas } from './gl-lobby-emotes.js';
+
 export async function createLobbyWorld({art,world,camEl,lights,attach,held,grip,fail,scene}){
   const front=new Image(),canvas=document.createElement('canvas'),images=new Map();
   canvas.id='gl-walkers';
@@ -108,10 +110,10 @@ export async function createLobbyWorld({art,world,camEl,lights,attach,held,grip,
   for(const [i,n,offset] of [[0,2,0],[1,2,8],[2,4,16],[3,3,32],[4,3,44],[5,4,56],[6,4,72]]){
     gl.enableVertexAttribArray(i);gl.vertexAttribPointer(i,n,gl.FLOAT,false,stride*4,offset);
   }
-  // GLEmotes has no evict operation. Rebuild only the current cast before
+  // The lobby atlas has no evict operation. Rebuild only the current cast before
   // the sheet fills. Never reuse UVs across textures or drop a pending upload.
   function bank(){
-    return {atlas:GLEmotes.create(gl,{cellH:128,tag:'lobby2'}),movies:new Map(),keys:new Set(),decodes:0};
+    return {atlas:createLobbyAtlas(gl,{cellH:128,tag:'lobby2'}),movies:new Map(),keys:new Set(),decodes:0};
   }
   let active=bank(),atlas=active.atlas,warming=null,retired=null,cycles=0;
   let nextRepack=3000;
@@ -120,11 +122,15 @@ export async function createLobbyWorld({art,world,camEl,lights,attach,held,grip,
     for(const key of b.keys)if(b.atlas.info(key)==='pending')return true;
     return false;
   }
-  function repack(actors){
+  function repack(actors,cam){
+    // Avoid allocating or switching a 4096² texture during camera travel.
+    // Keep headroom for incoming chat during a long tracking shot.
+    const moving=Math.abs(cam.vz)>.01||Math.abs(cam.vx)+Math.abs(cam.vy)>3;
     if(retired&&!busy(retired)){
       gl.deleteTexture(retired.atlas.tex);
       retired=null;
     }
+    if(moving&&atlas.stats().used<3600)return;
     if(!warming){
       if(retired||atlas.stats().used<nextRepack)return;
       warming=bank();
@@ -133,6 +139,7 @@ export async function createLobbyWorld({art,world,camEl,lights,attach,held,grip,
     }
     for(const w of actors)if(!w.gone&&w.emName)faceFor(w,warming);
     if(busy(warming))return;
+    warming.atlas.flushMips();
     if(warming.atlas.stats().full)throw Error('active cast exceeds atlas');
     retired=active;
     active=warming;warming=null;atlas=active.atlas;cycles++;
@@ -273,7 +280,7 @@ export async function createLobbyWorld({art,world,camEl,lights,attach,held,grip,
     }
   }
 
-  // Local animated WebP, GIF and CSS sheets use GLEmotes directly. For a
+  // Local animated WebP, GIF and CSS sheets use the lobby atlas directly. For a
   // standalone CDN WebP the shared loader normally returns a single still.
   // Decode its extra frames once, then put them in the same mipmapped atlas.
   async function webp(key,url,{atlas,movies}){
@@ -294,6 +301,7 @@ export async function createLobbyWorld({art,world,camEl,lights,attach,held,grip,
           if(!inf)return;
           frames.push({...inf.frames[0],ms:Math.max(10,(image.duration||100000)/1000)});
         }finally{image.close()}
+        if(i%3===2)await new Promise(resolve=>requestAnimationFrame(resolve));
       }
       movies.set(key,{mx:0,mt:0,frames,total:frames.reduce((n,f)=>n+f.ms,0)});
     }finally{decoder.close()}
@@ -395,7 +403,9 @@ export async function createLobbyWorld({art,world,camEl,lights,attach,held,grip,
   }
   function caption(e,density){
     if(e.image&&e.density>=density)return;
-    const k=Math.ceil(density);
+    // Start at the native density of the standard poll close-up. Avoid
+    // rebuilding a reaction at each intermediate zoom step.
+    const k=Math.ceil(Math.max(density,4*frameScale));
     const font=e.loud?'700 23px Oswald, sans-serif':'600 16px Oswald, sans-serif',spacing=e.loud?'.92px':'.64px';
     metrics.font=font;metrics.letterSpacing=spacing;
     const w=Math.ceil(metrics.measureText(e.text).width)+48,h=64;
@@ -422,7 +432,10 @@ export async function createLobbyWorld({art,world,camEl,lights,attach,held,grip,
     if(!scene.effects.length)return;
     for(let i=scene.effects.length-1;i>=0;i--){
       const e=scene.effects[i];
-      if(e.done||stamp-e.at>=e.ms)scene.effects.splice(i,1);
+      if(e.done||stamp-e.at>=e.ms){
+        if(e.image)e.image.width=e.image.height=1;
+        scene.effects.splice(i,1);
+      }
     }
     for(const e of scene.effects){
       const t=Math.max(0,(stamp-e.at)/e.ms),ticket=e.ms===650;
@@ -495,7 +508,7 @@ export async function createLobbyWorld({art,world,camEl,lights,attach,held,grip,
   function draw({actors,cam,scale,t,standee}){
     if(gl.isContextLost())return;
     stamp=t;
-    repack(actors);
+    repack(actors,cam);
     const ratio=scale*devicePixelRatio;
     if(ratio!==frameScale){
       frameScale=ratio;

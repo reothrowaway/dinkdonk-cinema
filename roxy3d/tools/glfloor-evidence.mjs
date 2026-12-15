@@ -2,7 +2,7 @@
 import fs from 'node:fs';
 import {gunzipSync} from 'node:zlib';
 import assert from 'node:assert/strict';
-const root=process.env.A36==='1'?'cache/a36/':(process.env.A35==='1'?'cache/a35/':'cache/a34/');
+const root=process.env.A37==='1'?'cache/a37/':process.env.A36==='1'?'cache/a36/':(process.env.A35==='1'?'cache/a35/':'cache/a34/');
 const prefix=process.argv[2]==='qa'?'qa-':'';
 const edge=['dom','gl','gl','dom','dom','gl'].map((arm,i)=>'final-'+(i+1)+'-'+arm);
 const group=process.argv[3];

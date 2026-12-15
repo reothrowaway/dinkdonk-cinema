@@ -1,6 +1,6 @@
 param([ValidateSet("30","60","unlimited","close")][string]$rate)
 $ErrorActionPreference='Stop'
-$job=if($env:A36 -eq '1'){36}elseif($env:A35 -eq '1'){35}else{34}
+$job=if($env:A37 -eq '1'){37}elseif($env:A36 -eq '1'){36}elseif($env:A35 -eq '1'){35}else{34}
 $root=(New-Item -ItemType Directory -Force "cache/a$job/obs").FullName
 $exe=(Resolve-Path ../standby/roxy3d/qa-night/obs-portable/bin/64bit/obs64.exe).Path
 if($rate -eq 'close'){
