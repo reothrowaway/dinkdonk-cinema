@@ -5174,3 +5174,16 @@ in short tours" in AGENTS.md (7f53b37f).
   soak, full QA pass (panel, every event recorded, transitions, fallbacks, zip readiness), and a
   `lobby-gl-candidate.html` with GL on by default and `?glroom=0` as today's lobby. Nothing on main, live, hosted or
   zip; promotion is the owner's call. Usage: Claude 63 %, Codex 40 %.
+- 15 Dec 2026, lobby rewrite job 37 (same Codex session, `experimental/lobby-rewrite` 5b3f668a, c3629d5f, fc7eb25f,
+  `NOTES-37-lobby-rewrite.md`, new `shared/gl-lobby-emotes.js`; branch-only changes to `package/art.js`/`build.js` for
+  the depth files and a `--gl-qa` rehearsal flag): zoom-in hitches fixed (worst gap OBS 60 98.9 -> 23.4 ms, OBS 30
+  78.3 -> 41.8, uncapped recovery 69 -> 27.6; the recurring one was Chromium's delayed memory purge after an HTML
+  warm-up page, so it holds for a source that starts in GL, not for switching a running HTML source). Two one-hour
+  Christmas soaks: the second plateaued (+0.6 % GPU, +1.4 % private). QA: the review's blockers (Black Hole, fight
+  cloud) and the AMOGUS hue fixed, Claude checked both new pairs; all filters, panel controls, nine performances,
+  Reeducate, flights recorded and decoded (clips in `cache/a37/obs/recordings/`); WebGL2 refused, context loss and atlas
+  overflow fall back to HTML; scratch zip built and smoke-tested. Candidate `lobby-gl-candidate.html` (GL default,
+  `?glroom=0` = today's lobby): OBS uncapped 71 -> 365 presented/s, holds 30 and 60, 0 incomplete in OBS. Open before a
+  live trial: the first uncapped wide shot after load presented fewer full frames than HTML in the paired run (0.52x,
+  intervals up to 122-289 ms; a GL-only repeat was fine), main thread 2.6-5 ms, minor prop/name order items. Owner
+  cleared the 75 % goal; no job 38 started. Usage: Claude 63 %, Codex 42 %.
