@@ -5418,3 +5418,21 @@ in `backups/glfloor-spike-15dec2026/`. Leftover junctions in `standby-rewrite/ca
 portable QA OBS; removed as links only (rmdir), the portable OBS still has all its files (data 2,178, plugins 132).
 Local job traces under those worktrees' `cache/` are gone; notes and evidence are in git. C: now 35.7 GB free. The
 older NAS worktrees were not touched.
+
+## 15 Dec 2026 - Frame rate cap for both rooms (30 default, 60 / uncapped in the panel's top bar), live everywhere (Claude)
+
+Owner: "a default 30fps cap, just like the anything else scene ... the option for 60 and uncapped on the control
+panel", then "global ... on the top like the ones to empty the rooms", "should be ideally vsynced". c7a4ee7e:
+`shared/fps-cap.js` (first script in lobby/auditorium and QA copies) wraps requestAnimationFrame and paces every
+callback to the cap, stepping on whole display frames (display interval = 10th percentile of the last 64 native rAF
+intervals, so busy page frames don't count; 30 on a 144 Hz screen = every 5th refresh, 28.8 fps even). Panel top bar
+"Frame rate 30 / 60 / Uncapped" next to Empty writes the `fps` setting of both pages (`shared/settings.js`, card 'top',
+not in Scene settings); `?fps=<0|10-240>` wins. CSS animations and video are not paced. AGENTS.md: uncapped perf legs
+use `?fps=0`. Backups in `backups/preload-15dec2026/*.before-fps`.
+- Checked on test ports with real chat (UVR was using the GPU, so rates are functional only): lobby and auditorium 30
+  by default, 60 and uncapped from the panel, 30 after reset (one low reading right after load or a switch, settles at
+  30); panel top bar sets both pages, no Frame rate row in Scene settings. Hosted deployed: all 14,817 files match by
+  SHA-256, service restarted with the new schema. Zip rebuilt (sha256 1b6589e804ca3cf2…), files = live; fresh-extract
+  smoke: auditorium seated, cap 30/60/uncapped/30, top bar present.
+- The owner's live server (18770) was not listening at the end of this (it was up earlier; not stopped by Claude). The
+  top-bar choice needs a server started with the new `shared/settings.js`; OBS sources pick up the cap on refresh.
