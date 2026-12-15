@@ -318,13 +318,15 @@ export const createLobbyAtlas = (() => {
           gl.pixelStorei(gl.UNPACK_PREMULTIPLY_ALPHA_WEBGL, true);
           gl.texSubImage2D(gl.TEXTURE_2D, 0, cx, cy, gl.RGBA, gl.UNSIGNED_BYTE, pixels);
           gl.pixelStorei(gl.UNPACK_PREMULTIPLY_ALPHA_WEBGL, false);
-          mipDirty = true;
           const ms = fr?.ms || 1000;
           info.frames.push({ u0: (cx + 0.5) / ATLAS, v0: (cy + 0.5) / ATLAS, u1: (cx + cellW - 0.5) / ATLAS, v1: (cy + cellHt - 0.5) / ATLAS, ms });
           info.total += ms;
           yield;
         }
         if (full) console.warn(`[${tag}] emote atlas full: later emotes keep one frame or none`);
+        // No frame of this sheet is addressable until the whole entry is
+        // published. Avoid rebuilding the 4096² mip chain on every upload slice.
+        if (info.frames.length) mipDirty = true;
         infos.set(key, info.frames.length && (job || !item) ? info : null);
       }
     }

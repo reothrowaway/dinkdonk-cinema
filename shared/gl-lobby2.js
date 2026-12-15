@@ -39,11 +39,19 @@ export async function createLobbyWorld({art,world,camEl,lights,attach,held,grip,
       gain=tint; offsetRGB=add; ab=doorA; cd=doorB;
       gl_Position=vec4((point-camera.xy)*camera.z/halfView*vec2(1.,-1.),0.,1.);
     }`);
+  // WebGL2 guarantees 16 fragment units. Leave the fixed maps and poll cloth
+  // on 0..4 and 6. Scenery uploads still use 5 between draws.
+  const units=[5,7,8,9,10,11,12,13];
   shader(gl.FRAGMENT_SHADER,`#version 300 es
     precision highp float;
     precision highp usampler2D;
     uniform usampler2D nearMap, farMap;
-    uniform sampler2D faces, props, moving, cloth;
+    uniform sampler2D faces, props, cloth, moving[${units.length}];
+    // GLSL ES requires constant sampler indices. The slot is flat per quad.
+    vec4 scenery(int slot,vec2 uv){
+      ${units.map((_,i)=>'if(slot=='+i+')return texture(moving['+i+'],uv);').join('\n      ')}
+      return vec4(0.);
+    }
     uniform bool pollOpen;
     in vec2 world, sampleAt;
     flat in vec4 item, ab, cd;
@@ -75,11 +83,11 @@ export async function createLobbyWorld({art,world,camEl,lights,attach,held,grip,
       if(a*through<=0.)discard;
       vec2 p=sampleAt*2.-1.;
       vec4 c=item.y<.5 ? texture(faces,sampleAt) : item.y<1.5 ?
-        vec4(0.,0.,0.,.55*max(0.,1.-length(p))) : item.y<2.5 ? texture(props,sampleAt) : texture(moving,sampleAt);
+        vec4(0.,0.,0.,.55*max(0.,1.-length(p))) : item.y<2.5 ? texture(props,sampleAt) : scenery((int(item.y)-3)%${units.length},sampleAt);
       c.rgb=clamp(c.rgb*gain+offsetRGB*c.a,vec3(0.),vec3(c.a));
       // The DOM already contains the color of the fixed scenery. Replace
       // the sprite's occluded fraction with that color at soft edges.
-      if(item.y>3.5){c=vec4(c.rgb*a,0.);}
+      if(item.y>${units.length+2.5}){c=vec4(c.rgb*a,0.);}
       else if(a<1.){
         vec4 f=texelFetch(foreground,t,0);
         c.rgb=mix(f.rgb*c.a/max(f.a,.0039),c.rgb,a);
@@ -96,7 +104,9 @@ export async function createLobbyWorld({art,world,camEl,lights,attach,held,grip,
   gl.useProgram(program);
   const loc=n=>gl.getUniformLocation(program,n);
   const camera=loc('camera'),halfView=loc('halfView'),pollOpen=loc('pollOpen');
-  ['faces','nearMap','farMap','props','foreground','moving','cloth'].forEach((n,i)=>gl.uniform1i(loc(n),i));
+  ['faces','nearMap','farMap','props','foreground'].forEach((n,i)=>gl.uniform1i(loc(n),i));
+  gl.uniform1i(loc('cloth'),6);
+  gl.uniform1iv(loc('moving[0]'),units);
   gl.enable(gl.BLEND);gl.blendFunc(gl.ONE,gl.ONE_MINUS_SRC_ALPHA);
   const stride=22, buffer=gl.createBuffer(), vertices=new Float32Array(4096*4*stride);
   const indices=new Uint16Array(4096*6);
@@ -505,6 +515,17 @@ export async function createLobbyWorld({art,world,camEl,lights,attach,held,grip,
   }
   camEl.append(front,canvas);
   const items=[],runs=[];
+  // Uncapped CEF can enqueue many wide frames before the GPU consumes one.
+  // Poll the oldest fence without waiting. The flight overlay has its own loop.
+  const pending=[],maxPending=5;
+  function gpuBusy(){
+    if(pending.length<maxPending||gl.isContextLost())return false;
+    const state=gl.clientWaitSync(pending[0],0,0);
+    if(state===gl.TIMEOUT_EXPIRED)return true;
+    gl.deleteSync(pending.shift());
+    if(state===gl.WAIT_FAILED)fail('room fence failed');
+    return state===gl.WAIT_FAILED;
+  }
   function draw({actors,cam,scale,t,standee}){
     if(gl.isContextLost())return;
     stamp=t;
@@ -545,8 +566,15 @@ export async function createLobbyWorld({art,world,camEl,lights,attach,held,grip,
       }
       if(f.texture){
         if(!f.pose&&(f.x+f.w<view.left||f.x>view.right||f.y+f.h<view.top||f.y>view.bottom))continue;
-        if(!runs.length||runs.at(-1).tex!==f.texture)runs.push({tex:f.texture,start:n/stride});
-        quad(f.x,f.y,f.w,f.h,f.uv,f.z,f.plus?4:3,f.alpha,f.pose);
+        let batch=runs.at(-1),slot=batch?batch.tex.indexOf(f.texture):-1;
+        if(slot<0){
+          if(!batch||batch.tex.length===units.length){
+            batch={tex:[],start:n/stride};
+            runs.push(batch);
+          }
+          slot=batch.tex.push(f.texture)-1;
+        }
+        quad(f.x,f.y,f.w,f.h,f.uv,f.z,3+slot+(f.plus?units.length:0),f.alpha,f.pose);
         continue;
       }
       if(!f.uv){actor(f);continue}
@@ -559,22 +587,31 @@ export async function createLobbyWorld({art,world,camEl,lights,attach,held,grip,
     gl.clearColor(0,0,0,0);gl.clear(gl.COLOR_BUFFER_BIT);
     if(n){
       gl.bufferData(gl.ARRAY_BUFFER,vertices.subarray(0,n),gl.DYNAMIC_DRAW);
-      // Only a scenery change needs a texture bind. Walkers and fixtures
-      // between two sheets can share the previous draw.
-      gl.activeTexture(gl.TEXTURE5);
-      if(!runs.length)runs.push({tex:scenery.blank,start:0});
+      // Keep painter order, including interleaved walkers. Start another
+      // draw only when the next sheet won't fit in this sampler bank.
+      if(!runs.length)runs.push({tex:[],start:0});
       for(let i=0;i<runs.length;i++){
         const start=i?runs[i].start:0,end=runs[i+1]?.start??n/stride;
-        gl.bindTexture(gl.TEXTURE_2D,runs[i].tex);
+        const textures=runs[i].tex;
+        for(let j=0;j<units.length;j++){
+          gl.activeTexture(gl.TEXTURE0+units[j]);
+          gl.bindTexture(gl.TEXTURE_2D,textures[j]||scenery.blank);
+        }
         gl.drawElements(gl.TRIANGLES,(end-start)*1.5,gl.UNSIGNED_SHORT,start*3);
       }
       gl.activeTexture(gl.TEXTURE0);
     }
+    const fence=gl.fenceSync(gl.SYNC_GPU_COMMANDS_COMPLETE,0);
+    if(!fence)throw Error('creating room fence');
+    // A forced repaint on return from a flight can bypass the frame loop.
+    if(pending.length===maxPending)gl.deleteSync(pending.shift());
+    pending.push(fence);
+    gl.flush();
     if(!draw.checked){
       if(gl.getError()!==gl.NO_ERROR)throw Error('drawing room');
       draw.checked=true;
     }
   }
-  return {draw,nameWidth,stats:()=>({people,ready,waiting,fixtureBytes,scenery:scenery.stats(),quads:n/(4*stride),pollOpen:pollOpenNow,
+  return {gpuBusy,draw,nameWidth,stats:()=>({people,ready,waiting,fixtureBytes,scenery:scenery.stats(),quads:n/(4*stride),pollOpen:pollOpenNow,
     atlas:{...atlas.stats(),cycles,warming:!!warming},size:[canvas.width,canvas.height]})};
 }

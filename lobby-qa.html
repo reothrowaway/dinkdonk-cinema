@@ -7986,6 +7986,12 @@ void main() {
   }
   // an exception in one subsystem must never stop the screen: the next frame is always scheduled
   function loop(t) {
+    // Yield to the compositor under GPU pressure. Keep the camera, DOM and
+    // GL on one simulation step. The next frame includes the elapsed time.
+    if (glWorld && !glFlying && !glFailed && glWorld.gpuBusy()) {
+      setTimeout(() => requestAnimationFrame(loop), 0);
+      return;
+    }
     try { frame(t); } catch (error) { console.error('[lobby] frame', error); }
     requestAnimationFrame(loop);
   }
