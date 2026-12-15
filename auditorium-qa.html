@@ -23,6 +23,7 @@
 <html lang="en">
 <head>
 <meta charset="utf-8">
+<style>html { background:#000 }</style>
 <title>DINK DONK - Screen 1</title>
 <link rel="icon" href="data:,">
 <link rel="preconnect" href="https://fonts.googleapis.com">
@@ -371,6 +372,7 @@
 </head>
 <body>
 <div id="stage">
+  <script src="shared/room-loading.js" data-room="auditorium"></script>
   <!-- everything in the world zooms together; speech stays screen-sized -->
   <div id="cam">
   <div id="world">
@@ -436,6 +438,8 @@
   // ?xmas=0 shows the normal room for comparison; in January the default flips. (No extra screen slide: the screen
   // rotation was trimmed on purpose on 29 Nov; the existing slides only get holiday wording.)
   const XMAS = q.get('xmas') !== '0';
+  let loading = window.RoomLoading;
+  loading?.posters();
   if (XMAS) document.querySelectorAll('#preshow .ps-small').forEach((el) => {
     if (el.textContent === 'Thank you for your patience') el.textContent = 'Thank you for your patience · please silence your sleigh bells';
   });
@@ -705,7 +709,8 @@
     $('ps-eta').textContent = d.available ? (d.completed ? 'The feature is ready. Settle in...' : eta(d.eta_s)) : '';
     $('ps-meme').hidden = !d.available;
     if (d.available) ride(d.progress);
-    showFeature(d.available ? d.name : '');
+    const feature = showFeature(d.available ? d.name : '');
+    loading?.track(feature);
     autoPhase(now);
   }
 
@@ -1016,6 +1021,7 @@
       im.onload = () => { if (request === artRequest) doorFile = file; };
       im.onerror = () => {};
       im.src = ART + file;
+      loading?.track(im.decode());
     }
     // Warm and decode the entire dim set while lit, including the animated sheet. Commit together so
     // an early phase change or a slow resize cannot expose partially loaded dim art.
@@ -1579,6 +1585,37 @@
   // and draws the same thing: the lit/dim plate at the background's own fade value, every body as cards (contact
   // shadow, emote from the atlas with the backrest cut, carried item, cap) at its z_index, covered where the baked depth
   // map says a slice is nearer (the page's piece.z > walker z), in the page's z order.
+  const doorTextures = [];
+  let propKeys = [];
+  // The GL atlas usually asks for these only on the first walk-in.
+  // Request them together so the first frame includes carried props.
+  async function preloadProps() {
+    await Promise.all([itemPack, winterPack]);
+    const files = Object.values(ITEMS || {}).map(itemURL);
+    // Each new SVG <use> can refetch its source in OBS, even though
+    // auditorium-items has decoded it. Share the installed sheet locally.
+    if (audItems) await new Promise(resolve => audItems.whenReady(resolve));
+    const sheets = [...$('stage').querySelectorAll('image[id^="aud-sheet-"]')];
+    const urls = sheets.map(el => el.getAttribute('href'));
+    await loading.retain([...files, ...urls]);
+    sheets.forEach((el, i) => {
+      if (el.getAttribute('href') === urls[i]) el.setAttribute('href', loading.sprite(urls[i]));
+    });
+    refreshItems();
+    const tiles = ['phone', 'glasses', 'vendor', 'ices', 'serving',
+      'litter-box', 'litter-cup', 'litter-kernels', 'litter-napkin', 'litter-wrapper'];
+    propKeys = [...files.map(loading.sprite), ...tiles.map(k => GL_TILES + k + '@2x.png')].map(glImageKey);
+    if (glRoom) propKeys.forEach(glRoom.emotes.ensure);
+  }
+  function firstViewReady() {
+    return seats.length && screenPoly && (!audItems || audItems.ready) &&
+      (!layers?.dim || $('stage').classList.contains('dim-ready')) &&
+      doorTextures.every(t => t.ready) &&
+      (!glRoom || propKeys.every(key => {
+        const info = glRoom.emotes.info(key);
+        return info && info !== 'pending';
+      }));
+  }
   function startGlRoom() {
     if (!GLROOM || glRoom || !layers?.image_2x) return;
     try { glRoom = GLRoom.create($('stage'), { scale: () => scale }); }
@@ -1590,9 +1627,15 @@
       depth2: ART + (layers.image_2x || layers.image).replace(/(@2x)?\.png$/, (m, t) => `_depth2${t || ''}.png`) })
       .then(() => {
         $('stage').classList.add('glroom'); console.log('[auditorium] glroom ready');
+        loading?.step(90, 'Drawing seats');
+        if (loading) {
+          propKeys.forEach(glRoom.emotes.ensure);
+          doorTextures.push(glRoom.texture(checkGlowURL));
+        }
         // the door's pictures ahead of the first arrival (2x and 1x: the page picks one by resolution)
         const abs = (f) => f && glRoom.texture(new URL(ART + f, location.href).href);
-        if (door) [door.file, door.file_2x, layers.dim?.door_file, layers.dim?.door_file_2x, door.static_slice_cutout?.file_2x || door.static_slice_cutout?.file].forEach(abs);
+        if (door) doorTextures.push(...[door.file, door.file_2x, layers.dim?.door_file, layers.dim?.door_file_2x,
+          door.static_slice_cutout?.file_2x || door.static_slice_cutout?.file].map(abs).filter(Boolean));
       })
       .catch((e) => { glRoom = null; glFallback(e); });
   }
@@ -1727,8 +1770,9 @@
     }
     // the camera as #cam draws it (rounded the same way)
     const z = +cam.z.toFixed(4), tx = +(960 - cam.x * cam.z).toFixed(2), ty = +(540 - cam.y * cam.z).toFixed(2);
-    glRoom.draw({ cam: { x: (960 - tx) / z, y: (540 - ty) / z, z }, fade: layers?.dim ? +dimFade.bgText : 0, sprites, cut,
+    const drawn = glRoom.draw({ cam: { x: (960 - tx) / z, y: (540 - ty) / z, z }, fade: layers?.dim ? +dimFade.bgText : 0, sprites, cut,
       hole: document.documentElement.classList.contains('film-aperture') ? screenPoly : null });
+    if (drawn && loading && firstViewReady() && loading.drawn()) loading = null;
   }
   // (3 Dec 2026, Claude) the list's own cost was mostly inline-style reads (each CSSOM getter serializes its value:
   // litter ~50 ms/s, held items ~34, emote flips ~8 with a full house). Those values change rarely, so they are parsed
@@ -2303,12 +2347,12 @@
       if (w.item || w.cap) placeItem(w);
     }
   };
-  fetch(`${ITEM_ART}manifest.json`, { cache: 'no-store' }).then((r) => r.json()).then((m) => {
+  const itemPack = fetch(`${ITEM_ART}manifest.json`, { cache: 'no-store' }).then((r) => r.json()).then((m) => {
     ITEMS = { ...(m.items || {}), ...XMAS_ITEMS };
     refreshItems();
   }).catch(() => {});
   // (the Christmas lobby's items: out10x9, revision 09, the shipped lobby pack since 6 Dec 2026; out10x before)
-  if (XMAS) fetch('roxy3d/out10x9/manifest.json', { cache: 'no-store' }).then((r) => (r.ok ? r.json() : null)).then((m) => {
+  const winterPack = XMAS && fetch('roxy3d/out10x9/manifest.json', { cache: 'no-store' }).then((r) => (r.ok ? r.json() : null)).then((m) => {
     for (const k of ['cap_santa_usher', 'cocoa', 'janny_hat']) {
       const it = m?.items?.[k];
       if (it?.file && Array.isArray(it.anchor)) XMAS_ITEMS[k] = { ...it, file: `../out10x9/${it.file}`, file_2x: it.file_2x ? `../out10x9/${it.file_2x}` : undefined };
@@ -2318,6 +2362,7 @@
     for (const w of walkers.values()) if (w.cap?.dataset.item === 'cap_usher' && XMAS_ITEMS.cap_santa_usher) w.cap.dataset.item = 'cap_santa_usher';
     refreshItems();
   }).catch(() => {});
+  const itemURL = it => ITEM_ART + (dpr() > 1.3 && it.file_2x ? it.file_2x : it.file);
   const usherCap = () => (XMAS && ITEMS?.cap_santa_usher ? 'cap_santa_usher' : 'cap_usher');
   // Filters at rest (perf 10 Nov). A brightness() filter is an offscreen pass each time its element's tile is drawn
   // again, and the room draws chatter tiles again all the time (animated emotes, breathing, walking). In the dark,
@@ -2393,7 +2438,8 @@
   function setItemSrc(im) {
     const it = ITEMS?.[im.dataset.item];
     if (!it) return;
-    im.litSrc = ITEM_ART + (dpr() > 1.3 && it.file_2x ? it.file_2x : it.file);
+    const url = itemURL(it);
+    im.litSrc = window.RoomLoading?.sprite(url) || url;
     im.darkSrc = RESTBAKE ? itemDarkOf(im.litSrc) : null;
     restPic(im);
     const s = im.dataset.scale ? Number(im.dataset.scale) : K;   // (the janny's Christmas hat scales with the penguin)
@@ -4061,6 +4107,7 @@
     stepCamera(dt);
     cullPieces();
     if (glRoom && camEl.style.visibility !== 'hidden') glDraw(now);   // (not under a screen shot: DD_AUD.camHidden)
+    if (loading && !(GLROOM && layers?.image_2x) && firstViewReady() && loading.drawn()) loading = null;
     autoPhase(now);
     capBubbles();
     if (bubOrder.length) syncBubbleCamera();
@@ -4854,7 +4901,7 @@
     const key = typeof c.nick === 'string' ? c.nick.trim().toLowerCase() : '';
     switch (c.cmd) {
       // the lobby's fly-through lends its cinema look for the cut (shared/transition.js, page-look.js; 7 Dec 2026)
-      case 'flylook': CinemaPageLook.borrow(c.look, c.ms); break;
+      case 'flylook': window.RoomLoading?.hold(c.ms + 2000); CinemaPageLook.borrow(c.look, c.ms); break;
       case 'runEvent':
         if (typeof c.event === 'string' && typeof c.requestId === 'string' && c.requestId.length <= 80)
           preshowEvents?.request(c.event, c.requestId);
@@ -5583,6 +5630,7 @@
     try {
       const res = await fetch(`${ART}cinema_layout_${DRAFT}.json`, { cache: 'no-store' });
       L = await res.json();
+      loading?.step(15, 'Seat plan');
     } catch (error) { console.error('[auditorium] layout', error); }
     if (L) {
       ({ k: K, Ox: OX, Oy: OY } = L.camera);
@@ -5686,10 +5734,14 @@
       dimImgs.push({ im, file: layers.dim.image, file_2x: layers.dim.image_2x });
     }
     SB.mountStage($('stage'));
+    loading?.mount(() => Math.abs(cam.vz) > .001 || dimFade.level !== dimFade.to ||
+      shotsActive || window.DD_SHOTS?.active());
+    loading?.track(preloadProps());
     startGlRoom();
     requestAnimationFrame(frame);
     SB.start();
-    pollDownload();
+    const firstDownload = pollDownload();
+    loading?.track(firstDownload);
     setInterval(audience, 2000);
     setInterval(animLayers, 500);
   })();
