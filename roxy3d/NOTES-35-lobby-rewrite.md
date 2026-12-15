@@ -67,3 +67,21 @@ HTML / GL. First wide, three approaches, three holds, three returns and three wi
 | Sheets | Wide again | 61.67 / 155.46 | 61.23 / 154.24 | 16.14 / 6.34 | 10.94 / 4.37 |
 
 Sheets had 315–365 / 74–104 layers, 342.02 / 183.20 MiB at close, 45 of 2641 / 5 of 7404 presented with missing content, 109 / 11 raw. GL's worst callback (84.9 ms) was back at wide. Worst return was 12.3 ms. [Timing](NOTES-35-evidence/qa-sheets-windows.csv) and [memory](NOTES-35-evidence/qa-sheets-tiles.csv).
+
+### Second group, signs, street and poll
+
+The draw list now includes vehicle slices (also the open set), roof loops, lamps, signals, spray, road wake and police lights, the wet-floor sign, pigeons and gnome, searchlights, haze, window TV, menus, painted news face, changing prop lights, entrance neon, WC indicator, LED faces, movie posters, J6 release stickers and the marquee. The marquee shares one high-density canvas across the original 19 depth intervals. Failed poster fetches leave the original HTML visible. The Dear Leader body was already in the fixed pack. The rain sheets moved in the first group. The original loop, final rain video, rain shaders, small window and street overlays, speech, events and filters remain separate.
+
+The original poll driver still owns the timeline. A change observer forwards visibility and sheet pose outside the draw loop. Motion bands and additive projector pieces enter the GL sort. The lowered cloth is a single 504×576 backing for the HTML poll picture. A packed RGBA texture holds the four native coverage masks to clip GL sprites including at the frame. The picture, timer and cards remain live HTML.
+
+| View | Callbacks/s | Presented/s | Main | GPU |
+|---|---:|---:|---:|---:|
+| Wide | 77.47 / 400.31 | 77.64 / 396.15 | 12.79 / 2.46 | 7.92 / 2.66 |
+| In | 66.50 / 361.22 | 65.57 / 352.30 | 14.98 / 2.72 | 7.98 / 2.27 |
+| Hold | 69.48 / 458.36 | 69.15 / 452.47 | 14.33 / 2.15 | 4.74 / 1.78 |
+| Out | 66.84 / 382.69 | 66.58 / 375.64 | 14.97 / 2.58 | 7.66 / 2.36 |
+| Wide again | 59.08 / 268.87 | 58.97 / 262.43 | 16.89 / 3.67 | 11.49 / 3.56 |
+
+305–365 / 30–36 layers, 323.34 / 127.36 MiB at close, 24 of 2628 / 2 of 14284 presented with missing content, 55 / 6 raw. Both GL misses on approach. [Timing](NOTES-35-evidence/qa-art-windows.csv) and [memory](NOTES-35-evidence/qa-art-tiles.csv). This intermediate visit preceded the gnome head, alternate pavement, LED state and marquee fit corrections. Scenery storage was 697.7 MiB, excluding browser image caches, backing canvases and driver overhead.
+
+Frozen real-chat checks, HTML on top. [Bus, lights and rain](NOTES-35-evidence/art-bus.png), [roof and beams](NOTES-35-evidence/art-sky.png), [J6 stickers and poll](NOTES-35-evidence/art-poster.png), [LEDs and movie frames](NOTES-35-evidence/art-signs.png), [board and glass](NOTES-35-evidence/art-marquee.png), [cloth in motion](NOTES-35-evidence/roll-cloth.png), [TV and alternate menu check](NOTES-35-evidence/roll-counter.png). Early freeze tests could cross a wall-clock menu boundary. The roll capture locks Date.now too. The screen retracts at the same angle and height, with some difference at the band joins. Mipmaps softened the LED dots and lettering at wide, so only poster images keep them. The gnome was behind guests at both sampled positions. The cat was occluded near the entrance. A separate clear view is still needed.

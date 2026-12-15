@@ -9,7 +9,7 @@ import assert from 'node:assert/strict';
 import {rpc,sleep,until} from './walker-audit-cdp.mjs';
 
 const [rate,label,...arms]=process.argv.slice(2);
-const edge=rate==='edge', qa=label.startsWith('qa-'),depth=label==='qa-depth',freeze=depth||label==='qa-freeze',picture=label==='picture'||freeze;
+const edge=rate==='edge', qa=label.startsWith('qa-'),depth=label==='qa-depth',freeze=depth||(label==='qa-freeze'||label==='qa-roll'),picture=label==='picture'||freeze;
 assert(['edge','30','60','unlimited'].includes(rate)&&/^[a-z0-9-]+$/.test(label));
 if(depth)assert.deepEqual(arms,['gl','gl']);
 if(label==='qa-freeze')assert.deepEqual(arms,['gl']);
@@ -60,7 +60,8 @@ const handler=m=>{
       'window.control33=control; window.view33=()=>({cam,actors:[...walkers.values()].filter(w=>w.emName&&w.alpha>0&&Number.isFinite(w.x)&&Number.isFinite(w.z)).map(w=>({x:w.x,y:w.y,z:w.z,lift:w.lift,emote:w.emName,alpha:w.alpha}))}); function control(c) {');
     if(qa)html=html.replace('function stepThru(w) {','window.doors34=new Set(); function stepThru(w) {')
       .replace('w.inDoor = behind;', 'w.inDoor = behind; if(behind)doors34.add(d.key);');
-    if(freeze)html=html.replace('function bodiesInGL() { return !!glWorld; }','function bodiesInGL() { return false; }').replace('Cinema.onWalkIn(spawn);','Cinema.onWalkIn(w=>!window.stop33&&spawn(w));')
+    if(freeze)html=html.replace("function worldAssets() { return wantWorld && ART_DIR === 'out10t'; }","function worldAssets() { return false; }")
+      .replace('function bodiesInGL() { return !!glWorld; }','function bodiesInGL() { return false; }').replace('Cinema.onWalkIn(spawn);','Cinema.onWalkIn(w=>!window.stop33&&spawn(w));')
       .replace('Cinema.onRoom((ev) => {','Cinema.onRoom((ev) => { if(window.stop33)return;')
       .replace('window.control33=control;',`window.control33=control;
       window.waitAtDoor34=(stall)=>{
@@ -76,13 +77,15 @@ const handler=m=>{
         });
         return true;
       };
+      window.freezeData35=()=>({gnome:gnome&&P(gnome.u,gnome.v),traffic:traffic.filter(v=>!v.gone).map(v=>P(v.u,v.lane)),cat:npcs.map(n=>P(n.u,n.v))});
       window.frame34=(gl,x,y,z,mqa)=>{
-        for(const w of figures)w.glLabel=0;
+        for(const w of [...figures,...pairedDoubles.values()])w.glLabel=0;
         Object.assign(cam,{x,y,z,mqa});
         camEl.style.transform='translate('+(960-x*z)+'px,'+(540-y*z)+'px) scale('+z+')';
         camEl.style.setProperty('--mqa',String(mqa));
         $('stage').classList.toggle('gl-lobby2',gl);
         if(gl)drawWorld(last);
+        else {MARQ.key='';showMarquee()}
       };`);
     if(picture)html=html.replace('<head>',`<head><script>
       const raf33=requestAnimationFrame.bind(window),int33=setInterval.bind(window);
@@ -285,8 +288,12 @@ async function compareQA(i){
     await until(async()=>await ev('waitAtDoor34('+!!i+')'),'free walker',12);
     await until(async()=>await ev('!!window.target34'),'real walker through door',70);
   }
+  if(label==='qa-roll'){
+    await ev("void control33({page:'lobby',cmd:'pollscreen',on:false})");
+    await until(async()=>await ev(`(()=>{const e=document.querySelector('[data-layer="unroll_00"]');return !e.hidden&&e.style.backgroundPositionY==='-576px'})()`),'rolling poll',6);
+  }
   if(!depth)await until(async()=>await ev('!__glLobby2.stats().waiting'),'all sprites',16);
-  await ev(`window.stop33=true;for(const a of document.getAnimations())a.pause();for(const v of document.querySelectorAll('video'))v.pause();
+  await ev(`window.stop33=true;const stopped=Date.now();Date.now=()=>stopped;for(const a of document.getAnimations())a.pause();for(const v of document.querySelectorAll('video'))v.pause();
     const s=document.createElement('style');s.textContent='#bubbles,.nm,.name{visibility:hidden!important}#world .gl-duplicate{display:none!important}';document.head.append(s);void 0`);
   const a=(await ev('view33().actors')).filter(w=>w.x>600&&w.x<1380&&w.y>480&&w.y<930&&w.alpha>.95);
   const t=depth?await ev('target34'):a.sort((a,b)=>Math.hypot(a.x-890,a.y-645)-Math.hypot(b.x-890,b.y-645))[0];
@@ -296,6 +303,7 @@ async function compareQA(i){
     assert.equal(t.clip.length,8);
     assert(i?t.brightness===1:t.brightness>0&&t.brightness<1);
   }
+  console.log('subject',await ev('freezeData35()'));
   const views=depth?[[i?'stall':'screen',t.x,t.y-28,2.6,.26]]:[['wide',960,540,1,1],['close',t.x,t.y-28,2.6,.26]];
   for(const [name,x,y,z,fade] of views){
     for(const mode of ['dom','gl']){
@@ -307,7 +315,7 @@ async function compareQA(i){
   }
   const after=await state();
   console.log('frozen',after);
-  if(depth){
+  if(depth||label==='qa-roll'){
     assert(!errors.length);
     return;
   }

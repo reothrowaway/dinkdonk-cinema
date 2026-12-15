@@ -40,7 +40,7 @@ export async function createLobbyWorld({art,world,camEl,lights,attach,held,grip,
     precision highp float;
     precision highp usampler2D;
     uniform usampler2D nearMap, farMap;
-    uniform sampler2D faces, props, moving;
+    uniform sampler2D faces, props, moving, cloth;
     uniform bool pollOpen;
     in vec2 world, sampleAt;
     flat in vec4 item, ab, cd;
@@ -61,13 +61,15 @@ export async function createLobbyWorld({art,world,camEl,lights,attach,held,grip,
       }
       ivec2 t=clamp(ivec2(world*2.),ivec2(0),ivec2(3839,2159));
       float a=transmission(texelFetch(nearMap,t,0))*transmission(texelFetch(farMap,t,0));
-      // out10tpoll picture.depth_clips. Fabric edges beyond the picture are out of scope.
-      float y=world.y-219.985-(world.x-883.26)*.5;
-      if(pollOpen && world.x>=883.26 && world.x<1106.94 && y>=0. && y<134.3){
-        float z=world.x<938.?1107.:world.x<995.?1202.:world.x<1052.?1297.:1392.;
-        if(z>item.x)a=0.;
+      float through=1.;
+      if(pollOpen && world.x>=870. && world.x<1122. && world.y>=200. && world.y<488.){
+        vec4 m=texelFetch(cloth,t-ivec2(1740,400),0);
+        if(item.x<1107.)through*=1.-m.r;
+        if(item.x<1202.)through*=1.-m.g;
+        if(item.x<1297.)through*=1.-m.b;
+        if(item.x<1392.)through*=1.-m.a;
       }
-      if(a<=0.)discard;
+      if(a*through<=0.)discard;
       vec2 p=sampleAt*2.-1.;
       vec4 c=item.y<.5 ? texture(faces,sampleAt) : item.y<1.5 ?
         vec4(0.,0.,0.,.55*max(0.,1.-length(p))) : item.y<2.5 ? texture(props,sampleAt) : texture(moving,sampleAt);
@@ -84,14 +86,14 @@ export async function createLobbyWorld({art,world,camEl,lights,attach,held,grip,
         float d=world.y-item.w;
         alpha*=d<24.?mix(.44,.20,clamp(d/24.,0.,1.)):.20*max(0.,(54.-d)/30.);
       }
-      color=c*alpha;
+      color=c*(alpha*through);
     }`);
   gl.linkProgram(program);
   if(!gl.getProgramParameter(program,gl.LINK_STATUS))throw Error(gl.getProgramInfoLog(program));
   gl.useProgram(program);
   const loc=n=>gl.getUniformLocation(program,n);
   const camera=loc('camera'),halfView=loc('halfView'),pollOpen=loc('pollOpen');
-  ['faces','nearMap','farMap','props','foreground','moving'].forEach((n,i)=>gl.uniform1i(loc(n),i));
+  ['faces','nearMap','farMap','props','foreground','moving','cloth'].forEach((n,i)=>gl.uniform1i(loc(n),i));
   gl.enable(gl.BLEND);gl.blendFunc(gl.ONE,gl.ONE_MINUS_SRC_ALPHA);
   const stride=22, buffer=gl.createBuffer(), vertices=new Float32Array(4096*6*stride);
   gl.bindBuffer(gl.ARRAY_BUFFER,buffer);
@@ -335,22 +337,20 @@ export async function createLobbyWorld({art,world,camEl,lights,attach,held,grip,
       clipPath:'polygon(0 0,100% 111.84px,100% 100%,0 134.3px)',
       transformOrigin:'0 0',transform:'scale('+(1/density)+')',willChange:'transform'
     });
-    const visibility=()=>{pollOpenNow=!pane.hidden};
-    new MutationObserver(visibility).observe(pane,{attributes:true,attributeFilter:['hidden']});
-    visibility();
-    for(const layer of world.querySelectorAll('.poll-render-layer')){
-      if(!/^(hold_|projector_)/.test(layer.dataset.layer))continue;
-      const im=new Image();
-      im.alt='';im.style.cssText='display:block;width:100%;height:100%;will-change:transform';
-      layer.append(im);
-      function update(){
-        const src=layer.style.backgroundImage.match(/^url\("(.+)"\)$/)?.[1];
-        if(!src)return;
-        im.src=src;layer.style.backgroundImage='none';
-      }
-      new MutationObserver(update).observe(layer,{attributes:true,attributeFilter:['style']});
-      update();
-    }
+    // The existing poll driver owns the timeline. Observe changes on its
+    // first band only, outside the render loop, including a mid-roll reversal.
+    const roll=world.querySelector('[data-layer="unroll_00"]');
+    const sync=()=>{
+      pollOpenNow=scene.hold=!pane.hidden;
+      scene.cloth.hidden=!scene.hold;
+      const col=-parseFloat(roll.style.backgroundPositionX)||0;
+      const row=-parseFloat(roll.style.backgroundPositionY)||0;
+      scene.roll=roll.hidden?-1:Math.round(col/252)+4*Math.round(row/288);
+    };
+    const observer=new MutationObserver(sync);
+    observer.observe(pane,{attributes:true,attributeFilter:['hidden']});
+    observer.observe(roll,{attributes:true,attributeFilter:['hidden','style']});
+    sync();
     return true;
   }
   if(!installPoll()){
@@ -383,6 +383,14 @@ export async function createLobbyWorld({art,world,camEl,lights,attach,held,grip,
     items.sort((a,b)=>a.z-b.z);
     runs.length=0;
     for(const f of items){
+      if(f.gnome){
+        const head=atlas.info('NiceMeMe');
+        if(head?.frames){
+          const width=scene.gnome.width;
+          quad(f.x-width*(.5+head.mx),f.y-37-24*head.mt,width*(1+2*head.mx),24*(1+2*head.mt),atlas.frameOf(head,0,stamp),f.z,0,1);
+        }
+        continue;
+      }
       if(f.texture){
         if(!f.pose&&(f.x+f.w<view.left||f.x>view.right||f.y+f.h<view.top||f.y>view.bottom))continue;
         if(!runs.length||runs.at(-1).tex!==f.texture)runs.push({tex:f.texture,start:n/stride});

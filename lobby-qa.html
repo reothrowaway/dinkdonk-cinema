@@ -314,6 +314,11 @@
   #stage.gl-lobby2 :is(#gl-foreground,#gl-walkers) { display:block; }
   #stage.gl-lobby2 #world :is(.w,.gl-static,.walltop,.gl-duplicate,[data-item="payphone"],[data-item="gumball"],[data-item="j6"]) { display:none !important; }
   #stage.gl-lobby2 :is(.proploop,.frontdoor,.gl-piece,.splash) { display:none !important; }
+  #gl-cloth { display:none; position:absolute; left:870px; top:200px; width:252px; height:288px;
+    z-index:1391; pointer-events:none; will-change:transform; }
+  #stage.gl-lobby2 #gl-cloth:not([hidden]) { display:block; }
+  #stage.gl-lobby2 :is(.veh,.mqtext,.led,.tvscr,.wetsign,.poll-render-layer,.pigeon,.gnome,.menut,
+    .items-j6,.items-fixture,.items-bridge,.items-haze,.sbeam,.ltv,[data-item]) { display:none !important; }
   #stage.gl-lobby2 #bgimg { will-change:transform; }
   /* will-change: the director's moves and zooms are a compositor transform of one raster (kept at the zoomed scale)
      instead of re-rastering the whole lobby every frame (perf 8 Nov: 60 fps with 33-50 ms hitches -> ~118 fps uncapped) */
@@ -627,7 +632,7 @@
   const wantWorld = q.get('glroom') === '1';
   const XMAS = q.get('xmas') !== '0' && (!wantWorld || q.has('xmas'));
   let glWorld = null, glFailed = false, glStandee = true, glGust = false;
-  const glLights = {}, glMarks = [], glPropAlpha = {};
+  const glLights = {}, glMarks = [], glPropAlpha = {}, glLamps = [], glStickers = [], glWC = {};
   let glNeon = null;
   function fallbackWorld(reason) {
     if (glFailed) return;
@@ -646,7 +651,13 @@
       const [,mod] = await Promise.all([import('./shared/gl-emotes.js'),import('./shared/gl-lobby2.js')]);
       glWorld = await mod.createLobbyWorld({art,world,camEl,lights:glLights,attach:ATTACH,held:HELD,grip:UMB_GRIP,fail:fallbackWorld,
         scene: { art, dir:ART, loops:propLoops, npcs, shots, front:FRONT, box:FRONT_BOX, frontHeight:FRONT_Z,
-          depth, P, marks:glMarks, lights:glPropAlpha, neon:()=>glNeon }
+          depth, P, marks:glMarks, lights:glPropAlpha, neon:()=>glNeon, lamps:glLamps,
+          leds, signs, props:PROPS, marquee:MARQ, menus:SLOP, stickers:glStickers, wc:glWC,
+          posterReady:(s,on)=>s.img.parentElement.classList.toggle('gl-piece',on),
+          birds:street2.pigeons, gnome, life:lobbyLife, sign:WET_SIGN,
+          sky:q.get('sky')!=='0', lifeOn:q.get('life')!=='0',
+          plate:()=>'bridge-'+artImgs[0][1].split('/').pop().replace(/(@2x)?\.png$/, ''),
+          world, traffic, police:POLICE, sirens }
       });
       window.__glLobby2 = { stats: glWorld.stats };
       $('stage').classList.add('gl-lobby2');
@@ -1215,6 +1226,7 @@
 
   function signMeta(s) {
     s.me.textContent = [s.detail, s.count ? `${s.count} in` : ''].filter(Boolean).join('  ·  ');
+    if (wantWorld) s.ledDetail=s.me.textContent.replace(/\s*·\s*/g, ' · ');
   }
 
   // ---------- LED dot-matrix door signs (art manifest led_signs): film title in amber, score in red ----------
@@ -1302,13 +1314,13 @@
     const top = Math.floor((rows - 15) / 2);
     const rowTop = Array.isArray(spec.rows_px) && spec.rows_px.length >= 2 && spec.rows_px.every((r) => Number.isFinite(r?.[0]))
       ? spec.rows_px.map((r) => Math.round((z1 - r[0]) / pitch)) : [top, top + 8];
-    return { door: spec.door, cv, g: cv.getContext('2d'), cols, rows, rowTop, key: '', lines: ['', ''], data: [[], []] };
+    return { plane:[[x0,y0],[x0+len*60,y0+b*cv.width],[x0,y0+z1-z0]], door: spec.door, cv, g: cv.getContext('2d'), cols, rows, rowTop, key: '', lines: ['', ''], data: [[], []] };
   }
   function stepLeds(t) {
     for (const l of leds) {
       const s = signs[l.door - 1];
       if (!s) continue;
-      const lines = [s.ti.textContent, s.me.textContent.replace(/\s*·\s*/g, ' · ')];
+      const lines = bodiesInGL() ? [s.ledTitle||'...', s.ledDetail||''] : [s.ti.textContent, s.me.textContent.replace(/\s*·\s*/g, ' · ')];
       if (lines[0] !== l.lines[0] || lines[1] !== l.lines[1]) { l.lines = lines; l.data = lines.map(textCols); }
       // each row: centred when it fits, else scrolling right-to-left with a pause at the start
       const offs = l.data.map((d) => {
@@ -1350,6 +1362,7 @@
       return im;
     };
     wcLights = { vacant: mk(spec.vacant), occupied: mk(spec.occupied) };
+    if (wantWorld) for (const im of Object.values(wcLights)) im.classList.add('gl-piece');
   }
 
   // chasing bulbs round the posters: idle most of the time, a chase when someone goes into that screen
@@ -1405,10 +1418,12 @@
       // a different film on this screen starts its own count
       if (s.ti.textContent !== title) s.count = 0;
       s.ti.textContent = title;
+      if (wantWorld) s.ledTitle=title;
       // number + title carry the sign; one secondary row: the DinkDonk rating (else the year) + the count
       s.detail = r.next ? 'NEXT UP' : r.rating != null ? `★ ${Number(r.rating).toFixed(1)}` : String(r.year || '');
       signMeta(s);
       s.ph.textContent = r.title || '';
+      if (wantWorld && s.src!==r.poster) { s.src=r.poster; s.img.parentElement.classList.remove('gl-piece'); }
       // a failed poster is retried on the next data refresh (every 2 min); an unchanged good one stays
       if (r.poster) {
         if (s.img.dataset.src !== r.poster || s.img.dataset.failed) { s.img.dataset.failed = ''; s.img.dataset.src = r.poster; s.img.src = r.poster; }
@@ -2058,6 +2073,7 @@
   }
   function setWC(busy) {
     wcSign.classList.toggle('busy', busy);
+    if (wantWorld) glWC.busy=busy;
     if (wcLights) { wcLights.vacant.style.opacity = busy ? '0' : ''; wcLights.occupied.style.opacity = busy ? '' : '0'; }
     wcSign.textContent = `${wcLabel}${busy ? 'OCCUPIED' : 'VACANT'}`;
   }
@@ -2486,6 +2502,7 @@
       const s = sirens[i];
       if (s.v.gone) { s.el?.remove(); s.pcs?.forEach(({ im }) => { im._add?.remove(); im.remove(); }); sirens.splice(i, 1); continue; }
       if (s.pcs) {
+        if (bodiesInGL()) continue;
         const [x, y] = P(s.v.u, s.v.lane);   // the road under the sedan's centre
         const zTop = Math.max(0, ...(s.v.parts || []).map(({ el }) => Number(el.style.zIndex) || 0));
         for (const { im, p } of s.pcs) {
@@ -2609,6 +2626,7 @@
       brake: [s.light_brake || s.light, s.light_brake_2x || s.light_2x],
       ind: [s.light_indicator || s.light, s.light_indicator_2x || s.light_2x],
     };
+    if (wantWorld) v.indKey = s.light_indicator_only;
     v.light.style.width = `${s.w}px`;
     v.light.style.height = `${s.h}px`;
     // indicator-only glow, added on top of the normal or brake light (blinks on its own)
@@ -2625,6 +2643,7 @@
   function setLight(v, mode) {
     if (v.lightMode === mode) return;
     v.lightMode = mode;
+    if (bodiesInGL()) return;
     const [f, f2] = v.lights[mode];
     setImg(v.light, f, f2, dpr() > 1.3);
   }
@@ -2756,7 +2775,8 @@
           && ((v.stopAt != null && (v.stopAt - v.u) * v.sign < 7) || v.state === 'stopped' || (v.leftAt && nowMs - v.leftAt < 1800));
         setLight(v, braking ? 'brake' : 'normal');
         const show = signalling && blink ? '' : 'none';
-        if (v.ind.style.display !== show) v.ind.style.display = show;
+        if (wantWorld) v.signalling = !!(signalling && blink);
+        if (!bodiesInGL() && v.ind.style.display !== show) v.ind.style.display = show;
       } else {
         const signalling = (v.type === 'bus' || v.type === 'taxi') && v.state !== 'stopped'
           && ((v.stopAt != null && (v.stopAt - v.u) * v.sign < 7) || (v.leftAt && nowMs - v.leftAt < 1800));
@@ -2779,17 +2799,17 @@
     for (const { rr } of v.parts || []) {
       if (!rr) continue;
       const k = frame(rr.spec);
-      if (k !== rr.k) { rr.k = k; sheetFrame(rr.el, rr.spec, k); }
+      if (k !== rr.k) { rr.k = k; if (!bodiesInGL()) sheetFrame(rr.el, rr.spec, k); }
     }
     for (const fx of [v.spray, v.wake]) {
       if (!fx) continue;
       const fs = fx.spec.full_speed || 2;
       const s = v.state === 'drive' ? clamp((Math.abs(v.cur) - fs * 0.1) / (fs * 0.4), 0, 1) : 0;
       const a = (s * s * (3 - 2 * s)).toFixed(2);
-      if (a !== fx.a) { fx.a = a; fx.el.style.opacity = a; fx.el.style.display = a === '0.00' ? 'none' : ''; }
+      if (a !== fx.a) { fx.a = a; if (!bodiesInGL()) { fx.el.style.opacity = a; fx.el.style.display = a === '0.00' ? 'none' : ''; } }
       if (a === '0.00') continue;
       const k = frame(fx.spec);
-      if (k !== fx.k) { fx.k = k; sheetFrame(fx.el, fx.spec, k); }
+      if (k !== fx.k) { fx.k = k; if (!bodiesInGL()) sheetFrame(fx.el, fx.spec, k); }
     }
   }
   // anyone on the road (v past the curb) inside a moving vehicle's footprint: BONK, knocked along, fades away
@@ -2810,6 +2830,7 @@
     }
   }
   function place(v) {
+    if (bodiesInGL()) return;
     const [x, y] = P(v.u, v.lane);
     const x0 = x - v.ax;
     const y0 = y - v.ay;
@@ -3197,7 +3218,7 @@
     if (!spec) return;
     const f = spec.loop === false ? Math.min(spec.frames - 1, Math.floor(n.animT * (spec.fps || 12)))
       : Math.floor(n.animT * (spec.fps || 12)) % spec.frames;
-    if (f !== n.f) { n.f = f; sheetFrame(n.el, spec, f); }
+    if (f !== n.f) { n.f = f; if (!bodiesInGL()) sheetFrame(n.el, spec, f); }
     if (bodiesInGL()) return;
     const [x, y] = P(n.u, n.v);
     n.el.style.transform = `translate(${(x - spec.anchor[0]).toFixed(1)}px, ${(y - spec.anchor[1]).toFixed(1)}px)`;
@@ -3543,6 +3564,7 @@
     return Math.min(v, 16.85 - v);
   }
   function bodiesInGL() { return !!glWorld; }
+  function worldAssets() { return wantWorld && ART_DIR === 'out10t'; }
   function drawFigure(w, dt, t) {
     lobbyEvents?.syncGuestTravel(w);
     if (w.ambientTrip && w.ambientTrip.plan !== w.plan) w.ambientTrip = null;
@@ -4186,6 +4208,7 @@
     j6.classList.add('items-j6');
     j6.style.clipPath = 'polygon(0 0, 47.2px 0, 47.2px 64px, 22.3px 64px, 0 42.4px)';
     const STICKERS = [['2024', '#e9dcc0', 14, 51, -6], ['SPRING', '#ffd84a', 28, 52, 5], ['SOON', '#ff8a5a', 20, 54, -3], ['2026', '#9fe0b0', 33, 50, 7], ['SOON\u2122', '#ffd84a', 16, 52, 4], ['AFTER HL3', '#ff6a8a', 23, 53, -5]].concat(XMAS ? [['XMAS?', '#ff5c4d', 17, 51, 6]] : []);   // (8 px further right than at first: clear of the corner the wall hides)
+    if (wantWorld) glStickers.push(...STICKERS);
     const stk = STICKERS.map(([t, c, x, y, r]) => { const d = h('div', 'stk', t); d.style.cssText = `left:${x}px;top:${y}px;background:${c};transform:rotate(${r}deg);display:none`; j6.append(d); return d; });
     const stick = () => { const n = 1 + Math.floor(Date.now() / 180000) % STICKERS.length; stk.forEach((d, i) => { d.style.display = i < n ? '' : 'none'; }); };
     stick();
@@ -4208,6 +4231,7 @@
     const wallOcc = m.occluders.find((o) => /partition_right/.test(o.file));
     if (!wallOcc || !SLOP.length) return;
     for (const b of SLOP) {
+      if (wantWorld) b.spans=[];
       b.els = [];
       for (const sl of wallOcc.depth_slices || []) {
         const x0 = Math.max(b.x, sl.x), x1 = Math.min(b.x + b.w, sl.x + sl.w);
@@ -4216,6 +4240,7 @@
         // the whole board in every piece, clipped to this slice's span, so the line reads across the pieces
         Object.assign(el.style, { width: `${b.w}px`, height: `${b.h}px`, transform: `matrix(1, .5, 0, 1, ${b.x}, ${b.y})`, zIndex: String(sl.z_index + 1),
           background: '#e8e0cd', clipPath: `inset(0 ${(b.x + b.w - x1).toFixed(1)}px 0 ${(x0 - b.x).toFixed(1)}px)` });
+        if (wantWorld) b.spans.push(sl);
         el.dataset.sliceLeft = sl.x;
         el.dataset.sliceRight = sl.x + sl.w;
         el.append(h('span', '', b.lines[0]));
@@ -4259,6 +4284,7 @@
         part(`left:-8px;top:${-body + 8}px;width:16px;height:2px;background:#2a1c12`),                               // belt
         part(`left:-1.5px;top:${-body + 7.5}px;width:3px;height:3px;background:#e8c14a`),                            // buckle
         e);   // (NiceMeMe wears its own pointed hat)
+      if (wantWorld) gnome.width = ew;
       gnome.emote = true;
       gnome.at = -1;   // placed again at its spot, now without the drawn figure's scale
     };
@@ -4273,6 +4299,7 @@
     if (gnome.at < 0 || (want !== gnome.at && (close || now - gnome.since > 300000))) {
       gnome.at = want; gnome.since = now;
       const [u, v] = GNOME_SPOTS[want], [x, y] = P(u, v);
+      if (wantWorld) Object.assign(gnome,{u,v});
       gnome.el.dataset.spot = [u, v].join(',');
       gnome.el.style.transform = `translate(${x.toFixed(1)}px, ${y.toFixed(1)}px)${gnome.emote ? '' : ' scale(1.8)'}`;
       gnome.el.style.zIndex = String(depth(u, v));
@@ -5258,7 +5285,8 @@
   const CLAW_LOST = ['so close\u2026', 'RIGGED', 'it slipped!', 'one more try\u2026', '-1 TOKEN', 'the claw is weak'];
   function setAnim(name, o) {
     const v = String(o);
-    if (wantWorld) glPropAlpha[name]=o;
+    if (wantWorld) glPropAlpha[name]=Number(o);
+    if (bodiesInGL()) return;
     for (const el of PROPS.els[name] || []) if (el.style.opacity !== v) { el.style.opacity = v; if (el._add) el._add.style.opacity = v; }
   }
   function clawTurn(w, returnTo = PROPS.clawHome || [8,6.6]) {
@@ -5525,6 +5553,8 @@
     if (busStopped && !street2.busStopped) {
       street2.pigeons.forEach(({ el, x, y }, i) => {
         const tr = (dx, dy, r = 0) => `translate(${x + dx}px, ${y + dy}px) rotate(${r}deg)`;
+        if (wantWorld) street2.pigeons[i].start=now+i*140;
+        if (bodiesInGL()) return;
         street2.pigeons[i].flight = el.animate([{ transform: tr(0, 0) }, { transform: tr(-18, -46, -20), offset: 0.08 }, { transform: tr(14, -84, 12), offset: 0.3 },
           { transform: tr(-10, -70, -14), offset: 0.6 }, { transform: tr(6, -26, 8), offset: 0.9 }, { transform: tr(0, 0) }],
         { duration: 5200 + i * 500, delay: i * 140, easing: 'ease-in-out' });
@@ -8164,6 +8194,7 @@ void main() {
         clipPath: `inset(0 ${((1 - b) * W).toFixed(2)}px 0 ${(a * W).toFixed(2)}px)` });
       el.append(h('div', 'mq1', ''), h('div', 'mq2', ''));
       world.append(el);
+      if (wantWorld) (MARQ.spans ||= []).push({a,b,z:1000+Math.round((band+.5)*25)+1});
       MARQ.bands.push(el);
     }
     document.fonts?.ready.then(() => { MARQ.key = ''; showMarquee(); });   // re-fit once the board font is in
@@ -8204,6 +8235,8 @@ void main() {
     const key = `${l1}|${l2}`;
     if (!MARQ.bands.length || key === MARQ.key) return;
     MARQ.key = key;
+    if (wantWorld) MARQ.lines=[l1,l2];
+    if (bodiesInGL()) return;
     for (const el of MARQ.bands) { el.children[0].textContent = l1; el.children[1].textContent = l2; }
     // long titles shrink to fit the board instead of being cut off (measured once on the first band)
     const b0 = MARQ.bands[0];
@@ -8417,7 +8450,12 @@ void main() {
         if (/occ_restroom_side_wall_01\.png$/.test(s.file) && s.w === 159 && s.h === 99) im.style.clipPath = 'polygon(0 0, 159px 0, 159px 10px, 143px 10px, 143px 99px, 0 99px)';
         if (s.mqfade || /^glass_(left|right)/.test(o.name || '')) im.classList.add('mqfade');   // the marquee's canopy and the front glass (see-through when zoomed in)
         world.append(im);
-        if (wantWorld && !s.anim && s.blend !== 'plus-lighter' && o.name !== 'entrance_neon') im.classList.add('gl-static');
+        if (wantWorld) {
+          if (s.anim || s.blend === 'plus-lighter' || o.name === 'entrance_neon') {
+            glLamps.push({...s,neon:o.name === 'entrance_neon'});
+          }
+          im.classList.add('gl-static');im._add?.classList.add('gl-static');
+        }
         if (o.name === 'bridge_board') im.classList.add('items-bridge');
         if (ART_DIR === 'out10x9' && o.name === POLL_TRIM) pollTrim.push([im, 1295, im.style.zIndex]);
         artImgs.push([im, s.file]);
@@ -8434,6 +8472,10 @@ void main() {
       im.decoding = 'async';
       Object.assign(im.style, { left: `${l.x}px`, top: `${l.y}px`, width: `${l.w}px`, height: `${l.h}px`, zIndex: '5' });
       if (l.blend === 'plus-lighter') { im.style.mixBlendMode = 'plus-lighter'; addLight(im); }
+      if (wantWorld) {
+        glLamps.push({...l,z_index:5,file_2x:l.file_2x||l.file.replace(/\.png$/, '@2x.png')});
+        im.classList.add('gl-static');im._add?.classList.add('gl-static');
+      }
       underAt.after(im);
       underAt = im;
       artImgs.push([im, l.file]);
@@ -8530,6 +8572,7 @@ void main() {
         const off = Number(pf.offset) || 0;   // the frame stands this far off the wall
         const [x0, y0] = pf.wall === 'u0' ? P(off, a1, z1) : P(a0, off, z1);
         const b = (pf.wall === 'u0' ? -1 : 1) * (len * 30) / 100;
+        if (wantWorld) s.plane=[[x0,y0],[x0+len*60,y0+b*100],[x0,y0+z1-z0]];
         s.img.parentElement.style.transform = `matrix(${(len * 60) / 100}, ${b}, 0, ${sz}, ${x0}, ${y0})`;
       }
     }
@@ -8578,7 +8621,7 @@ void main() {
     if (m.brief96) bakedBy96(m);   // (after the occluders and prop loops: it needs the entrance_neon pictures)
     // (Christmas: the snowy pack names its own copy of the items pack, manifest.xmas.items_pack, e.g. out10xitems)
     const itemsPack = ART_DIR === 'out10t' ? 'out10titems' : String(m.xmas?.items_pack || '').replace(/[^a-z0-9_-]/gi, '');
-    if (itemsPack && window.createLobbyItems) {
+    if (itemsPack && !worldAssets() && window.createLobbyItems) {
       lobbyItems = window.createLobbyItems({ world, menus: SLOP, gnome, birds: street2.pigeons,
         props: PROPS_ON, bridge: q.get('bridge') === '1', plate: () => artImgs[0][1], dir: `roxy3d/${itemsPack}/` });
       lobbyItems.resolution(m.scale2x && dpr() > 1.3);
@@ -8634,7 +8677,7 @@ void main() {
   // a plus-lighter <img>: a bitmap canvas with the converted picture stands in for it (the <img> stays, hidden, and
   // keeps loading whatever resolution the page asks for)
   function addLight(im) {
-    if (!ADDGL) return;
+    if (!ADDGL || worldAssets()) return;
     const cv = document.createElement('canvas');
     cv.className = im.className; cv.width = 1; cv.height = 1; cv.dataset.add = '1';
     const br = cv.getContext('bitmaprenderer');
