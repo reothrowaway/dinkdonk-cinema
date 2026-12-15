@@ -5146,3 +5146,13 @@ in short tours" in AGENTS.md (7f53b37f).
   during travel, because ~200 HTML layers and ~7 ms main thread per frame remain. Job 35 started (brief 0a3603d5):
   profile what is left, move the scenery systems onto the canvas largest first, gate again; stops at 75 % Codex. Usage
   at the start: Claude 63 %, Codex 36 %. Nothing on main, live, hosted or zip.
+- 15 Dec 2026, lobby rewrite job 35 (same Codex session, `experimental/lobby-rewrite` 44155cc7..f678d9b7,
+  `NOTES-35-lobby-rewrite.md`, new `shared/gl-lobby-scenery.js`, no existing shared file edited): the remaining
+  scenery (prop and rain sheets, doors, NPCs, traffic, signs, marquee, poll hardware, street effects) moved onto the GPU
+  canvas, hidden walker DOM writes skipped. Rainy QA lobby `?glroom=1` vs HTML in the portable OBS: 2.72-4.81x
+  uncapped presented frames, 0 of 24,030 presented frames with missing content (HTML 103 of 3,001 uncapped), 26-39
+  layers (HTML ~300-350), close tile pool 114-124 MiB (HTML 310-394). Claude checked the full-room wide comparison:
+  matches closely. Costs/open: ~950 MiB of GL textures before driver overhead, main thread 2.4-5.0 ms per frame, small
+  lettering/edge differences, no Christmas pack, events, looks or long-session coverage yet. Job 36 started (brief
+  48c2edf1): Christmas room on the GPU, events, director, looks, fly-through hand-over, VRAM and a 30-minute soak, gate
+  with Christmas on. Usage: Claude 63 %, Codex 38 %.
