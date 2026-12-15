@@ -68,3 +68,108 @@ An earlier HTML→GL sequence **in one Edge process**, before skipping hidden im
 - 166,432 callbacks, 160,614 distinct presented frames, **13 presented with missing content**. 290–470 callbacks/s, 289–414 presented/s. Weighted CPU time 2.66 ms main and 2.94 ms GPU process per callback. Main ranged from 2.114 to 3.379, missing the 2.5 ms goal. 20–32 layers sampled. No runtime or console errors, spontaneous context losses or fallbacks.
 - Four atlas swaps, 716–2,864 rows sampled, ending at 1,790. GPU dedicated 2,333–2,528 MiB, renderer working set 666–852 MiB. The first and last five samples averaged 2,350→2,447 MiB dedicated, 723→794 MiB working set and 471→582 MiB private. The working set was around 670 until minute 24, then stepped up near the third repack. The fourth repack saw a decrease. No evidence of runaway atlas fill, but **no-growth remains unproven**. Recheck retained memory over more cycles before promotion.
 - Repeated the part A freeze and forced loss in both seasons after trimming. The same-season HTML page recovered without errors. Christmas mean channel difference 0.72 wide and 1.35 close, 0.34% and 1.22% over 32 in any channel. Rain 0.64 and 1.90, 0.44% and 1.75%. Native comparisons in cache/a36/full-{winter,rain}-{wide,close}.png. Small pose and lettering differences remain. Winter scenery reported 928,657,164 texture bytes.
+
+## D. Christmas gate
+
+Tested the corrected poll stacking over d4dc08bf on 15 Dec 2026 in standby-rewrite. QA only. Same local room and packaged real DGG relay on 18782 and 18781, `?everyone=1`, Christmas default, 2560×1440, RTX 3050 Laptop, original 3840×2160 loop and eight-option poll. Director, automatic events and filters off for the poll tours. Each visit uses three in/hold/out/recovery cycles and a separate memory replay. Real casts change over time. Capped OBS readings are from the Chromium source. Presented counts are distinct full-presentation reports in the trace, not encoded output frames. A missing flag on a presented sequence counts once. Raw misses also include incomplete or dropped reports. A clear trace cannot prove every pixel was right.
+
+[156 windows](NOTES-36-evidence/qa-windows.csv) and [48 tile samples](NOTES-36-evidence/qa-tiles.csv). Rates combine the windows per view for each visit and use the median visit in Edge. P95 is the median window p95, worst is the longest callback gap. Times in ms, main and GPU process are CPU time per callback. Tile pools in MiB. All pairs are **HTML / GL**. Layer counts are snapshots at window ends.
+
+**Picture correction.** On the first independent 3.97× captures the fixed winter garland crossed the poll cards. The old 1400 foreground sat above the lowered poll (1391/1392). The depth maps and hold bands overlapped in 9,608 native pixels, all but four of them at depths behind the corresponding cloth band. Move the static image to 1390, retain the four-channel cloth mask on the moving canvas at 1401. The rainy foreground had no overlap with the hold bands. Remaining approximation at four edge texels. Checked the [corrected close poll](NOTES-36-evidence/gl-poll.png), repeated forced loss and the Christmas freeze, and reran the entire gate. [Wide](NOTES-36-evidence/final-wide.png) and [2.6× close](NOTES-36-evidence/final-close.png) show HTML above GL, half size for review. Mean native channel differences 0.74 and 1.68 of 255, 0.38% and 1.76% over 32 in any channel. The initial part A comparisons predate this change. The part C soak had the poll closed.
+
+**Result.** GL in portable OBS had zero raw misses and zero incomplete presentations in 11,563 presented sequences, including 4,379 during moves. Uncapped GL presented 4.88–6.49× HTML, including 155.23/s on wide recovery. The 30 and 60 visits averaged near their targets, but a zoom-in callback gap reached 78.3 and 98.9 ms respectively. The uncapped recovery had a 69 ms gap. Edge had 61 of 32,376 GL presentations incomplete, 25 of those during travel. 55 came from the last visit. The first gate before the stacking fix had only two of 30,953 in Edge and none in OBS. The casts, shots and raster load vary. The two series do not isolate the cause. No sampled GL count exceeded 36 layers in the final series. The 2.5 ms main-thread requirement failed in every aggregate gate view despite lower cost than HTML. Uncapped OBS used 3.99–6.38 ms main and 4.65–8.57 ms GPU process per callback. Keep opt-in.
+
+### Edge, uncapped
+
+| Visit | Crowd | Layers | Tile pool | Poll labels | Raw misses | Reports |
+|---|---:|---:|---:|---:|---:|---:|
+| qa-final-1-dom | 54–56 | 748–797 | 469.73 | 104.69 | 0 | 4503 |
+| qa-final-2-gl | 53–56 | 28–35 | 108.08 | 67.95 | 10 | 20232 |
+| qa-final-3-gl | 51–55 | 25–36 | 104.39 | 64.89 | 2 | 23913 |
+| qa-final-4-dom | 49–54 | 739–818 | 458.69 | 62.09 | 14 | 4681 |
+| qa-final-5-dom | 55–56 | 741–787 | 416.92 | 51.36 | 17 | 4995 |
+| qa-final-6-gl | 54–56 | 30–35 | 124.92 | 79.91 | 110 | 21338 |
+
+DOM had 13 of 4564 presented with missing content, including 4 of 1755 during travel. Layers 739–818, median close 458.69 MiB.
+
+GL had 61 of 32376 presented with missing content, including 25 of 12192 during travel. Layers 25–36, median close 108.08 MiB.
+
+| View | Callbacks/s | Ratio | Presented/s | Ratio | p95 | Worst | Main | GPU process | Presented missing |
+|---|---:|---:|---:|---:|---:|---:|---:|---:|---:|
+| wide | 42.48 / 269.86 | 6.35× | 42.48 / 268.69 | 6.32× | 28.40 / 5.90 | 95.60 / 54.30 | 23.41 / 3.65 | 17.32 / 3.47 | 0 / 1 |
+| in | 37.61 / 278.61 | 7.41× | 37.61 / 274.22 | 7.29× | 36.60 / 6.20 | 47.60 / 16.80 | 26.65 / 3.53 | 13.31 / 2.78 | 1 / 16 |
+| hold | 40.22 / 332.38 | 8.26× | 40.22 / 329.93 | 8.20× | 29.30 / 4.80 | 63.10 / 61.60 | 24.81 / 2.95 | 6.64 / 2.07 | 0 / 35 |
+| out | 39.14 / 274.57 | 7.02× | 39.14 / 272.84 | 6.97× | 30.50 / 6.30 | 62.60 / 49.10 | 25.71 / 3.59 | 12.66 / 2.79 | 3 / 9 |
+| wide again | 33.93 / 213.23 | 6.28× | 33.60 / 212.78 | 6.33× | 39.50 / 7.30 | 64.00 / 15.10 | 29.53 / 4.61 | 21.28 / 3.89 | 9 / 0 |
+
+### Portable OBS, 30
+
+| Visit | Crowd | Layers | Tile pool | Poll labels | Raw misses | Reports |
+|---|---:|---:|---:|---:|---:|---:|
+| qa-obs-30-1-dom | 53–56 | 752–807 | 510.73 | 111.40 | 85 | 2126 |
+| qa-obs-30-2-gl | 55–56 | 22–34 | 124.98 | 83.08 | 0 | 2337 |
+
+DOM had 40 of 945 presented with missing content, including 28 of 375 during travel. Layers 752–807, median close 510.73 MiB.
+
+GL had 0 of 1168 presented with missing content, including 0 of 450 during travel. Layers 22–34, median close 124.98 MiB.
+
+| View | Callbacks/s | Ratio | Presented/s | Ratio | p95 | Worst | Main | GPU process | Presented missing |
+|---|---:|---:|---:|---:|---:|---:|---:|---:|---:|
+| wide | 24.78 / 29.95 | 1.21× | 24.95 / 29.95 | 1.20× | 66.50 / 36.50 | 69.90 / 38.60 | 26.72 / 3.67 | 18.90 / 6.09 | 0 / 0 |
+| in | 24.59 / 29.93 | 1.22× | 24.72 / 29.93 | 1.21× | 67.30 / 37.70 | 71.10 / 78.30 | 30.46 / 4.49 | 14.27 / 5.35 | 23 / 0 |
+| hold | 28.28 / 29.93 | 1.06× | 28.06 / 29.93 | 1.07× | 59.00 / 36.50 | 77.00 / 38.10 | 28.59 / 3.79 | 7.39 / 4.44 | 2 / 0 |
+| out | 24.84 / 29.94 | 1.20× | 24.84 / 29.94 | 1.20× | 64.90 / 36.90 | 77.80 / 40.30 | 29.76 / 5.05 | 14.22 / 5.62 | 5 / 0 |
+| wide again | 18.51 / 30.05 | 1.62× | 18.07 / 29.71 | 1.64× | 75.50 / 37.90 | 96.50 / 39.00 | 34.22 / 5.38 | 28.48 / 6.79 | 10 / 0 |
+
+### Portable OBS, 60
+
+| Visit | Crowd | Layers | Tile pool | Poll labels | Raw misses | Reports |
+|---|---:|---:|---:|---:|---:|---:|
+| qa-obs-60-1-dom | 53–55 | 745–781 | 497.43 | 74.93 | 216 | 3530 |
+| qa-obs-60-2-gl | 50–53 | 23–32 | 127.06 | 85.47 | 0 | 4680 |
+
+DOM had 79 of 1162 presented with missing content, including 43 of 456 during travel. Layers 745–781, median close 497.43 MiB.
+
+GL had 0 of 2338 presented with missing content, including 0 of 898 during travel. Layers 23–32, median close 127.06 MiB.
+
+| View | Callbacks/s | Ratio | Presented/s | Ratio | p95 | Worst | Main | GPU process | Presented missing |
+|---|---:|---:|---:|---:|---:|---:|---:|---:|---:|
+| wide | 28.11 / 59.96 | 2.13× | 27.95 / 59.96 | 2.15× | 49.30 / 19.30 | 53.80 / 24.00 | 25.68 / 2.78 | 27.58 / 4.76 | 0 / 0 |
+| in | 29.81 / 59.45 | 1.99× | 29.81 / 59.59 | 2.00× | 51.30 / 19.80 | 72.40 / 98.90 | 28.91 / 3.60 | 18.99 / 4.34 | 33 / 0 |
+| hold | 33.86 / 59.94 | 1.77× | 33.86 / 59.94 | 1.77× | 34.80 / 19.00 | 53.30 / 22.30 | 29.06 / 2.87 | 8.82 / 3.49 | 11 / 0 |
+| out | 30.28 / 59.88 | 1.98× | 30.28 / 59.88 | 1.98× | 47.60 / 19.70 | 58.90 / 27.20 | 29.21 / 3.23 | 18.58 / 4.06 | 10 / 0 |
+| wide again | 25.07 / 60.09 | 2.40× | 25.18 / 59.76 | 2.37× | 57.80 / 20.00 | 73.40 / 24.50 | 31.77 / 4.23 | 34.06 / 5.07 | 25 / 0 |
+
+### Portable OBS, uncapped
+
+| Visit | Crowd | Layers | Tile pool | Poll labels | Raw misses | Reports |
+|---|---:|---:|---:|---:|---:|---:|
+| qa-obs-unlimited-1-dom | 53–56 | 746–780 | 445.83 | 61.92 | 26 | 4826 |
+| qa-obs-unlimited-2-gl | 55–55 | 27–34 | 103.55 | 64.80 | 0 | 16201 |
+
+DOM had 9 of 1425 presented with missing content, including 0 of 544 during travel. Layers 746–780, median close 445.83 MiB.
+
+GL had 0 of 8057 presented with missing content, including 0 of 3031 during travel. Layers 27–34, median close 103.55 MiB.
+
+| View | Callbacks/s | Ratio | Presented/s | Ratio | p95 | Worst | Main | GPU process | Presented missing |
+|---|---:|---:|---:|---:|---:|---:|---:|---:|---:|
+| wide | 40.57 / 236.74 | 5.84× | 40.57 / 233.08 | 5.75× | 34.50 / 6.90 | 64.40 / 13.60 | 21.76 / 4.18 | 43.09 / 6.56 | 0 / 0 |
+| in | 35.04 / 202.25 | 5.77× | 35.04 / 201.18 | 5.74× | 41.20 / 7.60 | 55.60 / 13.40 | 27.55 / 4.89 | 37.99 / 6.09 | 0 / 0 |
+| hold | 37.99 / 247.62 | 6.52× | 37.99 / 246.62 | 6.49× | 31.50 / 6.20 | 53.80 / 14.10 | 26.31 / 3.99 | 23.47 / 4.65 | 2 / 0 |
+| out | 36.82 / 202.24 | 5.49× | 36.82 / 201.97 | 5.48× | 34.40 / 7.90 | 51.70 / 13.30 | 26.59 / 4.89 | 34.83 / 6.07 | 0 / 0 |
+| wide again | 31.82 / 155.23 | 4.88× | 31.82 / 155.23 | 4.88× | 48.90 / 9.90 | 60.80 / 69.00 | 28.31 / 6.38 | 57.31 / 8.57 | 7 / 0 |
+
+### Busy room, uncapped portable OBS
+
+With the poll up, director and auto events enabled, request Mirrorball through the same page command as Run event. The first attempt only caught the cue on GL. The monitor now waits for the event before enabling the shared room's automatic follows and starting each 55 s trace. Cast, shot and timing are independent. Peak zoom was 1.74× HTML and 3.00× GL. [HTML](NOTES-36-evidence/qa-busy-dom.csv) and [GL](NOTES-36-evidence/qa-busy-gl.csv) reached the same event with no console errors or context losses.
+
+| Mode | Walkers at end | Callbacks/s | Presented/s | Main | GPU process | Layers at end | Presented missing |
+|---|---:|---:|---:|---:|---:|---:|---:|
+| HTML | 49 | 36.84 | 36.82 | 24.33 | 47.31 | 739 | 0 / 2026 |
+| GL | 48 | 219.64 | 217.93 | 4.48 | 6.84 | 26 | 0 / 11987 |
+
+5.96× callbacks and 5.92× presented. Browser-source headroom only. No test with a live stream or the owner's movie decode.
+
+### Repeat
+
+Use the job 35 setup, the job 36 timing claim and `$env:A36='1'`. Clear A36_RAIN, A36_RECORD and A36_EVENT. Run `node roxy3d/tools/glfloor-tour.mjs edge qa-final dom gl gl dom dom gl`. For each rate 30, 60, unlimited, use the matching `glfloor-obs.ps1` profile, run `node roxy3d/tools/glfloor-tour.mjs <rate> qa-obs-<rate> dom gl` and close that isolated instance with `glfloor-obs.ps1 close`. Open a fresh unlimited profile for `unlimited qa-busy dom gl` and close it the same way. Run `node roxy3d/tools/glfloor-evidence.mjs qa` and set `$env:A35_PRESENTED='1'` for `glfloor-table.mjs` with the visit labels in each table. Public evidence is numeric and selected pictures. Raw traces and recordings stay in cache/a36.

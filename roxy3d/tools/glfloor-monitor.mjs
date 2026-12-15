@@ -3,7 +3,7 @@ import fs from 'node:fs';
 import {execFileSync} from 'node:child_process';
 import assert from 'node:assert/strict';
 import {gunzipSync} from 'node:zlib';
-import {sleep} from './walker-audit-cdp.mjs';
+import {sleep,until} from './walker-audit-cdp.mjs';
 
 export async function monitor({p,browser,ev,state,sample,guard,label,gl,dir,errors,layers,traceEnd}){
   async function trace(){
@@ -58,9 +58,9 @@ export async function monitor({p,browser,ev,state,sample,guard,label,gl,dir,erro
   const soak=label==='qa-soak';
   assert(soak||label==='qa-busy');
   // In a shared room the server decides which new arrivals to follow.
-  for(const cmd of [{cmd:'pollscreen',on:false},{cmd:'director',on:true}]){
-    assert((await fetch('http://127.0.0.1:18782/ctl/cmd',{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify({page:'lobby',...cmd})})).ok);
-  }
+  const command=async cmd=>assert((await fetch('http://127.0.0.1:18782/ctl/cmd',{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify({page:'lobby',...cmd})})).ok);
+  await command({cmd:'pollscreen',on:false});
+  if(soak)await command({cmd:'director',on:true});
   await ev(`for(const c of [{cmd:'pollscreen',on:false},{cmd:'settings',values:{timedEvents:true,filterDirector:false,cinemaFilter:'off'}},{cmd:'director',on:true}])control33({...c,page:'lobby'});void 0`);
   await sleep(3200);
   assert(await ev('cinemaEvents.status().enabled'));
@@ -72,7 +72,14 @@ export async function monitor({p,browser,ev,state,sample,guard,label,gl,dir,erro
     // and sample Windows counters outside the measured window.
     if(soak)await sleep(Math.max(0,start+i*60000-15000-Date.now()));
     if(i>1&&i%4===0)await guard();
-    if(!soak)await ev("void control33({page:'lobby',cmd:'runEvent',event:'mirrorball',requestId:'busy36"+(gl?'gl':'dom')+"'})");
+    if(!soak){
+      // An arrival can steal the camera before the cue. Start the server's
+      // automatic follows after both the event and local director are on.
+      await ev("void control33({page:'lobby',cmd:'wide'})");
+      await ev("void control33({page:'lobby',cmd:'runEvent',event:'mirrorball',requestId:'busy36"+(gl?'gl':'dom')+"'})");
+      await until(()=>ev("cinemaEvents.status().event==='mirrorball'"),'Mirrorball cast',20);
+      await command({cmd:'director',on:true});
+    }
     const finish=await trace();
     const a=await sample();
     const t0=await ev("count36=0;performance.mark('start36').startTime");
@@ -95,6 +102,7 @@ export async function monitor({p,browser,ev,state,sample,guard,label,gl,dir,erro
       fps:round(snap.n/sec),shown:round(ids.size/sec),main:round((b.main-a.main)*1000/snap.n),gpu:round((b.gpu-a.gpu)*1000/snap.n),
       layers:lc,walkers:s.walkers,peak:round(snap.peak),events:snap.events,atlas:s.floor?.atlas.used??0,entries:s.floor?.atlas.entries??0,cycles:s.floor?.atlas.cycles??0,
       losses:s.loss,errors:errors.length,...(soak?await ram(events.find(e=>e.name==='start36').pid):{})});
+    if(!soak)assert(snap.events.includes('mirrorball'));
     assert(await ev('autofollow36()&&cinemaEvents.status().enabled'));
     assert(ids.size&&a.id===b.id&&s.live&&!s.loss&&!errors.length&&!s.floor?.atlas.full);
   }

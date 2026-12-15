@@ -306,10 +306,12 @@
   .buddy::after { content: ''; position: absolute; left: 2px; top: 10px; width: 3px; height: 2px; border-radius: 50%; background: #ff9ab8; box-shadow: 11px 0 0 #ff9ab8; }
 
   #stage { overflow: hidden; }
-  /* Opt-in rainy lobby only. Leave the HTML nodes available for the simulation. */
+  /* Opt-in GL lobby only. Leave the HTML nodes available for the simulation. */
   #gl-foreground, #gl-walkers { display:none; position:absolute; inset:0; width:1920px; height:1080px;
     transform-origin:0 0; pointer-events:none; will-change:transform; }
-  #gl-foreground { z-index:1400; }
+  /* The fixed winter garlands are behind the lowered screen (1391/1392).
+     Moving sprites stay above it and use the four-band cloth depth mask. */
+  #gl-foreground { z-index:1390; }
   #gl-walkers { z-index:1401; }
   #stage.gl-lobby2.gl-flying :is(#gl-foreground,#gl-walkers,#gl-reactions,#gl-cloth) { display:none !important; }
   #stage.gl-lobby2 :is(#gl-foreground,#gl-walkers) { display:block; }
