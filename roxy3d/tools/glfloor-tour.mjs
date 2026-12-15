@@ -14,7 +14,9 @@ assert(['edge','30','60','unlimited'].includes(rate)&&/^[a-z0-9-]+$/.test(label)
 if(depth)assert.deepEqual(arms,['gl','gl']);
 if(label==='qa-freeze')assert.deepEqual(arms,['gl']);
 assert(arms.length&&arms.every(x=>['dom','gl'].includes(x)));
-const dir='cache/a34/',out=dir+label, base='http://127.0.0.1:18782';
+const phase3=process.env.A35==='1',profile=phase3&&label==='qa-profile';
+const claim=phase3?'Codex job 35':'Codex job 34';
+const dir=phase3?'cache/a35/':'cache/a34/',out=dir+label, base='http://127.0.0.1:18782';
 const debug='http://127.0.0.1:'+(edge?18786:18789);
 const get=async what=>(await fetch(debug+'/json/'+what,{signal:AbortSignal.timeout(1800)})).json();
 const save=(name,data)=>fs.writeFileSync(out+name,JSON.stringify(data));
@@ -23,8 +25,8 @@ const domURL=base+'/lobby-qa.html'+query+(qa?'&glroom=0':'');
 const glURL=qa?domURL.slice(0,-1)+'1':base+'/concepts/lobby-glfloor.html'+query;
 async function guard(){
   const lines=fs.readFileSync('../standby/WORKING-ON.md','utf8').split('\n');
-  assert(lines.some(s=>s.startsWith('Codex job 34')&&s.includes('TIMING')));
-  assert(!lines.some(s=>!s.startsWith('Codex job 34')&&/headless|TIMING/i.test(s)));
+  assert(lines.some(s=>s.startsWith(claim)&&s.includes('TIMING')));
+  assert(!lines.some(s=>!s.startsWith(claim)&&/headless|TIMING/i.test(s)));
   const check=(cmd,args)=>execFileSync(cmd,args,{encoding:'utf8',windowsHide:true});
   assert(!/blender\.exe/i.test(check('nvidia-smi',[])));
   let used;
@@ -138,16 +140,36 @@ async function sample(){
   return {gpu:gpu.cpuTime,id:gpu.id,main:m.metrics.find(x=>x.name==='ThreadTime').value};
 }
 const round=n=>+n.toFixed(3);
+async function inventory(name){
+  const tree=layers.slice(),{root}=await p.call('DOM.getDocument',{depth:-1,pierce:false}),nodes={};
+  function walk(node,path){
+    const attrs={};
+    for(let i=0;i<node.attributes?.length;i+=2)attrs[node.attributes[i]]=node.attributes[i+1];
+    let key=node.nodeName+(attrs.id?'#'+attrs.id:'')+(attrs.class?'.'+attrs.class.replaceAll(' ','.'):'');
+    for(const a of ['data-item','data-layer','src'])if(attrs[a])key+=':'+attrs[a].split('/').pop().split('?')[0].slice(0,75);
+    if(attrs.style)key+=' '+(attrs.style.match(/url\\([^)]*\\)/)?.[0]||'').split('/').pop().slice(0,65);
+    const branch=[...path,key.trim()];
+    nodes[node.backendNodeId]=branch.slice(-5).join('>');
+    for(const child of [...node.children||[],...node.pseudoElements||[]])walk(child,branch);
+  }
+  walk(root,[]);
+  save('-'+name+'-layers.json',tree.map(l=>({...l,path:nodes[l.backendNodeId]})));
+}
 async function timed(gl,tag,memory=false){
   const rows=[];
+  if(profile&&!memory){
+    await p.call('Profiler.enable');await p.call('Profiler.setSamplingInterval',{interval:500});
+    await p.call('Profiler.start');
+  }
   const end=new Promise(r=>{complete=r});
-  await browser.call('Tracing.start',{categories:memory?'-*,blink.user_timing,disabled-by-default-memory-infra':'-*,blink.user_timing,disabled-by-default-devtools.timeline.frame',
+  await browser.call('Tracing.start',{...(profile&&!memory?{traceConfig:{recordMode:'recordUntilFull',traceBufferSizeInKb:524288,includedCategories:['blink.user_timing','disabled-by-default-devtools.timeline.frame','devtools.timeline','gpu','toplevel'],excludedCategories:['*']}}:{categories:memory?'-*,blink.user_timing,disabled-by-default-memory-infra':'-*,blink.user_timing,disabled-by-default-devtools.timeline.frame'}),
     transferMode:'ReturnAsStream',streamCompression:'gzip'});
   await ev(`window.times33=[];if(!window.sampling33){window.sampling33=true;requestAnimationFrame(function tick(){times33.push(performance.now());requestAnimationFrame(tick)})}void 0`);
   const take=async(name,ms,on,dump)=>{
     const a=await sample();
     const t0=await ev("performance.mark('begin"+name+"').startTime");
     if(on!==undefined)await go(gl,on);
+    if(profile&&memory&&['wide','hold1'].includes(name))await inventory(name);
     if(dump && memory){
       const offset=name.startsWith('out')?1900:name.startsWith('wide')&&name!=='wide'?500:ms*.65;
       await sleep(offset);
@@ -180,6 +202,7 @@ async function timed(gl,tag,memory=false){
     await take('wide'+i,3000,undefined,memory);
   }
   await browser.call('Tracing.end');
+  if(profile&&!memory)save('-cpu.json',(await p.call('Profiler.stop')).profile);
   const result=await end;
   assert(!result.dataLossOccurred&&result.stream,'trace incomplete');console.log('exporting',tag);
   const handle=result.stream,parts=[];
