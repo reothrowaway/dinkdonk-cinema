@@ -239,3 +239,127 @@ GL had 1 of 16909 presented with missing content, including 0 of 6410 during tra
 | hold | 73.92 / 498.91 | 6.75× | 73.48 / 487.58 | 6.64× | 16.70 / 2.60 | 28.00 / 12.20 | 13.40 / 1.97 | 4.01 / 1.79 | 0 / 0 |
 | out | 70.41 / 426.63 | 6.06× | 69.75 / 414.38 | 5.94× | 19.20 / 3.40 | 26.30 / 46.00 | 14.12 / 2.31 | 6.99 / 2.13 | 6 / 0 |
 | wide again | 64.33 / 336.70 | 5.23× | 64.33 / 332.93 | 5.18× | 24.60 / 4.40 | 33.80 / 10.60 | 15.47 / 2.91 | 10.35 / 2.53 | 13 / 0 |
+
+## Final gate on d311b6b9
+
+**Partial.** All four configurations passed the zero-missing travel condition. Portable OBS passed 2× uncapped headroom in every view. The strict layer ceiling and main-thread condition failed. Keep the experiment opt-in.
+
+| Test | GL result | Verdict |
+|---|---|---|
+| Under 40 layers | Edge 28–41, OBS 26–39 | Missed twice in 78 GL window samples, Edge visit 2 hold3 at 40 and visit 6 wide3 at 41 |
+| Under 2.5 ms main per callback | Edge median by view 1.71–2.91 ms, uncapped OBS 2.39–4.97 | Missed, especially wide recovery. 49 of 78 GL windows at or above 2.5 ms across the four configurations |
+| Zero missing during travel | 0 of 24,030 presented across all GL approaches and returns | Pass. One incomplete GL presentation at the initial Edge wide, none in 15,779 OBS presentations |
+| At least 2× uncapped OBS | 2.72–4.93× callbacks, 2.72–4.81× full presentation | Pass in each view |
+| Unchanged picture | Same framing and native assets, small differences documented above | No exact parity sign-off |
+
+[Final wide](NOTES-35-evidence/last-wide.png), [final 2.6× close](NOTES-35-evidence/last-close.png), [poll lettering at 3.97×](NOTES-35-evidence/last-poll.png), [timing and flags](NOTES-35-evidence/qa-windows.csv), [separate memory replay](NOTES-35-evidence/qa-tiles.csv). HTML above GL as in the first gate. Mean absolute RGB differences on the two full native pairs were 0.76 and 2.90 levels out of 255 per channel, with 0.61% and 2.97% of pixels differing by more than 32 in any channel. Averages over static art can hide small local differences. The poll crop uses independent replays so posters can be at different scroll positions. Names and speech remain enabled for timing. No synthetic chat.
+
+All 12 final visits completed without runtime exceptions or context losses. Forced loss in the freeze recovered to HTML. All three posters were in GL at every sampled window. One atlas entry was pending at 60 wide1 and one at uncapped out1. Each cleared by the following sample. This is separate from the compositor flag. The atlas did not fill. The scenery counter ranged from 704.2 to 712.3 MiB. Lower tile usage does not imply less total VRAM. The earlier 95 ms return did not recur. Worst GL callback gaps were 53.5 ms on Edge in2, 60.3 ms on 30 wide2, 55.4 ms on 60 out2 and 54.9 ms on uncapped hold2. Good averages still allow an occasional hitch.
+
+The new surface eliminated the sustained misses in these visits. Crowd mix, timing and one pair per OBS setting limit causal claims. The final uncapped recovery is slower than the first gate but now reports 0 incomplete presentations. Next profile a busy return with many simultaneous reactions and speech, separate canvas clearing and text costs from compositor work and inspect the layer tree at a 40+ sample. Keep the native assets, the four depth tests and the zero-missing test. No production changes.
+
+### Edge
+
+| Visit | Crowd | Layers | Tile pool | Poll labels | Raw misses | Reports |
+|---|---:|---:|---:|---:|---:|---:|
+| qa-final-1-dom | 55–55 | 307–371 | 318.43 | 46.02 | 54 | 6229 |
+| qa-final-2-gl | 44–46 | 29–40 | 107.06 | 66.13 | 2 | 35220 |
+| qa-final-3-gl | 40–41 | 28–36 | 105.47 | 63.72 | 0 | 36545 |
+| qa-final-4-dom | 40–42 | 289–336 | 353.35 | 79.13 | 25 | 6654 |
+| qa-final-5-dom | 40–42 | 284–353 | 307.80 | 62.51 | 26 | 6673 |
+| qa-final-6-gl | 46–52 | 29–41 | 105.72 | 63.47 | 0 | 28936 |
+
+DOM had 45 of 9038 presented with missing content, including 18 of 3431 during travel. Layers 284–371, median close 318.43 MiB.
+
+GL had 1 of 48594 presented with missing content, including 0 of 18013 during travel. Layers 28–41, median close 105.72 MiB.
+
+| View | Callbacks/s | Ratio | Presented/s | Ratio | p95 | Worst | Main | GPU process | Presented missing |
+|---|---:|---:|---:|---:|---:|---:|---:|---:|---:|
+| wide | 83.46 / 574.13 | 6.88× | 82.96 / 517.84 | 6.24× | 15.20 / 2.70 | 25.40 / 8.70 | 11.85 / 1.71 | 8.39 / 2.37 | 0 / 1 |
+| in | 77.83 / 380.41 | 4.89× | 77.27 / 370.57 | 4.80× | 21.40 / 4.20 | 28.40 / 53.50 | 12.74 / 2.57 | 6.92 / 2.06 | 7 / 0 |
+| hold | 83.16 / 498.91 | 6.00× | 83.05 / 487.58 | 5.87× | 15.60 / 2.70 | 28.00 / 16.80 | 11.88 / 1.97 | 4.00 / 1.79 | 3 / 0 |
+| out | 78.40 / 426.63 | 5.44× | 77.60 / 414.38 | 5.34× | 16.90 / 3.40 | 40.40 / 46.00 | 12.66 / 2.31 | 6.32 / 2.11 | 11 / 0 |
+| wide again | 72.40 / 336.70 | 4.65× | 72.29 / 332.93 | 4.61× | 21.80 / 4.40 | 33.80 / 12.20 | 13.69 / 2.91 | 9.69 / 2.53 | 24 / 0 |
+
+### Portable OBS 30
+
+| Visit | Crowd | Layers | Tile pool | Poll labels | Raw misses | Reports |
+|---|---:|---:|---:|---:|---:|---:|
+| qa-obs-30-1-dom | 44–46 | 305–359 | 237.41 | 61.73 | 6 | 2339 |
+| qa-obs-30-2-gl | 47–51 | 27–39 | 105.73 | 62.89 | 0 | 2339 |
+
+DOM had 3 of 1168 presented with missing content, including 2 of 450 during travel. Layers 305–359, median close 237.41 MiB.
+
+GL had 0 of 1169 presented with missing content, including 0 of 454 during travel. Layers 27–39, median close 105.73 MiB.
+
+| View | Callbacks/s | Ratio | Presented/s | Ratio | p95 | Worst | Main | GPU process | Presented missing |
+|---|---:|---:|---:|---:|---:|---:|---:|---:|---:|
+| wide | 30.05 / 29.92 | 1.00× | 30.05 / 29.92 | 1.00× | 36.20 / 36.60 | 38.80 / 39.60 | 10.86 / 3.38 | 11.13 / 5.93 | 0 / 0 |
+| in | 30.05 / 30.16 | 1.00× | 29.92 / 30.16 | 1.01× | 35.70 / 36.30 | 39.50 / 38.70 | 15.57 / 3.31 | 9.11 / 5.70 | 0 / 0 |
+| hold | 29.91 / 29.90 | 1.00× | 29.80 / 29.90 | 1.00× | 35.60 / 36.40 | 54.20 / 38.50 | 12.43 / 2.90 | 5.79 / 5.11 | 0 / 0 |
+| out | 30.01 / 30.07 | 1.00× | 29.88 / 30.21 | 1.01× | 35.70 / 35.90 | 39.10 / 39.70 | 14.82 / 3.71 | 9.32 / 5.48 | 2 / 0 |
+| wide again | 29.98 / 29.85 | 1.00× | 29.65 / 29.40 | 0.99× | 37.30 / 37.50 | 61.20 / 60.30 | 17.47 / 4.23 | 13.69 / 6.02 | 1 / 0 |
+
+### Portable OBS 60
+
+| Visit | Crowd | Layers | Tile pool | Poll labels | Raw misses | Reports |
+|---|---:|---:|---:|---:|---:|---:|
+| qa-obs-60-1-dom | 46–50 | 301–348 | 394.22 | 108.88 | 8 | 4425 |
+| qa-obs-60-2-gl | 46–48 | 26–36 | 124.34 | 81.64 | 0 | 4695 |
+
+DOM had 4 of 2076 presented with missing content, including 4 of 819 during travel. Layers 301–348, median close 394.22 MiB.
+
+GL had 0 of 2347 presented with missing content, including 0 of 903 during travel. Layers 26–36, median close 124.34 MiB.
+
+| View | Callbacks/s | Ratio | Presented/s | Ratio | p95 | Worst | Main | GPU process | Presented missing |
+|---|---:|---:|---:|---:|---:|---:|---:|---:|---:|
+| wide | 57.23 / 60.06 | 1.05× | 57.06 / 60.06 | 1.05× | 23.50 / 19.10 | 40.50 / 22.10 | 11.41 / 1.98 | 10.08 / 3.98 | 0 / 0 |
+| in | 52.74 / 59.99 | 1.14× | 52.74 / 59.99 | 1.14× | 34.20 / 19.40 | 44.40 / 25.10 | 13.86 / 2.81 | 8.64 / 3.79 | 4 / 0 |
+| hold | 58.78 / 60.13 | 1.02× | 58.67 / 60.13 | 1.02× | 20.40 / 19.70 | 35.00 / 22.50 | 12.53 / 3.00 | 4.70 / 3.61 | 0 / 0 |
+| out | 56.00 / 60.00 | 1.07× | 55.87 / 60.00 | 1.07× | 27.80 / 19.50 | 37.10 / 55.40 | 13.71 / 2.60 | 7.89 / 3.66 | 0 / 0 |
+| wide again | 42.47 / 60.07 | 1.41× | 42.36 / 59.96 | 1.42× | 37.00 / 19.30 | 51.00 / 22.40 | 15.64 / 2.80 | 16.22 / 3.88 | 0 / 0 |
+
+### Portable OBS unlimited
+
+| Visit | Crowd | Layers | Tile pool | Poll labels | Raw misses | Reports |
+|---|---:|---:|---:|---:|---:|---:|
+| qa-obs-unlimited-1-dom | 45–45 | 297–347 | 309.88 | 57.81 | 231 | 7136 |
+| qa-obs-unlimited-2-gl | 51–56 | 30–39 | 113.52 | 70.48 | 0 | 24767 |
+
+DOM had 103 of 3001 presented with missing content, including 47 of 1111 during travel. Layers 297–347, median close 309.88 MiB.
+
+GL had 0 of 12263 presented with missing content, including 0 of 4660 during travel. Layers 30–39, median close 113.52 MiB.
+
+| View | Callbacks/s | Ratio | Presented/s | Ratio | p95 | Worst | Main | GPU process | Presented missing |
+|---|---:|---:|---:|---:|---:|---:|---:|---:|---:|
+| wide | 83.57 / 412.42 | 4.93× | 83.24 / 400.76 | 4.81× | 16.70 / 3.90 | 23.10 / 9.50 | 11.64 / 2.39 | 17.71 / 4.01 | 0 / 0 |
+| in | 71.94 / 335.37 | 4.66× | 72.07 / 333.11 | 4.62× | 22.60 / 5.60 | 44.80 / 11.40 | 13.76 / 2.94 | 16.59 / 3.94 | 45 / 0 |
+| hold | 80.17 / 379.86 | 4.74× | 80.28 / 377.75 | 4.71× | 16.90 / 4.10 | 24.70 / 54.90 | 12.40 / 2.60 | 11.29 / 3.49 | 55 / 0 |
+| out | 74.82 / 288.72 | 3.86× | 74.82 / 287.12 | 3.84× | 17.50 / 5.90 | 29.30 / 10.60 | 13.31 / 3.42 | 15.30 / 4.45 | 2 / 0 |
+| wide again | 73.23 / 198.98 | 2.72× | 73.12 / 198.87 | 2.72× | 24.50 / 8.00 | 33.50 / 15.30 | 13.12 / 4.97 | 22.54 / 6.25 | 1 / 0 |
+
+### Reproduction
+
+Use the [job 34 setup](NOTES-34-lobby-rewrite.md#reproduction), the job 35 TIMING claim, the same private real poll draft and an isolated relay on 18781 and QA server on 18782. Leave A34_FIRST unset for a full series. With the working tree at the revision of interest, set `$env:A35='1'`. This uses cache/a35 and the dedicated portable A35 profile and collection. The guard checks for competing work, Blender and weekly usage before visits. Commands below omit the individual exit checks for readability. Stop if a command fails. Always close the exact QA instance in a finally block.
+
+```powershell
+node roxy3d/tools/glfloor-tour.mjs edge qa-freeze gl
+node roxy3d/tools/glfloor-tour.mjs edge qa-depth gl gl
+node roxy3d/tools/glfloor-tour.mjs edge qa-roll gl
+node roxy3d/tools/glfloor-tour.mjs edge qa-life gl
+node roxy3d/tools/glfloor-tour.mjs edge qa-reaction gl
+node roxy3d/tools/glfloor-tour.mjs edge qa-final dom gl gl dom dom gl
+foreach ($rate in @('30','60','unlimited')) {
+  pwsh -NoProfile -File ./roxy3d/tools/glfloor-obs.ps1 $rate
+  try { node roxy3d/tools/glfloor-tour.mjs $rate "qa-obs-$rate" dom gl }
+  finally { pwsh -NoProfile -File ./roxy3d/tools/glfloor-obs.ps1 close }
+}
+node roxy3d/tools/glfloor-evidence.mjs qa
+$env:A35_PRESENTED='1'
+node roxy3d/tools/glfloor-table.mjs qa-final-1-dom qa-final-2-gl qa-final-3-gl qa-final-4-dom qa-final-5-dom qa-final-6-gl
+foreach ($rate in @('30','60','unlimited')) {
+  node roxy3d/tools/glfloor-table.mjs "qa-obs-$rate-1-dom" "qa-obs-$rate-2-gl"
+}
+```
+
+For intermediate pairs use the group revision and `edge qa-street dom gl` (substitute sheets, art or speech), then `glfloor-evidence.mjs qa street`. Use the latest reducer with A35_PRESENTED=1 and A35_GROUP=street to read the matching CSV. Leave A35_GROUP unset for full gates. Raw traces, profiles, native input snapshots and browser state stay local. The frozen QA captures deliberately retain the original sprite controller and body updates behind the switch. The timed arms use the real renderer and unpaused clocks. The lobby's director, appearance presets, special events, winter packs and multi-hour memory behavior need separate coverage.

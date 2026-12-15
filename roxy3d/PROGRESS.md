@@ -5154,3 +5154,17 @@ and close tiles fall from 298 to 195 MiB. Missing content on distinct presentati
 to 171/4537. OBS 30 and 60 also regress on missing content. Next isolate raster work in the remaining
 HTML layers during zooms. No runtime or console errors in the completed real-chat tours. QA browsers,
 OBS, relay and server closed. No existing shared renderer, live page, main, hosted or zip changes.
+
+## 15 Dec 2026 - Astra 35, rainy lobby phase 3 and full gate
+
+On experimental/lobby-rewrite from 0a3603d5. The opt-in glroom=1 QA lobby skips hidden walker writes
+and sorts moving art, doors, street traffic, lettering and poll hardware with the crowd. A separate
+native-resolution surface for floating text and tickets followed sustained OBS missing-content bursts.
+[NOTES-35](NOTES-35-lobby-rewrite.md#final-gate-on-d311b6b9) has the starting profile, native pairs,
+each group, both full gates and reproduction. The final d311b6b9 code delivered 2.72–4.81× uncapped OBS
+presentation across all views and 0 incomplete GL travel frames in 24,030 across Edge and OBS.
+No OBS GL misses at 30, 60 or uncapped. One Edge wide miss. Close uncapped tiles fell from 310 to 114 MiB.
+Scenery textures add about 704–712 MiB beyond the earlier 244 MiB, plus buffer and browser costs.
+Still short of the full gate. Edge peaked at 41 layers, uncapped OBS wide recovery cost 4.97 ms main
+per callback. Small edge, text and effect differences remain. Profile busy returns before promotion.
+Real chat only. Forced context loss recovered to HTML. QA processes closed. No live, main, hosted or zip changes.
