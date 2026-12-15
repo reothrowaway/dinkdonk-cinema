@@ -5215,3 +5215,20 @@ same Codex session 01a276c3-…, GPT-6.3 Astra high. Goal: GL at least 0.9x HTML
 recordings, flight skips no higher than HTML, while keeping the 30/60 fps wins and the job 37 depth fixes. Reproduce
 cheap first (portable OBS / headless), confirm in his installed OBS under real load (recordings to `Z:/dd-a39-rec`).
 Fix limited to the GL files on the branch; stop at 90 % Codex. Log `standby-rewrite/roxy3d/rewrite39/`. Codex 45 %.
+
+## 15 Dec 2026 - Lobby rewrite job 39 wrapped up early (owner: "Wrap up now") (Claude)
+
+Result 924ef4dc on `experimental/lobby-rewrite`, notes `roxy3d/NOTES-39-uncapped-stalls.md`. Cause of the job 38
+uncapped collapse: the GL loop submitted rooms far faster than the browser presented them (5,127 wide draws in 4.5 s,
+~12 presented/s), and every scenery-sheet change split a draw, worst when wide. Fix (GL files only:
+`shared/gl-lobby2.js`, `shared/gl-lobby-emotes.js`, `lobby-qa.html`, `lobby-gl-candidate.html`): bounded frames in
+flight with a yield, grouped scenery textures (~326 -> 32 draws wide), mipmaps rebuilt only for usable animation sheets.
+Installed OBS under owner load, uncapped GL presented/s job 38 -> 39: wide 6.5 -> 425, recovery 27 -> 381, director
+60 -> 434, return 4.4 -> 273, first six ready seconds 15 -> 310 (HTML: ~136-165 wide). 30 fps: 0 missing, 4.43 ms
+renderer CPU per frame, 41.5 ms worst gap. Still failing (live trial on hold): one 350 ms director gap (183 ms visible
+in the recording), one flight with 12/12 skips, three worst-gap outliers (zoom-in, close hold, return; traced to a
+Chromium image decode/raster burst), slower ready time (11.4 vs 7.2 s). The owner stopped the job before a last
+scheduling experiment; Claude stopped the Codex process by PID and resumed the session for a wrap-up only.
+Checked by Claude: only GL files, notes and evidence changed; wide still looks right; OBS/VLC closed, copies and 27
+recordings deleted, `Z:/dd-a39-rec` gone, collection/user.ini/vlcrc unchanged (SHA-256 verified by Astra), ports
+18771-18789 free, WORKING-ON empty. Codex 49 %.
