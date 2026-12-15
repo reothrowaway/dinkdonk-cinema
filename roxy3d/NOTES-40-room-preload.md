@@ -17,9 +17,19 @@ Use `?everyone=1` or `?everyone=1&loading=black`. Add `&loading=0` instead to by
 
 I studied the Anything Else club's `club/loading.js` for the progress rail, status, moving character, demo and timeout. The Google Images requests for “loading screen”, “preload”, “late 90s cinema marquee” and “arcade attract screen” were inaccessible here. I used image search results instead. The useful references were a [centered progress display](https://id.pinterest.com/pin/3237030969255204/), [1990s cinema signage](https://pikabu.ru/story/interesnyie_fotografii_90_kh_chast_105_12013397), [arcade attract screens](https://www.inverse.com/article/5193-how-the-f-b-i-made-winners-don-t-use-drugs-the-arcade-motto-of-the-90s) and [striped cinema popcorn](https://www.berlin.de/ba-steglitz-zehlendorf/aktuelles/pressemitteilungen/2025/pressemitteilung.1601237.php).
 
-The marquee redraws the cinema name in pink and cyan. A pixel popcorn carton hops along the segments. The stage card uses inline graphics and system text so it needs no separate art request. The black variant sits outside the filtered stage to stay black. Progress comes from actual milestones and completed resource names. It measures steps, not transferred bytes. A stuck source asks for a reload after two minutes.
+The marquee redraws the cinema name in pink and cyan. A pixel popcorn carton hops along the segments. The card uses inline graphics and system text so it needs no separate art request. Both covers sit outside the filtered stage. The card follows the same centered 1920×1080 fit as its room. Progress comes from actual milestones and completed resource names. It measures steps, not transferred bytes. A stuck source asks for a reload after two minutes.
 
 [ImageGen design draft](NOTES-40-evidence/draft.png) · [Built lobby at 62%](NOTES-40-evidence/lobby.jpg) · [Built auditorium at 37%](NOTES-40-evidence/auditorium.jpg)
+
+## Opus review follow-up · 15 Dec 2026
+
+I took the spacing, filter isolation and motion feedback. Moving ONK 27 units left leaves a 46-unit D–O gap. Both Ns now end at the same baseline. The carton lands on the rail and the kernel stays bright yellow as it shrinks. The percentage advances immediately. Captions advance in milestone order, holding each step for at least 500 ms from a paint frame and skipping superseded requests. The room readiness checks and fade timing are unchanged.
+
+Both linked 1920×1080 screenshots were captured with VHS rental (preset 8) active on the room. In each room the JPEG matched the filter-off capture byte for byte with the mascot paused at the same instant. Card bounds matched the stage within 0.001 px at 1280×720, 1920×1080, 2560×1440 and 1600×1000. No edits to page-look.js.
+
+The auditorium card clip's color change at frame 164 (5.47 s) matches the director's scheduled switch from 35 mm midnight to Chrome & cyan at 16:58:13.351 UTC, 5.406 s after OBS started recording and within two frames of the change.
+
+Only the lobby card clip and its 30 fps timing row were refreshed after review. The auditorium card video still shows the earlier design. The screenshots show the revised design in both rooms.
 
 ## What opens the cover
 
@@ -37,7 +47,7 @@ Times in seconds from page navigation to fade start and nominal fade end. Gaps a
 
 | Rate | Cover | Room | Start / end | Fade max | Settled callbacks/s | Settled p95 / max | OBS render / encoder skips |
 | --- | --- | --- | ---: | ---: | ---: | ---: | --- |
-| 30 | Card | Lobby | 4.938 / 5.488 | 34.1 | 30.0 | 34.8 / 51.1 | 0 / 0 |
+| 30 | Card | Lobby | 4.905 / 5.455 | 35.0 | 30.0 | 34.6 / 37.5 | 0 / 0 |
 | 30 | Card | Auditorium | 1.704 / 2.254 | 52.4 | 29.8 | 34.7 / 67.3 | 0 / 0 |
 | 30 | Black | Lobby | 4.770 / 5.320 | 34.8 | 30.0 | 34.8 / 38.9 | 0 / 0 |
 | 30 | Black | Auditorium | 1.771 / 2.321 | 34.4 | 30.0 | 34.5 / 46.9 | 0 / 0 |
@@ -48,16 +58,16 @@ A preliminary uncapped auditorium run reached the fade before the roster, with 1
 
 ## Frame and resource evidence
 
-I decoded every frame of the four delivery MP4s using FFmpeg. For luminance scans I area-averaged to 480×270 and checked the opening second, the left strip outside the sign, the transition frames and every fully revealed frame. The first 17 and 14 frames of the card clips were black, followed by the marquee. Both black clips stayed black through the first second. No white or partial-room flash. Frame numbers are zero-based. The first room light is estimated from the left strip. I counted the next 17 frames as fade.
+I decoded every frame of the four delivery MP4s using FFmpeg. For luminance scans I area-averaged to 480×270 and checked the opening second, the left strip outside the sign, the transition frames and every fully revealed frame. The first 13 and 14 frames of the card clips were black, followed by the marquee. Both black clips stayed black through the first second. No white or partial-room flash. Frame numbers are zero-based. The first room light is estimated from the left strip. I counted the next 17 frames as fade.
 
 | Clip | Total frames | First room light | First post-fade frame | Post-fade frames scanned | Unexplained fills |
 | --- | ---: | ---: | ---: | ---: | ---: |
-| Lobby card | 328 | 162 | 179 | 149 | 0 |
+| Lobby card | 327 | 161 | 178 | 149 | 0 |
 | Lobby black | 326 | 158 | 175 | 151 | 0 |
 | Auditorium card | 228 | 65 | 82 | 146 | 0 |
 | Auditorium black | 230 | 67 | 84 | 146 | 0 |
 
-I compared each post-fade frame against the median of the final 45. Reference pixels needed luminance ≥35 and range ≤12. I flagged 15×15 tiles with at least 64 such pixels when over 80% fell below half brightness. All 33 tile flags were in five neighboring tiles in the lobby card clip, starting at frame 220. Full-resolution crops show the live speech bubble moving across the cashier and marquee. No flags in the other clips. Contact sheets and the resource trace supplement this test, which cannot detect every fine or dark change on its own.
+I compared each post-fade frame against the median of the final 45. Reference pixels needed luminance ≥35 and range ≤12. I flagged 15×15 tiles with at least 64 such pixels when over 80% fell below half brightness. No tiles were flagged in the current four clips. In the new lobby recording, the caption changes before the fade were at frames 13, 31, 46, 63, 133 and 148. Ready appeared during the fade. All 149 fully revealed frames were clean. Contact sheets and the resource trace supplement this test, which cannot detect every fine or dark change on its own.
 
 The final OBS resource observer found no room art image completing after reveal in either clip pair or the uncapped check. The lobby fetched `cinema_layout_13.json` around 10 s for existing flight preparation. Future event assets, emotes and changing polls are independent of startup. No console errors in these recordings.
 
@@ -93,4 +103,4 @@ With `preload=1`, 2.5 s after readiness the loader fetches one low-priority file
 
 ## Handoff
 
-The test processes and listeners are stopped, portable settings restored, temporary flight copies and linked scratch builds removed. The public evidence contains the draft, two held cards and four short clips. Claude still has the independent design and recording review, integration and shipping. No merge to main, live update, hosted deployment or release build in this job.
+The test processes and listeners are stopped, portable settings restored, temporary flight copies and linked scratch builds removed. The public evidence contains the draft, two held cards and four short clips. Opus passed the first version with fixes, addressed above. Claude handles integration and shipping. No merge to main, live update, hosted deployment or release build in this job.

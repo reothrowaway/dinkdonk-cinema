@@ -5352,3 +5352,14 @@ refusal, context loss and atlas overflow fall back to it on their own.
   Full decoded sizes, measurement limits, draft, cards and videos in [NOTES-40](NOTES-40-room-preload.md).
 - Test ports and processes closed, portable settings restored, scratch art removed. Branch only. Claude handles
   independent review and any subsequent merge, live update, hosted deployment and zip.
+
+## 15 Dec 2026 · Job 40 · Opus review fixes (Codex, experimental/room-preload)
+
+- Closed the D–O gap and aligned the N stems, lowered the runner, kept the kernel yellow through the hop,
+  and held loading captions for at least half a second in milestone order. Both covers now sit outside the
+  room filter. No changes to page-look.js or the room gates. The revised held cards matched byte for byte
+  with VHS rental on and off in both rooms. Replaced both screenshots and only the lobby card recording.
+- Fresh portable OBS lobby at 30 fps with live chat. Fade at 4.905 s, zero skips or late room images.
+  Decoded 327 frames, including 149 after the fade, with no progressive fill. The auditorium color shift at
+  frame 164 matched the scheduled switch from 35 mm midnight to Chrome & cyan. See [NOTES-40](NOTES-40-room-preload.md).
+- Portable settings restored and test processes stopped. Branch only, no deployment.

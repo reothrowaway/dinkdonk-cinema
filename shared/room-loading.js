@@ -1,4 +1,4 @@
-// First child of #stage, before the room scripts. No fonts or images to fetch.
+// Runs before the room scripts. Both covers sit outside the filtered stage.
 (() => {
   'use strict';
   const stage = document.getElementById('stage');
@@ -10,7 +10,6 @@
   const enabled = q.get('preload') === '1' && demo === null;
   const card = q.get('loading') === '0' ? null : q.get('loading') === 'black' ? blackout() : marquee();
   let observer, stuck, progress = 0, mounted = false;
-  let label = 'Starting projector';
 
   function blackout() {
     // Outside the filtered stage, so even a tinted look starts at pure black.
@@ -25,40 +24,45 @@
   }
 
   function marquee() {
-    // SB.mountStage takes over once the room has its layout.
+    // Match SB.mountStage's framing without inheriting the room's cinema look.
     const style = document.createElement('style');
     style.textContent = `
-      #stage:has(> #room-loading) { width:1920px; height:1080px;
-        transform:translate(calc(50vw - 960px),calc(50vh - 540px)) scale(var(--fit)); transform-origin:center }
-      #room-loading { position:absolute; inset:0; z-index:400000; pointer-events:none; background:#100015;
+      #room-loading { position:fixed; inset:0; z-index:400000; pointer-events:none; background:#100015; overflow:hidden;
         font:700 44px/1 Consolas,monospace; color:#ffe3b2; transition:opacity .55s }
-      #room-loading::after { content:''; position:absolute; inset:0; background:repeating-linear-gradient(#0001 0 2px,transparent 2px 5px) }
+      #room-loading .dd-card { position:absolute; left:50%; top:50%; width:1920px; height:1080px;
+        transform:translate(-50%,-50%) scale(var(--fit)) }
+      #room-loading .dd-card::after { content:''; position:absolute; inset:0; background:repeating-linear-gradient(#0001 0 2px,transparent 2px 5px) }
       #room-loading .dd-sign { position:absolute; left:340px; top:116px; width:1240px; height:440px }
       #room-loading .rail { position:absolute; left:335px; top:731px; width:1250px; box-sizing:border-box;
         padding:9px; display:flex; gap:7px; border:6px solid #9a095c; border-radius:19px; box-shadow:0 0 26px #fb00752e }
       #room-loading .rail i { flex:1; height:42px; border-radius:5px; background:#470e36 }
       #room-loading .rail i.lit { background:var(--tube); box-shadow:0 0 17px var(--tube) }
-      #room-loading .runner { position:absolute; bottom:82px; margin-left:-64px; transition:left .32s ease-out }
-      #room-loading canvas { width:128px; height:144px; image-rendering:pixelated; animation:dd-hop .37s ease-out alternate infinite }
+      #room-loading .runner { position:absolute; bottom:56px; margin-left:-64px; transition:left .32s ease-out }
+      #room-loading canvas { display:block; width:128px; height:144px; image-rendering:pixelated; animation:dd-hop .37s ease-out alternate infinite }
       #room-loading .runner::after { content:''; position:absolute; right:12px; top:5px; width:16px; height:16px;
-        border-radius:40%; background:#fff3af; box-shadow:0 0 0 4px #ffbd23; animation:dd-pop .74s infinite }
+        border-radius:40%; background:#fff2a1; box-shadow:0 0 0 4px #ffd344; animation:dd-pop .74s infinite }
       #room-loading .readout { position:absolute; left:336px; top:834px; width:1248px; display:grid;
         grid-template-columns:260px 1fr 260px; align-items:center; text-shadow:0 0 13px #ff952a66 }
       #room-loading .readout span { color:#29faff; letter-spacing:2px; text-shadow:0 0 14px #00eaff77 }
       #room-loading .readout b { font-size:39px; text-align:center }
       #room-loading .readout strong { color:white; text-align:right; font-size:50px }
       @keyframes dd-hop { from { transform:rotate(-5deg) } to { transform:translateY(-21px) rotate(5deg) } }
-      @keyframes dd-pop { from { transform:translate(-28px,24px) } 50% { transform:translateY(-24px) } to { transform:translate(24px,26px); opacity:0 } }`;
+      @keyframes dd-pop {
+        from { transform:translate(-28px,24px) }
+        50% { transform:translateY(-24px) }
+        90% { transform:translate(22px,19px) scale(.4); opacity:1 }
+        to { transform:translate(24px,26px) scale(0); opacity:0 }
+      }`;
     document.head.append(style);
     const el = document.createElement('div');
     el.id = 'room-loading';
     el.setAttribute('role', 'status');
-    const letters = 'M206 88V267C305 267 305 88 206 88ZM321 78V277 M373 277V81L437 271V78 M490 78V277 M490 187L559 78 M516 146L566 277';
-    el.innerHTML = `<svg class="dd-sign" viewBox="0 0 1240 440" aria-label="DINK DONK CINEMAS">
+    const letters = 'M206 88V267C305 267 305 88 206 88ZM321 78V277 M373 277V78L437 277V78 M490 78V277 M490 187L559 78 M516 146L566 277';
+    el.innerHTML = `<div class="dd-card"><svg class="dd-sign" viewBox="0 0 1240 440" aria-label="DINK DONK CINEMAS">
       <defs>
         <path id="dd-letters" d="${letters} M637 88V267C736 267 736 88 637 88Z
-          M784 120V236C784 290 853 290 853 236V120C853 66 784 66 784 120Z
-          M902 277V81L966 271V78 M1018 78V277 M1018 187L1087 78 M1044 146L1094 277"/>
+          M757 120V236C757 290 826 290 826 236V120C826 66 757 66 757 120Z
+          M875 277V78L939 277V78 M991 78V277 M991 187L1060 78 M1017 146L1067 277"/>
         <path id="dd-star" d="M0 -25L5 -5L25 0L5 5L0 25L-5 5L-25 0L-5 -5Z"/>
         <g id="dd-holly">
           <path id="dd-leaf" fill="#00973c" stroke="#52f345" stroke-width="3" d="M0 0Q-16 -23 -40 -11Q-45 -27 -80 -22Q-56 -32 -55 -48Q-37 -36 -25 -44Q-25 -26 -9 -28Z"/>
@@ -67,7 +71,7 @@
           <path stroke="#ffafc5" stroke-width="5" d="M-6 -5h6M13 -19h6M17 7h5"/>
         </g>
       </defs>
-      <g fill="none" transform="translate(-18 0)" style="filter:drop-shadow(0 0 6px #ff0082) drop-shadow(0 0 19px #e60065)">
+      <g fill="none" transform="translate(-16.5 0)" style="filter:drop-shadow(0 0 6px #ff0082) drop-shadow(0 0 19px #e60065)">
         <use href="#dd-letters" stroke="#ffe0ef" stroke-width="23"/><use href="#dd-letters" stroke="#ff1875" stroke-width="10"/>
       </g>
       <g fill="#17faff" style="filter:drop-shadow(0 0 9px #00d9ff)">
@@ -80,7 +84,7 @@
       </g>
       ${winter ? '<use href="#dd-holly" transform="translate(126 107)"/><use href="#dd-holly" transform="translate(1114 107) scale(-1 1)"/>' : ''}
       </svg><div class="rail"><div class="runner"><canvas width="32" height="36"></canvas></div></div>
-      <div class="readout"><span>${lobby ? 'LOBBY' : 'AUDITORIUM'}</span><b></b><strong></strong></div>`;
+      <div class="readout"><span>${lobby ? 'LOBBY' : 'AUDITORIUM'}</span><b></b><strong></strong></div></div>`;
     const ctx = el.querySelector('canvas').getContext('2d');
     function box(x,y,w,h,color) { ctx.fillStyle = color; ctx.fillRect(x,y,w,h); }
     const cream = '#fff2bd', red = '#ec1239', ink = '#220d29';
@@ -107,15 +111,29 @@
       seg.style.setProperty('--tube', `hsl(${326 - 142 * Math.min(1, i / 19)} 100% 58%)`);
       rail.append(seg);
     }
-    const fit = () => stage.style.setProperty('--fit', Math.min(innerWidth/1920,innerHeight/1080));
+    const scale = lobby && q.get('fit') === 'cover' ? Math.max : Math.min;
+    const fit = () => el.style.setProperty('--fit', scale(innerWidth/1920,innerHeight/1080));
     fit();
     addEventListener('resize', fit);
-    stage.append(el);
+    document.body.append(el);
     const cells = rail.querySelectorAll('i'), runner = rail.firstElementChild;
-    const step = el.querySelector('b'), pct = el.querySelector('strong');
+    const caption = el.querySelector('b'), pct = el.querySelector('strong');
+    // Let the bar advance immediately. Coalesce bursts into the newest caption.
+    let changeAt = 0, captionFrame, nextCaption;
+    function showCaption() {
+      // Start the hold on a paint frame, even when GL setup blocks a timer.
+      if (performance.now() < changeAt) {
+        captionFrame = requestAnimationFrame(showCaption);
+        return;
+      }
+      captionFrame = 0;
+      caption.textContent = nextCaption;
+      changeAt = performance.now() + 500;
+    }
     return {
       paint(p, text) {
-        step.textContent = text;
+        nextCaption = text;
+        if (!captionFrame && caption.textContent !== text) captionFrame = requestAnimationFrame(showCaption);
         if (pct.textContent === p + '%') return;
         pct.textContent = p + '%';
         cells.forEach((s,i) => s.classList.toggle('lit', i < Math.round(p * .32)));
@@ -124,7 +142,7 @@
       fade() {
         removeEventListener('resize', fit);
         el.style.opacity = '0';
-        setTimeout(() => { el.remove(); style.remove(); stage.style.removeProperty('--fit'); }, 600);
+        setTimeout(() => { el.remove(); style.remove(); }, 600);
       }
     };
   }
@@ -132,31 +150,21 @@
   // Milestones, not a byte estimate. Resource names come from completed requests,
   // never from chat, URL queries, or a timer. Only a drawn room can reach 100.
   function step(p, text) {
-    if (stats.readyAt || demo !== null) return;
-    if (p <= progress && label === text && stats.resources) return;
-    progress = Math.max(progress, p);
-    label = text;
-    if (!stuck) card?.paint(progress, label);
+    if (stats.readyAt || demo !== null || p <= progress) return;
+    progress = p;
+    if (!stuck) card?.paint(progress, text);
   }
   function note(entries) {
-    const groups = [
-        [/emote/, 'Chat emotes'], [/cinema_layout/, 'Seat plan'], [/depth/, 'Depth maps'],
-        [/marquee|out10(x9|t)m\//, 'Marquee lights'], [/door/, 'Entrance doors'],
-        [/dim/, 'House lights'], [/cinema_draft/, 'Auditorium art'], [/light_loop/, 'Neon loop'],
-        [/poll/, 'Poll screen'], [/manifest/, 'Art list'], [/prop/, 'Lobby props'],
-        [/snow|xmas|winter/, 'Christmas lights'], [/base|bg\./, 'Backdrop']
-      ];
     for (const e of entries) {
       const path = new URL(e.name).pathname;
-      if (!path.startsWith('/roxy3d/') && !path.startsWith('/dgg/')) continue;
-      const name = groups.find(([re]) => re.test(path))?.[1];
-      if (!name && !path.startsWith('/roxy3d/')) continue;
+      if (!path.startsWith('/roxy3d/')) continue;
       stats.resources++;
-      // One milestone per completed part of the GL scenery pipeline.
-      const milestone = lobby ? /bounds/.test(path) ? 76 : /pieces.json/.test(path) ? 70 :
-        /_depth2/.test(path) ? 66 : /manifest.json/.test(path) ? 10 : 0 :
-        /_depth2/.test(path) ? 75 : 0;
-      step(milestone, name || (lobby ? 'Lobby scenery' : 'Seat rows'));
+      // Parallel requests can finish out of order. Only advance milestones.
+      if (path.includes('_depth2')) step(lobby ? 66 : 75, 'Depth maps');
+      if (!lobby) continue;
+      if (path.endsWith('/manifest.json')) step(10, 'Art list');
+      if (path.endsWith('/pieces.json')) step(70, 'Lobby props');
+      if (path.endsWith('-bounds.json')) step(76, 'Lobby scenery');
     }
   }
 
@@ -337,7 +345,7 @@
     clearTimeout(timeout);
     card?.paint(demo, lobby ? 'Marquee lights' : 'House lights');
   } else if (card) {
-    step(0, label);
+    card.paint(0, 'Starting projector');
     if (window.PerformanceObserver) {
       observer = new PerformanceObserver(list => note(list.getEntries()));
       observer.observe({type:'resource', buffered:true});
