@@ -306,6 +306,31 @@
   .buddy::after { content: ''; position: absolute; left: 2px; top: 10px; width: 3px; height: 2px; border-radius: 50%; background: #ff9ab8; box-shadow: 11px 0 0 #ff9ab8; }
 
   #stage { overflow: hidden; }
+  /* Opt-in GL lobby only. Leave the HTML nodes available for the simulation. */
+  #gl-foreground, #gl-walkers { display:none; position:absolute; inset:0; width:1920px; height:1080px;
+    transform-origin:0 0; pointer-events:none; will-change:transform; }
+  /* The fixed winter garlands are behind the lowered screen (1391/1392).
+     Moving sprites stay above it and use the four-band cloth depth mask. */
+  #gl-foreground { z-index:1390; }
+  #gl-walkers { z-index:1401; }
+  #stage.gl-lobby2.gl-flying :is(#gl-foreground,#gl-walkers,#gl-reactions,#gl-cloth) { display:none !important; }
+  #stage.gl-lobby2 :is(#gl-foreground,#gl-walkers) { display:block; }
+  #stage.gl-lobby2 #world :is(.w:not(.gl-performer),.gl-static,.walltop,.gl-duplicate,[data-item="payphone"],[data-item="gumball"],[data-item="j6"]) { display:none !important; }
+  #stage.gl-lobby2 :is(.scuffle.sims,.xa-car,.xa-shadow,.proploop,.frontdoor,.gl-piece,.splash) { display:none !important; }
+  /* GL props get no src (the WebGL room draws them); until the room starts, a src-less img would show Chromium's grey
+     placeholder border, ~5 s of white boxes on a fresh load (Claude, 15 Dec 2026) */
+  #stage img:not([src]) { visibility:hidden; }
+  #gl-reactions { position:absolute; inset:0; transform-origin:0 0; width:1920px; height:1080px;
+    pointer-events:none; z-index:85000; display:none; }
+  #stage.gl-lobby2 #gl-reactions { display:block; }
+  #gl-cloth { display:none; position:absolute; left:870px; top:200px; width:252px; height:288px;
+    z-index:1391; pointer-events:none; will-change:transform; }
+  #stage.gl-lobby2 #gl-cloth:not([hidden]) { display:block; }
+  #stage.gl-lobby2 :is(.artov,.doorglow,.veh,.mqtext,.led,.tvscr,.wetsign,.poll-render-layer,.pigeon,.gnome,.menut,
+    .items-j6,.items-fixture,.items-bridge,.items-haze,.sbeam,.ltv,[data-item]:not(.gl-performer *)) { display:none !important; }
+  #stage.gl-lobby2 #bgimg { will-change:transform; }
+  /* Reposition the small speech surfaces without repainting a screen-size tile grid. */
+  #stage.gl-lobby2 .bub { will-change:transform; }
   /* will-change: the director's moves and zooms are a compositor transform of one raster (kept at the zoomed scale)
      instead of re-rastering the whole lobby every frame (perf 8 Nov: 60 fps with 33-50 ms hitches -> ~118 fps uncapped) */
   #cam { position: absolute; left: 0; top: 0; width: 1920px; height: 1080px; transform-origin: 0 0; will-change: transform; }
@@ -615,7 +640,73 @@
   const q = new URLSearchParams(location.search);
   // Christmas makeover (owner, 5 Dec 2026: "always on, remove later"): snowy street, decorations, Santa hats, holiday
   // life and text. ?xmas=0 shows the normal room for comparison; in January the default flips.
+  const wantWorld = q.get('glroom') === '1';
   const XMAS = q.get('xmas') !== '0';
+  let glWorld = null, glFailed = false, glStandee = true, glGust = false;
+  const glSpills = [], glOverlays = [], glEffects = [];
+  const dipKeys = [[0, 0.9], [0.08, 0], [0.16, 0.7], [0.24, 0], [0.46, 0.95], [0.78, 0.3], [0.88, 0], [1, 0]];
+  const glLights = {}, glMarks = [], glPropAlpha = {}, glLamps = [], glStickers = [], glWC = {};
+  let glNeon = null;
+  function fallbackWorld(reason) {
+    if (glFailed) return;
+    glFailed = true;
+    console.warn('[lobby] HTML fallback', String(reason));
+    const u = new URL(location.href);
+    u.searchParams.set('glroom','0');
+    if (!XMAS) u.searchParams.set('xmas','0');
+    location.replace(u.href);
+  }
+  async function startWorld() {
+    try {
+      if (!art || !['out10t','out10x9'].includes(ART_DIR) || (!WINTER && !art.umbrella) || !art.items || q.get('bridge') === '1') {
+        return fallbackWorld('no matching depth bake');
+      }
+      const mod = await import('./shared/gl-lobby2.js');
+      glWorld = await mod.createLobbyWorld({art,world,camEl,lights:glLights,attach:ATTACH,held:HELD,grip:UMB_GRIP,fail:fallbackWorld,
+        scene: { art, dir:ART, pack:ART_DIR, winter:XA, gifts:xmasLife.gifts, loops:propLoops, npcs, shots, front:FRONT, box:FRONT_BOX, frontHeight:FRONT_Z,
+          depth, P, marks:glMarks, lights:glPropAlpha, neon:()=>glNeon, lamps:glLamps,
+          leds, signs, cloud:()=>fight?.glCloud, props:PROPS, marquee:MARQ, menus:SLOP, stickers:glStickers, wc:glWC,
+          posterReady:(s,on)=>s.img.parentElement.classList.toggle('gl-piece',on),
+          birds:street2.pigeons, gnome, life:lobbyLife, sign:WET_SIGN,
+          effects:glEffects, spills:glSpills, overlays:glOverlays, dipKeys,
+          sky:q.get('sky')!=='0', lifeOn:q.get('life')!=='0',
+          plate:()=>'bridge-'+artImgs[0][1].split('/').pop().replace(/(@2x)?\.png$/, ''),
+          world, traffic, police:POLICE, sirens }
+      });
+      window.__glLobby2 = { stats: () => ({...glWorld.stats(),draws:glDraws,flying:glFlying}) };
+      const flight = $('flyqa');
+      if (flight) watchFlight(flight);
+      else {
+        const observer = new MutationObserver(() => {
+          if (!$('flyqa')) return;
+          observer.disconnect();
+          watchFlight($('flyqa'));
+        });
+        observer.observe($('stage'), {childList:true});
+      }
+      $('stage').classList.add('gl-lobby2');
+    } catch (error) { fallbackWorld(error); }
+  }
+  let glDraws=0, glFlying=false;
+  function watchFlight(flight) {
+    const sync=()=>{
+      const visible=flight.style.display==='block';
+      if (glFlying===visible) return;
+      glFlying=visible;
+      if (!visible) drawWorld(performance.now());
+      $('stage').classList.toggle('gl-flying',visible);
+    };
+    new MutationObserver(sync).observe(flight,{attributes:true,attributeFilter:['style']});
+    sync();
+  }
+  function drawWorld(t) {
+    if (!glWorld || glFailed || glFlying) return;
+    const actors = [...figures].filter(w => !pairedDoubles.has(w.key));
+    actors.push(...pairedDoubles.values(), ...Object.values(staff));
+    if (mopper) actors.push(mopper);
+    try { glDraws++; glWorld.draw({actors,cam,scale,t,standee:glStandee}); }
+    catch (error) { fallbackWorld(error); }
+  }
   const NAME_MODES = ['always', 'recent', 'off'];
   let NAMES = NAME_MODES.includes(q.get('names')) ? q.get('names') : 'always';   // panel setting "Names" (7 Dec 2026)
   let WINTER = false;   // the snowy pack is in (manifest "weather": "snow"): no rain-only page effects (setupArt)
@@ -1171,6 +1262,7 @@
 
   function signMeta(s) {
     s.me.textContent = [s.detail, s.count ? `${s.count} in` : ''].filter(Boolean).join('  ·  ');
+    if (wantWorld) s.ledDetail=s.me.textContent.replace(/\s*·\s*/g, ' · ');
   }
 
   // ---------- LED dot-matrix door signs (art manifest led_signs): film title in amber, score in red ----------
@@ -1258,13 +1350,32 @@
     const top = Math.floor((rows - 15) / 2);
     const rowTop = Array.isArray(spec.rows_px) && spec.rows_px.length >= 2 && spec.rows_px.every((r) => Number.isFinite(r?.[0]))
       ? spec.rows_px.map((r) => Math.round((z1 - r[0]) / pitch)) : [top, top + 8];
-    return { door: spec.door, cv, g: cv.getContext('2d'), cols, rows, rowTop, key: '', lines: ['', ''], data: [[], []] };
+    return { plane:[[x0,y0],[x0+len*60,y0+b*cv.width],[x0,y0+z1-z0]], door: spec.door, cv, g: cv.getContext('2d'), cols, rows, rowTop, key: '', lines: ['', ''], data: [[], []] };
+  }
+  // Cache the native 7-dot columns, including the glow outside each cell.
+  // This bounds the cache at 127 patterns per color and preserves clipping
+  // on both ends when the sign scrolls. No scaling or per-frame snapshots.
+  function ledColumn(sprite, bits) {
+    const cache = sprite.columns ||= [];
+    if (!cache[bits]) {
+      const strip = new OffscreenCanvas(3 * LED_S, 9 * LED_S);
+      const ctx = strip.getContext('2d');
+      for (let y = 0; y < 7; y++) if (bits & (1 << y)) ctx.drawImage(sprite, 0, y * LED_S);
+      cache[bits] = strip.transferToImageBitmap();
+    }
+    return cache[bits];
   }
   function stepLeds(t) {
+    // GL reads LED canvases only when their 75 ms scroll cell advances.
+    if (bodiesInGL()) {
+      const cell = Math.floor(t/75);
+      if (cell === stepLeds.cell) return;
+      stepLeds.cell = cell;
+    }
     for (const l of leds) {
       const s = signs[l.door - 1];
       if (!s) continue;
-      const lines = [s.ti.textContent, s.me.textContent.replace(/\s*·\s*/g, ' · ')];
+      const lines = bodiesInGL() ? [s.ledTitle||'...', s.ledDetail||''] : [s.ti.textContent, s.me.textContent.replace(/\s*·\s*/g, ' · ')];
       if (lines[0] !== l.lines[0] || lines[1] !== l.lines[1]) { l.lines = lines; l.data = lines.map(textCols); }
       // each row: centred when it fits, else scrolling right-to-left with a pause at the start
       const offs = l.data.map((d) => {
@@ -1287,6 +1398,10 @@
           if (d.length > l.cols) i %= loop;
           const bits = i >= 0 && i < d.length ? d[i] : 0;
           if (!bits) continue;
+          if (bodiesInGL()) {
+            g.drawImage(ledColumn(sprite, bits), (c - 1) * LED_S, (y0 - 1) * LED_S);
+            continue;
+          }
           for (let y = 0; y < 7; y++) if (bits & (1 << y)) g.drawImage(sprite, (c - 1) * LED_S, (y0 + y - 1) * LED_S);
         }
       });
@@ -1306,6 +1421,7 @@
       return im;
     };
     wcLights = { vacant: mk(spec.vacant), occupied: mk(spec.occupied) };
+    if (wantWorld) for (const im of Object.values(wcLights)) im.classList.add('gl-piece');
   }
 
   // chasing bulbs round the posters: idle most of the time, a chase when someone goes into that screen
@@ -1361,10 +1477,12 @@
       // a different film on this screen starts its own count
       if (s.ti.textContent !== title) s.count = 0;
       s.ti.textContent = title;
+      if (wantWorld) s.ledTitle=title;
       // number + title carry the sign; one secondary row: the DinkDonk rating (else the year) + the count
       s.detail = r.next ? 'NEXT UP' : r.rating != null ? `★ ${Number(r.rating).toFixed(1)}` : String(r.year || '');
       signMeta(s);
       s.ph.textContent = r.title || '';
+      if (wantWorld && s.src!==r.poster) { s.src=r.poster; s.img.parentElement.classList.remove('gl-piece'); }
       // a failed poster is retried on the next data refresh (every 2 min); an unchanged good one stays
       if (r.poster) {
         if (s.img.dataset.src !== r.poster || s.img.dataset.failed) { s.img.dataset.failed = ''; s.img.dataset.src = r.poster; s.img.src = r.poster; }
@@ -1470,6 +1588,8 @@
   function splash(u, v) {
     const el = h('div', 'splash');
     const [x, y] = P(u, v);
+    if (wantWorld) glMarks.push({x,y,z:depth(u,v)-1,at:performance.now(),ring:true});
+    if (bodiesInGL()) return;
     el.style.zIndex = String(depth(u, v) - 1);
     world.append(el);
     el.animate([
@@ -1491,6 +1611,11 @@
     const [x, y] = P(u + rand(-0.06, 0.06), v + rand(-0.06, 0.06));
     el.style.left = `${x.toFixed(1)}px`;
     el.style.top = `${y.toFixed(1)}px`;
+    if (wantWorld) {
+      glMarks.push({x,y,z:depth(u,v)-2,at:performance.now(),spec:it});
+      el.classList.add('gl-piece');
+    }
+    if (bodiesInGL()) return;
     el.style.zIndex = String(depth(u, v) - 2);
     world.append(el);
     prints.push(el);
@@ -1541,6 +1666,7 @@
     // the face: DGG's rare cell, or the tint (set on every call: a new emote element starts plain)
     const cell = on ? (k === 'purple' ? PURPLE_X : GOLD_X)[w.emName] : null;
     const face = w.em?.firstElementChild;
+    if (wantWorld) w.glFace = !on ? w.emName : cell === 'tint' ? `tint:${k}:${w.emName}` : `pos:${w.emName}@-${cell}px 0`;
     if (face && (on || w.gold)) {
       face.style.backgroundPosition = on && cell !== 'tint' ? `-${cell}px 0` : '';
       if (on && cell === 'tint') face.dataset.tint = k; else delete face.dataset.tint;
@@ -1631,6 +1757,11 @@
     e.style.left = `${-Number(e.dataset.w) / 2}px`;
     w.bod.prepend(e);
     w.em = e;
+    if (wantWorld) {
+      w.glWidth = Number(e.dataset.w);
+      w.glHeight = parseFloat(e.style.height);
+      w.glInset = 0;
+    }
     checkEmote(e);
     // contact shadow sized to the emote's footprint
     const sw = clamp(Number(e.dataset.w) * 0.8, 24, 52);
@@ -1658,6 +1789,10 @@
     const w = { nick, el, sh, ground, bod, nm, em: null, emName: null, u: 0, v: 0, alpha: 1, alphaT: 1, phase: Math.random() * 6, hopN: 0,
       idle: 0, plan: [], room: 0, detour: null, hurry: false, inQueue: false, qi: -1, entering: false, removing: false,
       bub: null, bubT: 0, carry: null, bounce: 0, staff: !!staff, x: 0, y: 0, lift: 0, z: -1, vis: -1 };
+    if (wantWorld) {
+      w.glInk = nm.style.color;
+      w.glPhase = performance.now() % 1000;
+    }
     setEmote(w, emote);
     return w;
   }
@@ -1696,12 +1831,18 @@
   function screenOf(w) { return P(w.u, w.v); }
 
   const recentFloats = [];   // [x, y, time] - floats close together stack upwards instead of overlapping
-  function floatText(x, y, text, color) {
+  function floatText(x, y, text, color, loud = false) {
     const now = performance.now();
     while (recentFloats.length && now - recentFloats[0][2] > 1500) recentFloats.shift();   // = animation length
     for (const [fx0, fy0] of recentFloats) if (Math.abs(fx0 - x) < 90 && Math.abs(fy0 - y) < 18) y = fy0 - 20;
     recentFloats.push([x, y, now]);
-    const el = h('div', 'fl', text);
+    if (glWorld) {
+      const effect={x,y,at:now,ms:1500,text,color,loud,remove(){this.done=true}};
+      glEffects.push(effect);
+      if (bodiesInGL()) return effect;
+    }
+    const el = h('div', loud ? 'fl loud' : 'fl', text);
+    if (wantWorld) el.classList.add('gl-piece');
     if (color) el.style.color = color;
     fx.append(el);
     el.animate([
@@ -1711,9 +1852,14 @@
     ], { duration: 1500, easing: 'ease-out' }).onfinish = () => el.remove();
     return el;
   }
-  const floatAt = (w, text, color) => { const [x, y] = screenOf(w); return floatText(x, y - EH - 26, text, color); };
+  const floatAt = (w, text, color, loud) => { const [x, y] = screenOf(w); return floatText(x, y - EH - 26, text, color, loud); };
 
   function flyTicket(from, to, torn) {
+    if (glWorld) {
+      const [x,y]=P(from.u,from.v,EH*.6),[toX,toY]=P(to.u,to.v,EH*.5);
+      glEffects.push({x,y,toX,toY,mid:Math.min(y,toY)-40,torn:!!torn,at:performance.now(),ms:650});
+      if (bodiesInGL()) return;
+    }
     const el = itemEl(torn ? 'stub' : 'ticket', torn ? 'ticket torn' : 'ticket');
     const it = ITEMS?.[el.dataset.item];
     if (it) { el.style.position = 'absolute'; el.style.left = `${-it.anchor[0]}px`; el.style.top = `${-it.anchor[1]}px`; }
@@ -1745,6 +1891,7 @@
     const im = h('img', 'item');
     im.alt = '';
     im.dataset.item = name;
+    if (wantWorld) im.glItem = it;
     setImg(im, it.file, it.file_2x, dpr() * scale > 1.3, () => { im.style.display = 'none'; });
     im.style.width = `${it.w * scale}px`;
     im.style.height = `${it.h * scale}px`;
@@ -1996,6 +2143,7 @@
   }
   function setWC(busy) {
     wcSign.classList.toggle('busy', busy);
+    if (wantWorld) glWC.busy=busy;
     if (wcLights) { wcLights.vacant.style.opacity = busy ? '0' : ''; wcLights.occupied.style.opacity = busy ? '' : '0'; }
     wcSign.textContent = `${wcLabel}${busy ? 'OCCUPIED' : 'VACANT'}`;
   }
@@ -2424,6 +2572,7 @@
       const s = sirens[i];
       if (s.v.gone) { s.el?.remove(); s.pcs?.forEach(({ im }) => { im._add?.remove(); im.remove(); }); sirens.splice(i, 1); continue; }
       if (s.pcs) {
+        if (bodiesInGL()) continue;
         const [x, y] = P(s.v.u, s.v.lane);   // the road under the sedan's centre
         const zTop = Math.max(0, ...(s.v.parts || []).map(({ el }) => Number(el.style.zIndex) || 0));
         for (const { im, p } of s.pcs) {
@@ -2547,6 +2696,7 @@
       brake: [s.light_brake || s.light, s.light_brake_2x || s.light_2x],
       ind: [s.light_indicator || s.light, s.light_indicator_2x || s.light_2x],
     };
+    if (wantWorld) v.indKey = s.light_indicator_only;
     v.light.style.width = `${s.w}px`;
     v.light.style.height = `${s.h}px`;
     // indicator-only glow, added on top of the normal or brake light (blinks on its own)
@@ -2563,6 +2713,7 @@
   function setLight(v, mode) {
     if (v.lightMode === mode) return;
     v.lightMode = mode;
+    if (bodiesInGL()) return;
     const [f, f2] = v.lights[mode];
     setImg(v.light, f, f2, dpr() > 1.3);
   }
@@ -2694,7 +2845,8 @@
           && ((v.stopAt != null && (v.stopAt - v.u) * v.sign < 7) || v.state === 'stopped' || (v.leftAt && nowMs - v.leftAt < 1800));
         setLight(v, braking ? 'brake' : 'normal');
         const show = signalling && blink ? '' : 'none';
-        if (v.ind.style.display !== show) v.ind.style.display = show;
+        if (wantWorld) v.signalling = !!(signalling && blink);
+        if (!bodiesInGL() && v.ind.style.display !== show) v.ind.style.display = show;
       } else {
         const signalling = (v.type === 'bus' || v.type === 'taxi') && v.state !== 'stopped'
           && ((v.stopAt != null && (v.stopAt - v.u) * v.sign < 7) || (v.leftAt && nowMs - v.leftAt < 1800));
@@ -2717,17 +2869,17 @@
     for (const { rr } of v.parts || []) {
       if (!rr) continue;
       const k = frame(rr.spec);
-      if (k !== rr.k) { rr.k = k; sheetFrame(rr.el, rr.spec, k); }
+      if (k !== rr.k) { rr.k = k; if (!bodiesInGL()) sheetFrame(rr.el, rr.spec, k); }
     }
     for (const fx of [v.spray, v.wake]) {
       if (!fx) continue;
       const fs = fx.spec.full_speed || 2;
       const s = v.state === 'drive' ? clamp((Math.abs(v.cur) - fs * 0.1) / (fs * 0.4), 0, 1) : 0;
       const a = (s * s * (3 - 2 * s)).toFixed(2);
-      if (a !== fx.a) { fx.a = a; fx.el.style.opacity = a; fx.el.style.display = a === '0.00' ? 'none' : ''; }
+      if (a !== fx.a) { fx.a = a; if (!bodiesInGL()) { fx.el.style.opacity = a; fx.el.style.display = a === '0.00' ? 'none' : ''; } }
       if (a === '0.00') continue;
       const k = frame(fx.spec);
-      if (k !== fx.k) { fx.k = k; sheetFrame(fx.el, fx.spec, k); }
+      if (k !== fx.k) { fx.k = k; if (!bodiesInGL()) sheetFrame(fx.el, fx.spec, k); }
     }
   }
   // anyone on the road (v past the curb) inside a moving vehicle's footprint: BONK, knocked along, fades away
@@ -2748,6 +2900,7 @@
     }
   }
   function place(v) {
+    if (bodiesInGL()) return;
     const [x, y] = P(v.u, v.lane);
     const x0 = x - v.ax;
     const y0 = y - v.ay;
@@ -2792,6 +2945,8 @@
     }
   }
   function sheetFrame(el, spec, f) {
+    if (wantWorld) el.glFrame = f;
+    if (worldAssets() && el.classList.contains('gl-piece')) return;
     el.style.backgroundPosition = `${-(f % spec.columns) * spec.frame_width}px ${-Math.floor(f / spec.columns) * spec.frame_height}px`;
   }
   // a sprite-sheet animation played once at a screen position (top-left), then removed
@@ -2802,7 +2957,8 @@
     el.style.transform = `translate(${x.toFixed(1)}px, ${y.toFixed(1)}px)`;
     el.style.zIndex = String(z);
     world.append(el);
-    const shot = { el, spec, t: 0, onDone };
+    if (wantWorld) el.classList.add('gl-piece');
+    const shot = { el, spec, t: 0, onDone, x,y,z,additive };
     shots.push(shot);
     return shot;
   }
@@ -2947,17 +3103,19 @@
     const a = behind && !open ? 0 : 1;
     if (!w.removing && (w.alpha !== a || w.alphaT !== a)) w.alpha = w.alphaT = a;   // (taken out meanwhile: their fade runs)
     const [x, y] = P(w.u, w.v, w.stand || 0);
-    const clip = behind ? `polygon(${d.quad.map(([qx, qy]) => `${(qx - x).toFixed(1)}px ${(qy - y).toFixed(1)}px`).join(', ')})` : '';
-    if (clip !== w.thruClip) { w.thruClip = clip; w.el.style.clipPath = clip; }
+    const clip = !bodiesInGL() && behind ? `polygon(${d.quad.map(([qx, qy]) => `${(qx - x).toFixed(1)}px ${(qy - y).toFixed(1)}px`).join(', ')})` : '';
+    if (clip !== w.thruClip) { w.thruClip = clip; if (!bodiesInGL()) w.el.style.clipPath = clip; }
     w.thruZ = behind ? d.z : Math.max(d.z, depth(w.u, frontV(w.u, w.v)));
     const k = behind && d.dark ? clamp(1 + s / d.dark, 0, 1) ** 1.5 : 1;
-    const fl = k < 1 ? `brightness(${k.toFixed(2)})` : '';
-    if (fl !== w.thruF) { w.thruF = fl; w.bod.style.filter = fl; w.sh.style.visibility = k < 0.5 ? 'hidden' : ''; }
+    const fl = !bodiesInGL() && k < 1 ? `brightness(${k.toFixed(2)})` : '';
+    if (wantWorld) { w.glClip = behind ? (d.glClip ||= d.quad.flat()) : null; w.glDoorLight = k; }
+    if (!bodiesInGL() && fl !== w.thruF) { w.thruF = fl; w.bod.style.filter = fl; w.sh.style.visibility = k < 0.5 ? 'hidden' : ''; }
     // out and clear of it, and the door done: an ordinary walker again
     if (w.thruOut && s > 0.3 && !shot) endThru(w);
   }
   function endThru(w) {
     w.thru = null; w.thruHold = false; w.thruOut = false; w.inDoor = false; w.thruZ = 0;
+    if (wantWorld) { w.glClip = null; w.glDoorLight = 1; }
     w.thruClip = ''; w.el.style.clipPath = '';
     w.thruF = ''; w.bod.style.filter = ''; w.sh.style.visibility = '';
   }
@@ -3002,6 +3160,11 @@
       const at = (k, z) => P(L0.hinge + (eu - L0.hinge) * k, FRONT_V + (ev - FRONT_V) * k, z);
       const pt = (p) => `${p[0].toFixed(1)} ${p[1].toFixed(1)}`;
       const quad = (k0, k1, z0, z1) => `M${pt(at(k0, z0))}L${pt(at(k1, z0))}L${pt(at(k1, z1))}L${pt(at(k0, z1))}Z`;
+      if (wantWorld) {
+        L0.points = [at(0,0), at(1,0)];
+        L0.z = depth((L0.hinge+eu)/2,(FRONT_V+ev)/2);
+        if (bodiesInGL()) continue;
+      }
       L0.glass.setAttribute('d', quad(0, 1, 0, FRONT_Z));
       L0.kick.setAttribute('d', quad(0, 1, 0, 13));
       L0.frame.setAttribute('d', quad(0, 1, 0, FRONT_Z));
@@ -3088,6 +3251,7 @@
     world.append(n.el);
     n.spot = Math.floor(Math.random() * spots.length);
     [n.u, n.v] = spots[n.spot].at;
+    if (wantWorld) n.el.classList.add('gl-piece');
     npcs.push(n);
     return n;
   }
@@ -3126,7 +3290,8 @@
     if (!spec) return;
     const f = spec.loop === false ? Math.min(spec.frames - 1, Math.floor(n.animT * (spec.fps || 12)))
       : Math.floor(n.animT * (spec.fps || 12)) % spec.frames;
-    if (f !== n.f) { n.f = f; sheetFrame(n.el, spec, f); }
+    if (f !== n.f) { n.f = f; if (!bodiesInGL()) sheetFrame(n.el, spec, f); }
+    if (bodiesInGL()) return;
     const [x, y] = P(n.u, n.v);
     n.el.style.transform = `translate(${(x - spec.anchor[0]).toFixed(1)}px, ${(y - spec.anchor[1]).toFixed(1)}px)`;
     n.el.style.zIndex = String(depth(n.u, n.v));
@@ -3257,6 +3422,11 @@
     j.el.style.transform = `translate3d(${x.toFixed(1)}px, ${y.toFixed(1)}px, 0)`;
     j.bod.style.transform = `translateY(${(-lift).toFixed(1)}px) rotate(${tilt.toFixed(1)}deg) scaleX(${j.face})`;
     j.el.style.zIndex = String(depth(j.u, j.v));
+    if (wantWorld) Object.assign(j, {
+      x, y, lift, z: depth(j.u, j.v), emName: 'cpMOP', jan: true, alpha: 1, shS: 1,
+      glPhase: 0, glWidth: Math.round(JAN_H * 144 / 128), glHeight: JAN_H,
+      glPose: { tilt, scale: 1, sx: j.face, sy: 1 },
+    });
   }
 
   // ---------- jannies: DGG mods mop the lobby ----------
@@ -3283,6 +3453,7 @@
     if (!it?.file || !Array.isArray(it.anchor) || !Array.isArray(it.head)) return;
     const k = iw / 144, hw = it.w * k, hh = it.h * k;
     const x = -iw / 2 + (it.head[0] - it.anchor[0]) * k, y = -JAN_H + (it.head[1] - it.anchor[1]) * k;   // top-left, from the feet
+    if (wantWorld) w.glHat={it,x,y,hw,hh};
     const hat = h('img', 'item janhat');
     hat.alt = '';
     setImg(hat, it.file, it.file_2x, dpr() > 1.3, () => hat.remove());
@@ -3308,6 +3479,7 @@
     w.em = im;
     if (XMAS) xmasJannyHat(w, iw);
     w.emName = 'cpMOP';
+    if (wantWorld) { w.glFace = w.emName; w.glWidth = iw; w.glHeight = JAN_H; }
     w.jan = true;
     w.key = m.nick.toLowerCase();
     [w.u, w.v] = J;
@@ -3464,6 +3636,8 @@
     if (v >= 9.05) return v < 10 ? 10 : v;
     return Math.min(v, 16.85 - v);
   }
+  function bodiesInGL() { return !!glWorld; }
+  function worldAssets() { return wantWorld && (ART_DIR === 'out10t' || ART_DIR === 'out10x9'); }
   function drawFigure(w, dt, t) {
     lobbyEvents?.syncGuestTravel(w);
     if (w.ambientTrip && w.ambientTrip.plan !== w.plan) w.ambientTrip = null;
@@ -3523,14 +3697,40 @@
       lift += eventPose.lift; tilt += eventPose.tilt;
     }
     w.x = x; w.y = y; w.lift = lift;
-    // only touch the DOM when something changed (most figures stand still most of the time)
-    const tEl = `translate3d(${x.toFixed(1)}px, ${y.toFixed(1)}px, 0)` + (eventPose?.scale !== undefined ? ` scale(${eventPose.scale.toFixed(3)})` : '');
-    const tBod = `translateY(${(-lift).toFixed(1)}px)${tilt ? ` rotate(${tilt.toFixed(1)}deg)` : ''} scale(${((2 - sq) * (1 + st)).toFixed(3)}, ${st ? (sq * (1 - st * 0.6)).toFixed(3) : sq})`;
-    if (tEl !== w.tEl) { w.tEl = tEl; w.el.style.transform = tEl; }
-    if (tBod !== w.tBod) { w.tBod = tBod; w.bod.style.transform = tBod; }
-    // the contact shadow shrinks and fades while they're in the air, full and dark on landing
-    const shS = (1 - Math.min(lift, 26) / 52).toFixed(2);
-    if (shS !== w.shS) { w.shS = shS; w.sh.style.transform = `scale(${shS})`; w.sh.style.opacity = shS; }
+    if (wantWorld) {
+      w.glPose = { tilt, scale: eventPose?.scale ?? 1, sx: (2 - sq) * (1 + st), sy: sq * (1 - st * .6) };
+      w.glFlip = w.em?.dataset.flip === 'true';
+      w.glOffer = w.el.classList.contains('umbrella-offer');
+      w.glStowed = w.el.classList.contains('umbrella-stowed');
+      w.glGust = glGust;
+      w.glLabel = clamp((w.glLabel ?? 0) + (w.nameOn ? dt : -dt) / .4, 0, 1);
+    }
+    // The short shows attach SVG, animated costumes and props to the original body.
+    // Keep an entire shrinking body (including the name) above its portal.
+    if (glWorld) {
+      const role = lobbyEvents?.performer(w);
+      const html = !!(w.reeducating || w.fighting ||
+        eventPose?.overRing ||
+        role === 'infinity-foyer' || role === 'glyph-cascade' || role === 'marquee-photo' || role === 'quickdraw');
+      if (html !== !!w.glPerformer) {
+        w.glPerformer = html;
+        w.el.classList.toggle('gl-performer', html);
+        if (html) { w.tEl = w.tBod = null; w.vis = -1; w.z = null; }
+      }
+    }
+    const sprite = bodiesInGL() && !w.glPerformer;
+    if (sprite) {
+      w.shS = 1 - Math.min(lift,26) / 52;
+    } else {
+      // only touch the DOM when something changed (most figures stand still most of the time)
+      const tEl = `translate3d(${x.toFixed(1)}px, ${y.toFixed(1)}px, 0)` + (eventPose?.scale !== undefined ? ` scale(${eventPose.scale.toFixed(3)})` : '');
+      const tBod = `translateY(${(-lift).toFixed(1)}px)${tilt ? ` rotate(${tilt.toFixed(1)}deg)` : ''} scale(${((2 - sq) * (1 + st)).toFixed(3)}, ${st ? (sq * (1 - st * 0.6)).toFixed(3) : sq})`;
+      if (tEl !== w.tEl) { w.tEl = tEl; w.el.style.transform = tEl; }
+      if (tBod !== w.tBod) { w.tBod = tBod; w.bod.style.transform = tBod; }
+      // the contact shadow shrinks and fades while they're in the air, full and dark on landing
+      const shS = (1 - Math.min(lift, 26) / 52).toFixed(2);
+      if (shS !== w.shS) { w.shS = shS; w.sh.style.transform = `scale(${shS})`; w.sh.style.opacity = shS; }
+    }
     // names show while someone is new or talking, so the crowd stays readable
     if (!w.staff) {
       w.nameT = Math.max(0, (w.nameT ?? 5) - dt);
@@ -3541,7 +3741,8 @@
     // vehicles are depth-sliced along their length, so plain depth sorting is right beside them too
     const z = eventPose?.z ?? ((w.thruZ || depth(w.u, frontV(w.u, w.v)))
       + (XMAS && w.fighting && fight?.fightAt ? 300 : 0));   // (in a doorway: stepThru says; snowball fighters in front of passers-by)
-    if (z !== w.z) { w.z = z; w.el.style.zIndex = String(z); }
+    if (z !== w.z) { w.z = z; if (!sprite) w.el.style.zIndex = String(z); }
+    if (w.glPerformer && w.nm) w.nm.style.opacity = w.nameOn ? '1' : '0';
     const out = w.v > 9.1;
     if (out !== w.out) {
       // stepping in under the roof: the umbrella folds in their hand (attached, hops along), then it's gone
@@ -3568,15 +3769,15 @@
     if (w.umbLoop && w.out) {
       const u = w.umbLoop;
       const k = Math.floor((t / 1000 + u.ph) * (u.spec.fps || 24)) % u.spec.frames;
-      if (k !== u.k) { u.k = k; sheetFrame(w.umb, u.spec, k); }
+      if (k !== u.k) { u.k = k; if (!bodiesInGL()) sheetFrame(w.umb, u.spec, k); }
     }
     if (w.fold) {
       w.fold.t += dt;
       const f = Math.floor(w.fold.t * (w.fold.spec.fps || 12));
-      if (f >= w.fold.spec.frames) { w.fold.el.remove(); w.fold = null; } else sheetFrame(w.fold.el, w.fold.spec, f);
+      if (f >= w.fold.spec.frames) { w.fold.el.remove(); w.fold = null; } else if (!bodiesInGL()) sheetFrame(w.fold.el, w.fold.spec, f);
     }
     w.alpha += clamp(w.alphaT - w.alpha, -dt * 1.8, dt * 1.8);
-    if (Math.abs(w.alpha - w.vis) > 0.004) { w.vis = w.alpha; w.el.style.opacity = w.alpha.toFixed(3); }
+    if (Math.abs(w.alpha - w.vis) > 0.004) { w.vis = w.alpha; if (!sprite) w.el.style.opacity = w.alpha.toFixed(3); }
   }
 
   // Names that would land on each other show one at a time (QA 05 Nov, as in the auditorium): placed in order (followed,
@@ -3587,7 +3788,7 @@
   function showNames() {
     const shown = [];
     const list = [];
-    for (const w of figures) if (w.nameWant && !w.gone) list.push(w); else if (w.nameOn !== false && !w.staff) { w.nameOn = false; w.nm.style.opacity = '0'; }
+    for (const w of figures) if (w.nameWant && !w.gone) list.push(w); else if (w.nameOn !== false && !w.staff) { w.nameOn = false; if (!bodiesInGL() || w.glPerformer) w.nm.style.opacity = '0'; }
     list.sort((a, b) => nameRank(b) - nameRank(a));
     for (const w of list) {
       if (w.nmW == null) continue;   // measured in measurePending() (next frame)
@@ -3596,7 +3797,7 @@
       const pad = NAMES === 'always' && !w.nameOn ? 12 : 0;
       const clash = shown.some((o) => r[0] < o[2] + 2 + pad && r[2] > o[0] - 2 - pad && r[1] < o[3] + pad / 2 && r[3] > o[1] - pad / 2);
       if (!clash) shown.push(r);
-      if (!clash !== w.nameOn) { w.nameOn = !clash; w.nm.style.opacity = clash ? '0' : '1'; }
+      if (!clash !== w.nameOn) { w.nameOn = !clash; if (!bodiesInGL() || w.glPerformer) w.nm.style.opacity = clash ? '0' : '1'; }
     }
   }
   function placeBubble(w, dt) {
@@ -3783,7 +3984,11 @@
       // a new bubble takes its room as it fades in, so the one above it is eased up instead of shoved
       const grow = clamp(w.bubAge / 0.3, 0, 1);
       drawn.push({ x: cx, half, top: cy - w.bubH * grow * grow * (3 - 2 * grow), bottom: cy });
-      w.bub.style.transform = `translate(${cx.toFixed(1)}px, ${cy.toFixed(1)}px) translate(-50%, -100%)`;
+      const position = `translate(${cx.toFixed(1)}px, ${cy.toFixed(1)}px) translate(-50%, -100%)`;
+      if (!bodiesInGL() || w.bub.glPosition !== position) {
+        w.bub.style.transform = position;
+        if (bodiesInGL()) w.bub.glPosition = position;
+      }
       const tail = Math.round(clamp(w.sx - cx, -half + 12, half - 12));
       if (tail !== w.bubTail) { w.bubTail = tail; w.bub.style.setProperty('--tail', `${tail}px`); }
       // the tail can't reach the speaker (moved sideways or up): a tether line from its tip to their head
@@ -3836,7 +4041,11 @@
       }
       w.bubBlocked = false;
       w.bubShown = false;   // (a switch back to leash/stack snaps)
-      w.bub.style.transform = `translate(${cx.toFixed(1)}px, ${cy.toFixed(1)}px) translate(-50%, -100%)`;
+      const position = `translate(${cx.toFixed(1)}px, ${cy.toFixed(1)}px) translate(-50%, -100%)`;
+      if (!bodiesInGL() || w.bub.glPosition !== position) {
+        w.bub.style.transform = position;
+        if (bodiesInGL()) w.bub.glPosition = position;
+      }
       const tail = Math.round(clamp(w.sx - cx, -half + 12, half - 12));
       if (tail !== w.bubTail) { w.bubTail = tail; w.bub.style.setProperty('--tail', `${tail}px`); }
     }
@@ -3925,6 +4134,7 @@
   {
     const LOOKS = { n1: [0.47, 0.57, 0.75], n2: [0.55, 0.67, 0.87], n3: [0.63, 0.77, 0.97], s1: [0.74, 0.6, 0.42], s2: [0.88, 0.72, 0.5], s3: [1.02, 0.84, 0.6],
       p: [0.9, 0.73, 1.02], m: [1.05, 0.95, 0.8], h: [0.72, 0.79, 0.92] };
+    if (wantWorld) Object.assign(glLights, LOOKS);
     const box = h('div');
     box.innerHTML = `<svg width="0" height="0" style="position:absolute" aria-hidden="true"><defs>${Object.entries(LOOKS).map(([k, [r, g, b]]) =>
       `<filter id="lt-${k}" color-interpolation-filters="sRGB" x="0" y="0" width="100%" height="100%"><feColorMatrix type="matrix" values="${r} 0 0 0 0  0 ${g} 0 0 0  0 0 ${b} 0 0  0 0 0 1 0"/></filter>`).join('')}</defs></svg>` +
@@ -3956,6 +4166,7 @@
     const LOOKS = { gn1: [1.12, 1.1, 1.16, 0.07, 0.07, 0.09], gn2: [1.15, 1.12, 1.18, 0.06, 0.06, 0.07],
       gm1: [1.14, 0.98, 1.12, 0.11, 0.04, 0.1], gm2: [1.22, 1.0, 1.18, 0.13, 0.04, 0.11],
       gc1: [0.98, 1.1, 1.16, 0.04, 0.1, 0.12], gc2: [1.0, 1.18, 1.24, 0.04, 0.11, 0.13] };
+    if (wantWorld) Object.assign(glLights, LOOKS);
     const box = h('div');
     box.innerHTML = `<svg width="0" height="0" style="position:absolute" aria-hidden="true"><defs>${Object.entries(LOOKS).map(([k, [r, g, b, lr, lg, lb]]) =>
       `<filter id="lt-${k}" color-interpolation-filters="sRGB" x="0" y="0" width="100%" height="100%"><feColorMatrix type="matrix" values="${r} 0 0 0 ${lr}  0 ${g} 0 0 ${lg}  0 0 ${b} 0 ${lb}  0 0 0 1 0"/></filter>`).join('')}</defs></svg>` +
@@ -4093,6 +4304,7 @@
     j6.classList.add('items-j6');
     j6.style.clipPath = 'polygon(0 0, 47.2px 0, 47.2px 64px, 22.3px 64px, 0 42.4px)';
     const STICKERS = [['2024', '#e9dcc0', 14, 51, -6], ['SPRING', '#ffd84a', 28, 52, 5], ['SOON', '#ff8a5a', 20, 54, -3], ['2026', '#9fe0b0', 33, 50, 7], ['SOON\u2122', '#ffd84a', 16, 52, 4], ['AFTER HL3', '#ff6a8a', 23, 53, -5]].concat(XMAS ? [['XMAS?', '#ff5c4d', 17, 51, 6]] : []);   // (8 px further right than at first: clear of the corner the wall hides)
+    if (wantWorld) glStickers.push(...STICKERS);
     const stk = STICKERS.map(([t, c, x, y, r]) => { const d = h('div', 'stk', t); d.style.cssText = `left:${x}px;top:${y}px;background:${c};transform:rotate(${r}deg);display:none`; j6.append(d); return d; });
     const stick = () => { const n = 1 + Math.floor(Date.now() / 180000) % STICKERS.length; stk.forEach((d, i) => { d.style.display = i < n ? '' : 'none'; }); };
     stick();
@@ -4115,6 +4327,7 @@
     const wallOcc = m.occluders.find((o) => /partition_right/.test(o.file));
     if (!wallOcc || !SLOP.length) return;
     for (const b of SLOP) {
+      if (wantWorld) b.spans=[];
       b.els = [];
       for (const sl of wallOcc.depth_slices || []) {
         const x0 = Math.max(b.x, sl.x), x1 = Math.min(b.x + b.w, sl.x + sl.w);
@@ -4123,6 +4336,7 @@
         // the whole board in every piece, clipped to this slice's span, so the line reads across the pieces
         Object.assign(el.style, { width: `${b.w}px`, height: `${b.h}px`, transform: `matrix(1, .5, 0, 1, ${b.x}, ${b.y})`, zIndex: String(sl.z_index + 1),
           background: '#e8e0cd', clipPath: `inset(0 ${(b.x + b.w - x1).toFixed(1)}px 0 ${(x0 - b.x).toFixed(1)}px)` });
+        if (wantWorld) b.spans.push(sl);
         el.dataset.sliceLeft = sl.x;
         el.dataset.sliceRight = sl.x + sl.w;
         el.append(h('span', '', b.lines[0]));
@@ -4166,6 +4380,7 @@
         part(`left:-8px;top:${-body + 8}px;width:16px;height:2px;background:#2a1c12`),                               // belt
         part(`left:-1.5px;top:${-body + 7.5}px;width:3px;height:3px;background:#e8c14a`),                            // buckle
         e);   // (NiceMeMe wears its own pointed hat)
+      if (wantWorld) gnome.width = ew;
       gnome.emote = true;
       gnome.at = -1;   // placed again at its spot, now without the drawn figure's scale
     };
@@ -4180,6 +4395,7 @@
     if (gnome.at < 0 || (want !== gnome.at && (close || now - gnome.since > 300000))) {
       gnome.at = want; gnome.since = now;
       const [u, v] = GNOME_SPOTS[want], [x, y] = P(u, v);
+      if (wantWorld) Object.assign(gnome,{u,v});
       gnome.el.dataset.spot = [u, v].join(',');
       gnome.el.style.transform = `translate(${x.toFixed(1)}px, ${y.toFixed(1)}px)${gnome.emote ? '' : ' scale(1.8)'}`;
       gnome.el.style.zIndex = String(depth(u, v));
@@ -4227,6 +4443,7 @@
     w.onRoadImpact = () => {
       if (impact !== null) return;
       impact = performance.now();
+      if (wantWorld) w.glImpact = impact;
       w.plan = [];
       w.em.animate([{ scale: '1 1' }, { scale: '1.18 0.34' }], { duration: 140, fill: 'forwards' });
       impactText = floatAt(w, '💥 BONK', '#ffb587');
@@ -4384,7 +4601,8 @@
     }
     return chosen;
   }
-  const QUICK_MARKS = [[8.55,5.35], [10.95,5.05]];   // a proper duel line (was 1.25 tiles apart, review 28 Nov 2026)
+  // The winter tree cuts off the east mark from both public entrances.
+  const QUICK_MARKS = XMAS ? [[6.15,5.65], [8.55,5.35]] : [[8.55,5.35], [10.95,5.05]];   // a proper duel line (was 1.25 tiles apart, review 28 Nov 2026)
   const QUICK_ROLES = ['PARDNER', 'YEEHAW'];
   function quickdrawPair(candidates, anchors, named, cue) {
     if (!LOBBYLIFE_ON) return [];
@@ -4680,6 +4898,7 @@
     Object.assign(el.style, { position: 'absolute', left: '0', top: '0', transform: `translate(${x - ax}px, ${y - ay}px)`, zIndex: String(depth(u, v)) });
     world.append(el);
     el.animate([{ opacity: 0 }, { opacity: 1 }], { duration: 300 });
+    if (wantWorld) el.glGift={x:x-ax,y:y-ay,z:depth(u,v),at:performance.now()};
     xmasLife.gifts.push(el);
   }
   function santaVisit() {
@@ -4689,16 +4908,17 @@
     const hat = itemEl(ITEMS?.cap_santa?.file ? 'cap_santa' : '', 'hat santa');
     const gift = itemEl(ITEMS?.gift?.file ? 'gift' : '', 'carry gift', HELD.carry);
     w.bod.append(hat, gift);
+    if (wantWorld) w.glSanta = {cap:hat,carry:gift};
     if (hat.dataset.item) placeItem(w, hat, 'cap');
     placeItem(w, gift, 'carry');
     if (w.carry) w.carry.style.visibility = 'hidden';
     let dressed = true;
-    const undress = () => { if (!dressed) return; dressed = false; hat.remove(); gift.remove(); if (w.carry) w.carry.style.visibility = ''; };
+    const undress = () => { if (!dressed) return; dressed = false; w.glSanta=null; hat.remove(); gift.remove(); if (w.carry) w.carry.style.visibility = ''; };
     setTimeout(undress, 60000);   // whatever happens on the way
     xmasLife.trip = startAmbientTrip(w, path, trip => [
       { call: () => { trip.phase = 'santa'; faceTree(w); } },
       { wait: 1.6, start: () => { w.bounce = 1; floatAt(w, 'HO HO HO', '#ff8a7a'); } },
-      { call: () => { gift.remove(); dropGift(); floatAt(w, '\u{1F381}', '#ffe9a8'); } },
+      { call: () => { if(w.glSanta) w.glSanta.carry=null; gift.remove(); dropGift(); floatAt(w, '\u{1F381}', '#ffe9a8'); } },
       { wait: 1.2 },
       { call: () => { returnAmbientTrip(trip); setTimeout(undress, 6000); } },
     ]);
@@ -4722,15 +4942,16 @@
   //  - icicles: four on the west facade; every 2-4 minutes one falls and shatters on the sidewalk (anyone close
   //    flinches) and grows back from its root.
   // ?xmasactors=0: none of it. Test hooks: window.__xmasActors.
-  const XA = { on: XMAS && q.get('xmasactors') !== '0', sheets: [], train: null, roof: null, snow: null, ice: null };
+  const XA = { shadows:[], on: XMAS && q.get('xmasactors') !== '0', sheets: [], train: null, roof: null, snow: null, ice: null };
   const xaSheet = (s, fps) => s && typeof s.file === 'string' && Array.isArray(s.anchor) && [s.w, s.h, s.columns, s.frames, ...s.anchor].every(Number.isFinite)
     ? { file: s.file, file_2x: s.file_2x, frame_width: s.w, frame_height: s.h, columns: s.columns, rows: s.rows, frames: s.frames, anchor: s.anchor, fps } : null;
   function xaEl(spec, z) {
     const el = h('div', 'sheet');
-    sheetStyle(el, spec);
+    if (!worldAssets()) sheetStyle(el, spec);
     sheetFrame(el, spec, 0);
     el.style.zIndex = String(z);
     world.append(el);
+    if (wantWorld) el.classList.add('gl-piece');
     XA.sheets.push([el, spec]);
     return el;
   }
@@ -4752,9 +4973,12 @@
     if (old && keepMs) setTimeout(() => { if (A.el !== old) old.style.visibility = 'hidden'; }, keepMs);
     else if (old) old.style.visibility = 'hidden';
   }
-  const xaPlace = (el, spec, x, y, extra = '') => { el.style.transform = `translate(${(x - spec.anchor[0]).toFixed(1)}px, ${(y - spec.anchor[1]).toFixed(1)}px)${extra}`; };
+  const xaPlace = (el, spec, x, y, extra = '') => {
+    if (wantWorld) el.glAt = { x,y, angle:extra.includes('rotate') ? parseFloat(extra.slice(8))*Math.PI/180 : 0, sy:extra.includes('scaleY') ? parseFloat(extra.slice(8)) : 1 };
+    if (!worldAssets()) el.style.transform = `translate(${(x - spec.anchor[0]).toFixed(1)}px, ${(y - spec.anchor[1]).toFixed(1)}px)${extra}`; };
   function xaShadow(x, y, z, w = 36) {
     const el = h('div', 'xa-shadow');
+    if (wantWorld) XA.shadows.push({el,x,y,w});
     if (w !== 36) Object.assign(el.style, { width: `${w}px`, marginLeft: `${-w / 2}px` });
     el.style.transform = `translate(${x.toFixed(1)}px, ${y.toFixed(1)}px)`;
     el.style.zIndex = String(z);
@@ -4801,6 +5025,7 @@
   // every heading's picture, loaded once and kept (each car is a canvas: the art is served no-store, so an <img> whose
   // src changed at every turn would fetch it again); again when the resolution switches between 1x and 2x
   function trainPics(T) {
+    if (worldAssets()) return; // the GL train already owns every heading
     const two = dpr() > 1.3;
     if (T.two === two) return;
     T.two = two;
@@ -4828,6 +5053,9 @@
       const u = cu + r * Math.cos(th), v = cv + r * Math.sin(th);
       const k = ((Math.round((th + T.dir * Math.PI / 2) / (2 * Math.PI) * n) % n) + n) % n;
       const c = cells[k], el = T.els[i];
+      const [x, y] = P(u, v, T.lift);
+      if (wantWorld) el.glCar = {spec:c,x:x-c.anchor[0],y:y-c.anchor[1],z:depth(u,v)-1};
+      if (worldAssets()) continue;
       if (T.cell[i] !== k) {
         const im = T.pics.get(c), g = el.getContext('2d');
         if (im?.complete && im.naturalWidth) {
@@ -4836,7 +5064,6 @@
           g.drawImage(im, 0, 0, el.width, el.height);
         }
       }
-      const [x, y] = P(u, v, T.lift);
       el.style.transform = `translate(${(x - c.anchor[0]).toFixed(1)}px, ${(y - c.anchor[1]).toFixed(1)}px)`;
       el.style.zIndex = String(depth(u, v) - 1);
     }
@@ -4882,7 +5109,8 @@
     const k = S.lens[i] ? clamp(d / S.lens[i], 0, 1) : 0, a = S.pts[i], b = S.pts[i + 1];
     const x = a[0] + (b[0] - a[0]) * k, y = a[1] + (b[1] - a[1]) * k;
     xaPlace(S.el, S.spec, x, y);
-    S.shadow.style.transform = `translate(${x.toFixed(1)}px, ${y.toFixed(1)}px)`;
+    if (wantWorld) S.shadow.glAt = {x,y};
+    if (!worldAssets()) S.shadow.style.transform = `translate(${x.toFixed(1)}px, ${y.toFixed(1)}px)`;
     S.el.style.zIndex = String(roofZ(y));
     S.shadow.style.zIndex = String(roofZ(y) - 1);
   }
@@ -5005,7 +5233,7 @@
       if (w.gone) return;
       w.bounce = 1;
       SB.faceEmote(w.em, w.emName, (S.uv[0] - w.u) - (S.uv[1] - w.v));
-      floatAt(w, SNOW_OUCH[(k0 + i) % SNOW_OUCH.length], null)?.classList.add('loud');
+      floatAt(w, SNOW_OUCH[(k0 + i) % SNOW_OUCH.length], null, true);
     }, 300 + i * 420));
     const pad = (r, x, y) => [r.left - x, r.top - y, r.right + x, r.bottom + 12];
     const meets = (r, k) => r.left < k[2] && r.right > k[0] && r.top < k[3] && r.bottom > k[1];
@@ -5088,7 +5316,7 @@
       ], { duration: 640, easing: 'ease-out' }).onfinish = () => b.remove();
     }
     const k0 = Math.floor(Math.random() * ICE_OUCH.length), flinch = iceNear(I, 1.8).slice(0, 3);
-    flinch.forEach((w, i) => { w.bounce = 1; floatAt(w, ICE_OUCH[(k0 + i) % ICE_OUCH.length], null)?.classList.add('loud'); });
+    flinch.forEach((w, i) => { w.bounce = 1; floatAt(w, ICE_OUCH[(k0 + i) % ICE_OUCH.length], null, true); });
     if (flinch.length) dimBubbles((w) => flinch.includes(w), () => [], 2200);
   }
   function stepIcicles(dt, now) {
@@ -5165,6 +5393,8 @@
   const CLAW_LOST = ['so close\u2026', 'RIGGED', 'it slipped!', 'one more try\u2026', '-1 TOKEN', 'the claw is weak'];
   function setAnim(name, o) {
     const v = String(o);
+    if (wantWorld) glPropAlpha[name]=Number(o);
+    if (bodiesInGL()) return;
     for (const el of PROPS.els[name] || []) if (el.style.opacity !== v) { el.style.opacity = v; if (el._add) el._add.style.opacity = v; }
   }
   function clawTurn(w, returnTo = PROPS.clawHome || [8,6.6]) {
@@ -5427,10 +5657,15 @@
         if (v.cur > 3 && Math.random() < 0.45) puddleSplash(6.6);
       }
     }
-    street2.dog?.classList.toggle('up', busNear);
+    if (street2.busNear !== busNear) {
+      street2.busNear = busNear;
+      street2.dog?.classList.toggle('up', busNear);
+    }
     if (busStopped && !street2.busStopped) {
       street2.pigeons.forEach(({ el, x, y }, i) => {
         const tr = (dx, dy, r = 0) => `translate(${x + dx}px, ${y + dy}px) rotate(${r}deg)`;
+        if (wantWorld) street2.pigeons[i].start=now+i*140;
+        if (bodiesInGL()) return;
         street2.pigeons[i].flight = el.animate([{ transform: tr(0, 0) }, { transform: tr(-18, -46, -20), offset: 0.08 }, { transform: tr(14, -84, 12), offset: 0.3 },
           { transform: tr(-10, -70, -14), offset: 0.6 }, { transform: tr(6, -26, 8), offset: 0.9 }, { transform: tr(0, 0) }],
         { duration: 5200 + i * 500, delay: i * 140, easing: 'ease-in-out' });
@@ -5439,6 +5674,7 @@
     street2.busStopped = busStopped;
     // gusts
     const gust = typeof weather === 'object' && weather.name === 'curtains';
+    if (wantWorld) glGust = gust;
     if (gust !== world.classList.contains('gust')) world.classList.toggle('gust', gust);
     if (gust) {
       street2.gustT -= dt;
@@ -5538,6 +5774,7 @@
     }
     footInsets.get(pixels).then(fraction => {
       if (sprite === w.footSprite && w.ground.isConnected) {
+        if (wantWorld) w.glInset = fraction * w.glHeight;
         w.ground.style.setProperty('--foot-inset', (fraction * parseFloat(w.em.style.height)) + 'px');
       }
     });
@@ -6172,6 +6409,8 @@ void main() {
     const d = DOORS[i];
     if (!d) return;
     const [x, y] = d.wall === 'u' ? P(0.35, d.at, 40) : P(d.at, 0.35, 40);
+    if (wantWorld) glSpills.push({x,y,at:performance.now()});
+    if (bodiesInGL()) return;
     const el = h('div', 'doorglow');
     el.style.zIndex = '3';
     $('cam').append(el);
@@ -6933,6 +7172,7 @@ void main() {
       // the cloud rolls about on the spot and puffs
       const tc = (t - ARGUE) / 1000;
       const ox = Math.sin(tc * 5.1) * 9 + Math.sin(tc * 13.7) * 3, oy = Math.cos(tc * 4.3) * 4 + Math.sin(tc * 11.3) * 2;
+      if (wantWorld) f.glCloud = {x:cx + ox,y:cy + oy,z:+f.cloud.style.zIndex,tc,puffs:f.puffs};
       f.cloud.style.transform = `translate(${(cx + ox).toFixed(1)}px, ${(cy + oy).toFixed(1)}px)`;
       f.puffs.forEach((pf, i) => { const ph = tc * (6 + i * 0.9) + i * 1.7; pf.style.transform = `translate(${(Math.sin(ph) * 4).toFixed(1)}px, ${(Math.cos(ph * 1.3) * 3).toFixed(1)}px) scale(${(1 + Math.sin(ph * 1.7) * 0.1).toFixed(3)})`; });
       // fists, feet, stars and symbols fly out of it
@@ -6956,6 +7196,7 @@ void main() {
       // the cloud clears with a last puff
       const c = f.cloud;
       f.cloud = null;
+      if (f.glCloud) f.glCloud.fade = performance.now();
       c?.animate([{ opacity: 1 }, { opacity: 0 }], { duration: 400 }).finished.then(() => c.remove(), () => c.remove());
       for (const w of [f.a, f.b]) w.el.style.visibility = '';
       const yee = isYee(f.a.emName) ? f.a : f.b, pepe = yee === f.a ? f.b : f.a;
@@ -7002,7 +7243,10 @@ void main() {
 
   const nativeIncidents = {
     'yee-vs-pepe': {
-      automatic: FIGHT_ON, anchor: () => FIGHT_ON ? (XMAS ? SNOW_AT : FIGHT_AT) : null, minCast: 2, duration: XMAS ? 18 : 15,
+      automatic: FIGHT_ON, anchor: () => FIGHT_ON ? (XMAS ? SNOW_AT : FIGHT_AT) : null, minCast: 2,
+      // Snow completes only after 3.5 + 8.5 + 6 s. The watchdog runs before
+      // the fight on each frame. Leave room for it to signal completion.
+      duration: XMAS ? (wantWorld ? 20 : 18) : 15,
       ownsFollow: () => fight?.shot && fight.shot === director.follow,
       selectCast(candidates, anchors, named, cue) {
         if (cue?.manual) return manualFightPair(candidates);
@@ -7351,7 +7595,7 @@ void main() {
     // in" (0 = solid), or ?mqfade=<0..1> (default 0.75).
     {
       const a = Math.round((1 - MQ_FADE * clamp((cam.z - WIDE_Z - 0.08) / 0.45, 0, 1)) * 50) / 50;
-      if (a !== cam.mqa) { cam.mqa = a; camEl.style.setProperty('--mqa', String(a)); }
+      if (a !== cam.mqa) { cam.mqa = a; if (!bodiesInGL()) camEl.style.setProperty('--mqa', String(a)); }
     }
   }
   // keys work while the page has focus (OBS: right-click the source -> Interact)
@@ -7662,7 +7906,10 @@ void main() {
   function measurePending() {
     for (const w of figures) {
       if (w.bub && !w.bubW) { w.bubW = w.bub.offsetWidth || 160; w.bubH = w.bub.offsetHeight || 50; }
-      if (w.nm && w.nmW == null && w.nameWant) w.nmW = w.nm.offsetWidth;
+      if (w.nm && w.nmW == null && w.nameWant) {
+        w.nmW = glWorld ? glWorld.nameWidth(w) : w.nm.offsetWidth;
+        if (wantWorld) w.glRainbow = !!w.nm.querySelector('.rbt');
+      }
     }
     for (const k in staff) { const w = staff[k]; if (w.bub && !w.bubW) { w.bubW = w.bub.offsetWidth || 160; w.bubH = w.bub.offsetHeight || 50; } }
   }
@@ -7715,6 +7962,7 @@ void main() {
     stepStreet2(dt);
     stepLobbyLife(dt);
     stepProps(dt, t);
+    if (glWorld) drawWorld(t);
     if (rainOn) drawRain(dt);
     if (mist && MIST) drawGL(mist, t, 1000);
     if (rain2) {
@@ -7741,6 +7989,12 @@ void main() {
   }
   // an exception in one subsystem must never stop the screen: the next frame is always scheduled
   function loop(t) {
+    // Yield to the compositor under GPU pressure. Keep the camera, DOM and
+    // GL on one simulation step. The next frame includes the elapsed time.
+    if (glWorld && !glFlying && !glFailed && glWorld.gpuBusy()) {
+      setTimeout(() => requestAnimationFrame(loop), 0);
+      return;
+    }
     try { frame(t); } catch (error) { console.error('[lobby] frame', error); }
     requestAnimationFrame(loop);
   }
@@ -8007,6 +8261,23 @@ void main() {
     const put = (el, names) => {
       const o0 = by.get(names[0]);
       if (!el || !o0) return false;
+      if (wantWorld) {
+        const dip=el.classList.contains('ldip'), watchers=el.classList.contains('snark'), dog=el.classList.contains('wdog');
+        const target=()=>Number(watchers?!el.classList.contains('down'):el.classList.contains(dog?'up':'on'));
+        const o={layers:names.map(n=>by.get(n)).filter(Boolean),dip,watchers,at:-Infinity,
+          ms:watchers?500:dog?700:1800,from:target(),to:target(),alpha:target()};
+        glOverlays.push(o);
+        // The life timer and bus driver still control the rare transitions.
+        new MutationObserver(()=>{
+          if (dip) {
+            if (!el.classList.contains('dip')) return;
+            o.at=performance.now();
+            if (o0.name==='neon_pink_off') glNeon={t:o.at,keys:dipKeys};
+          } else if (target()!==o.to) {
+            o.at=performance.now();o.from=o.alpha;o.to=target();
+          }
+        }).observe(el,{attributes:true,attributeFilter:['class']});
+      }
       el.classList.add('artov');
       el.replaceChildren();
       Object.assign(el.style, { left: `${o0.x}px`, top: `${o0.y}px`, width: `${o0.w}px`, height: `${o0.h}px` });
@@ -8032,9 +8303,10 @@ void main() {
     put(video, ['neon_video_off']);
     if (put(pink, ['neon_pink_off'])) {
       // the patch's own opacity steps (@keyframes ldip, 0.95 s), mirrored on the lit sign
-      const K = [[0, 0.9], [0.08, 0], [0.16, 0.7], [0.24, 0], [0.46, 0.95], [0.78, 0.3], [0.88, 0], [1, 0]];
+      const K = dipKeys;
       const inv = K.map(([offset, o]) => ({ offset, opacity: 1 - o, easing: 'steps(1, end)' }));
       pink.addEventListener('animationstart', () => {
+        if (wantWorld) glNeon = { t:performance.now(), keys:K };
         for (const p of NEON_PINK) for (const el of p._add ? [p, p._add] : [p]) el.animate(inv, { duration: 950 });
       });
     }
@@ -8063,6 +8335,7 @@ void main() {
         clipPath: `inset(0 ${((1 - b) * W).toFixed(2)}px 0 ${(a * W).toFixed(2)}px)` });
       el.append(h('div', 'mq1', ''), h('div', 'mq2', ''));
       world.append(el);
+      if (wantWorld) (MARQ.spans ||= []).push({a,b,z:1000+Math.round((band+.5)*25)+1});
       MARQ.bands.push(el);
     }
     document.fonts?.ready.then(() => { MARQ.key = ''; showMarquee(); });   // re-fit once the board font is in
@@ -8103,6 +8376,8 @@ void main() {
     const key = `${l1}|${l2}`;
     if (!MARQ.bands.length || key === MARQ.key) return;
     MARQ.key = key;
+    if (wantWorld) MARQ.lines=[l1,l2];
+    if (bodiesInGL()) return;
     for (const el of MARQ.bands) { el.children[0].textContent = l1; el.children[1].textContent = l2; }
     // long titles shrink to fit the board instead of being cut off (measured once on the first band)
     const b0 = MARQ.bands[0];
@@ -8316,6 +8591,12 @@ void main() {
         if (/occ_restroom_side_wall_01\.png$/.test(s.file) && s.w === 159 && s.h === 99) im.style.clipPath = 'polygon(0 0, 159px 0, 159px 10px, 143px 10px, 143px 99px, 0 99px)';
         if (s.mqfade || /^glass_(left|right)/.test(o.name || '')) im.classList.add('mqfade');   // the marquee's canopy and the front glass (see-through when zoomed in)
         world.append(im);
+        if (wantWorld) {
+          if (s.anim || s.blend === 'plus-lighter' || o.name === 'entrance_neon') {
+            glLamps.push({...s,neon:o.name === 'entrance_neon'});
+          }
+          im.classList.add('gl-static');im._add?.classList.add('gl-static');
+        }
         if (o.name === 'bridge_board') im.classList.add('items-bridge');
         if (ART_DIR === 'out10x9' && o.name === POLL_TRIM) pollTrim.push([im, 1295, im.style.zIndex]);
         artImgs.push([im, s.file]);
@@ -8332,6 +8613,10 @@ void main() {
       im.decoding = 'async';
       Object.assign(im.style, { left: `${l.x}px`, top: `${l.y}px`, width: `${l.w}px`, height: `${l.h}px`, zIndex: '5' });
       if (l.blend === 'plus-lighter') { im.style.mixBlendMode = 'plus-lighter'; addLight(im); }
+      if (wantWorld) {
+        glLamps.push({...l,z_index:5,file_2x:l.file_2x||l.file.replace(/\.png$/, '@2x.png')});
+        im.classList.add('gl-static');im._add?.classList.add('gl-static');
+      }
       underAt.after(im);
       underAt = im;
       artImgs.push([im, l.file]);
@@ -8428,6 +8713,7 @@ void main() {
         const off = Number(pf.offset) || 0;   // the frame stands this far off the wall
         const [x0, y0] = pf.wall === 'u0' ? P(off, a1, z1) : P(a0, off, z1);
         const b = (pf.wall === 'u0' ? -1 : 1) * (len * 30) / 100;
+        if (wantWorld) s.plane=[[x0,y0],[x0+len*60,y0+b*100],[x0,y0+z1-z0]];
         s.img.parentElement.style.transform = `matrix(${(len * 60) / 100}, ${b}, 0, ${sz}, ${x0}, ${y0})`;
       }
     }
@@ -8476,7 +8762,7 @@ void main() {
     if (m.brief96) bakedBy96(m);   // (after the occluders and prop loops: it needs the entrance_neon pictures)
     // (Christmas: the snowy pack names its own copy of the items pack, manifest.xmas.items_pack, e.g. out10xitems)
     const itemsPack = ART_DIR === 'out10t' ? 'out10titems' : String(m.xmas?.items_pack || '').replace(/[^a-z0-9_-]/gi, '');
-    if (itemsPack && window.createLobbyItems) {
+    if (itemsPack && !worldAssets() && window.createLobbyItems) {
       lobbyItems = window.createLobbyItems({ world, menus: SLOP, gnome, birds: street2.pigeons,
         props: PROPS_ON, bridge: q.get('bridge') === '1', plate: () => artImgs[0][1], dir: `roxy3d/${itemsPack}/` });
       lobbyItems.resolution(m.scale2x && dpr() > 1.3);
@@ -8532,7 +8818,7 @@ void main() {
   // a plus-lighter <img>: a bitmap canvas with the converted picture stands in for it (the <img> stays, hidden, and
   // keeps loading whatever resolution the page asks for)
   function addLight(im) {
-    if (!ADDGL) return;
+    if (!ADDGL || worldAssets()) return;
     const cv = document.createElement('canvas');
     cv.className = im.className; cv.width = 1; cv.height = 1; cv.dataset.add = '1';
     const br = cv.getContext('bitmaprenderer');
@@ -8553,14 +8839,17 @@ void main() {
     const now = performance.now();
     if (now > nextChase) { chaseUntil[1 + Math.floor(Math.random() * signs.length)] = now + 3500; nextChase = now + rand(20000, 45000); }
     for (const l of propLoops) {
-      const bk = bulbKind(l.p.name);
+      if (l.fixed && bodiesInGL()) continue;
+      const bk = l.bulb ??= bulbKind(l.p.name) || false;
       if (bk) {
         const chasing = (chaseUntil[bk[1]] || 0) > now;
         const o = (bk[2].toLowerCase() === 'chase') === chasing ? '' : '0';
-        if (l.el.style.opacity !== o) l.el.style.opacity = o;
+        if (wantWorld) l.off = o === '0';
+        if (!bodiesInGL() && l.el.style.opacity !== o) l.el.style.opacity = o;
       }
       const f = Math.floor((t / 1000 + (l.p.phase || 0)) * (l.p.fps || 24)) % l.p.frames;   // (phase: the steam plumes, out of step)
       if (f === l.frame) continue;
+      if (bodiesInGL()) { l.frame=f; continue; }
       if (l.sheet) {
         if (!l.bmp) continue;
         l.frame = f;
@@ -8655,6 +8944,7 @@ void main() {
     // Chrome's image cache holds, so it re-decoded them every frame (~10 fps; 1x: ~53 fps). ?wet2x=1 = old way
     const wet2x = q.get('wet2x') === '1';
     for (const l of propLoops) {
+      if (worldAssets()) break; // GL decodes the native sheets directly.
       const src = ART + (two && l.p.file_2x && (wet2x || !/(^|\/)wet_/.test(l.p.file)) ? l.p.file_2x : l.p.file);
       if (l.src === src) continue;
       l.src = src;
@@ -8662,6 +8952,7 @@ void main() {
       else l.el.style.backgroundImage = `url("${src}")`;
     }
     for (const [im, file] of artImgs) {
+      if (worldAssets() && (im.classList.contains('gl-static') || im.parentElement?.classList.contains('walltop'))) continue;
       const src = ART + (two ? file.replace(/\.png$/, '@2x.png') : file);
       if (im.dataset.src !== src) {
         im.dataset.src = src;
@@ -8873,7 +9164,7 @@ void main() {
       // (the pack names its poll layers, brief104.layer_packs.poll: revision 09 renders them with the nutcracker behind)
       pollScreen.layers = window.createPollLayers({ world, legacy: pollScreen, width: PS.W - 20,
         height: PS.H - 34, enabled: () => POLLSCREEN, root: `roxy3d/${layerDir(art, 'poll', 'out10tpoll')}/`,
-        clothDepth: ART_DIR === 'out10x9' ? (lowered) => {
+        clothDepth: ART_DIR === 'out10x9' && !wantWorld ? (lowered) => {
           for (const [el, behind, original] of pollTrim) el.style.zIndex = lowered ? behind : original;
         } : null });
       pollScreen.layers.resolution(art.scale2x && dpr() > 1.3);
@@ -9004,13 +9295,14 @@ void main() {
     if (POLLSCREEN && open && !pollScreen.softRect) softRects.push(pollScreen.softRect = pollScreenBox());
     if ((!open || !POLLSCREEN) && pollScreen.softRect) { softRects.splice(softRects.indexOf(pollScreen.softRect), 1); pollScreen.softRect = null; }
     if (open) {
+      if (wantWorld) glStandee = !POLLSCREEN;
       for (const im of pollScreen.standee || []) im.style.visibility = POLLSCREEN ? 'hidden' : '';
       if (animate) pollScreen.lampT = setTimeout(() => { if (pollScreen.open) setProjector(true); }, 2600);   // after the unroll
       else setProjector(true);
     } else {
       setProjector(false);
       // the standee's cut-out comes back once the cloth has rolled up past it
-      pollScreen.standeeT = setTimeout(() => { if (!pollScreen.open) for (const im of pollScreen.standee || []) im.style.visibility = ''; }, animate ? 1600 : 0);
+      pollScreen.standeeT = setTimeout(() => { if (wantWorld && !pollScreen.open) glStandee = true; if (!pollScreen.open) for (const im of pollScreen.standee || []) im.style.visibility = ''; }, animate ? 1600 : 0);
     }
     // rolled up while the camera looks at it: back to the wide shot once it's up
     if (!open && director.spot) setTimeout(() => { if (!pollScreen.open) director.spot = null; }, 2200);
@@ -9282,6 +9574,7 @@ void main() {
     pollScreen.layers?.enabled();
     if (pollScreen.el) {
       for (const el of [pollScreen.body, pollScreen.beam]) el.style.display = POLLSCREEN ? '' : 'none';
+      if (wantWorld) glStandee = !(POLLSCREEN && pollScreen.open);
       for (const im of pollScreen.standee) im.style.visibility = POLLSCREEN && pollScreen.open ? 'hidden' : '';
       if (POLLSCREEN && pollScreen.open && !pollScreen.softRect) softRects.push(pollScreen.softRect = pollScreenBox());
       if (!POLLSCREEN && pollScreen.softRect) { softRects.splice(softRects.indexOf(pollScreen.softRect), 1); pollScreen.softRect = null; }
@@ -9323,10 +9616,11 @@ void main() {
       for (const n of npcs) if (n.spec) { sheetStyle(n.el, n.spec); n.f = -1; }   // keeps clock and frame
       for (const w of figures) if (w.umbSpec && w.umb) setImg(w.umb, w.umbSpec.file, w.umbSpec.file_2x, dpr() > 1.3);
       shots.forEach((sh) => sheetStyle(sh.el, sh.spec));
-      XA.sheets.forEach(([el, spec]) => sheetStyle(el, spec));
+      if (!worldAssets()) XA.sheets.forEach(([el, spec]) => sheetStyle(el, spec));
       if (XA.train) XA.train.cell.fill(-1);
     });
     SB.mountStage($('stage'), { cover: FIT_COVER });
+    if (wantWorld) startWorld();
     if (!art) document.fonts?.ready.then(() => { redrawBg(); redrawProps(); });
     requestAnimationFrame(loop);
     SB.start();

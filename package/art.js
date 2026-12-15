@@ -20,6 +20,13 @@ function walkFiles(dir, base, out) {
 
 function artFiles(standby, fail) {
   const files = [];
+  // Native lobby foreground and depth maps for both seasons. Only runtime files.
+  for (const pack of ['out10t', 'out10x9']) {
+    files.push('roxy3d/out10bounds/' + pack + '-bounds.json');
+    for (const f of ['_depth@2x.png', '_depth2@2x.png', 'foreground@2x.png', 'pieces.json']) {
+      files.push('roxy3d/' + pack + 'depth/' + f);
+    }
+  }
   // The lobby (roxy3d/out10 + out10mist) is read through manifests that list everything, so those folders go in whole.
   // out10m is the street marquee's layer pack (marquee.json), drawn over out10 by lobby.html.
   // out10l is the "Dear Leader" poster's layer pack (leader.json), drawn over out10 and out10m by lobby.html.

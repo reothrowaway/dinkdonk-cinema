@@ -5232,3 +5232,87 @@ scheduling experiment; Claude stopped the Codex process by PID and resumed the s
 Checked by Claude: only GL files, notes and evidence changed; wide still looks right; OBS/VLC closed, copies and 27
 recordings deleted, `Z:/dd-a39-rec` gone, collection/user.ini/vlcrc unchanged (SHA-256 verified by Astra), ports
 18771-18789 free, WORKING-ON empty. Codex 49 %.
+## 14 Dec 2026 - Astra 33, lobby rewrite plan review, depth bake and floor benchmark
+
+On experimental/lobby-rewrite from 7bfe627c, see [NOTES-33](NOTES-33-lobby-rewrite.md) for the review, comparisons,
+windows and reproduction. Added the out10tdepth bake, concepts/lobby-glfloor.html and isolated QA tools. Checked 262
+placements. 96.71% of opaque fixed samples differ from the lit image, so bake foreground color once alongside the
+two depth maps. Budget 63.28 MiB for depth, about 149.33 MiB for both atlases and 14.06 MiB per viewport buffer.
+
+Real chat, out10t, 2560×1440, poll open. Three Edge tours per arm plus one pair each in portable OBS at 30, 60 and
+uncapped. No floor missing reports. OBS held 30/60 on average and cleared 2× uncapped rAF, narrowly on zoom-out
+(2.16×). Fully presented reports did not keep pace uncapped. Edge zoom-out was 1.96× with a 114.6 ms worst gap.
+All three Edge floor close samples reached 510.5–511.7 MiB, mostly labeled poll-render-layer. Investigate that
+group before porting more. The floor omits staff, events, weather and other systems. No parity or promotion.
+Isolated services, headless Edge and portable OBS closed. Live files, plan, hosted edition and zip unchanged.
+
+## 15 Dec 2026 - Astra 34 Part A, poll memory and presentation gate
+
+On experimental/lobby-rewrite from 5ca4f015. [NOTES-34](NOTES-34-lobby-rewrite.md) records the probes, native
+header and count, traces and tables. One oversampled HTML picture over independent hardware images retains
+the four z tests. Close floor tiles fell from ~511 to 125–126 MiB. Three Edge pairs and 30/60/uncapped
+portable OBS pairs with real chat had no floor missing reports. Minimum uncapped full presentation gains
+8.92× Edge and 10.93× OBS. Pass to QA phase 2. Long stalls still occur, including 95.7 ms on the third Edge
+return, confirmed by the main frame trace. No live changes.
+
+## 15 Dec 2026 - Astra 34 Part B, opt-in GL walkers in lobby-qa
+
+On experimental/lobby-rewrite after 23c84832. Added the rainy glroom=1 renderer in lobby-qa.html and
+shared/gl-lobby2.js. Default remains HTML. [NOTES-34](NOTES-34-lobby-rewrite.md#part-b--qa-lobby)
+has native same-state pairs, doorway checks, context loss recovery, a phase 3 depth list, 156 timing
+windows and 48 separate tile samples. GL textures budget about 244 MiB before the viewport buffers.
+The full lobby is faster but misses the gate. Uncapped portable OBS presentation improves 1.43–1.92×
+and close tiles fall from 298 to 195 MiB. Missing content on distinct presentations rises from 14/2656
+to 171/4537. OBS 30 and 60 also regress on missing content. Next isolate raster work in the remaining
+HTML layers during zooms. No runtime or console errors in the completed real-chat tours. QA browsers,
+OBS, relay and server closed. No existing shared renderer, live page, main, hosted or zip changes.
+
+## 15 Dec 2026 - Astra 35, rainy lobby phase 3 and full gate
+
+On experimental/lobby-rewrite from 0a3603d5. The opt-in glroom=1 QA lobby skips hidden walker writes
+and sorts moving art, doors, street traffic, lettering and poll hardware with the crowd. A separate
+native-resolution surface for floating text and tickets followed sustained OBS missing-content bursts.
+[NOTES-35](NOTES-35-lobby-rewrite.md#final-gate-on-d311b6b9) has the starting profile, native pairs,
+each group, both full gates and reproduction. The final d311b6b9 code delivered 2.72–4.81× uncapped OBS
+presentation across all views and 0 incomplete GL travel frames in 24,030 across Edge and OBS.
+No OBS GL misses at 30, 60 or uncapped. One Edge wide miss. Close uncapped tiles fell from 310 to 114 MiB.
+Scenery textures add about 704–712 MiB beyond the earlier 244 MiB, plus buffer and browser costs.
+Still short of the full gate. Edge peaked at 41 layers, uncapped OBS wide recovery cost 4.97 ms main
+per callback. Small edge, text and effect differences remain. Profile busy returns before promotion.
+Real chat only. Forced context loss recovered to HTML. QA processes closed. No live, main, hosted or zip changes.
+
+## 15 Dec 2026 | Job 36 A, Christmas GL in lobby-qa only
+
+Baked out10x9depth and selected seasonal actors and packs without changing the HTML default. Frozen comparisons and forced-loss recovery passed a first check. One real-chat Edge pair showed 5.91–8.63× presented frames and no incomplete GL travel frames. Two settled misses, 4.01 ms per callback on wide recovery and about 958 MiB in scenery textures alone still need attention. See NOTES-36-lobby-rewrite.md. No live promotion.
+
+## 15 Dec 2026 | Job 36 B, shows and flight
+
+Ran all nine QA panel cues with real chat, the rainy cloud and separate Reeducate. Shifted the Christmas Quickdraw marks after the existing path planner rejected the east target behind the tree. Verified the new pair, corrected turtle depth, checked a director follow and all 13 looks plus off. Event overlays can cover a bystander or the claw differently. See NOTES-36 for the comparisons and remaining differences. Portable A36 OBS recording in cache/a36/obs/recordings/2026-12-15 03-04-20.mkv, decoded through the populated return. No bridge or live cut. Weekly usage 39%.
+
+## 15 Dec 2026 | Job 36 C, December memory and recovery
+
+Packed steady lights, trimmed empty texture space in both seasons, indexed the quads and cached reaction lettering. Fixed an ice/snowman reaction exception found during the soak. Verified both seasons at wide and close and forced context loss. Fresh Edge saved 664 MiB dedicated wide and 710 close. Switching pages in one process had higher usage in an earlier test. The complete 30-minute real-chat Christmas run had four atlas swaps, no context loss or errors, 13 of 160,614 sampled presentations incomplete and 2.66 ms main per callback. Memory increased late in the run. See NOTES-36 for the caveats and data. Weekly usage 39%.
+
+## 15 Dec 2026 | Job 36 D, Christmas gate
+
+The independent poll close showed a winter garland across the posters. Moved the static foreground behind the poll, checked the corrected close and repeated the full gate. GL had zero incomplete presentations in 11,563 in the standard portable OBS tours. 4.88–6.49× uncapped presented, 5.92× in the extra Mirrorball pair with director and auto events. Sampled layers 22–36 across the standard GL gate. Still opt-in. Edge had 61 of 32,376 incomplete GL presentations, 25 in travel. Main remained over budget, up to 6.38 ms per callback on OBS uncapped recovery. Check callback outliers, the Edge raster misses and the late memory step before promotion. Details and clip path in NOTES-36-lobby-rewrite.md. Test processes stopped, weekly usage 40%. No changes to live, main, hosted or zip.
+
+### 15 Dec 2026 • Astra 37A, GL lobby hitches and soak
+
+On experimental/lobby-rewrite only. Isolated the delayed Chromium discardable-memory purge after the old rainy HTML preload, cut atlas staging, repeated lettering and hidden DOM work. Seven Christmas GL-first cycles at each OBS rate peaked at 41.9 / 23.4 / 27.6 ms (30 / 60 / uncapped), zero incomplete in 29,341 presentations. HTML-first navigation can still hitch. Three Edge visits had 12 incomplete in 38,102. First hour failed the private-memory check. After changes, eight repacks over another hour passed (+0.60% dedicated, +1.39% renderer private, higher absolute private footprint). See [measurements and limitations](NOTES-37-lobby-rewrite.md). QA opt-in only. Panel, events, package and candidate follow.
+
+### 15 Dec 2026 • Astra 37B, QA room and scratch package
+
+Fixed Black Hole stacking and name scale, rain fight depth, CSS emote sampling and the winter fight timeout on the GL path. Real-chat Christmas and rain panel checks, all nine event clips plus Reeducate, rain fight and two-room flight, three forced HTML fallback paths, ZIP hash and fresh seating checks passed. [Frozen pairs, local clip list, control limits and residual review items](NOTES-37-lobby-rewrite.md). Shared package/web art list covers both seasons. No release or deploy. Candidate gate follows.
+
+### 15 Dec 2026 • Astra 37C, isolated GL-default candidate
+
+Added lobby-gl-candidate.html on experimental/lobby-rewrite. Kept the live transition and HTML fallback via glroom=0. [Diff audit, per-view tables, flight recording and promotion checklist](NOTES-37-lobby-rewrite.md). Three Christmas poll cycles per pair. OBS worst GL callbacks 39.0 / 22.6 / 9.5 ms at 30 / 60 / uncapped, zero incomplete in 17,766. Edge one incomplete in 9,936. **Hold for review.** Uncapped OBS presented 4.86–7.22× HTML from zoom-in through recovery but only 0.52× on initial wide, with a 142.9 ms presentation interval. The GL-only repeat still hit 122.4 ms there. Waiting on the GPU did not solve it. Candidate fallbacks and decoded two-room cut passed. All job 37 test processes stopped. Weekly 42%. No live edit, merge, release or deploy.
+
+### 15 Dec 2026 • Astra 38, installed OBS under recording load
+
+[Job 38 report and frames](NOTES-38-real-obs.md). Hold promotion. At 30 fps the GL poll tour cut renderer CPU from 13.64 to 3.72 ms per presentation. Zero incomplete in 19,762 across measured windows, versus HTML 81 in 19,775. Uncapped GL gained 1.74× across the matched poll tour but fell to 6.46 presentations/s wide and 4.35 on return. Decoded recordings confirm pauses. All six fresh uncapped GL visits combined logged 45 render and 45 encoder skips during flights versus nine each in HTML. Light real chat and a Z: 2160p Blu-ray x265 episode in place of a feature. C: dipped below the floor before the scored series. Reclaimed old QA scratch space. Restored owner files by hash and removed all recording and test copies. No live change. Weekly usage 45%.
+
+### 15 Dec 2026 • Astra 39, uncapped GL stalls
+
+[Trace evidence, installed comparisons and stills](NOTES-39-uncapped-stalls.md). Grouped eight scenery sheets, limited outstanding room work to five fences with a nonblocking yield, and deferred mipmap rebuilds until animated entries are usable. Uncapped GL wide/recovery reached 425/381 presentations/s with 23.8/28.6 ms worst gaps. Fresh first six ready seconds 310/s, but GL took 11.36 s to ready vs HTML 7.17. At 30 fps GL had 0 missing in 9,881, 4.43 ms poll renderer CPU and 41.5 ms worst gap. **Hold promotion.** Uncapped director had a 349.7 ms gap and 183 ms recorded pause. Zoom in, close and return also missed the gap limit. One flight logged 12/12 skips vs HTML 0/0. Owner stopped further work. Verified original files by SHA-256, removed QA copies and 27 recordings, closed job processes and freed ports. Experimental branch only. Weekly usage 49%.

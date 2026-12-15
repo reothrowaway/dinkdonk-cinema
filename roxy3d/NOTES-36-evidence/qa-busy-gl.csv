@@ -1,0 +1,2 @@
+minute,elapsed,sample,callbacks,presented,missing,fps,shown,main,gpu,layers,walkers,peak,events,atlas,entries,cycles,losses,errors
+1,69.592,55.003,12081,11987,0,219.643,217.934,4.48,6.837,26,48,2.998,mirrorball,1432,89,0,0,0

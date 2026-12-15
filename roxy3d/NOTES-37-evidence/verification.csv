@@ -1,0 +1,11 @@
+visit,view,callbacks,seconds,fps,presented,holes,reported,p95,worst,over34,over50,main,gpu,layers
+qa-verify-edge-1-gl,wide,4774,6.001,795.53,916,0,0,1.9,5.3,0,0,1.234,3.038,28
+qa-verify-edge-1-gl,in,6297,7.502,839.34,2590,0,0,1.8,6.3,0,0,1.166,2.437,31
+qa-verify-edge-1-gl,hold,7481,9.002,831.03,4405,0,0,1.8,9.9,0,0,1.174,2.275,31
+qa-verify-edge-1-gl,out,4664,7.506,621.38,3172,0,0,2.5,7.4,0,0,1.571,3.162,32
+qa-verify-edge-1-gl,recovery,5548,9.006,616.01,2842,0,0,2.3,12.4,0,0,1.582,3.685,36
+qa-verify-unlimited-1-gl,wide,3529,6.001,588.04,540,0,0,2.6,49.9,1,0,1.663,4.010,25
+qa-verify-unlimited-1-gl,in,4518,7.505,602.01,3946,0,0,2.7,6.7,0,0,1.632,3.309,29
+qa-verify-unlimited-1-gl,hold,6015,9.005,667.94,5667,0,0,2.4,5,0,0,1.473,2.754,29
+qa-verify-unlimited-1-gl,out,3915,7.510,521.32,3726,0,0,3.2,15.5,0,0,1.887,3.761,34
+qa-verify-unlimited-1-gl,recovery,4132,9.011,458.57,2460,0,0,3.1,7.5,0,0,2.147,5.145,33

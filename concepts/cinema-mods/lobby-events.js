@@ -422,6 +422,9 @@ export function createLobbyEvents({world,project,toScreen,depth,walkers,anchors,
         y:e.center[1]+(1-pull)*(dy*Math.cos(a)+dx*Math.sin(a)*.45),scale:1-pull,tilt:pull*85};
     }else p={...common,x:mix(e.prize[0],x,home),y:mix(e.prize[1],y,home)-Math.sin(out*Math.PI)*35,
       scale:out,tilt:Math.sin(out*Math.PI)*-22};
+    // Only the cast crossing the SVG ring needs to share its stacking
+    // context. Keep the rest of the spiral behind room fixtures in GL.
+    if(p)p.overRing=Math.abs(p.x-e.center[0])<135 && Math.abs(p.y-e.center[1])<115;
     return p;
   }
   function concealed(w){
@@ -431,7 +434,8 @@ export function createLobbyEvents({world,project,toScreen,depth,walkers,anchors,
   }
   // the Black Hole's cast keep their bubbles over their heads (their cries), everyone else's move off the ring
   const inShow=w=>active?.label==='black-hole'&&active.cast.has(w);
-  return {step,pose,concealed,inShow,play,request,interrupt,setEnabled,syncGuestTravel,get camera(){return camera;},
+  return {step,pose,concealed,inShow,
+    performer:w=>active?.cast.has(w)?active.label:null,play,request,interrupt,setEnabled,syncGuestTravel,get camera(){return camera;},
     get actionRect(){
       if(!active)return null;
       const [x,y]=active.center;
