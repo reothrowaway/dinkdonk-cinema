@@ -85,3 +85,17 @@ The original poll driver still owns the timeline. A change observer forwards vis
 305–365 / 30–36 layers, 323.34 / 127.36 MiB at close, 24 of 2628 / 2 of 14284 presented with missing content, 55 / 6 raw. Both GL misses on approach. [Timing](NOTES-35-evidence/qa-art-windows.csv) and [memory](NOTES-35-evidence/qa-art-tiles.csv). This intermediate visit preceded the gnome head, alternate pavement, LED state and marquee fit corrections. Scenery storage was 697.7 MiB, excluding browser image caches, backing canvases and driver overhead.
 
 Frozen real-chat checks, HTML on top. [Bus, lights and rain](NOTES-35-evidence/art-bus.png), [roof and beams](NOTES-35-evidence/art-sky.png), [J6 stickers and poll](NOTES-35-evidence/art-poster.png), [LEDs and movie frames](NOTES-35-evidence/art-signs.png), [board and glass](NOTES-35-evidence/art-marquee.png), [cloth in motion](NOTES-35-evidence/roll-cloth.png), [TV and alternate menu check](NOTES-35-evidence/roll-counter.png). Early freeze tests could cross a wall-clock menu boundary. The roll capture locks Date.now too. The screen retracts at the same angle and height, with some difference at the band joins. Mipmaps softened the LED dots and lettering at wide, so only poster images keep them. The gnome was behind guests at both sampled positions. The cat was occluded near the entrance. A separate clear view is still needed.
+
+### Speech and camera follow-up
+
+Give moving speech its own transform surfaces and stop invalidating the inherited canopy opacity on every fade step. The GL draw still gets each fade step. This run also includes the texture filtering corrections above.
+
+| View | Callbacks/s | Presented/s | Main | GPU |
+|---|---:|---:|---:|---:|
+| Wide | 85.37 / 562.18 | 85.54 / 502.87 | 11.57 / 1.75 | 15.12 / 2.45 |
+| In | 74.34 / 451.70 | 73.02 / 440.78 | 13.33 / 2.17 | 15.35 / 1.92 |
+| Hold | 82.15 / 499.01 | 81.71 / 484.24 | 12.03 / 1.97 | 11.21 / 1.78 |
+| Out | 80.82 / 424.21 | 79.63 / 418.08 | 12.26 / 2.32 | 13.84 / 2.01 |
+| Wide again | 71.41 / 343.99 | 71.41 / 338.11 | 13.87 / 2.86 | 18.02 / 2.42 |
+
+321–368 / 31–43 layers, 303.74 / 128.25 MiB close, 42 of 3054 / 4 of 16875 presented incomplete, 91 / 8 raw. [Timing](NOTES-35-evidence/qa-speech-windows.csv) and [memory](NOTES-35-evidence/qa-speech-tiles.csv). The GL visit had fewer walkers (41–43 vs 54–55) and the control's GPU time rose. Keep the change for the smaller repaint area and test again in the complete series. The layer dump showed residual neon dips, glint, doorway light, three HTML posters and a large scroll strip.

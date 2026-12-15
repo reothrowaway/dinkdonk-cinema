@@ -9,7 +9,7 @@ import assert from 'node:assert/strict';
 import {rpc,sleep,until} from './walker-audit-cdp.mjs';
 
 const [rate,label,...arms]=process.argv.slice(2);
-const edge=rate==='edge', qa=label.startsWith('qa-'),depth=label==='qa-depth',freeze=depth||(label==='qa-freeze'||label==='qa-roll'),picture=label==='picture'||freeze;
+const edge=rate==='edge', qa=label.startsWith('qa-'),depth=label==='qa-depth',freeze=depth||(label==='qa-freeze'||label==='qa-roll'||label==='qa-life'),picture=label==='picture'||freeze;
 assert(['edge','30','60','unlimited'].includes(rate)&&/^[a-z0-9-]+$/.test(label));
 if(depth)assert.deepEqual(arms,['gl','gl']);
 if(label==='qa-freeze')assert.deepEqual(arms,['gl']);
@@ -87,6 +87,9 @@ const handler=m=>{
         if(gl)drawWorld(last);
         else {MARQ.key='';showMarquee()}
       };`);
+    if(label==='qa-life')html=html
+      .replace('n.spot = Math.floor(Math.random() * spots.length);','n.spot = 1;')
+      .replace('const want = Math.floor(Date.now() / 45000) % GNOME_SPOTS.length;', 'const want = GNOME_SPOTS.findIndex(([u,v])=>u===8&&v===1.2);');
     if(picture)html=html.replace('<head>',`<head><script>
       const raf33=requestAnimationFrame.bind(window),int33=setInterval.bind(window);
       window.requestAnimationFrame=f=>raf33(t=>{if(!window.stop33)f(t)});
@@ -172,7 +175,7 @@ async function timed(gl,tag,memory=false){
     const a=await sample();
     const t0=await ev("performance.mark('begin"+name+"').startTime");
     if(on!==undefined)await go(gl,on);
-    if(profile&&memory&&['wide','hold1'].includes(name))await inventory(name);
+    if((profile||label==='qa-speech'&&gl)&&memory&&['wide','hold1'].includes(name))await inventory(name);
     if(dump && memory){
       const offset=name.startsWith('out')?1900:name.startsWith('wide')&&name!=='wide'?500:ms*.65;
       await sleep(offset);

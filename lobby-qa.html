@@ -320,6 +320,8 @@
   #stage.gl-lobby2 :is(.veh,.mqtext,.led,.tvscr,.wetsign,.poll-render-layer,.pigeon,.gnome,.menut,
     .items-j6,.items-fixture,.items-bridge,.items-haze,.sbeam,.ltv,[data-item]) { display:none !important; }
   #stage.gl-lobby2 #bgimg { will-change:transform; }
+  /* Reposition the small speech surfaces without repainting a screen-size tile grid. */
+  #stage.gl-lobby2 .bub { will-change:transform; }
   /* will-change: the director's moves and zooms are a compositor transform of one raster (kept at the zoomed scale)
      instead of re-rastering the whole lobby every frame (perf 8 Nov: 60 fps with 33-50 ms hitches -> ~118 fps uncapped) */
   #cam { position: absolute; left: 0; top: 0; width: 1920px; height: 1080px; transform-origin: 0 0; will-change: transform; }
@@ -7477,7 +7479,7 @@ void main() {
     // in" (0 = solid), or ?mqfade=<0..1> (default 0.75).
     {
       const a = Math.round((1 - MQ_FADE * clamp((cam.z - WIDE_Z - 0.08) / 0.45, 0, 1)) * 50) / 50;
-      if (a !== cam.mqa) { cam.mqa = a; camEl.style.setProperty('--mqa', String(a)); }
+      if (a !== cam.mqa) { cam.mqa = a; if (!bodiesInGL()) camEl.style.setProperty('--mqa', String(a)); }
     }
   }
   // keys work while the page has focus (OBS: right-click the source -> Interact)
