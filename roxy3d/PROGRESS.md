@@ -5187,3 +5187,22 @@ in short tours" in AGENTS.md (7f53b37f).
   live trial: the first uncapped wide shot after load presented fewer full frames than HTML in the paired run (0.52x,
   intervals up to 122-289 ms; a GL-only repeat was fine), main thread 2.6-5 ms, minor prop/name order items. Owner
   cleared the 75 % goal; no job 38 started. Usage: Claude 63 %, Codex 42 %.
+
+## 15 Dec 2026 - Lobby rewrite job 38 done: GL candidate in the owner's real OBS (Claude)
+
+Astra job 38 (same Codex session 01a276c3-…, brief e1adece2, result 29ff36a6 on `experimental/lobby-rewrite`, notes
+`roxy3d/NOTES-38-real-obs.md`). Installed OBS recording with his NVENC profile copy, VLC 4K x265 (10-bit episode, no
+suitable film found on Z:) through game capture, real chat, Edge. A = `lobby.html`, B = `lobby-gl-candidate.html`.
+- OBS 30 (8 ABBA visits): B 0/19,762 missing vs A 81/19,775; worst gap 42 vs 137 ms; renderer CPU 3.7 vs 13.6 ms per
+  frame; GPU process 7.0 vs 12.4 ms; skips 0 vs 1; board peak 5.51 vs 5.76 GB.
+- OBS 60: B worst poll gap 21 vs 60 ms, 0 missing.
+- Uncapped: B faster during zooms (274 vs 158 presented/s) but collapses on wide/still shots (settled 6 vs 165/s,
+  return cut 4 vs 89/s, gaps up to 1.2 s, 100-150 ms pauses visible in the decoded recordings), 45 vs 9 flight skips
+  over six fresh visits each, fresh GL source ~15/s for its first seconds. This is the job 37 "first wide" drop,
+  confirmed and recurring.
+- Verdict (Astra, agreed): hold promotion; keep `lobby.html` live until the uncapped wide-shot stalls and flight
+  contention are fixed.
+- Checked by Claude: only notes, evidence and PROGRESS changed on the branch; OBS/VLC closed; QA collection/profile
+  copies gone; collection, user.ini and vlcrc dates unchanged since 13 Dec (Astra verified SHA-256); `Z:/dd-a38-rec`
+  removed; no listeners on 18771-18789; WORKING-ON empty; C: 24 GB free. To get C: back above 10 GB mid-run Astra
+  deleted its own job 37 package scratch trees under cache/ and its old Edge test profiles. Codex 45%.
