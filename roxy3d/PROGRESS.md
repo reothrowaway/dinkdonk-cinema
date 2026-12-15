@@ -5335,3 +5335,15 @@ refusal, context loss and atlas overflow fall back to it on their own.
   chat): lobby in GL with 39 people, auditorium 56 of 135 seated by 50 s, no page errors. Test processes stopped by PID,
   extract removed.
 - The experimental branch does not have the placeholder fix yet; merge main into it before more GL work there.
+
+## 15 Dec 2026 - Astra job 40 started: loading screen and preload for both rooms (Claude)
+
+Owner: "next you should also introduce something to preload the lobby and auditorium, like we have on the anything
+else club that pre loads at start". Brief `roxy3d/ASTRA-40-room-preload.md` (0129b11c), branch
+`experimental/room-preload`, worktree `standby-preload` (from main 3d85f9da), new Codex session (id in
+`standby-preload/roxy3d/rewrite40/astra-run.log`), GPT-6.3 Astra high. Given to Astra because it includes a visual
+card (design work is Astra's) and usage is uneven (Claude 69 %, Codex 49 %). Scope: a DinkDonk-styled loading card per
+room that covers the half-built room until it is really ready (GL room started / HTML fallback built; auditorium
+seats and WebGL room), real progress and "what loads" line like the club's `loading.js`; low-priority cache warming of
+the other room's first-needed assets (fly-through, auditorium pack, T1-T3; lobby art for the return cut), measured in
+the portable OBS at 30/60/uncapped. Claude reviews and ships.
