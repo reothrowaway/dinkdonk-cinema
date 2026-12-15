@@ -5206,3 +5206,12 @@ suitable film found on Z:) through game capture, real chat, Edge. A = `lobby.htm
   copies gone; collection, user.ini and vlcrc dates unchanged since 13 Dec (Astra verified SHA-256); `Z:/dd-a38-rec`
   removed; no listeners on 18771-18789; WORKING-ON empty; C: 24 GB free. To get C: back above 10 GB mid-run Astra
   deleted its own job 37 package scratch trees under cache/ and its old Edge test profiles. Codex 45%.
+
+## 15 Dec 2026 - Lobby rewrite job 39 started: fix the GL lobby's uncapped wide-shot stalls (Claude)
+
+Owner: "Yes, start fix job". Brief `roxy3d/ASTRA-39-uncapped-wide-stalls.md` (9d180f7e on `experimental/lobby-rewrite`),
+same Codex session 01a276c3-…, GPT-6.3 Astra high. Goal: GL at least 0.9x HTML presented/s in every uncapped window
+(settled, recovery, director, return, startup), worst gaps no longer than HTML's, no visible freezes in decoded
+recordings, flight skips no higher than HTML, while keeping the 30/60 fps wins and the job 37 depth fixes. Reproduce
+cheap first (portable OBS / headless), confirm in his installed OBS under real load (recordings to `Z:/dd-a39-rec`).
+Fix limited to the GL files on the branch; stop at 90 % Codex. Log `standby-rewrite/roxy3d/rewrite39/`. Codex 45 %.
