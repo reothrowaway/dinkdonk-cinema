@@ -317,7 +317,7 @@
   #gl-cloth { display:none; position:absolute; left:870px; top:200px; width:252px; height:288px;
     z-index:1391; pointer-events:none; will-change:transform; }
   #stage.gl-lobby2 #gl-cloth:not([hidden]) { display:block; }
-  #stage.gl-lobby2 :is(.veh,.mqtext,.led,.tvscr,.wetsign,.poll-render-layer,.pigeon,.gnome,.menut,
+  #stage.gl-lobby2 :is(.artov,.doorglow,.veh,.mqtext,.led,.tvscr,.wetsign,.poll-render-layer,.pigeon,.gnome,.menut,
     .items-j6,.items-fixture,.items-bridge,.items-haze,.sbeam,.ltv,[data-item]) { display:none !important; }
   #stage.gl-lobby2 #bgimg { will-change:transform; }
   /* Reposition the small speech surfaces without repainting a screen-size tile grid. */
@@ -634,6 +634,8 @@
   const wantWorld = q.get('glroom') === '1';
   const XMAS = q.get('xmas') !== '0' && (!wantWorld || q.has('xmas'));
   let glWorld = null, glFailed = false, glStandee = true, glGust = false;
+  const glSpills = [], glOverlays = [];
+  const dipKeys = [[0, 0.9], [0.08, 0], [0.16, 0.7], [0.24, 0], [0.46, 0.95], [0.78, 0.3], [0.88, 0], [1, 0]];
   const glLights = {}, glMarks = [], glPropAlpha = {}, glLamps = [], glStickers = [], glWC = {};
   let glNeon = null;
   function fallbackWorld(reason) {
@@ -657,6 +659,7 @@
           leds, signs, props:PROPS, marquee:MARQ, menus:SLOP, stickers:glStickers, wc:glWC,
           posterReady:(s,on)=>s.img.parentElement.classList.toggle('gl-piece',on),
           birds:street2.pigeons, gnome, life:lobbyLife, sign:WET_SIGN,
+          spills:glSpills, overlays:glOverlays, dipKeys,
           sky:q.get('sky')!=='0', lifeOn:q.get('life')!=='0',
           plate:()=>'bridge-'+artImgs[0][1].split('/').pop().replace(/(@2x)?\.png$/, ''),
           world, traffic, police:POLICE, sirens }
@@ -6300,6 +6303,8 @@ void main() {
     const d = DOORS[i];
     if (!d) return;
     const [x, y] = d.wall === 'u' ? P(0.35, d.at, 40) : P(d.at, 0.35, 40);
+    if (wantWorld) glSpills.push({x,y,at:performance.now()});
+    if (bodiesInGL()) return;
     const el = h('div', 'doorglow');
     el.style.zIndex = '3';
     $('cam').append(el);
@@ -8139,6 +8144,23 @@ void main() {
     const put = (el, names) => {
       const o0 = by.get(names[0]);
       if (!el || !o0) return false;
+      if (wantWorld) {
+        const dip=el.classList.contains('ldip'), watchers=el.classList.contains('snark'), dog=el.classList.contains('wdog');
+        const target=()=>Number(watchers?!el.classList.contains('down'):el.classList.contains(dog?'up':'on'));
+        const o={layers:names.map(n=>by.get(n)).filter(Boolean),dip,watchers,at:-Infinity,
+          ms:watchers?500:dog?700:1800,from:target(),to:target(),alpha:target()};
+        glOverlays.push(o);
+        // The life timer and bus driver still control the rare transitions.
+        new MutationObserver(()=>{
+          if (dip) {
+            if (!el.classList.contains('dip')) return;
+            o.at=performance.now();
+            if (o0.name==='neon_pink_off') glNeon={t:o.at,keys:dipKeys};
+          } else if (target()!==o.to) {
+            o.at=performance.now();o.from=o.alpha;o.to=target();
+          }
+        }).observe(el,{attributes:true,attributeFilter:['class']});
+      }
       el.classList.add('artov');
       el.replaceChildren();
       Object.assign(el.style, { left: `${o0.x}px`, top: `${o0.y}px`, width: `${o0.w}px`, height: `${o0.h}px` });
@@ -8164,7 +8186,7 @@ void main() {
     put(video, ['neon_video_off']);
     if (put(pink, ['neon_pink_off'])) {
       // the patch's own opacity steps (@keyframes ldip, 0.95 s), mirrored on the lit sign
-      const K = [[0, 0.9], [0.08, 0], [0.16, 0.7], [0.24, 0], [0.46, 0.95], [0.78, 0.3], [0.88, 0], [1, 0]];
+      const K = dipKeys;
       const inv = K.map(([offset, o]) => ({ offset, opacity: 1 - o, easing: 'steps(1, end)' }));
       pink.addEventListener('animationstart', () => {
         if (wantWorld) glNeon = { t:performance.now(), keys:K };

@@ -387,7 +387,7 @@ export async function createLobbyWorld({art,world,camEl,lights,attach,held,grip,
         const head=atlas.info('NiceMeMe');
         if(head?.frames){
           const width=scene.gnome.width;
-          quad(f.x-width*(.5+head.mx),f.y-37-24*head.mt,width*(1+2*head.mx),24*(1+2*head.mt),atlas.frameOf(head,0,stamp),f.z,0,1);
+          quad(f.x-width*(.5+head.mx),f.y-37-24*head.mt,width*(1+2*head.mx),24*(1+head.mt),atlas.frameOf(head,0,stamp),f.z,0,1);
         }
         continue;
       }

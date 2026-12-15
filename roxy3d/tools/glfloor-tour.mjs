@@ -88,7 +88,7 @@ const handler=m=>{
         else {MARQ.key='';showMarquee()}
       };`);
     if(label==='qa-life')html=html
-      .replace('n.spot = Math.floor(Math.random() * spots.length);','n.spot = 1;')
+      .replace('n.spot = Math.floor(Math.random() * spots.length);','n.spot = 0;')
       .replace('const want = Math.floor(Date.now() / 45000) % GNOME_SPOTS.length;', 'const want = GNOME_SPOTS.findIndex(([u,v])=>u===8&&v===1.2);');
     if(picture)html=html.replace('<head>',`<head><script>
       const raf33=requestAnimationFrame.bind(window),int33=setInterval.bind(window);

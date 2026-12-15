@@ -287,7 +287,7 @@ export async function createScenery(gl,state,fail){
       if(s.texSrc!==s.src){
         const src=s.texSrc=s.src;
         s.ready=false;
-        fetch(src).then(r=>{if(!r.ok)throw Error();return r.blob()})
+        fetch(src,{cache:'reload'}).then(r=>{if(!r.ok)throw Error();return r.blob()})
           .then(blob=>createImageBitmap(blob,{premultiplyAlpha:'premultiply'}))
           .then(b=>{
             try{
@@ -370,6 +370,42 @@ export async function createScenery(gl,state,fail){
       if(state.roll>=0&&p.state==='motion')sheet(p,p.x,p.y,p.z_index,state.roll);
     }
   }
+  // Street overlay changes are infrequent. Keep the start and end of
+  // each transition so the renderer never needs a computed style.
+  await warm(state.overlays.flatMap(o=>o.layers));
+  const spill=paint('spill',0,150,96,c=>{
+    c.scale(1,96/150);
+    const g=c.createRadialGradient(75,75,0,75,75,75);
+    g.addColorStop(0,'rgba(255,196,120,.55)');
+    g.addColorStop(.55,'rgba(255,150,80,.18)');g.addColorStop(1,'transparent');
+    c.fillStyle=g;c.fillRect(0,0,150,150);
+  });
+  const start=performance.now();
+  function street(){
+    for(const o of state.overlays){
+      const dt=Math.max(0,stamp-o.at);
+      if(o.dip){
+        const alpha=state.dipKeys.findLast(k=>k[0]<=dt/950)?.[1]||0;
+        if(!alpha)continue;
+        o.alpha=alpha;
+      }else{
+        const t=Math.min(1,dt/o.ms);
+        o.alpha=o.from+(o.to-o.from)*(o.watchers?1-(1-t)**1.68:ease(t));
+      }
+      if(!o.alpha)continue;
+      for(const p of o.layers){
+        const glint=p.name==='snarkers_glint',t=(stamp-start)/5300%1;
+        const alpha=glint?t<.05?1:t>=.46&&t<.49?.8:0:1;
+        sheet(p,p.x,p.y,3,0,o.alpha*alpha,glint);
+      }
+    }
+    for(let i=state.spills.length-1;i>=0;i--){
+      const e=state.spills[i],t=Math.max(0,stamp-e.at)/1400;
+      if(t>=1){state.spills.splice(i,1);continue}
+      const u=1-(1-t)**1.68,a=u<.25?4*u:(1-u)/.75,k=u<.25?.6+.4*a:1.1-.1*a;
+      sprite(spill,e.x-75*k,e.y-48*k,150*k,96*k,3,a,true);
+    }
+  }
   function collect(items,t,cam){
     queue=items;stamp=t;fade=cam.mqa??1;
     const dip=state.neon();
@@ -386,7 +422,7 @@ export async function createScenery(gl,state,fail){
       sheet(n.spec,x-n.spec.anchor[0],y-n.spec.anchor[1],depth(n.u,n.v),Math.max(0,n.f));
     }
     for(const s of state.shots)sheet(s.spec,s.x,s.y,s.z,Math.floor(s.t*(s.spec.fps||24)),1,s.additive);
-    ground();leaves();traffic();lettering();extras(pink);projection();
+    ground();leaves();traffic();lettering();extras(pink);projection();street();
   }
-  return {collect,blank,stats:()=>({textures:textures.size,bytes})};
+  return {collect,blank,stats:()=>({textures:textures.size,bytes,posters:state.signs.filter(s=>s.ready).length})};
 }

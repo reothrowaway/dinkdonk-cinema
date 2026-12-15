@@ -99,3 +99,28 @@ Give moving speech its own transform surfaces and stop invalidating the inherite
 | Wide again | 71.41 / 343.99 | 71.41 / 338.11 | 13.87 / 2.86 | 18.02 / 2.42 |
 
 321–368 / 31–43 layers, 303.74 / 128.25 MiB close, 42 of 3054 / 4 of 16875 presented incomplete, 91 / 8 raw. [Timing](NOTES-35-evidence/qa-speech-windows.csv) and [memory](NOTES-35-evidence/qa-speech-tiles.csv). The GL visit had fewer walkers (41–43 vs 54–55) and the control's GPU time rose. Keep the change for the smaller repaint area and test again in the complete series. The layer dump showed residual neon dips, glint, doorway light, three HTML posters and a large scroll strip.
+
+### Street overlays and poster upload
+
+The class changes from the life and bus timers drive window, dog, glint and neon transitions outside the GL frame. The warm door spill uses its own fading quad. A fresh CORS request avoids reusing an opaque poster response. All three movie faces were resident on this GL visit. Corrected the gnome's head height to use the atlas's top-only padding. Scenery storage was 738,450,148 bytes (704.2 MiB), including the hold mask and estimated poster mip levels. Together with the fixed textures from job 34 that's roughly 948 MiB before render targets, duplicate browser images, decoders, staging canvases and driver overhead. This is a material memory trade for reducing tile churn. The 2× sheets remain at their original resolution.
+
+[Window checks](NOTES-35-evidence/facade-shop.png), [roof](NOTES-35-evidence/facade-sky.png), [gnome](NOTES-35-evidence/life-corner.png), [front glass](NOTES-35-evidence/life-glass.png), [cat behind the right glass](NOTES-35-evidence/facade-cat.png) and [clear sleeping cat from the earlier bus visit](NOTES-35-evidence/sleep.png). The life-only freeze chooses existing gnome and cat spots while keeping the real crowd. A dog silhouette on the TV sill is less visible in GL in the shop pair. The fades use approximate easing and the glint has an independent phase. The crew at the counter, card animations, emote frames and glass silhouettes do not match pixel for pixel. Nobody was added to force a shot. The normal session and both freezes had real chat and recovered to HTML on forced context loss in the freezes.
+
+[Timing](NOTES-35-evidence/qa-street-windows.csv) and [memory](NOTES-35-evidence/qa-street-tiles.csv). HTML / GL as above. Layer counts are snapshots at the ends of the windows. The p95 and worst columns measure callback gaps in ms.
+
+| Visit | Crowd | Layers | Tile pool | Poll labels | Raw misses | Reports |
+|---|---:|---:|---:|---:|---:|---:|
+| qa-street-1-dom | 51–55 | 319–361 | 309.62 | 64.94 | 61 | 6092 |
+| qa-street-2-gl | 47–50 | 28–36 | 114.39 | 72.05 | 6 | 31219 |
+
+DOM had 25 of 2696 presented with missing content, including 11 of 1014 during travel. Layers 319–361, median close 309.62 MiB.
+
+GL had 3 of 15351 presented with missing content, including 2 of 6060 during travel. Layers 28–36, median close 114.39 MiB.
+
+| View | Callbacks/s | Ratio | Presented/s | Ratio | p95 | Worst | Main | GPU process | Presented missing |
+|---|---:|---:|---:|---:|---:|---:|---:|---:|---:|
+| wide | 77.85 / 371.57 | 4.77× | 77.68 / 367.40 | 4.73× | 15.90 / 4.10 | 37.00 / 9.10 | 12.69 / 2.65 | 7.63 / 2.44 | 0 / 0 |
+| in | 67.97 / 396.26 | 5.83× | 66.78 / 388.00 | 5.81× | 23.50 / 3.80 | 31.90 / 14.80 | 14.62 / 2.48 | 7.71 / 2.07 | 4 / 2 |
+| hold | 73.15 / 485.52 | 6.64× | 73.04 / 476.08 | 6.52× | 16.80 / 2.80 | 25.50 / 12.20 | 13.51 / 2.02 | 4.34 / 1.70 | 2 / 1 |
+| out | 68.14 / 426.67 | 6.26× | 67.22 / 419.21 | 6.24× | 19.40 / 3.70 | 33.50 / 50.90 | 14.61 / 2.31 | 8.01 / 1.99 | 7 / 0 |
+| wide again | 61.05 / 314.04 | 5.14× | 61.05 / 310.60 | 5.09× | 25.40 / 4.80 | 32.30 / 9.50 | 16.32 / 3.14 | 10.67 / 2.62 | 12 / 0 |
