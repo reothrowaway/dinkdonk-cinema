@@ -1,4 +1,4 @@
-// Rainy out10t only. State comes from the QA lobby's existing simulation.
+// Rainy and Christmas packs. State comes from the QA lobby's existing simulation.
 // Decoding and layer preparation happen outside the drawing loop.
 export async function createLobbyWorld({art,world,camEl,lights,attach,held,grip,fail,scene}){
   const front=new Image(),canvas=document.createElement('canvas'),images=new Map();
@@ -6,7 +6,8 @@ export async function createLobbyWorld({art,world,camEl,lights,attach,held,grip,
   canvas.addEventListener('webglcontextlost',()=>fail('context lost'),{once:true});
   front.id='gl-foreground';
   front.alt='';
-  front.src='roxy3d/out10tdepth/foreground@2x.png';
+  const dir='roxy3d/'+scene.pack+'depth/';
+  front.src=dir+'foreground@2x.png';
   await front.decode();
   const gl=canvas.getContext('webgl2',{alpha:true,antialias:false,premultipliedAlpha:true,depth:false,powerPreference:'high-performance'});
   if(!gl)throw Error('WebGL2 unavailable');
@@ -101,7 +102,7 @@ export async function createLobbyWorld({art,world,camEl,lights,attach,held,grip,
     gl.enableVertexAttribArray(i);gl.vertexAttribPointer(i,n,gl.FLOAT,false,stride*4,offset);
   }
   const atlas=GLEmotes.create(gl,{cellH:128,tag:'lobby2'});
-  const dir='roxy3d/out10tdepth/';
+
   async function bitmap(url){
     const r=await fetch(url);
     if(!r.ok)throw Error(url);
@@ -126,10 +127,10 @@ export async function createLobbyWorld({art,world,camEl,lights,attach,held,grip,
       b.close();
     }
     const {pieces}=await (await fetch(dir+'pieces.json')).json();
-    const sprites=pieces.filter(s=>['fade','poll-up'].includes(s.role));
-    const extra=[...Object.values(art.items),...['open','wet','fold','inside_out'].flatMap(k=>Object.values(art.umbrella[k]))];
+    const sprites=pieces.filter(s=>['fade','poll-up','poll-trim','festoon'].includes(s.role));
+    const extra=[...Object.values(art.items),...['open','wet','fold','inside_out'].flatMap(k=>Object.values(art.umbrella?.[k]||{}))];
     for(const spec of extra){
-      const s={pack:'out10t',file:spec.file_2x,w:spec.w||spec.frame_width,h:spec.h||spec.frame_height,spec};
+      const s={pack:scene.pack,file:spec.file_2x,w:spec.w||spec.frame_width,h:spec.h||spec.frame_height,spec};
       sprites.push(s);
       images.set(spec,s);
     }
@@ -296,11 +297,12 @@ export async function createLobbyWorld({art,world,camEl,lights,attach,held,grip,
     function drawBody(mirror){
       quad(-ew*(.5+inf.mx)+shiver,-eh*(1+inf.mt),ew*(1+2*inf.mx),eh*(1+inf.mt),uv,z,0,alpha,body,light,w.glFlip,mirror,darkness);
       for(const slot of ['cap','carry','stub']){
-        const spec=w[slot]?.glItem;
+        const spec=(w.glSanta&&slot!=='stub'?w.glSanta[slot]:w[slot])?.glItem;
         if(!spec||!images.has(spec))continue;
         const k=held[slot]||1,[px,py]=attach[slot](ew,eh);
         quad(px-spec.anchor[0]*k,py-spec.anchor[1]*k,spec.w*k,spec.h*k,frameUV(spec),z,2,alpha,body,white,false,mirror,darkness);
       }
+      if(w.glHat){const {it,x,y,hw,hh}=w.glHat;quad(x,y,hw,hh,frameUV(it),z,2,alpha,body,white,false,mirror,darkness)}
       const u=w.fold||(!w.eventIndoors&&w.out&&w.umb&&!w.glStowed&&w.umbSpec);
       if(!u)return;
       const sheet=w.fold?.spec||(w.umbIo?art.umbrella.inside_out[w.umbColor]:w.umbLoop?.spec||w.umbSpec);
@@ -441,7 +443,10 @@ export async function createLobbyWorld({art,world,camEl,lights,attach,held,grip,
     reactions(z,dx,dy,ratio,inverse);
     n=ready=waiting=0;
     items.length=0;
-    for(const f of fixtures)if(f.role!=='poll-up'||standee)items.push(f);
+    for(const f of fixtures){
+      if(f.role==='poll-up'&&!standee)continue;
+      items.push(f.role==='poll-trim'&&(scene.hold||scene.roll>0)?{...f,z:1295}:f);
+    }
     for(const w of actors)if(!w.gone&&w.emName&&w.glPose)items.push(w);
     scenery.collect(items,t,cam);
     items.sort((a,b)=>a.z-b.z);

@@ -5168,3 +5168,7 @@ Scenery textures add about 704–712 MiB beyond the earlier 244 MiB, plus buffer
 Still short of the full gate. Edge peaked at 41 layers, uncapped OBS wide recovery cost 4.97 ms main
 per callback. Small edge, text and effect differences remain. Profile busy returns before promotion.
 Real chat only. Forced context loss recovered to HTML. QA processes closed. No live, main, hosted or zip changes.
+
+## 15 Dec 2026 | Job 36 A, Christmas GL in lobby-qa only
+
+Baked out10x9depth and selected seasonal actors and packs without changing the HTML default. Frozen comparisons and forced-loss recovery passed a first check. One real-chat Edge pair showed 5.91–8.63× presented frames and no incomplete GL travel frames. Two settled misses, 4.01 ms per callback on wide recovery and about 958 MiB in scenery textures alone still need attention. See NOTES-36-lobby-rewrite.md. No live promotion.

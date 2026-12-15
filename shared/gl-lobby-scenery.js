@@ -69,7 +69,7 @@ export async function createScenery(gl,state,fail){
   function sprite(tex,x,y,w,h,z,alpha=1,plus=false,uv=whole,pose=null){
     if(alpha>0&&tex)queue.push({texture:tex.handle,x,y,w,h,z,alpha,plus,uv,pose});
   }
-  function sheet(s,x,y,z,k=0,alpha=1,plus=false){
+  function sheet(s,x,y,z,k=0,alpha=1,plus=false,pose=null){
     if(!s||alpha<=0)return;
     const entry=assets.get(s);
     if(!entry){prepare(s)?.catch(fail);return}
@@ -80,7 +80,7 @@ export async function createScenery(gl,state,fail){
     const col=k%cols,row=Math.floor(k/cols);
     const dx=.5/tex.width,dy=.5/tex.height;
     const uv=cols*rows===1?whole:{u0:col/cols+dx,u1:(col+1)/cols-dx,v0:row/rows+dy,v1:(row+1)/rows-dy};
-    sprite(tex,x,y,w,h,z,alpha,plus,uv);
+    sprite(tex,x,y,w,h,z,alpha,plus,uv,pose);
   }
   const ring=paint('ring',0,36,14,c=>{
     c.strokeStyle='rgba(200,225,255,.35)';c.beginPath();c.ellipse(18,7,17,6,0,0,Math.PI*2);c.stroke();
@@ -162,7 +162,7 @@ export async function createScenery(gl,state,fail){
       }
     }
   }
-  const pack='roxy3d/out10titems/';
+  const pack=dir.slice(0,-1)+'items/';
   const {layers,animation}=await (await fetch(pack+'manifest.json')).json();
   const gnomes=[];
   const itemList=[];
@@ -305,7 +305,12 @@ export async function createScenery(gl,state,fail){
       }
     }
     const p=state.props;
-    if(p.quad&&p.on){
+    if(p.quad&&p.on&&p.tvYuleOn&&art.tv_yule){
+      const [tl,tr,,bl]=p.quad, s=art.tv_yule;
+      sheet(s,0,0,p.tvZ,p.tvYuleF||0,1,false,{x:tl[0],y:tl[1],
+        sx:(tr[0]-tl[0])/s.frame_width,sy:(bl[1]-tl[1])/s.frame_height,
+        skewY:(tr[1]-tl[1])/(tr[0]-tl[0]),skewX:(bl[0]-tl[0])/(bl[1]-tl[1])});
+    }else if(p.quad&&p.on){
       const flip=p.tvLive&&p.glow%2===1;
       const tex=paint('tv',flip+'-'+p.tvLive,96,72,c=>{
         const bg=c.createLinearGradient(0,0,0,72);
@@ -341,7 +346,7 @@ export async function createScenery(gl,state,fail){
   }
   // Keep the text's stationary backdrop at native resolution. Pack the
   // four depth bands' coverage into one RGBA sample, including the casing.
-  const pollRoot='roxy3d/out10tpoll/';
+  const pollRoot=dir.slice(0,-1)+'poll/';
   const poll=(await (await fetch(pollRoot+'manifest.json')).json()).render_layers;
   const cloth=state.cloth=document.createElement('canvas');
   cloth.id='gl-cloth';cloth.hidden=true;
@@ -406,6 +411,39 @@ export async function createScenery(gl,state,fail){
       sprite(spill,e.x-75*k,e.y-48*k,150*k,96*k,3,a,true);
     }
   }
+  const winter=state.winter;
+  if(winter.on)await warm([art.tv_yule,...winter.sheets.map(([,spec])=>spec),
+    ...new Set(winter.train?.kinds.flat()||[]),...(winter.ice?.list||[]).map(i=>i.sh)]);
+  function christmas(){
+    for(const el of winter.train?.els||[]){
+      const c=el.glCar;
+      if(c)sheet(c.spec,c.x,c.y,c.z);
+    }
+    for(const [el,spec] of winter.sheets){
+      if(!el.glAt||el.style.visibility==='hidden')continue;
+      const {x,y,angle,sy}=el.glAt,[ax,ay]=spec.anchor;
+      const snow=winter.snow;
+      const k=snow?.state==='rebuild'&&el===snow.el?Math.min(1,snow.t/.7):1;
+      const scale=k<.7?.15+.97*k/.7:1.12-.12*(k-.7)/.3;
+      sheet(spec,-ax,-ay,+el.style.zIndex,el.glFrame,1,false,
+        {x,y,c:Math.cos(angle),s:Math.sin(angle),sx:scale,sy:sy*scale});
+    }
+    for(const s of winter.shadows){
+      if(s.el.style.visibility==='hidden')continue;
+      const {x,y}=s.el.glAt||s;
+      const tex=paint('shadow'+s.w,0,s.w,11,c=>{
+        c.scale(s.w,11);
+        const g=c.createRadialGradient(.5,.5,0,.5,.5,.5);
+        g.addColorStop(0,'rgba(12,16,34,.4)');g.addColorStop(1,'rgba(12,16,34,0)');
+        c.fillStyle=g;c.fillRect(0,0,1,1);
+      });
+      sprite(tex,x-s.w/2,y-6,s.w,11,+s.el.style.zIndex);
+    }
+    for(const el of state.gifts){
+      const g=el.glGift;
+      if(g)sheet(art.items.gift_floor,g.x,g.y,g.z,0,Math.min(1,(stamp-g.at)/300));
+    }
+  }
   function collect(items,t,cam){
     queue=items;stamp=t;fade=cam.mqa??1;
     const dip=state.neon();
@@ -414,7 +452,8 @@ export async function createScenery(gl,state,fail){
       const p=l.p;
       if(l.off)continue;
       const opacity=p.mqfade||/^wet_glass_/.test(p.name)?fade:/^wet_entrance_neon/.test(p.name)?pink:1;
-      sheet(p,p.x,p.y,p.z_index??3,Math.max(0,l.frame),opacity,p.blend!=='source-over');
+      const z=p.parent==='winter_trim_1313_3'&&(state.hold||state.roll>0)?1296:p.z_index??3;
+      sheet(p,p.x,p.y,z,Math.max(0,l.frame),opacity,p.blend!=='source-over');
     }
     for(const n of state.npcs){
       if(!n.spec)continue;
@@ -422,6 +461,7 @@ export async function createScenery(gl,state,fail){
       sheet(n.spec,x-n.spec.anchor[0],y-n.spec.anchor[1],depth(n.u,n.v),Math.max(0,n.f));
     }
     for(const s of state.shots)sheet(s.spec,s.x,s.y,s.z,Math.floor(s.t*(s.spec.fps||24)),1,s.additive);
+    if(winter.on)christmas();
     ground();leaves();traffic();lettering();extras(pink);projection();street();
   }
   return {collect,blank,stats:()=>({textures:textures.size,bytes,posters:state.signs.filter(s=>s.ready).length})};

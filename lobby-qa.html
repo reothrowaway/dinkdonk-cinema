@@ -313,7 +313,7 @@
   #gl-walkers { z-index:2450; }
   #stage.gl-lobby2 :is(#gl-foreground,#gl-walkers) { display:block; }
   #stage.gl-lobby2 #world :is(.w,.gl-static,.walltop,.gl-duplicate,[data-item="payphone"],[data-item="gumball"],[data-item="j6"]) { display:none !important; }
-  #stage.gl-lobby2 :is(.proploop,.frontdoor,.gl-piece,.splash) { display:none !important; }
+  #stage.gl-lobby2 :is(.xa-car,.xa-shadow,.proploop,.frontdoor,.gl-piece,.splash) { display:none !important; }
   #gl-reactions { position:absolute; inset:0; transform-origin:0 0; width:1920px; height:1080px;
     pointer-events:none; z-index:85000; display:none; }
   #stage.gl-lobby2 #gl-reactions { display:block; }
@@ -635,7 +635,7 @@
   // Christmas makeover (owner, 5 Dec 2026: "always on, remove later"): snowy street, decorations, Santa hats, holiday
   // life and text. ?xmas=0 shows the normal room for comparison; in January the default flips.
   const wantWorld = q.get('glroom') === '1';
-  const XMAS = q.get('xmas') !== '0' && (!wantWorld || q.has('xmas'));
+  const XMAS = q.get('xmas') !== '0';
   let glWorld = null, glFailed = false, glStandee = true, glGust = false;
   const glSpills = [], glOverlays = [], glEffects = [];
   const dipKeys = [[0, 0.9], [0.08, 0], [0.16, 0.7], [0.24, 0], [0.46, 0.95], [0.78, 0.3], [0.88, 0], [1, 0]];
@@ -652,12 +652,12 @@
   }
   async function startWorld() {
     try {
-      if (!art || ART_DIR !== 'out10t' || !art.umbrella || !art.items || q.get('bridge') === '1') {
+      if (!art || !['out10t','out10x9'].includes(ART_DIR) || (!WINTER && !art.umbrella) || !art.items || q.get('bridge') === '1') {
         return fallbackWorld('no matching depth bake');
       }
       const [,mod] = await Promise.all([import('./shared/gl-emotes.js'),import('./shared/gl-lobby2.js')]);
       glWorld = await mod.createLobbyWorld({art,world,camEl,lights:glLights,attach:ATTACH,held:HELD,grip:UMB_GRIP,fail:fallbackWorld,
-        scene: { art, dir:ART, loops:propLoops, npcs, shots, front:FRONT, box:FRONT_BOX, frontHeight:FRONT_Z,
+        scene: { art, dir:ART, pack:ART_DIR, winter:XA, gifts:xmasLife.gifts, loops:propLoops, npcs, shots, front:FRONT, box:FRONT_BOX, frontHeight:FRONT_Z,
           depth, P, marks:glMarks, lights:glPropAlpha, neon:()=>glNeon, lamps:glLamps,
           leds, signs, props:PROPS, marquee:MARQ, menus:SLOP, stickers:glStickers, wc:glWC,
           posterReady:(s,on)=>s.img.parentElement.classList.toggle('gl-piece',on),
@@ -2894,6 +2894,7 @@
     }
   }
   function sheetFrame(el, spec, f) {
+    if (wantWorld) el.glFrame = f;
     el.style.backgroundPosition = `${-(f % spec.columns) * spec.frame_width}px ${-Math.floor(f / spec.columns) * spec.frame_height}px`;
   }
   // a sprite-sheet animation played once at a screen position (top-left), then removed
@@ -3400,6 +3401,7 @@
     if (!it?.file || !Array.isArray(it.anchor) || !Array.isArray(it.head)) return;
     const k = iw / 144, hw = it.w * k, hh = it.h * k;
     const x = -iw / 2 + (it.head[0] - it.anchor[0]) * k, y = -JAN_H + (it.head[1] - it.anchor[1]) * k;   // top-left, from the feet
+    if (wantWorld) w.glHat={it,x,y,hw,hh};
     const hat = h('img', 'item janhat');
     hat.alt = '';
     setImg(hat, it.file, it.file_2x, dpr() > 1.3, () => hat.remove());
@@ -3583,7 +3585,7 @@
     return Math.min(v, 16.85 - v);
   }
   function bodiesInGL() { return !!glWorld; }
-  function worldAssets() { return wantWorld && ART_DIR === 'out10t'; }
+  function worldAssets() { return wantWorld && (ART_DIR === 'out10t' || ART_DIR === 'out10x9'); }
   function drawFigure(w, dt, t) {
     lobbyEvents?.syncGuestTravel(w);
     if (w.ambientTrip && w.ambientTrip.plan !== w.plan) w.ambientTrip = null;
@@ -4819,6 +4821,7 @@
     Object.assign(el.style, { position: 'absolute', left: '0', top: '0', transform: `translate(${x - ax}px, ${y - ay}px)`, zIndex: String(depth(u, v)) });
     world.append(el);
     el.animate([{ opacity: 0 }, { opacity: 1 }], { duration: 300 });
+    if (wantWorld) el.glGift={x:x-ax,y:y-ay,z:depth(u,v),at:performance.now()};
     xmasLife.gifts.push(el);
   }
   function santaVisit() {
@@ -4828,16 +4831,17 @@
     const hat = itemEl(ITEMS?.cap_santa?.file ? 'cap_santa' : '', 'hat santa');
     const gift = itemEl(ITEMS?.gift?.file ? 'gift' : '', 'carry gift', HELD.carry);
     w.bod.append(hat, gift);
+    if (wantWorld) w.glSanta = {cap:hat,carry:gift};
     if (hat.dataset.item) placeItem(w, hat, 'cap');
     placeItem(w, gift, 'carry');
     if (w.carry) w.carry.style.visibility = 'hidden';
     let dressed = true;
-    const undress = () => { if (!dressed) return; dressed = false; hat.remove(); gift.remove(); if (w.carry) w.carry.style.visibility = ''; };
+    const undress = () => { if (!dressed) return; dressed = false; w.glSanta=null; hat.remove(); gift.remove(); if (w.carry) w.carry.style.visibility = ''; };
     setTimeout(undress, 60000);   // whatever happens on the way
     xmasLife.trip = startAmbientTrip(w, path, trip => [
       { call: () => { trip.phase = 'santa'; faceTree(w); } },
       { wait: 1.6, start: () => { w.bounce = 1; floatAt(w, 'HO HO HO', '#ff8a7a'); } },
-      { call: () => { gift.remove(); dropGift(); floatAt(w, '\u{1F381}', '#ffe9a8'); } },
+      { call: () => { if(w.glSanta) w.glSanta.carry=null; gift.remove(); dropGift(); floatAt(w, '\u{1F381}', '#ffe9a8'); } },
       { wait: 1.2 },
       { call: () => { returnAmbientTrip(trip); setTimeout(undress, 6000); } },
     ]);
@@ -4861,7 +4865,7 @@
   //  - icicles: four on the west facade; every 2-4 minutes one falls and shatters on the sidewalk (anyone close
   //    flinches) and grows back from its root.
   // ?xmasactors=0: none of it. Test hooks: window.__xmasActors.
-  const XA = { on: XMAS && q.get('xmasactors') !== '0', sheets: [], train: null, roof: null, snow: null, ice: null };
+  const XA = { shadows:[], on: XMAS && q.get('xmasactors') !== '0', sheets: [], train: null, roof: null, snow: null, ice: null };
   const xaSheet = (s, fps) => s && typeof s.file === 'string' && Array.isArray(s.anchor) && [s.w, s.h, s.columns, s.frames, ...s.anchor].every(Number.isFinite)
     ? { file: s.file, file_2x: s.file_2x, frame_width: s.w, frame_height: s.h, columns: s.columns, rows: s.rows, frames: s.frames, anchor: s.anchor, fps } : null;
   function xaEl(spec, z) {
@@ -4870,6 +4874,7 @@
     sheetFrame(el, spec, 0);
     el.style.zIndex = String(z);
     world.append(el);
+    if (wantWorld) el.classList.add('gl-piece');
     XA.sheets.push([el, spec]);
     return el;
   }
@@ -4891,9 +4896,12 @@
     if (old && keepMs) setTimeout(() => { if (A.el !== old) old.style.visibility = 'hidden'; }, keepMs);
     else if (old) old.style.visibility = 'hidden';
   }
-  const xaPlace = (el, spec, x, y, extra = '') => { el.style.transform = `translate(${(x - spec.anchor[0]).toFixed(1)}px, ${(y - spec.anchor[1]).toFixed(1)}px)${extra}`; };
+  const xaPlace = (el, spec, x, y, extra = '') => {
+    if (wantWorld) el.glAt = { x,y, angle:extra.includes('rotate') ? parseFloat(extra.slice(8))*Math.PI/180 : 0, sy:extra.includes('scaleY') ? parseFloat(extra.slice(8)) : 1 };
+    el.style.transform = `translate(${(x - spec.anchor[0]).toFixed(1)}px, ${(y - spec.anchor[1]).toFixed(1)}px)${extra}`; };
   function xaShadow(x, y, z, w = 36) {
     const el = h('div', 'xa-shadow');
+    if (wantWorld) XA.shadows.push({el,x,y,w});
     if (w !== 36) Object.assign(el.style, { width: `${w}px`, marginLeft: `${-w / 2}px` });
     el.style.transform = `translate(${x.toFixed(1)}px, ${y.toFixed(1)}px)`;
     el.style.zIndex = String(z);
@@ -4967,6 +4975,9 @@
       const u = cu + r * Math.cos(th), v = cv + r * Math.sin(th);
       const k = ((Math.round((th + T.dir * Math.PI / 2) / (2 * Math.PI) * n) % n) + n) % n;
       const c = cells[k], el = T.els[i];
+      const [x, y] = P(u, v, T.lift);
+      if (wantWorld) el.glCar = {spec:c,x:x-c.anchor[0],y:y-c.anchor[1],z:depth(u,v)-1};
+      if (bodiesInGL()) continue;
       if (T.cell[i] !== k) {
         const im = T.pics.get(c), g = el.getContext('2d');
         if (im?.complete && im.naturalWidth) {
@@ -4975,7 +4986,6 @@
           g.drawImage(im, 0, 0, el.width, el.height);
         }
       }
-      const [x, y] = P(u, v, T.lift);
       el.style.transform = `translate(${(x - c.anchor[0]).toFixed(1)}px, ${(y - c.anchor[1]).toFixed(1)}px)`;
       el.style.zIndex = String(depth(u, v) - 1);
     }
@@ -5021,6 +5031,7 @@
     const k = S.lens[i] ? clamp(d / S.lens[i], 0, 1) : 0, a = S.pts[i], b = S.pts[i + 1];
     const x = a[0] + (b[0] - a[0]) * k, y = a[1] + (b[1] - a[1]) * k;
     xaPlace(S.el, S.spec, x, y);
+    if (wantWorld) S.shadow.glAt = {x,y};
     S.shadow.style.transform = `translate(${x.toFixed(1)}px, ${y.toFixed(1)}px)`;
     S.el.style.zIndex = String(roofZ(y));
     S.shadow.style.zIndex = String(roofZ(y) - 1);
@@ -9058,7 +9069,7 @@ void main() {
       // (the pack names its poll layers, brief104.layer_packs.poll: revision 09 renders them with the nutcracker behind)
       pollScreen.layers = window.createPollLayers({ world, legacy: pollScreen, width: PS.W - 20,
         height: PS.H - 34, enabled: () => POLLSCREEN, root: `roxy3d/${layerDir(art, 'poll', 'out10tpoll')}/`,
-        clothDepth: ART_DIR === 'out10x9' ? (lowered) => {
+        clothDepth: ART_DIR === 'out10x9' && !wantWorld ? (lowered) => {
           for (const [el, behind, original] of pollTrim) el.style.zIndex = lowered ? behind : original;
         } : null });
       pollScreen.layers.resolution(art.scale2x && dpr() > 1.3);

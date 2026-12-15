@@ -4,7 +4,7 @@ import path from 'node:path';
 import assert from 'node:assert/strict';
 const [rate]=process.argv.slice(2);
 assert(['30','60','unlimited'].includes(rate));
-const name=process.env.A35==='1'?'A35':'A34';
+const name=process.env.A36==='1'?'A36':process.env.A35==='1'?'A35':'A34';
 const root=path.resolve('cache/'+name.toLowerCase()+'/obs'), base=path.resolve('../standby/roxy3d/qa-night/obs-portable');
 const cfg='config/obs-studio/';
 const original=file=>fs.readFileSync(path.join(base,cfg,file),'utf8').replace(/^\uFEFF/,'');

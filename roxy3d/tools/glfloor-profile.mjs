@@ -2,7 +2,7 @@
 import fs from 'node:fs';
 import {createGunzip} from 'node:zlib';
 import {createInterface} from 'node:readline';
-const base='cache/a35/qa-profile-',get=file=>JSON.parse(fs.readFileSync(base+file+'.json'));
+const base=process.env.A36==='1'?'cache/a36/qa-profile-':'cache/a35/qa-profile-',get=file=>JSON.parse(fs.readFileSync(base+file+'.json'));
 const top=(a,n=25)=>Object.entries(a).sort((a,b)=>b[1]-a[1]).slice(0,n).map(([k,v])=>[k,+v.toFixed(2)]);
 const hist=(a,k,w=1)=>a[k]=(a[k]||0)+w;
 const data=get('cpu'),node=new Map(data.nodes.map(n=>[n.id,n])),cpu={},parents={},paths={};

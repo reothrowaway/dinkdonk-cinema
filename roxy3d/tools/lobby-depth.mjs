@@ -55,17 +55,18 @@ function writePng(file, { w, h, px }) {
 }
 
 const root = fileURLToPath(new URL('../', import.meta.url));
-const dest = join(root, 'out10tdepth');
-const json = (suffix, name='manifest') => JSON.parse(readFileSync(join(root, 'out10t'+suffix, name+'.json')));
+const packName=process.argv.includes('--xmas')?'out10x9':'out10t';
+const dest = join(root, packName+'depth');
+const json = (suffix, name='manifest') => JSON.parse(readFileSync(join(root, packName+suffix, name+'.json')));
 const m=json(''), mq=json('m','marquee'), poll=json('poll'), items=json('items').layers;
-const plate=readPng(join(root,'out10t',m.lit_bg_dry_2x));
+const plate=readPng(join(root,packName,m.lit_bg_dry_2x));
 const {w:W,h:H}=plate;
 assert(W===3840 && H===2160 && m.brief95 && m.brief104);
 const pieces=[];
 function add(pack,s,role='fixed',extra={}) {
   const {name,x,y,w,h,z_index:z,file_2x:file}=s;
-  assert([x,y,w,h,z].every(Number.isInteger) && z>=0 && z<=65535, name);
-  pieces.push({name,pack:'out10t'+pack,file,x,y,w,h,z,role,...extra});
+  assert([x,y,w,h,z].every(Number.isInteger) && z>=0 && (z<=65535||role==='festoon'), name);
+  pieces.push({name,pack:packName+pack,file,x,y,w,h,z,role,...extra});
 }
 const tops=new Set(['restroom_closet_wall','partition_left','restroom_side_wall']);
 function top(o,s){
@@ -82,7 +83,7 @@ function top(o,s){
 for(const o of m.occluders){
   const children=o.depth_slices||[];
   const role=/^glass_(left|right)/.test(o.name)?'fade':o.name==='bridge_board'?'disabled':
-    o.name==='corridor_standee_1'?'poll-up':o.name==='entrance_neon'?'neon':'fixed';
+    o.name==='christmas_festoon'?'festoon':o.name==='winter_trim_1313_3'?'poll-trim':o.name==='corridor_standee_1'?'poll-up':o.name==='entrance_neon'?'neon':'fixed';
   if(children.length) add('',{...o,z_index:Math.min(...children.map(s=>s.z_index))},role,{seam:true});
   for(const s of children.length?children:[o]){
     if(tops.has(o.name))top(o,s);

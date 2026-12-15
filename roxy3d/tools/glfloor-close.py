@@ -2,7 +2,7 @@ import ctypes as c
 from ctypes import wintypes as w
 import sys
 import os
-profile = 'A35' if os.environ.get('A35') == '1' else 'A34'
+profile = 'A36' if os.environ.get('A36') == '1' else 'A35' if os.environ.get('A35') == '1' else 'A34'
 pid = int(sys.argv[1])
 u = c.windll.user32
 windows = []
