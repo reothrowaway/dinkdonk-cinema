@@ -5156,3 +5156,21 @@ in short tours" in AGENTS.md (7f53b37f).
   lettering/edge differences, no Christmas pack, events, looks or long-session coverage yet. Job 36 started (brief
   48c2edf1): Christmas room on the GPU, events, director, looks, fly-through hand-over, VRAM and a 30-minute soak, gate
   with Christmas on. Usage: Claude 63 %, Codex 38 %.
+- 15 Dec 2026, lobby rewrite job 36 (same Codex session, `experimental/lobby-rewrite` c2ba63d3..b34302ee,
+  `NOTES-36-lobby-rewrite.md`): the Christmas room on the GPU canvas (depth maps in `roxy3d/out10x9depth/`, train, roof
+  Santa, snowman, icicles, snow), events (cast bodies with costumes stay HTML while they perform; Quickdraw's winter
+  marks moved west in the QA page because the tree blocked one), director, all 13 looks, fly-through hand-over (canvas
+  hidden under the flight, room back populated, checked from a portable OBS recording), trimmed textures and a
+  recycled emote atlas. Files: only `lobby-qa.html`, the two new GL shared files, tools and notes, plus one added
+  getter (`performer`) in `concepts/cinema-mods/lobby-events.js`, which `lobby.html` also loads (additive, branch only).
+  Christmas QA lobby `?glroom=1` vs HTML in the portable OBS uncapped: 4.88-6.49x presented frames (HTML 32-41 fps,
+  GL 155-247), 0 of 11,563 OBS presentations with missing content (HTML 9-79 per leg), holds 30 and 60, 22-36 layers
+  (HTML 740-818 in the Christmas room), busy room with director and Mirrorball 5.9x. Memory: GL uses 664-799 MiB
+  **less** dedicated GPU memory and ~200 MiB less renderer RAM than HTML (fresh browsers). 30-minute soak: no errors or
+  context losses, 13 of 160,614 frames with missing content, working set stepped up late (no-growth unproven).
+  Open: zoom-in hitches (worst gaps 78 ms at 30 and 99 ms at 60 in OBS), main thread 2-6 ms vs 2.5 target, 61 of
+  32,376 incomplete Edge presentations. Claude checked the files changed, the Christmas wide comparison and the looks
+  sheet; an independent Opus picture review is running. Job 37 started (brief 86247c43): hitches first, 60-minute
+  soak, full QA pass (panel, every event recorded, transitions, fallbacks, zip readiness), and a
+  `lobby-gl-candidate.html` with GL on by default and `?glroom=0` as today's lobby. Nothing on main, live, hosted or
+  zip; promotion is the owner's call. Usage: Claude 63 %, Codex 40 %.
