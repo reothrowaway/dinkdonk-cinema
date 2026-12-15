@@ -313,6 +313,7 @@
   #gl-walkers { z-index:2450; }
   #stage.gl-lobby2 :is(#gl-foreground,#gl-walkers) { display:block; }
   #stage.gl-lobby2 #world :is(.w,.gl-static,.walltop,.gl-duplicate,[data-item="payphone"],[data-item="gumball"],[data-item="j6"]) { display:none !important; }
+  #stage.gl-lobby2 :is(.proploop,.frontdoor,.gl-piece,.splash) { display:none !important; }
   #stage.gl-lobby2 #bgimg { will-change:transform; }
   /* will-change: the director's moves and zooms are a compositor transform of one raster (kept at the zoomed scale)
      instead of re-rastering the whole lobby every frame (perf 8 Nov: 60 fps with 33-50 ms hitches -> ~118 fps uncapped) */
@@ -626,7 +627,8 @@
   const wantWorld = q.get('glroom') === '1';
   const XMAS = q.get('xmas') !== '0' && (!wantWorld || q.has('xmas'));
   let glWorld = null, glFailed = false, glStandee = true, glGust = false;
-  const glLights = {};
+  const glLights = {}, glMarks = [], glPropAlpha = {};
+  let glNeon = null;
   function fallbackWorld(reason) {
     if (glFailed) return;
     glFailed = true;
@@ -642,7 +644,10 @@
         return fallbackWorld('no matching depth bake');
       }
       const [,mod] = await Promise.all([import('./shared/gl-emotes.js'),import('./shared/gl-lobby2.js')]);
-      glWorld = await mod.createLobbyWorld({art,world,camEl,lights:glLights,attach:ATTACH,held:HELD,grip:UMB_GRIP,fail:fallbackWorld});
+      glWorld = await mod.createLobbyWorld({art,world,camEl,lights:glLights,attach:ATTACH,held:HELD,grip:UMB_GRIP,fail:fallbackWorld,
+        scene: { art, dir:ART, loops:propLoops, npcs, shots, front:FRONT, box:FRONT_BOX, frontHeight:FRONT_Z,
+          depth, P, marks:glMarks, lights:glPropAlpha, neon:()=>glNeon }
+      });
       window.__glLobby2 = { stats: glWorld.stats };
       $('stage').classList.add('gl-lobby2');
     } catch (error) { fallbackWorld(error); }
@@ -1509,6 +1514,8 @@
   function splash(u, v) {
     const el = h('div', 'splash');
     const [x, y] = P(u, v);
+    if (wantWorld) glMarks.push({x,y,z:depth(u,v)-1,at:performance.now(),ring:true});
+    if (bodiesInGL()) return;
     el.style.zIndex = String(depth(u, v) - 1);
     world.append(el);
     el.animate([
@@ -1530,6 +1537,11 @@
     const [x, y] = P(u + rand(-0.06, 0.06), v + rand(-0.06, 0.06));
     el.style.left = `${x.toFixed(1)}px`;
     el.style.top = `${y.toFixed(1)}px`;
+    if (wantWorld) {
+      glMarks.push({x,y,z:depth(u,v)-2,at:performance.now(),spec:it});
+      el.classList.add('gl-piece');
+    }
+    if (bodiesInGL()) return;
     el.style.zIndex = String(depth(u, v) - 2);
     world.append(el);
     prints.push(el);
@@ -2852,7 +2864,8 @@
     el.style.transform = `translate(${x.toFixed(1)}px, ${y.toFixed(1)}px)`;
     el.style.zIndex = String(z);
     world.append(el);
-    const shot = { el, spec, t: 0, onDone };
+    if (wantWorld) el.classList.add('gl-piece');
+    const shot = { el, spec, t: 0, onDone, x,y,z,additive };
     shots.push(shot);
     return shot;
   }
@@ -2997,13 +3010,13 @@
     const a = behind && !open ? 0 : 1;
     if (!w.removing && (w.alpha !== a || w.alphaT !== a)) w.alpha = w.alphaT = a;   // (taken out meanwhile: their fade runs)
     const [x, y] = P(w.u, w.v, w.stand || 0);
-    const clip = behind ? `polygon(${d.quad.map(([qx, qy]) => `${(qx - x).toFixed(1)}px ${(qy - y).toFixed(1)}px`).join(', ')})` : '';
-    if (clip !== w.thruClip) { w.thruClip = clip; w.el.style.clipPath = clip; }
+    const clip = !bodiesInGL() && behind ? `polygon(${d.quad.map(([qx, qy]) => `${(qx - x).toFixed(1)}px ${(qy - y).toFixed(1)}px`).join(', ')})` : '';
+    if (clip !== w.thruClip) { w.thruClip = clip; if (!bodiesInGL()) w.el.style.clipPath = clip; }
     w.thruZ = behind ? d.z : Math.max(d.z, depth(w.u, frontV(w.u, w.v)));
     const k = behind && d.dark ? clamp(1 + s / d.dark, 0, 1) ** 1.5 : 1;
-    const fl = k < 1 ? `brightness(${k.toFixed(2)})` : '';
-    if (wantWorld) { w.glClip = behind ? d.quad.flat() : null; w.glDoorLight = k; }
-    if (fl !== w.thruF) { w.thruF = fl; w.bod.style.filter = fl; w.sh.style.visibility = k < 0.5 ? 'hidden' : ''; }
+    const fl = !bodiesInGL() && k < 1 ? `brightness(${k.toFixed(2)})` : '';
+    if (wantWorld) { w.glClip = behind ? (d.glClip ||= d.quad.flat()) : null; w.glDoorLight = k; }
+    if (!bodiesInGL() && fl !== w.thruF) { w.thruF = fl; w.bod.style.filter = fl; w.sh.style.visibility = k < 0.5 ? 'hidden' : ''; }
     // out and clear of it, and the door done: an ordinary walker again
     if (w.thruOut && s > 0.3 && !shot) endThru(w);
   }
@@ -3054,6 +3067,11 @@
       const at = (k, z) => P(L0.hinge + (eu - L0.hinge) * k, FRONT_V + (ev - FRONT_V) * k, z);
       const pt = (p) => `${p[0].toFixed(1)} ${p[1].toFixed(1)}`;
       const quad = (k0, k1, z0, z1) => `M${pt(at(k0, z0))}L${pt(at(k1, z0))}L${pt(at(k1, z1))}L${pt(at(k0, z1))}Z`;
+      if (wantWorld) {
+        L0.points = [at(0,0), at(1,0)];
+        L0.z = depth((L0.hinge+eu)/2,(FRONT_V+ev)/2);
+        if (bodiesInGL()) continue;
+      }
       L0.glass.setAttribute('d', quad(0, 1, 0, FRONT_Z));
       L0.kick.setAttribute('d', quad(0, 1, 0, 13));
       L0.frame.setAttribute('d', quad(0, 1, 0, FRONT_Z));
@@ -3140,6 +3158,7 @@
     world.append(n.el);
     n.spot = Math.floor(Math.random() * spots.length);
     [n.u, n.v] = spots[n.spot].at;
+    if (wantWorld) n.el.classList.add('gl-piece');
     npcs.push(n);
     return n;
   }
@@ -3179,6 +3198,7 @@
     const f = spec.loop === false ? Math.min(spec.frames - 1, Math.floor(n.animT * (spec.fps || 12)))
       : Math.floor(n.animT * (spec.fps || 12)) % spec.frames;
     if (f !== n.f) { n.f = f; sheetFrame(n.el, spec, f); }
+    if (bodiesInGL()) return;
     const [x, y] = P(n.u, n.v);
     n.el.style.transform = `translate(${(x - spec.anchor[0]).toFixed(1)}px, ${(y - spec.anchor[1]).toFixed(1)}px)`;
     n.el.style.zIndex = String(depth(n.u, n.v));
@@ -3522,6 +3542,7 @@
     if (v >= 9.05) return v < 10 ? 10 : v;
     return Math.min(v, 16.85 - v);
   }
+  function bodiesInGL() { return !!glWorld; }
   function drawFigure(w, dt, t) {
     lobbyEvents?.syncGuestTravel(w);
     if (w.ambientTrip && w.ambientTrip.plan !== w.plan) w.ambientTrip = null;
@@ -3589,14 +3610,18 @@
       w.glGust = glGust;
       w.glLabel = clamp((w.glLabel ?? 0) + (w.nameOn ? dt : -dt) / .4, 0, 1);
     }
-    // only touch the DOM when something changed (most figures stand still most of the time)
-    const tEl = `translate3d(${x.toFixed(1)}px, ${y.toFixed(1)}px, 0)` + (eventPose?.scale !== undefined ? ` scale(${eventPose.scale.toFixed(3)})` : '');
-    const tBod = `translateY(${(-lift).toFixed(1)}px)${tilt ? ` rotate(${tilt.toFixed(1)}deg)` : ''} scale(${((2 - sq) * (1 + st)).toFixed(3)}, ${st ? (sq * (1 - st * 0.6)).toFixed(3) : sq})`;
-    if (tEl !== w.tEl) { w.tEl = tEl; w.el.style.transform = tEl; }
-    if (tBod !== w.tBod) { w.tBod = tBod; w.bod.style.transform = tBod; }
-    // the contact shadow shrinks and fades while they're in the air, full and dark on landing
-    const shS = (1 - Math.min(lift, 26) / 52).toFixed(2);
-    if (shS !== w.shS) { w.shS = shS; w.sh.style.transform = `scale(${shS})`; w.sh.style.opacity = shS; }
+    if (bodiesInGL()) {
+      w.shS = 1 - Math.min(lift,26) / 52;
+    } else {
+      // only touch the DOM when something changed (most figures stand still most of the time)
+      const tEl = `translate3d(${x.toFixed(1)}px, ${y.toFixed(1)}px, 0)` + (eventPose?.scale !== undefined ? ` scale(${eventPose.scale.toFixed(3)})` : '');
+      const tBod = `translateY(${(-lift).toFixed(1)}px)${tilt ? ` rotate(${tilt.toFixed(1)}deg)` : ''} scale(${((2 - sq) * (1 + st)).toFixed(3)}, ${st ? (sq * (1 - st * 0.6)).toFixed(3) : sq})`;
+      if (tEl !== w.tEl) { w.tEl = tEl; w.el.style.transform = tEl; }
+      if (tBod !== w.tBod) { w.tBod = tBod; w.bod.style.transform = tBod; }
+      // the contact shadow shrinks and fades while they're in the air, full and dark on landing
+      const shS = (1 - Math.min(lift, 26) / 52).toFixed(2);
+      if (shS !== w.shS) { w.shS = shS; w.sh.style.transform = `scale(${shS})`; w.sh.style.opacity = shS; }
+    }
     // names show while someone is new or talking, so the crowd stays readable
     if (!w.staff) {
       w.nameT = Math.max(0, (w.nameT ?? 5) - dt);
@@ -3607,7 +3632,7 @@
     // vehicles are depth-sliced along their length, so plain depth sorting is right beside them too
     const z = eventPose?.z ?? ((w.thruZ || depth(w.u, frontV(w.u, w.v)))
       + (XMAS && w.fighting && fight?.fightAt ? 300 : 0));   // (in a doorway: stepThru says; snowball fighters in front of passers-by)
-    if (z !== w.z) { w.z = z; w.el.style.zIndex = String(z); }
+    if (z !== w.z) { w.z = z; if (!bodiesInGL()) w.el.style.zIndex = String(z); }
     const out = w.v > 9.1;
     if (out !== w.out) {
       // stepping in under the roof: the umbrella folds in their hand (attached, hops along), then it's gone
@@ -3634,15 +3659,15 @@
     if (w.umbLoop && w.out) {
       const u = w.umbLoop;
       const k = Math.floor((t / 1000 + u.ph) * (u.spec.fps || 24)) % u.spec.frames;
-      if (k !== u.k) { u.k = k; sheetFrame(w.umb, u.spec, k); }
+      if (k !== u.k) { u.k = k; if (!bodiesInGL()) sheetFrame(w.umb, u.spec, k); }
     }
     if (w.fold) {
       w.fold.t += dt;
       const f = Math.floor(w.fold.t * (w.fold.spec.fps || 12));
-      if (f >= w.fold.spec.frames) { w.fold.el.remove(); w.fold = null; } else sheetFrame(w.fold.el, w.fold.spec, f);
+      if (f >= w.fold.spec.frames) { w.fold.el.remove(); w.fold = null; } else if (!bodiesInGL()) sheetFrame(w.fold.el, w.fold.spec, f);
     }
     w.alpha += clamp(w.alphaT - w.alpha, -dt * 1.8, dt * 1.8);
-    if (Math.abs(w.alpha - w.vis) > 0.004) { w.vis = w.alpha; w.el.style.opacity = w.alpha.toFixed(3); }
+    if (Math.abs(w.alpha - w.vis) > 0.004) { w.vis = w.alpha; if (!bodiesInGL()) w.el.style.opacity = w.alpha.toFixed(3); }
   }
 
   // Names that would land on each other show one at a time (QA 05 Nov, as in the auditorium): placed in order (followed,
@@ -3653,7 +3678,7 @@
   function showNames() {
     const shown = [];
     const list = [];
-    for (const w of figures) if (w.nameWant && !w.gone) list.push(w); else if (w.nameOn !== false && !w.staff) { w.nameOn = false; w.nm.style.opacity = '0'; }
+    for (const w of figures) if (w.nameWant && !w.gone) list.push(w); else if (w.nameOn !== false && !w.staff) { w.nameOn = false; if (!bodiesInGL()) w.nm.style.opacity = '0'; }
     list.sort((a, b) => nameRank(b) - nameRank(a));
     for (const w of list) {
       if (w.nmW == null) continue;   // measured in measurePending() (next frame)
@@ -3662,7 +3687,7 @@
       const pad = NAMES === 'always' && !w.nameOn ? 12 : 0;
       const clash = shown.some((o) => r[0] < o[2] + 2 + pad && r[2] > o[0] - 2 - pad && r[1] < o[3] + pad / 2 && r[3] > o[1] - pad / 2);
       if (!clash) shown.push(r);
-      if (!clash !== w.nameOn) { w.nameOn = !clash; w.nm.style.opacity = clash ? '0' : '1'; }
+      if (!clash !== w.nameOn) { w.nameOn = !clash; if (!bodiesInGL()) w.nm.style.opacity = clash ? '0' : '1'; }
     }
   }
   function placeBubble(w, dt) {
@@ -5233,6 +5258,7 @@
   const CLAW_LOST = ['so close\u2026', 'RIGGED', 'it slipped!', 'one more try\u2026', '-1 TOKEN', 'the claw is weak'];
   function setAnim(name, o) {
     const v = String(o);
+    if (wantWorld) glPropAlpha[name]=o;
     for (const el of PROPS.els[name] || []) if (el.style.opacity !== v) { el.style.opacity = v; if (el._add) el._add.style.opacity = v; }
   }
   function clawTurn(w, returnTo = PROPS.clawHome || [8,6.6]) {
@@ -7775,7 +7801,6 @@ void main() {
     stepPairedDoubles(dt, t);
     for (const w of Object.values(staff)) { w.moving = false; drawFigure(w, dt, t); placeBubble(w, dt); }
     showNames();
-    if (glWorld) drawWorld(t);
     layoutBubbles(dt);
     // door sign flash when someone goes in (driven here, not by CSS animations: they stall in throttled sources)
     for (const s of signs) {
@@ -7789,6 +7814,7 @@ void main() {
     stepStreet2(dt);
     stepLobbyLife(dt);
     stepProps(dt, t);
+    if (glWorld) drawWorld(t);
     if (rainOn) drawRain(dt);
     if (mist && MIST) drawGL(mist, t, 1000);
     if (rain2) {
@@ -8109,6 +8135,7 @@ void main() {
       const K = [[0, 0.9], [0.08, 0], [0.16, 0.7], [0.24, 0], [0.46, 0.95], [0.78, 0.3], [0.88, 0], [1, 0]];
       const inv = K.map(([offset, o]) => ({ offset, opacity: 1 - o, easing: 'steps(1, end)' }));
       pink.addEventListener('animationstart', () => {
+        if (wantWorld) glNeon = { t:performance.now(), keys:K };
         for (const p of NEON_PINK) for (const el of p._add ? [p, p._add] : [p]) el.animate(inv, { duration: 950 });
       });
     }
@@ -8632,10 +8659,12 @@ void main() {
       if (bk) {
         const chasing = (chaseUntil[bk[1]] || 0) > now;
         const o = (bk[2].toLowerCase() === 'chase') === chasing ? '' : '0';
-        if (l.el.style.opacity !== o) l.el.style.opacity = o;
+        if (wantWorld) l.off = o === '0';
+        if (!bodiesInGL() && l.el.style.opacity !== o) l.el.style.opacity = o;
       }
       const f = Math.floor((t / 1000 + (l.p.phase || 0)) * (l.p.fps || 24)) % l.p.frames;   // (phase: the steam plumes, out of step)
       if (f === l.frame) continue;
+      if (bodiesInGL()) { l.frame=f; continue; }
       if (l.sheet) {
         if (!l.bmp) continue;
         l.frame = f;

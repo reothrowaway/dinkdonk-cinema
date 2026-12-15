@@ -47,3 +47,23 @@ One completed Edge profile with the job 34 tour and real chat. The first attempt
 **Order.** Remove hidden body writes and move the largest sheet group first, sharing its sprite machinery with NPCs and door leaves. Follow with hardware, marquee, other artwork and traffic. Retain the matched plate and light video, poll text, speech, final weather, look and event overlays. Compare native crops and measure each group.
 
 Reproduce with the [job 34 setup](NOTES-34-lobby-rewrite.md#reproduction), the job 35 TIMING claim and `$env:A35='1'`. Run `node roxy3d/tools/glfloor-tour.mjs edge qa-profile gl` then `node roxy3d/tools/glfloor-profile.mjs`. Raw traces, dumps and profiles stay in cache/a35.
+
+## B. First group, sheets and bodies
+
+The renderer takes frame indices, poses, door clips and brightness from the simulation. It keeps existing HTML for fallback and skips hidden body, attachment and sheet style updates while GL is active. The front entrance leaves use textures repainted only on angle change. The cat, wet prints, small splashes, prop loops including rain, steam, claw and door shots sort with the crowd. 53 sheet textures added 348.7 MiB before buffers in the measured GL visit. This is separate from the tile pool and job 34's fixed textures.
+
+[Street](NOTES-35-evidence/sheets-street.png), [roof](NOTES-35-evidence/sheets-roof.png), [counter](NOTES-35-evidence/sheets-counter.png), [screen door](NOTES-35-evidence/depth-screen.png), [stall](NOTES-35-evidence/depth-stall.png). Native crops, HTML above GL. The QA freeze alone keeps the hidden DOM updating. The two doorway captures caught real entries with the leaf in front and the entrant confined to the opening. The screen entrant has a small difference along the lower edge. Hard polygon clipping, sprite filtering and glass edges still differ. The wet ring phase and the apparent color through the left glass differ in the street crop. No claim of identical pixels.
+
+### Running Edge pairs
+
+HTML / GL. First wide, three approaches, three holds, three returns and three wide recoveries. Main and GPU are ms per callback. Missing here counts distinct fully presented sequences. The raw report count includes other states.
+
+| Group | View | Callbacks/s | Presented/s | Main | GPU |
+|---|---|---:|---:|---:|---:|
+| Sheets | Wide | 76.72 / 180.28 | 76.05 / 179.12 | 12.89 / 5.46 | 8.18 / 4.28 |
+| Sheets | In | 64.82 / 180.99 | 63.63 / 179.13 | 15.30 / 5.45 | 8.73 / 3.34 |
+| Sheets | Hold | 71.12 / 231.96 | 71.12 / 228.96 | 13.96 / 4.24 | 4.60 / 2.52 |
+| Sheets | Out | 67.98 / 202.85 | 66.65 / 202.31 | 14.69 / 4.86 | 8.33 / 2.94 |
+| Sheets | Wide again | 61.67 / 155.46 | 61.23 / 154.24 | 16.14 / 6.34 | 10.94 / 4.37 |
+
+Sheets had 315–365 / 74–104 layers, 342.02 / 183.20 MiB at close, 45 of 2641 / 5 of 7404 presented with missing content, 109 / 11 raw. GL's worst callback (84.9 ms) was back at wide. Worst return was 12.3 ms. [Timing](NOTES-35-evidence/qa-sheets-windows.csv) and [memory](NOTES-35-evidence/qa-sheets-tiles.csv).

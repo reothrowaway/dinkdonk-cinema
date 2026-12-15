@@ -60,7 +60,7 @@ const handler=m=>{
       'window.control33=control; window.view33=()=>({cam,actors:[...walkers.values()].filter(w=>w.emName&&w.alpha>0&&Number.isFinite(w.x)&&Number.isFinite(w.z)).map(w=>({x:w.x,y:w.y,z:w.z,lift:w.lift,emote:w.emName,alpha:w.alpha}))}); function control(c) {');
     if(qa)html=html.replace('function stepThru(w) {','window.doors34=new Set(); function stepThru(w) {')
       .replace('w.inDoor = behind;', 'w.inDoor = behind; if(behind)doors34.add(d.key);');
-    if(freeze)html=html.replace('Cinema.onWalkIn(spawn);','Cinema.onWalkIn(w=>!window.stop33&&spawn(w));')
+    if(freeze)html=html.replace('function bodiesInGL() { return !!glWorld; }','function bodiesInGL() { return false; }').replace('Cinema.onWalkIn(spawn);','Cinema.onWalkIn(w=>!window.stop33&&spawn(w));')
       .replace('Cinema.onRoom((ev) => {','Cinema.onRoom((ev) => { if(window.stop33)return;')
       .replace('window.control33=control;',`window.control33=control;
       window.waitAtDoor34=(stall)=>{
@@ -68,9 +68,9 @@ const handler=m=>{
         const nick=stall?__doors.stall():__doors.screen(3);
         if(!nick)return false;
         requestAnimationFrame(function follow(){
-          const w=walkers.get(nick.toLowerCase());
-          if(!w||w.gone)return;
-          if(!w.glClip||w.alpha<.95||!w.glPrevious||w.thru.side(w.u,w.v)>-.12)return requestAnimationFrame(follow);
+          const w=[...figures].find(w=>!w.gone&&w.glClip&&w.alpha>.95&&w.glPrevious&&
+            String(w.thru.key).startsWith('stall')===stall&&w.thru.side(w.u,w.v)<=-.1&&w.glDoorLight>.25);
+          if(!w)return requestAnimationFrame(follow);
           window.target34={x:w.x,y:w.y,z:w.z,key:w.thru.key,clip:w.glClip,brightness:w.glDoorLight};
           window.stop33=true;
         });
@@ -283,7 +283,7 @@ async function timed(gl,tag,memory=false){
 async function compareQA(i){
   if(depth){
     await until(async()=>await ev('waitAtDoor34('+!!i+')'),'free walker',12);
-    await until(async()=>await ev('!!window.target34'),'real walker through door',30);
+    await until(async()=>await ev('!!window.target34'),'real walker through door',70);
   }
   if(!depth)await until(async()=>await ev('!__glLobby2.stats().waiting'),'all sprites',16);
   await ev(`window.stop33=true;for(const a of document.getAnimations())a.pause();for(const v of document.querySelectorAll('video'))v.pause();

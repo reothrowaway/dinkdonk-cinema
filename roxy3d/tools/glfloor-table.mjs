@@ -3,7 +3,7 @@ import { readFileSync } from 'node:fs';
 import assert from 'node:assert/strict';
 const tags=process.argv.slice(2);
 assert(tags.length && tags.every(s=>/^[a-z0-9-]+-(gl|dom)$/.test(s)));
-const read=tag=>JSON.parse(readFileSync('cache/a34/'+tag+'.json'));
+const read=tag=>JSON.parse(readFileSync((process.env.A35==='1'?'cache/a35/':'cache/a34/')+tag+'.json'));
 const med=list=>{
   const a=list.toSorted((a,b)=>a-b);
   return (a[Math.floor((a.length-1)/2)]+a[Math.floor(a.length/2)])/2;

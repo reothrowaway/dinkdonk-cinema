@@ -1,6 +1,6 @@
 // Rainy out10t only. State comes from the QA lobby's existing simulation.
 // Decoding and layer preparation happen outside the drawing loop.
-export async function createLobbyWorld({art,world,camEl,lights,attach,held,grip,fail}){
+export async function createLobbyWorld({art,world,camEl,lights,attach,held,grip,fail,scene}){
   const front=new Image(),canvas=document.createElement('canvas'),images=new Map();
   canvas.id='gl-walkers';
   canvas.addEventListener('webglcontextlost',()=>fail('context lost'),{once:true});
@@ -40,7 +40,7 @@ export async function createLobbyWorld({art,world,camEl,lights,attach,held,grip,
     precision highp float;
     precision highp usampler2D;
     uniform usampler2D nearMap, farMap;
-    uniform sampler2D faces, props;
+    uniform sampler2D faces, props, moving;
     uniform bool pollOpen;
     in vec2 world, sampleAt;
     flat in vec4 item, ab, cd;
@@ -70,11 +70,12 @@ export async function createLobbyWorld({art,world,camEl,lights,attach,held,grip,
       if(a<=0.)discard;
       vec2 p=sampleAt*2.-1.;
       vec4 c=item.y<.5 ? texture(faces,sampleAt) : item.y<1.5 ?
-        vec4(0.,0.,0.,.55*max(0.,1.-length(p))) : texture(props,sampleAt);
+        vec4(0.,0.,0.,.55*max(0.,1.-length(p))) : item.y<2.5 ? texture(props,sampleAt) : texture(moving,sampleAt);
       c.rgb=clamp(c.rgb*gain+offsetRGB*c.a,vec3(0.),vec3(c.a));
       // The DOM already contains the color of the fixed scenery. Replace
       // the sprite's occluded fraction with that color at soft edges.
-      if(a<1.){
+      if(item.y>3.5){c=vec4(c.rgb*a,0.);}
+      else if(a<1.){
         vec4 f=texelFetch(foreground,t,0);
         c.rgb=mix(f.rgb*c.a/max(f.a,.0039),c.rgb,a);
       }
@@ -90,7 +91,7 @@ export async function createLobbyWorld({art,world,camEl,lights,attach,held,grip,
   gl.useProgram(program);
   const loc=n=>gl.getUniformLocation(program,n);
   const camera=loc('camera'),halfView=loc('halfView'),pollOpen=loc('pollOpen');
-  ['faces','nearMap','farMap','props','foreground'].forEach((n,i)=>gl.uniform1i(loc(n),i));
+  ['faces','nearMap','farMap','props','foreground','moving'].forEach((n,i)=>gl.uniform1i(loc(n),i));
   gl.enable(gl.BLEND);gl.blendFunc(gl.ONE,gl.ONE_MINUS_SRC_ALPHA);
   const stride=22, buffer=gl.createBuffer(), vertices=new Float32Array(4096*6*stride);
   gl.bindBuffer(gl.ARRAY_BUFFER,buffer);
@@ -152,6 +153,8 @@ export async function createLobbyWorld({art,world,camEl,lights,attach,held,grip,
     return pieces.filter(s=>s.uv);
   }
   const fixtures=await loadRoom();
+  const {createScenery}=await import('./gl-lobby-scenery.js');
+  const scenery=await createScenery(gl,scene,fail);
   gl.uniform2f(halfView,960,540);
   const none=[0,0,0,0,0,0,0,0],white=[1,1,1],unit={u0:0,v0:0,u1:1,v1:1},corners=[0,1,2,2,1,3];
   let n=0,ready=0,waiting=0,people=0,clip=none,frameScale=0,view,stamp;
@@ -161,8 +164,8 @@ export async function createLobbyWorld({art,world,camEl,lights,attach,held,grip,
     const ox=pose?.x??0,oy=pose?.y??0;
     for(const i of corners){
       const u=i&1,v=i>>1,X=(x+w*u)*sx,Y=(y+h*v)*sy;
-      const py=oy+X*s+Y*c;
-      vertices[n++]=ox+X*c-Y*s;
+      const py=oy+X*s+Y*c+(pose?.skewY||0)*X;
+      vertices[n++]=ox+X*c-Y*s+(pose?.skewX||0)*Y;
       vertices[n++]=mirror?2*mirror-py:py;
       vertices[n++]=(u!==Number(flip))?uv.u1:uv.u0;
       vertices[n++]=v?uv.v1:uv.v0;
@@ -355,7 +358,7 @@ export async function createLobbyWorld({art,world,camEl,lights,attach,held,grip,
     observer.observe(world,{childList:true});
   }
   camEl.append(front,canvas);
-  const items=[];
+  const items=[],runs=[];
   function draw({actors,cam,scale,t,standee}){
     if(gl.isContextLost())return;
     stamp=t;
@@ -376,8 +379,16 @@ export async function createLobbyWorld({art,world,camEl,lights,attach,held,grip,
     items.length=0;
     for(const f of fixtures)if(f.role!=='poll-up'||standee)items.push(f);
     for(const w of actors)if(!w.gone&&w.emName&&w.glPose)items.push(w);
+    scenery.collect(items,t,cam);
     items.sort((a,b)=>a.z-b.z);
+    runs.length=0;
     for(const f of items){
+      if(f.texture){
+        if(!f.pose&&(f.x+f.w<view.left||f.x>view.right||f.y+f.h<view.top||f.y>view.bottom))continue;
+        if(!runs.length||runs.at(-1).tex!==f.texture)runs.push({tex:f.texture,start:n/stride});
+        quad(f.x,f.y,f.w,f.h,f.uv,f.z,f.plus?4:3,f.alpha,f.pose);
+        continue;
+      }
       if(!f.uv){actor(f);continue}
       if(f.x+f.w<view.left||f.x>view.right||f.y+f.h<view.top||f.y>view.bottom)continue;
       quad(f.x,f.y,f.w,f.h,f.uv,f.z,2,f.role==='fade'?cam.mqa??1:1);
@@ -388,13 +399,22 @@ export async function createLobbyWorld({art,world,camEl,lights,attach,held,grip,
     gl.clearColor(0,0,0,0);gl.clear(gl.COLOR_BUFFER_BIT);
     if(n){
       gl.bufferData(gl.ARRAY_BUFFER,vertices.subarray(0,n),gl.DYNAMIC_DRAW);
-      gl.drawArrays(gl.TRIANGLES,0,n/stride);
+      // Only a scenery change needs a texture bind. Walkers and fixtures
+      // between two sheets can share the previous draw.
+      gl.activeTexture(gl.TEXTURE5);
+      if(!runs.length)runs.push({tex:scenery.blank,start:0});
+      for(let i=0;i<runs.length;i++){
+        const start=i?runs[i].start:0,end=runs[i+1]?.start??n/stride;
+        gl.bindTexture(gl.TEXTURE_2D,runs[i].tex);
+        gl.drawArrays(gl.TRIANGLES,start,end-start);
+      }
+      gl.activeTexture(gl.TEXTURE0);
     }
     if(!draw.checked){
       if(gl.getError()!==gl.NO_ERROR)throw Error('drawing room');
       draw.checked=true;
     }
   }
-  return {draw,nameWidth,stats:()=>({people,ready,waiting,quads:n/(6*stride),pollOpen:pollOpenNow,
+  return {draw,nameWidth,stats:()=>({people,ready,waiting,scenery:scenery.stats(),quads:n/(6*stride),pollOpen:pollOpenNow,
     atlas:atlas.stats(),size:[canvas.width,canvas.height]})};
 }

@@ -2,17 +2,19 @@
 import fs from 'node:fs';
 import {gunzipSync} from 'node:zlib';
 import assert from 'node:assert/strict';
-const root='cache/a34/';
+const root=(process.env.A35==='1'?'cache/a35/':'cache/a34/');
 const prefix=process.argv[2]==='qa'?'qa-':'';
 const edge=['dom','gl','gl','dom','dom','gl'].map((arm,i)=>'final-'+(i+1)+'-'+arm);
-const tags=[...edge,...['30','60','unlimited'].flatMap(rate=>['obs-'+rate+'-1-dom','obs-'+rate+'-2-gl'])].map(tag=>prefix+tag);
+const group=process.argv[3];
+if(group)assert(/^[a-z]+$/.test(group));
+const tags=group?[prefix+group+'-1-dom',prefix+group+'-2-gl']:[...edge,...['30','60','unlimited'].flatMap(rate=>['obs-'+rate+'-1-dom','obs-'+rate+'-2-gl'])].map(tag=>prefix+tag);
 const get=tag=>JSON.parse(fs.readFileSync(root+tag+'.json'));
 function csv(file,keys,rows){
   const cells=rows.map(r=>keys.map(k=>r[k]??''));
   for(const row of cells)for(const v of row){
     assert(Number.isFinite(v)||typeof v==='string'&&/^[a-z0-9-]*$/.test(v));
   }
-  fs.writeFileSync(root+prefix+file,[keys,...cells].map(row=>row.join(',')).join('\n')+'\n');
+  fs.writeFileSync(root+prefix+(group?group+'-':'')+file,[keys,...cells].map(row=>row.join(',')).join('\n')+'\n');
 }
 // Count distinct presented sequences whose own full-presentation
 // report had missing content. Other missing reports still count in missing.
@@ -66,6 +68,6 @@ const dumps=tags.flatMap(visit=>{
 csv('tiles.csv','visit name pool activePool pollTiles'.split(' '),dumps);
 console.log(windows.length,'windows and',dumps.length,'memory samples');
 for(const arm of ['dom','gl']){
-  const rows=windows.filter(r=>r.visit.startsWith(prefix+'final-')&&r.visit.endsWith('-'+arm)&&r.name.startsWith('out'));
+  const rows=windows.filter(r=>r.visit.startsWith(prefix+(group||'final')+'-')&&r.visit.endsWith('-'+arm)&&r.name.startsWith('out'));
   console.log(arm,'returns (callback / trace main gap, ms)',rows.map(r=>[r.worst,r.mainGap]));
 }
