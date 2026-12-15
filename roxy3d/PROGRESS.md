@@ -5374,3 +5374,24 @@ the portable OBS at 30/60/uncapped. Claude reviews and ships.
   Decoded 327 frames, including 149 after the fade, with no progressive fill. The auditorium color shift at
   frame 164 matched the scheduled switch from 35 mm midnight to Chrome & cyan. See [NOTES-40](NOTES-40-room-preload.md).
 - Portable settings restored and test processes stopped. Branch only, no deployment.
+
+## 15 Dec 2026 - Loading screen for both rooms live everywhere (Claude)
+
+Owner: no black screen with images painting in on a fresh load; go straight to the fully loaded room. Astra job 40
+(`experimental/room-preload`, b614c8b0 + review fixes 1261ce2a, notes `roxy3d/NOTES-40-room-preload.md`) merged to main
+81afd4f0 (backups `backups/preload-15dec2026/`). `shared/room-loading.js`: a DinkDonk Cinemas neon card covers each
+room until every first-frame image is loaded and decoded, the GL room (or HTML fallback) has drawn and the first
+audience is ready, then one fade. `?loading=black` plain black cover, `?loading=0` off, `?preload=1` other-room cache
+warming (off: no measured gain). Memory: moving street sprites held as page-local blobs, ~39 MB raw (snow) to ~206 MB
+(rain) at 2x.
+- Independent Opus review (draft vs card, all four load videos frame by frame): pass with fixes; fixed by Astra
+  (DONK spacing, card outside the cinema-look filter, mascot, steady captions). One-frame color step in the
+  auditorium ~3 s after reveal = the filter director's first look change (normal).
+- Checked by Claude on test ports with real chat: lobby revealed GL room at ~9 s (headless), auditorium ~2.3 s, no
+  placeholder or broken images, no page errors. Hosted deployed: all 14,816 files match by SHA-256. Zip rebuilt
+  (1,555 MB, sha256 3ed8f464b715ee13…), its pages = live; fresh-extract smoke: auditorium reveal 2.2 s and lobby 6.4 s
+  on a warm server, lobby 8.8 s after a cold server restart.
+- Open: the very first run of a freshly unpacked zip holds the auditorium cover ~36 s, until the server's first
+  dinkdonk.mov data fetch lands (no `cache/dinkdonk-<port>.json` yet; the card waits for the poster/film data). The
+  owner's server has its cache, so not seen there. Possible fix: cap that wait (~10 s) and let posters use their text
+  fallback.
