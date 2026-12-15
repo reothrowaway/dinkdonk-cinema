@@ -12,19 +12,25 @@ const [rate,label,...arms]=process.argv.slice(2);
 const edge=rate==='edge', picture=label==='picture';
 assert(['edge','30','60','unlimited'].includes(rate)&&/^[a-z0-9-]+$/.test(label));
 assert(arms.length&&arms.every(x=>['dom','gl'].includes(x)));
-const dir='cache/a33/',out=dir+label, base='http://127.0.0.1:18782';
+const dir='cache/a34/',out=dir+label, base='http://127.0.0.1:18782';
 const debug='http://127.0.0.1:'+(edge?18786:18789);
 const get=async what=>(await fetch(debug+'/json/'+what,{signal:AbortSignal.timeout(1800)})).json();
 const save=(name,data)=>fs.writeFileSync(out+name,JSON.stringify(data));
 const query='?everyone=1&xmas=0&fit=cover&relay=127.0.0.1:18781&bridge=0&flybridge=127.0.0.1:18783&ctl=0&director=0&uncap=1';
 const domURL=base+'/lobby-qa.html'+query;
-function guard(){
+async function guard(){
   const lines=fs.readFileSync('../standby/WORKING-ON.md','utf8').split('\n');
-  assert(lines.some(s=>s.startsWith('Codex job 33')&&s.includes('TIMING')));
-  assert(!lines.some(s=>!s.startsWith('Codex job 33')&&/headless|TIMING/i.test(s)));
+  assert(lines.some(s=>s.startsWith('Codex job 34')&&s.includes('TIMING')));
+  assert(!lines.some(s=>!s.startsWith('Codex job 34')&&/headless|TIMING/i.test(s)));
   const check=(cmd,args)=>execFileSync(cmd,args,{encoding:'utf8',windowsHide:true});
   assert(!/blender\.exe/i.test(check('nvidia-smi',[])));
-  const used=Number(check('bash',['roxy3d/tools/codex-usage.sh']).match(/weekly used: ([\d.]+)%/)?.[1]);
+  let used;
+  // A session log can be mid-write. Never proceed on a missing reading.
+  for(let i=0;i<4;i++){
+    used=Number(check('bash',['roxy3d/tools/codex-usage.sh']).match(/weekly used: ([\d.]+)%/)?.[1]);
+    if(Number.isFinite(used))break;
+    await sleep(1800);
+  }
   console.log('weekly',used);assert(used<75);
 }
 let p,browser,child,layers=[],complete,poll,errors=[],captures=[];
@@ -82,7 +88,7 @@ async function load(gl){
   await until(async()=>{let s=await state();return s.live&&s.walkers>9&&s.video[0]===3840&&!s.video[2]},'real crowd and 4K video',40);
   await sleep(7000);
   const s=await state();console.log('start',gl?'gl':'dom',s,errors.slice(0,2));
-  assert.deepEqual(s.size,[2560,1440,1]);assert.equal(s.panes,4);assert(s.cards>=56);
+  assert.deepEqual(s.size,[2560,1440,1]);assert.equal(s.panes,gl?1:4);assert(s.cards>=14*s.panes);
   await p.call('DOM.getDocument',{depth:0});
   await p.call('LayerTree.enable');
   await sleep(600);
@@ -112,7 +118,7 @@ async function timed(gl,tag,memory=false){
     if(dump && memory){
       const offset=name.startsWith('out')?1900:name.startsWith('wide')&&name!=='wide'?500:ms*.65;
       await sleep(offset);
-      const r=await browser.call('Tracing.requestMemoryDump',{levelOfDetail:tag.includes('-1-')||tag.includes('-2-')?'detailed':'light',deterministic:false});
+      const r=await browser.call('Tracing.requestMemoryDump',{levelOfDetail:'light',deterministic:false});
       assert(r.success);
     }
     await sleep(Math.max(0,ms-(await ev('performance.now()')-t0)));
@@ -121,7 +127,7 @@ async function timed(gl,tag,memory=false){
     const ts=await ev('times33.splice(0,Math.max(0,times33.length-1)).concat(times33)'),s=await state();
     const gaps=ts.slice(1).map((t,i)=>t>=t0&&t<t1?t-ts[i]:null).filter(t=>t!==null).sort((a,b)=>a-b);
     const n=ts.filter(t=>t>=t0&&t<t1).length;
-    assert(n&&gaps.length&&s.live&&s.video[0]===3840&&!s.video[2]&&!s.loss&&s.panes===4);
+    assert(n&&gaps.length&&s.live&&s.video[0]===3840&&!s.video[2]&&!s.loss&&s.panes===(gl?1:4)&&s.cards>=14*s.panes);
     const row={name,n,ms:round(t1-t0),fps:round(n*1000/(t1-t0)),p95:round(gaps[Math.ceil(.95*gaps.length)-1]),worst:round(gaps.at(-1)),
       main:round(1000*(b.main-a.main)/n),gpu:round(1000*(b.gpu-a.gpu)/n),layers:layers.length,...s};
     console.log(tag,name,row.fps,s.zoom,row.worst);
@@ -133,6 +139,10 @@ async function timed(gl,tag,memory=false){
   for(let i=1;i<=(memory?1:3);i++){
     await take('in'+i,2500,true);
     await take('hold'+i,3000,undefined,i===1);
+    if(memory&&edge&&['-1-dom-tiles','-2-gl-tiles'].includes(tag)){
+      const im=await p.call('Page.captureScreenshot',{format:'png',fromSurface:true});
+      fs.writeFileSync(out+tag+'.png',Buffer.from(im.data,'base64'));
+    }
     await take('out'+i,2500,false,true);
     await take('wide'+i,3000,undefined,memory);
   }
@@ -157,7 +167,7 @@ async function timed(gl,tag,memory=false){
     const end=limit>=raw.length?raw.length:raw.indexOf(10,limit);
     const next=end<0?raw.length:end+1;
     for(const line of raw.toString('utf8',off,next).split('\n')){
-      if(!/"name"\s*:\s*"(?:PipelineReporter|(?:begin|end)(?:wide|in|out|hold)\d?)"|"allocators"\s*:/.test(line))continue;
+      if(!/"name"\s*:\s*"(?:BeginMainThreadFrame|PipelineReporter|(?:begin|end)(?:wide|in|out|hold)\d?)"|"allocators"\s*:/.test(line))continue;
       events.push(JSON.parse(line.trim().replace(/^.*?"traceEvents":\s*\[/,'').replace(/\],"metadata":.*$/,'').replace(/,$/,'')));
     }
     off=next;
@@ -172,12 +182,37 @@ async function timed(gl,tag,memory=false){
     const inside=e=>e.ts>=lo&&e.ts<hi;
     const r=reports.filter(inside).map(report);
     row.reports=r.length;row.missing=r.filter(f=>f.has_missing_content).length;row.rasterMiss=r.some(f=>'checkerboarded_needs_raster' in f)?r.filter(f=>f.checkerboarded_needs_raster).length:null;
+    // Full presentation only, deduplicated by source, tree and frame sequence.
+    // Partial reports can refer to the same sequence. Do not count those twice.
+    if(!memory){
+      // Some CEF exports attribute the only reporting tree to a service PID.
+      const own=r;
+      const ids=new Set();
+      for(const f of own)if(f.state==='STATE_PRESENTED_ALL'){
+        assert(Number.isFinite(f.frame_sequence));
+        ids.add([f.frame_source,f.layer_tree_host_id,f.frame_sequence].join('/'));
+      }
+      row.presented=ids.size;
+      row.droppedReports=own.filter(f=>f.state==='STATE_DROPPED').length;
+      const starts=events.filter(e=>e.pid===mark.pid&&e.tid===mark.tid&&e.name==='BeginMainThreadFrame'&&inside(e)).map(e=>e.ts).sort((a,b)=>a-b);
+      row.mainGap=round(starts.reduce((gap,t,i)=>i?Math.max(gap,t-starts[i-1]):gap,0)/1000);
+      assert(row.presented>0&&row.mainGap>0,'missing compositor or page trace');
+    }
     for(const e of dumps.filter(inside)){
-      if(e.pid!==mark.pid)continue;
+      if(edge&&e.pid!==mark.pid)continue;
       const a=e.args.dumps.allocators;
       if(!a['cc/tile_memory']||Object.keys(a).some(k=>/DesktopNativeWidgetAura|LocationBarView/.test(k)))continue;
       const size=k=>parseInt(a[k].attrs.size.value,16)/1048576;
+      const providers=Object.keys(a).filter(k=>k.startsWith('cc/tile_memory/provider_')&&k.split('/').length===3);
+      if(!providers.length&&e.pid!==mark.pid)continue;
+      const active=providers.filter(k=>Object.keys(a).some(l=>l.startsWith(k+'/')&&(gl?l.includes("id='plate'"):l.includes("class='prop'"))));
+      if(!active.length&&e.pid!==mark.pid)continue;
       row.pool=Math.max(row.pool||0,round(size('cc/tile_memory')));
+      if(active.length===1){
+        row.activePool=round(size(active[0]));
+        const tileKeys=Object.keys(a).filter(k=>k.startsWith(active[0]+'/')&&k.split('/').length===4);
+        row.pollTiles=round(tileKeys.filter(k=>/poll-render-|pscr|Synthesized Clip/.test(k)).reduce((n,k)=>n+size(k),0));
+      }
       for(const k in a)if(k.startsWith('cc/tile_memory/')&&k.split('/').length===4&&/IMG|#plate|foreground/.test(k)){
         const key=k.includes('foreground')?'foreground':k.includes('plate')?'plate':'otherImg';
         row[key]=round((row[key]||0)+size(k));
@@ -186,7 +221,7 @@ async function timed(gl,tag,memory=false){
     if(row.pool!=null)console.log(row.name,row.pool,row.plate,row.foreground,row.otherImg,row.missing);
   }
   save(tag+'.json',rows);
-  assert((memory||rows.every(r=>r.reports>0))&&(!memory||rows.some(r=>r.pool>0)),'missing trace coverage');
+  assert((memory||rows.every(r=>r.reports>0))&&(!memory||rows.find(r=>r.name==='hold1').pool>0),'missing trace coverage');
   assert(!errors.length,'console errors');
 }
 async function stills(gl){
@@ -210,7 +245,7 @@ async function stills(gl){
   }
 }
 try{
-  guard();
+  await guard();
   fs.mkdirSync(dir,{recursive:true});
   const draftFile=process.env.A33_DRAFT_FILE||'../standby-perf14/cache/poll-draft-18782.json';
   const draft=JSON.parse(fs.readFileSync(draftFile)).drafts.local;
@@ -236,16 +271,18 @@ try{
   assert((await fetch(base+'/dd/draft',{method:'POST',headers:{'content-type':'application/json','x-dd-draft':'1'},body:JSON.stringify(draft)})).ok);
   if(arms[0]==='gl')await load(false);
   for(const [i,arm] of arms.entries()){
-    if(i)guard();
-    if(i)await p.call('LayerTree.disable');
+    if(i)await guard();
+    if(i||arms[0]==='gl')await p.call('LayerTree.disable');
     const gl=arm==='gl';
     await load(gl);
     if(picture)await stills(gl);
     else {
-      const tag='-'+(i+1)+'-'+arm;
+      const first=Number(process.env.A34_FIRST||1);
+      assert(Number.isSafeInteger(first)&&first>=1);
+      const tag='-'+(i+first)+'-'+arm;
       await timed(gl,tag);
       // Dedicated post-tour memory replay. Dumps can stall rendering.
-      if(edge)await timed(gl,tag+'-tiles',true);
+      await timed(gl,tag+'-tiles',true);
     }
   }
 }catch(e){

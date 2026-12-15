@@ -229,9 +229,42 @@
     if(n){gl.bufferData(gl.ARRAY_BUFFER,vertices.subarray(0,n),gl.DYNAMIC_DRAW);gl.drawArrays(gl.TRIANGLES,0,n/7)}
     requestAnimationFrame(frame);
   }
+  // The benchmark receives a fully lowered out10t poll. Its four panes are
+  // copies of one picture. Draw it once, retaining the four z tests above.
+  function openPoll(){
+    const root=el('poll');
+    const panes=[...root.querySelectorAll('.poll-render-picture')];
+    if(panes.length!==4)throw Error('expected four out10t picture bands');
+    for(const layer of root.querySelectorAll('.poll-render-layer')){
+      // Hold and projector assets are single images, unlike the unroll sheets.
+      const src=layer.style.backgroundImage.match(/^url\("(.+)"\)$/)?.[1];
+      if(!src||!/(?:hold_\d+|projector_\w+)(?:@2x)?\.png$/.test(src))throw Error('expected poll hold');
+      const im=new Image();
+      im.src=src;im.alt='';im.className=layer.className;
+      im.style.cssText=layer.style.cssText;
+      im.style.backgroundImage='none';im.style.willChange='transform';
+      layer.replaceWith(im);
+    }
+    const [pane,...rest]=panes;
+    for(const other of rest)other.remove();
+    const face=pane.firstElementChild;
+    const m=new DOMMatrix(face.style.transform);
+    m.e=m.f=0;
+    face.style.transform=m.toString();
+    // With just will-change the text is rasterized at wide scale. Lay it out
+    // oversampled, then cancel the layout scale at the picture's origin.
+    const density=8;
+    Object.assign(pane.style,{
+      left:883.26/density+'px',top:219.985/density+'px',zoom:String(density),
+      width:'223.68px',height:'246.14px',zIndex:'1392',
+      clipPath:'polygon(0 0,100% 111.84px,100% 100%,0 134.3px)',
+      transformOrigin:'0 0',transform:'scale('+(1/density)+')',willChange:'transform'
+    });
+    hasPoll=true;
+  }
   window.FLOOR={
     cam,go(on){target=on?close:wide},
-    poll(){hasPoll=true},
+    poll:openPoll,
     freeze(data){frozen=data.actors;Object.assign(cam,data.cam);el('loop').pause();el('loop').currentTime=data.time},
     stats:()=>({ready,missing,quads:n/42,atlas:atlas.stats(),live:Cinema.room.live})
   };

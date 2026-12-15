@@ -12,9 +12,9 @@ def inspect(hwnd, lp):
         title, cls = c.create_unicode_buffer(512), c.create_unicode_buffer(128)
         u.GetWindowTextW(hwnd,title,512)
         u.GetClassNameW(hwnd,cls,128)
-        if cls.value.startswith('Qt') and 'OBS' in title.value and 'A33' in title.value:
+        if cls.value.startswith('Qt') and 'OBS' in title.value and 'A34' in title.value:
             windows.append(hwnd)
     return True
 u.EnumWindows(inspect,0)
-assert len(windows)==1, 'Expected one A33 OBS window'
+assert len(windows)==1, 'Expected one A34 OBS window'
 assert u.PostMessageW(windows[0],0x10,0,0)

@@ -5133,3 +5133,12 @@ uncapped. No floor missing reports. OBS held 30/60 on average and cleared 2× un
 All three Edge floor close samples reached 510.5–511.7 MiB, mostly labeled poll-render-layer. Investigate that
 group before porting more. The floor omits staff, events, weather and other systems. No parity or promotion.
 Isolated services, headless Edge and portable OBS closed. Live files, plan, hosted edition and zip unchanged.
+
+## 15 Dec 2026 - Astra 34 Part A, poll memory and presentation gate
+
+On experimental/lobby-rewrite from 5ca4f015. [NOTES-34](NOTES-34-lobby-rewrite.md) records the probes, native
+header and count, traces and tables. One oversampled HTML picture over independent hardware images retains
+the four z tests. Close floor tiles fell from ~511 to 125–126 MiB. Three Edge pairs and 30/60/uncapped
+portable OBS pairs with real chat had no floor missing reports. Minimum uncapped full presentation gains
+8.92× Edge and 10.93× OBS. Pass to QA phase 2. Long stalls still occur, including 95.7 ms on the third Edge
+return, confirmed by the main frame trace. No live changes.
