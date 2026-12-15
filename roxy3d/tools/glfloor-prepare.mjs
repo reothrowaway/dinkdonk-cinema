@@ -4,7 +4,8 @@ import path from 'node:path';
 import assert from 'node:assert/strict';
 const [rate]=process.argv.slice(2);
 assert(['30','60','unlimited'].includes(rate));
-const root=path.resolve('cache/a34/obs'), base=path.resolve('../standby/roxy3d/qa-night/obs-portable');
+const name=process.env.A35==='1'?'A35':'A34';
+const root=path.resolve('cache/'+name.toLowerCase()+'/obs'), base=path.resolve('../standby/roxy3d/qa-night/obs-portable');
 const cfg='config/obs-studio/';
 const original=file=>fs.readFileSync(path.join(base,cfg,file),'utf8').replace(/^\uFEFF/,'');
 function put(file,data){
@@ -21,18 +22,18 @@ for(const dir of ['data','obs-plugins']){
 fs.writeFileSync(root+'/portable_mode.txt','');
 for(const file of ['global.ini','user.ini']){
   put(file,original(file).replace(/^(Profile|ProfileDir|SceneCollection|SceneCollectionFile)=.*$/gm,
-    (s,k)=>k+'=A34'+(s.endsWith('.json')?'.json':'')));
+    (s,k)=>k+'='+name+(s.endsWith('.json')?'.json':'')));
 }
 const rec=root.replaceAll('\\','/')+'/recordings';
 let ini=original('basic/profiles/QA/basic.ini');
-for(const [k,v] of Object.entries({Name:'A34',OutputCX:2560,OutputCY:1440,FilePath:rec,RecFilePath:rec,FFFilePath:rec,
+for(const [k,v] of Object.entries({Name:name,OutputCX:2560,OutputCY:1440,FilePath:rec,RecFilePath:rec,FFFilePath:rec,
   VBitrate:10000,StreamEncoder:'nvenc',RecQuality:'Stream',RecFormat2:'mkv'})){
   assert(ini.includes('\n'+k+'='));
   ini=ini.replace(new RegExp('^'+k+'=.*$','gm'),k+'='+v);
 }
-put('basic/profiles/A34/basic.ini',ini);
+put('basic/profiles/'+name+'/basic.ini',ini);
 const sc=JSON.parse(original('basic/scenes/OwnerCopy2.json'));
-sc.name='A34';
+sc.name=name;
 sc.current_scene=sc.current_program_scene='DinkDonk Lobby';
 delete sc.modules['scripts-tool'];
 for(const key of Object.keys(sc))if(/^(Desktop|Aux)AudioDevice/.test(key))delete sc[key];
@@ -51,5 +52,5 @@ for(const s of sc.sources){
     });
   }
 }
-put('basic/scenes/A34.json',sc);
+put('basic/scenes/'+name+'.json',sc);
 put('plugin_config/obs-websocket/config.json',{server_enabled:false,first_load:false,alerts_enabled:false});

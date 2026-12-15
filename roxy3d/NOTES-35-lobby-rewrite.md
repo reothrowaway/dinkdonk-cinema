@@ -124,3 +124,95 @@ GL had 3 of 15351 presented with missing content, including 2 of 6060 during tra
 | hold | 73.15 / 485.52 | 6.64× | 73.04 / 476.08 | 6.52× | 16.80 / 2.80 | 25.50 / 12.20 | 13.51 / 2.02 | 4.34 / 1.70 | 2 / 1 |
 | out | 68.14 / 426.67 | 6.26× | 67.22 / 419.21 | 6.24× | 19.40 / 3.70 | 33.50 / 50.90 | 14.61 / 2.31 | 8.01 / 1.99 | 7 / 0 |
 | wide again | 61.05 / 314.04 | 5.14× | 61.05 / 310.60 | 5.09× | 25.40 / 4.80 | 32.30 / 9.50 | 16.32 / 3.14 | 10.67 / 2.62 | 12 / 0 |
+
+## C. First full-room gate on bf4179fb
+
+[Full wide comparison](NOTES-35-evidence/room-wide.png) and [full 2.6× close comparison](NOTES-35-evidence/room-close.png), each a native 2560×1440 HTML frame above GL. Same paused room and camera. Name chips and speech are hidden only for frozen pictures. The close here follows a real walker, separate from the 3.97× poll hold in the tour. The TV label, neon, poll, signs, ticket counter and rain remain legible. Differences include the hard edges of some masked sprites, a few pixels of marquee type placement, the dog and some emote poses. No claim of identical motion or every depth crossing. The companion HTML view in a freeze uses the one-pane poll layout so the camera and crowd can stay fixed. All measured HTML controls have the original four panes.
+
+[Per-window counts](NOTES-35-evidence/first-qa-windows.csv) and [tile pools](NOTES-35-evidence/first-qa-tiles.csv). Six Edge visits in HTML, GL, GL, HTML, HTML, GL order. One pair per cap in isolated portable OBS. Each visit uses a six-second wide and three cycles of 2.5 seconds in, three seconds close, 2.5 seconds out and three seconds recovering. Each has a separate replay for light memory dumps, including one close hold. Real chat varies across visits. A saved eight-option draft drives the poll. The normal film card animation continues. Automatic events, the camera director and looks are off.
+
+Read each pair as HTML / GL. Rates use counts divided by actual marked time within a visit, then the median across visits. Ratios divide those medians. Main is renderer thread CPU and GPU process is CPU time in the browser's GPU process, both in ms per callback. GPU process time can span several threads. These are separate from physical GPU time and from OBS output FPS. P95 is the median window p95 callback gap and worst is the maximum gap in ms. Layers are end-of-window counts. Memory is the close tile pool in MiB. Presented counts deduplicate fully presented reports by source, tree and sequence within each window. Raw misses also include partial and dropped reports. The travel subtotal includes approaches and returns only.
+
+### Edge
+
+| Visit | Crowd | Layers | Tile pool | Poll labels | Raw misses | Reports |
+|---|---:|---:|---:|---:|---:|---:|
+| qa-final-1-dom | 52–56 | 306–365 | 302.88 | 49.91 | 39 | 6124 |
+| qa-final-2-gl | 50–53 | 27–38 | 111.11 | 70.23 | 2 | 32346 |
+| qa-final-3-gl | 53–55 | 28–37 | 105.36 | 63.64 | 4 | 34380 |
+| qa-final-4-dom | 53–55 | 306–352 | 260.23 | 63.90 | 18 | 6259 |
+| qa-final-5-dom | 51–55 | 300–363 | 255.76 | 61.59 | 30 | 6265 |
+| qa-final-6-gl | 53–55 | 28–38 | 102.70 | 60.81 | 4 | 34987 |
+
+DOM had 38 of 8344 presented with missing content, including 9 of 3169 during travel. Layers 300–365, median close 260.23 MiB.
+
+GL had 5 of 49807 presented with missing content, including 4 of 19260 during travel. Layers 27–38, median close 105.36 MiB.
+
+| View | Callbacks/s | Ratio | Presented/s | Ratio | p95 | Worst | Main | GPU process | Presented missing |
+|---|---:|---:|---:|---:|---:|---:|---:|---:|---:|
+| wide | 81.33 / 458.89 | 5.64× | 80.83 / 448.72 | 5.55× | 16.30 / 3.60 | 36.60 / 15.00 | 12.13 / 2.15 | 7.23 / 2.22 | 0 / 0 |
+| in | 69.23 / 432.81 | 6.25× | 68.87 / 416.45 | 6.05× | 22.60 / 3.80 | 80.90 / 64.70 | 14.31 / 2.26 | 6.89 / 1.93 | 7 / 3 |
+| hold | 74.98 / 532.22 | 7.10× | 74.65 / 519.12 | 6.95× | 17.40 / 2.80 | 28.90 / 14.50 | 13.20 / 1.84 | 4.17 / 1.65 | 6 / 0 |
+| out | 70.60 / 446.81 | 6.33× | 70.07 / 436.96 | 6.24× | 19.50 / 3.50 | 31.80 / 33.20 | 14.09 / 2.20 | 7.09 / 1.95 | 2 / 1 |
+| wide again | 63.65 / 329.07 | 5.17× | 63.65 / 325.86 | 5.12× | 24.00 / 4.80 | 38.20 / 38.70 | 15.56 / 2.98 | 10.19 / 2.39 | 23 / 1 |
+
+### Portable OBS 30
+
+| Visit | Crowd | Layers | Tile pool | Poll labels | Raw misses | Reports |
+|---|---:|---:|---:|---:|---:|---:|
+| qa-obs-30-1-dom | 47–55 | 319–352 | 409.33 | 59.35 | 6 | 2330 |
+| qa-obs-30-2-gl | 55–55 | 30–40 | 104.50 | 62.03 | 2 | 2337 |
+
+DOM had 3 of 1157 presented with missing content, including 3 of 449 during travel. Layers 319–352, median close 409.33 MiB.
+
+GL had 1 of 1168 presented with missing content, including 1 of 450 during travel. Layers 30–40, median close 104.50 MiB.
+
+| View | Callbacks/s | Ratio | Presented/s | Ratio | p95 | Worst | Main | GPU process | Presented missing |
+|---|---:|---:|---:|---:|---:|---:|---:|---:|---:|
+| wide | 30.05 / 29.99 | 1.00× | 30.05 / 29.99 | 1.00× | 37.00 / 37.20 | 41.40 / 41.00 | 12.52 / 3.63 | 12.74 / 6.09 | 0 / 0 |
+| in | 29.71 / 29.87 | 1.01× | 29.71 / 29.87 | 1.01× | 37.70 / 36.80 | 65.00 / 37.90 | 16.09 / 3.52 | 10.34 / 5.89 | 2 / 1 |
+| hold | 30.06 / 30.05 | 1.00× | 30.06 / 30.16 | 1.00× | 36.40 / 36.10 | 45.30 / 38.30 | 14.24 / 3.22 | 6.39 / 4.99 | 0 / 0 |
+| out | 29.75 / 29.89 | 1.00× | 29.89 / 29.89 | 1.00× | 37.40 / 36.30 | 41.10 / 38.40 | 15.32 / 3.53 | 10.29 / 5.42 | 1 / 0 |
+| wide again | 28.77 / 29.93 | 1.04× | 28.22 / 29.49 | 1.04× | 47.20 / 36.20 | 71.80 / 79.00 | 19.46 / 4.24 | 15.78 / 6.25 | 0 / 0 |
+
+### Portable OBS 60
+
+| Visit | Crowd | Layers | Tile pool | Poll labels | Raw misses | Reports |
+|---|---:|---:|---:|---:|---:|---:|
+| qa-obs-60-1-dom | 47–54 | 303–368 | 424.23 | 92.23 | 4 | 4228 |
+| qa-obs-60-2-gl | 54–55 | 28–39 | 107.03 | 63.66 | 430 | 4683 |
+
+DOM had 2 of 1876 presented with missing content, including 1 of 722 during travel. Layers 303–368, median close 424.23 MiB.
+
+GL had 215 of 2341 presented with missing content, including 97 of 901 during travel. Layers 28–39, median close 107.03 MiB.
+
+| View | Callbacks/s | Ratio | Presented/s | Ratio | p95 | Worst | Main | GPU process | Presented missing |
+|---|---:|---:|---:|---:|---:|---:|---:|---:|---:|
+| wide | 50.52 / 59.96 | 1.19× | 50.52 / 59.96 | 1.19× | 34.80 / 20.00 | 39.80 / 23.50 | 12.67 / 2.86 | 13.52 / 4.16 | 0 / 0 |
+| in | 45.58 / 60.10 | 1.32× | 45.84 / 60.10 | 1.31× | 36.20 / 20.00 | 52.40 / 23.40 | 15.77 / 3.16 | 10.61 / 3.88 | 1 / 97 |
+| hold | 58.92 / 59.96 | 1.02× | 59.03 / 60.07 | 1.02× | 20.00 / 19.60 | 34.40 / 22.70 | 14.16 / 2.81 | 4.79 / 3.57 | 0 / 118 |
+| out | 49.47 / 59.90 | 1.21× | 49.47 / 59.77 | 1.21× | 33.80 / 19.70 | 39.70 / 40.50 | 15.33 / 3.44 | 9.66 / 3.89 | 0 / 0 |
+| wide again | 35.29 / 59.94 | 1.70× | 34.96 / 59.83 | 1.71× | 38.80 / 19.90 | 52.80 / 25.90 | 17.61 / 4.11 | 19.57 / 4.53 | 1 / 0 |
+
+### Portable OBS unlimited
+
+| Visit | Crowd | Layers | Tile pool | Poll labels | Raw misses | Reports |
+|---|---:|---:|---:|---:|---:|---:|
+| qa-obs-unlimited-1-dom | 52–56 | 307–357 | 356.45 | 60.64 | 298 | 6976 |
+| qa-obs-unlimited-2-gl | 54–56 | 27–34 | 108.73 | 66.31 | 3520 | 25733 |
+
+DOM had 121 of 2834 presented with missing content, including 83 of 1057 during travel. Layers 307–357, median close 356.45 MiB.
+
+GL had 1756 of 12807 presented with missing content, including 593 of 4950 during travel. Layers 27–34, median close 108.73 MiB.
+
+| View | Callbacks/s | Ratio | Presented/s | Ratio | p95 | Worst | Main | GPU process | Presented missing |
+|---|---:|---:|---:|---:|---:|---:|---:|---:|---:|
+| wide | 86.44 / 291.19 | 3.37× | 86.44 / 290.86 | 3.36× | 15.30 / 5.70 | 30.50 / 11.70 | 11.37 / 3.37 | 15.40 / 4.83 | 0 / 0 |
+| in | 69.74 / 326.06 | 4.68× | 69.47 / 324.07 | 4.66× | 24.10 / 5.20 | 42.00 / 12.90 | 14.13 / 3.01 | 18.10 / 4.09 | 83 / 593 |
+| hold | 74.78 / 432.68 | 5.79× | 74.56 / 430.02 | 5.77× | 17.90 / 3.60 | 30.30 / 45.20 | 13.25 / 2.27 | 12.16 / 3.20 | 38 / 1163 |
+| out | 70.07 / 336.56 | 4.80× | 70.07 / 334.97 | 4.78× | 18.00 / 4.70 | 33.80 / 11.70 | 14.11 / 2.92 | 17.57 / 3.92 | 0 / 0 |
+| wide again | 64.84 / 248.73 | 3.84× | 64.18 / 247.95 | 3.86× | 25.10 / 6.20 | 34.80 / 13.40 | 14.66 / 3.96 | 27.00 / 5.14 | 0 / 0 |
+
+**First result.** The 2× headroom condition passes in all five views. [Native poll header at the close hold](NOTES-35-evidence/hold-poll.png), separate memory replays. The oversampled single picture is sharp and free of the four-pane seam here. The other targets still fail. The 30 visit reached 40 layers. The wide recovery still costs over 2.5 ms. OBS showed large sustained missing-content bursts in approaches and holds despite much lower close tile usage. At 60, the second approach and hold had 90 consecutive incomplete presented frames. The third hold had another 90, lasting 1.5 s. The uncapped first hold had 622 from 1.58 s to the end. CEF only exposed the frame-wide flag. One possible source is the 1.5 s floating text animation in the camera world. Test that before concluding the poll is responsible.
+
+The 30 visit's first cleanup attempt refused the new window title because the helper still expected A34. The corrected helper verified the A35 title and exact portable PID and closed it before the next rate. The timing windows and memory replay were already complete. No owner OBS was used.
