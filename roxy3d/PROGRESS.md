@@ -5136,3 +5136,13 @@ in short tours" in AGENTS.md (7f53b37f).
   start). Astra job 33 (brief `roxy3d/ASTRA-33-lobby-rewrite-start.md`, Codex session
   01a276c3-d25e-7900-a538-d034df17fcec, worktree `../standby-rewrite`): plan review, phase 1 depth maps into
   `roxy3d/out10tdepth/`, phase 0 floor benchmark in headless Edge and the portable OBS; stops at 75 % Codex usage.
+- 15 Dec 2026, lobby rewrite (Claude orchestrating, same Codex session 01a276c3-d25e-7900-a538-d034df17fcec, branch
+  `experimental/lobby-rewrite`). Job 33 (6890fff8, `NOTES-33-lobby-rewrite.md`): plan review taken (63299673), depth
+  maps and baked foreground in `roxy3d/out10tdepth/`, phase 0 floor passed in the portable OBS (2.2-3x during zooms,
+  holds 60 where HTML drops to 38-54, no missing content). Job 34 (23c84832, 96144d37, `NOTES-34-lobby-rewrite.md`):
+  poll close-up tiles 511 -> 125 MiB with sharp lettering (floor now 10.9-14.6x uncapped OBS, zero missing); walkers on
+  the GPU canvas in `lobby-qa.html?glroom=1` (`shared/gl-lobby2.js`, no existing shared file edited, context-loss
+  fallback to glroom=0 checked). Full QA lobby with GL: only 1.43-1.92x uncapped OBS and more missing frames than HTML
+  during travel, because ~200 HTML layers and ~7 ms main thread per frame remain. Job 35 started (brief 0a3603d5):
+  profile what is left, move the scenery systems onto the canvas largest first, gate again; stops at 75 % Codex. Usage
+  at the start: Claude 63 %, Codex 36 %. Nothing on main, live, hosted or zip.
