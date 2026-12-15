@@ -213,6 +213,9 @@
       });
       const request = performance.getEntriesByName(new URL('/dd/data.json', location.href).href).at(-1);
       if (request?.responseStatus >= 400) resolve(); // offline titles
+      // A fresh install has no saved film list yet and the server's first dinkdonk.mov fetch can take ~30 s:
+      // reveal after 10 s anyway, the posters show their text stand-in until the list lands (owner, 15 Dec 2026)
+      setTimeout(resolve, 10000);
     }));
   }
 
