@@ -237,6 +237,11 @@ From the owner, 7-18 Nov 2026. They apply to every agent.
   loaded with real chat and transitions, a browser open, and optionally synthetic CPU/GPU load (~50%). Owner's OK to
   run his OBS and VLC for these tests (overrides "never touch the owner's live OBS" for them only): test changes go in a
   copy of his collection (rule 5), his OBS state, profile and collection are restored afterwards, recordings deleted.
+- **The pages cap their own frame rate** (owner, 15 Dec 2026: "a default 30fps cap, just like the anything else scene",
+  one global choice at the top of the control panel: 30, 60 or Uncapped). `shared/fps-cap.js` paces every animation frame
+  of the lobby and the auditorium to the cap (30 by default), stepping on whole display frames. `?fps=<0|10-240>` in a
+  screen link wins over the panel. **Uncapped perf legs must use `?fps=0`** (or the panel's Uncapped), or they measure
+  the 30 cap.
 - The owner's OBS browser sources run at a steady 30 fps on purpose (style). Never suggest changing that. Test at 60 (the
   stricter test), confirm at 30 in the portable QA OBS, and add an uncapped leg (no fps limit) to every perf pass.
   Report all three.

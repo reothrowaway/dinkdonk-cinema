@@ -46,9 +46,15 @@ function cinemaFilters(initial) {
 const names = (def) => pick('names', 'Name tags', [['always', 'Everyone (overlapping names take turns)'], ['recent', 'Only right after arriving or chatting'],
   ['off', 'Off (only jannies and the followed chatter)']], def, 'People');
 const TIMED_EVENTS = { ...bool('timedEvents', 'Timed events', true, 'Director'), card: 'events' };
+// the page's frame rate cap (owner, 15 Dec 2026: "a default 30fps cap, just like the anything else scene", 60 and
+// uncapped on the panel; "global, on the top like the ones to empty the rooms"): one choice in the panel's top bar,
+// saved for both pages (card 'top' keeps it out of Scene settings); shared/fps-cap.js paces the page, ?fps= wins
+const FPS = { ...pick('fps', 'Frame rate', [[30, '30 fps (steady, the default)'], [60, '60 fps'], [0, 'Uncapped (as fast as the PC can)']], 30,
+  'Performance', 'how often the room draws; OBS\'s own browser-source fps still applies on top'), card: 'top' };
 
 const SCHEMA = {
   lobby: [
+    FPS,
     // the street marquee's letterboard (lobby.html showMarquee): empty = the automatic film text, "-" = a blank line
     text('marquee1', 'Marquee line 1', 40, 'Marquee', 'leave empty for tonight\'s film ("NOW SHOWING · title"); type - for a blank line'),
     text('marquee2', 'Marquee line 2', 40, 'Marquee', 'leave empty for the screen and rating; type - for a blank line'),
@@ -78,6 +84,7 @@ const SCHEMA = {
     num('mistgain', 'Mist brightness', 0.1, 4, 0.1, 1, 'Weather'),
   ],
   auditorium: [
+    FPS,
     TIMED_EVENTS,
     ...cinemaFilters('1'),
     BUBSTYLE,

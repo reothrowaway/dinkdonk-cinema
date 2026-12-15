@@ -23,6 +23,7 @@
 <html lang="en">
 <head>
 <meta charset="utf-8">
+<script src="shared/fps-cap.js"></script>
 <style>html { background:#000 }</style>
 <title>DINK DONK - Screen 1</title>
 <link rel="icon" href="data:,">
@@ -4884,6 +4885,7 @@
   const currentSettings = () => Object.fromEntries(Object.entries(SETTINGS).map(([k, s]) => [k, s.get()]));
   function applySettings(values, serverTime) {
     CinemaPageLook.update(values, serverTime);
+    window.FpsCap?.fromSettings(values?.fps);   // the panel's Frame rate (30 / 60 / uncapped; ?fps= wins)
     const set = values && typeof values === 'object' ? values : {};
     for (const [k, s] of Object.entries(SETTINGS)) {
       const v = Object.hasOwn(set, k) ? set[k] : urlSettings[k];

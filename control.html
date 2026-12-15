@@ -52,7 +52,8 @@
   .seg button { min-height: 32px; padding: 5px 18px; border: 0; border-radius: 8px; background: transparent; color: var(--dim); font-weight: 600; }
   .seg button:hover { color: var(--text); background: #1d212b; border: 0; }
   .seg button.on, .seg button.on:hover { background: var(--scene); color: #0a0c12; }
-  .top-empty { margin-left: auto; }
+  .top-fps { margin-left: auto; }
+  .top-fps + .top-empty { margin-left: 0; }
   .top-empty .seg button:hover { color: var(--warn); }
   /* Reset all (owner, 10 Dec 2026): red, next to Empty */
   button.reset-all { background: #4a1a1f; border-color: #a5383f; color: #ffd9d9; font-weight: 650; }
@@ -320,6 +321,10 @@
     <!-- two buttons (owner, 15 Nov 2026); the hidden select keeps the choice for the rest of the panel -->
     <div class="scene" role="group" aria-label="Scene"><span class="scene-l">Scene</span><div class="seg"><button id="pg-lobby" class="on" title="lobby.html">Lobby</button><button id="pg-auditorium" title="auditorium.html">Auditorium</button></div><select id="page" hidden><option value="lobby">Lobby (lobby.html)</option><option value="auditorium">Auditorium (auditorium.html)</option></select></div>
     <div class="conn" id="screens">looking for open screens…</div>
+    <!-- one frame rate for both rooms (owner, 15 Dec 2026: "global ... on the top like the ones to empty the rooms");
+         saved as the fps scene setting of both pages (shared/settings.js, shared/fps-cap.js) -->
+    <div class="scene top-fps" role="group" aria-label="Frame rate for both rooms"><span class="scene-l">Frame rate</span><div class="seg" id="fpsseg">
+      <button data-fps="30" title="Both rooms draw at a steady 30 fps (the default)">30</button><button data-fps="60" title="Both rooms draw at up to 60 fps">60</button><button data-fps="0" title="Both rooms draw as fast as the PC can (OBS's own source fps still applies)">Uncapped</button></div></div>
     <!-- used a lot (owner, 28 Nov 2026): top right. Everyone leaves; chat fills the rooms again. Each one asks first. -->
     <div class="scene top-empty" role="group" aria-label="Empty the rooms"><span class="scene-l">Empty</span><div class="seg">
       <button id="clearlobby" class="room-only" title="Empties the lobby on every screen; chat fills it again">Lobby</button><button id="clearaud" class="room-only" title="Everyone leaves the auditorium on every screen; chat fills it again">Auditorium</button><button id="emptyall" title="Everyone leaves the lobby and the auditorium at once, on every screen (chat fills them again)">Both</button></div>
@@ -827,6 +832,36 @@
   const fmt = (v) => (typeof v === 'boolean' ? (v ? 'on' : 'off') : String(v));
   const optLabel = (def, v) => (def.kind === 'select' ? (def.options.find((o) => String(o[0]) === String(v))?.[1] ?? fmt(v)) : fmt(v));
   const sendSetting = (key, value) => Promise.resolve(send({ cmd: 'setting', key, value })).then(refreshSettings);
+  // the top bar's Frame rate: one choice for both rooms, stored as each page's fps setting (30 = the default)
+  {
+    const seg = $('fpsseg');
+    let fpsBusy = false;
+    const renderFps = () => {
+      const v = Number(setValues.lobby?.fps ?? 30);
+      for (const b of seg.querySelectorAll('button')) { b.classList.toggle('on', Number(b.dataset.fps) === v); b.disabled = fpsBusy || settingsUnavailable; }
+    };
+    roomSettingCards.push(renderFps);
+    seg.onclick = async (e) => {
+      const b = e.target.closest('button[data-fps]');
+      if (!b || fpsBusy) return;
+      const value = Number(b.dataset.fps);
+      fpsBusy = true; renderFps();
+      try {
+        for (const page of ['lobby', 'auditorium']) {
+          const res = await fetch('/ctl/cmd', { method: 'POST', headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ page, cmd: 'setting', key: 'fps', value }), signal: AbortSignal.timeout(3500) });
+          if (!res.ok) throw new Error('HTTP ' + res.status);
+          setValues[page] = { ...setValues[page], fps: value };
+        }
+      } catch (err) {
+        console.error('[panel] frame rate', err);
+      } finally {
+        fpsBusy = false; renderFps();
+        await refreshSettings();
+      }
+    };
+    renderFps();
+  }
   const eventNames = {
     lobby: {
       'black-hole': 'Black Hole Matinee',
