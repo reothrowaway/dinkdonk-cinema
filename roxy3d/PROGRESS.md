@@ -5172,3 +5172,7 @@ Real chat only. Forced context loss recovered to HTML. QA processes closed. No l
 ## 15 Dec 2026 | Job 36 A, Christmas GL in lobby-qa only
 
 Baked out10x9depth and selected seasonal actors and packs without changing the HTML default. Frozen comparisons and forced-loss recovery passed a first check. One real-chat Edge pair showed 5.91–8.63× presented frames and no incomplete GL travel frames. Two settled misses, 4.01 ms per callback on wide recovery and about 958 MiB in scenery textures alone still need attention. See NOTES-36-lobby-rewrite.md. No live promotion.
+
+## 15 Dec 2026 | Job 36 B, shows and flight
+
+Ran all nine QA panel cues with real chat, the rainy cloud and separate Reeducate. Shifted the Christmas Quickdraw marks after the existing path planner rejected the east target behind the tree. Verified the new pair, corrected turtle depth, checked a director follow and all 13 looks plus off. Event overlays can cover a bystander or the claw differently. See NOTES-36 for the comparisons and remaining differences. Portable A36 OBS recording in cache/a36/obs/recordings/2026-12-15 03-04-20.mkv, decoded through the populated return. No bridge or live cut. Weekly usage 39%.

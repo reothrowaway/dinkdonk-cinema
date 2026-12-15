@@ -9,7 +9,9 @@ import assert from 'node:assert/strict';
 import {rpc,sleep,until} from './walker-audit-cdp.mjs';
 
 const [rate,label,...arms]=process.argv.slice(2);
-const edge=rate==='edge', qa=label.startsWith('qa-'),depth=label==='qa-depth',freeze=depth||(label==='qa-freeze'||label==='qa-roll'||label==='qa-life'||label==='qa-reaction'),picture=label==='picture'||freeze;
+const event=process.env.A36==='1'&&process.env.A36_EVENT==='1';
+const show=event||label==='qa-looks'||label==='qa-flight';
+const edge=rate==='edge', qa=label.startsWith('qa-'),depth=label==='qa-depth',freeze=event||depth||(label==='qa-freeze'||label==='qa-roll'||label==='qa-life'||label==='qa-reaction'),picture=label==='picture'||freeze;
 assert(['edge','30','60','unlimited'].includes(rate)&&/^[a-z0-9-]+$/.test(label));
 if(depth)assert.deepEqual(arms,['gl','gl']);
 if(label==='qa-freeze')assert.deepEqual(arms,['gl']);
@@ -20,7 +22,7 @@ const dir=phase4?'cache/a36/':phase3?'cache/a35/':'cache/a34/',out=dir+label, ba
 const debug='http://127.0.0.1:'+(edge?18786:18789);
 const get=async what=>(await fetch(debug+'/json/'+what,{signal:AbortSignal.timeout(1800)})).json();
 const save=(name,data)=>fs.writeFileSync(out+name,JSON.stringify(data));
-const query='?everyone=1'+(phase4&&process.env.A36_RAIN!=='1'?'':'&xmas=0')+'&fit=cover&relay=127.0.0.1:18781&bridge=0&flybridge=127.0.0.1:18783&ctl=0&director=0&uncap=1';
+const query='?everyone=1'+(phase4&&process.env.A36_RAIN!=='1'?'':'&xmas=0')+'&fit=cover&relay=127.0.0.1:18781&bridge=0&flybridge=127.0.0.1:18783&ctl='+(event?'1':'0')+'&director=0&flyhud=0&uncap=1';
 const domURL=base+'/lobby-qa.html'+query+(qa?'&glroom=0':'');
 const glURL=qa?domURL.slice(0,-1)+'1':base+'/concepts/lobby-glfloor.html'+query;
 async function guard(){
@@ -77,9 +79,10 @@ const handler=m=>{
         });
         return true;
       };
+      window.turtleHit36=()=>!!lobbyLife.turtle?.em.getAnimations().length;
       window.freezeData35=()=>({effects:glEffects.map(({x,y,ms})=>[x,y,ms]),gnome:gnome&&P(gnome.u,gnome.v),traffic:traffic.filter(v=>!v.gone).map(v=>P(v.u,v.lane)),cat:npcs.map(n=>P(n.u,n.v))});
       window.frame34=(gl,x,y,z,mqa)=>{
-        for(const w of [...figures,...pairedDoubles.values()])w.glLabel=0;
+        if(!${event})for(const w of [...figures,...pairedDoubles.values()])w.glLabel=0;
         Object.assign(cam,{x,y,z,mqa});
         camEl.style.transform='translate('+(960-x*z)+'px,'+(540-y*z)+'px) scale('+z+')';
         camEl.style.setProperty('--mqa',String(mqa));
@@ -115,6 +118,7 @@ async function load(gl){
   await until(async()=>await ev(gl?(qa?'!!window.__glLobby2':'!!window.FLOOR'):'!!window.control33'),'page init',phase4?50:22);
   await ev(`window.loss33=[];document.addEventListener('webglcontextlost',e=>loss33.push(e.target.id),true);void 0`);
   if(!gl||qa){
+    if(event){await until(async()=>{let s=await state();return s.live&&s.walkers>9&&s.video[0]===3840&&!s.video[2]},'real crowd',50);return;}
     await ev(`for(const c of [{cmd:'director',on:false},{cmd:'settings',values:{timedEvents:false}},{cmd:'wide'},{cmd:'pollscreen',on:true}])control33({...c,page:'lobby'});
       window.CinemaPageLook?.update({filterDirector:false,cinemaFilter:'off'});void 0`);
     await sleep(4500);
@@ -378,13 +382,15 @@ try{
   await p.call('Performance.enable',{timeDomain:'timeTicks'});
   await p.call('Fetch.enable',{patterns:[{urlPattern:base+'/lobby-qa.html*',resourceType:'Document'}]});
   assert((await fetch(base+'/dd/draft',{method:'POST',headers:{'content-type':'application/json','x-dd-draft':'1'},body:JSON.stringify(draft)})).ok);
+  if(phase4&&!event)assert((await fetch(base+'/ctl/cmd',{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify({page:'lobby',cmd:'pollscreen',on:true})})).ok);
   if(!qa&&arms[0]==='gl')await load(false);
   for(const [i,arm] of arms.entries()){
     if(i)await guard();
     if(i||!qa&&arms[0]==='gl')await p.call('LayerTree.disable');
     const gl=arm==='gl';
     await load(gl);
-    if(freeze)await compareQA(i);
+    if(show)await (await import('./glfloor-show.mjs')).show({label,base,get,browser,p,ev,dir,errors,guard});
+    else if(freeze)await compareQA(i);
     else if(picture)await stills(gl);
     else {
       const first=Number(process.env.A34_FIRST||1);

@@ -310,9 +310,10 @@
   #gl-foreground, #gl-walkers { display:none; position:absolute; inset:0; width:1920px; height:1080px;
     transform-origin:0 0; pointer-events:none; will-change:transform; }
   #gl-foreground { z-index:1400; }
-  #gl-walkers { z-index:2450; }
+  #gl-walkers { z-index:1401; }
+  #stage.gl-lobby2.gl-flying :is(#gl-foreground,#gl-walkers,#gl-reactions,#gl-cloth) { display:none !important; }
   #stage.gl-lobby2 :is(#gl-foreground,#gl-walkers) { display:block; }
-  #stage.gl-lobby2 #world :is(.w,.gl-static,.walltop,.gl-duplicate,[data-item="payphone"],[data-item="gumball"],[data-item="j6"]) { display:none !important; }
+  #stage.gl-lobby2 #world :is(.w:not(.gl-performer),.gl-static,.walltop,.gl-duplicate,[data-item="payphone"],[data-item="gumball"],[data-item="j6"]) { display:none !important; }
   #stage.gl-lobby2 :is(.xa-car,.xa-shadow,.proploop,.frontdoor,.gl-piece,.splash) { display:none !important; }
   #gl-reactions { position:absolute; inset:0; transform-origin:0 0; width:1920px; height:1080px;
     pointer-events:none; z-index:85000; display:none; }
@@ -321,7 +322,7 @@
     z-index:1391; pointer-events:none; will-change:transform; }
   #stage.gl-lobby2 #gl-cloth:not([hidden]) { display:block; }
   #stage.gl-lobby2 :is(.artov,.doorglow,.veh,.mqtext,.led,.tvscr,.wetsign,.poll-render-layer,.pigeon,.gnome,.menut,
-    .items-j6,.items-fixture,.items-bridge,.items-haze,.sbeam,.ltv,[data-item]) { display:none !important; }
+    .items-j6,.items-fixture,.items-bridge,.items-haze,.sbeam,.ltv,[data-item]:not(.gl-performer *)) { display:none !important; }
   #stage.gl-lobby2 #bgimg { will-change:transform; }
   /* Reposition the small speech surfaces without repainting a screen-size tile grid. */
   #stage.gl-lobby2 .bub { will-change:transform; }
@@ -667,16 +668,38 @@
           plate:()=>'bridge-'+artImgs[0][1].split('/').pop().replace(/(@2x)?\.png$/, ''),
           world, traffic, police:POLICE, sirens }
       });
-      window.__glLobby2 = { stats: glWorld.stats };
+      window.__glLobby2 = { stats: () => ({...glWorld.stats(),draws:glDraws,flying:glFlying}) };
+      const flight = $('flyqa');
+      if (flight) watchFlight(flight);
+      else {
+        const observer = new MutationObserver(() => {
+          if (!$('flyqa')) return;
+          observer.disconnect();
+          watchFlight($('flyqa'));
+        });
+        observer.observe($('stage'), {childList:true});
+      }
       $('stage').classList.add('gl-lobby2');
     } catch (error) { fallbackWorld(error); }
   }
+  let glDraws=0, glFlying=false;
+  function watchFlight(flight) {
+    const sync=()=>{
+      const visible=flight.style.display==='block';
+      if (glFlying===visible) return;
+      glFlying=visible;
+      if (!visible) drawWorld(performance.now());
+      $('stage').classList.toggle('gl-flying',visible);
+    };
+    new MutationObserver(sync).observe(flight,{attributes:true,attributeFilter:['style']});
+    sync();
+  }
   function drawWorld(t) {
-    if (!glWorld || glFailed) return;
+    if (!glWorld || glFailed || glFlying) return;
     const actors = [...figures].filter(w => !pairedDoubles.has(w.key));
     actors.push(...pairedDoubles.values(), ...Object.values(staff));
     if (mopper) actors.push(mopper);
-    try { glWorld.draw({actors,cam,scale,t,standee:glStandee}); }
+    try { glDraws++; glWorld.draw({actors:actors.filter(w=>!w.glPerformer),cam,scale,t,standee:glStandee}); }
     catch (error) { fallbackWorld(error); }
   }
   const NAME_MODES = ['always', 'recent', 'off'];
@@ -3653,7 +3676,21 @@
       w.glGust = glGust;
       w.glLabel = clamp((w.glLabel ?? 0) + (w.nameOn ? dt : -dt) / .4, 0, 1);
     }
-    if (bodiesInGL()) {
+    // The short shows attach SVG, animated costumes and props to the original body.
+    // Let its own DOM carry those, including KO and visibility changes. Doorway
+    // crossings, dancers and the portal keep their projected GL poses.
+    if (glWorld) {
+      const role = lobbyEvents?.performer(w);
+      const html = !!(w.reeducating || w.fighting ||
+        role === 'infinity-foyer' || role === 'glyph-cascade' || role === 'marquee-photo' || role === 'quickdraw');
+      if (html !== !!w.glPerformer) {
+        w.glPerformer = html;
+        w.el.classList.toggle('gl-performer', html);
+        if (html) { w.tEl = w.tBod = null; w.vis = -1; w.z = null; }
+      }
+    }
+    const sprite = bodiesInGL() && !w.glPerformer;
+    if (sprite) {
       w.shS = 1 - Math.min(lift,26) / 52;
     } else {
       // only touch the DOM when something changed (most figures stand still most of the time)
@@ -3675,7 +3712,8 @@
     // vehicles are depth-sliced along their length, so plain depth sorting is right beside them too
     const z = eventPose?.z ?? ((w.thruZ || depth(w.u, frontV(w.u, w.v)))
       + (XMAS && w.fighting && fight?.fightAt ? 300 : 0));   // (in a doorway: stepThru says; snowball fighters in front of passers-by)
-    if (z !== w.z) { w.z = z; if (!bodiesInGL()) w.el.style.zIndex = String(z); }
+    if (z !== w.z) { w.z = z; if (!sprite) w.el.style.zIndex = String(z); }
+    if (w.glPerformer && w.nm) w.nm.style.opacity = w.nameOn ? '1' : '0';
     const out = w.v > 9.1;
     if (out !== w.out) {
       // stepping in under the roof: the umbrella folds in their hand (attached, hops along), then it's gone
@@ -3710,7 +3748,7 @@
       if (f >= w.fold.spec.frames) { w.fold.el.remove(); w.fold = null; } else if (!bodiesInGL()) sheetFrame(w.fold.el, w.fold.spec, f);
     }
     w.alpha += clamp(w.alphaT - w.alpha, -dt * 1.8, dt * 1.8);
-    if (Math.abs(w.alpha - w.vis) > 0.004) { w.vis = w.alpha; if (!bodiesInGL()) w.el.style.opacity = w.alpha.toFixed(3); }
+    if (Math.abs(w.alpha - w.vis) > 0.004) { w.vis = w.alpha; if (!sprite) w.el.style.opacity = w.alpha.toFixed(3); }
   }
 
   // Names that would land on each other show one at a time (QA 05 Nov, as in the auditorium): placed in order (followed,
@@ -4368,6 +4406,7 @@
     w.onRoadImpact = () => {
       if (impact !== null) return;
       impact = performance.now();
+      if (wantWorld) w.glImpact = impact;
       w.plan = [];
       w.em.animate([{ scale: '1 1' }, { scale: '1.18 0.34' }], { duration: 140, fill: 'forwards' });
       impactText = floatAt(w, '💥 BONK', '#ffb587');
@@ -4525,7 +4564,8 @@
     }
     return chosen;
   }
-  const QUICK_MARKS = [[8.55,5.35], [10.95,5.05]];   // a proper duel line (was 1.25 tiles apart, review 28 Nov 2026)
+  // The winter tree cuts off the east mark from both public entrances.
+  const QUICK_MARKS = XMAS ? [[6.15,5.65], [8.55,5.35]] : [[8.55,5.35], [10.95,5.05]];   // a proper duel line (was 1.25 tiles apart, review 28 Nov 2026)
   const QUICK_ROLES = ['PARDNER', 'YEEHAW'];
   function quickdrawPair(candidates, anchors, named, cue) {
     if (!LOBBYLIFE_ON) return [];

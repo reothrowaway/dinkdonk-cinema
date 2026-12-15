@@ -431,7 +431,8 @@ export function createLobbyEvents({world,project,toScreen,depth,walkers,anchors,
   }
   // the Black Hole's cast keep their bubbles over their heads (their cries), everyone else's move off the ring
   const inShow=w=>active?.label==='black-hole'&&active.cast.has(w);
-  return {step,pose,concealed,inShow,play,request,interrupt,setEnabled,syncGuestTravel,get camera(){return camera;},
+  return {step,pose,concealed,inShow,
+    performer:w=>active?.cast.has(w)?active.label:null,play,request,interrupt,setEnabled,syncGuestTravel,get camera(){return camera;},
     get actionRect(){
       if(!active)return null;
       const [x,y]=active.center;

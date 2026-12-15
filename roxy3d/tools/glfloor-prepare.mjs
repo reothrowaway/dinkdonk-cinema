@@ -36,6 +36,26 @@ const sc=JSON.parse(original('basic/scenes/OwnerCopy2.json'));
 sc.name=name;
 sc.current_scene=sc.current_program_scene='DinkDonk Lobby';
 delete sc.modules['scripts-tool'];
+if(name==='A36'&&process.env.A36_RECORD==='1'){
+  // A local signal in this disposable collection only. No OBS socket or stream.
+  const flag=rec+'/record.flag',lua=rec+'/flight.lua';
+  fs.writeFileSync(flag,'off');
+  fs.writeFileSync(lua,`local obs=obslua
+local running=false
+local function check()
+  local f=io.open("${flag}","r")
+  if not f then return end
+  local on=f:read("*a")=="on"
+  f:close()
+  if on and not running then obs.obs_frontend_recording_start() end
+  if running and not on then obs.obs_frontend_recording_stop() end
+  running=on
+end
+function script_load(settings) obs.timer_add(check,250) end
+function script_unload() obs.timer_remove(check) end
+`);
+  sc.modules['scripts-tool']=[{path:lua,settings:{}}];
+}
 for(const key of Object.keys(sc))if(/^(Desktop|Aux)AudioDevice/.test(key))delete sc[key];
 // Keep only the lobby and its browser. No game, film, mic, bridge or second room.
 const wanted=new Set(['DinkDonk Lobby','Lobby (src)','Browser']);

@@ -294,8 +294,12 @@ export async function createLobbyWorld({art,world,camEl,lights,attach,held,grip,
     const body={x,y:y-w.lift*sx+(w.wet?w.glInset||0:0),sx:pose.sx*sx,sy:pose.sy*sx,c:Math.cos(rot),s:Math.sin(rot)};
     const light=w.rare?white:lights[w.lt]||(w.out?[.84,.84,.84]:white);
     const shiver=w.gait?.shiver?Math.sign(Math.sin(stamp*Math.PI/80)):0;
+    // The crossing's impact scales the emote around its center. It stays
+    // between vehicle slices, with the original shadow and name unchanged.
+    const impact=w.glImpact?Math.max(0,Math.min(1,(stamp-w.glImpact)/140)):0;
+    const iw=ew*(1+.18*impact),ih=eh*(1-.66*impact);
     function drawBody(mirror){
-      quad(-ew*(.5+inf.mx)+shiver,-eh*(1+inf.mt),ew*(1+2*inf.mx),eh*(1+inf.mt),uv,z,0,alpha,body,light,w.glFlip,mirror,darkness);
+      quad(-iw*(.5+inf.mx)+shiver,-ih*(1+inf.mt)+(ih-eh)/2,iw*(1+2*inf.mx),ih*(1+inf.mt),uv,z,0,alpha,body,light,w.glFlip,mirror,darkness);
       for(const slot of ['cap','carry','stub']){
         const spec=(w.glSanta&&slot!=='stub'?w.glSanta[slot]:w[slot])?.glItem;
         if(!spec||!images.has(spec))continue;
