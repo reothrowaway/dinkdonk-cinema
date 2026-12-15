@@ -148,3 +148,156 @@ node roxy3d/tools/glfloor-evidence.mjs
 ```
 
 The timing and memory CSVs are generated under cache/a34. Save only their numeric evidence and the two native poll crops. The first HTML and first GL close screenshots use the suffix -tiles.png. Header crop (705,148) measures 446×205, count crop (1560,563) measures 300×180. The traces and profiles stay private.
+
+## Part B | QA lobby
+
+Use [lobby-qa.html](../lobby-qa.html) with `?everyone=1&xmas=0&glroom=1`. With no glroom switch the QA lobby keeps its original HTML renderer and seasonal default. Requesting GL alone selects the rainy pack because it is the one with depth data. An explicit winter request, a different art directory, the optional bridge, setup failure, exhausted atlas, draw exception or context loss returns to glroom=0. The fallback keeps the selected season and the other query options.
+
+### Rendering
+
+- The page still owns movement, queues, staff, speech, the camera, events, light classification, weather, the matched background and additive 4K video or lit fallback. It records pose, sprite dimensions, rare key, flip, item anchors, shadow scale, foot inset, door quad and brightness alongside the existing state. Use the same effective z (event override, through-door or frontV) for each body and its attachments. Incidentals such as event-specific CSS animations still need their own poses. Hidden DOM bodies keep receiving simulation updates. They must be removed from the hot path in a later pass if that work is material.
+- [gl-lobby2.js](../shared/gl-lobby2.js) renders a transparent WebGL2 canvas directly at stage scale × devicePixelRatio. The inverse CSS matrix cancels the parent transform. The shader receives the actual rounded camera and samples the original textures. There is no 4× magnified bitmap of a wide walker. The foreground image stays in the camera world at z 1400. Its two nearest depth samples use strict greater-than and the fragment shader puts the foreground color back at soft edges. Three or more overlapping depths and partially covered surfaces of different colors remain approximations.
+- The GL draw list interleaves glass, canopy, standee and people by depth. The 36 fading pieces take the same quantized camera opacity independently. The static slices, wall tops, corresponding item sprites and walker nodes have display:none while GL is active. The shared emote atlas supplies CSS sheet cells, GIFs, local animated WebP, fixed positions and tinted rare variants. An additional decoder handles standalone animated CDN WebP when available. The catalog during this check listed 308 PNG, 38 GIF and one AVIF as primary URLs, so the extra CDN WebP path was not exercised. A pending emote change keeps the last ready frame. Name chips use measured text and custom cells. Gradient labels, sparkle timing, shadow falloff and shiver are approximations. The probe in the existing emote loader samples CSS on asset preparation. The GL frame loop does not read computed styles or browser animations.
+- The poll driver continues to mirror its live contents, card animation, density changes and roll. GL mode displays one rescaled picture, hides three copies and lifts the hold and projector backgrounds into image children. The shader uses the four original depth bands only over the lowered picture. The screen hardware and roll edges are still HTML. The control retains all four visible panes.
+- Budget before driver overhead is about 85.3 MiB for the mipmapped 4096² emote atlas, 64 MiB for the 4096² fixture sheet, 63.3 MiB for two depth textures, 31.6 MiB for the foreground texture and 14.1 MiB per 2560×1440 color buffer. These allocations are separate from the compositor tile figures. The DOM image, video, upload surfaces and buffer count add to the footprint. No long-session eviction or saturation test here.
+
+### Frozen checks
+
+The comparison pauses one real room in Edge, blocks new room messages, stops animation callbacks, intervals, CSS animations and video, and changes only the display path and the camera. Both sides use the same positions, depth and poses, with the poll already converted. It is a walker and scenery check. The separately navigated HTML control checks the original poll. Hide labels and bubbles for the saved shots. Sheet animation phases and independently decoded animated images can differ. Each crop is native resolution, HTML above GL.
+
+**Wide.** 55 chatters and six staff or other figures ready, no outstanding faces. The glass covers the inside queue, the outside umbrella stays in front and the canopy crosses the crowd. Staff caps sit behind the ticket partition and snack counter. There is a difference at the lower right glass where the HTML cat shows in front in the control. Some thin edges around hats, the lamp and the counter read harder in GL.
+
+![Wide depth comparison](NOTES-34-evidence/qa-wide.png)
+
+**Close at 2.6×.** The faded canopy crosses the same faces and tickets, the counter cuts off the clerk, and the wall cap stays above the ticket window. The animated center face is at another point in its cycle.
+
+![Close depth comparison](NOTES-34-evidence/qa-close.png)
+
+**Doors.** In separate freezes the existing QA door commands sent a real available chatter through screen 3 and another into a restroom stall. Screen 3 used z 901, a four-point clip and brightness 0.682. The ticket and silhouette align but the rim is brighter in GL. Stall 1 used z 1609 and brightness 1. Its left clip tracks the HTML edge behind the divider. This also shows the adjoining partitions and the top of the ticket wall. During the unforced GL timing visits the through-door hook saw screens 1–3 and stalls 1–2. No claim for every leaf angle or stall.
+
+![Screen 3 threshold](NOTES-34-evidence/qa-screen.png)
+
+![Restroom stall](NOTES-34-evidence/qa-stall.png)
+
+**Separate poll holds.** The live QA page retained distinct glyphs and eliminated the internal hairline. These are the first control and candidate close memory replays with the same crop coordinates as Part A.
+
+![Live poll heading](NOTES-34-evidence/qa-header.png)
+![Live poll count](NOTES-34-evidence/qa-count.png)
+
+**Recovery.** Forced WEBGL_lose_context on the walker canvas in headless Edge. The page navigated to glroom=0, initialized the HTML controller and displayed walker elements again. The expected fallback warning was the only diagnostic for the forced loss. No unforced context losses, runtime exceptions or console errors in the completed tours. The first test harness had compared a literal relay colon with a percent-encoded colon on recovery. The corrected harness verifies the decoded URL.
+
+### Timing and memory
+
+Same method and interpretation as Part A, now with both arms inside lobby-qa.html, **HTML / GL** throughout. Both use the same live poll driver and original director commands. No frozen poses in the timed windows. Independent real arrivals and paths keep these visits from being perfectly paired. [156 timing windows](NOTES-34-evidence/qa-windows.csv) and [48 tile dumps](NOTES-34-evidence/qa-tiles.csv). The highest observed atlas row end was 2027 of 4096. One of the 78 GL window samples had one pending face (Edge visit 6, out3). A snapshot cannot rule out shorter load delays.
+
+#### Headless Edge
+
+| Visit | Crowd | Layers | Tile pool | Poll labels | Missing | Reports |
+|---|---:|---:|---:|---:|---:|---:|
+| qa-final-1-dom | 55–56 | 338–390 | 375.94 | 57.30 | 77 | 5869 |
+| qa-final-2-gl | 50–54 | 186–207 | 212.40 | 65.92 | 12 | 10577 |
+| qa-final-3-gl | 53–56 | 165–209 | 203.10 | 61.66 | 44 | 11350 |
+| qa-final-4-dom | 51–55 | 315–371 | 322.16 | 69.65 | 48 | 6228 |
+| qa-final-5-dom | 53–55 | 333–379 | 307.77 | 86.93 | 39 | 5976 |
+| qa-final-6-gl | 54–56 | 176–207 | 158.88 | 61.31 | 58 | 11849 |
+
+| View | Callbacks/s | Ratio | Presented/s | Ratio | p95 | Worst | Main | GPU process | Missing |
+|---|---:|---:|---:|---:|---:|---:|---:|---:|---:|
+| wide | 74.87 / 140.94 | 1.88× | 74.87 / 139.11 | 1.86× | 17.40 / 9.50 | 31.60 / 16.40 | 13.24 / 6.98 | 9.93 / 4.35 | 0 / 0 |
+| in | 62.66 / 142.41 | 2.27× | 62.13 / 142.14 | 2.29× | 25.10 / 12.40 | 110.30 / 29.00 | 15.89 / 6.92 | 8.23 / 3.23 | 18 / 20 |
+| hold | 70.37 / 161.39 | 2.29× | 70.26 / 159.72 | 2.27× | 18.10 / 8.70 | 33.70 / 17.30 | 14.08 / 6.12 | 4.28 / 2.66 | 12 / 6 |
+| out | 69.01 / 138.47 | 2.01× | 68.61 / 137.94 | 2.01× | 18.90 / 10.10 | 58.90 / 24.80 | 14.46 / 7.13 | 7.37 / 3.34 | 54 / 86 |
+| wide again | 60.45 / 121.29 | 2.01× | 60.45 / 119.41 | 1.98× | 26.30 / 13.20 | 36.60 / 82.50 | 16.50 / 8.16 | 11.40 / 5.08 | 80 / 2 |
+
+All 114 GL missing reports also set checkerboarded_needs_raster. 86 came on returns. The slowest GL callback came in wide1 after the first return in visit 2 (82.5 ms, 84.12 ms between main frame starts), without missing content in that window. The longest gap inside any of the nine GL returns themselves was 24.8 ms. Wide and wide again are below 2× on presentation.
+
+#### Portable OBS at 30
+
+| Visit | Crowd | Layers | Tile pool | Poll labels | Missing | Reports |
+|---|---:|---:|---:|---:|---:|---:|
+| qa-obs-30-1-dom | 55–56 | 319–352 | 375.88 | 55.52 | 4 | 2328 |
+| qa-obs-30-2-gl | 54–56 | 176–204 | 268.58 | 92.13 | 18 | 2342 |
+
+| View | Callbacks/s | Ratio | Presented/s | Ratio | p95 | Worst | Main | GPU process | Missing |
+|---|---:|---:|---:|---:|---:|---:|---:|---:|---:|
+| wide | 29.99 / 30.11 | 1.00× | 29.99 / 30.11 | 1.00× | 37.70 / 36.50 | 40.60 / 38.50 | 13.36 / 7.31 | 12.19 / 7.76 | 0 / 0 |
+| in | 29.45 / 29.90 | 1.02× | 29.32 / 30.03 | 1.02× | 37.60 / 36.40 | 66.40 / 42.00 | 15.92 / 8.89 | 10.18 / 7.81 | 4 / 6 |
+| hold | 30.00 / 29.93 | 1.00× | 30.00 / 29.93 | 1.00× | 36.20 / 35.80 | 43.30 / 37.30 | 12.94 / 7.09 | 6.40 / 5.64 | 0 / 0 |
+| out | 29.87 / 30.09 | 1.01× | 30.00 / 30.09 | 1.00× | 36.80 / 36.80 | 40.30 / 39.70 | 15.28 / 8.81 | 9.78 / 7.45 | 0 / 12 |
+| wide again | 29.43 / 29.84 | 1.01× | 28.77 / 29.40 | 1.02× | 38.50 / 37.00 | 66.40 / 93.30 | 18.19 / 11.47 | 13.90 / 9.96 | 0 / 0 |
+
+#### Portable OBS at 60
+
+| Visit | Crowd | Layers | Tile pool | Poll labels | Missing | Reports |
+|---|---:|---:|---:|---:|---:|---:|
+| qa-obs-60-1-dom | 54–56 | 311–366 | 363.78 | 104.27 | 50 | 4302 |
+| qa-obs-60-2-gl | 54–55 | 168–209 | 196.59 | 79.66 | 235 | 4670 |
+
+| View | Callbacks/s | Ratio | Presented/s | Ratio | p95 | Worst | Main | GPU process | Missing |
+|---|---:|---:|---:|---:|---:|---:|---:|---:|---:|
+| wide | 54.49 / 60.10 | 1.10× | 54.49 / 60.10 | 1.10× | 32.30 / 19.00 | 40.90 / 21.50 | 12.65 / 6.24 | 10.63 / 5.68 | 0 / 0 |
+| in | 49.24 / 59.63 | 1.21× | 49.37 / 59.63 | 1.21× | 35.00 / 18.90 | 63.60 / 38.90 | 15.64 / 7.73 | 9.82 / 5.04 | 0 / 155 |
+| hold | 59.05 / 60.07 | 1.02× | 59.16 / 59.96 | 1.01× | 20.20 / 18.60 | 31.70 / 28.20 | 14.61 / 6.32 | 4.60 / 3.82 | 48 / 0 |
+| out | 52.11 / 59.91 | 1.15× | 52.11 / 59.78 | 1.15× | 32.80 / 19.40 | 38.80 / 26.00 | 15.97 / 7.59 | 8.82 / 5.00 | 0 / 80 |
+| wide again | 35.78 / 58.91 | 1.65× | 35.44 / 58.46 | 1.65× | 40.00 / 19.70 | 52.60 / 71.40 | 18.16 / 9.48 | 18.96 / 6.85 | 2 / 0 |
+
+#### Portable OBS uncapped
+
+| Visit | Crowd | Layers | Tile pool | Poll labels | Missing | Reports |
+|---|---:|---:|---:|---:|---:|---:|
+| qa-obs-unlimited-1-dom | 51–56 | 313–356 | 297.84 | 45.69 | 38 | 7115 |
+| qa-obs-unlimited-2-gl | 51–55 | 177–215 | 195.11 | 75.17 | 344 | 9318 |
+
+| View | Callbacks/s | Ratio | Presented/s | Ratio | p95 | Worst | Main | GPU process | Missing |
+|---|---:|---:|---:|---:|---:|---:|---:|---:|---:|
+| wide | 74.89 / 129.01 | 1.72× | 74.22 / 129.01 | 1.74× | 17.60 / 10.60 | 25.00 / 13.80 | 12.95 / 7.64 | 22.15 / 9.23 | 0 / 0 |
+| in | 65.49 / 113.18 | 1.73× | 64.96 / 112.78 | 1.74× | 26.30 / 15.80 | 34.40 / 22.70 | 15.06 / 8.74 | 19.96 / 9.77 | 30 / 165 |
+| hold | 71.43 / 136.82 | 1.92× | 71.32 / 136.60 | 1.92× | 18.30 / 10.50 | 41.50 / 19.70 | 13.94 / 7.23 | 13.03 / 7.25 | 5 / 111 |
+| out | 65.46 / 113.70 | 1.74× | 65.06 / 113.70 | 1.75× | 20.10 / 12.10 | 34.80 / 64.60 | 15.09 / 8.71 | 19.34 / 9.08 | 0 / 68 |
+| wide again | 64.14 / 90.81 | 1.42× | 63.70 / 90.81 | 1.43× | 27.90 / 18.80 | 48.10 / 28.40 | 14.96 / 10.89 | 28.17 / 14.33 | 3 / 0 |
+
+### Missing content on distinct presentations
+
+“Presented” describes the update state, not whether all the pixels were ready. The second pass through the traces counts only distinct STATE_PRESENTED_ALL tuples whose own report has has_missing_content. Sum those window counts, keeping raw missing reports in the tables above. The OBS traces do not supply Edge's separate raster marker.
+
+| Test | HTML flagged / presented | GL flagged / presented |
+|---|---:|---:|
+| Edge, three visits each | 66 / 7,831 | 57 / 16,634 |
+| OBS 30 | 2 / 1,159 | 9 / 1,170 |
+| OBS 60 | 24 / 1,951 | 117 / 2,328 |
+| OBS uncapped | 14 / 2,656 | 171 / 4,537 |
+
+**Phase 2 does not clear the performance gate.** Uncapped OBS presentation improves by 1.43–1.92× and the close pool drops from 297.84 to 195.11 MiB. At 60 the return settles at 58.46 presented/s versus 35.44. The cost per callback improves across all views. However, OBS flags more incomplete frames at every rate. At 60 all 235 GL missing reports came during travel. At 30 there is a 93.3 ms recovery gap. At uncapped there is a 64.6 ms return gap. These profiles do not identify the exact layer that missed. The simplified floor and full scene differ by many systems. Next isolate the remaining moving HTML and weather groups during approaches and returns using per-layer raster traces. Keep the 2× and zero-missing targets before promotion.
+
+### Phase 3 depth work
+
+The static foreground is one HTML image at 1400. The sprite canvas is one transparent layer at 2450. Neither can interleave individual pixels with HTML between its own sprites. This explains why an actor can correctly cross the baked counter while an animated item on the same counter sorts incorrectly.
+
+| Area | Observed or expected conflict | Next work |
+|---|---|---|
+| Posters and signs | Confirmed in the wide freeze. The J6 date stickers are behind the baked poster. The tiny wall and menu labels, indicator LEDs, speaker faces, TV face and flicker can similarly fall below their supporting fixture or above a crossing guest. | Keep changing content and its support together at the support's depth. Check readability against the lit loop. |
+| Street, traffic and stop | A bus, taxi, curb splash, headlight or door can no longer straddle a rider, pedestrian or glass. The HTML cat can appear through the front glass or a walker. | Move slices, riders, wheels, reflections, spray, doors and non-player characters into the sorted list, preserving the existing vehicle depth offsets. Keep ground light below the group. |
+| Door leaves and glass | Walker visibility, darkness and the four-sided aperture follow stepThru. The animated door sheet and swinging entrance leaves still sort as whole HTML layers against GL. A near leaf or frame cannot reliably cover the entering body. | Draw each leaf at its dynamic depth, preserve its own fade, and check open, halfway and shut at the street, screens, stalls and restroom entrance. |
+| Canopy and props | Marquee lettering, bulbs, high roof activity, the separate rain sheets, entrance neon, claw chase, jukebox tubes, TV glow, menu changes, gnome, pigeon, haze and beams can drift to the wrong side of glass, canopy or actor. | Port moving faces and additive parts with their own z and blend. Keep the receiver light under walkers. Confirm mixed bright edges. |
+| Poll | The shader covers the lowered picture at its four depths. A crossing guest can still draw over the roller, casing, cloth margins, projector and rolling fabric. The single pane also changes stacking against other HTML. | Mask the current roll pose and projector at their real slice depths, including beam and standee swaps. Recheck glyphs and oversampling at zoom. |
+| Events and weather | World-space queues, reaction effects, small litter, door incidents, fight or other timed overlays, traffic incidents, and weather between layers cannot all straddle a GL guest. HTML-only costume transforms or concealment can leave a GL body visible. | Share poses, visibility and attachments with event code. Preserve foreground weather, screen-space speech and the final look above the room. Keep behind-glass weather and floor marks in the correct passes. |
+
+The remaining entries are an ordering audit from the layer boundaries, not claims that each timed event or incidental crossed a guest during the tour. Speech, appearance filters, transitions, individual rare rolls, winter, stream load and extended churn have no sign-off here. No live change or production release.
+
+### Reproduce Part B
+
+Use the same local setup and portable start/close loop as Part A. Replace the label inside the loop with `"qa-obs-$rate"`. The qa- prefix selects lobby-qa.html for both arms. Run the still checks separately from the tours.
+
+```powershell
+node roxy3d/tools/glfloor-tour.mjs edge qa-freeze gl
+node roxy3d/tools/glfloor-tour.mjs edge qa-depth gl gl
+node roxy3d/tools/glfloor-tour.mjs edge qa-final dom gl gl dom dom gl
+node roxy3d/tools/glfloor-table.mjs qa-final-1-dom qa-final-2-gl qa-final-3-gl qa-final-4-dom qa-final-5-dom qa-final-6-gl
+# After the three paired QA OBS visits
+foreach ($rate in '30','60','unlimited') {
+  node roxy3d/tools/glfloor-table.mjs "qa-obs-$rate-1-dom" "qa-obs-$rate-2-gl"
+}
+node roxy3d/tools/glfloor-evidence.mjs qa
+```
+
+All captures use a 2560×1440 viewport at DPR 1. For the native pairs crop x, y, width, height from each mode and stack vertically. Wide (620, 518, 1270, 785), close (820, 412, 920, 616), screen (950, 407, 660, 570), stall (946, 416, 668, 576). Keep raw dumps, screenshots, profiles and frame traces local.

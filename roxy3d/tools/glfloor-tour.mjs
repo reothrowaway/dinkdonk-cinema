@@ -9,15 +9,18 @@ import assert from 'node:assert/strict';
 import {rpc,sleep,until} from './walker-audit-cdp.mjs';
 
 const [rate,label,...arms]=process.argv.slice(2);
-const edge=rate==='edge', picture=label==='picture';
+const edge=rate==='edge', qa=label.startsWith('qa-'),depth=label==='qa-depth',freeze=depth||label==='qa-freeze',picture=label==='picture'||freeze;
 assert(['edge','30','60','unlimited'].includes(rate)&&/^[a-z0-9-]+$/.test(label));
+if(depth)assert.deepEqual(arms,['gl','gl']);
+if(label==='qa-freeze')assert.deepEqual(arms,['gl']);
 assert(arms.length&&arms.every(x=>['dom','gl'].includes(x)));
 const dir='cache/a34/',out=dir+label, base='http://127.0.0.1:18782';
 const debug='http://127.0.0.1:'+(edge?18786:18789);
 const get=async what=>(await fetch(debug+'/json/'+what,{signal:AbortSignal.timeout(1800)})).json();
 const save=(name,data)=>fs.writeFileSync(out+name,JSON.stringify(data));
 const query='?everyone=1&xmas=0&fit=cover&relay=127.0.0.1:18781&bridge=0&flybridge=127.0.0.1:18783&ctl=0&director=0&uncap=1';
-const domURL=base+'/lobby-qa.html'+query;
+const domURL=base+'/lobby-qa.html'+query+(qa?'&glroom=0':'');
+const glURL=qa?domURL.slice(0,-1)+'1':base+'/concepts/lobby-glfloor.html'+query;
 async function guard(){
   const lines=fs.readFileSync('../standby/WORKING-ON.md','utf8').split('\n');
   assert(lines.some(s=>s.startsWith('Codex job 34')&&s.includes('TIMING')));
@@ -42,13 +45,43 @@ const ev=async expression=>{
 const handler=m=>{
   if(m.method==='Tracing.tracingComplete')complete(m.params);
   if(m.method==='LayerTree.layerTreeDidChange'&&m.params.layers)layers=m.params.layers;
+  if(m.method==='Runtime.consoleAPICalled'&&m.params.type==='warning'&&m.params.args[0]?.value?.includes?.('fallback'))console.warn('fallback',m.params.args.map(a=>a.value));
   if(m.method==='Runtime.exceptionThrown')errors.push(m.params.exceptionDetails.exception?.description||m.params.exceptionDetails.text);
   if(m.method==='Runtime.consoleAPICalled'&&m.params.type==='error')errors.push(m.params.args.map(a=>a.value||a.description).join(' '));
   if(m.method==='Fetch.requestPaused'){
     const {requestId,request}=m.params;
-    assert.equal(request.url,domURL);
+    if(![domURL,glURL].includes(decodeURIComponent(request.url))){
+      errors.push('unexpected QA navigation');
+      return p.call('Fetch.failRequest',{requestId,errorReason:'Aborted'});
+    }
     let html=fs.readFileSync('lobby-qa.html','utf8').replace('function control(c) {',
       'window.control33=control; window.view33=()=>({cam,actors:[...walkers.values()].filter(w=>w.emName&&w.alpha>0&&Number.isFinite(w.x)&&Number.isFinite(w.z)).map(w=>({x:w.x,y:w.y,z:w.z,lift:w.lift,emote:w.emName,alpha:w.alpha}))}); function control(c) {');
+    if(qa)html=html.replace('function stepThru(w) {','window.doors34=new Set(); function stepThru(w) {')
+      .replace('w.inDoor = behind;', 'w.inDoor = behind; if(behind)doors34.add(d.key);');
+    if(freeze)html=html.replace('Cinema.onWalkIn(spawn);','Cinema.onWalkIn(w=>!window.stop33&&spawn(w));')
+      .replace('Cinema.onRoom((ev) => {','Cinema.onRoom((ev) => { if(window.stop33)return;')
+      .replace('window.control33=control;',`window.control33=control;
+      window.waitAtDoor34=(stall)=>{
+        if(stall&&(!RESTROOM||restroomFull()))return false;
+        const nick=stall?__doors.stall():__doors.screen(3);
+        if(!nick)return false;
+        requestAnimationFrame(function follow(){
+          const w=walkers.get(nick.toLowerCase());
+          if(!w||w.gone)return;
+          if(!w.glClip||w.alpha<.95||!w.glPrevious||w.thru.side(w.u,w.v)>-.12)return requestAnimationFrame(follow);
+          window.target34={x:w.x,y:w.y,z:w.z,key:w.thru.key,clip:w.glClip,brightness:w.glDoorLight};
+          window.stop33=true;
+        });
+        return true;
+      };
+      window.frame34=(gl,x,y,z,mqa)=>{
+        for(const w of figures)w.glLabel=0;
+        Object.assign(cam,{x,y,z,mqa});
+        camEl.style.transform='translate('+(960-x*z)+'px,'+(540-y*z)+'px) scale('+z+')';
+        camEl.style.setProperty('--mqa',String(mqa));
+        $('stage').classList.toggle('gl-lobby2',gl);
+        if(gl)drawWorld(last);
+      };`);
     if(picture)html=html.replace('<head>',`<head><script>
       const raf33=requestAnimationFrame.bind(window),int33=setInterval.bind(window);
       window.requestAnimationFrame=f=>raf33(t=>{if(!window.stop33)f(t)});
@@ -58,27 +91,27 @@ const handler=m=>{
   }
 };
 const state=()=>ev(`(()=>{
-  const v=document.getElementById('loop'),f=window.FLOOR;
+  const v=document.getElementById('loop'),f=window.FLOOR||window.__glLobby2;
   return {size:[innerWidth,innerHeight,devicePixelRatio],live:window.Cinema?.room.live,
     zoom:Number(document.getElementById('cam')?.style.transform.match(/scale\\(([.0-9]+)/)?.[1]),
-    walkers:f?f.stats().ready:document.querySelectorAll('.w:not(.staff)').length,
-    floor:f?.stats(),video:[v?.videoWidth,v?.currentTime,v?.paused],
-    panes:document.querySelectorAll('.poll-render-picture:not([hidden])').length,
-    cards:document.querySelectorAll('.pscr-card').length,loss:window.loss33?.length};
+    walkers:f?(f.stats().people??f.stats().ready):document.querySelectorAll('.w:not(.staff)').length,
+    floor:f?.stats(),doors:[...(window.doors34||[])],video:[v?.videoWidth,v?.currentTime,v?.paused],
+    panes:document.querySelectorAll('.poll-render-picture:not([hidden]):not(.gl-duplicate)').length,
+    cards:document.querySelectorAll('.poll-render-picture:not(.gl-duplicate) .pscr-card').length,loss:window.loss33?.length};
 })()`);
 async function load(gl){
-  const url=gl?base+'/concepts/lobby-glfloor.html'+query:domURL;
+  const url=gl?glURL:domURL;
   errors=[];layers=[];
   await p.call('Page.navigate',{url});
   await sleep(2200);
-  await until(async()=>await ev(gl?'!!window.FLOOR':'!!window.control33'),'page init',22);
+  await until(async()=>await ev(gl?(qa?'!!window.__glLobby2':'!!window.FLOOR'):'!!window.control33'),'page init',22);
   await ev(`window.loss33=[];document.addEventListener('webglcontextlost',e=>loss33.push(e.target.id),true);void 0`);
-  if(!gl){
+  if(!gl||qa){
     await ev(`for(const c of [{cmd:'director',on:false},{cmd:'settings',values:{timedEvents:false}},{cmd:'wide'},{cmd:'pollscreen',on:true}])control33({...c,page:'lobby'});
       window.CinemaPageLook?.update({filterDirector:false,cinemaFilter:'off'});void 0`);
     await sleep(4500);
-    await until(async()=>{let s=await state();return s.panes===4&&s.cards>=56},'populated poll',24);
-    poll=await ev(`({css:[...document.querySelectorAll('style')].find(x=>x.textContent.includes('.pscr-cloth')).textContent,
+    await until(async()=>{let s=await state();return s.panes===(gl?1:4)&&s.cards>=14*s.panes},'populated poll',24);
+    if(!qa)poll=await ev(`({css:[...document.querySelectorAll('style')].find(x=>x.textContent.includes('.pscr-cloth')).textContent,
       html:[...document.querySelectorAll('.poll-render-layer:not([hidden]),.poll-render-picture:not([hidden])')].map(e=>e.outerHTML).join('')})`);
   }else{
     assert(poll);
@@ -98,7 +131,7 @@ async function load(gl){
     console.log('layer',node.nodeName,node.attributes?.slice(0,2),l.width,l.height,l.paintCount);
   }
 }
-const go=(gl,on)=>ev(gl?'FLOOR.go('+on+')':"void control33({page:'lobby',cmd:'"+(on?'pollzoom':'wide')+"'})");
+const go=(gl,on)=>ev(gl&&!qa?'FLOOR.go('+on+')':"void control33({page:'lobby',cmd:'"+(on?'pollzoom':'wide')+"'})");
 async function sample(){
   const [m,pr]=await Promise.all([p.call('Performance.getMetrics'),browser.call('SystemInfo.getProcessInfo')]);
   const gpu=pr.processInfo.find(x=>x.type==='GPU');
@@ -205,7 +238,7 @@ async function timed(gl,tag,memory=false){
       const size=k=>parseInt(a[k].attrs.size.value,16)/1048576;
       const providers=Object.keys(a).filter(k=>k.startsWith('cc/tile_memory/provider_')&&k.split('/').length===3);
       if(!providers.length&&e.pid!==mark.pid)continue;
-      const active=providers.filter(k=>Object.keys(a).some(l=>l.startsWith(k+'/')&&(gl?l.includes("id='plate'"):l.includes("class='prop'"))));
+      const active=providers.filter(k=>Object.keys(a).some(l=>l.startsWith(k+'/')&&(gl?l.includes(qa?"id='gl-foreground'":"id='plate'"):l.includes("class='prop'"))));
       if(!active.length&&e.pid!==mark.pid)continue;
       row.pool=Math.max(row.pool||0,round(size('cc/tile_memory')));
       if(active.length===1){
@@ -223,6 +256,44 @@ async function timed(gl,tag,memory=false){
   save(tag+'.json',rows);
   assert((memory||rows.every(r=>r.reports>0))&&(!memory||rows.find(r=>r.name==='hold1').pool>0),'missing trace coverage');
   assert(!errors.length,'console errors');
+}
+async function compareQA(i){
+  if(depth){
+    await until(async()=>await ev('waitAtDoor34('+!!i+')'),'free walker',12);
+    await until(async()=>await ev('!!window.target34'),'real walker through door',30);
+  }
+  if(!depth)await until(async()=>await ev('!__glLobby2.stats().waiting'),'all sprites',16);
+  await ev(`window.stop33=true;for(const a of document.getAnimations())a.pause();for(const v of document.querySelectorAll('video'))v.pause();
+    const s=document.createElement('style');s.textContent='#bubbles,.nm,.name{visibility:hidden!important}#world .gl-duplicate{display:none!important}';document.head.append(s);void 0`);
+  const a=(await ev('view33().actors')).filter(w=>w.x>600&&w.x<1380&&w.y>480&&w.y<930&&w.alpha>.95);
+  const t=depth?await ev('target34'):a.sort((a,b)=>Math.hypot(a.x-890,a.y-645)-Math.hypot(b.x-890,b.y-645))[0];
+  assert(t,'no subject');
+  if(depth){
+    console.log('door',JSON.stringify(t));
+    assert.equal(t.clip.length,8);
+    assert(i?t.brightness===1:t.brightness>0&&t.brightness<1);
+  }
+  const views=depth?[[i?'stall':'screen',t.x,t.y-28,2.6,.26]]:[['wide',960,540,1,1],['close',t.x,t.y-28,2.6,.26]];
+  for(const [name,x,y,z,fade] of views){
+    for(const mode of ['dom','gl']){
+      await ev('frame34('+[mode==='gl',x,y,z,fade].join(',')+')');
+      await sleep(900);
+      const im=await p.call('Page.captureScreenshot',{format:'png',fromSurface:true});
+      fs.writeFileSync(out+'-'+name+'-'+mode+'.png',Buffer.from(im.data,'base64'));
+    }
+  }
+  const after=await state();
+  console.log('frozen',after);
+  if(depth){
+    assert(!errors.length);
+    return;
+  }
+  assert(!after.floor.waiting);
+  await ev("document.getElementById('gl-walkers').getContext('webgl2').getExtension('WEBGL_lose_context').loseContext()");
+  await sleep(3200);
+  await until(async()=>await ev("decodeURIComponent(location.href)==="+JSON.stringify(domURL)+"&&!!window.control33&&!window.__glLobby2&&!!document.querySelector('.w')"),'HTML recovery',20);
+  console.log('context loss recovered, errors',errors.slice(0,3));
+  assert.equal(errors.length,0);
 }
 async function stills(gl){
   for(const [i,name] of ['wide','close'].entries()){
@@ -269,13 +340,14 @@ try{
   await p.call('Performance.enable',{timeDomain:'timeTicks'});
   await p.call('Fetch.enable',{patterns:[{urlPattern:base+'/lobby-qa.html*',resourceType:'Document'}]});
   assert((await fetch(base+'/dd/draft',{method:'POST',headers:{'content-type':'application/json','x-dd-draft':'1'},body:JSON.stringify(draft)})).ok);
-  if(arms[0]==='gl')await load(false);
+  if(!qa&&arms[0]==='gl')await load(false);
   for(const [i,arm] of arms.entries()){
     if(i)await guard();
-    if(i||arms[0]==='gl')await p.call('LayerTree.disable');
+    if(i||!qa&&arms[0]==='gl')await p.call('LayerTree.disable');
     const gl=arm==='gl';
     await load(gl);
-    if(picture)await stills(gl);
+    if(freeze)await compareQA(i);
+    else if(picture)await stills(gl);
     else {
       const first=Number(process.env.A34_FIRST||1);
       assert(Number.isSafeInteger(first)&&first>=1);

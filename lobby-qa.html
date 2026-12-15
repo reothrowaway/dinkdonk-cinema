@@ -306,6 +306,14 @@
   .buddy::after { content: ''; position: absolute; left: 2px; top: 10px; width: 3px; height: 2px; border-radius: 50%; background: #ff9ab8; box-shadow: 11px 0 0 #ff9ab8; }
 
   #stage { overflow: hidden; }
+  /* Opt-in rainy lobby only. Leave the HTML nodes available for the simulation. */
+  #gl-foreground, #gl-walkers { display:none; position:absolute; inset:0; width:1920px; height:1080px;
+    transform-origin:0 0; pointer-events:none; will-change:transform; }
+  #gl-foreground { z-index:1400; }
+  #gl-walkers { z-index:2450; }
+  #stage.gl-lobby2 :is(#gl-foreground,#gl-walkers) { display:block; }
+  #stage.gl-lobby2 #world :is(.w,.gl-static,.walltop,.gl-duplicate,[data-item="payphone"],[data-item="gumball"],[data-item="j6"]) { display:none !important; }
+  #stage.gl-lobby2 #bgimg { will-change:transform; }
   /* will-change: the director's moves and zooms are a compositor transform of one raster (kept at the zoomed scale)
      instead of re-rastering the whole lobby every frame (perf 8 Nov: 60 fps with 33-50 ms hitches -> ~118 fps uncapped) */
   #cam { position: absolute; left: 0; top: 0; width: 1920px; height: 1080px; transform-origin: 0 0; will-change: transform; }
@@ -615,7 +623,38 @@
   const q = new URLSearchParams(location.search);
   // Christmas makeover (owner, 5 Dec 2026: "always on, remove later"): snowy street, decorations, Santa hats, holiday
   // life and text. ?xmas=0 shows the normal room for comparison; in January the default flips.
-  const XMAS = q.get('xmas') !== '0';
+  const wantWorld = q.get('glroom') === '1';
+  const XMAS = q.get('xmas') !== '0' && (!wantWorld || q.has('xmas'));
+  let glWorld = null, glFailed = false, glStandee = true, glGust = false;
+  const glLights = {};
+  function fallbackWorld(reason) {
+    if (glFailed) return;
+    glFailed = true;
+    console.warn('[lobby] HTML fallback', String(reason));
+    const u = new URL(location.href);
+    u.searchParams.set('glroom','0');
+    if (!XMAS) u.searchParams.set('xmas','0');
+    location.replace(u.href);
+  }
+  async function startWorld() {
+    try {
+      if (!art || ART_DIR !== 'out10t' || !art.umbrella || !art.items || q.get('bridge') === '1') {
+        return fallbackWorld('no matching depth bake');
+      }
+      const [,mod] = await Promise.all([import('./shared/gl-emotes.js'),import('./shared/gl-lobby2.js')]);
+      glWorld = await mod.createLobbyWorld({art,world,camEl,lights:glLights,attach:ATTACH,held:HELD,grip:UMB_GRIP,fail:fallbackWorld});
+      window.__glLobby2 = { stats: glWorld.stats };
+      $('stage').classList.add('gl-lobby2');
+    } catch (error) { fallbackWorld(error); }
+  }
+  function drawWorld(t) {
+    if (!glWorld || glFailed) return;
+    const actors = [...figures].filter(w => !pairedDoubles.has(w.key));
+    actors.push(...pairedDoubles.values(), ...Object.values(staff));
+    if (mopper) actors.push(mopper);
+    try { glWorld.draw({actors,cam,scale,t,standee:glStandee}); }
+    catch (error) { fallbackWorld(error); }
+  }
   const NAME_MODES = ['always', 'recent', 'off'];
   let NAMES = NAME_MODES.includes(q.get('names')) ? q.get('names') : 'always';   // panel setting "Names" (7 Dec 2026)
   let WINTER = false;   // the snowy pack is in (manifest "weather": "snow"): no rain-only page effects (setupArt)
@@ -1541,6 +1580,7 @@
     // the face: DGG's rare cell, or the tint (set on every call: a new emote element starts plain)
     const cell = on ? (k === 'purple' ? PURPLE_X : GOLD_X)[w.emName] : null;
     const face = w.em?.firstElementChild;
+    if (wantWorld) w.glFace = !on ? w.emName : cell === 'tint' ? `tint:${k}:${w.emName}` : `pos:${w.emName}@-${cell}px 0`;
     if (face && (on || w.gold)) {
       face.style.backgroundPosition = on && cell !== 'tint' ? `-${cell}px 0` : '';
       if (on && cell === 'tint') face.dataset.tint = k; else delete face.dataset.tint;
@@ -1631,6 +1671,11 @@
     e.style.left = `${-Number(e.dataset.w) / 2}px`;
     w.bod.prepend(e);
     w.em = e;
+    if (wantWorld) {
+      w.glWidth = Number(e.dataset.w);
+      w.glHeight = parseFloat(e.style.height);
+      w.glInset = 0;
+    }
     checkEmote(e);
     // contact shadow sized to the emote's footprint
     const sw = clamp(Number(e.dataset.w) * 0.8, 24, 52);
@@ -1658,6 +1703,10 @@
     const w = { nick, el, sh, ground, bod, nm, em: null, emName: null, u: 0, v: 0, alpha: 1, alphaT: 1, phase: Math.random() * 6, hopN: 0,
       idle: 0, plan: [], room: 0, detour: null, hurry: false, inQueue: false, qi: -1, entering: false, removing: false,
       bub: null, bubT: 0, carry: null, bounce: 0, staff: !!staff, x: 0, y: 0, lift: 0, z: -1, vis: -1 };
+    if (wantWorld) {
+      w.glInk = nm.style.color;
+      w.glPhase = performance.now() % 1000;
+    }
     setEmote(w, emote);
     return w;
   }
@@ -1745,6 +1794,7 @@
     const im = h('img', 'item');
     im.alt = '';
     im.dataset.item = name;
+    if (wantWorld) im.glItem = it;
     setImg(im, it.file, it.file_2x, dpr() * scale > 1.3, () => { im.style.display = 'none'; });
     im.style.width = `${it.w * scale}px`;
     im.style.height = `${it.h * scale}px`;
@@ -2952,12 +3002,14 @@
     w.thruZ = behind ? d.z : Math.max(d.z, depth(w.u, frontV(w.u, w.v)));
     const k = behind && d.dark ? clamp(1 + s / d.dark, 0, 1) ** 1.5 : 1;
     const fl = k < 1 ? `brightness(${k.toFixed(2)})` : '';
+    if (wantWorld) { w.glClip = behind ? d.quad.flat() : null; w.glDoorLight = k; }
     if (fl !== w.thruF) { w.thruF = fl; w.bod.style.filter = fl; w.sh.style.visibility = k < 0.5 ? 'hidden' : ''; }
     // out and clear of it, and the door done: an ordinary walker again
     if (w.thruOut && s > 0.3 && !shot) endThru(w);
   }
   function endThru(w) {
     w.thru = null; w.thruHold = false; w.thruOut = false; w.inDoor = false; w.thruZ = 0;
+    if (wantWorld) { w.glClip = null; w.glDoorLight = 1; }
     w.thruClip = ''; w.el.style.clipPath = '';
     w.thruF = ''; w.bod.style.filter = ''; w.sh.style.visibility = '';
   }
@@ -3257,6 +3309,11 @@
     j.el.style.transform = `translate3d(${x.toFixed(1)}px, ${y.toFixed(1)}px, 0)`;
     j.bod.style.transform = `translateY(${(-lift).toFixed(1)}px) rotate(${tilt.toFixed(1)}deg) scaleX(${j.face})`;
     j.el.style.zIndex = String(depth(j.u, j.v));
+    if (wantWorld) Object.assign(j, {
+      x, y, lift, z: depth(j.u, j.v), emName: 'cpMOP', jan: true, alpha: 1, shS: 1,
+      glPhase: 0, glWidth: Math.round(JAN_H * 144 / 128), glHeight: JAN_H,
+      glPose: { tilt, scale: 1, sx: j.face, sy: 1 },
+    });
   }
 
   // ---------- jannies: DGG mods mop the lobby ----------
@@ -3308,6 +3365,7 @@
     w.em = im;
     if (XMAS) xmasJannyHat(w, iw);
     w.emName = 'cpMOP';
+    if (wantWorld) { w.glFace = w.emName; w.glWidth = iw; w.glHeight = JAN_H; }
     w.jan = true;
     w.key = m.nick.toLowerCase();
     [w.u, w.v] = J;
@@ -3523,6 +3581,14 @@
       lift += eventPose.lift; tilt += eventPose.tilt;
     }
     w.x = x; w.y = y; w.lift = lift;
+    if (wantWorld) {
+      w.glPose = { tilt, scale: eventPose?.scale ?? 1, sx: (2 - sq) * (1 + st), sy: sq * (1 - st * .6) };
+      w.glFlip = w.em?.dataset.flip === 'true';
+      w.glOffer = w.el.classList.contains('umbrella-offer');
+      w.glStowed = w.el.classList.contains('umbrella-stowed');
+      w.glGust = glGust;
+      w.glLabel = clamp((w.glLabel ?? 0) + (w.nameOn ? dt : -dt) / .4, 0, 1);
+    }
     // only touch the DOM when something changed (most figures stand still most of the time)
     const tEl = `translate3d(${x.toFixed(1)}px, ${y.toFixed(1)}px, 0)` + (eventPose?.scale !== undefined ? ` scale(${eventPose.scale.toFixed(3)})` : '');
     const tBod = `translateY(${(-lift).toFixed(1)}px)${tilt ? ` rotate(${tilt.toFixed(1)}deg)` : ''} scale(${((2 - sq) * (1 + st)).toFixed(3)}, ${st ? (sq * (1 - st * 0.6)).toFixed(3) : sq})`;
@@ -3925,6 +3991,7 @@
   {
     const LOOKS = { n1: [0.47, 0.57, 0.75], n2: [0.55, 0.67, 0.87], n3: [0.63, 0.77, 0.97], s1: [0.74, 0.6, 0.42], s2: [0.88, 0.72, 0.5], s3: [1.02, 0.84, 0.6],
       p: [0.9, 0.73, 1.02], m: [1.05, 0.95, 0.8], h: [0.72, 0.79, 0.92] };
+    if (wantWorld) Object.assign(glLights, LOOKS);
     const box = h('div');
     box.innerHTML = `<svg width="0" height="0" style="position:absolute" aria-hidden="true"><defs>${Object.entries(LOOKS).map(([k, [r, g, b]]) =>
       `<filter id="lt-${k}" color-interpolation-filters="sRGB" x="0" y="0" width="100%" height="100%"><feColorMatrix type="matrix" values="${r} 0 0 0 0  0 ${g} 0 0 0  0 0 ${b} 0 0  0 0 0 1 0"/></filter>`).join('')}</defs></svg>` +
@@ -3956,6 +4023,7 @@
     const LOOKS = { gn1: [1.12, 1.1, 1.16, 0.07, 0.07, 0.09], gn2: [1.15, 1.12, 1.18, 0.06, 0.06, 0.07],
       gm1: [1.14, 0.98, 1.12, 0.11, 0.04, 0.1], gm2: [1.22, 1.0, 1.18, 0.13, 0.04, 0.11],
       gc1: [0.98, 1.1, 1.16, 0.04, 0.1, 0.12], gc2: [1.0, 1.18, 1.24, 0.04, 0.11, 0.13] };
+    if (wantWorld) Object.assign(glLights, LOOKS);
     const box = h('div');
     box.innerHTML = `<svg width="0" height="0" style="position:absolute" aria-hidden="true"><defs>${Object.entries(LOOKS).map(([k, [r, g, b, lr, lg, lb]]) =>
       `<filter id="lt-${k}" color-interpolation-filters="sRGB" x="0" y="0" width="100%" height="100%"><feColorMatrix type="matrix" values="${r} 0 0 0 ${lr}  0 ${g} 0 0 ${lg}  0 0 ${b} 0 ${lb}  0 0 0 1 0"/></filter>`).join('')}</defs></svg>` +
@@ -5439,6 +5507,7 @@
     street2.busStopped = busStopped;
     // gusts
     const gust = typeof weather === 'object' && weather.name === 'curtains';
+    if (wantWorld) glGust = gust;
     if (gust !== world.classList.contains('gust')) world.classList.toggle('gust', gust);
     if (gust) {
       street2.gustT -= dt;
@@ -5538,6 +5607,7 @@
     }
     footInsets.get(pixels).then(fraction => {
       if (sprite === w.footSprite && w.ground.isConnected) {
+        if (wantWorld) w.glInset = fraction * w.glHeight;
         w.ground.style.setProperty('--foot-inset', (fraction * parseFloat(w.em.style.height)) + 'px');
       }
     });
@@ -7662,7 +7732,10 @@ void main() {
   function measurePending() {
     for (const w of figures) {
       if (w.bub && !w.bubW) { w.bubW = w.bub.offsetWidth || 160; w.bubH = w.bub.offsetHeight || 50; }
-      if (w.nm && w.nmW == null && w.nameWant) w.nmW = w.nm.offsetWidth;
+      if (w.nm && w.nmW == null && w.nameWant) {
+        w.nmW = glWorld ? glWorld.nameWidth(w) : w.nm.offsetWidth;
+        if (wantWorld) w.glRainbow = !!w.nm.querySelector('.rbt');
+      }
     }
     for (const k in staff) { const w = staff[k]; if (w.bub && !w.bubW) { w.bubW = w.bub.offsetWidth || 160; w.bubH = w.bub.offsetHeight || 50; } }
   }
@@ -7702,6 +7775,7 @@ void main() {
     stepPairedDoubles(dt, t);
     for (const w of Object.values(staff)) { w.moving = false; drawFigure(w, dt, t); placeBubble(w, dt); }
     showNames();
+    if (glWorld) drawWorld(t);
     layoutBubbles(dt);
     // door sign flash when someone goes in (driven here, not by CSS animations: they stall in throttled sources)
     for (const s of signs) {
@@ -8316,6 +8390,7 @@ void main() {
         if (/occ_restroom_side_wall_01\.png$/.test(s.file) && s.w === 159 && s.h === 99) im.style.clipPath = 'polygon(0 0, 159px 0, 159px 10px, 143px 10px, 143px 99px, 0 99px)';
         if (s.mqfade || /^glass_(left|right)/.test(o.name || '')) im.classList.add('mqfade');   // the marquee's canopy and the front glass (see-through when zoomed in)
         world.append(im);
+        if (wantWorld && !s.anim && s.blend !== 'plus-lighter' && o.name !== 'entrance_neon') im.classList.add('gl-static');
         if (o.name === 'bridge_board') im.classList.add('items-bridge');
         if (ART_DIR === 'out10x9' && o.name === POLL_TRIM) pollTrim.push([im, 1295, im.style.zIndex]);
         artImgs.push([im, s.file]);
@@ -9004,13 +9079,14 @@ void main() {
     if (POLLSCREEN && open && !pollScreen.softRect) softRects.push(pollScreen.softRect = pollScreenBox());
     if ((!open || !POLLSCREEN) && pollScreen.softRect) { softRects.splice(softRects.indexOf(pollScreen.softRect), 1); pollScreen.softRect = null; }
     if (open) {
+      if (wantWorld) glStandee = !POLLSCREEN;
       for (const im of pollScreen.standee || []) im.style.visibility = POLLSCREEN ? 'hidden' : '';
       if (animate) pollScreen.lampT = setTimeout(() => { if (pollScreen.open) setProjector(true); }, 2600);   // after the unroll
       else setProjector(true);
     } else {
       setProjector(false);
       // the standee's cut-out comes back once the cloth has rolled up past it
-      pollScreen.standeeT = setTimeout(() => { if (!pollScreen.open) for (const im of pollScreen.standee || []) im.style.visibility = ''; }, animate ? 1600 : 0);
+      pollScreen.standeeT = setTimeout(() => { if (wantWorld && !pollScreen.open) glStandee = true; if (!pollScreen.open) for (const im of pollScreen.standee || []) im.style.visibility = ''; }, animate ? 1600 : 0);
     }
     // rolled up while the camera looks at it: back to the wide shot once it's up
     if (!open && director.spot) setTimeout(() => { if (!pollScreen.open) director.spot = null; }, 2200);
@@ -9282,6 +9358,7 @@ void main() {
     pollScreen.layers?.enabled();
     if (pollScreen.el) {
       for (const el of [pollScreen.body, pollScreen.beam]) el.style.display = POLLSCREEN ? '' : 'none';
+      if (wantWorld) glStandee = !(POLLSCREEN && pollScreen.open);
       for (const im of pollScreen.standee) im.style.visibility = POLLSCREEN && pollScreen.open ? 'hidden' : '';
       if (POLLSCREEN && pollScreen.open && !pollScreen.softRect) softRects.push(pollScreen.softRect = pollScreenBox());
       if (!POLLSCREEN && pollScreen.softRect) { softRects.splice(softRects.indexOf(pollScreen.softRect), 1); pollScreen.softRect = null; }
@@ -9327,6 +9404,7 @@ void main() {
       if (XA.train) XA.train.cell.fill(-1);
     });
     SB.mountStage($('stage'), { cover: FIT_COVER });
+    if (wantWorld) startWorld();
     if (!art) document.fonts?.ready.then(() => { redrawBg(); redrawProps(); });
     requestAnimationFrame(loop);
     SB.start();

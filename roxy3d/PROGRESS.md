@@ -5142,3 +5142,15 @@ the four z tests. Close floor tiles fell from ~511 to 125–126 MiB. Three Edge 
 portable OBS pairs with real chat had no floor missing reports. Minimum uncapped full presentation gains
 8.92× Edge and 10.93× OBS. Pass to QA phase 2. Long stalls still occur, including 95.7 ms on the third Edge
 return, confirmed by the main frame trace. No live changes.
+
+## 15 Dec 2026 - Astra 34 Part B, opt-in GL walkers in lobby-qa
+
+On experimental/lobby-rewrite after 23c84832. Added the rainy glroom=1 renderer in lobby-qa.html and
+shared/gl-lobby2.js. Default remains HTML. [NOTES-34](NOTES-34-lobby-rewrite.md#part-b--qa-lobby)
+has native same-state pairs, doorway checks, context loss recovery, a phase 3 depth list, 156 timing
+windows and 48 separate tile samples. GL textures budget about 244 MiB before the viewport buffers.
+The full lobby is faster but misses the gate. Uncapped portable OBS presentation improves 1.43–1.92×
+and close tiles fall from 298 to 195 MiB. Missing content on distinct presentations rises from 14/2656
+to 171/4537. OBS 30 and 60 also regress on missing content. Next isolate raster work in the remaining
+HTML layers during zooms. No runtime or console errors in the completed real-chat tours. QA browsers,
+OBS, relay and server closed. No existing shared renderer, live page, main, hosted or zip changes.
