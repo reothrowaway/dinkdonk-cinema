@@ -5192,3 +5192,7 @@ On experimental/lobby-rewrite only. Isolated the delayed Chromium discardable-me
 ### 15 Dec 2026 • Astra 37B, QA room and scratch package
 
 Fixed Black Hole stacking and name scale, rain fight depth, CSS emote sampling and the winter fight timeout on the GL path. Real-chat Christmas and rain panel checks, all nine event clips plus Reeducate, rain fight and two-room flight, three forced HTML fallback paths, ZIP hash and fresh seating checks passed. [Frozen pairs, local clip list, control limits and residual review items](NOTES-37-lobby-rewrite.md). Shared package/web art list covers both seasons. No release or deploy. Candidate gate follows.
+
+### 15 Dec 2026 • Astra 37C, isolated GL-default candidate
+
+Added lobby-gl-candidate.html on experimental/lobby-rewrite. Kept the live transition and HTML fallback via glroom=0. [Diff audit, per-view tables, flight recording and promotion checklist](NOTES-37-lobby-rewrite.md). Three Christmas poll cycles per pair. OBS worst GL callbacks 39.0 / 22.6 / 9.5 ms at 30 / 60 / uncapped, zero incomplete in 17,766. Edge one incomplete in 9,936. **Hold for review.** Uncapped OBS presented 4.86–7.22× HTML from zoom-in through recovery but only 0.52× on initial wide, with a 142.9 ms presentation interval. The GL-only repeat still hit 122.4 ms there. Waiting on the GPU did not solve it. Candidate fallbacks and decoded two-room cut passed. All job 37 test processes stopped. Weekly 42%. No live edit, merge, release or deploy.

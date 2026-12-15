@@ -24,8 +24,10 @@ const debug='http://127.0.0.1:'+(edge?18786:18789);
 const get=async what=>(await fetch(debug+'/json/'+what,{signal:AbortSignal.timeout(1800)})).json();
 const save=(name,data)=>fs.writeFileSync(out+name,JSON.stringify(data));
 const query='?everyone=1'+(phase4&&process.env.A36_RAIN!=='1'?'':'&xmas=0')+'&fit=cover&relay=127.0.0.1:18781&bridge=0&flybridge=127.0.0.1:18783&ctl='+(event?'1':'0')+'&director=0&flyhud=0&uncap=1';
-const domURL=base+'/lobby-qa.html'+query+(qa?'&glroom=0':'');
-const glURL=qa?domURL.slice(0,-1)+'1':base+'/concepts/lobby-glfloor.html'+query;
+const candidate=phase5&&process.env.A37_CANDIDATE==='1';
+const pageName=candidate?'lobby-gl-candidate.html':'lobby-qa.html';
+const domURL=base+'/'+pageName+query+(qa?'&glroom=0':'');
+const glURL=candidate?base+'/'+pageName+query:qa?domURL.slice(0,-1)+'1':base+'/concepts/lobby-glfloor.html'+query;
 async function guard(){
   const lines=fs.readFileSync('../standby/WORKING-ON.md','utf8').split('\n');
   assert(lines.some(s=>s.startsWith(claim)&&s.includes('TIMING')));
@@ -59,7 +61,7 @@ const handler=m=>{
       errors.push('unexpected QA navigation');
       return p.call('Fetch.failRequest',{requestId,errorReason:'Aborted'});
     }
-    let html=fs.readFileSync('lobby-qa.html','utf8').replace('function control(c) {',
+    let html=fs.readFileSync(pageName,'utf8').replace('function control(c) {',
       'window.zoom36=()=>cam.z; window.autofollow36=()=>director.on; window.control33=control; window.view33=()=>({cam,actors:[...walkers.values()].filter(w=>w.emName&&w.alpha>0&&Number.isFinite(w.x)&&Number.isFinite(w.z)).map(w=>({x:w.x,y:w.y,z:w.z,lift:w.lift,emote:w.emName,alpha:w.alpha}))}); function control(c) {');
     if(qa)html=html.replace('function stepThru(w) {','window.doors34=new Set(); function stepThru(w) {')
       .replace('w.inDoor = behind;', 'w.inDoor = behind; if(behind)doors34.add(d.key);');
@@ -393,7 +395,7 @@ try{
   if(edge)await p.call('Emulation.setDeviceMetricsOverride',{width:2560,height:1440,deviceScaleFactor:1,mobile:false});
   for(const domain of ['Runtime','DOM','Page'])await p.call(domain+'.enable');
   await p.call('Performance.enable',{timeDomain:'timeTicks'});
-  await p.call('Fetch.enable',{patterns:[{urlPattern:base+'/lobby-qa.html*',resourceType:'Document'}]});
+  await p.call('Fetch.enable',{patterns:[{urlPattern:base+'/'+pageName+'*',resourceType:'Document'}]});
   assert((await fetch(base+'/dd/draft',{method:'POST',headers:{'content-type':'application/json','x-dd-draft':'1'},body:JSON.stringify(draft)})).ok);
   if(!qa&&arms[0]==='gl')await load(false);
   for(const [i,arm] of arms.entries()){

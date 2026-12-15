@@ -99,3 +99,118 @@ The return test used a local stand-in at 18783 for the bridge's warm and cut req
 - Both builds include `shared/gl-lobby2.js`, `shared/gl-lobby-emotes.js` and `shared/gl-lobby-scenery.js` via the shared tree and the updated `concepts/cinema-mods/lobby-events.js` via cinema-release.js. The last file exposes the performer role and the crossing marker. No other event file changed.
 - `package/art.js` adds `_depth@2x.png`, `_depth2@2x.png`, `foreground@2x.png` and `pieces.json` in **each** of `roxy3d/out10tdepth/` and `roxy3d/out10x9depth/`, plus `roxy3d/out10bounds/out10t-bounds.json` and `roxy3d/out10bounds/out10x9-bounds.json`. All ten exist in the 14,655-entry list also used by web/build.js. Hosted list only, no deployment.
 - Built `node package/build.js --base-package ../dist/pkg-trim/DinkDonk-Cinema --out cache/a37/package-final/DinkDonk-Cinema --gl-qa`. The rehearsal switch is restricted to new scratch outputs and maps lobby-qa.html to lobby.html. Normal builds still take the live file. Extracted the 1,555 MiB ZIP into cache/a37/extracted-final and matched SHA-256 for the QA page and all 14 files above. Port 18784, real relay 18781, glroom=1. The fresh package reached 22 ready GL actors and 12 seated in auditorium draft 16. Stills and console passed. Stopped the test server.
+
+## C. Promotion candidate only
+
+`lobby-gl-candidate.html` SHA-256 `02d69166a1adc4108b8861d869cb0223a60a750659eb7780c65b789f46487936`. GL is the default. Use `?everyone=1&glroom=0` for HTML and add `&xmas=0` for rain. The QA file still needs glroom=1. The source served to OBS today, lobby.html, is unchanged.
+
+### Diff audit
+
+The pre-rewrite comparison at 7bfe627c had a single difference, the QA transition include. Compared current lobby.html to lobby-qa.html again before copying (339 additions, 54 deletions). These are the non-renderer differences and shared call-site changes to check.
+
+- Restored the production `shared/transition.js` include. The old QA include loads a different flight implementation. Both expose the flyqa canvas.
+- Scoped the shifted Christmas Quickdraw marks to GL. The eastern live mark is hard to reach around the tree. The HTML fallback keeps the old marks. The two-second winter fight timeout allowance applies to GL only.
+- Scoped the dog class and bulb-kind caches to GL. HTML still toggles the class and looks up the bulb kind on each original update.
+- Equivalent plumbing retained for shared calls. The loud reaction flag is supplied at creation so canvas text can use it, instead of adding the same class immediately afterward. The light dip uses the same keys in a shared constant. LED planes, sheet frames, shot coordinates, Christmas shadows and event poses carry extra renderer data. The HTML path still applies its own transforms, native sheet animation, labels and clipping. The GL-only LED cache, body visibility, bubble positions and catalog probe do not replace the HTML renderer.
+- The only event-module changes from the pre-rewrite version are the read-only performer query and overRing marker in `concepts/cinema-mods/lobby-events.js`. No alternative event implementation, controls, weather defaults, chat source, new presets or old QA transition experiment accompany the candidate.
+
+### Exact-file gate
+
+A37=1, A36=1, A37_EMPTY=1, A37_CANDIDATE=1. Fresh source per rate, one GL-default visit followed by an explicit HTML visit in the same process, three poll cycles per visit. Run `node roxy3d/tools/glfloor-tour.mjs edge qa-candidate-edge gl dom`, then repeat with the portable wrapper and rate in both argument positions (30, 60, unlimited). No extra rainy HTML warmup. Same observation hooks, camera commands and local eight-film draft as job 36. No frozen-mode overrides. Use `node roxy3d/tools/glfloor-evidence.mjs qa` and A35_PRESENTED=1 with glfloor-table.mjs. [104 timing windows](NOTES-37-evidence/qa-windows.csv) and [32 tile samples](NOTES-37-evidence/qa-tiles.csv). CPU means use thread time per callback. Missing counts are distinct presentations with missing content, separate from raw pipeline flags.
+
+
+**Hold for review.** On the candidate, all OBS zooms met the callback limits. Zero incomplete presentations in 17,766 in OBS. Edge had one in 9,936, during the first close hold. Across all views, GL main thread averaged 1.99 ms in Edge, 3.61 at 30, 2.56 at 60 and 1.80 uncapped. The 2.5 ms goal remains open at both capped rates. The uncapped OBS gain in full presentations was 5.73× in, 7.22× held, 5.85× out and 4.86× in wide recovery.
+
+**The initial wide failed the 2× presentation target.** In six seconds Edge reported 50 full presentations from 2,686 callbacks (8.33/s versus HTML 63.63/s). Uncapped OBS showed 249 from 3,627 (41.48/s versus 80.13/s). The longest intervals between corresponding PipelineReporter end events were 289.4 and 142.9 ms respectively, versus 46.7 and 32.8 in HTML. At 30 and 60, the first wide reported 180/180 and 361/361 with longest intervals 37.6 and 19.2 ms. Counted STATE_PRESENTED_ALL starts inside the wide marks and paired each with its async end by process and local ID. These measure browser presentations. Encoder output can differ. A dropped sequence does not count as an incomplete presentation.
+
+A separate [GL-only repeat](NOTES-37-evidence/verification.csv) got 916 and 540 full presentations in those six seconds (152.6/s and 90.0/s), longest intervals 36.8 and 122.4 ms. Zero incomplete presentations in 13,925 and 16,339 across the repeat tours. One 49.9 ms callback gap on the initial uncapped wide before moving, with no stack in the timing trace. No move exceeded 15.5 ms in the repeat. A disposable QA test of gl.finish() after each draw still got only 305 full presentations in six seconds in uncapped OBS and a 171.2 ms interval. Discarded it. The startup discrepancy varies, and the original paired results stand. Investigate compositor drops on the first wide before a live trial. Do not infer the visible frame rate from callbacks.
+
+Also tested the default URL directly. Refused WebGL2, forced loss and forced overflow returned 47, 48 and 49 HTML walkers with no console errors. The candidate flight with shared/transition.js is `cache/a37/obs/recordings/2026-12-15 08-41-28.mkv` (1920×1080 at 30, 74.43 s). Cue at 4.03 s, cut request 57.23 s, return request 68.26 s. Confirmed the warm calls, canvas pause and populated return in the disposable collection. Decoded consecutive frames across the cut near 69 s. No empty frame.
+
+The following pairs are HTML / GL. Tile and label storage in MiB, callback p95 and worst gaps in ms, main and GPU process thread time in ms per callback. Rates count whole windows. The p95 column takes the median of per-window percentiles.
+
+#### Edge
+
+| Visit | Crowd | Layers | Tile pool | Poll labels | Raw misses | Reports |
+|---|---:|---:|---:|---:|---:|---:|
+| qa-candidate-edge-2-dom | 42–45 | 724–768 | 424.39 | 72.26 | 22 | 5599 |
+| qa-candidate-edge-1-gl | 51–55 | 23–35 | 105.22 | 65.81 | 4 | 38063 |
+
+DOM had 11 of 2360 presented with missing content, including 1 of 900 during travel. Layers 724–768, median close 424.39 MiB.
+
+GL had 1 of 9936 presented with missing content, including 0 of 4580 during travel. Layers 23–35, median close 105.22 MiB.
+
+| View | Callbacks/s | Ratio | Presented/s | Ratio | p95 | Worst | Main | GPU process | Presented missing |
+|---|---:|---:|---:|---:|---:|---:|---:|---:|---:|
+| wide | 63.80 / 447.62 | 7.02× | 63.63 / 8.33 | 0.13× | 22.60 / 4.10 | 34.80 / 12.50 | 15.41 / 2.02 | 18.70 / 5.17 | 0 / 0 |
+| in | 55.64 / 531.39 | 9.55× | 55.11 / 287.02 | 5.21× | 28.90 / 2.80 | 49.10 / 7.40 | 17.65 / 1.85 | 14.87 / 3.79 | 1 / 0 |
+| hold | 65.52 / 565.99 | 8.64× | 65.41 / 466.94 | 7.14× | 19.70 / 2.40 | 33.00 / 6.90 | 15.21 / 1.74 | 6.99 / 3.15 | 1 / 1 |
+| out | 63.39 / 459.34 | 7.25× | 63.39 / 323.10 | 5.10× | 21.90 / 2.80 | 149.50 / 29.70 | 15.75 / 2.14 | 11.71 / 4.19 | 0 / 0 |
+| wide again | 53.34 / 423.27 | 7.93× | 53.34 / 122.25 | 2.29× | 31.50 / 3.10 | 42.90 / 17.50 | 18.41 / 2.33 | 22.12 / 5.04 | 9 / 0 |
+
+#### OBS 30
+
+| Visit | Crowd | Layers | Tile pool | Poll labels | Raw misses | Reports |
+|---|---:|---:|---:|---:|---:|---:|
+| qa-candidate-30-2-dom | 42–44 | 719–760 | 447.59 | 58.86 | 170 | 2311 |
+| qa-candidate-30-1-gl | 43–44 | 24–32 | 133.81 | 91.73 | 0 | 2336 |
+
+DOM had 84 of 1130 presented with missing content, including 19 of 442 during travel. Layers 719–760, median close 447.59 MiB.
+
+GL had 0 of 1168 presented with missing content, including 0 of 451 during travel. Layers 24–32, median close 133.81 MiB.
+
+| View | Callbacks/s | Ratio | Presented/s | Ratio | p95 | Worst | Main | GPU process | Presented missing |
+|---|---:|---:|---:|---:|---:|---:|---:|---:|---:|
+| wide | 29.95 / 29.99 | 1.00× | 29.95 / 29.99 | 1.00× | 36.20 / 35.30 | 41.00 / 37.70 | 17.60 / 3.56 | 23.05 / 8.18 | 0 / 0 |
+| in | 28.96 / 30.07 | 1.04× | 28.69 / 29.94 | 1.04× | 42.30 / 35.60 | 74.70 / 37.60 | 18.87 / 3.64 | 18.65 / 7.50 | 10 / 0 |
+| hold | 30.05 / 30.01 | 1.00× | 29.94 / 30.01 | 1.00× | 38.50 / 35.10 | 42.10 / 39.00 | 17.19 / 3.05 | 9.59 / 5.81 | 1 / 0 |
+| out | 29.77 / 30.05 | 1.01× | 29.77 / 30.05 | 1.01× | 39.70 / 35.00 | 57.00 / 36.20 | 17.90 / 3.52 | 16.82 / 6.93 | 9 / 0 |
+| wide again | 27.32 / 29.93 | 1.10× | 26.22 / 29.48 | 1.12× | 66.40 / 35.30 | 71.70 / 37.90 | 19.94 / 4.25 | 29.95 / 8.61 | 64 / 0 |
+
+#### OBS 60
+
+| Visit | Crowd | Layers | Tile pool | Poll labels | Raw misses | Reports |
+|---|---:|---:|---:|---:|---:|---:|
+| qa-candidate-60-2-dom | 43–45 | 729–771 | 467.73 | 45.29 | 78 | 4096 |
+| qa-candidate-60-1-gl | 45–47 | 22–32 | 112.42 | 70.25 | 0 | 4692 |
+
+DOM had 32 of 1742 presented with missing content, including 10 of 730 during travel. Layers 729–771, median close 467.73 MiB.
+
+GL had 0 of 2346 presented with missing content, including 0 of 903 during travel. Layers 22–32, median close 112.42 MiB.
+
+| View | Callbacks/s | Ratio | Presented/s | Ratio | p95 | Worst | Main | GPU process | Presented missing |
+|---|---:|---:|---:|---:|---:|---:|---:|---:|---:|
+| wide | 35.10 / 60.03 | 1.71× | 35.10 / 60.03 | 1.71× | 40.20 / 18.70 | 44.20 / 22.60 | 17.65 / 2.70 | 32.11 / 6.52 | 0 / 0 |
+| in | 44.08 / 59.96 | 1.36× | 44.34 / 59.96 | 1.35× | 36.90 / 18.30 | 106.90 / 20.90 | 18.34 / 2.52 | 21.05 / 5.37 | 1 / 0 |
+| hold | 57.09 / 60.10 | 1.05× | 57.09 / 60.10 | 1.05× | 22.40 / 18.10 | 34.60 / 20.60 | 15.04 / 2.12 | 7.26 / 4.14 | 0 / 0 |
+| out | 52.59 / 59.94 | 1.14× | 52.19 / 60.07 | 1.15× | 31.90 / 18.10 | 36.70 / 19.60 | 15.41 / 2.46 | 14.81 / 5.05 | 9 / 0 |
+| wide again | 31.74 / 60.05 | 1.89× | 31.40 / 59.71 | 1.90× | 52.20 / 18.40 | 70.40 / 19.80 | 20.57 / 3.02 | 39.50 / 6.37 | 22 / 0 |
+
+#### OBS uncapped
+
+| Visit | Crowd | Layers | Tile pool | Poll labels | Raw misses | Reports |
+|---|---:|---:|---:|---:|---:|---:|
+| qa-candidate-unlimited-2-dom | 44–47 | 733–774 | 436.56 | 71.41 | 254 | 6276 |
+| qa-candidate-unlimited-1-gl | 45–46 | 24–34 | 107.78 | 70.31 | 0 | 42446 |
+
+DOM had 126 of 2803 presented with missing content, including 10 of 1121 during travel. Layers 733–774, median close 436.56 MiB.
+
+GL had 0 of 14252 presented with missing content, including 0 of 6443 during travel. Layers 24–34, median close 107.78 MiB.
+
+| View | Callbacks/s | Ratio | Presented/s | Ratio | p95 | Worst | Main | GPU process | Presented missing |
+|---|---:|---:|---:|---:|---:|---:|---:|---:|---:|
+| wide | 80.13 / 604.17 | 7.54× | 80.13 / 41.48 | 0.52× | 15.20 / 2.50 | 29.50 / 6.00 | 12.21 / 1.63 | 22.92 / 3.91 | 0 / 0 |
+| in | 72.02 / 504.46 | 7.00× | 72.02 / 412.55 | 5.73× | 19.90 / 2.80 | 30.10 / 9.20 | 13.59 / 1.94 | 21.16 / 4.39 | 7 / 0 |
+| hold | 83.01 / 614.20 | 7.40× | 83.01 / 599.32 | 7.22× | 13.20 / 2.10 | 22.70 / 7.10 | 11.92 / 1.60 | 12.65 / 3.27 | 116 / 0 |
+| out | 76.23 / 512.51 | 6.72× | 76.23 / 445.76 | 5.85× | 16.60 / 2.70 | 27.70 / 9.50 | 13.01 / 1.91 | 19.14 / 4.21 | 3 / 0 |
+| wide again | 53.04 / 492.12 | 9.28× | 49.39 / 240.17 | 4.86× | 26.30 / 2.80 | 45.20 / 7.70 | 17.29 / 2.00 | 41.85 / 4.80 | 0 / 0 |
+
+
+### Promotion checklist for Claude and the owner
+
+1. Decide whether to proceed after the clip and performance review. Re-diff the then-current live HTML and events file. Back up the current live files, preserve intervening work, and do the final smoke check in QA first.
+2. On approval, copy the candidate to lobby.html, bring the two event hooks into concepts/cinema-mods/lobby-events.js and copy the three new shared modules and ten art files listed above. Apply the package/art.js list. The optional package rehearsal flag is unnecessary for shipping. Both builds already copy shared and the event module. Retain the production transition. Keep the explicit HTML opt-out available for rollback.
+3. Check both seasons and fallback in real chat, the 4K weather loop, poll text during repeated moves, automatic and manual events, looks, door and prop ordering and both cuts in the portable OBS. Check a fresh GL source separately from an already warm HTML source. Have an independent reviewer check the event clips at stream size.
+4. For a finished, checked release in the same turn, update local live files, commit and push the approved changes to GitHub, build and deploy the hosted edition with the normal deploy script, compare the deployed pages, modules and art against the local build by SHA-256, then rebuild the normal ZIP. Extract into a fresh directory, test on a spare port with a real relay, verify GL and watch a fresh auditorium reach its seats. If the hosted or package copies diverge, keep the backup and reconcile before calling the release complete.
+
+None of these promotion actions was run in job 37.

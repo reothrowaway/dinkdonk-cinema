@@ -7,7 +7,8 @@ const prefix=process.argv[2]==='qa'?'qa-':'';
 const edge=['dom','gl','gl','dom','dom','gl'].map((arm,i)=>'final-'+(i+1)+'-'+arm);
 const group=process.argv[3];
 if(group)assert(/^[a-z]+$/.test(group));
-const tags=group?[prefix+group+'-1-dom',prefix+group+'-2-gl']:[...edge,...['30','60','unlimited'].flatMap(rate=>['obs-'+rate+'-1-dom','obs-'+rate+'-2-gl'])].map(tag=>prefix+tag);
+const candidate=process.env.A37_CANDIDATE==='1';
+const tags=candidate?['edge','30','60','unlimited'].flatMap(rate=>['1-gl','2-dom'].map(s=>prefix+'candidate-'+rate+'-'+s)):group?[prefix+group+'-1-dom',prefix+group+'-2-gl']:[...edge,...['30','60','unlimited'].flatMap(rate=>['obs-'+rate+'-1-dom','obs-'+rate+'-2-gl'])].map(tag=>prefix+tag);
 const get=tag=>JSON.parse(fs.readFileSync(root+tag+'.json'));
 function csv(file,keys,rows){
   const cells=rows.map(r=>keys.map(k=>r[k]??''));
@@ -68,6 +69,6 @@ const dumps=tags.flatMap(visit=>{
 csv('tiles.csv','visit name pool activePool pollTiles'.split(' '),dumps);
 console.log(windows.length,'windows and',dumps.length,'memory samples');
 for(const arm of ['dom','gl']){
-  const rows=windows.filter(r=>r.visit.startsWith(prefix+(group||'final')+'-')&&r.visit.endsWith('-'+arm)&&r.name.startsWith('out'));
+  const rows=windows.filter(r=>r.visit.startsWith(prefix+(candidate?'candidate':group||'final')+'-')&&r.visit.endsWith('-'+arm)&&r.name.startsWith('out'));
   console.log(arm,'returns (callback / trace main gap, ms)',rows.map(r=>[r.worst,r.mainGap]));
 }

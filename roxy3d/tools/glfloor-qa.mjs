@@ -9,6 +9,9 @@ import {rpc,sleep,until} from './walker-audit-cdp.mjs';
 const [mode,...names]=process.argv.slice(2);
 assert(['panel','rain','events','cloud','flight','fallback','package','pictures'].includes(mode));
 const obs=['events','cloud','flight'].includes(mode),rain=mode==='rain'||mode==='cloud',zip=mode==='package';
+const candidate=process.env.A37_CANDIDATE==='1'&&!zip;
+const entry=candidate?'lobby-gl-candidate':zip?'lobby':'lobby-qa';
+const gl=candidate?'':'&glroom=1';
 const base='http://127.0.0.1:'+(zip?18784:18782),root='cache/a37/',rec=root+'obs/recordings/';
 const get=async (port,what='list')=>(await fetch('http://127.0.0.1:'+port+'/json/'+what,{signal:AbortSignal.timeout(2500)})).json();
 const json=async url=>(await fetch(base+url)).json();
@@ -91,7 +94,7 @@ async function setup(){
   }
   ev=room.eval;
   if(mode==='fallback')return;
-  await room.call('Page.navigate',{url:url(zip?'lobby':'lobby-qa','&glroom=1')});
+  await room.call('Page.navigate',{url:url(entry,gl)});
   await live(room);
   const s=await ev(view);info('live',mode,s.people,s.ready,s.scenery.posters);
   if(zip||mode==='pictures')return;
@@ -299,7 +302,7 @@ async function fly(){
   const src=await until(async()=>(await get(18789)).find(t=>t.url.startsWith(base+'/auditorium.html?')),'warm hall');
   const hall=await attach(src);
   await watch(seated+'>0','audience',90,hall);
-  await record('flight',async(out,seconds)=>{
+  await record(candidate?'candidate-flight':'flight',async(out,seconds)=>{
     await click('fly');
     await watch('__glLobby2.stats().flying','flight start',60);
     out.start=seconds();
@@ -335,7 +338,7 @@ async function fallbacksTest(){
       await room.call('Network.setCacheDisabled',{cacheDisabled:true});
       await room.call('Fetch.enable',{patterns:[{urlPattern:base+'/shared/gl-lobby-emotes.js*'}]});
     }
-    await room.call('Page.navigate',{url:url('lobby-qa','&glroom=1&test='+test)});
+    await room.call('Page.navigate',{url:url(entry,gl+'&test='+test)});
     if(test==='loss'){
       await live(room);
       info('peak prior to loss',await ev('__glLobby2.stats().people'));
