@@ -1,3 +1,5 @@
+import {flightRig} from './three-flight.js';
+import {snowCaps} from './three-powder.js';
 import {materialLibrary} from './three-materials.js';
 import {snowfall} from './three-snow.js';
 import {roomPass} from './three-post.js';
@@ -366,8 +368,7 @@ export async function createThreeWorld({canvas,q,fail,art,shots,traffic,sirens,w
     loader.loadAsync(lobbyUrl.href),loader.loadAsync(audUrl.href)
   ]);
   const scene=new T.Scene(),lobbyRoot=model.scene,audRoot=hall.scene;
-  // Both GLBs are already in the common world. Keep inactive geometry on
-  // the CPU and don't decode its maps. Route A/B belong to a future move.
+  // Both rooms share world coordinates. Load the remaining maps on first flight.
   lobbyRoot.visible=!aud;audRoot.visible=aud;
   scene.add(lobbyRoot,audRoot);
   const extras=aud?null:loader.loadAsync(url('lobby/extras.glb').href).catch(error=>{
@@ -387,10 +388,11 @@ export async function createThreeWorld({canvas,q,fail,art,shots,traffic,sirens,w
   removeRunoff(lobbyRoot);
   if(!aud&&!preview)canopyDetails(lobbyRoot,marquee);
   const fade=await library.bind(aud?hall:model);
+  if(!preview&&!aud)lobbyRoot.add(snowCaps());
   const groundHeight=aud?()=>0:heightField(lobbyRoot);
   const vehiclesModel=await extras;
-  const driveTraffic=vehiclesModel?vehicles(scene,vehiclesModel.scene,traffic,sirens,groundHeight,preview):null;
-  const snow=aud?null:snowfall(scene,weather);
+  const driveTraffic=vehiclesModel?vehicles(lobbyRoot,vehiclesModel.scene,traffic,sirens,groundHeight,preview):null;
+  const snow=aud?null:snowfall(lobbyRoot,weather);
   const stepDoors=aud?null:doorRig(lobbyRoot,art,shots);
   if(preview){
     const key=new T.DirectionalLight(0xffe6d6,2.1);
@@ -416,12 +418,17 @@ export async function createThreeWorld({canvas,q,fail,art,shots,traffic,sirens,w
   pass(scene,camera,aud,uniforms.down.value);
   const gl=renderer.getContext();
   if(gl.getError()!==gl.NO_ERROR)throw Error('room warm-up failed');
+  const flight=aud||preview?null:flightRig({url,library,loader,hall,audUrl,lobbyRoot,scene,stage,camera,controls,removeRunoff});
   let previousFade;
   function draw(cam,scale,t){
     if(lost)return;
     const w=Math.round(W*scale*devicePixelRatio),h=Math.round(H*scale*devicePixelRatio);
     if(canvas.width!==w||canvas.height!==h)renderer.setSize(w,h,false);
     if(aud){pass(scene,camera,true,uniforms.down.value);return;}
+    if(flight?.row){
+      pass(scene,camera,flight.inHall,0,flight.stops,flight.part);
+      return;
+    }
     stepDoors();driveTraffic?.(t);snow(t,h);
     const opacity=controls.manual?1:cam.mqa??1;
     if(opacity!==previousFade){
@@ -434,6 +441,6 @@ export async function createThreeWorld({canvas,q,fail,art,shots,traffic,sirens,w
     }
     pass(scene,camera,false,0);
   }
-  return {groundHeight,scene,lobbyRoot,audRoot,aud,housing,uniforms,setLights,textureBytes:library.textureBytes,
-    camera,renderer,controls,draw,update:controls?.update,get lost(){return lost;}};
+  return {groundHeight,scene,lobbyRoot,audRoot,aud,housing,uniforms,setLights,flight,get textureBytes(){return library.textureBytes;},
+    camera,renderer,controls,draw,update:flight?.update??controls?.update,get lost(){return lost;}};
 }

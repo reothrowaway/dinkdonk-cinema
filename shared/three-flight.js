@@ -1,0 +1,141 @@
+import * as T from 'three';
+import {houseScreen} from './three-preshow.js';
+import {snowCaps} from './three-powder.js';
+
+// The production tracks are 1-based at 30 Hz. B's camera and geometry
+// already include the shift to the common world. Never interpolate the cut.
+const cut=1100,end=1600,clamp=x=>T.MathUtils.clamp(x,1,end);
+function tracks(root,data){
+  const updates=[];
+  for(const [name,values] of Object.entries(data.matrices)){
+    const o=root.getObjectByName(name);
+    if(!o)throw Error('Missing motion target '+name);
+    o.matrixAutoUpdate=false;
+    updates.push(i=>{o.matrix.fromArray(values[i]);o.matrixWorldNeedsUpdate=true;});
+  }
+  for(const [name,values] of Object.entries(data.visibility)){
+    const o=root.getObjectByName(name);
+    if(!o)throw Error('Missing visibility target '+name);
+    updates.push(i=>{o.visible=values[i];});
+  }
+  return i=>{for(const update of updates)update(i);};
+}
+function flakes(root,points,fields){
+  return fields.map(({start,count,velocity,frequency,drift,wrap,radius},i)=>{
+    const group=root.getObjectByName('Snow'+i);
+    if(group.userData.count!==count)throw Error('Snow field mismatch');
+    const data=new Float32Array(points,start,count*4);
+    const geom=new T.BufferGeometry();
+    const pos=new T.BufferAttribute(new Float32Array(count*3),3);
+    geom.setAttribute('position',pos);
+    const mat=new T.PointsMaterial({color:0xcddfff,size:2*radius,transparent:true,opacity:.098,depthWrite:false});
+    const mesh=new T.Points(geom,mat);
+    mesh.frustumCulled=false;group.add(mesh);
+    return t=>{
+      let active=0;
+      for(let j=0;j<data.length;j+=4){
+        const y=T.MathUtils.euclideanModulo(data[j+1]-velocity*t,wrap);
+        if(y>data[j+3])pos.setXYZ(active++,data[j]+drift*Math.sin(frequency*t+data[j]),y,data[j+2]);
+      }
+      pos.needsUpdate=true;geom.setDrawRange(0,active);
+    };
+  });
+}
+export function flightRig({url,library,loader,hall,audUrl,lobbyRoot,scene,stage,camera,controls,removeRunoff}){
+  const {near,far}=camera;
+  const roots={lobby:lobbyRoot,aud:hall.scene};
+  let frames,motion,snow,screen,refreshAt=0,parkTime=0,previous=0,position=0,parked=false;
+  async function load(){
+    async function read(file,binary=false){
+      const res=await fetch(url(file));
+      if(!res.ok)throw Error('Flight asset unavailable '+file);
+      return binary?res.arrayBuffer():res.json();
+    }
+    const a=url('route/A.glb'),b=url('route/B.glb');
+    const [A,B,cameras,actions,points,fields,seats]=await Promise.all([
+      loader.loadAsync(a.href),loader.loadAsync(b.href),read('route/camera.bin',true),
+      read('route/motion.json'),read('route/flakes.bin',true),read('route/flakes.json'),read('aud/seats.json')
+    ]);
+    frames=new Float64Array(cameras);
+    if(frames.length!==48*end)throw Error('Incomplete flight cameras');
+    motion={A:tracks(A.scene,actions.A),B:tracks(B.scene,actions.B)};
+    await Promise.all([library.bind(A,a),library.bind(B,b),library.bind(hall,audUrl)]);
+    removeRunoff(A.scene);
+    A.scene.add(snowCaps());
+    snow=flakes(A.scene,points,fields);
+    screen=houseScreen(hall.scene,B.scene,seats);
+    roots.A=A.scene;roots.B=B.scene;
+    roots.A.visible=roots.B.visible=false;
+    scene.add(roots.A,roots.B);
+    flight.seats=screen.seats;
+  }
+  function select(part){
+    if(flight.part===part)return;
+    for(const [key,root] of Object.entries(roots))root.visible=key===part;
+    stage.classList.toggle('route-view',part!=='lobby');
+    flight.part=part;
+    flight.inHall=part==='B'||part==='aud';
+  }
+  async function play({reverse}={}){
+    if(flight.loading)return;
+    flight.loading=true;
+    try{
+      if(!screen)await load();
+      if(!position){
+        await screen.refresh();
+        refreshAt=performance.now()+8000;
+        window.DD_FLY?.wide();
+      }
+      flight.direction=(reverse??parked)?-1:1;
+      if(!position)position=flight.direction<0?end:1;
+      parked=false;previous=0;
+    }catch(error){
+      console.error('Flight unavailable',error);
+    }finally{flight.loading=false;}
+  }
+  function update(cam,t){
+    if(!position){controls.update(cam,t);return;}
+    // Advance in authored time. Keep both sides of the dark hand-off
+    // even if the previous frame took longer than the fade.
+    if(previous&&flight.direction)position+=flight.direction*T.MathUtils.clamp(t-previous,0,100)*.03;
+    previous=t;
+    if(position<1){
+      position=flight.row=flight.direction=flight.stops=0;
+      select('lobby');
+      camera.matrixAutoUpdate=camera.matrixWorldAutoUpdate=true;
+      camera.near=near;camera.far=far;
+      controls.resume();window.DD_FLY?.wide();controls.update(cam,t);
+      return;
+    }
+    if(position>=end&&flight.direction>0){
+      parkTime=t;parked=true;position=end;flight.direction=0;
+    }
+    const row=flight.row=Math.round(position),offset=48*(row-1);
+    const part=row<=cut?'A':'B';
+    select(parked?'aud':part);
+    camera.matrixAutoUpdate=camera.matrixWorldAutoUpdate=false;
+    camera.matrixWorldInverse.fromArray(frames,offset+7);
+    camera.matrixWorld.copy(camera.matrixWorldInverse).invert();
+    camera.matrix.copy(camera.matrixWorld);
+    camera.matrix.decompose(camera.position,camera.quaternion,camera.scale);
+    camera.projectionMatrix.fromArray(frames,offset+23);
+    camera.projectionMatrixInverse.copy(camera.projectionMatrix).invert();
+    camera.near=frames[offset+43];camera.far=frames[offset+44];
+    controls.viewProjection.multiplyMatrices(camera.projectionMatrix,camera.matrixWorldInverse);
+    flight.stops=frames[offset+39];
+    flight.lens=frames[offset+40]?0:1;
+    if(!parked)motion[part](row-(part==='A'?1:cut+1));
+    if(part==='A')for(const move of snow)move(row/30);
+    else screen.paint((row-cut)/30+(parked?(t-parkTime)/1000:0));
+    if(t>=refreshAt){
+      refreshAt=t+8000;
+      screen.refresh();
+    }
+  }
+  const flight={play,update,row:0,part:'lobby',direction:0,stops:0,inHall:false,seats:[],
+    seek(row){
+      if(!screen||!Number.isFinite(row))throw Error('Start flight before seeking');
+      position=clamp(Math.round(row));parked=false;flight.direction=0;
+    }};
+  return flight;
+}

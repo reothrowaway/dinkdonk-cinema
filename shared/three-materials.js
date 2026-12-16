@@ -77,7 +77,7 @@ export function materialLibrary(renderer,glbUrl){
       return tex;
     }finally{active--;queue.shift()?.();}
   }
-  function texture(path,space,channel,packed,repeat){
+  function readMap(glbUrl,path,space,channel,packed,repeat){
     if(!path)return null;
     const url=new URL(path,glbUrl).href;
     const key=[url,space,channel,packed,repeat].join('|');
@@ -89,7 +89,8 @@ export function materialLibrary(renderer,glbUrl){
     return maps.get(key);
   }
 
-  async function bind(gltf){
+  async function bind(gltf,baseUrl=glbUrl){
+    const texture=(...args)=>readMap(baseUrl,...args);
     const model=gltf.scene,data=model.userData,variants=new Map(),fade=[],tasks=[];
     const parser=gltf.parser,refs=parser?.associations;
     const preview=!data.baked&&parser?.json.materials?.length===814&&parser.json.nodes.length===44;
@@ -128,7 +129,7 @@ export function materialLibrary(renderer,glbUrl){
       ]):[];
       const sampler=t=>({value:t||black});
       return new T.ShaderMaterial({...flags,toneMapped:true,
-        defines:{...(ink?{PRINTED:1}:{}),...(spec.finish?{['FINISH_'+spec.finish]:1}:{}),...(dim?{THEATER:1}:{})},
+        defines:{...(ink?{PRINTED:1}:{}),...(spec.finish?{['FINISH_'+spec.finish]:1}:{}),...(dim||name.startsWith('B-')?{THEATER:1}:{})},
         uniforms:{...uniforms,alpha:{value:flags.opacity},base:sampler(base),light:sampler(light),gloss:sampler(gloss),
           emit:sampler(emit),ink:sampler(ink),dimBase:sampler(dimBase),dimLight:sampler(dimLight),
           dimGloss:sampler(dimGloss),dimEmit:sampler(dimEmit)},
@@ -230,10 +231,10 @@ export function materialLibrary(renderer,glbUrl){
            float key=.52+.48*max(dot(n,normalize(vec3(.32,.85,.39))),0.);
            float edge=exp(-1.6*abs(z-8.92))*smoothstep(-.2,.3,x)*(1.-smoothstep(14.,15.,x));
            float win=exp(-.9*abs(z-.25));
-           vec3 sky=vec3(.135,.175,.42)*(.45+.55*top);
-           vec3 warm=vec3(1.,.61,.32);
+           vec3 sky=vec3(.094,.128,.33)*(.45+.55*top);
+           vec3 warm=vec3(1.,.53,.215);
            vec3 outside=sky+warm*(.78*edge+.45*exp(-abs(z-10.))+.21*exp(-abs(z-12.)));
-           vec3 interior=warm*(.85+win*.26);
+           vec3 interior=warm*(.77+win*.32);
            vec3 fillLight=mix(mix(outside,interior,room),sky,roof)*key;
            float pale=smoothstep(.35,.68,min(color.r,color.b))*roof;
            float rim=exp(-2.*abs(x))*smoothstep(-.25,.25,z)+exp(-2.*abs(z))
@@ -245,6 +246,50 @@ export function materialLibrary(renderer,glbUrl){
            fillLight+=warm*(.36*falloff(vec3(.2,2.,5.),vec3(.5,.4,.32))
                             +.43*falloff(vec3(9.,.6,8.5),vec3(.26,.65,.5)));
            diffuse=color*(4.*decodeMap(illumination,lightUV)*gain+fillLight*fill);
+           // Keep the street blue outside the pools cast by the windows.
+           float entrance=exp(-.10*(x-9.)*(x-9.));
+           float sidewalk=exp(-1.75*abs(z-9.38));
+           float shutter=falloff(vec3(14.55,1.35,.1),vec3(.72,.64,2.));
+           float east=smoothstep(13.45,14.,x)*(1.-smoothstep(2.4,3.,y));
+           diffuse+=vec3(.07,.135,.39)*shutter*east;
+           diffuse+=vec3(.012,.024,.062)*east*falloff(vec3(14.85,.22,4.),vec3(.82,2.,.28));
+           if(y<2.1){
+             diffuse+=warm*.26*entrance*sidewalk*exp(-abs(y-.38));
+           }
+           // The packed powder used a camera-dependent dye in Cycles.
+           // Vary its grain, sky and bounced light in physical roof space.
+           float bank=smoothstep(.22,.62,min(color.r,color.b))*smoothstep(.45,.88,top);
+           float shelter=float(x>-.17&&x<2.9&&z>9.08&&z<10.21&&y>1.36&&y<1.6);
+           float powder=bank*max(max(roof,shelter),max(step(15.,x),step(16.,z)));
+           if(powder>.0){
+             float grain=.53+.22*sin(4.6*x+sin(7.*z))+.12*cos(5.4*z+2.*x)
+                        +.084*sin(17.*z+5.*sin(4.*x))+.05*sin(43.*x+7.*sin(8.*z));
+             float edgeLight=exp(-2.2*abs(x)) + exp(-2.6*abs(z))
+                            +exp(-2.6*abs(x-15.35))+exp(-2.4*abs(z-16.95));
+             float ridge=exp(-4.*abs(z-8.8))*step(x,0.);
+             vec3 blue=vec3(.082,.116,.321)*(.52+.92*grain);
+             vec3 bounce=vec3(1.,.395,.35)*(edgeLight+ridge+canopy*.75+.11*shelter)*(.20+.84*grain);
+             float signShadow=smoothstep(2.3,4.2,x)*(1.-smoothstep(10.3,12.4,x))
+                              *smoothstep(-4.7,-2.6,z)*(1.-smoothstep(-1.,-.7,z));
+             diffuse=mix(diffuse,(blue+bounce)*(1.-.79*signShadow),min(1.,powder));
+           }
+           if(x<-.06&&x>-5.1&&y>3.18){
+             float lamp=falloff(vec3(-3.65,3.3,6.35),vec3(3.,7.,4.));
+             float card=exp(-7.*abs(x+.89))*smoothstep(3.3,3.74,y)*smoothstep(3.3,3.58,z);
+             glow+=vec3(1.,.51,.22)*(lamp*lamp*1.1+.079*card);
+           }
+           if(y>3.32&&z<-.5&&z>-5.3&&x>3.2&&x<12.8){
+             float shade=exp(-2.*abs(z+.91))*smoothstep(3.2,4.2,x)*(1.-smoothstep(11.9,12.8,x));
+             diffuse*=1.-.53*shade;
+             if(y>3.66&&z>-.58)glow*=1.8;
+           }
+           // The brick wall receives warm reflected light from the line of bulbs.
+           diffuse+=vec3(.086,.021,.002)*falloff(vec3(.05,2.38,4.),vec3(3.,.9,.26));
+           if(z>16.5&&y>1.17&&y<1.85){
+             float sx=min(abs(x-5.04),min(abs(x-10.44),abs(x+.01)));
+             float p=max(sx/.31,abs(z-19.55)/.22);
+             glow+=vec3(1.,.51,.23)*(.065*exp(-p*.5)+1.2*(1.-smoothstep(.85,1.1,p)));
+           }
            #ifdef FINISH_lamp
             glow+=vec3(3.2,1.34,.38);
            #elif defined(FINISH_stock)
@@ -252,7 +297,7 @@ export function materialLibrary(renderer,glbUrl){
            #elif defined(FINISH_poster)
             glow+=mix(vec3(.065,.24,.31),vec3(.57,.31,.16),smoothstep(.41,1.21,y));
            #elif defined(FINISH_fairy)
-            glow+=vec3(1.55,.86,.37);
+            glow+=vec3(3.2,1.29,.29);
            #elif defined(FINISH_garland)
             // The authored garland is a single mesh. Keep its missing fairy
             // light finish tied to the branches, including from the reverse side.
@@ -261,17 +306,21 @@ export function materialLibrary(renderer,glbUrl){
             float f=fract(sin(dot(cell,vec2(15.27,46.6)))*741.71);
             float spot=length(fract(cord)-.5);
             float aa=clamp(length(fwidth(cord))*.45,.025,.25);
-            glow+=step(.66,f)*(1.-smoothstep(.12-aa,.12+aa,spot))*mix(vec3(3.2,.17,.025),vec3(5.,3.2,1.1),f);
+            glow+=step(.54,f)*(1.-smoothstep(.12-aa,.12+aa,spot))*mix(vec3(4.,.04,.01),vec3(5.,2.85,.89),smoothstep(.62,.85,f));
            #elif defined(FINISH_leather)
             diffuse*=vec3(.62,.27,.25);
            #endif
            if(y<.08 && z>8.85 && z<14.4){
             float road=smoothstep(10.3,10.6,z);
-            vec3 wet=mix(vec3(.08,.069,.056),vec3(.034,.03,.025),road);
-            diffuse+=top*wet*(.66+.8*edge);
+            vec3 wet=mix(vec3(.052,.035,.021),vec3(.022,.019,.016),road);
+            diffuse+=top*wet*(.52+.8*edge);
+            float streak=.48+.32*cos(3.5*x+sin(z*1.6))+.20*sin(84.*z+5.*sin(4.*x));
+            specular+=top*vec3(.096,.042,.013)*streak*edge;
+            float pool=exp(-.21*(x-9.5)*(x-9.5));
+            specular+=top*pool*(.53+.8*streak)*vec3(.34,.134,.031)*exp(-.56*abs(z-10.));
            }
            if(y>.2 && y<2.8 && x>0. && x<14.4 && z>-.1 && z<.35){
-            diffuse+=warm*.018*max(n.z,0.);
+            diffuse+=warm*.029*max(n.z,0.);
            }
           #endif
           return diffuse+specular+glow;

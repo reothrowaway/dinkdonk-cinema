@@ -60,9 +60,15 @@ export function roomPass(renderer){
   renderer.toneMapping=T.AgXToneMapping;
   renderer.toneMappingExposure=1;
   renderer.setClearColor(0,0);
-  return (scene,camera,aud,down)=>{
+  const corridor=new T.Color(0x0a0d10);
+  return (scene,camera,aud,down,stops=0,part='')=>{
+    renderer.toneMappingExposure=2**stops;
     hdr.setSize(renderer.domElement.width,renderer.domElement.height);
     grade.uniforms.bg.value.setHex(aud?0x0c0d10:0x090a10).lerp(dark,aud?down:0);
+    const bg=grade.uniforms.bg.value;
+    if(part==='B')bg.setHex(0x171a20).lerp(corridor,T.MathUtils.smoothstep(camera.position.y,4,14));
+    bg.multiplyScalar(Math.min(1,renderer.toneMappingExposure));
+    grade.uniforms.strength.value=aud?.26:.15;
     grade.uniforms.inv.value.copy(camera.projectionMatrixInverse);
     renderer.setRenderTarget(hdr);
     renderer.render(scene,camera);

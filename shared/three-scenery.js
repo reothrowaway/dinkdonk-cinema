@@ -221,9 +221,9 @@ export async function createScenery(gl,state,fail,room){
     const pose={x:tl[0],y:tl[1],skewY:(tr[1]-tl[1])/w,skewX:(bl[0]-tl[0])/h};
     sprite(tex,w*a,0,w*(b-a),h,z,alpha,plus,{u0:a,v0:0,u1:b,v1:1},pose);
   }
-  function lettering(){
+  function lettering(flight=false){
     const mq=state.marquee;
-    if(mq.quad&&mq.lines){
+    if(!flight&&mq.quad&&mq.lines){
       const tex=paint('board',JSON.stringify(mq.lines),640,116,c=>{
         c.textAlign='center';c.textBaseline='middle';
         const rows=mq.lines.map((s,i)=>{
@@ -468,6 +468,9 @@ export async function createScenery(gl,state,fail,room){
   function collect(items,t,cam,manual){
     used=0;queue=items;stamp=t;fade=manual?1:cam.mqa??1;
     anchor=null;wall=stand=0;groundPlane=false;
+    // A supplies the marquee and outdoor dressing. The door boards and
+    // posters retain their wall coordinates throughout the approach.
+    if(room.flight?.row){lettering(true);return;}
     for(const n of state.npcs){
       if(!n.spec)continue;
       const [x,y]=anchor=P(n.u,n.v);

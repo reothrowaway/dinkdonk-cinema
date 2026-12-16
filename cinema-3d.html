@@ -337,6 +337,7 @@
   #three-names { position:absolute; inset:0; pointer-events:none; z-index:1402; }
   #three-names .card-label { position:absolute; left:0; top:0; transform-origin:0 0; }
   #stage.gl-flying #three-names { display:none; }
+  #stage.route-view > :not(#three-room):not(#room-loading) { visibility:hidden!important; }
   #stage.aud-view > :not(#three-room):not(#room-loading) { display:none!important; }
   #stage.model-room #cam { visibility:hidden; pointer-events:none; }
   #stage.game-camera #three-room { touch-action:none; cursor:grab; pointer-events:auto; }
@@ -655,7 +656,14 @@
   const wantWorld = q.get('glroom') !== '0';
   const XMAS = q.get('xmas') !== '0';
   const modelRoom = q.get('plate') !== '1';
-  let threeWorld = null;
+  let threeWorld = null, pendingFlight = null;
+  if (modelRoom) {
+    window.DD_FLY_PLAY = (options = {}) => {
+      if (!threeWorld || loading) { pendingFlight = options; return; }
+      return threeWorld.flight?.play(options);
+    };
+    if (Number(q.get('fly')) > 0) setTimeout(() => window.DD_FLY_PLAY(), Number(q.get('fly')) * 1000);
+  }
   let loading = window.RoomLoading;
   loading?.posters();
   let glWorld = null, glFailed = false, glStandee = true, glGust = false;
@@ -700,7 +708,7 @@
       [threeWorld,glWorld] = await Promise.all([initRoom,modReady]);
       window.__threeRoom = threeWorld;
       if (loading) preloadStreet();
-      window.__glLobby2 = { stats: () => ({...glWorld.stats(),draws:glDraws,flying:glFlying}) };
+      window.__glLobby2 = { stats: () => ({...glWorld.stats(),draws:glDraws,flying:glFlying || !!threeWorld.flight?.direction}) };
       const flight = $('flyqa');
       if (flight) watchFlight(flight);
       else {
@@ -7385,6 +7393,7 @@ void main() {
     return [target + (ch + tmp) * e, (v - o * tmp) * e];
   }
   function startFollow(w) {
+    if (threeWorld?.flight?.row) return;
     if (!w || w.gone || w.removing) return;
     director.spot = null;
     director.follow = { w, since: performance.now(), lx: null, ly: null, ax: 0, ay: 0, tx: null, ty: null, endAt: 0 };
@@ -7614,11 +7623,17 @@ void main() {
   let MQ_FADE = q.get('mqfade') === '0' ? 0 : q.has('mqfade') ? clamp(Number(q.get('mqfade')) || 0.75, 0, 1) : 0.75;
   function stepCamera(dt) {
     const now = performance.now();
-    const f = director.follow;
+    // Keep the lobby wide under the route so A1 hands back to the same
+    // framing even if a director cue arrived while the hall was on screen.
+    const away = threeWorld?.flight?.row;
+    const f = away ? null : director.follow;
     let tx = WIDE_X;
     let ty = 540;
     let tz = WIDE_Z;
-    if (f) {
+    if (away) {
+      Object.assign(cam, { x: 960, y: 540, z: 1, vx: 0, vy: 0, vz: 0 });
+      tx = 960; tz = 1;
+    } else if (f) {
       const w = f.w;
       // in through the door (or gone): hold on the doorway a moment, then back to the wide shot
       if (!f.endAt && (w.gone || w.removing || now - f.since > 150000)) f.endAt = now + (w.gone ? 1600 : 0);
@@ -7760,7 +7775,8 @@ void main() {
       case 'pollzoom': zoomToPollScreen(); break;
       case 'peek': if (!inRoom()) startPeek(String(c.spot || '')); break;   // (test hook; the room sends a 'peek' event)
       case 'gag': if (!inRoom()) { if (lobbyEvents) void lobbyEvents.play('restroom-gag').catch(console.error); else if (timedEventsEnabled) { const pair = pickGagPair(); if (pair) startGag(...pair); } } break;   // (test hook; the room sends a 'gag' event)
-      case 'fly': window.RoomLoading?.hold(6000); window.DD_FLY_PLAY?.({ cut: true }); break;   // fly-through to the auditorium, OBS cuts at the end
+      case 'fly': window.DD_FLY_PLAY?.({reverse:c.reverse}); break;
+      case 'flyback': window.DD_FLY_PLAY?.({reverse:true}); break;
       case 'settings':   // the panel's scene settings (on connect and on every change)
         applySettings(c.values, c.serverTime);
         break;
@@ -8050,6 +8066,10 @@ void main() {
           signs.every(s => !s.plane || !s.src || s.posterDone === s.src))
           : propLoops.every(l => !(l.g || l.br) || (l.bmp && l.frame >= 0)))) {
       if (loading.drawn()) loading = null;
+    }
+    if (!loading && threeWorld && pendingFlight) {
+      window.DD_FLY_PLAY(pendingFlight);
+      pendingFlight = null;
     }
     if (rainOn) drawRain(dt);
     if (mist && MIST) drawGL(mist, t, 1000);
@@ -9624,6 +9644,7 @@ void main() {
   let flyNext = 1;
   const flyId = (w) => { if (!flyIds.has(w)) flyIds.set(w, flyNext++); return flyIds.get(w); };
   window.DD_FLY = {
+    title: () => upcomingFilm()?.title,
     live: () => {
       const m = new Map();
       for (const w of new Set([...figures, ...Object.values(staff)])) {
@@ -9681,7 +9702,9 @@ void main() {
   }
 })();
 </script>
-<script src="shared/transition.js"></script>
+<script>
+  if (new URLSearchParams(location.search).get('plate') === '1') import('./shared/transition.js');
+</script>
 <script src="shared/scene-filter-menu.js" data-room="lobby"></script>
 </body>
 </html>
