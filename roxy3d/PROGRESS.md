@@ -5489,6 +5489,37 @@ frame, so it played at 2.5 fps (400 ms per pose). 28 of DGG's 38 animated GIFs a
 `standby-emotespeed/roxy3d/rewrite42/astra-run.log`), GPT-6.3 Astra high. Handed to Astra for even usage (Claude 74 %
 weekly, Codex 13 %).
 
+## 16 Dec 2026 - three.js port of both rooms: research done (Claude)
+
+Owner, 16 Dec 2026: move the lobby and the auditorium into three.js as one 3D world like the Anything Else club,
+"both scenes would be on the same scene ... the camera just moves to them", lobby first, "really careful", research
+first. This reverses the 1 Dec choice of hand-written WebGL2 for the room renderer. Research only, no code or art
+changed. Report: `roxy3d/reports/Threejs port of both rooms.md` (notes in `roxy3d/research_notes/Threejs port of both
+rooms/`), reviewed by an independent Opus agent (10 findings, all taken). Key facts: the bar is the live GL lobby
+(gl-lobby2, open issues from job 39); the rooms were never one world (route 97b = two parts, hard cut in darkness at
+A1100 -> B1); source scenes are on Y:\Angelthump-archive\standby\roxy3d\{lobby104,aud-moody,rerender96}; the 3D club
+was never measured in OBS. Plan P0-P7 with gates; P1 = lobby speed slice, P1b = live route with both rooms loaded.
+Open: owner decisions 1-7 in the report, starting with how exact the stream picture must stay.
+Owner decision 1 (16 Dec 2026): "Plates on 3D (A)": real 3D geometry everywhere, with the approved Cycles plates
+projected onto it at each room camera so the stream picture stays the same; baked textures show only during moves.
+Owner decision 2 (16 Dec 2026): "For now christmas only, in the future the normal one will get modified so no sense
+porting something that will get modified later": port the Christmas rooms only (lobby out10x9, auditorium draft 16;
+Christmas sources in the experimental/christmas worktree, now at
+//NAS-3TB-1TB/1TB/Angelthump-archive/standby-xmas: xmas/prod09/production.blend, fly/v12-xmas/production_A/B.blend); the normal look waits for its planned changes.
+Owner decision 3 (16 Dec 2026): no new lobby features are planned during the port. The 3D version is built as a
+separate page that does not change the current rooms; only after everything is done (both rooms and the move)
+does the owner decide whether it replaces production. So no mid-way lobby promotion (the report's P4 is dropped).
+Owner decision 4 (16 Dec 2026): "Replay route live (A)": the move between rooms replays the approved route 97b
+(Christmas variant) live, with its hand-off in darkness; a joining corridor stays possible later.
+Owner decision 5 (16 Dec 2026): "One source, one scene (A)": in OBS the 3D world is one browser source in one
+scene over the film capture; the page moves the camera, only T1 cuts to "Film fullscreen" (set up on a copy of
+the collection, rule 5).
+Owner decision 6 (16 Dec 2026): "Rebuild live (B)": the T1/T2/T3 screen shots are rebuilt as live camera moves in
+the 3D world with the real chatters (like the club ending), not kept as rendered videos.
+Owner decision 7 (16 Dec 2026): "Yes, test bake": one local test bake (one sheet, ~15 min on the 3050) runs in P0;
+local vs RunPod is chosen from its real numbers (estimate before measuring: ~14 min a 4096 sheet locally, ~5-9 h a
+full pass; RunPod 5090 ~$1-2 a pass). All seven report decisions answered; the report has a "Decisions taken" section.
+
 ## 16 Dec 2026 - Emote animations at real DGG speed (Astra job 42) live everywhere (Claude)
 
 Owner: "Some emote animations are kinda slow ... Example: AlienPls". Job 42 (session 01a27ee2-865a-7d30-92a9-d2e51ccd43fc,
