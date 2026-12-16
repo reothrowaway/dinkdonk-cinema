@@ -201,6 +201,7 @@ These answers override the recommendations and options below where they differ.
 5. **OBS: A.** One browser source in one scene over the film capture; only T1 cuts to "Film fullscreen" (on a copy of the collection).
 6. **T1/T2/T3: B.** Rebuilt as live camera moves with the real chatters, not kept as videos.
 7. **Bakes: RunPod**, budget EUR 10 for the job (capped at $10). The local test bake ran out of GPU memory; the RunPod test passed ($0.07).
+9. **Zoom-ins use the 3D model** (owner, 16 Dec 2026: the plates pixelate when zoomed; "when we zoom in, we won't lose much detail ... we can use LOD"). Amends decision 1: the approved plate stays the picture at the wide view and light zooms (up to its native density, about 2x at 1080p); deeper director, peek and poll zooms cross-fade to the real 3D model. For sharpness up close, lighting is baked separately (lightmap, low frequency) from the surface colors (Blender material textures at high resolution, tiling where possible), with extra texture detail (LOD) for the director's zoom targets: poll screen, counters, posters, peek spots.
 8. **No speed, load or VRAM tests while building** (owner, later on 16 Dec 2026): the P1/P1b speed and memory gates and the job 45 real-load test move to **one final measurement phase after P6**, on the finished world, compared with the live rooms. Until then every phase gate is QA and look checks only.
 
 ## Decisions you still have to make (one at a time)
