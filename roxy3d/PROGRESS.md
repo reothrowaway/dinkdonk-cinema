@@ -5573,3 +5573,6 @@ denoise (peak 4,320 MiB of 6 GB) and a black EXR. Estimate 21-34 sheets, ~30-45 
 margin), unproven. Retry needs the owner's word (asked: raw GPU bake + CPU denoise, or RunPod).
 Claude: parity checklist fixed after the review (Christmas: wet reflections off; combos, float reactions, tree visits,
 Santa gift run, shared-room protocol, smaller systems; zooms keep the projected plate). Nothing live changed.
+Owner, 16 Dec 2026: bakes for the three.js world run on **RunPod, budget EUR 10** for the job ("RunPod with budget",
+"€10 would be the budget"); per the 29 Nov rule every bake of this job that can run on RunPod runs there. Claude caps it
+at $10 total spend (RunPod bills USD). RunPod balance $3.71 at 16 Dec 16:20, no pods; the test bake is capped at $1.
