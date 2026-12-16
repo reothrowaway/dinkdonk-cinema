@@ -153,7 +153,10 @@
       off += n;
     }
     gl.bindVertexArray(null);
-    const emotes = window.GLEmotes.create(gl, { cellH: 128, tag: 'glroom' });
+    const emotes = window.GLEmotes.create(gl, { cellH: 128, tag: 'glroom', retainPoses: true });
+    // auditorium.glTile applies 1.5 / 4096 on each edge. Keep its 1.5 texel
+    // inset even when the pose cache uses the larger texture.
+    const insetDelta = 1.5 / 4096 - 1.5 / (emotes.side || 4096);
 
     const tex = (filter, mip) => {
       const t = gl.createTexture();
@@ -241,7 +244,8 @@
       let o = 0;
       for (const s of sprites) {
         const uv = s.uv || { u0: 0, v0: 0, u1: 1, v1: 1 };
-        const U = [[uv.u0, uv.v0], [uv.u1, uv.v0], [uv.u0, uv.v1], [uv.u1, uv.v1]];
+        const d = s.kind === 2 ? insetDelta : 0;
+        const U = [[uv.u0 - d, uv.v0 - d], [uv.u1 + d, uv.v0 - d], [uv.u0 - d, uv.v1 + d], [uv.u1 + d, uv.v1 + d]];
         const loc = s.local || U;
         const clip = s.clip || NOCLIP;
         for (const k of [0, 1, 2, 2, 1, 3]) {

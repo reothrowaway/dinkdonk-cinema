@@ -24,7 +24,6 @@
 (() => {
   'use strict';
   const q = new URLSearchParams(location.search);
-  const cpuFrames = q.get('cpuFrames') !== '0';
   const asyncShaders = q.get('asyncShaders') !== '0';
   const primeBuffer = q.get('primeBuffer') !== '0';
   const sliceAtlas = q.get('sliceAtlas') !== '0';
@@ -219,7 +218,6 @@
     [prog, bgProg, scrProg] = await Promise.all([compile(VS, FS), compile(BG_VS, BG_FS), compile(SCR_VS, SCR_FS)]);
     scrBuf = gl.createBuffer();
     videoTex = tex();
-    atlasTex = tex();
     labelTex = tex();
     buf = gl.createBuffer();
     bgBuf = gl.createBuffer();
@@ -359,342 +357,23 @@
     for (const cd of cards) if (cd.part === 'B' && String(cd.nick).toLowerCase() === n && !(cd.bounce > 0)) cd.bounce = 1;
   });
 
-  // ---------- sprites: every frame of each emote, from DGG's CSS (served same-origin through the emote proxy) ----------
-  // An emote is a box of DGG's sprite CSS. Animated ones move background-position in steps (sprite sheets), animate
-  // transform (wiggles, slides), or are GIF files. Each distinct emote's frames are drawn once into one atlas with their
-  // timings; every frame the player picks the current frame per chatter (own phase). A finite CSS animation has
-  // finished long before the flight plays, so it shows its end state, as the lobby does by then.
-  const MX = 0.25, MT = 0.3, MAX_FRAMES = 24, EPXU = 160;   // cell room for transforms; atlas px per world unit
-  let versionedP = null;   // emote file name -> versioned CDN url (from the server's cached emotes.json)
-  function versioned() {
-    versionedP ||= fetch('/dgg/emotes.json', { cache: 'force-cache' }).then((r) => r.json()).then((list) => {
-      const m = new Map();
-      for (const e of list) for (const im of e?.image || []) if (im?.name && im?.url) m.set(im.name, im.url);
-      return m;
-    }).catch(() => new Map());
-    return versionedP;
-  }
-  // the CSS points at cdn.destiny.gg: a cross-origin image would taint the atlas (WebGL refuses it), and the proxy only
-  // takes the versioned CDN path from emotes.json (cdn.destiny.gg/<version>/emotes/<file>), so map the file name to it
-  async function proxied(url) {
-    const abs = new URL(url, location.href);
-    if (abs.origin === location.origin) return abs.href;
-    const map = await versioned();
-    const v = map.get(abs.pathname.split('/').pop());
-    if (v) return `/dgg/emote-img?u=${encodeURIComponent(v)}`;
-    // 14 Nov 2026: an emote picture that is no longer in DGG's list (core.js EMOTE_OVERRIDES: coMMMMfy's Halloween
-    // picture) is still on the CDN; the proxy only takes versioned paths, so borrow the current list's version
-    if (abs.hostname === 'cdn.destiny.gg' && /^\/emotes\/[\w-]+\.(png|gif|webp|avif)$/.test(abs.pathname)) {
-      const ver = /cdn\.destiny\.gg\/([0-9.]+)\//.exec(map.values().next().value || '')?.[1];
-      if (ver) return `/dgg/emote-img?u=${encodeURIComponent(`https://cdn.destiny.gg/${ver}${abs.pathname}`)}`;
-    }
-    return null;
-  }
-  const imgCache = new Map();
-  function loadImg(url) {
-    if (!imgCache.has(url)) imgCache.set(url, proxied(url).then((src) => src && new Promise((res) => {
-      const i = new Image();
-      i.onload = () => res(i);
-      i.onerror = () => res(null);
-      i.src = src;
-    })));
-    return imgCache.get(url);
-  }
-  // GIF frames (ImageDecoder), each copied to a canvas; null if not animated or not decodable
-  async function gifFrames(url) {
-    if (!/\.gif(\?|$)/i.test(url) || typeof ImageDecoder === 'undefined') return null;
-    try {
-      const src = await proxied(url);
-      if (!src) return null;
-      const res = await fetch(src, { signal: AbortSignal.timeout(4000) });
-      const dec = new ImageDecoder({ data: await res.arrayBuffer(), type: 'image/gif' });
-      await dec.tracks.ready;
-      const count = dec.tracks.selectedTrack.frameCount;
-      if (!(count > 1)) return null;
-      const step = Math.ceil(count / MAX_FRAMES), out = [];
-      for (let i = 0; i < count; i += step) {
-        const { image } = await dec.decode({ frameIndex: i });
-        const c = document.createElement('canvas');
-        c.width = image.displayWidth; c.height = image.displayHeight;
-        c.getContext('2d', { willReadFrequently: cpuFrames }).drawImage(image, 0, 0);
-        out.push({ src: c, ms: Math.max(20, ((image.duration || 100000) / 1000) * step) });
-        image.close();
-      }
-      dec.close();
-      return out;
-    } catch { return null; }
-  }
-  // (perf 30 Nov 2026, 60 fps) Emotes are sampled in a small hidden iframe that carries the page's stylesheets, not in
-  // the page: each computed-style read and getAnimations() on a probe in the page first brought the whole room's style
-  // up to date (~4,900 pieces that change every frame). In the auditorium's shots a full house's first prep spent 105 ms in
-  // getAnimations and 75 ms in style reads (CPU profile, 30 Nov); the fly-through samples the same way. The iframe holds nothing else. Same
-  // stylesheets in the same order; its body copies the page body's children as empty shells (tag, id, classes), since
-  // DGG's CSS has sibling rules (:only-child, :last-of-type, +); the iframe itself hangs off <html>, not <body>, so the
-  // page's own body is unchanged. Used once every copied stylesheet has loaded without an error; until then, after an
-  // error, or when it finds no picture, sampling happens in the page as before (synchronously, in the same budget).
-  // Same values (DD_FLY_PROBECHECK). Rebuilt when the page's stylesheets change.
-  // ?emoteprobe=0: in the page, as before.
-  const PROBE = q.get('emoteprobe') !== '0';
-  let probe = null;   // { key, frame, doc, ready, failed }
-  const sheetKey = () => [...document.styleSheets].map((sh) => sh.href || `style:${sh.ownerNode?.textContent?.length ?? '?'}`).join('|');
-  // the probe's document once every stylesheet in it has loaded without an error; null meanwhile (or after an error, or
-  // with ?emoteprobe=0): the caller then samples in the page as before, synchronously, inside the atlas's frame budget
-  function probeReady() {
-    if (!PROBE) return null;
-    const key = sheetKey();
-    if (probe?.key !== key) buildProbe(key);
-    return probe.ready && !probe.failed && probe.frame.isConnected ? probe.doc : null;
-  }
-  function buildProbe(key) {
-    probe?.frame?.remove();
-    const f = document.createElement('iframe');
-    f.setAttribute('aria-hidden', 'true'); f.tabIndex = -1;
-    f.style.cssText = 'position:absolute;left:-9999px;top:0;width:64px;height:64px;border:0;visibility:hidden;pointer-events:none';
-    document.documentElement.append(f);
-    const d = f.contentDocument;
-    d.open(); d.write('<!doctype html><html><head></head><body></body></html>'); d.close();
-    const p = { key, frame: f, doc: d, ready: false, failed: false };
-    const waits = [];
-    for (const sh of document.styleSheets) {
-      const n = sh.ownerNode;
-      if (!n) continue;
-      let c;
-      if (n.tagName === 'LINK') {
-        c = d.createElement('link'); c.rel = 'stylesheet'; c.href = n.href;
-        waits.push(new Promise((r) => { c.onload = r; c.onerror = () => { p.failed = true; r(); }; }));
-      } else { c = d.createElement('style'); c.textContent = n.textContent; }
-      if (n.media) c.media = n.media;
-      d.head.append(c);
-    }
-    Promise.all(waits).then(() => { p.ready = true; });
-    probe = p;
-  }
-  const bodySig = () => [...document.body.children].map((e) => `${e.tagName}#${e.id}.${e.className}`).join(',');
-  function syncShells(d) {
-    const sig = bodySig();
-    if (d.shellSig === sig) return;
-    d.body.replaceChildren(...[...document.body.children].map((e) => {
-      const c = d.createElement(e.tagName);
-      if (e.id) c.id = e.id;
-      if (typeof e.className === 'string' && e.className) c.className = e.className;
-      return c;
-    }));
-    d.shellSig = sig;
-  }
-  // the CSS state of the emote box at each sample time: [{ pos, bs, tf, op, ms }], plus box size and transform origin
-  async function sampleEmote(name, inPage = false) {
-    const d = inPage ? null : probeReady();
-    if (d) { syncShells(d); const r = sampleIn(d, name); if (r) return r; }
-    return sampleIn(document, name);
-  }
-  function sampleIn(doc, name) {
-    const el = doc.createElement('span');
-    el.className = `emote ${name}`;
-    el.style.cssText = 'position:absolute;left:-9999px;top:0';
-    doc.body.append(el);
-    try {
-      const cs = doc.defaultView.getComputedStyle(el);
-      const w = parseFloat(cs.width), h = parseFloat(cs.height);
-      const url = /url\(["']?([^"')]+)["']?\)/.exec(cs.backgroundImage)?.[1];
-      if (!url || !(w > 1) || !(h > 1)) return null;
-      const origin = cs.transformOrigin.split(/\s+/).map((v) => parseFloat(v) || 0);
-      const read = (ms) => ({ pos: cs.backgroundPosition, bs: cs.backgroundSize, tf: cs.transform, op: parseFloat(cs.opacity) || 1, ms });
-      const anims = el.getAnimations().filter((a) => a.effect);
-      let samples;
-      if (anims.length) {
-        anims.forEach((a) => a.pause());
-        const t = anims[0].effect.getTiming();
-        const dur = typeof t.duration === 'number' ? t.duration : 0;
-        const alt = String(t.direction || '').includes('alternate');
-        if (!(dur > 0) || t.iterations !== Infinity) {
-          anims.forEach((a) => { a.currentTime = (t.delay || 0) + dur * (Number.isFinite(t.iterations) ? t.iterations : 1) + 1000; });
-          samples = [read(1000)];
-        } else {
-          const period = dur * (alt ? 2 : 1);
-          const ease = anims[0].effect.getKeyframes().map((k) => k.easing).find((e) => /^steps\(/.test(e || ''));
-          const n = ease ? parseInt(/steps\((\d+)/.exec(ease)[1], 10) * (alt ? 2 : 1) : 16;
-          const N = Math.max(1, Math.min(MAX_FRAMES, n));
-          samples = [];
-          for (let k = 0; k < N; k++) {
-            const tt = (t.delay || 0) + ((k + 0.5) / N) * period;
-            anims.forEach((a) => { a.currentTime = tt; });
-            samples.push(read(period / N));
-          }
-        }
-      } else samples = [read(1000)];
-      return { url, w, h, origin, samples };
-    } finally { el.remove(); }
-  }
-  // all frames of one emote as draw jobs: [{ src, sx, sy, sw, sh, tf, op, ms }]
-  // our own pictures, not DGG CSS (13 Nov 2026): the mop gag's cpMOP penguin (lobby emName 'cpMOP') and the MOPPING
-  // emote are assets/cpMOP.webp (animated). Before this they showed as a "cpMOP" text pill in the flight.
-  const LOCAL_IMG = { cpMOP: 'assets/cpMOP.webp', MOPPING: 'assets/cpMOP.webp' };
-  async function localFrames(url) {
-    let frames = null;
-    if (typeof ImageDecoder !== 'undefined') {
-      try {
-        const res = await fetch(url, { signal: AbortSignal.timeout(4000) });
-        const dec = new ImageDecoder({ data: await res.arrayBuffer(), type: 'image/webp' });
-        await dec.tracks.ready;
-        const count = dec.tracks.selectedTrack.frameCount;
-        const step = Math.ceil(count / MAX_FRAMES);
-        frames = [];
-        for (let i = 0; i < count; i += step) {
-          const { image } = await dec.decode({ frameIndex: i });
-          const c = document.createElement('canvas');
-          c.width = image.displayWidth; c.height = image.displayHeight;
-          c.getContext('2d', { willReadFrequently: cpuFrames }).drawImage(image, 0, 0);
-          frames.push({ src: c, ms: Math.max(20, ((image.duration || 100000) / 1000) * step) });
-          image.close();
-        }
-        dec.close();
-      } catch { frames = null; }
-    }
-    if (!frames?.length) {
-      const img = await new Promise((res) => { const i = new Image(); i.onload = () => res(i); i.onerror = () => res(null); i.src = url; });
-      if (!img) return null;
-      frames = [{ src: img, ms: 1000 }];
-    }
-    const w = frames[0].src.naturalWidth || frames[0].src.width, h = frames[0].src.naturalHeight || frames[0].src.height;
-    return { w, h, origin: [w / 2, h / 2], frames: frames.map((f) => ({ src: f.src, sx: 0, sy: 0, sw: w, sh: h, tf: 'none', op: 1, ms: f.ms })) };
-  }
-  async function emoteFrames(name) {
-    if (LOCAL_IMG[name]) return localFrames(LOCAL_IMG[name]);
-    const s = await sampleEmote(name);
-    if (!s) return null;
-    const gif = s.samples.length === 1 ? await gifFrames(s.url) : null;
-    const base = gif ? null : await loadImg(s.url);
-    if (!gif && !base) return null;
-    const rect = (src, smp) => {
-      const nw = src.naturalWidth || src.width, nh = src.naturalHeight || src.height;
-      // (values split at top-level spaces and commas only: Chrome reports an animated position as `calc(0% - 567px) 50%`;
-      // split on every space, NOTHINGBURGER's last frame came out NaN and its cell stayed empty; fix from gl-emotes.js, 2 Dec 2026)
-      const parts = (str) => { const out = []; let d = 0, cur = ''; for (const ch of String(str)) {
-        if (ch === '(') d++; else if (ch === ')') d--;
-        if (!d && (ch === ',')) break;
-        if (!d && /\s/.test(ch)) { if (cur) out.push(cur); cur = ''; } else cur += ch; }
-        if (cur) out.push(cur); return out; };
-      const bs = parts(smp.bs), pos = parts(smp.pos);
-      let kx = 1, ky = 1;
-      if (bs[0] && bs[0] !== 'auto' && parseFloat(bs[0])) {
-        kx = parseFloat(bs[0]) / nw;
-        ky = bs[1] && bs[1] !== 'auto' ? parseFloat(bs[1]) / nh : kx;
-      }
-      // background-position in px, or % of (scaled image - box), as CSS defines it
-      // a length, a percentage (of box - picture, as CSS positions do) or a calc() sum of them
-      const off = (v, box, img) => {
-        if (!v) return 0;
-        let sum = 0;
-        for (const [, sign, num, unit] of v.replace(/\s+/g, '').matchAll(/([+-]?)(\d*\.?\d+(?:e[+-]?\d+)?)(%|px)?/gi)) {
-          const n = (sign === '-' ? -1 : 1) * parseFloat(num);
-          sum += unit === '%' ? (n / 100) * (box - img) : n;
-        }
-        return sum;
-      };
-      const px = off(pos[0], s.w, nw * kx), py = off(pos[1] ?? pos[0], s.h, nh * ky);
-      // a sprite sheet stepped past its own edge wraps round, as the page's repeating background does (WOOF steps from 0
-      // to +1020 px; owner 16 Nov 2026: it "disappears while its animation loops"). Only stepped sheets: a still emote
-      // placed inside a larger box keeps its offset
-      const wrap = (v, n, cell) => (s.samples.length > 1 && cell < n - 0.5 ? ((v % n) + n) % n : v);
-      return { sx: wrap(-px / kx, nw, s.w / kx), sy: wrap(-py / ky, nh, s.h / ky), sw: s.w / kx, sh: s.h / ky };
-    };
-    const frames = gif
-      ? gif.map((g) => ({ src: g.src, ...rect(g.src, s.samples[0]), tf: s.samples[0].tf, op: s.samples[0].op, ms: g.ms }))
-      : s.samples.map((smp) => ({ src: base, ...rect(base, smp), tf: smp.tf, op: smp.op, ms: smp.ms }));
-    return { w: s.w, h: s.h, origin: s.origin, frames };
-  }
-
-  // emote name -> { boxW, boxH, cellW, cellH (atlas px), frames: [{ u0, v0, u1, v1, ms }], total }
-  let emoteInfo = new Map();
-  let reusableNames;
+  // Share the room's decoder and animation clock, retaining the flight's world scale.
+  const EPXU = 160;
+  let atlas, emoteInfo = new Map(), reusableNames;
   async function packEmotes(names, prewarm) {
-    const c = document.createElement('canvas');
-    c.width = c.height = ATLAS;
-    const x = c.getContext('2d');
-    emoteInfo = new Map();
-    // each emote gets 5 s (a slow GIF must not hold up the transition); a late one falls back to the text pill
-    const limit = (p, ms) => Promise.race([p, new Promise((r) => setTimeout(() => r(null), ms))]);
-    const t0 = performance.now();
-    console.log(`[fly] sampling ${names.length} emotes`);
-    const pending = [];
-    let deadline = performance.now() + 3.5;
-    for (const name of names) {
-      if (sliceAtlas && performance.now() >= deadline) {
-        await new Promise(requestAnimationFrame);
-        deadline = performance.now() + 3.5;
-      }
-      pending.push(name === '?' ? null : limit(emoteFrames(name).catch(e => {
-        console.warn('[fly] emote', name, e);
-        return null;
-      }), 5000));
-    }
-    const jobs = await Promise.all(pending);
-    console.log(`[fly] sampled in ${Math.round(performance.now() - t0)} ms, ${jobs.filter((j) => j && j.frames.length > 1).length} animated`);
-    let px = 0, py = 0, rowH = 0, full = false;
-    const place = (cw, ch) => {
-      if (px + cw > ATLAS) { px = 0; py += rowH; rowH = 0; }
-      if (py + ch > ATLAS) return null;
-      const at = [px, py];
-      px += cw; rowH = Math.max(rowH, ch);
-      return at;
-    };
-    deadline = performance.now() + 3.5;
-    for (const [ni, name] of names.entries()) {
-      const job = jobs[ni];
-      const w = job?.w || 40, h = job?.h || 30;
-      // the lobby's size: 50 px tall, wide emotes fitted into 74 px (lobby setEmote); page px -> world -> atlas px
-      const eh = Math.min(50, (74 * h) / w), ew = (eh * w) / h;
-      const boxW = (ew / XPP) * EPXU, boxH = (eh / ZPP) * EPXU;
-      const cellW = Math.ceil(boxW * (1 + 2 * MX)), cellH = Math.ceil(boxH * (1 + MT));
-      const info = { boxW, boxH, cellW, cellH, frames: [], total: 0 };
-      const list2 = job?.frames?.length ? job.frames : [null];
-      for (const fr of (full ? list2.slice(0, 1) : list2)) {
-        if (sliceAtlas && performance.now() >= deadline) {
-          await new Promise(requestAnimationFrame);
-          deadline = performance.now() + 3.5;
-        }
-        const at = place(cellW, cellH);
-        if (!at) { full = true; break; }
-        const [cx, cy] = at, bx = cx + boxW * MX, by = cy + boxH * MT;
-        x.save();
-        x.beginPath(); x.rect(cx, cy, cellW, cellH); x.clip();
-        if (fr) {
-          // CSS px of the emote box -> atlas px, with the sampled transform around the transform origin
-          x.translate(bx, by);
-          x.scale(boxW / w, boxH / h);
-          const m = /matrix\(([^)]+)\)/.exec(fr.tf || '');
-          if (m) {
-            const [a, b, c2, d, e, f] = m[1].split(',').map(Number);
-            x.translate(job.origin[0], job.origin[1]);
-            x.transform(a, b, c2, d, e, f);
-            x.translate(-job.origin[0], -job.origin[1]);
-          }
-          x.globalAlpha = fr.op;
-          x.drawImage(fr.src, fr.sx, fr.sy, fr.sw, fr.sh, 0, 0, w, h);
-        } else {
-          // no sprite (CSS not loaded / unknown emote): a text pill like the page's fallback
-          x.fillStyle = 'rgba(30,26,48,.85)';
-          x.fillRect(bx, by + boxH * 0.3, boxW, boxH * 0.4);
-          x.fillStyle = '#ddd';
-          x.font = `600 ${Math.round(boxH * 0.22)}px Oswald, Arial Narrow, sans-serif`;
-          x.textAlign = 'center'; x.textBaseline = 'middle';
-          x.fillText(name, bx + boxW / 2, by + boxH / 2, boxW);
-        }
-        x.restore();
-        const ms = fr?.ms || 1000;
-        info.frames.push({ u0: cx / ATLAS, v0: cy / ATLAS, u1: (cx + cellW) / ATLAS, v1: (cy + cellH) / ATLAS, ms });
-        info.total += ms;
-      }
-      if (info.frames.length) emoteInfo.set(name, info);
-    }
-    if (full) console.warn('[fly] emote atlas full: some emotes keep one frame');
-    gl.bindTexture(gl.TEXTURE_2D, atlasTex);
-    gl.pixelStorei(gl.UNPACK_PREMULTIPLY_ALPHA_WEBGL, true);
-    gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, gl.RGBA, gl.UNSIGNED_BYTE, c);
-    gl.pixelStorei(gl.UNPACK_PREMULTIPLY_ALPHA_WEBGL, false);
-    gl.generateMipmap(gl.TEXTURE_2D);
-    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR_MIPMAP_LINEAR);
-    reusableNames = prewarm && !full ? new Set(names.filter((n,i) => n === '?' || jobs[i])) : null;
+    if (atlasTex) gl.deleteTexture(atlasTex);
+    atlas = window.GLEmotes.create(gl, { tag: 'fly', timeout: 5000, budget: sliceAtlas ? 3.5 : Infinity,
+      size(w, h) {
+        const eh = Math.min(50, 74 * h / w);
+        return [eh * w / h / XPP * EPXU, eh / ZPP * EPXU];
+      } });
+    atlasTex = atlas.tex;
+    emoteInfo = atlas.entries;
+    for (const name of names) atlas.ensure(name);
+    while (names.some(name => emoteInfo.get(name) === 'pending')) await new Promise(requestAnimationFrame);
+    atlas.flushMips();
+    reusableNames = prewarm && !atlas.stats().full
+      ? new Set(names.filter(name => name === '?' || !emoteInfo.get(name)?.fallback)) : null;
   }
   async function drawAtlas(list, prewarm = false) {
     const names = [...new Set(list.map((cd) => cd.em || '?'))];
@@ -712,7 +391,7 @@
       }
       cd.phase = Math.random() * 60000;
       const info = emoteInfo.get(cd.em || '?');
-      cd.headH = info ? info.boxH / EPXU : 0.68;                       // world height of the emote (label anchor)
+      cd.headH = info?.boxH ? info.boxH / EPXU : 0.68;                       // world height of the emote (label anchor)
       cd.label = cd.tag !== 'staff' && cd.age < NAME_RECENT;          // staff names are hidden in the lobby too
       cd.nameA = undefined;
       if (!cd.label) continue;
@@ -738,16 +417,8 @@
     gl.pixelStorei(gl.UNPACK_PREMULTIPLY_ALPHA_WEBGL, true);
     gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, gl.RGBA, gl.UNSIGNED_BYTE, lc);
     gl.pixelStorei(gl.UNPACK_PREMULTIPLY_ALPHA_WEBGL, false);
-    console.log(`[fly] ${emoteInfo.size} emotes, ${[...emoteInfo.values()].reduce((s, i) => s + i.frames.length, 0)} frames in the atlas`);
+    console.log(`[fly] ${emoteInfo.size} emotes, ${[...emoteInfo.values()].reduce((s, i) => s + (i?.frames.length || 0), 0)} sampled poses`);
   }
-  // the chatter's current frame (own phase, looping)
-  function frameOf(info, cd, now) {
-    if (info.frames.length === 1) return info.frames[0];
-    let t = (now + cd.phase) % info.total;
-    for (const f of info.frames) { if (t < f.ms) return f; t -= f.ms; }
-    return info.frames[info.frames.length - 1];
-  }
-
   // ---------- the cinema screen: the auditorium's pre-show slides (15 Nov 2026, owner: the screen was blank) ----------
   // The auditorium draws a 960x540 "projector" page (#preshow) affine-mapped onto the screen; three slides (Up next /
   // Now loading / In the audience) rotate every 8 s with a 0.8 s cross-fade (?slidefade=seq: out 0.4 s, then in). Here
@@ -898,7 +569,7 @@
   };
   async function emoteFirst(name, maxH, maxW) {
     try {
-      const j = await Promise.race([emoteFrames(name), new Promise((r) => setTimeout(() => r(null), 3000))]);
+      const j = await Promise.race([window.GLEmotes.emoteFrames(name), new Promise((r) => setTimeout(() => r(null), 3000))]);
       const fr = j?.frames?.[0];
       if (!fr) return null;
       const hh = Math.min(maxH, (maxW * j.h) / j.w);
@@ -1118,7 +789,7 @@
     cards.forEach((cd, i) => {
       if (cd.part !== cam.part) return;
       const info = emoteInfo.get(cd.em || '?');
-      if (!info) return;
+      if (!info?.frames) return;
       if (live) liveStep(cd, g, sdt, live); else if (cd.part === 'B') seatHop(cd, sdt);
       if ((cd.vis ?? 1) <= 0.01) return;
       const hw = info.cellW / EPXU / 2, H = info.cellH / EPXU;   // quad = the emote's atlas cell, feet at the bottom
@@ -1131,7 +802,7 @@
         return { clip, z: -pc[2], w: [wx, wy, wz] };
       });
       if (corners.some((c) => c.z <= cam.near + 0.01 || c.clip[3] <= 0)) return;   // behind / too close to the camera
-      const fr = frameOf(info, cd, now);
+      const fr = atlas.frameOf(info, cd.phase, now);
       const [ua, ub] = cd.flip ? [fr.u1, fr.u0] : [fr.u0, fr.u1];   // facing as in the lobby (cells are symmetric)
       const uv = [[ua, fr.v1], [ub, fr.v1], [ua, fr.v0], [ub, fr.v0]];
       // fade people the camera is about to pass through (fully gone within FADE_NEAR units of the lens)
@@ -1210,6 +881,8 @@
     gl.disableVertexAttribArray(ap);
     drawScreen(cam);   // the pre-show slides on the cinema screen (part B), under the people
 
+    // Dynamic cell uploads bind the atlas. Keep the depth video on unit zero.
+    gl.activeTexture(gl.TEXTURE1);
     const { data, labels, drawn } = frameVerts(cam);
     if (data.length) {
       gl.useProgram(prog);
@@ -1325,6 +998,7 @@
   let flightSetup, idleAtlas;
   function prepareFlight() {
     flightSetup ||= (async () => {
+      if (!window.GLEmotes) await import('./gl-emotes.js');
       [meta, layout] = await Promise.all([
         fetch(BASE + 'transition-camera.json', { cache: 'no-store' }).then(r => r.json()),
         fetch('roxy3d/qa11/cinema_layout_13.json', { cache: 'no-store' }).then(r => r.json())
@@ -1389,10 +1063,8 @@
   window.DD_FLY_PLAY = play;
   // QA: which chatters have animated emotes, and how many frames
   // QA: every emote name sampled in the page and in the probe iframe; the names whose results differ
-  window.DD_FLY_PROBECHECK = (names = [...(window.SB?.emotes.names || [])]) => { const d = probeReady(); if (!d) return { error: 'probe not ready', failed: !!probe?.failed };
-    const bad = []; let empty = 0; syncShells(d);
-    for (const nm of names) { const a = sampleIn(document, nm), b = sampleIn(d, nm); if (!a && !b) { empty++; continue; } if (JSON.stringify(a) !== JSON.stringify(b)) bad.push({ nm, page: JSON.stringify(a).slice(0, 200), probe: JSON.stringify(b).slice(0, 200) }); }
-    return { checked: names.length, bothEmpty: empty, compared: names.length - empty, differ: bad.length, probeIsIframe: d !== document, bad: bad.slice(0, 10) }; };
+  window.DD_FLY_PROBECHECK = (names = [...(window.SB?.emotes.names || [])]) =>
+    window.GLEmotes?.probeCheck(names, false) || { error: 'probe not ready' };
   window.DD_FLY_ANIMATED = () => cards.filter((c) => (emoteInfo.get(c.em || '?')?.frames.length || 0) > 1).map((c) => ({ nick: c.nick, part: c.part, em: c.em, frames: emoteInfo.get(c.em).frames.length, ms: Math.round(emoteInfo.get(c.em).total) }));
   // QA: where each card is now (live part A: lobby spot + step-aside, visibility, hop)
   window.DD_FLY_CARDS = () => cards.map((c) => ({ id: c.id, nick: c.nick, part: c.part, p: c.p.map((x) => +x.toFixed(3)),
