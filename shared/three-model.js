@@ -1,3 +1,6 @@
+import {materialLibrary} from './three-materials.js';
+import {snowfall} from './three-snow.js';
+import {vehicles} from './three-traffic.js';
 // Christmas lobby. Coordinates are glTF (u, height, v), in Blender units.
 import * as T from 'three';
 import {GLTFLoader} from 'three/addons/loaders/GLTFLoader.js';
@@ -6,9 +9,48 @@ import {MeshoptDecoder} from 'three/addons/libs/meshopt_decoder.module.js';
 const root='roxy3d/three/lobby/';
 const V=T.Vector3, clamp=T.MathUtils.clamp;
 const W=1920,H=1080;
-export function floor(x,y,stand=0){
+export function floor(x,y,stand=0,out=new V()){
   const a=(x-900)/120,b=(y+stand-350)/60;
-  return new V(b+a,stand/Math.sqrt(5400),b-a);
+  return out.set(b+a,stand/Math.sqrt(5400),b-a);
+}
+
+
+// Rasterize walkable top faces once in glTF coordinates. Keep the highest
+// sample at each cell, omitting signs, chair seats and vehicle bodies.
+function heightField(root){
+  const step=32,width=32*step,heights=new Float32Array(width*width);
+  const a=new V(),b=new V(),c=new V();
+  root.updateMatrixWorld(true);
+  root.traverse(o=>{
+    if(!o.isMesh||!(o.userData.walkable??/floor|tile|paving|carpet|snow|curb|step|stage|asphalt|pavement|platform|sidewalk/i.test(o.material.name)))return;
+    const g=o.geometry,p=g.attributes.position,idx=g.index;
+    const read=(out,i)=>out.fromBufferAttribute(p,idx?idx.getX(i):i).applyMatrix4(o.matrixWorld);
+    for(let i=0;i<(idx?.count??p.count);i+=3){
+      read(a,i);read(b,i+1);read(c,i+2);
+      if(Math.min(a.y,b.y,c.y)<-.15||Math.max(a.y,b.y,c.y)>.48)continue;
+      b.sub(a);c.sub(a);
+      const det=b.x*c.z-b.z*c.x;
+      if(Math.abs(det)<1e-8||Math.hypot(b.y*c.z-b.z*c.y,b.x*c.y-b.y*c.x)>1.4*Math.abs(det))continue;
+      const lo=(x,e,f)=>Math.max(0,Math.ceil((x+8+Math.min(0,e,f))*step));
+      const hi=(x,e,f)=>Math.min(width-1,Math.floor((x+8+Math.max(0,e,f))*step));
+      const x0=lo(a.x,b.x,c.x),x1=hi(a.x,b.x,c.x),z1=hi(a.z,b.z,c.z);
+      for(let z=lo(a.z,b.z,c.z);z<=z1;z++)for(let x=x0;x<=x1;x++){
+        const dx=x/step-8-a.x,dz=z/step-8-a.z;
+        const u=(dx*c.z-dz*c.x)/det,v=(dz*b.x-dx*b.z)/det;
+        if(u>=0&&v>=0&&u+v<=1){
+          const j=z*width+x;
+          heights[j]=Math.max(heights[j],a.y+b.y*u+c.y*v);
+        }
+      }
+    }
+  });
+  return (x,z)=>{
+    const u=(x+8)*step,v=(z+8)*step;
+    if(u<0||v<0||u>=width-1||v>=width-1)return 0;
+    const j=Math.floor(v)*width+Math.floor(u),lerp=T.MathUtils.lerp;
+    const row=i=>lerp(heights[i],heights[i+1],u%1);
+    return lerp(row(j),row(j+width),v%1);
+  };
 }
 
 function rig(camera,cal,canvas,free){
@@ -50,22 +92,75 @@ function rig(camera,cal,canvas,free){
     flight=null;manual=true;
     shot.height=clamp(shot.height/factor,.15,65);
   }
+  const keys=new Set(),velocity=new V(),wish=new V(),look=new V();
+  let wheel=0,last=0;
+  function reset(){
+    if(manual)parked=snapshot();
+    manual=false;flight=null;keys.clear();wheel=0;velocity.setScalar(0);
+  }
+  let parked=null;
+  function takeControl(){
+    if(!manual&&parked){
+      shot=parked;
+      parked=null;
+    }
+    flight=null;manual=true;
+  }
+  function drive(t){
+    const dt=clamp((t-last)/1000,0,.1);
+    last=t;
+    if(flight||!manual)return;
+    const axis=(a,b)=>Number(keys.has(a)||keys.has(b));
+    const forward=axis('KeyW','ArrowUp')-axis('KeyS','ArrowDown');
+    const strafe=axis('KeyD','ArrowRight')-axis('KeyA','ArrowLeft');
+    const vertical=axis('KeyE')-axis('KeyQ');
+    const speed=axis('ShiftLeft','ShiftRight')?8:2.4;
+    wish.set(strafe,0,-forward).applyQuaternion(camera.quaternion);
+    wish.y+=vertical;
+    const k=1-Math.exp(-11*dt);
+    velocity.lerp(wish.normalize().multiplyScalar(speed),k);
+    offset.copy(velocity).multiplyScalar(dt).addScaledVector(look.subVectors(shot.target,shot.position).normalize(),wheel*k);
+    wheel*=1-k;
+    shot.position.add(offset);shot.target.add(offset);
+  }
   if(free){
+    window.addEventListener('keydown',e=>{
+      if(e.altKey||e.ctrlKey||e.metaKey||e.target.matches?.('input,textarea,[contenteditable=true]'))return;
+      if(e.code==='Home'||e.code==='Escape'){e.preventDefault();reset();return;}
+      if(!/^(Key[WASDQE]|Arrow(Up|Down|Left|Right)|Shift(Left|Right))$/.test(e.code))return;
+      e.preventDefault();keys.add(e.code);
+      if(!e.code.startsWith('Shift'))takeControl();
+    });
+    window.addEventListener('keyup',e=>keys.delete(e.code));
+    window.addEventListener('blur',()=>{keys.clear();wheel=0;velocity.setScalar(0);});
     canvas.addEventListener('contextmenu',e=>e.preventDefault());
     canvas.addEventListener('pointerdown',e=>canvas.setPointerCapture(e.pointerId));
     canvas.addEventListener('pointermove',e=>{
-      if(!canvas.hasPointerCapture(e.pointerId))return;
+      if(!canvas.hasPointerCapture(e.pointerId)||!e.buttons)return;
+      takeControl();
       const s=H/canvas.getBoundingClientRect().height;
-      if(e.shiftKey||e.buttons&6)pan(-e.movementX*s,-e.movementY*s);
-      else orbit(-e.movementX*.004*s,-e.movementY*.004*s);
+      const yaw=-e.movementX*.004*s,pitch=e.movementY*.004*s;
+      if(e.buttons&4)pan(-e.movementX*s,-e.movementY*s);
+      else if(e.buttons&2||e.shiftKey)orbit(yaw,-pitch);
+      else{
+        manual=true;flight=null;
+        spherical.setFromVector3(offset.subVectors(shot.target,shot.position));
+        spherical.theta+=yaw;
+        spherical.phi=clamp(spherical.phi+pitch,.025,Math.PI-.025);
+        shot.target.setFromSpherical(spherical).add(shot.position);
+      }
     });
-    canvas.addEventListener('wheel',e=>{e.preventDefault();zoom(Math.exp(-e.deltaY*.001));},{passive:false});
-    orbit(.42,.12);
+    canvas.addEventListener('wheel',e=>{
+      e.preventDefault();takeControl();
+      wheel-=clamp(e.deltaY*(e.deltaMode?16:1)*.006,-3,3)*(e.shiftKey?3:1);
+    },{passive:false});
+    flyTo({position:[11.4,1.52,10.6],target:[7.4,1,4.2],perspective:1,fov:62},0);
   }
   const viewProjection=new T.Matrix4();
   function update(cam,t){
+    if(free)drive(t);
     if(!manual){
-      shot.target.copy(floor(cam.x,cam.y));
+      floor(cam.x,cam.y,0,shot.target);
       shot.position.copy(shot.target).addScaledVector(back,distance);
       shot.height=height/cam.z;
       shot.perspective=0;
@@ -91,56 +186,7 @@ function rig(camera,cal,canvas,free){
     canvas.parentElement.classList.toggle('detached-camera',manual);
   }
   return {update,viewProjection,flyTo,orbit,pan,zoom,snapshot,
-    resume(){manual=false;flight=null;},get perspective(){return shot.perspective;},get manual(){return manual;},get moving(){return !!flight;}};
-}
-
-// Optional material overrides in the baked GLB's scene extras, keyed by
-// Blender material name. Embedded glTF color and emissive maps also work.
-async function surfaces(model){
-  const loader=new T.TextureLoader(),maps=new Map(),variants=new Map(),fade=[];
-  function texture(path,channel=0){
-    const key=channel+':'+path;
-    if(!maps.has(key))maps.set(key,loader.loadAsync(root+path).then(tex=>{
-      tex.flipY=false;tex.channel=channel;
-      tex.colorSpace=channel?T.NoColorSpace:T.SRGBColorSpace;
-      return tex;
-    }));
-    return maps.get(key);
-  }
-  const tasks=[];
-  model.traverse(o=>{
-    if(!o.isMesh)return;
-    const source=o.material,name=source.name;
-    let group=o;
-    while(group.parent&&group.parent!==model)group=group.parent;
-    const fades=/^Marquee|^Glass$/.test(group.name);
-    const id=source.uuid+':'+fades+':'+!!o.geometry.attributes.normal;
-    if(!variants.has(id)){
-      const spec=model.userData.materials?.[name]||source.userData;
-      const mat=new T.MeshStandardMaterial({name,color:source.color,map:source.map,
-        emissive:source.emissive||0,emissiveMap:source.emissiveMap||null,roughness:.84,
-        side:T.DoubleSide,flatShading:!o.geometry.attributes.normal});
-      variants.set(id,mat);
-      for(const key of ['baseColor','emissive','lightMap']){
-        if(typeof spec[key]!=='string')continue;
-        if(!o.geometry.attributes.uv)throw Error('Missing UV1 for '+name);
-        if(key==='lightMap'&&!o.geometry.attributes.uv1)throw Error('Missing UV2 for '+name);
-        tasks.push(texture(spec[key],key==='lightMap'?1:0).then(tex=>{
-          if(key==='baseColor'){mat.map=tex;mat.color.set(0xffffff);}
-          if(key==='emissive'){mat.emissiveMap=tex;mat.emissive.set(0xffffff);}
-          if(key==='lightMap'){mat.lightMap=tex;mat.lightMapIntensity=spec.intensity??Math.PI;}
-        }));
-      }
-      const clear=/^(glass|water streak)$|vestibule glass|perspex|guard glass|glass glint|water beads|physical runoff/i.test(name);
-      if(clear||source.transparent){
-        mat.transparent=true;mat.opacity=clear ? .18 : source.opacity;mat.depthWrite=false;
-      }
-      if(fades)fade.push([mat,mat.opacity]);
-    }
-    o.material=variants.get(id);
-  });
-  await Promise.all(tasks);
-  return fade;
+    resume:reset,get perspective(){return shot.perspective;},get manual(){return manual;},get moving(){return !!flight;}};
 }
 
 // The P1 export grouped the tufting, stitching and hardware by material,
@@ -225,10 +271,11 @@ function doorRig(root,art,shots){
   };
 }
 
-export async function createThreeWorld({canvas,q,fail,art,shots}){
+export async function createThreeWorld({canvas,q,fail,art,shots,traffic,sirens,weather}){
   const stage=document.getElementById('stage');
   stage.insertBefore(canvas,document.getElementById('cam'));
   stage.classList.add('model-room');
+  stage.classList.toggle('game-camera',q.get('view')==='free');
   const renderer=new T.WebGLRenderer({canvas,alpha:false,depth:true,antialias:true,powerPreference:'high-performance'});
   renderer.debug.onShaderError=(gl,p,vs,fs)=>fail(gl.getProgramInfoLog(p)||gl.getShaderInfoLog(vs)||gl.getShaderInfoLog(fs)||'room shader');
   let lost=false,timer;
@@ -241,19 +288,30 @@ export async function createThreeWorld({canvas,q,fail,art,shots}){
     // Rebuild the sprite atlas and all its raw GL resources too.
     location.reload();
   });
-  const [cal,model]=await Promise.all([
+  const library=materialLibrary(renderer,root);
+  const [cal,model,extras]=await Promise.all([
     fetch(root+'camera.json').then(r=>r.json()),
-    new GLTFLoader().setMeshoptDecoder(MeshoptDecoder).loadAsync(root+'lobby.glb')
+    new GLTFLoader().setKTX2Loader(library.ktx).setMeshoptDecoder(MeshoptDecoder).loadAsync(root+'lobby.glb'),
+    new GLTFLoader().setKTX2Loader(library.ktx).setMeshoptDecoder(MeshoptDecoder).loadAsync(root+'extras.glb')
   ]);
   const scene=new T.Scene(),lobbyRoot=model.scene;
-  const fade=await surfaces(lobbyRoot);
+  const fade=await library.bind(model);
   scene.add(lobbyRoot);
+  // The original projection collapses the nutcracker and cloth onto
+  // one another. Advance the case and cloth together along the camera ray.
+  const housing=lobbyRoot.getObjectByName('PollScreen');
+  if(housing&&!lobbyRoot.userData.baked)housing.position.set(.19,.19*Math.sqrt(2/3),.19);
+  const snow=snowfall(scene,weather);
+  const driveTraffic=vehicles(scene,extras.scene,traffic,sirens);
   const stepDoors=doorRig(lobbyRoot,art,shots);
   // Temporary diffuse rig for the unlit, vertex-only export.
   if(!lobbyRoot.userData.baked){
     const key=new T.DirectionalLight(0xffe6d6,2.1);
     key.position.set(6,12,4);
     scene.add(new T.HemisphereLight(0xfff4ff,0xa6a6d8,1.3),key);
+  }else{
+    // Baked shaders ignore scene lights. Moving traffic still needs fill.
+    scene.add(new T.HemisphereLight(0xfff4ff,0xa6a6d8,1.6));
   }
   const camera=new T.OrthographicCamera(-1,1,1,-1,.035,cal.far);
   const controls=rig(camera,cal,canvas,q.get('view')==='free');
@@ -269,17 +327,17 @@ export async function createThreeWorld({canvas,q,fail,art,shots}){
     if(lost)return;
     const w=Math.round(W*scale*devicePixelRatio),h=Math.round(H*scale*devicePixelRatio);
     if(canvas.width!==w||canvas.height!==h)renderer.setSize(w,h,false);
-    stepDoors();
+    stepDoors();driveTraffic(t);snow(t,h);
     const opacity=controls.manual?1:cam.mqa??1;
     if(opacity!==previousFade){
       for(const [m,base] of fade){
         m.opacity=base*opacity;
-        m.transparent=m.opacity<1;
-        m.depthWrite=!m.transparent;
+        if(m.uniforms?.alpha)m.uniforms.alpha.value=m.opacity;
+        m.depthWrite=m.opacity>=1;
       }
       previousFade=opacity;
     }
     renderer.render(scene,camera);
   }
-  return {scene,lobbyRoot,camera,renderer,controls,draw,update:controls.update,get lost(){return lost;}};
+  return {groundHeight:heightField(lobbyRoot),scene,lobbyRoot,camera,renderer,controls,draw,update:controls.update,get lost(){return lost;}};
 }

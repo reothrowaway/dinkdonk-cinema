@@ -337,10 +337,10 @@
   #three-names { position:absolute; inset:0; pointer-events:none; z-index:1402; }
   #three-names .card-label { position:absolute; left:0; top:0; transform-origin:0 0; }
   #stage.gl-flying #three-names { display:none; }
-  #stage.detached-camera #cam { visibility:hidden; pointer-events:none; }
-  #stage.detached-camera #three-room { touch-action:none; cursor:grab; pointer-events:auto; }
+  #stage.model-room #cam { visibility:hidden; pointer-events:none; }
+  #stage.game-camera #three-room { touch-action:none; cursor:grab; pointer-events:auto; }
   #stage.free-view #cam { transform:none !important; }
-  #stage.free-view #cam > :not(#three-room), #stage.free-view #bubbles { display:none !important; }
+  #stage.free-view #cam > :not(#three-room) { display:none !important; }
   #stage.free-view #three-room { touch-action:none; cursor:grab; pointer-events:auto; }
   /* Reposition the small speech surfaces without repainting a screen-size tile grid. */
   #stage.gl-lobby2 .bub { will-change:transform; }
@@ -676,13 +676,13 @@
       }
       const [mod, three] = await Promise.all([import(modelRoom?'./shared/three-crowd.js':'./shared/gl-lobby2.js'),import(modelRoom?'./shared/three-model.js':'./shared/three-world.js')]);
       const initRoom = three.createThreeWorld({
-        canvas:$('three-room'), art, shots, dir:ART, plate:artImgs[0][1], q, fail:fallbackWorld,
+        canvas:$('three-room'), art, shots, traffic, sirens, weather, dir:ART, plate:artImgs[0][1], q, fail:fallbackWorld,
         density:()=>Math.max(dpr(),scale*devicePixelRatio*cam.z)
       });
       const modReady = mod.createLobbyWorld({room:modelRoom?await initRoom:null,art,world,camEl,lights:glLights,attach:ATTACH,held:HELD,grip:UMB_GRIP,fail:fallbackWorld,
         scene: { art, dir:ART, pack:ART_DIR, winter:XA, gifts:xmasLife.gifts, loops:propLoops, npcs, shots, front:FRONT, box:FRONT_BOX, frontHeight:FRONT_Z,
           depth, P, marks:glMarks, lights:glPropAlpha, neon:()=>glNeon, lamps:glLamps,
-          leds, signs, cloud:()=>fight?.glCloud, props:PROPS, marquee:MARQ, menus:SLOP, stickers:glStickers, wc:glWC,
+          leds, signs, poll:()=>pollScreen.img, cloud:()=>fight?.glCloud, props:PROPS, marquee:MARQ, menus:SLOP, stickers:glStickers, wc:glWC,
           posterReady: (s, on) => {
             s.posterDone = s.src;
             s.img.parentElement.classList.toggle('gl-piece', on);
@@ -723,9 +723,12 @@
     new MutationObserver(sync).observe(flight,{attributes:true,attributeFilter:['style']});
     sync();
   }
+  const drawActors = [];
   function drawWorld(t) {
-    if (!glWorld || glFailed || glFlying) return;
-    const actors = [...figures].filter(w => !pairedDoubles.has(w.key));
+    if (!glWorld || glFailed || glFlying || threeWorld?.lost) return;
+    const actors = drawActors;
+    actors.length = 0;
+    for (const w of figures) if (!pairedDoubles.has(w.key)) actors.push(w);
     actors.push(...pairedDoubles.values(), ...Object.values(staff));
     if (mopper) actors.push(mopper);
     try { threeWorld.draw(cam,scale,t); glDraws++; glWorld.draw({actors,cam,scale,t,standee:glStandee}); }
@@ -1855,13 +1858,13 @@
   function screenOf(w) { return P(w.u, w.v); }
 
   const recentFloats = [];   // [x, y, time] - floats close together stack upwards instead of overlapping
-  function floatText(x, y, text, color, loud = false) {
+  function floatText(x, y, text, color, loud = false, feet = y + EH + 26, stand = 0) {
     const now = performance.now();
     while (recentFloats.length && now - recentFloats[0][2] > 1500) recentFloats.shift();   // = animation length
     for (const [fx0, fy0] of recentFloats) if (Math.abs(fx0 - x) < 90 && Math.abs(fy0 - y) < 18) y = fy0 - 20;
     recentFloats.push([x, y, now]);
     if (glWorld) {
-      const effect={x,y,at:now,ms:1500,text,color,loud,remove(){this.done=true}};
+      const effect={x,y,feet,stand,at:now,ms:1500,text,color,loud,remove(){this.done=true}};
       glEffects.push(effect);
       if (bodiesInGL()) return effect;
     }
@@ -1876,12 +1879,12 @@
     ], { duration: 1500, easing: 'ease-out' }).onfinish = () => el.remove();
     return el;
   }
-  const floatAt = (w, text, color, loud) => { const [x, y] = screenOf(w); return floatText(x, y - EH - 26, text, color, loud); };
+  const floatAt = (w, text, color, loud) => { const [x, y] = screenOf(w); return floatText(x, y - EH - 26, text, color, loud, y); };
 
   function flyTicket(from, to, torn) {
     if (glWorld) {
       const [x,y]=P(from.u,from.v,EH*.6),[toX,toY]=P(to.u,to.v,EH*.5);
-      glEffects.push({x,y,toX,toY,mid:Math.min(y,toY)-40,torn:!!torn,at:performance.now(),ms:650});
+      glEffects.push({x,y,toX,toY,feet:y+EH*.6,toFeet:toY+EH*.5,mid:Math.min(y,toY)-40,torn:!!torn,at:performance.now(),ms:650});
       if (bodiesInGL()) return;
     }
     const el = itemEl(torn ? 'stub' : 'ticket', torn ? 'ticket torn' : 'ticket');
@@ -2565,7 +2568,7 @@
       el.animate([{ transform: `translate(${BELL_AT[0]}px, ${BELL_AT[1]}px) scale(.3)`, opacity: 0.95 },
         { transform: `translate(${BELL_AT[0]}px, ${BELL_AT[1]}px) scale(2.6)`, opacity: 0 }], { duration: 900, delay: d, easing: 'ease-out', fill: 'backwards' }).onfinish = () => el.remove();
     }
-    floatText(BELL_AT[0] + (bellN % 2 ? 34 : -34), BELL_AT[1] - 22, bellN++ % 2 ? 'DONK' : 'DINK', '#ffe27a');
+    floatText(BELL_AT[0] + (bellN % 2 ? 34 : -34), BELL_AT[1] - 22, bellN++ % 2 ? 'DONK' : 'DINK', '#ffe27a', false, BELL_AT[1], 355);
   }
   function callSiren(tries = 0) {
     const v = addVehicle(Math.random() < 0.5 ? 'sedan_a' : 'sedan_b', '+u', { cruise: 6.4 });
@@ -3768,7 +3771,7 @@
     // Keep an entire shrinking body (including the name) above its portal.
     if (glWorld) {
       const role = lobbyEvents?.performer(w);
-      const html = !!(w.reeducating || w.fighting ||
+      const html = !modelRoom && !!(w.reeducating || w.fighting ||
         eventPose?.overRing ||
         role === 'infinity-foyer' || role === 'glyph-cascade' || role === 'marquee-photo' || role === 'quickdraw');
       if (html !== !!w.glPerformer) {
@@ -5116,7 +5119,7 @@
       const k = ((Math.round((th + T.dir * Math.PI / 2) / (2 * Math.PI) * n) % n) + n) % n;
       const c = cells[k], el = T.els[i];
       const [x, y] = P(u, v, T.lift);
-      if (wantWorld) el.glCar = {spec:c,x:x-c.anchor[0],y:y-c.anchor[1],z:depth(u,v)-1};
+      if (wantWorld) el.glCar = {spec:c,feet:[x,y],stand:T.lift,x:x-c.anchor[0],y:y-c.anchor[1],z:depth(u,v)-1};
       if (worldAssets()) continue;
       if (T.cell[i] !== k) {
         const im = T.pics.get(c), g = el.getContext('2d');
@@ -5344,6 +5347,7 @@
       const el = xaEl(sp, z);
       el.style.transformOrigin = `${sp.anchor[0]}px ${sp.anchor[1]}px`;
       xaPlace(el, sp, hx, hy);
+      if (modelRoom) el.iceFeet = [lx, ly];
       out.push({ sp, sh, hx, hy, lx, ly, uv, z, el, state: 'hang', t: 0, fall: Math.max(0, ly - (sp.frame_height - sp.anchor[1]) - hy) });
     }
     return out.length ? { list: out, next: performance.now() + rand(90, 180) * 1000 } : null;
@@ -6103,7 +6107,7 @@ void main() {
   let rain2Started = false;   // the passes load once, the first time the extra rain is on (URL or control panel)
   lookReady.then(() => { if (RAIN2) startRain2(); });   // (the mist maps of the lobby look)
   function startRain2() {
-    if (rain2Started) return;
+    if (modelRoom || rain2Started) return;
     rain2Started = true;
     const load = (f) => new Promise((ok, no) => { const im = new Image(); im.onload = () => ok(im); im.onerror = no; im.src = MIST_DIR + f; });
     const passes = Promise.all([...['light.png', 'catch.png', 'height.png'].map(load), marqReady]).then(([light, ctch0, hgt]) => {
@@ -6273,8 +6277,10 @@ void main() {
     }
     const f = w.fade * w.fade * (3 - 2 * w.fade);
     const m = w.from.map((a, i) => a + (w.to[i] - a) * f);
-    rain2.gl.uniform4f(rain2.uW, m[0], m[1], m[2], m[3]);
+    if (modelRoom) { weather.weights = m; weather.gain = RAIN2_GAIN; }
+    else rain2.gl.uniform4f(rain2.uW, m[0], m[1], m[2], m[3]);
     rainSpeed = rainSpeedFixed ?? m[4];
+    if (modelRoom) weather.speed = rainSpeed;
   }
   // Headlights in the rain (queue 63, L8): the front lamps of up to four vehicles on screen go to the extra-rain shader
   // as lights (uHL). ?beams=0: none.
@@ -7666,6 +7672,7 @@ void main() {
   // keys work while the page has focus (OBS: right-click the source -> Interact)
   addEventListener('keydown', (e) => {
     const k = e.key.toLowerCase();
+    if (modelRoom && q.get('view') === 'free' && ['w','d','escape'].includes(k)) return;
     if (['w','escape','f','r','d','t'].includes(k)) lobbyEvents?.interrupt('keyboard ' + k);
     if (k === 'f') director.wantNext = true;
     else if (k === 'r') followSomeone();
@@ -8029,6 +8036,7 @@ void main() {
     stepStreet2(dt);
     stepLobbyLife(dt);
     stepProps(dt, t);
+    if (modelRoom && (RAIN2 || weather.name === "off")) stepWeather(dt);
     if (glWorld) drawWorld(t);
     if (loading && lobbyReady && !glFailed && !glFlying && Object.keys(staff).length &&
         (!lobbyItems || document.body.classList.contains('lobby-items-ready')) &&
@@ -8065,7 +8073,7 @@ void main() {
   function loop(t) {
     // Yield to the compositor under GPU pressure. Keep the camera, DOM and
     // GL on one simulation step. The next frame includes the elapsed time.
-    if (glWorld && !glFlying && !glFailed && glWorld.gpuBusy()) {
+    if (glWorld && !threeWorld?.lost && !glFlying && !glFailed && glWorld.gpuBusy()) {
       setTimeout(() => requestAnimationFrame(loop), 0);
       return;
     }

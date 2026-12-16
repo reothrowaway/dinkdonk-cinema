@@ -1,3 +1,4 @@
+import {eventArt} from './three-events.js';
 // Job 47. Reuse the live atlas, pose, attachment and timing conventions.
 // The actual quads share Three's framebuffer and depth attachment.
 import * as T from 'three';
@@ -27,8 +28,8 @@ export async function createLobbyWorld({room,art,world,camEl,lights,attach,held,
     layout(location=5) in vec3 anchor;
     layout(location=6) in vec2 origin;
     uniform mat4 viewProjection;
-    uniform vec3 right;
-    uniform vec3 crop;
+    uniform vec3 right, up;
+
     uniform float lens;
     flat out vec3 gain, offsetRGB;
     out vec2 sampleAt;
@@ -37,17 +38,13 @@ export async function createLobbyWorld({room,art,world,camEl,lights,attach,held,
       sampleAt=uv; item=layer;
       gain=tint; offsetRGB=add;
       vec2 d=point-origin;
-      vec3 pos=anchor+right*(d.x/84.852814)+vec3(0.,-d.y/73.484692,0.);
+      vec3 pos=anchor+right*(d.x/84.852814)+up*(-d.y/73.484692);
       if(layer.w==1.)pos=anchor+vec3(d.x/120.+d.y/60.,0.,d.y/60.-d.x/120.);
-      if(layer.w==3.){
-        // Undo the half-pixel slope of the isometric lane. Under a
-        // perspective lens rotate the long side towards the camera.
-        vec3 axis=mix(vec3(1.,0.,0.),right,lens);
-        pos=anchor+axis*(d.x/60.)+vec3(0.,(.5*d.x-d.y)/73.484692,0.);
-      }
       gl_Position=viewProjection*vec4(pos,1.);
-      // Job 48 surfaces still painted in room coordinates only.
-      if(layer.w==2.)gl_Position=vec4((point-crop.xy)*crop.z/vec2(960.,-540.),-1.,1.);
+      if(layer.w==0.){
+        vec4 foot=viewProjection*vec4(anchor,1.);
+        gl_Position.z=(foot.z/foot.w-mix(.00016,.000008,lens))*gl_Position.w;
+      }
     }`);
   const units=[2,3,4,5,6,7,8,9];
   shader(gl.FRAGMENT_SHADER,`#version 300 es
@@ -74,7 +71,7 @@ export async function createLobbyWorld({room,art,world,camEl,lights,attach,held,
   if(!gl.getProgramParameter(program,gl.LINK_STATUS))throw Error(gl.getProgramInfoLog(program));
   gl.useProgram(program);
   const loc=n=>gl.getUniformLocation(program,n);
-  const lens=loc('lens'),vp=loc('viewProjection'),right=loc('right'),crop=loc('crop');
+  const up=loc('up'),lens=loc('lens'),vp=loc('viewProjection'),right=loc('right');
   gl.uniform1i(loc('faces'),0);gl.uniform1i(loc('props'),1);
   gl.uniform1iv(loc('moving[0]'),units);
   const stride=19, buffer=gl.createBuffer(), vertices=new Float32Array(4096*4*stride);
@@ -86,13 +83,14 @@ export async function createLobbyWorld({room,art,world,camEl,lights,attach,held,
   gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER,gl.createBuffer());
   gl.bufferData(gl.ELEMENT_ARRAY_BUFFER,indices,gl.STATIC_DRAW);
   gl.bindBuffer(gl.ARRAY_BUFFER,buffer);
+  gl.bufferData(gl.ARRAY_BUFFER,vertices.byteLength,gl.DYNAMIC_DRAW);
   for(const [i,n,offset] of [[0,2,0],[1,2,8],[2,4,16],[3,3,32],[4,3,44],[5,3,56],[6,2,68]]){
     gl.enableVertexAttribArray(i);gl.vertexAttribPointer(i,n,gl.FLOAT,false,stride*4,offset);
   }
   // The lobby atlas has no evict operation. Rebuild only the current cast before
   // the sheet fills. Never reuse UVs across textures or drop a pending upload.
   function bank(){
-    return {atlas:createLobbyAtlas(gl,{cellH:128,tag:'lobby2'}),keys:new Set()};
+    return {atlas:createLobbyAtlas(gl,{cellH:192,tag:'lobby2'}),keys:new Set()};
   }
   let active=bank(),atlas=active.atlas,warming=null,retired=null,cycles=0;
   let nextRepack=3000;
@@ -169,7 +167,7 @@ export async function createLobbyWorld({room,art,world,camEl,lights,attach,held,
   const props=await loadProps();
   const scenery=await createScenery(gl,scene,fail);
   const white=[1,1,1],unit={u0:0,v0:0,u1:1,v1:1},corners=[0,1,2,3];
-  let n=0,ready=0,waiting=0,people=0,view,stamp,base,ground,overlay,vehicle;
+  let n=0,ready=0,waiting=0,people=0,stamp,base,ground,wall;
   function quad(x,y,w,h,uv,z,type,alpha,pose=null,light=white,flip=false,mirror=0,shade=1){
     if(alpha<=0)return;
     const c=pose?.c??1,s=pose?.s??0,sx=pose?.sx??1,sy=pose?.sy??1;
@@ -177,13 +175,24 @@ export async function createLobbyWorld({room,art,world,camEl,lights,attach,held,
     for(const i of corners){
       const u=i&1,v=i>>1,X=(x+w*u)*sx,Y=(y+h*v)*sy;
       const py=oy+X*s+Y*c+(pose?.skewY||0)*X;
-      vertices[n++]=ox+X*c-Y*s+(pose?.skewX||0)*Y;
+      const px=ox+X*c-Y*s+(pose?.skewX||0)*Y;
+      vertices[n++]=px;
       vertices[n++]=mirror?2*mirror-py:py;
       vertices[n++]=(u!==Number(flip))?uv.u1:uv.u0;
       vertices[n++]=v?uv.v1:uv.v0;
-      vertices[n++]=z;vertices[n++]=type;vertices[n++]=alpha;vertices[n++]=overlay?2:vehicle?3:ground||type===1?1:0;
+      vertices[n++]=z;vertices[n++]=type;vertices[n++]=alpha;vertices[n++]=wall?4:ground||type===1?1:0;
       for(let j=0;j<3;j++)vertices[n++]=light[j]*shade;
       for(let j=3;j<6;j++)vertices[n++]=(light[j]||0)*shade;
+      if(wall){
+        // Invert the registered isometric projection on a measured u or v plane.
+        const d=(px-900)/60;
+        const u=wall<0?-wall:wall+d,v=wall<0?-wall-d:wall;
+        vertices[n++]=u;
+        vertices[n++]=(350+30*(u+v)-py)/73.484692;
+        vertices[n++]=v;
+        vertices[n++]=px;vertices[n++]=py;
+        continue;
+      }
       vertices[n++]=base.at.x;
       vertices[n++]=base.at.y;
       vertices[n++]=base.at.z;
@@ -285,17 +294,7 @@ export async function createLobbyWorld({room,art,world,camEl,lights,attach,held,
 
 
   }
-  // Tickets and short reactions live above rain but below speech. A
-  // camera-sized surface keeps offscreen flights out of the compositor.
-  const fx=document.createElement('canvas'),ink=fx.getContext('2d');
-  if(!ink)throw Error('floating text canvas');
-  fx.id='gl-reactions';
-  camEl.append(fx);
-  const tickets=await Promise.all(['ticket','stub'].map(async name=>{
-    const im=new Image();
-    im.src=scene.dir+art.items[name].file_2x;await im.decode();
-    return {im,...art.items[name]};
-  }));
+  const events=eventArt(world,gl,scenery.upload);
   function curve(t,first,second){
     // Solve the time coordinate of the original CSS easing curve.
     let a=0,b=1;
@@ -328,65 +327,40 @@ export async function createLobbyWorld({room,art,world,camEl,lights,attach,held,
     g.fillText(e.text,0,e.loud?10:6);
     e.image=image;e.density=k;e.width=w;
   }
-  function reactions(z,dx,dy,ratio,inverse){
-    if(reactions.dirty){
-      ink.resetTransform();ink.clearRect(0,0,fx.width,fx.height);
-      reactions.dirty=false;
-    }
-    if(!scene.effects.length)return;
+  function reactions(){
     for(let i=scene.effects.length-1;i>=0;i--){
       const e=scene.effects[i];
       if(e.done||stamp-e.at>=e.ms){
-        if(e.image)e.image.width=e.image.height=1;
+        if(e.tex)gl.deleteTexture(e.tex.handle);
         scene.effects.splice(i,1);
+        continue;
       }
-    }
-    for(const e of scene.effects){
       const t=Math.max(0,(stamp-e.at)/e.ms),ticket=e.ms===650;
       const p=curve(t,ticket ? .42 : 0,.58),k=Math.min(1,p*2),j=Math.max(0,p*2-1);
       const x=ticket?e.x+(e.toX-e.x)*p:e.x;
       const y=ticket?e.y+(e.mid-e.y)*k+(e.toY-e.mid)*j:
         e.y-10*Math.min(1,p/.15)-28*Math.max(0,(p-.15)/.85);
-      const margin=ticket?40:32;
-      if(x<view.left-220||x>view.right+220||y<view.top-margin||y>view.bottom+margin)continue;
-      if(!reactions.dirty){
-        if(fx.width!==canvas.width||fx.height!==canvas.height){fx.width=canvas.width;fx.height=canvas.height}
-        if(reactions.last!==inverse){fx.style.transform=inverse;reactions.last=inverse}
-        ink.setTransform(ratio*z,0,0,ratio*z,ratio*dx,ratio*dy);
-        reactions.dirty=true;
-      }
-      ink.save();
-      ink.translate(x,y);
       if(ticket){
-        const {im,w,h,anchor}=tickets[+e.torn];
-        ink.translate(w/2-anchor[0],h/2-anchor[1]);
-        ink.rotate((200*k+180*j)*Math.PI/180);
-        ink.globalAlpha=1-.8*p;
-        ink.drawImage(im,-w/2,-h/2,w,h);
+        const spec=art.items[e.torn?'stub':'ticket'];
+        const a=(200*k+180*j)*Math.PI/180;
+        items.push({ticket:spec,anchor:[x,e.feet+(e.toFeet-e.feet)*p],z:1800,alpha:1-.8*p,
+          pose:{x:x+spec.w/2-spec.anchor[0],y:y+spec.h/2-spec.anchor[1],c:Math.cos(a),s:Math.sin(a)}});
       }else{
-        ink.globalAlpha=Math.min(p/.15,(1-p)/.85);
-        caption(e,z*ratio);
-        ink.drawImage(e.image,-e.width/2,-32,e.width,64);
+        if(!e.tex){
+          caption(e,4);
+          e.tex=scenery.upload({},e.image);
+          e.image.width=e.image.height=1;
+        }
+        items.push({texture:e.tex.handle,uv:unit,anchor:[x,e.feet],stand:e.stand,x:x-e.width/2,y:y-32,w:e.width,h:64,
+          z:1800,alpha:Math.min(p/.15,(1-p)/.85)});
       }
-      ink.restore();
     }
   }
   let pollOpenNow=false;
   function installPoll(){
     const panes=[...world.querySelectorAll('.poll-render-picture')];
     if(panes.length!==4)return false;
-    const [pane,...others]=panes;
-    for(const other of others)other.classList.add('gl-duplicate');
-    const face=pane.firstElementChild;
-    const matrix=new DOMMatrix(face.style.transform);
-    matrix.e=matrix.f=0;face.style.transform=matrix.toString();
-    const density=8;
-    Object.assign(pane.style,{
-      left:883.26/density+'px',top:219.985/density+'px',zoom:String(density),
-      width:'223.68px',height:'246.14px',zIndex:'1392',
-      clipPath:'polygon(0 0,100% 111.84px,100% 100%,0 134.3px)',
-      transformOrigin:'0 0',transform:'scale('+(1/density)+')',willChange:'transform'
-    });
+    const pane=panes[0];
     // The existing poll driver owns the timeline. Observe changes on its
     // first band only, outside the render loop, including a mid-roll reversal.
     const roll=world.querySelector('[data-layer="unroll_00"]');
@@ -407,7 +381,7 @@ export async function createLobbyWorld({room,art,world,camEl,lights,attach,held,
     const observer=new MutationObserver(()=>{if(installPoll())observer.disconnect()});
     observer.observe(world,{childList:true});
   }
-  const items=[],runs=[];
+  const items=[],runs=[],cardPool=[];
   // Uncapped CEF can enqueue many wide frames before the GPU consumes one.
   // Poll the oldest fence without waiting. The flight overlay has its own loop.
   const pending=[],maxPending=5;
@@ -423,13 +397,13 @@ export async function createLobbyWorld({room,art,world,camEl,lights,attach,held,
   const side=new T.Vector3(),temp=new T.Vector3();
   // The actual body draw doubles as the visibility test for its HTML.
   // Never wait on a query. Use the last completed result as the camera moves.
-  const seen=new WeakMap(),queries=new Map(),bodies=[];
-  const visible=w=>w.glPerformer||seen.get(w)!==false;
+  const pool=[],seen=new WeakMap(),queries=new Map(),bodies=[];
+  const visible=w=>seen.get(w)===true;
   function collectVisibility(){
     for(const [w,q] of queries){
       if(!gl.getQueryParameter(q,gl.QUERY_RESULT_AVAILABLE))continue;
       seen.set(w,!!gl.getQueryParameter(q,gl.QUERY_RESULT));
-      gl.deleteQuery(q);
+      pool.push(q);
       queries.delete(w);
     }
   }
@@ -440,7 +414,7 @@ export async function createLobbyWorld({room,art,world,camEl,lights,attach,held,
     while(bodies.length&&bodies.at(-1).start<end){
       const body=bodies.pop();
       drawRange(start,body.start);
-      const q=gl.createQuery();
+      const q=pool.pop()||gl.createQuery();
       gl.beginQuery(gl.ANY_SAMPLES_PASSED,q);
       drawRange(body.start,body.end);
       gl.endQuery(gl.ANY_SAMPLES_PASSED);
@@ -453,13 +427,23 @@ export async function createLobbyWorld({room,art,world,camEl,lights,attach,held,
   const names=document.createElement('div');
   names.id='three-names';
   camEl.after(names);
+  const upright=new T.Vector3(),v=new T.Vector3(),point=new T.Vector4();
+  function cardUp(){
+    const m=camera.matrixWorld.elements;
+    const k=T.MathUtils.smoothstep(Math.abs(m[9]),.7,.96);
+    return upright.set(k*m[4],1-k+k*m[5],k*m[6]).normalize();
+  }
+  function foot(out,x,y,stand){
+    floor(x,y,stand,out);
+    out.y+=room.groundHeight(out.x,out.z)+.018;
+    return out;
+  }
   function project(w,rise=0){
-    const v=floor(w.x,w.y,w.stand||0);
-    v.y+=.018+rise/Math.sqrt(5400);
-    const point=new T.Vector4(v.x,v.y,v.z,1).applyMatrix4(controls.viewProjection);
+    foot(v,w.x,w.y,w.stand||0).addScaledVector(cardUp(),rise/Math.sqrt(5400));
+    point.set(v.x,v.y,v.z,1).applyMatrix4(controls.viewProjection);
     if(point.w<=0||Math.abs(point.z)>point.w)return [-10000,-10000,0];
     const scale=1080*camera.projectionMatrix.elements[5]/(2*Math.sqrt(7200)*point.w);
-    return [960+960*point.x/point.w,540-540*point.y/point.w,scale];
+    return [960+960*point.x/point.w,540-540*point.y/point.w,Math.min(scale,controls.perspective?1.65:4)];
   }
   function showName(w){
     if(w.staff||!w.nm||!w.glLabel)return;
@@ -469,9 +453,13 @@ export async function createLobbyWorld({room,art,world,camEl,lights,attach,held,
     if(!label){
       label=document.createElement('div');
       label.className='w card-label '+(w.rare||'');
+      names.append(label);labels.set(w,label);
+    }
+    if(label.source!==w.nm||label.textContent!==w.nm.textContent){
+      label.source=w.nm;
       const nm=w.nm.cloneNode(true);
       nm.style.opacity='1';
-      label.append(nm);names.append(label);labels.set(w,label);
+      label.replaceChildren(nm);
     }
     label.seen=stamp;
     label.style.opacity=String(w.glLabel*w.alpha);
@@ -488,29 +476,51 @@ export async function createLobbyWorld({room,art,world,camEl,lights,attach,held,
     collectVisibility();
     bodies.length=0;
     repack(actors,cam);
-    const ratio=scale*devicePixelRatio;
-    const z=cam.z,dx=960-cam.x*z,dy=540-cam.y*z;
-    const inverse='matrix('+[1/z,0,0,1/z,-dx/z,-dy/z].join(',')+')';
-    view={left:-dx/z,right:(1920-dx)/z,top:-dy/z,bottom:(1080-dy)/z};
-    reactions(z,dx,dy,ratio,inverse);
     n=ready=waiting=0;
     items.length=0;
-    for(const w of actors)if(!w.gone&&w.emName&&w.glPose&&!w.glPerformer)items.push(w);
+    people=0;
+    for(const w of actors){
+      if(w.gone)continue;
+      if(!w.staff)people++;
+      if(w.emName&&w.glPose)items.push(w);
+    }
     scenery.collect(items,t,cam,controls.manual);
+    events(items,actors,unit);
+    reactions();
     side.setFromMatrixColumn(camera.matrixWorld,0);side.y=0;side.normalize();
+    let used=0;
     for(const f of items){
       const x=f.anchor?.[0]??f.pose?.x??(f.texture?f.x+f.w/2:f.x);
       const y=f.anchor?.[1]??f.pose?.y??(f.texture?f.y+f.h:f.y);
-      const at=floor(x,y,f.stand||0);
-      at.y+=.018;
-      f.card={x,y,at,distance:-temp.copy(at).applyMatrix4(camera.matrixWorldInverse).z};
+      const card=f.card=cardPool[used++]??={at:new T.Vector3()};
+      card.x=x;card.y=y;
+      if(f.wall){
+        const d=(x-900)/60,u=f.wall<0?-f.wall:f.wall+d,v=u-d;
+        card.at.set(u,(350+30*(u+v)-y)/73.484692,v);
+      }else foot(card.at,x,y,f.stand||0);
+      // Solid texels on physical fixtures occlude both the walker and
+      // its asynchronous visibility query. Keep glows and fades blended.
+      card.solid=!!f.wall&&!f.plus&&f.alpha===1;
+      card.distance=-temp.copy(card.at).applyMatrix4(camera.matrixWorldInverse).z;
     }
     // Premultiplied translucent cards draw far to near with room depth
     // testing on. Sort entire actors, keeping face, hat and items together.
-    items.sort((a,b)=>a.overlay&&b.overlay?a.z-b.z:a.overlay?1:b.overlay?-1:b.card.distance-a.card.distance);
+    items.sort((a,b)=>b.card.solid-a.card.solid||b.card.distance-a.card.distance||a.z-b.z);
     runs.length=0;
     for(const f of items){
-      base=f.card;ground=f.onFloor;vehicle=f.vehicle;overlay=f.overlay===true;
+      base=f.card;ground=f.onFloor;wall=f.wall;
+      if(runs.at(-1)?.solid!==base.solid)runs.push({tex:[],start:n/stride,solid:base.solid});
+      if(f.ticket){
+        const it=f.ticket;
+        quad(-it.w/2,-it.h/2,it.w,it.h,frameUV(it),f.z,2,f.alpha,f.pose);
+        continue;
+      }
+      if(f.portrait){
+        const w=f.portrait,inf=faceFor(w);
+        if(inf?.frames)quad(f.x-inf.mx*f.w,f.y-inf.mt*f.h,f.w*(1+2*inf.mx),f.h*(1+inf.mt),
+          atlas.frameOf(inf,w.glPhase,stamp),f.z,0,1,f.pose);
+        continue;
+      }
       if(f.gnome){
         active.keys.add('NiceMeMe');
         const head=atlas.info('NiceMeMe');
@@ -525,7 +535,7 @@ export async function createLobbyWorld({room,art,world,camEl,lights,attach,held,
         let batch=runs.at(-1),slot=batch?batch.tex.indexOf(f.texture):-1;
         if(slot<0){
           if(!batch||batch.tex.length===units.length){
-            batch={tex:[],start:n/stride};
+            batch={tex:[],start:n/stride,solid:base.solid};
             runs.push(batch);
           }
           slot=batch.tex.push(f.texture)-1;
@@ -537,20 +547,21 @@ export async function createLobbyWorld({room,art,world,camEl,lights,attach,held,
       if(visible(f))showName(f);
     }
     for(const [w,label] of labels)if(label.seen!==stamp){label.remove();labels.delete(w);}
-    people=actors.filter(w=>!w.staff&&!w.gone).length;
+
     if(n>vertices.length||atlas.stats().full)throw Error('sprite capacity');
     gl.activeTexture(gl.TEXTURE1);gl.bindTexture(gl.TEXTURE_2D,props);
     gl.activeTexture(gl.TEXTURE0);atlas.flushMips();gl.bindTexture(gl.TEXTURE_2D,atlas.tex);
     gl.uniformMatrix4fv(vp,false,controls.viewProjection.elements);
+    cardUp();gl.uniform3f(up,upright.x,upright.y,upright.z);
     gl.uniform3f(right,side.x,side.y,side.z);
-    gl.uniform3f(crop,cam.x,cam.y,cam.z);
+
     gl.uniform1f(lens,controls.perspective);
     gl.enable(gl.DEPTH_TEST);gl.depthFunc(gl.LEQUAL);gl.depthMask(false);
     gl.disable(gl.CULL_FACE);
     gl.enable(gl.BLEND);gl.blendFunc(gl.ONE,gl.ONE_MINUS_SRC_ALPHA);
     gl.bindBuffer(gl.ARRAY_BUFFER,buffer);
     if(n){
-      gl.bufferData(gl.ARRAY_BUFFER,vertices.subarray(0,n),gl.DYNAMIC_DRAW);
+      gl.bufferSubData(gl.ARRAY_BUFFER,0,vertices,0,n);
       bodies.reverse();
       if(!runs.length)runs.push({tex:[],start:0});
       for(let i=0;i<runs.length;i++){
@@ -560,6 +571,7 @@ export async function createLobbyWorld({room,art,world,camEl,lights,attach,held,
           gl.activeTexture(gl.TEXTURE0+units[j]);
           gl.bindTexture(gl.TEXTURE_2D,textures[j]||scenery.blank);
         }
+        gl.depthMask(!!runs[i].solid);
         drawBatch(start,end);
       }
       gl.activeTexture(gl.TEXTURE0);

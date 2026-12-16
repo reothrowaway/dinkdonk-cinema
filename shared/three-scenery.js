@@ -1,3 +1,4 @@
+import {pollPicture} from './three-poll.js';
 // Motion records belong to the simulation. No per-frame style, animation
 // or layout queries. Upload a sheet once and change just its texture rect.
 export async function createScenery(gl,state,fail){
@@ -82,9 +83,9 @@ export async function createScenery(gl,state,fail){
     await Promise.all(Array.from({length:6},worker));
   }
   const whole={u0:0,v0:0,u1:1,v1:1};
-  let anchor,groundPlane,overlay,vehicle;
+  let anchor,groundPlane,wall,stand;
   function sprite(tex,x,y,w,h,z,alpha=1,plus=false,uv=whole,pose=null){
-    if(alpha>0&&tex)queue.push({texture:tex.handle,x,y,w,h,z,alpha,plus,uv,pose,anchor,onFloor:groundPlane,overlay,vehicle});
+    if(alpha>0&&tex)queue.push({texture:tex.handle,x,y,w,h,z,alpha,plus,uv,pose,anchor,onFloor:groundPlane,wall,stand});
   }
   function sheet(s,x,y,z,k=0,alpha=1,plus=false,pose=null){
     if(!s||alpha<=0)return;
@@ -120,53 +121,20 @@ export async function createScenery(gl,state,fail){
   }
   await warm([...Object.values(art.cat||{}).filter(s=>s.file),
     art.items.wet_print]);
-  const lamps=new Map(),vehicles=[];
-  for(const dirs of Object.values(art.vehicles||{}))for(const base of Object.values(dirs)){
-    for(const v of [base,base.door_open].filter(Boolean)){
-      vehicles.push(...v.slices||[v],...v.roof_rain||[],v.spray,v.wake);
-      for(const k of ['light','light_indicator_only','light_brake','light_indicator']){
-        if(v[k])lamps.set(v[k],{file:v[k],file_2x:v[k+'_2x'],w:v.w||base.w,h:v.h||base.h});
-      }
-    }
-  }
-  await warm([...vehicles,...lamps.values(),...state.police||[],art.puddle_splash,...Object.values(art.tyre_spray||{})].filter(s=>s?.file));
+  const spray=[];
+  for(const dirs of Object.values(art.vehicles||{}))for(const v of Object.values(dirs))spray.push(v.spray,v.wake);
+  await warm([...spray,art.puddle_splash,...Object.values(art.tyre_spray||{})].filter(s=>s?.file));
   function traffic(){
     for(const v of state.traffic){
       if(v.gone)continue;
-      const [x,y]=P(v.u,v.lane),left=x-v.ax,top=y-v.ay;
-      groundPlane=true;anchor=[x,y];
-      let zTop=0;
-      sheet(lamps.get(v.lights[v.lightMode][0]),left,top,4,0,1,true);
-      if(v.indOnly&&v.signalling)sheet(lamps.get(v.indKey),left,top,4,0,1,true);
-      // The visible side of the car is half a lane-width closer than
-      // its axle. Mount all slices along that edge and level the wheels.
-      groundPlane=false;
-      const half=v.spec.width_tiles/2;
-      anchor=[x-60*half,y+30*half];
-      vehicle=true;
-      for(const {p,rr} of v.parts){
-        const z=depth(v.u+(p.du||0),v.lane);
-        zTop=Math.max(zTop,z);
-        sheet(p,left+p.x,top+p.y,z);
-        if(rr)sheet(rr.spec,left+rr.spec.x,top+rr.spec.y,z,Math.max(0,rr.k),1,true);
-      }
-      vehicle=false;
-      anchor=[x,y];
+      const [x,y]=anchor=P(v.u,v.lane);
       for(const fx of [v.wake,v.spray]){
         if(!fx||+fx.a<=0)continue;
         groundPlane=fx===v.wake;
-        sheet(fx.spec,x-fx.spec.anchor[0],y-fx.spec.anchor[1],fx===v.wake?4:zTop+1,fx.k,+fx.a,true);
-      }
-      for(const siren of state.sirens)if(siren.v===v){
-        const red=Math.floor(stamp/250)%2===0;
-        for(const {p} of siren.pcs||[]){
-          const road=p.name.endsWith('_road'),lens=p.name.endsWith('_lens');
-          if((road||lens)&&p.name.startsWith('red')!==red)continue;
-          groundPlane=road;
-          sheet(p,x+p.dx,y+p.dy,road?4:zTop+(lens?3:2),0,1,p.blend==='plus-lighter');
-        }
+        sheet(fx.spec,x-fx.spec.anchor[0],y-fx.spec.anchor[1],4,fx.k,+fx.a,true);
       }
     }
+    groundPlane=false;anchor=null;
   }
   const pack=dir.slice(0,-1)+'items/';
   const {layers,animation}=await (await fetch(pack+'manifest.json')).json();
@@ -182,9 +150,10 @@ export async function createScenery(gl,state,fail){
   }
   const wc=art.wc_indicator;
   await warm([...itemList,wc?.occupied,wc?.vacant,state.sign].filter(Boolean));
-  function menusAndBirds(manual){
+  function menusAndBirds(){
+    wall=3.164;
     const which=Math.floor(Date.now()/animation.menu.period_ms)%2;
-    for(const [i,menu] of (manual?[]:state.menus).entries()){
+    for(const [i,menu] of state.menus.entries()){
       const p=layers[(i?'nachos':'soda')+(which?'-alternate':'')];
       const tex=assets.get(p).tex;
       for(const s of menu.spans||[]){
@@ -192,7 +161,7 @@ export async function createScenery(gl,state,fail){
         if(b>a)sprite(tex,a,p.y,b-a,p.h,s.z_index+1,1,false,{u0:(a-p.x)/p.w,u1:(b-p.x)/p.w,v0:0,v1:1});
       }
     }
-    overlay=false;
+    wall=0;
     if(state.gnome?.emote){
       const p=gnomes.find(p=>p.spot[0]===state.gnome.u&&p.spot[1]===state.gnome.v);
       if(p){
@@ -258,15 +227,17 @@ export async function createScenery(gl,state,fail){
           c.fillText(r.text,320,y+r.size/2);y+=r.size+4;
         }
       },3);
-      for(const {a,b,z} of mq.spans)mapped(tex,mq.quad[0],mq.quad[1],mq.quad[3],z,fade,false,a,b);
+      wall=10.155;
+      mapped(tex,mq.quad[0],mq.quad[1],mq.quad[3],900,fade);
     }
     for(const l of state.leds){
       if(l.version!==l.key){l.version=l.key;l.tex=upload(l.tex||{},l.cv)}
+      wall=.087;
       mapped(l.tex,...l.plane,901,1,true);
     }
-    posters(true);
+    wall=.093;posters();wall=0;
   }
-  function posters(draw){
+  function posters(){
     for(const s of state.signs){
       if(!s.plane||!s.src)continue;
       if(s.texSrc!==s.src){
@@ -284,13 +255,14 @@ export async function createScenery(gl,state,fail){
             }finally{b.close()}
           }).catch(()=>{if(s.src===src)state.posterReady(s,false)});
       }
-      if(draw&&s.ready){
+      if(s.ready){
         const [tl,tr,bl]=s.plane,w=tr[0]-tl[0];
         sprite(s.poster,0,0,w,bl[1]-tl[1],500,1,false,s.crop,{x:tl[0],y:tl[1],skewY:(tr[1]-tl[1])/w});
       }
     }
   }
   function television(){
+    wall=3.562;
     const p=state.props;
     if(p.quad&&p.on&&p.tvYuleOn&&art.tv_yule){
       const [tl,tr,,bl]=p.quad, s=art.tv_yule;
@@ -315,6 +287,7 @@ export async function createScenery(gl,state,fail){
       },3);
       mapped(tex,p.quad[0],p.quad[1],p.quad[3],p.tvZ);
     }
+    wall=-.09;
     const stack=state.stickers;
     if(stack.length){
       const count=1+Math.floor(Date.now()/180000)%stack.length;
@@ -330,6 +303,7 @@ export async function createScenery(gl,state,fail){
       },6);
       sprite(tex,0,0,47.2,64,3,1,false,whole,{x:767.8,y:291.3,skewY:-.47});
     }
+    wall=0;
   }
   const pollRoot=dir.slice(0,-1)+'poll/';
   const poll=(await (await fetch(pollRoot+'manifest.json')).json()).render_layers;
@@ -343,12 +317,25 @@ export async function createScenery(gl,state,fail){
     const b=await createImageBitmap(await (await fetch(p.url)).blob());
     out.drawImage(b,0,0);b.close();
   }
-  state.world.append(cloth);
+  const fabric=upload({},cloth),picture=pollPicture(state.poll);
   function projection(){
+    wall=.65;
+    if(state.hold){
+      anchor=[995,343];
+      sprite(fabric,870,200,252,288,1391);
+      const tex=picture(paint);
+      if(tex){
+        wall=.653;
+        sprite(tex,0,0,223.68,134.3,1392,1,false,whole,{x:883.26,y:219.985,skewY:.5});
+      }
+      anchor=null;
+    }
     for(const p of poll){
+      wall=p.name.startsWith('projector_')?-1.07:.65;
       if(state.hold&&p.name.startsWith('projector_'))sheet(p,p.x,p.y,p.z_index,0,1,true);
       if(state.roll>=0&&p.state==='motion')sheet(p,p.x,p.y,p.z_index,state.roll);
     }
+    wall=0;
   }
   // Street overlay changes are infrequent. Keep the start and end of
   // each transition so the renderer never needs a computed style.
@@ -362,6 +349,7 @@ export async function createScenery(gl,state,fail){
   });
   const start=performance.now();
   function street(){
+    wall=8.94;
     for(const o of state.overlays){
       const dt=Math.max(0,stamp-o.at);
       if(o.dip){
@@ -379,12 +367,14 @@ export async function createScenery(gl,state,fail){
         sheet(p,p.x,p.y,3,0,o.alpha*alpha,glint);
       }
     }
+    wall=0;groundPlane=true;
     for(let i=state.spills.length-1;i>=0;i--){
       const e=state.spills[i],t=Math.max(0,stamp-e.at)/1400;
       if(t>=1){state.spills.splice(i,1);continue}
       const u=1-(1-t)**1.68,a=u<.25?4*u:(1-u)/.75,k=u<.25?.6+.4*a:1.1-.1*a;
       sprite(spill,e.x-75*k,e.y-48*k,150*k,96*k,3,a,true);
     }
+    groundPlane=false;
   }
   const winter=state.winter;
   if(winter.on)await warm([art.tv_yule,...winter.sheets.map(([,spec])=>spec),
@@ -392,11 +382,12 @@ export async function createScenery(gl,state,fail){
   function christmas(){
     for(const el of winter.train?.els||[]){
       const c=el.glCar;
-      if(c)sheet(c.spec,c.x,c.y,c.z);
+      if(c){anchor=c.feet;stand=c.stand;sheet(c.spec,c.x,c.y,c.z);}
     }
     for(const [el,spec] of winter.sheets){
       if(!el.glAt||el.style.visibility==='hidden')continue;
       const {x,y,angle,sy}=el.glAt,[ax,ay]=spec.anchor;
+      anchor=el.iceFeet||[x,y];stand=(el.iceFeet||el===winter.snow?.el)?0:3.59*73.484692;
       const snow=winter.snow;
       const k=snow?.state==='rebuild'&&el===snow.el?Math.min(1,snow.t/.7):1;
       const scale=k<.7?.15+.97*k/.7:1.12-.12*(k-.7)/.3;
@@ -406,6 +397,7 @@ export async function createScenery(gl,state,fail){
     for(const s of winter.shadows){
       if(s.el.style.visibility==='hidden')continue;
       const {x,y}=s.el.glAt||s;
+      groundPlane=true;anchor=[x,y];stand=s.el===winter.snow?.shadow?0:3.59*73.484692;
       const tex=paint('shadow'+s.w,0,s.w,11,c=>{
         c.scale(s.w,11);
         const g=c.createRadialGradient(.5,.5,0,.5,.5,.5);
@@ -414,8 +406,10 @@ export async function createScenery(gl,state,fail){
       });
       sprite(tex,x-s.w/2,y-6,s.w,11,+s.el.style.zIndex);
     }
+    groundPlane=false;stand=0;anchor=null;
     for(const el of state.gifts){
       const g=el.glGift;
+      if(g){const [ax,ay]=art.items.gift_floor.anchor;anchor=[g.x+ax,g.y+ay];}
       if(g)sheet(art.items.gift_floor,g.x,g.y,g.z,0,Math.min(1,(stamp-g.at)/300));
     }
   }
@@ -443,8 +437,8 @@ export async function createScenery(gl,state,fail){
     }
   }
   function collect(items,t,cam,manual){
-    queue=items;stamp=t;fade=cam.mqa??1;
-    vehicle=overlay=groundPlane=false;
+    queue=items;stamp=t;fade=manual?1:cam.mqa??1;
+    anchor=null;wall=stand=0;groundPlane=false;
     for(const n of state.npcs){
       if(!n.spec)continue;
       const [x,y]=anchor=P(n.u,n.v);
@@ -467,20 +461,13 @@ export async function createScenery(gl,state,fail){
     anchor=null;
     dust(state.cloud());
     anchor=null;
-    // Job 48. Keep the existing page-driven art for the registered angle.
-    // The exported model already contains the fixed scenery and fixtures.
-    overlay=true;
-    if(!manual){
-
-      if(winter.on)christmas();
-      lettering();television();projection();street();
-      const indicator=state.wc.busy?wc?.occupied:wc?.vacant;
-      if(indicator)sheet(indicator,indicator.x,indicator.y,indicator.z_index??902,0,1,indicator.blend==='plus-lighter');
-
-    }
-    if(manual)posters(false);
-    menusAndBirds(manual);
+    if(winter.on)christmas();
+    anchor=null;stand=0;wall=3.14;
+    const indicator=state.wc.busy?wc?.occupied:wc?.vacant;
+    if(indicator)sheet(indicator,indicator.x,indicator.y,indicator.z_index??902,0,1,indicator.blend==='plus-lighter');
+    wall=0;
+    lettering();television();projection();street();menusAndBirds();
   }
   if(gl.getError()!==gl.NO_ERROR)throw Error('scenery upload');
-  return {collect,blank,stats:()=>({textures:textures.size,bytes,posters:state.signs.filter(s=>s.ready).length})};
+  return {collect,blank,upload,stats:()=>({textures:textures.size,bytes,posters:state.signs.filter(s=>s.ready).length})};
 }
