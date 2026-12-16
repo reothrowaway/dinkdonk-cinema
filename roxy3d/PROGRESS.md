@@ -5586,3 +5586,12 @@ $0.072 (balance $3.708 -> $3.635); Claude checked: 0 pods, 0 volumes, $0/h. Revi
 sheets: ~18-34 min and ~$0.3-0.5 on RunPod (multi-worker scaling unmeasured). Evidence in the branch's ignored
 `roxy3d/three/p0/bake-runpod/` (REPORT.md). P0 gate met: sources open and match, probe passes, checklist reviewed,
 decisions 1-7 answered. Next: P1 lobby speed slice (owner's go).
+
+## 16 Dec 2026 - three.js world P1 started: Astra job 44 (Claude)
+
+Owner: "keep going don't ask me questions every single time, stop only if above 90% weekly usage". P1 lobby slice
+handed to Astra (it built gl-lobby2; Codex 16% used): `roxy3d/ASTRA-44-threejs-p1-lobby.md` on
+`experimental/threejs-world` (52250aad), session 01a27fbe-3798-7292-a822-9e63e02f1c33. Export the Christmas lobby from
+xmas_doors30b (glb + camera.json + landmarks, 0.5 px gate, depth vs out10x9depth), light-loop phase pack, QA page
+`cinema-3d.html` where one three.js canvas replaces the DOM plate stack at the bottom (gl-lobby2 and page DOM stay
+above, same order), `?view=free` orbit, headless numbers. Job 45 (real-load speed test) after Claude's review.
