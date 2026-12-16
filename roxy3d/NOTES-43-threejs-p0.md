@@ -42,8 +42,12 @@ The signed Christmas bundle selects round03 A and round02 B, with round03 vehicl
 
 Both used RTX 3050 D3D11 WebGL2, texture edge 16,384, 2,048 array layers, S3TC/sRGB, BPTC, RGTC, parallel compile, timer queries, float color and linear filtering, context loss and OffscreenCanvas. ETC and ASTC unavailable. Only Edge returned a WebGPU adapter. Both passed bitmap resize and decoded every frame with matching hashes and delays. AlienPls GIF hit the isolated standby server’s actual emote cache (128 frames, 6.4 s). Local assets/cpMOP.webp had 15 frames, 380 ms. AitherWave was static. Port 18784 and all test PIDs cleared. Portable OBS logged two leaks at shutdown.
 
-## Bake decision remains open
+## Job 43b · B60 RunPod test · 16 Dec 2026
 
-[Original failed attempt](three/p0/bake.log) · [Telemetry](three/p0/gpu.csv). B60 corridor, one 4096² combined sheet, 64 samples. OptiX memory and denoiser errors left black RGB despite FINISHED. 80.16 s wall, 50.05 s GPU sampling, 4,320 MiB peak board use. No retry or cloud run.
+[Original local attempt](three/p0/bake.log) failed with black RGB after OptiX errors (80.16 s wall, 50.05 s sampling, [4,320 MiB peak](three/p0/gpu.csv)).
 
-**Estimate unchanged.** Director and poll zooms add zero sheets. Allow 6–10 for street and traffic, 4–6 lobby, 1–2 passage, 8–12 hall including dim, 2–4 additional off-axis shots. Total 21–34 sheets, roughly 448–725 MiB BC7 with mips. At 2–4× the failed attempt’s wall time, about 56–182 minutes local or 6–21 minutes on a 5090 using the historical 48/423 ratio. Speculative until a successful test. Preserve raw linear pixels before separate tiled denoising on any future authorized attempt.
+[Report and timings](three/p0/bake-runpod/REPORT.md) · [Raw](three/p0/bake-runpod/raw.exr) ([PNG](three/p0/bake-runpod/raw.png)) · [OptiX](three/p0/bake-runpod/denoised.exr) ([PNG](three/p0/bake-runpod/denoised.png))
+
+One RTX 4090, US-IL-1, $0.89/h. The same 4096² RouteUV corridor sheet (64/16, 0.03, 16 px extension) took 45.15 s in Blender, 3,906 MiB peak. Saved raw linear RGB before guided OptiX. Both EXRs passed independent hash, finite and non-black checks. Zero Cycles errors. The wrapper rejected an unrelated HIP warning after validation. Rechecked the fallback downloads and fixed the filter offline. 5m01s through deletion, $0.07244 charged. Zero pods, volumes and hourly spend.
+
+**21–34 sheets for moves only** (6–10 street, 4–6 lobby, 1–2 passage, 8–12 hall, 2–4 other angles). Director and poll zooms retain the projected plates. Allow 448–725 MiB BC7 with mips. Estimate **18–34 min, $0.27–0.51** for similar sheets on this GPU with 3–4 staggered workers and concurrent downloads of both EXRs. Scaling is untested.
