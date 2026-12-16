@@ -32,6 +32,11 @@ const TYPES = {
   '.gif': 'image/gif',
   '.webm': 'video/webm',
   '.mp4': 'video/mp4',
+  '.glb': 'model/gltf-binary',
+  '.gltf': 'model/gltf+json',
+  '.bin': 'application/octet-stream',
+  '.ktx2': 'image/ktx2',
+  '.wasm': 'application/wasm',
 };
 
 // ---------- which files the static server hands out ----------

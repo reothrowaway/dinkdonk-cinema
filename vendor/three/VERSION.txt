@@ -1,0 +1,1 @@
+three 0.187.0 (npm), MIT. Copied 16 Dec 2026 from the club (mrmouton/club/vendor/three, same bytes): only the files the 3D page loads. KTX2Loader + basis transcoder still to add for P1.
