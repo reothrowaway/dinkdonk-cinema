@@ -5623,3 +5623,15 @@ P6; QA and look checks continue at every step.
 Owner, 16 Dec 2026 (decision 9, amends decision 1): zoom-ins must not pixelate: plate at the wide view and light zooms (~2x), deeper zooms cross-fade to the real 3D model; lighting baked as lightmaps separate from high-res material textures, extra detail (LOD) for the director's zoom targets.
 Owner, 16 Dec 2026 (decision 10, replaces decisions 1 and 9): FULL 3D everywhere, a game-like camera that can move and zoom anywhere; no plate projection. Whole-scene Cycles bakes on RunPod (lightmaps + high-res material textures + emissive, LOD), walkers as 3D emote cards with real depth; wide view matched by look passes. Job 46 stopped before any bake and resumed with this scope (RunPod cap $6 for the job, $10 total).
 Job 44 follow-up done (same session): blend layers, #gl-foreground order, lazy GLB fixed; nine look comparisons pass (max 0.196/255). Committed on the branch as the page base; its plate projection is superseded by decision 10 (full 3D). Job 45 stays deferred.
+
+## 16 Dec 2026 - three.js full 3D: jobs 46-48 (Claude, Astra)
+
+Job 47 (page session 01a27fbe-…) done, committed 0e94b557: cinema-3d.html draws the real lobby glTF at every view,
+walkers as 3D emote cards with real depth, director drives a 3D camera, `?view=free`, names/bubbles projected; 44
+progress pictures (`roxy3d/three/progress/`). Independent Opus review: core sound (floor mapping exact, cards 0.68 m,
+director exact); bugs/scope -> job 48 (`ASTRA-48-threejs-world-extras.md`): dead marquee fade (transparent flag w/o
+needsUpdate), 2D overlays over everything -> world space, real 3D vehicles, card depth bias/pitch, floor height, sharp
+close-up emotes, label fixes, per-frame allocations, game camera (WASD/dolly), bake-ready materials (lightmap color
+space, KTX2, no black meshes). Job 46 (session 01a27ff6-97eb-7252-b2e0-2914199647b4) baking on RunPod (RTX 4090):
+auditorium + route exports done and registered; first auditorium bake too dark (light linking lost when meshes were
+joined), being re-baked. Spend so far ~$0.26 of the job's $6.
