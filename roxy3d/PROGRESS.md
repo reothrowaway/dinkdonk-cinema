@@ -5476,3 +5476,15 @@ Mode prompt). An empty `Z:/dd-a41-rec` folder remains (removal blocked by a safe
 Shipped: merged 681d3a5c (backups `backups/preload-15dec2026/*.before-a41`); Claude compared before/after stills (film,
 same look). Hosted: all 14,817 files match by SHA-256. Zip rebuilt (sha256 20fbf01cc988f61e…); fresh-extract smoke:
 auditorium 80 seated, lobby revealed at 7.3 s, no page errors. Worktree and branch removed (merged).
+
+## 16 Dec 2026 - Astra job 42 started: emote animations at real DGG speed (Claude)
+
+Owner: "Some emote animations are kinda slow, and not how they really look in dgg chat. Example: AlienPls". Cause: the
+WebGL rooms keep at most 16 frames per emote in their atlas (`MAX_FRAMES = 16` in `gl-lobby-emotes.js`, `gl-emotes.js`,
+`aud-shots.js`; 24 in `transition.js`) and stretch them over the full loop. AlienPls is a 128-frame GIF at 50 ms per
+frame, so it played at 2.5 fps (400 ms per pose). 28 of DGG's 38 animated GIFs and ~20 CSS sprite sheets with
+`steps(n > 16)` (NAILS 160, Askers 99, CuckCrab 92, ...) are hit. Raising the cap alone doesn't fit the 4096² atlas
+(~500 cells; RIPBOZO has 444 frames). Brief `roxy3d/ASTRA-42-emote-speed.md` (b8a6492f), branch
+`experimental/emote-speed`, worktree `standby-emotespeed` (from main 37e51407), new Codex session (id in
+`standby-emotespeed/roxy3d/rewrite42/astra-run.log`), GPT-6.3 Astra high. Handed to Astra for even usage (Claude 74 %
+weekly, Codex 13 %).
