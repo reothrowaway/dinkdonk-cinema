@@ -5659,3 +5659,13 @@ speech bubbles too. Liveliness = warm colors, lit by MANY local sources adding u
 pools of light, not global illumination). Outside: muted, bluish, darker (now looks like a bright full moon).
 **Order (owner + Claude agree): reach parity with the old lobby first; only then a separate pass that makes the
 outside darker and colder.** Snow on roofs and the lighting need several passes.
+
+## 16 Dec 2026 - three.js: job 50 done (live fly-through), job 51 started (lobby parity) (Claude, Astra)
+
+Job 50 (page session 01a27fbe-…) committed 996ceec1: live fly-through on the approved Christmas route in both
+directions (dark cut, traffic, snow, live walkers, 128 seated chatters, simplified pre-show; clip `roxy3d/three/p50/flight.webm`
+sent to the owner); five lobby look passes only 32.9 -> 30.2. Independent Opus look review: not framing or tone; the
+bake stripped 54 fixed-camera-paint objects (roof snow, fairy-light garlands, bows, pendants, left facade) to flat
+colors without emission, the page adds fake fill light, lightmap UVs/density too low, weak glow. Job 51
+(`ASTRA-51-threejs-lobby-parity.md`, new session) rebuilds those objects as real 3D, re-bakes on RunPod (<= $2,
+balance $2.56), removes the fake fill, adds glow/tone; scored against out10x9 full@2x at phase 0 (target ~12).
