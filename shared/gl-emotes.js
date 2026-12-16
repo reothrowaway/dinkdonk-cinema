@@ -1,20 +1,13 @@
-/* WebGL rooms (experimental, 1 Dec 2026; roxy3d/WEBGL-ROOMS-PLAN.md): one emote atlas for a WebGL context.
- * Taken from shared/aud-shots.js (the T2 hold's crowd), made a factory so the room renderer (shared/gl-room.js) can
- * have its own: every frame of each DGG emote, sampled from DGG's own CSS in a hidden probe iframe (the page's
- * stylesheets, the body's children as empty shells for DGG's sibling selectors), GIF/WebP frames through ImageDecoder,
- * sleepers' still frame with the page's lids (SB.drawSleepLids), carried items ('img:<url>'), all packed into one
- * 4096 x 4096 texture, a few cells per frame inside a 3.5 ms budget.
- *
- *   const E = GLEmotes.create(gl, { cellH: 128 });
- *   E.info(key)   -> { mx, mt, frames: [{ u0, v0, u1, v1, ms }], total } | undefined (asks for it) | 'pending' | null
- *   E.frameOf(info, phase, now), E.tex (texture), E.flushMips() before drawing
- * Keys: an emote name, 'sleep:<name>' (asleep), 'img:<absolute url>' (an item picture).
+/* Shared WebGL emote atlas for the rooms, screen shots and flight.
+ * Keep source frames at native size in RAM. The GPU holds one cell per simultaneous
+ * pose for long loops, with optional GPU retention. frameOf pins its UVs for the whole draw. Short loops stay resident.
  */
 (() => {
   'use strict';
   const q = new URLSearchParams(location.search);
   const PROBE = q.get('emoteprobe') !== '0';
-  const ATLAS = 4096, MX = 0.25, MT = 0.3, MAX_FRAMES = 16, GUT = 6;
+  const RESIDENT_FRAMES = 16; // storage choice only, never a sampling limit
+  const MX = 0.25, MT = 0.3, GUT = 6, LEVELS = 4, GRID = 1 << LEVELS;
   const LOCAL_IMG = { cpMOP: 'assets/cpMOP.webp', MOPPING: 'assets/cpMOP.webp' };
 
   // ---------- emote sampling (shared by every atlas on the page) ----------
@@ -42,24 +35,28 @@
   const loadImg = (src) => new Promise((res) => { const i = new Image(); i.onload = () => res(i); i.onerror = () => res(null); i.src = src; });
   async function decodeFrames(src, type) {
     if (typeof ImageDecoder === 'undefined') return null;
+    let dec;
     try {
       const res = await fetch(src, { signal: AbortSignal.timeout(4000) });
-      const dec = new ImageDecoder({ data: await res.arrayBuffer(), type });
+      dec = new ImageDecoder({ data: await res.arrayBuffer(), type });
       await dec.tracks.ready;
       const count = dec.tracks.selectedTrack.frameCount;
-      if (!(count > 1)) { dec.close(); return null; }
-      const step = Math.ceil(count / MAX_FRAMES), out = [];
-      for (let i = 0; i < count; i += step) {
+      if (!(count > 1)) return null;
+      const out = [];
+      for (let i = 0; i < count; i++) {
         const { image } = await dec.decode({ frameIndex: i });
-        const c = document.createElement('canvas');
-        c.width = image.displayWidth; c.height = image.displayHeight;
-        c.getContext('2d', { willReadFrequently: true }).drawImage(image, 0, 0);
-        out.push({ src: c, ms: Math.max(20, ((image.duration || 100000) / 1000) * step) });
-        image.close();
+        try {
+          const c = document.createElement('canvas');
+          c.width = image.displayWidth; c.height = image.displayHeight;
+          c.getContext('2d', { willReadFrequently: q.get('cpuFrames') !== '0' }).drawImage(image, 0, 0);
+          // Chrome substitutes 100 ms for GIF delays of zero or one centisecond.
+          const ms = image.duration / 1000;
+          out.push({ src: c, ms: ms > 10 ? ms : 100 });
+        } finally { image.close(); }
       }
-      dec.close();
       return out;
     } catch { return null; }
+    finally { dec?.close(); }
   }
   let probe = null;
   const sheetKey = () => [...document.styleSheets].map((sh) => sh.href || `style:${sh.ownerNode?.textContent?.length ?? '?'}`).join('|');
@@ -105,18 +102,23 @@
     }));
     d.shellSig = sig;
   }
-  function sampleEmote(name, still = false, pos = null) {
+  function sampleEmote(name, still = false, pos = null, at = null) {
     const d = probeReady();
-    if (d) { syncShells(d); const r = sampleIn(d, name, still, pos); if (r) return r; }
-    return sampleIn(document, name, still, pos);
+    if (d) { syncShells(d); const r = sampleIn(d, name, still, pos, at); if (r) return r; }
+    return sampleIn(document, name, still, pos, at);
   }
-  function sampleIn(doc, name, still, pos = null) {
+  function sampleIn(doc, name, still, pos = null, at = null) {
     const el = doc.createElement('span');
     el.className = `emote ${name}`;
     el.style.cssText = 'position:absolute;left:-9999px;top:0';
     if (pos) el.style.backgroundPosition = pos;   // (as the page sets it inline: an animation would still win)
     if (still) el.style.animation = 'none';
-    doc.body.append(el);
+    // The real face is the only child of its .sb-emote. Sibling selectors
+    // such as AMOGUS:nth-child(6n-5) must see the same index in the probe.
+    const wrap = doc.createElement('span');
+    wrap.className = 'sb-emote';
+    wrap.append(el);
+    doc.body.append(wrap);
     try {
       const cs = doc.defaultView.getComputedStyle(el);
       const w = parseFloat(cs.width), h = parseFloat(cs.height);
@@ -125,31 +127,75 @@
       const bg = still && window.SB?.sleepInfo?.(name, url)?.bg;
       if (bg) el.style.backgroundPosition = bg;
       const origin = cs.transformOrigin.split(/\s+/).map((v) => parseFloat(v) || 0);
-      const read = (ms) => ({ pos: cs.backgroundPosition, bs: cs.backgroundSize, tf: still ? 'none' : cs.transform, op: parseFloat(cs.opacity) || 1, ms });
+      const read = (ms) => ({ pos: cs.backgroundPosition, bs: cs.backgroundSize, tf: still ? 'none' : cs.transform, repeat: cs.backgroundRepeat === 'repeat', op: Number(cs.opacity), hue: /^hue-rotate\(/.test(cs.filter) ? cs.filter : '', ms });
       const anims = el.getAnimations().filter((a) => a.effect);
-      let samples;
+      if (at !== null) {
+        for (const a of anims) { a.pause(); a.currentTime = at; }
+        return read(0);
+      }
+      const samples = [];
+      let intro = 0, once = false;
       if (anims.length) {
-        anims.forEach((a) => a.pause());
-        const t = anims[0].effect.getTiming();
-        const dur = typeof t.duration === 'number' ? t.duration : 0;
-        const alt = String(t.direction || '').includes('alternate');
-        if (!(dur > 0) || t.iterations !== Infinity) {
-          anims.forEach((a) => { a.currentTime = (t.delay || 0) + dur * (Number.isFinite(t.iterations) ? t.iterations : 1) + 1000; });
-          samples = [read(1000)];
-        } else {
-          const period = dur * (alt ? 2 : 1);
-          const ease = anims[0].effect.getKeyframes().map((k) => k.easing).find((e) => /^steps\(/.test(e || ''));
-          const n = ease ? parseInt(/steps\((\d+)/.exec(ease)[1], 10) * (alt ? 2 : 1) : 16;
-          const N = Math.max(1, Math.min(MAX_FRAMES, n));
-          samples = [];
-          for (let k = 0; k < N; k++) {
-            anims.forEach((a) => { a.currentTime = (t.delay || 0) + ((k + 0.5) / N) * period; });
-            samples.push(read(period / N));
+        for (const a of anims) a.pause();
+        const timings = anims.map(a => a.effect.getTiming());
+        const cycles = timings.filter(t => t.iterations === Infinity && t.duration > 0);
+        const period = t => t.duration * (t.direction.includes('alternate') ? 2 : 1);
+        once = !cycles.length;
+        // A finite intro can move a different property while the sheet starts.
+        // Seek all animations together so Chrome applies fill, delay and easing.
+        for (const t of timings) intro = Math.max(intro, t.delay + (Number.isFinite(t.iterations) ? t.duration * t.iterations : 0));
+        const seek = ms => { for (const a of anims) a.currentTime = ms; };
+        const sample = (start, length, count) => {
+          for (let k = 0; k < count; k++) {
+            seek(start + (k + .5) * length / count);
+            samples.push(read(length / count));
           }
+        };
+        if (intro > 0) sample(0, intro, Math.ceil(intro * .06));
+        if (once) {
+          seek(intro + 1);
+          samples.push(read(0)); // hold the CSS end state, including fill:none
+        } else {
+          const loop = Math.max(...cycles.map(period));
+          const main = anims[timings.indexOf(cycles[0])];
+          const keys = main.effect.getKeyframes();
+          // steps(n) applies separately between keyframes. For a simple sheet,
+          // sample the center of each step, including both legs of alternation.
+          const steps = /^steps\((\d+)/.exec(keys[0]?.easing || '');
+          if (cycles.length === 1 && steps && keys.length === 2) {
+            const t = cycles[0];
+            const n = Number(steps[1]) * (t.direction.includes('alternate') ? 2 : 1);
+            const start = t.delay + Math.ceil((intro - t.delay) / loop) * loop;
+            sample(start, loop, n);
+            return { url, w, h, origin, samples, intro, offset: (intro - t.delay) % loop };
+          }
+          // Overlapping tracks (e.g. BONK's reverse jump and alternating sheet)
+          // may not share a period. Seek the original CSS by elapsed time instead
+          // of restarting the faster track at the slower one's loop boundary.
+          if (anims.length > 1 || steps) {
+            seek(0);
+            const tick = Math.min(1000 / 60, ...anims.map((a, i) => {
+              const k = a.effect.getKeyframes();
+              const n = Number(/^steps\((\d+)/.exec(k[0]?.easing || '')?.[1]);
+              return n && timings[i].duration > 0 ? timings[i].duration / (n * (k.length - 1)) : Infinity;
+            }));
+            // Many tracks line up after a few loops (BONK takes 2.1 s).
+            // Cache that whole cycle instead of querying layout in the draw loop.
+            // Look for multiples of the longest period without rounding fractional ms.
+            for (let span = loop; span / tick <= 360.001; span += loop) {
+              if (cycles.every(t => Math.abs(span / period(t) - Math.round(span / period(t))) < 1e-7)) {
+                sample(intro, span, Math.ceil(span / tick - 1e-7));
+                return { url, w, h, origin, samples, intro };
+              }
+            }
+            return { url, w, h, origin, samples: [read(tick)], tick };
+          }
+          // Smooth transform curves have no fixed sprite count.
+          sample(intro, loop, Math.ceil(loop * .06));
         }
-      } else samples = [read(1000)];
-      return { url, w, h, origin, samples };
-    } finally { el.remove(); }
+      } else samples.push(read(1000));
+      return { url, w, h, origin, samples, intro, once };
+    } finally { wrap.remove(); }
   }
   async function plainFrames(src, type) {
     let frames = type ? await decodeFrames(src, type) : null;
@@ -159,23 +205,27 @@
       frames = [{ src: img, ms: 1000 }];
     }
     const w = frames[0].src.naturalWidth || frames[0].src.width, h = frames[0].src.naturalHeight || frames[0].src.height;
-    return { w, h, origin: [w / 2, h / 2], frames: frames.map((f) => ({ src: f.src, sx: 0, sy: 0, sw: w, sh: h, tf: 'none', op: 1, ms: f.ms })) };
+    return { w, h, sync: true, origin: [w / 2, h / 2], frames: frames.map((f) => ({ src: f.src, sx: 0, sy: 0, sw: w, sh: h, tf: 'none', op: 1, ms: f.ms })) };
   }
   async function emoteFrames(name, still = false, pos = null) {
-    // DGG can now supply MOPPING. Sample the sleeper's CSS just like the page, including its
-    // local 36 x 32 fallback when the catalog has no MOPPING. Leave awake atlas keys alone.
-    if (LOCAL_IMG[name] && !still) return plainFrames(LOCAL_IMG[name], 'image/webp');
+    // The janitor always uses the local WebP. Walkers use DGG's current MOPPING when available.
+    if (name === 'cpMOP' && !still) return plainFrames(LOCAL_IMG[name], 'image/webp');
     const s = sampleEmote(name, still, pos);
     if (!s && LOCAL_IMG[name]) {
+      if (!still) return plainFrames(LOCAL_IMG[name], 'image/webp');
       const job = await plainFrames(LOCAL_IMG[name]);
       return job && { ...job, w: 36, h: 32, url: LOCAL_IMG[name] };
     }
     if (!s) return null;
     const src = (still && window.SB?.sleepSource?.(s.url)) || await proxied(s.url);
     if (!src) return null;
+    // The local fallback's background shorthand leaves a 36px background-size
+    // behind when DGG supplies its own 32px GIF. Use the actual chat image.
+    if (!still && name === 'MOPPING' && /\.gif(?:\?|$)/i.test(s.url)) return plainFrames(src, 'image/gif');
     const frame = still && window.SB?.sleepInfo?.(name, s.url)?.frame;
     const selected = frame && await window.SB?.sleepFrame?.(src, frame);
-    const gif = !still && s.samples.length === 1 && /\.gif(\?|$)/i.test(s.url) ? await decodeFrames(src, 'image/gif') : null;
+    const type = /\.(gif|webp|avif)(?:\?|$)/i.exec(s.url)?.[1];
+    const gif = !still && type && !s.tick && s.samples.length === 1 ? await decodeFrames(src, 'image/' + type) : null;
     // Canvas drawImage freezes animated images on frame zero unless a different still was selected.
     const base = gif ? null : selected || await loadImg(src);
     if (!gif && !base) return null;
@@ -203,46 +253,85 @@
       };
       const px = off(pos[0], s.w, nw * kx), py = off(pos[1] ?? pos[0], s.h, nh * ky);
       // (a stepped sheet wraps round like the page's repeating background; so does a box that lands wholly outside the picture)
-      const wrap = (v, n, cell) => ((s.samples.length > 1 && cell < n - 0.5) || v >= n || v + cell <= 0 ? ((v % n) + n) % n : v);
+      const wrap = (v, n, cell) => ((smp.repeat && cell < n - 0.5) || v >= n || v + cell <= 0 ? ((v % n) + n) % n : v);
       return { sx: wrap(-px / kx, nw, s.w / kx), sy: wrap(-py / ky, nh, s.h / ky), sw: s.w / kx, sh: s.h / ky };
     };
+    const cssFrame = smp => ({ src: base, ...rect(base, smp), repeat: smp.repeat, hue: smp.hue, tf: smp.tf, op: smp.op, ms: smp.ms });
+    const seek = s.tick ? time => cssFrame(sampleEmote(name, false, pos, time) || s.samples[0]) : null;
     const frames = gif
-      ? gif.map((g) => ({ src: g.src, ...rect(g.src, s.samples[0]), tf: s.samples[0].tf, op: s.samples[0].op, ms: g.ms }))
-      : s.samples.map((smp) => ({ src: base, ...rect(base, smp), tf: smp.tf, op: smp.op, ms: smp.ms }));
-    return { w: s.w, h: s.h, origin: s.origin, frames, url: s.url, skipLids: frame && !selected };
+      ? gif.map((g) => ({ src: g.src, ...rect(g.src, s.samples[0]), hue: s.samples[0].hue, tf: s.samples[0].tf, op: s.samples[0].op, ms: g.ms }))
+      : s.samples.map(cssFrame);
+    return { w: s.w, h: s.h, origin: s.origin, frames, seek, tick: s.tick, intro: s.intro, offset: s.offset, once: s.once, sync: !!gif, url: s.url, skipLids: frame && !selected };
   }
 
   // ---------- one atlas per WebGL context ----------
   // the rare looks' face tints ('tint:' keys; keep equal to the pages' .em > [data-tint] filters)
   const TINTS = { gold: 'sepia(1) saturate(3.4) hue-rotate(-12deg) brightness(1.12) contrast(1.05)',
     purple: 'sepia(1) saturate(3) hue-rotate(228deg) brightness(1.02) contrast(1.05)' };
-  function create(gl, { cellH = 128, tag = 'gl-emotes' } = {}) {
+  function create(gl, { cellH = 128, tag = 'gl-emotes', budget = 3.5, size, retainPoses = false, timeout = 6000 } = {}) {
+    // 4096² streaming by default: the 8192² pose store costs ~270 MiB more VRAM and the owner's 6 GB card runs near full
+    // on stream (job 38); it saved ~5 % CPU per draw at 30 fps (Claude, 16 Dec 2026). ?emoteatlas=8192 opts in.
+    const ATLAS = retainPoses && q.get('emoteatlas') === '8192' && gl.getParameter(gl.MAX_TEXTURE_SIZE) >= 8192 ? 8192 : 4096;
+    // The auditorium can keep previously drawn poses on the GPU. Reserve
+    // the final fifth for new faces and fall back to streaming as it fills.
+    const retain = () => ATLAS > 4096 && ay + rowH <= 6500;
     const tex = gl.createTexture();
     gl.bindTexture(gl.TEXTURE_2D, tex);
-    gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, ATLAS, ATLAS, 0, gl.RGBA, gl.UNSIGNED_BYTE, null);
+    gl.texStorage2D(gl.TEXTURE_2D, LEVELS + 1, gl.RGBA8, ATLAS, ATLAS);
+    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAX_LEVEL, LEVELS);
     gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR_MIPMAP_LINEAR);
     gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, gl.LINEAR);
     gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE);
     gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE);
     const cv = document.createElement('canvas');
-    cv.width = cv.height = ATLAS;
+    cv.width = 512; cv.height = 256;
+    function fit(w, h) {
+      if (w > cv.width) cv.width = w;
+      if (h > cv.height) cv.height = h;
+    }
     const ctx = cv.getContext('2d', { willReadFrequently: true });
     let ax = 0, ay = 0, rowH = 0, full = false, mipDirty = true;
+    // Cache prepared, premultiplied mip chains only for poses actually drawn.
+    // Eviction costs a repaint, never a lost frame. Shots have a smaller budget.
+    const maxBytes = (size ? 32 : 512) * 1024 * 1024;
+    const cache = new Map();
+    let cachedBytes = 0;
     const infos = new Map();
     const jobs = [];
-    function place(cw, ch) {
+    const align = n => Math.ceil(n / GRID) * GRID;
+    function place(cw, ch, dynamic = false) {
+      // Animated rectangles own whole texels through mip level four.
+      if (dynamic) {
+        ax = align(ax);
+        if (ax + align(cw + 2 * GUT) > ATLAS) { ax = 0; ay += rowH; rowH = 0; }
+        const y = align(ay), h = align(ch + 2 * GUT);
+        if (y + h > ATLAS || align(cw + 2 * GUT) > ATLAS) return null;
+        const at = [ax + GUT, y + GUT];
+        ax += align(cw + 2 * GUT);
+        rowH = Math.max(rowH, y - ay + h);
+        return at;
+      }
       const w = cw + 2 * GUT, h = ch + 2 * GUT;
       if (ax + w > ATLAS) { ax = 0; ay += rowH; rowH = 0; }
-      if (ay + h > ATLAS) return null;
+      if (w > ATLAS || ay + h > ATLAS) return null;
       const at = [ax + GUT, ay + GUT];
       ax += w; rowH = Math.max(rowH, h);
       return at;
     }
-    function enqueue(job) { jobs.push(job); if (jobs.length === 1) requestAnimationFrame(drain); }
+    function enqueue(key, run) {
+      jobs.push({ key, run });
+      if (jobs.length === 1) requestAnimationFrame(drain);
+    }
     function drain() {
-      const deadline = performance.now() + 3.5;
+      const deadline = performance.now() + budget;
       do {
-        try { if (jobs[0].next().done) jobs.shift(); } catch (e) { jobs.shift(); console.warn(`[${tag}] atlas cell:`, e.message); }
+        const { key, run } = jobs[0];
+        try { if (run.next().done) jobs.shift(); }
+        catch (e) {
+          jobs.shift();
+          infos.set(key, null); // a failed upload must not stall loading or prewarming
+          console.warn('[' + tag + '] atlas cell:', e.message);
+        }
       } while (jobs.length && performance.now() < deadline);
       if (jobs.length) requestAnimationFrame(drain);
     }
@@ -259,23 +348,44 @@
       const tc = key.startsWith('tint:') ? key.indexOf(':', 5) : -1;
       const tint = tc > 0 ? TINTS[key.slice(5, tc)] || null : null, tintName = tc > 0 ? key.slice(tc + 1) : null;
       const limit = (p, ms) => Promise.race([p, new Promise((r) => setTimeout(() => r(null), ms))]);
-      limit((item ? plainFrames(key.slice(4)) : emoteFrames(sleeper || posName || tintName || key, !!sleeper, pos)).catch(() => null), 6000)
-        .then((job) => enqueue(pack(job)));
+      enqueue(key, sample());
+      function* sample() {
+        limit((item ? plainFrames(key.slice(4)) : emoteFrames(sleeper || posName || tintName || key, !!sleeper, pos)).catch(() => null), timeout)
+          .then((job) => enqueue(key, pack(job)));
+      }
       function* pack(job) {
         const w = job?.w || 40, h = job?.h || 30;
         const mx = item ? 0.02 : MX, mt = item ? 0.02 : MT;
         // (an item picture keeps its own size, up to 512 px tall: tile sheets are cut into cells by uv)
-        const boxH = item ? Math.min(512, h) : cellH, boxW = boxH * w / h;
+        const height = item ? Math.min(512, h) : cellH;
+        const [boxW, boxH] = size ? size(w, h, item) : [height * w / h, height];
         const cellW = Math.ceil(boxW * (1 + 2 * mx)), cellHt = Math.ceil(boxH * (1 + mt));
-        const info = { mx, mt, frames: [], total: 0, w, h };
         const list = job?.frames?.length ? job.frames : [null];
-        for (const fr of (full ? list.slice(0, 1) : list)) {
-          const at = place(cellW, cellHt);
-          if (!at) { full = true; break; }
-          const [cx, cy] = at, bx = cx + boxW * mx, by = cy + boxH * mt;
+        // Keep short loops resident so the most common faces incur no per-draw
+        // uploads. Longer loops use only as many cells as are on screen at once.
+        const dynamic = !!job?.seek || list.length > RESIDENT_FRAMES || (list.length > 1 && ay + rowH > 3000);
+        const pad = dynamic ? GUT : 0;
+        const width = dynamic ? align(cellW + 2 * pad) : cellW;
+        const heightPx = dynamic ? align(cellHt + 2 * pad) : cellHt;
+        const info = { mx, mt, w, h, boxW, boxH, cellW, cellH: cellHt, frames: [], total: 0, fallback: !job };
+        for (const fr of list) {
+          const ms = fr?.ms ?? 1000;
+          info.total += ms;
+          info.frames.push({ ms, end: info.total });
+        }
+        function allocate() {
+          const at = place(cellW, cellHt, dynamic);
+          if (!at) { full = true; console.warn('[' + tag + '] emote atlas full'); return null; }
+          const [x, y] = at;
+          return { x, y, index: -1, used: -1, u0: (x + .5) / ATLAS, v0: (y + .5) / ATLAS,
+            u1: (x + cellW - .5) / ATLAS, v1: (y + cellHt - .5) / ATLAS };
+        }
+        function raster(fr) {
+          const bx = pad + boxW * mx, by = pad + boxH * mt;
+          fit(width, heightPx);
           ctx.save();
-          ctx.clearRect(cx, cy, cellW, cellHt);
-          ctx.beginPath(); ctx.rect(cx, cy, cellW, cellHt); ctx.clip();
+          ctx.clearRect(0, 0, width, heightPx);
+          ctx.beginPath(); ctx.rect(pad, pad, cellW, cellHt); ctx.clip();
           if (fr) {
             ctx.translate(bx, by);
             ctx.scale(boxW / w, boxH / h);
@@ -287,9 +397,13 @@
               ctx.translate(-job.origin[0], -job.origin[1]);
             }
             ctx.globalAlpha = fr.op;
-            if (tint) ctx.filter = tint;
+            if (tint || fr.hue) ctx.filter = tint || fr.hue;
             ctx.drawImage(fr.src, fr.sx, fr.sy, fr.sw, fr.sh, 0, 0, w, h);
-            if (tint) ctx.filter = 'none';
+            if (fr.repeat) {
+              const nw = fr.src.naturalWidth || fr.src.width;
+              if (fr.sx + fr.sw > nw + .001) ctx.drawImage(fr.src, fr.sx - nw, fr.sy, fr.sw, fr.sh, 0, 0, w, h);
+            }
+            if (tint || fr.hue) ctx.filter = 'none';
             if (sleeper && !job.skipLids) window.SB?.drawSleepLids?.(ctx, sleeper, job.url);
           } else if (!item) {
             ctx.fillStyle = 'rgba(30,26,48,.85)';
@@ -300,19 +414,114 @@
             ctx.fillText(sleeper || key, bx + boxW / 2, by + boxH / 2, boxW);
           }
           ctx.restore();
-          const pixels = ctx.getImageData(cx, cy, cellW, cellHt);
-          gl.bindTexture(gl.TEXTURE_2D, tex);
-          gl.pixelStorei(gl.UNPACK_PREMULTIPLY_ALPHA_WEBGL, true);
-          gl.texSubImage2D(gl.TEXTURE_2D, 0, cx, cy, gl.RGBA, gl.UNSIGNED_BYTE, pixels);
-          gl.pixelStorei(gl.UNPACK_PREMULTIPLY_ALPHA_WEBGL, false);
-          mipDirty = true;
-          const ms = fr?.ms || 1000;
-          info.frames.push({ u0: (cx + 0.5) / ATLAS, v0: (cy + 0.5) / ATLAS, u1: (cx + cellW - 0.5) / ATLAS, v1: (cy + cellHt - 0.5) / ATLAS, ms });
-          info.total += ms;
-          yield;
+          const pixels = ctx.getImageData(0, 0, width, heightPx);
+          if (!dynamic) return pixels;
+          // Convert once to the shader's premultiplied RGBA. A 2x2 box filter
+          // then works directly on all four channels, including soft edges.
+          const p = pixels.data;
+          for (let i = 0; i < p.length; i += 4) {
+            const a = p[i + 3];
+            if (a === 0 || a === 255) continue;
+            p[i] = p[i] * a / 255;
+            p[i + 1] = p[i + 1] * a / 255;
+            p[i + 2] = p[i + 2] * a / 255;
+          }
+          const levels = [new Uint8Array(p.buffer)];
+          for (let l = 1; l <= LEVELS; l++) {
+            const src = levels[l - 1], dst = new Uint8Array(src.length / 4);
+            const stride = (width >> (l - 1)) * 4;
+            let j = 0;
+            for (let row = 0; row < src.length; row += 2 * stride) {
+              for (let i = row; i < row + stride; i += 8) {
+                for (let c = i; c < i + 4; c++) dst[j++] = (src[c] + src[c + 4] + src[c + stride] + src[c + stride + 4] + 2) >> 2;
+              }
+            }
+            levels.push(dst);
+          }
+          return levels;
         }
-        if (full) console.warn(`[${tag}] emote atlas full: later emotes keep one frame or none`);
-        infos.set(key, info.frames.length && (job || !item) ? info : null);
+        function paint(slot, index, pose = list[index]) {
+          slot.index = index;
+          gl.bindTexture(gl.TEXTURE_2D, tex);
+          if (!dynamic) {
+            const pixels = raster(pose);
+            gl.pixelStorei(gl.UNPACK_PREMULTIPLY_ALPHA_WEBGL, true);
+            try { gl.texSubImage2D(gl.TEXTURE_2D, 0, slot.x, slot.y, gl.RGBA, gl.UNSIGNED_BYTE, pixels); }
+            finally { gl.pixelStorei(gl.UNPACK_PREMULTIPLY_ALPHA_WEBGL, false); }
+            return;
+          }
+          let levels = cache.get(pose);
+          if (levels) cache.delete(pose);
+          else {
+            levels = raster(pose);
+            if (!job.seek && !retain()) for (const bytes of levels) cachedBytes += bytes.byteLength;
+            while (cachedBytes > maxBytes && cache.size) {
+              const oldest = cache.keys().next().value;
+              for (const bytes of cache.get(oldest)) cachedBytes -= bytes.byteLength;
+              cache.delete(oldest);
+            }
+          }
+          if (!job.seek && !retain()) cache.set(pose, levels);
+          for (let l = 0; l <= LEVELS; l++) {
+            gl.texSubImage2D(gl.TEXTURE_2D, l, (slot.x - pad) >> l, (slot.y - pad) >> l,
+              width >> l, heightPx >> l, gl.RGBA, gl.UNSIGNED_BYTE, levels[l]);
+          }
+        }
+        const first = allocate();
+        if (!first) { infos.set(key, null); return; }
+        paint(first, 0);
+        Object.assign(info.frames[0], first);
+        if (!dynamic) {
+          for (let i = 1; i < list.length; i++) {
+            yield;
+            const slot = allocate();
+            if (!slot) { infos.set(key, null); return; }
+            paint(slot, i);
+            Object.assign(info.frames[i], slot);
+          }
+          mipDirty = true;
+        }
+        if (list.length > 1 || job?.seek) {
+          // Existing per-walker phases are stable identity tokens. Start each CSS
+          // timeline on first use. Decoded images use the shared page clock.
+          const slots = [first], starts = new Map(), byIndex = new Map([[0, first]]);
+          const intro = job.intro || 0, loop = info.total - intro;
+          info.current = (phase, now) => {
+            let time = now;
+            if (!job.sync) {
+              if (!starts.has(phase)) {
+                if (starts.size >= 512) starts.delete(starts.keys().next().value);
+                starts.set(phase, now);
+              }
+              time = Math.max(0, now - starts.get(phase));
+            }
+            if (!job.seek && !job.once && time >= intro) time = intro + (time - intro + (job.offset || 0)) % loop;
+            let lo = 0, hi = list.length - 1;
+            while (lo < hi) {
+              const mid = (lo + hi) >> 1;
+              if (time < info.frames[mid].end) hi = mid;
+              else lo = mid + 1;
+            }
+            if (job.seek) lo = Math.floor(time / job.tick);
+            if (!dynamic) return info.frames[lo];
+            // Never overwrite a cell referenced by another quad in this draw.
+            let slot = byIndex.get(lo);
+            if (!slot) {
+              if (job.seek || !retain()) slot = slots.find(s => s.used !== now);
+              if (!slot) {
+                slot = allocate();
+                if (!slot) return first;
+                slots.push(slot);
+              }
+              byIndex.delete(slot.index);
+              byIndex.set(lo, slot);
+              paint(slot, lo, job.seek ? job.seek(time) : list[lo]);
+            }
+            slot.used = now;
+            return slot;
+          };
+        }
+        infos.set(key, job || !item ? info : null);
       }
     }
     function info(key) {
@@ -329,12 +538,13 @@
       const at = place(cw, ch);
       if (!at) { full = true; infos.set(key, null); return null; }
       const [cx, cy] = at;
+      fit(cw, ch);
       ctx.save();
-      ctx.clearRect(cx, cy, cw, ch);
-      ctx.beginPath(); ctx.rect(cx, cy, cw, ch); ctx.clip();
-      ctx.translate(cx, cy); ctx.scale(scale, scale);
+      ctx.clearRect(0, 0, cw, ch);
+      ctx.beginPath(); ctx.rect(0, 0, cw, ch); ctx.clip();
+      ctx.scale(scale, scale);
       try { draw(ctx); } finally { ctx.restore(); }
-      const pixels = ctx.getImageData(cx, cy, cw, ch);
+      const pixels = ctx.getImageData(0, 0, cw, ch);
       gl.bindTexture(gl.TEXTURE_2D, tex);
       gl.pixelStorei(gl.UNPACK_PREMULTIPLY_ALPHA_WEBGL, true);
       gl.texSubImage2D(gl.TEXTURE_2D, 0, cx, cy, gl.RGBA, gl.UNSIGNED_BYTE, pixels);
@@ -346,10 +556,7 @@
       return inf;
     }
     function frameOf(inf, phase, now) {
-      if (inf.frames.length === 1) return inf.frames[0];
-      let t = (now + phase) % inf.total;
-      for (const f of inf.frames) { if (t < f.ms) return f; t -= f.ms; }
-      return inf.frames[inf.frames.length - 1];
+      return inf.current ? inf.current(phase, now) : inf.frames[0];
     }
     function flushMips() {
       if (!mipDirty) return;
@@ -357,19 +564,37 @@
       gl.generateMipmap(gl.TEXTURE_2D);
       mipDirty = false;
     }
-    // (QA) how much shows in each frame of an entry's cells: [opaque-ish pixels, total pixels]
+    // QA readback without retaining a second 64 MiB sheet.
     function cellCoverage(key) {
       const inf = infos.get(key);
-      if (!inf || typeof inf !== 'object') return inf ?? 'none';
-      return inf.frames.map((f) => {
-        const x = Math.round(f.u0 * ATLAS), y = Math.round(f.v0 * ATLAS), w = Math.round((f.u1 - f.u0) * ATLAS), h = Math.round((f.v1 - f.v0) * ATLAS);
-        const d = ctx.getImageData(x, y, w, h).data;
-        let n = 0;
-        for (let i = 3; i < d.length; i += 4) if (d[i] > 20) n++;
-        return [n, w * h];
-      });
+      if (!inf?.frames) return inf ?? 'none';
+      const old = gl.getParameter(gl.FRAMEBUFFER_BINDING), fb = gl.createFramebuffer();
+      try {
+        gl.bindFramebuffer(gl.FRAMEBUFFER, fb);
+        gl.framebufferTexture2D(gl.FRAMEBUFFER, gl.COLOR_ATTACHMENT0, gl.TEXTURE_2D, tex, 0);
+        const pixels = new Uint8Array(inf.cellW * inf.cellH * 4);
+        return inf.frames.filter(f => f.x !== undefined).map(f => {
+          gl.readPixels(f.x, f.y, inf.cellW, inf.cellH, gl.RGBA, gl.UNSIGNED_BYTE, pixels);
+          let count = 0;
+          for (let i = 3; i < pixels.length; i += 4) if (pixels[i] > 20) count++;
+          return [count, pixels.length / 4];
+        });
+      } finally { gl.bindFramebuffer(gl.FRAMEBUFFER, old); gl.deleteFramebuffer(fb); }
     }
-    return { tex, info, ensure, custom, frameOf, flushMips, cellCoverage, stats: () => ({ entries: infos.size, full, used: ay + rowH }) };
+    return { tex, info, ensure, custom, frameOf, flushMips, cellCoverage, entries: infos, side: ATLAS,
+      stats: () => ({ entries: infos.size, cachedBytes, scratch: cv.width * cv.height * 4, full, used: ay + rowH }) };
   }
-  window.GLEmotes = { create, sample: (name, still) => sampleEmote(name, still), frames: (name) => emoteFrames(name).then((j) => j && { w: j.w, h: j.h, frames: j.frames.map((f) => ({ sx: f.sx, sy: f.sy, sw: f.sw, sh: f.sh, nw: f.src.naturalWidth || f.src.width, nh: f.src.naturalHeight || f.src.height, tf: f.tf, op: f.op })) }) };
+  function probeCheck(names, sleepers) {
+    const d = probeReady();
+    if (!d) return { error: 'probe not ready', failed: !!probe?.failed };
+    const bad = []; let n = 0, empty = 0; syncShells(d);
+    for (const nm of names) for (const still of sleepers ? [false, true] : [false]) {
+      n++;
+      const a = sampleIn(document, nm, still), b = sampleIn(d, nm, still);
+      if (!a && !b) empty++;
+      else if (JSON.stringify(a) !== JSON.stringify(b)) bad.push({ nm, still });
+    }
+    return { checked: n, bothEmpty: empty, compared: n - empty, differ: bad.length, probeIsIframe: true, bad: bad.slice(0, 10) };
+  }
+  window.GLEmotes = { create, emoteFrames, probeCheck, sample: (name, still) => sampleEmote(name, still), frames: (name) => emoteFrames(name).then((j) => j && { w: j.w, h: j.h, frames: j.frames.map((f) => ({ sx: f.sx, sy: f.sy, sw: f.sw, sh: f.sh, nw: f.src.naturalWidth || f.src.width, nh: f.src.naturalHeight || f.src.height, tf: f.tf, op: f.op })) }) };
 })();

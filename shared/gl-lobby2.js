@@ -123,12 +123,11 @@ export async function createLobbyWorld({art,world,camEl,lights,attach,held,grip,
   // The lobby atlas has no evict operation. Rebuild only the current cast before
   // the sheet fills. Never reuse UVs across textures or drop a pending upload.
   function bank(){
-    return {atlas:createLobbyAtlas(gl,{cellH:128,tag:'lobby2'}),movies:new Map(),keys:new Set(),decodes:0};
+    return {atlas:createLobbyAtlas(gl,{cellH:128,tag:'lobby2'}),keys:new Set()};
   }
   let active=bank(),atlas=active.atlas,warming=null,retired=null,cycles=0;
   let nextRepack=3000;
   function busy(b){
-    if(b.decodes)return true;
     for(const key of b.keys)if(b.atlas.info(key)==='pending')return true;
     return false;
   }
@@ -290,47 +289,10 @@ export async function createLobbyWorld({art,world,camEl,lights,attach,held,grip,
     }
   }
 
-  // Local animated WebP, GIF and CSS sheets use the lobby atlas directly. For a
-  // standalone CDN WebP the shared loader normally returns a single still.
-  // Decode its extra frames once, then put them in the same mipmapped atlas.
-  async function webp(key,url,{atlas,movies}){
-    if(!window.ImageDecoder)return;
-    const res=await fetch('/dgg/emote-img?u='+encodeURIComponent(url));
-    if(!res.ok)return;
-    const decoder=new ImageDecoder({data:await res.arrayBuffer(),type:'image/webp'});
-    try{
-      await decoder.tracks.ready;
-      const count=decoder.tracks.selectedTrack.frameCount;
-      if(count<=1)return;
-      const frames=[];
-      for(let i=0;i<Math.min(16,count);i++){
-        const {image}=await decoder.decode({frameIndex:i});
-        try{
-          const width=Math.round(128*image.displayWidth/image.displayHeight);
-          const inf=atlas.custom('webp:'+key+':'+i,width,128,1,ctx=>ctx.drawImage(image,0,0,width,128));
-          if(!inf)return;
-          frames.push({...inf.frames[0],ms:Math.max(10,(image.duration||100000)/1000)});
-        }finally{image.close()}
-        if(i%3===2)await new Promise(resolve=>requestAnimationFrame(resolve));
-      }
-      movies.set(key,{mx:0,mt:0,frames,total:frames.reduce((n,f)=>n+f.ms,0)});
-    }finally{decoder.close()}
-  }
   function faceFor(w,b=active){
-    const {atlas,movies}=b;
     const key=w.glFace||w.emName;
     b.keys.add(key);
-    if(!movies.has(key)){
-      const url=SB.emotes.imageUrls.get(key);
-      if(url){
-        movies.set(key,null);
-        if(/\.webp(?:\?|$)/i.test(url)&&!['cpMOP','MOPPING'].includes(key)){
-          b.decodes++;
-          webp(key,url,b).catch(()=>{}).finally(()=>b.decodes--); // shared still if decoding is unavailable
-        }
-      }
-    }
-    return movies.get(key)||atlas.info(key);
+    return b.atlas.info(key);
   }
   function actor(w){
     let inf=faceFor(w);
