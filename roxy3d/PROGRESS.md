@@ -5488,3 +5488,28 @@ frame, so it played at 2.5 fps (400 ms per pose). 28 of DGG's 38 animated GIFs a
 `experimental/emote-speed`, worktree `standby-emotespeed` (from main 37e51407), new Codex session (id in
 `standby-emotespeed/roxy3d/rewrite42/astra-run.log`), GPT-6.3 Astra high. Handed to Astra for even usage (Claude 74 %
 weekly, Codex 13 %).
+
+## 16 Dec 2026 - Emote animations at real DGG speed (Astra job 42) live everywhere (Claude)
+
+Owner: "Some emote animations are kinda slow ... Example: AlienPls". Job 42 (session 01a27ee2-865a-7d30-92a9-d2e51ccd43fc,
+notes `roxy3d/NOTES-42-emote-speed.md`) replaced the 16/24-pose reductions in both rooms, the T1/T2/T3 shots and the
+fly-through with one shared sampler in `shared/gl-emotes.js` (`gl-lobby-emotes.js` now just re-exports it; `aud-shots.js`
+and `transition.js` use it). Every GIF/WebP/AVIF frame is decoded with its own delay (Chromium's 0-10 ms = 100 ms rule),
+same-GIF walkers play in step like Chrome; CSS sheets are sampled at their real step centers. Long animations stream
+through reused atlas cells with their own four mips (no whole-atlas mip rebuilds), prepared pixels in an LRU (up to
+512 MiB per room atlas, 32 MiB per shot/flight atlas). All 17 checked emotes match DGG's frame counts and delays in both
+rooms (AlienPls 400 -> 50 ms per pose, RIPBOZO 840 -> 30 ms). Videos kept in `roxy3d/rewrite42/` (local, ignored):
+`emote-speed.mp4` (DGG vs before vs after) and `flight.mp4` (portable OBS fly-through, 103/103 cards).
+
+Claude's checks and one change: same-chat A/B at 30 fps on test ports (3 rounds ABAB, ~150-180 seated): auditorium CPU
+12.2 -> 14.3 ms/draw (all processes), lobby 12.2 -> 12.7 (noise); main-thread JS barely moved, the rest is pose
+uploads now that emotes really animate. Astra's 8192² auditorium pose store cost ~270 MiB VRAM (2.30 vs 2.04 GB board)
+for ~5 % less CPU per draw; job 38 saw the 6 GB card at 5.5-5.8 GB on stream, so **4096² streaming is the default**
+(a05121ab), `?emoteatlas=8192` opts in. JS heap ~460 MiB in the auditorium with 4096 (was ~10 MiB): RAM, not VRAM.
+Uncapped both ~102 fps (headless vsync). No console errors in either room on the live folder.
+
+Shipped: merged a481ef4e (backups `backups/emote-speed-16dec2026/`). Astra's PROGRESS entry is folded into this one (the
+merge left PROGRESS.md alone because another session had uncommitted lines in it). Hosted: all 14,817 files match by
+SHA-256. Zip rebuilt (sha256 e82794bcad86ca98…); fresh-extract smoke: auditorium revealed at 11.4 s with 7 seated, lobby
+GL revealed at 7.8 s, no page errors. Worktree and branch removed (merged). Open: the intermittent long gap while the
+auditorium lights go down (seen before this job, still there).
