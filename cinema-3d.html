@@ -334,8 +334,8 @@
   #stage.gl-lobby2 :is(.artov,.doorglow,.veh,.mqtext,.led,.tvscr,.wetsign,.poll-render-layer,.pigeon,.gnome,.menut,
     .items-j6,.items-fixture,.items-bridge,.items-haze,.sbeam,.ltv,[data-item]:not(.gl-performer *)) { display:none !important; }
   #three-room { position:absolute; inset:0; width:1920px; height:1080px; }
-  #stage.gl-lobby2 #gl-foreground { display:none; }
-  #stage.free-view :is(#cam,#bubbles) { display:none; }
+  #stage.free-view #cam { transform:none !important; }
+  #stage.free-view #cam > :not(#three-room), #stage.free-view #bubbles { display:none !important; }
   #stage.free-view #three-room { touch-action:none; cursor:grab; pointer-events:auto; }
   /* Reposition the small speech surfaces without repainting a screen-size tile grid. */
   #stage.gl-lobby2 .bub { will-change:transform; }
@@ -496,8 +496,8 @@
 <div id="stage">
   <script src="shared/room-loading.js" data-room="lobby"></script>
   <!-- the camera: everything in the world zooms/pans together (zoom director); speech bubbles stay screen-sized -->
-  <canvas id="three-room"></canvas>
   <div id="cam">
+    <canvas id="three-room"></canvas>
     <canvas id="bg" class="layer"></canvas>
 
     <div id="world"></div>

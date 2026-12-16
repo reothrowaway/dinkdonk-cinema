@@ -1,7 +1,5 @@
 // Christmas P1. The existing GL canvas still owns moving scenery and people.
 import * as THREE from 'three';
-import {GLTFLoader} from 'three/addons/loaders/GLTFLoader.js';
-import {MeshoptDecoder} from 'three/addons/libs/meshopt_decoder.module.js';
 
 const root='roxy3d/three/lobby/';
 const json=async path=>{
@@ -10,8 +8,7 @@ const json=async path=>{
   return r.json();
 };
 
-// Keep the PNGs in display space. Chromium adds the loop before compositing
-// the premultiplied foreground. No lighting, tone mapping or second transfer.
+// Add the loop in display space. DOM foreground stays above the signs.
 const vertexShader=`
   uniform mat4 projector;
   varying vec2 page;
@@ -27,7 +24,7 @@ const vertexShader=`
     gl_Position=projectionMatrix*viewMatrix*p;
   }`;
 const fragmentShader=`
-  uniform sampler2D basePlate, foreground, tiles, lookup;
+  uniform sampler2D basePlate, tiles, lookup;
   uniform ivec2 origin, extent;
   uniform bool activeLoop;
   #ifdef ORBIT_VIEW
@@ -60,10 +57,9 @@ const fragmentShader=`
         return;
       }
     #endif
-    vec4 front=texture2D(foreground,page);
     vec3 plate=texture2D(basePlate,page).rgb;
     if(activeLoop) plate=min(plate+phase(page),vec3(1.));
-    gl_FragColor=vec4(front.rgb+plate*(1.-front.a),1.);
+    gl_FragColor=vec4(plate,1.);
   }`;
 
 function orbit(canvas,camera){
@@ -94,7 +90,7 @@ function orbit(canvas,camera){
 
 export async function createThreeWorld({canvas,dir,plate,q,fail,density}){
   const free=q.get('view')==='free', loop=q.get('loop')!=='0';
-  const renderer=new THREE.WebGLRenderer({canvas,alpha:false,antialias:false,powerPreference:'high-performance'});
+  const renderer=new THREE.WebGLRenderer({canvas,depth:free,alpha:false,antialias:false,powerPreference:'high-performance'});
   renderer.debug.onShaderError=(gl,p,vs,fs)=>fail(gl.getProgramInfoLog(p)||gl.getShaderInfoLog(vs)||gl.getShaderInfoLog(fs)||'room shader');
   let lost=false, timer, previous='', previousFrame=-1;
   canvas.addEventListener('webglcontextlost',event=>{
@@ -110,29 +106,40 @@ export async function createThreeWorld({canvas,dir,plate,q,fail,density}){
   lobbyRoot.name='lobbyRoot';
   scene.add(lobbyRoot);
   const loader=new THREE.TextureLoader();
-  async function load(url,premultiply=false){
+  async function load(url){
     const t=await loader.loadAsync(url);
     t.flipY=false;
     t.generateMipmaps=false;
     t.minFilter=THREE.LinearFilter;
-    t.premultiplyAlpha=premultiply;
     renderer.initTexture(t);
     return t;
   }
   const sources=json('loop/index.json');
-  async function level(k){
-    const config=(await sources).levels[k];
-    const textures=await Promise.all([
-      load(dir+(k===2?plate.replace(/\.png$/,'@2x.png'):plate)),
-      ...(loop?[load(root+'loop/'+config.atlas),load(root+'loop/'+config.map)]:[])
+  async function loadGeometry(){
+    const [{GLTFLoader},{MeshoptDecoder}]=await Promise.all([
+      import('three/addons/loaders/GLTFLoader.js'),
+      import('three/addons/libs/meshopt_decoder.module.js')
     ]);
-    return {base:textures[0],tiles:textures[1],lookup:textures[2],across:config.across};
+    const model=await new GLTFLoader().setMeshoptDecoder(MeshoptDecoder).loadAsync(root+'lobby.glb');
+    return model.scene;
   }
-  const [cal,index,model,front,low,high]=await Promise.all([
-    json('camera.json'),sources,
-    new GLTFLoader().setMeshoptDecoder(MeshoptDecoder).loadAsync(root+'lobby.glb'),
-    load('roxy3d/out10x9depth/foreground@2x.png',true),level(1),level(2)
+  const artLevel=()=>free||density()>1.3?2:1;
+  const phases=[];
+  async function level(k){
+    const size=q.get('loop2x')==='0'?1:k;
+    const config=(await sources).levels[size];
+    const [base,[tiles,lookup]]=await Promise.all([
+      load(dir+(k===2?plate.replace(/\.png$/,'@2x.png'):plate)),
+      loop?(phases[size]??=Promise.all([load(root+'loop/'+config.atlas),load(root+'loop/'+config.map)])):[]
+    ]);
+    return {base,tiles,lookup,size,across:config.across};
+  }
+  const initial=artLevel();
+  const [cal,index,geometry,first]=await Promise.all([
+    json('camera.json'),sources,free?loadGeometry():null,level(initial)
   ]);
+  const levels={[initial]:first};
+  let pending=false;
   if(index.columns!==2048||index.tile!==4) throw Error('unexpected phase layout');
   const w=cal.scale,h=w*9/16;
   const camera=new THREE.OrthographicCamera(-w/2,w/2,h/2,-h/2,cal.near,cal.far);
@@ -140,16 +147,17 @@ export async function createThreeWorld({canvas,dir,plate,q,fail,density}){
   camera.updateMatrixWorld();
   const projector=new THREE.Matrix4().multiplyMatrices(camera.projectionMatrix,camera.matrixWorldInverse);
   const uniforms={
-    projector:{value:projector},basePlate:{value:high.base},foreground:{value:front},
-    activeLoop:{value:loop},tiles:{value:high.tiles||front},lookup:{value:high.lookup||front},
+    projector:{value:projector},basePlate:{value:first.base},
+    activeLoop:{value:loop},tiles:{value:first.tiles||first.base},lookup:{value:first.lookup||first.base},
     origin:{value:new THREE.Vector2()},extent:{value:new THREE.Vector2(3840,2160)}
   };
   const material=new THREE.ShaderMaterial({uniforms,vertexShader,fragmentShader,side:THREE.DoubleSide});
-  const geometry=model.scene;
   // Only free view needs visibility from the fixed projector. Flat exported
   // colors cover newly exposed sides until the later route bakes exist.
   let prepareDepth;
   if(free){
+    geometry.visible=free;
+    lobbyRoot.add(geometry);
     const fixed=camera.clone();
     const depth=new THREE.DepthTexture(3840,2160);
     const target=new THREE.WebGLRenderTarget(3840,2160,{depthTexture:depth});
@@ -165,30 +173,26 @@ export async function createThreeWorld({canvas,dir,plate,q,fail,density}){
       scene.overrideMaterial=null;
     };
     canvas.addEventListener('webglcontextrestored',prepareDepth);
-  }
-  geometry.traverse(o=>{
-    if(!o.isMesh) return;
-    if(free){
+    geometry.traverse(o=>{
+      if(!o.isMesh) return;
       const color=o.material.color.clone().convertLinearToSRGB().multiplyScalar(.35);
       o.onBeforeRender=()=>{
         uniforms.albedo.value=color;
         material.uniformsNeedUpdate=true;
       };
-    }
-    o.material=material;
-  });
-  // At every room offset, all intersections on a given camera ray have
-  // identical UVs. One receiver at the back fills gaps and can stand in for
-  // all of them. The real meshes remain registered for free view and moves.
+      o.material=material;
+    });
+  }
+  // All points on a projector ray have identical UVs in room view.
   const receiver=new THREE.Mesh(new THREE.PlaneGeometry(w*1.01,h*1.01),material);
   receiver.quaternion.copy(camera.quaternion);
   receiver.position.copy(camera.position);
   receiver.translateZ(-100);
   receiver.name='RoomProjection';
-  lobbyRoot.add(geometry,receiver);
+  lobbyRoot.add(receiver);
   const rotate=free?orbit(canvas,camera):null;
   if(free){
-    canvas.parentElement.classList.add('free-view');
+    canvas.closest('#stage').classList.add('free-view');
     receiver.visible=false;
     prepareDepth();
   }
@@ -198,8 +202,6 @@ export async function createThreeWorld({canvas,dir,plate,q,fail,density}){
   renderer.render(scene,camera);
   const gl=renderer.getContext();
   if(gl.getError()!==gl.NO_ERROR)throw Error('room warm-up failed');
-  geometry.visible=free;
-  receiver.visible=!free;
   // Native room pixels persist between the 24 Hz light changes. The director
   // frustum moves every tick. Sample a larger orthographic window once, then
   // show the exact subrect by compositor transform until it no longer fits.
@@ -210,7 +212,13 @@ export async function createThreeWorld({canvas,dir,plate,q,fail,density}){
   canvas.style.willChange='transform';
   function draw(cam,scale,t){
     if(lost) return;
-    const k=free||density()>1.3?2:1;
+    const requested=artLevel();
+    // Keep drawing the loaded level through the first threshold crossing.
+    if(!levels[requested]&&!pending){
+      pending=true;
+      level(requested).then(art=>{levels[requested]=art;},fail);
+    }
+    const k=levels[requested]?requested:initial;
     const frame=loop?Math.floor(t*index.fps/1000)%index.frames:0;
     const ratio=scale*devicePixelRatio;
     const backing=free?ratio:Math.max(2,ratio);
@@ -223,27 +231,23 @@ export async function createThreeWorld({canvas,dir,plate,q,fail,density}){
     if(!free){
       const z=+cam.z.toFixed(4),dx=+(960-cam.x*cam.z).toFixed(2),dy=+(540-cam.y*cam.z).toFixed(2);
       const x=-dx/z,y=-dy/z,vw=1920/z,vh=1080/z;
-      camera.setViewOffset(1920,1080,x,y,vw,vh);
       const redraw=stale||cache.d<ratio*z||x<cache.x||y<cache.y||
         x+vw>cache.x+cache.w||y+vh>cache.y+cache.h;
-      if(redraw){
-        // 2x until a tighter shot needs more. A little overscan absorbs
-        // motion between phases. At 4K output the crop is the view itself.
-        const d=ratio*z<=backing?backing:Math.min(backing,ratio*1.14)*z;
-        const w=width/d,h=height/d;
-        cache={x:x+(vw-w)/2,y:y+(vh-h)/2,w,h,d};
-        if(d===backing) cache.x=cache.y=0;
-        raster.setViewOffset(1920,1080,cache.x,cache.y,w,h);
-      }
-      canvas.style.transform='matrix('+[z*cache.w/1920,0,0,z*cache.h/1080,dx+z*cache.x,dy+z*cache.y].join(',')+')';
       previous=cam.key;
       if(!redraw) return;
+      // 2x until a tighter shot needs more. A little overscan absorbs
+      // motion between phases. At 4K output the crop is the view itself.
+      const d=ratio*z<=backing?backing:Math.min(backing,ratio*1.14)*z;
+      const w=width/d,h=height/d;
+      cache={x:x+(vw-w)/2,y:y+(vh-h)/2,w,h,d};
+      if(d===backing) cache.x=cache.y=0;
+      raster.setViewOffset(1920,1080,cache.x,cache.y,w,h);
+      canvas.style.transform='matrix('+[w/1920,0,0,h/1080,cache.x,cache.y].join(',')+')';
     }
-    const l=k===2?high:low;
-    uniforms.basePlate.value=l.base;
+    const a=levels[k];
+    uniforms.basePlate.value=a.base;
     if(loop){
-      const size=q.get('loop2x')==='0'?1:k;
-      const a=size===2?high:low;
+      const size=a.size;
       uniforms.tiles.value=a.tiles;
       uniforms.lookup.value=a.lookup;
       uniforms.extent.value.set(1920*size,1080*size);
