@@ -5669,3 +5669,8 @@ bake stripped 54 fixed-camera-paint objects (roof snow, fairy-light garlands, bo
 colors without emission, the page adds fake fill light, lightmap UVs/density too low, weak glow. Job 51
 (`ASTRA-51-threejs-lobby-parity.md`, new session) rebuilds those objects as real 3D, re-bakes on RunPod (<= $2,
 balance $2.56), removes the fake fill, adds glow/tone; scored against out10x9 full@2x at phase 0 (target ~12).
+Job 51 (session 01a280ac-…) PARTIAL, committed ffe48e2d: all 54 camera-paint objects rebuilt as real 3D (displaced
+snow drifts, emissive garlands/pendants, bows, facade), inverted bake normals fixed, 26 new lightmap sheets, fake fill
+light removed; score vs full@2x phase 0: 28.8 -> 27.7 (target ~12; upper right regressed). RunPod $1.18 (balance
+$1.38; job total $2.32 of the EUR 10 cap; Claude checked 0 pods, 0 volumes, $0/h). Jobs 52 (parity pass 2, same
+session, RunPod cap $1) and 53 (name tags and bubbles one-to-one with the old lobby, session 01a28125-3342-79f2-b5d5-f1d3371b80ee) started in parallel.
