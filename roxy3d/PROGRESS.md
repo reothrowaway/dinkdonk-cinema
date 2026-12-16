@@ -5621,3 +5621,4 @@ the port is being built; finish everything first, then one measurement round on 
 P1/P1b speed and VRAM gates and job 45 (`ASTRA-45-threejs-p1-speed.md`) move to one final measurement phase after
 P6; QA and look checks continue at every step.
 Owner, 16 Dec 2026 (decision 9, amends decision 1): zoom-ins must not pixelate: plate at the wide view and light zooms (~2x), deeper zooms cross-fade to the real 3D model; lighting baked as lightmaps separate from high-res material textures, extra detail (LOD) for the director's zoom targets.
+Owner, 16 Dec 2026 (decision 10, replaces decisions 1 and 9): FULL 3D everywhere, a game-like camera that can move and zoom anywhere; no plate projection. Whole-scene Cycles bakes on RunPod (lightmaps + high-res material textures + emissive, LOD), walkers as 3D emote cards with real depth; wide view matched by look passes. Job 46 stopped before any bake and resumed with this scope (RunPod cap $6 for the job, $10 total).
