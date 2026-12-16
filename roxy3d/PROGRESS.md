@@ -5615,3 +5615,8 @@ as backdrop; #gl-foreground must stay DOM at z 1390; warm-up uploads ~71 MiB of 
 gains (+11/+20%) not significant (n=2, not interleaved); real signal: wide p99 ~19 -> ~3 ms from dropping the video.
 The brief's depth gate compared different units (sort keys vs surface depth): replaced by a walker-spot agreement
 check for the move phase. Fixes sent to the same session (Fast mode from now, owner rule until 31 Dec 2026).
+
+Owner, 16 Dec 2026 (standing rule, added to AGENTS.md "Performance and OBS"): no speed/load/OBS performance tests while
+the port is being built; finish everything first, then one measurement round on the final version. So the report's
+P1/P1b speed and VRAM gates and job 45 (`ASTRA-45-threejs-p1-speed.md`) move to one final measurement phase after
+P6; QA and look checks continue at every step.
