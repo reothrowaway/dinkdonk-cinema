@@ -45,6 +45,22 @@ the auditorium has its own registered room export (decision 1: plates projected 
    spend and memory, the look comparison, and what the page job (live route replay and the auditorium in the world)
    needs from this.
 
+## Amendment (owner, 16 Dec 2026, decision 9: zoom-ins use the 3D model)
+
+Read decision 9 in the report. This changes step 4 and adds the lobby interior:
+
+- **Bake lighting separately from surface color**: bake diffuse lighting into lightmaps (UV2, smooth, modest texel
+  density) and export the surface colors from Blender's materials as their own high-resolution textures (albedo/base
+  color on UV1, tiling textures kept tiling, procedural materials baked to albedo at high density). Glossy/emissive
+  where it matters as separate maps. No combined (color x light) bakes except where a material can't be split; list those.
+- **Scope adds the lobby and auditorium interiors and fronts** as seen in director, peek and poll zooms (not only
+  the route): extra albedo detail (LOD) for the zoom targets: poll screen and projector, ticket counter, snack bar,
+  posters, the tree, the claw machine, the peek spots in `shared/room.js` (wcat, eatfresh, sign, cashiers, snack, usher,
+  poster1-3, cat, shelter) and the auditorium screen, seats and corridor.
+- **Look check** adds two lobby zoom views at 4x and 8x (wide-view camera, orthographic, poll target and the counter):
+  3D model render vs the live plate upscaled, to show the 3D stays sharp where the plate pixelates.
+- Budget for this job is now **$5.00** of RunPod (total job cap $10; spent $0.07). Same canary-first rule.
+
 ## Keep
 
 - Nothing live changes; nothing shipped; no commit (Claude commits); no PROGRESS edit.
