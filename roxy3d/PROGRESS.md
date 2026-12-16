@@ -5620,3 +5620,4 @@ Owner, 16 Dec 2026 (standing rule, added to AGENTS.md "Performance and OBS"): no
 the port is being built; finish everything first, then one measurement round on the final version. So the report's
 P1/P1b speed and VRAM gates and job 45 (`ASTRA-45-threejs-p1-speed.md`) move to one final measurement phase after
 P6; QA and look checks continue at every step.
+Owner, 16 Dec 2026 (decision 9, amends decision 1): zoom-ins must not pixelate: plate at the wide view and light zooms (~2x), deeper zooms cross-fade to the real 3D model; lighting baked as lightmaps separate from high-res material textures, extra detail (LOD) for the director's zoom targets.
