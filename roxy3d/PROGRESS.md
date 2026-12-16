@@ -5654,3 +5654,8 @@ Look direction for the three.js lobby (decision 11): the inside stays warm and l
 buildings, roofs) must be much colder, more muted and darker, less lit than even the old approved render ("the outside
 was still a little bit too well lit"). Job 50 look passes (32.9 -> 30.2) were not enough; an independent look review
 is running to find causes before the next look job.
+Owner feedback, 16 Dec 2026 ~21:10 (three.js lobby): walker size fine; name tags must match the old lobby one-to-one,
+speech bubbles too. Liveliness = warm colors, lit by MANY local sources adding up (trees, stands, fairy lights, signs:
+pools of light, not global illumination). Outside: muted, bluish, darker (now looks like a bright full moon).
+**Order (owner + Claude agree): reach parity with the old lobby first; only then a separate pass that makes the
+outside darker and colder.** Snow on roofs and the lighting need several passes.
