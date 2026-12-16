@@ -12,7 +12,8 @@ the newest entries of `roxy3d/PROGRESS.md` (16 Dec: research and owner decisions
 ## The owner's decisions that shape P0
 
 1. At the normal room views the stream picture stays the **approved Cycles plates**, projected onto real 3D geometry
-   at each room camera. Baked textures only show while the camera moves (the fly route, the live T1/T2/T3 shots, zooms).
+   at each room camera. Baked textures only show while the camera moves (the fly route, the live T1/T2/T3 shots). Director and poll
+   zooms are orthographic zooms of the room camera and keep the projected plate.
 2. **Christmas rooms only**: lobby `roxy3d/out10x9*` packs, auditorium draft 16. The normal look is not ported now.
 3. The 3D version is a separate page; nothing live changes. P0 changes no live file at all.
 4. The move between rooms replays the approved route (the Christmas variant of route 97b) live.
