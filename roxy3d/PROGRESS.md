@@ -5576,3 +5576,13 @@ Santa gift run, shared-room protocol, smaller systems; zooms keep the projected 
 Owner, 16 Dec 2026: bakes for the three.js world run on **RunPod, budget EUR 10** for the job ("RunPod with budget",
 "€10 would be the budget"); per the 29 Nov rule every bake of this job that can run on RunPod runs there. Claude caps it
 at $10 total spend (RunPod bills USD). RunPod balance $3.71 at 16 Dec 16:20, no pods; the test bake is capped at $1.
+
+## 16 Dec 2026 - three.js world P0 done: RunPod test bake passed (Claude, Astra)
+
+Job 43b (same session 01a27f5c-…): the B60 corridor test sheet (4096², 64 samples) baked on one RunPod RTX 4090
+(US-IL-1, $0.89/h): bake 15 s, albedo/normal 19 s, OptiX denoise 1.3 s, peak VRAM 3,906 MiB, 5 min end to end incl.
+Blender install and download; raw and denoised EXRs valid (finite, non-black, hashes match, 0 Cycles errors). Spend
+$0.072 (balance $3.708 -> $3.635); Claude checked: 0 pods, 0 volumes, $0/h. Revised estimate for a full pass of 21-34
+sheets: ~18-34 min and ~$0.3-0.5 on RunPod (multi-worker scaling unmeasured). Evidence in the branch's ignored
+`roxy3d/three/p0/bake-runpod/` (REPORT.md). P0 gate met: sources open and match, probe passes, checklist reviewed,
+decisions 1-7 answered. Next: P1 lobby speed slice (owner's go).
