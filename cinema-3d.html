@@ -334,6 +334,11 @@
   #stage.gl-lobby2 :is(.artov,.doorglow,.veh,.mqtext,.led,.tvscr,.wetsign,.poll-render-layer,.pigeon,.gnome,.menut,
     .items-j6,.items-fixture,.items-bridge,.items-haze,.sbeam,.ltv,[data-item]:not(.gl-performer *)) { display:none !important; }
   #three-room { position:absolute; inset:0; width:1920px; height:1080px; }
+  #three-names { position:absolute; inset:0; pointer-events:none; z-index:1402; }
+  #three-names .card-label { position:absolute; left:0; top:0; transform-origin:0 0; }
+  #stage.gl-flying #three-names { display:none; }
+  #stage.detached-camera #cam { visibility:hidden; pointer-events:none; }
+  #stage.detached-camera #three-room { touch-action:none; cursor:grab; pointer-events:auto; }
   #stage.free-view #cam { transform:none !important; }
   #stage.free-view #cam > :not(#three-room), #stage.free-view #bubbles { display:none !important; }
   #stage.free-view #three-room { touch-action:none; cursor:grab; pointer-events:auto; }
@@ -648,6 +653,7 @@
   // life and text. ?xmas=0 shows the normal room for comparison; in January the default flips.
   const wantWorld = q.get('glroom') !== '0';
   const XMAS = q.get('xmas') !== '0';
+  const modelRoom = q.get('plate') !== '1';
   let threeWorld = null;
   let loading = window.RoomLoading;
   loading?.posters();
@@ -668,12 +674,12 @@
       if (!art || !['out10t','out10x9'].includes(ART_DIR) || (!WINTER && !art.umbrella) || !art.items || q.get('bridge') === '1') {
         return fallbackWorld('no matching depth bake');
       }
-      const [mod, three] = await Promise.all([import('./shared/gl-lobby2.js'),import('./shared/three-world.js')]);
+      const [mod, three] = await Promise.all([import(modelRoom?'./shared/three-crowd.js':'./shared/gl-lobby2.js'),import(modelRoom?'./shared/three-model.js':'./shared/three-world.js')]);
       const initRoom = three.createThreeWorld({
-        canvas:$('three-room'), dir:ART, plate:artImgs[0][1], q, fail:fallbackWorld,
+        canvas:$('three-room'), art, shots, dir:ART, plate:artImgs[0][1], q, fail:fallbackWorld,
         density:()=>Math.max(dpr(),scale*devicePixelRatio*cam.z)
       });
-      const modReady = mod.createLobbyWorld({art,world,camEl,lights:glLights,attach:ATTACH,held:HELD,grip:UMB_GRIP,fail:fallbackWorld,
+      const modReady = mod.createLobbyWorld({room:modelRoom?await initRoom:null,art,world,camEl,lights:glLights,attach:ATTACH,held:HELD,grip:UMB_GRIP,fail:fallbackWorld,
         scene: { art, dir:ART, pack:ART_DIR, winter:XA, gifts:xmasLife.gifts, loops:propLoops, npcs, shots, front:FRONT, box:FRONT_BOX, frontHeight:FRONT_Z,
           depth, P, marks:glMarks, lights:glPropAlpha, neon:()=>glNeon, lamps:glLamps,
           leds, signs, cloud:()=>fight?.glCloud, props:PROPS, marquee:MARQ, menus:SLOP, stickers:glStickers, wc:glWC,
@@ -3841,11 +3847,13 @@
   function showNames() {
     const shown = [];
     const list = [];
-    for (const w of figures) if (w.nameWant && !w.gone) list.push(w); else if (w.nameOn !== false && !w.staff) { w.nameOn = false; if (!bodiesInGL() || w.glPerformer) w.nm.style.opacity = '0'; }
+    for (const w of figures) if (w.nameWant && !w.gone && glWorld?.visible?.(w)!==false) list.push(w); else if (w.nameOn !== false && !w.staff) { w.nameOn = false; if (!bodiesInGL() || w.glPerformer) w.nm.style.opacity = '0'; }
     list.sort((a, b) => nameRank(b) - nameRank(a));
     for (const w of list) {
       if (w.nmW == null) continue;   // measured in measurePending() (next frame)
-      const r = [w.x - w.nmW / 2, w.y + 7, w.x + w.nmW / 2, w.y + 23];
+      const [x,y,k] = glWorld?.project?.(w) ?? [w.x,w.y,1];
+      const half = w.nmW * k / 2;
+      const r = [x-half, y+7*k, x+half, y+23*k];
       // (Names "Everyone": a hidden name comes back only with room to spare, so names at the edge of touching don't blink)
       const pad = NAMES === 'always' && !w.nameOn ? 12 : 0;
       const clash = shown.some((o) => r[0] < o[2] + 2 + pad && r[2] > o[0] - 2 - pad && r[1] < o[3] + pad / 2 && r[3] > o[1] - pad / 2);
@@ -3856,8 +3864,8 @@
   function placeBubble(w, dt) {
     if (!w.bub) return;
     // hidden (in the restroom, fading in off the street) or out of view: hold the line until they are visible
-    const [sx, sy] = toScreen(w.x, w.y - (EH + w.lift) * 0.5);
-    const hidden = pairedDoubles.has(w.key) || w.alpha < 0.3 || lobbyEvents?.concealed(w) || sx < 20 || sx > 1900 || sy > 1075 || sy < 0;
+    const [sx, sy] = glWorld?.project?.(w,(EH+w.lift)*.5) ?? toScreen(w.x, w.y - (EH + w.lift) * 0.5);
+    const hidden = glWorld?.visible?.(w)===false || pairedDoubles.has(w.key) || w.alpha < 0.3 || lobbyEvents?.concealed(w) || sx < 20 || sx > 1900 || sy > 1075 || sy < 0;
     if (!hidden && !w.bubBlocked) w.bubT -= dt;   // no time lost while hidden or waiting for room
     if (w.bubT <= 0) { dropBubble(w); return; }
     // kept inside the stage; the pointer aims at the speaker (set in layoutBubbles, after any displacement)
@@ -3869,7 +3877,7 @@
     // bottom edge (screen px), from the speaker's standing height: a hop no longer bobs the bubble (and any stacked
     // above it) up and down; final position after layoutBubbles()
     // (13 px = a walking hop: the head never pokes into the bubble, also zoomed in; a combo jump can for a moment)
-    w.by = toScreen(w.x, w.y - EH - 13)[1] - 16;
+    w.by = (glWorld?.project?.(w,EH+13) ?? toScreen(w.x, w.y - EH - 13))[1] - 16;
     w.bubHidden = hidden;
     if (!hidden) w.bubAge += dt;
     const o = hidden ? '0' : String((Math.min(clamp(w.bubT / 0.4, 0, 1), clamp(w.bubAge / 0.25, 0, 1)) * w.alpha).toFixed(3));
@@ -7978,6 +7986,7 @@ void main() {
     lastFrame = performance.now();
     lobbyEvents?.step(t);
     stepCamera(dt);
+    threeWorld?.update?.(cam,t);
     serveQueue(dt);
     serveSnacks(dt);
     serveGate(dt);
