@@ -5544,3 +5544,14 @@ merge left PROGRESS.md alone because another session had uncommitted lines in it
 SHA-256. Zip rebuilt (sha256 e82794bcad86ca98…); fresh-extract smoke: auditorium revealed at 11.4 s with 7 seated, lobby
 GL revealed at 7.8 s, no page errors. Worktree and branch removed (merged). Open: the intermittent long gap while the
 auditorium lights go down (seen before this job, still there).
+
+## 16 Dec 2026 - three.js world P0 started: Astra job 43 (Claude)
+
+Owner: "Start P0". Branch `experimental/threejs-world`, worktree `../standby-3d` (pushed, 9ba16943). Claude: research
+report and notes committed on the branch, three r187 vendored (same bytes as the club's), `.glb/.gltf/.bin/.ktx2/.wasm`
+MIME types in the branch copies of `standby-server.js` and `web/server.js` (not live), lobby parity checklist
+`roxy3d/THREEJS-PARITY-LOBBY.md`. Astra job 43 (`roxy3d/ASTRA-43-threejs-p0.md`, session
+01a27f5c-7a2a-7791-b01e-e5baf4a4e804, GPT-6.3 Astra high; runner `roxy3d/tools/astra-job.sh` on the branch): copy and
+hash the Christmas sources from the NAS worktree, check them against the live plates, inventory scenes and route,
+probe OBS's browser (portable QA OBS + headless Edge), one local 4096 test bake with time and estimate. Codex weekly
+14% at start. Nothing live changed.
