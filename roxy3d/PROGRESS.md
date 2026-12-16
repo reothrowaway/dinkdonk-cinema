@@ -5595,3 +5595,23 @@ handed to Astra (it built gl-lobby2; Codex 16% used): `roxy3d/ASTRA-44-threejs-p
 xmas_doors30b (glb + camera.json + landmarks, 0.5 px gate, depth vs out10x9depth), light-loop phase pack, QA page
 `cinema-3d.html` where one three.js canvas replaces the DOM plate stack at the bottom (gl-lobby2 and page DOM stay
 above, same order), `?view=free` orbit, headless numbers. Job 45 (real-load speed test) after Claude's review.
+
+## 16 Dec 2026 - three.js P1: Astra job 44 result, review, fixes (Claude, Astra)
+
+New cinema-3d.html, shared/three-world.js and ignored roxy3d/three/lobby/ (eight assets plus MANIFEST.sha256).
+Exported the verified doors30b master in background Blender 5.2.3. The 26.2 MB meshopt GLB has 44 named nodes.
+All 12 landmark errors below 0.00007 px. Both loop packs reconstruct all 144 frames exactly (135.4 MiB RGBA).
+The 4K projection cache avoids repainting on every camera tick. Real-chat Edge headless averages in draws/s,
+live vs cached, were 601 vs 666 wide and 575 vs 689 through zooms. Lower p99, variable wide median, reveal
+8.45 vs 9.32 s. Three paired views had RGB MAE 0.11-0.22/255. Checked both art levels and recovery/fallback.
+Depth exception remains open. All 2,765,811 foreground samples had geometry, but surface vs slice sort depth
+differed by 52.39 units on average. Kept both live walker masks. Free view exposes unbaked surfaces.
+See [NOTES-44](NOTES-44-threejs-p1.md) and ignored three/p1/ for QA, scripts, export log and job 45 checks.
+Test PIDs and ports cleared. No live edits, bakes, commit or shipping. Claude review and real-load OBS pending.
+Claude: committed the checkpoint on `experimental/threejs-world` (1e490182: cinema-3d.html, shared/three-world.js,
+lobby.glb 26 MB + camera/landmarks + loop pack, manifest verified). Independent Opus review: picture and loop pack
+hold; fix before the speed test: the three.js canvas sits outside #cam so plus-lighter layers (snow) lost the plate
+as backdrop; #gl-foreground must stay DOM at z 1390; warm-up uploads ~71 MiB of unused mesh (slower reveal). Headless
+gains (+11/+20%) not significant (n=2, not interleaved); real signal: wide p99 ~19 -> ~3 ms from dropping the video.
+The brief's depth gate compared different units (sort keys vs surface depth): replaced by a walker-spot agreement
+check for the move phase. Fixes sent to the same session (Fast mode from now, owner rule until 31 Dec 2026).
