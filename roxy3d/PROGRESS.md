@@ -5648,3 +5648,9 @@ camera, bake-ready materials) + vendor loaders 30b8926d after an Opus review; jo
 started: wire the bakes into cinema-3d.html, auditorium in the same world, review fixes. Drive C: nearly full (~13 GB
 free): job 46 intermediates (route/linked, route/exact, a duplicate portable Blender) moved to
 Y:\Angelthump-archive\standby-3d\roxy3d\three\route (hash-checked).
+
+Owner, 16 Dec 2026 ~21:00: no more timed check-ins (save Claude usage); pictures at milestones only (AGENTS.md updated).
+Look direction for the three.js lobby (decision 11): the inside stays warm and lively; the OUTSIDE (street, nearby
+buildings, roofs) must be much colder, more muted and darker, less lit than even the old approved render ("the outside
+was still a little bit too well lit"). Job 50 look passes (32.9 -> 30.2) were not enough; an independent look review
+is running to find causes before the next look job.
