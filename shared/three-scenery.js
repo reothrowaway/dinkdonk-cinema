@@ -1,7 +1,7 @@
 import {pollPicture} from './three-poll.js';
 // Motion records belong to the simulation. No per-frame style, animation
 // or layout queries. Upload a sheet once and change just its texture rect.
-export async function createScenery(gl,state,fail){
+export async function createScenery(gl,state,fail,room){
   const {art,dir,depth,P}=state;
   const textures=new Map(),assets=new Map(),canvases=new Map();
   let bytes=0,queue,stamp,fade;
@@ -83,9 +83,15 @@ export async function createScenery(gl,state,fail){
     await Promise.all(Array.from({length:6},worker));
   }
   const whole={u0:0,v0:0,u1:1,v1:1};
-  let anchor,groundPlane,wall,stand;
+  const sprites=[];
+  let used=0,anchor,groundPlane,wall,stand;
   function sprite(tex,x,y,w,h,z,alpha=1,plus=false,uv=whole,pose=null){
-    if(alpha>0&&tex)queue.push({texture:tex.handle,x,y,w,h,z,alpha,plus,uv,pose,anchor,onFloor:groundPlane,wall,stand});
+    if(!(alpha>0&&tex))return;
+    const s=sprites[used++]??={};
+    s.texture=tex.handle;s.x=x;s.y=y;s.w=w;s.h=h;s.z=z;
+    s.alpha=alpha;s.plus=plus;s.uv=uv;s.pose=pose;s.anchor=anchor;
+    s.onFloor=groundPlane;s.wall=wall;s.stand=stand;
+    queue.push(s);
   }
   function sheet(s,x,y,z,k=0,alpha=1,plus=false,pose=null){
     if(!s||alpha<=0)return;
@@ -150,6 +156,17 @@ export async function createScenery(gl,state,fail){
   }
   const wc=art.wc_indicator;
   await warm([...itemList,wc?.occupied,wc?.vacant,state.sign].filter(Boolean));
+  // The lamp atlas contains both sides of the restroom wall. Split
+  // the transparent gap at source pixel 35, accounting for atlas trimming.
+  function lamp(p){
+    const tex=assets.get(p).tex;
+    const {x=0,y=0,w=1,h=1}=tex.crop||{};
+    const cut=(.5-x)/w;
+    wall=3.132;
+    sprite(tex,p.x+p.w*x,p.y+p.h*y,p.w*w*cut,p.h*h,p.z_index,1,false,{u0:0,u1:cut,v0:0,v1:1});
+    wall=2.888;
+    sprite(tex,p.x+p.w*.5,p.y+p.h*y,p.w*w*(1-cut),p.h*h,p.z_index,1,false,{u0:cut,u1:1,v0:0,v1:1});
+  }
   function menusAndBirds(){
     wall=3.164;
     const which=Math.floor(Date.now()/animation.menu.period_ms)%2;
@@ -207,7 +224,7 @@ export async function createScenery(gl,state,fail){
   function lettering(){
     const mq=state.marquee;
     if(mq.quad&&mq.lines){
-      const tex=paint('board',mq.lines,640,116,c=>{
+      const tex=paint('board',JSON.stringify(mq.lines),640,116,c=>{
         c.textAlign='center';c.textBaseline='middle';
         const rows=mq.lines.map((s,i)=>{
           const text=s.toUpperCase();
@@ -232,10 +249,10 @@ export async function createScenery(gl,state,fail){
     }
     for(const l of state.leds){
       if(l.version!==l.key){l.version=l.key;l.tex=upload(l.tex||{},l.cv)}
-      wall=.087;
+      wall=l.surface;
       mapped(l.tex,...l.plane,901,1,true);
     }
-    wall=.093;posters();wall=0;
+    posters();wall=0;
   }
   function posters(){
     for(const s of state.signs){
@@ -256,6 +273,7 @@ export async function createScenery(gl,state,fail){
           }).catch(()=>{if(s.src===src)state.posterReady(s,false)});
       }
       if(s.ready){
+        wall=s.surface;
         const [tl,tr,bl]=s.plane,w=tr[0]-tl[0];
         sprite(s.poster,0,0,w,bl[1]-tl[1],500,1,false,s.crop,{x:tl[0],y:tl[1],skewY:(tr[1]-tl[1])/w});
       }
@@ -318,20 +336,22 @@ export async function createScenery(gl,state,fail){
     out.drawImage(b,0,0);b.close();
   }
   const fabric=upload({},cloth),picture=pollPicture(state.poll);
+  // The slot center is v=.45 in the housing's local coordinates.
+  const slot=.45+(room.housing?.position.z||0);
   function projection(){
-    wall=.65;
+    wall=slot+.002;
     if(state.hold){
       anchor=[995,343];
       sprite(fabric,870,200,252,288,1391);
       const tex=picture(paint);
       if(tex){
-        wall=.653;
+        wall=slot+.005;
         sprite(tex,0,0,223.68,134.3,1392,1,false,whole,{x:883.26,y:219.985,skewY:.5});
       }
       anchor=null;
     }
     for(const p of poll){
-      wall=p.name.startsWith('projector_')?-1.07:.65;
+      wall=p.name.startsWith('projector_')?-.758:slot+.002;
       if(state.hold&&p.name.startsWith('projector_'))sheet(p,p.x,p.y,p.z_index,0,1,true);
       if(state.roll>=0&&p.state==='motion')sheet(p,p.x,p.y,p.z_index,state.roll);
     }
@@ -348,8 +368,16 @@ export async function createScenery(gl,state,fail){
     c.fillStyle=g;c.fillRect(0,0,150,150);
   });
   const start=performance.now();
+  // Local facade depths from the recessed pane faces, sign tubes,
+  // door hardware and sill edges. The glint sits just ahead of the guests.
+  const fronts={
+    window_1_dark:8.763,window_2_dark:8.763,window_3_dark:8.763,
+    window_4_lit:8.763,window_5_lit:8.763,window_6_lit:8.763,
+    neon_pink_off:9.335,neon_video_off:9.263,
+    door_cabge_open:8.934,door_noodles_open:8.892,
+    dog_up:8.824,snarkers_up:8.803,snarkers_glint:8.806
+  };
   function street(){
-    wall=8.94;
     for(const o of state.overlays){
       const dt=Math.max(0,stamp-o.at);
       if(o.dip){
@@ -362,6 +390,7 @@ export async function createScenery(gl,state,fail){
       }
       if(!o.alpha)continue;
       for(const p of o.layers){
+        wall=fronts[p.name]??8.763;
         const glint=p.name==='snarkers_glint',t=(stamp-start)/5300%1;
         const alpha=glint?t<.05?1:t>=.46&&t<.49?.8:0:1;
         sheet(p,p.x,p.y,3,0,o.alpha*alpha,glint);
@@ -437,7 +466,7 @@ export async function createScenery(gl,state,fail){
     }
   }
   function collect(items,t,cam,manual){
-    queue=items;stamp=t;fade=manual?1:cam.mqa??1;
+    used=0;queue=items;stamp=t;fade=manual?1:cam.mqa??1;
     anchor=null;wall=stand=0;groundPlane=false;
     for(const n of state.npcs){
       if(!n.spec)continue;
@@ -462,9 +491,9 @@ export async function createScenery(gl,state,fail){
     dust(state.cloud());
     anchor=null;
     if(winter.on)christmas();
-    anchor=null;stand=0;wall=3.14;
+    anchor=null;stand=0;
     const indicator=state.wc.busy?wc?.occupied:wc?.vacant;
-    if(indicator)sheet(indicator,indicator.x,indicator.y,indicator.z_index??902,0,1,indicator.blend==='plus-lighter');
+    if(indicator)lamp(indicator);
     wall=0;
     lettering();television();projection();street();menusAndBirds();
   }

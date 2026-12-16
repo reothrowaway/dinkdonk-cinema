@@ -2,7 +2,7 @@
 // contents at the physical screen's aspect, including the scrolling strip.
 export function pollPicture(source){
   const W=1180,H=630,cache=new Map();
-  let rev=0,root;
+  let rev=0,root,last=-Infinity,texture;
   const observer=new MutationObserver(()=>rev++);
   function picture(url){
     if(!url)return;
@@ -77,10 +77,15 @@ export function pollPicture(source){
     const img=source();
     if(!img)return;
     if(root!==img){
-      root=img;observer.disconnect();
+      root=img;last=-Infinity;observer.disconnect();
       observer.observe(root,{childList:true,attributes:true,characterData:true,subtree:true});rev++;
     }
-    const strip=root.querySelector('.pscr-strip');
-    return paint('poll',rev+':'+(strip?getComputedStyle(strip).transform:''),W,H,draw,2);
+    const now=performance.now();
+    if(now-last<100)return texture;
+    last=now;
+    // Read the animated transform once, inside draw(), at most 10 Hz.
+    const scrolling=root.querySelector('.pscr-strip');
+    texture=paint('poll',scrolling?'scroll'+now:rev,W,H,draw,2);
+    return texture;
   };
 }

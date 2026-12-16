@@ -337,6 +337,7 @@
   #three-names { position:absolute; inset:0; pointer-events:none; z-index:1402; }
   #three-names .card-label { position:absolute; left:0; top:0; transform-origin:0 0; }
   #stage.gl-flying #three-names { display:none; }
+  #stage.aud-view > :not(#three-room):not(#room-loading) { display:none!important; }
   #stage.model-room #cam { visibility:hidden; pointer-events:none; }
   #stage.game-camera #three-room { touch-action:none; cursor:grab; pointer-events:auto; }
   #stage.free-view #cam { transform:none !important; }
@@ -679,7 +680,10 @@
         canvas:$('three-room'), art, shots, traffic, sirens, weather, dir:ART, plate:artImgs[0][1], q, fail:fallbackWorld,
         density:()=>Math.max(dpr(),scale*devicePixelRatio*cam.z)
       });
-      const modReady = mod.createLobbyWorld({room:modelRoom?await initRoom:null,art,world,camEl,lights:glLights,attach:ATTACH,held:HELD,grip:UMB_GRIP,fail:fallbackWorld,
+      const room=modelRoom?await initRoom:null;
+      const modReady = room?.aud ? {
+        gpuBusy:()=>false,visible:()=>false,nameWidth:()=>0,stats:()=>({ready:0,people:0})
+      } : mod.createLobbyWorld({room,art,world,camEl,lights:glLights,attach:ATTACH,held:HELD,grip:UMB_GRIP,fail:fallbackWorld,
         scene: { art, dir:ART, pack:ART_DIR, winter:XA, gifts:xmasLife.gifts, loops:propLoops, npcs, shots, front:FRONT, box:FRONT_BOX, frontHeight:FRONT_Z,
           depth, P, marks:glMarks, lights:glPropAlpha, neon:()=>glNeon, lamps:glLamps,
           leds, signs, poll:()=>pollScreen.img, cloud:()=>fight?.glCloud, props:PROPS, marquee:MARQ, menus:SLOP, stickers:glStickers, wc:glWC,
@@ -729,9 +733,10 @@
     const actors = drawActors;
     actors.length = 0;
     for (const w of figures) if (!pairedDoubles.has(w.key)) actors.push(w);
-    actors.push(...pairedDoubles.values(), ...Object.values(staff));
+    for (const w of pairedDoubles.values()) actors.push(w);
+    for (const key in staff) actors.push(staff[key]);
     if (mopper) actors.push(mopper);
-    try { threeWorld.draw(cam,scale,t); glDraws++; glWorld.draw({actors,cam,scale,t,standee:glStandee}); }
+    try { threeWorld.draw(cam,scale,t); glDraws++; if (!threeWorld.aud) glWorld.draw({actors,cam,scale,t,standee:glStandee}); }
     catch (error) { fallbackWorld(error); }
   }
   const NAME_MODES = ['always', 'recent', 'off'];
@@ -1377,7 +1382,7 @@
     const top = Math.floor((rows - 15) / 2);
     const rowTop = Array.isArray(spec.rows_px) && spec.rows_px.length >= 2 && spec.rows_px.every((r) => Number.isFinite(r?.[0]))
       ? spec.rows_px.map((r) => Math.round((z1 - r[0]) / pitch)) : [top, top + 8];
-    return { plane:[[x0,y0],[x0+len*60,y0+b*cv.width],[x0,y0+z1-z0]], door: spec.door, cv, g: cv.getContext('2d'), cols, rows, rowTop, key: '', lines: ['', ''], data: [[], []] };
+    return { surface:(spec.wall==='u0'?-1:1)*(off+.009), plane:[[x0,y0],[x0+len*60,y0+b*cv.width],[x0,y0+z1-z0]], door: spec.door, cv, g: cv.getContext('2d'), cols, rows, rowTop, key: '', lines: ['', ''], data: [[], []] };
   }
   // Cache the native 7-dot columns, including the glow outside each cell.
   // This bounds the cache at 127 patterns per color and preserves clipping
@@ -2906,11 +2911,12 @@
           && ((v.stopAt != null && (v.stopAt - v.u) * v.sign < 7) || v.state === 'stopped' || (v.leftAt && nowMs - v.leftAt < 1800));
         setLight(v, braking ? 'brake' : 'normal');
         const show = signalling && blink ? '' : 'none';
-        if (wantWorld) v.signalling = !!(signalling && blink);
+        if (wantWorld) v.signalling = !!(signalling && (modelRoom || blink));
         if (!bodiesInGL() && v.ind.style.display !== show) v.ind.style.display = show;
       } else {
         const signalling = (v.type === 'bus' || v.type === 'taxi') && v.state !== 'stopped'
           && ((v.stopAt != null && (v.stopAt - v.u) * v.sign < 7) || (v.leftAt && nowMs - v.leftAt < 1800));
+        if (modelRoom) v.signalling=!!signalling;
         setLight(v, signalling && blink ? 'ind' : braking ? 'brake' : 'normal');
       }
       v.prevCur = v.cur;
@@ -8040,8 +8046,8 @@ void main() {
     if (glWorld) drawWorld(t);
     if (loading && lobbyReady && !glFailed && !glFlying && Object.keys(staff).length &&
         (!lobbyItems || document.body.classList.contains('lobby-items-ready')) &&
-        (wantWorld ? glDraws && glWorld.stats().ready > 0 &&
-          signs.every(s => !s.plane || !s.src || s.posterDone === s.src)
+        (wantWorld ? glDraws && (threeWorld.aud || glWorld.stats().ready > 0 &&
+          signs.every(s => !s.plane || !s.src || s.posterDone === s.src))
           : propLoops.every(l => !(l.g || l.br) || (l.bmp && l.frame >= 0)))) {
       if (loading.drawn()) loading = null;
     }
@@ -8688,6 +8694,7 @@ void main() {
         const off = Number(pf.offset) || 0;   // the frame stands this far off the wall
         const [x0, y0] = pf.wall === 'u0' ? P(off, a1, z1) : P(a0, off, z1);
         const b = (pf.wall === 'u0' ? -1 : 1) * (len * 30) / 100;
+        s.surface=(pf.wall==='u0'?-1:1)*(off+.003);
         if (wantWorld) s.plane=[[x0,y0],[x0+len*60,y0+b*100],[x0,y0+z1-z0]];
         s.img.parentElement.style.transform = `matrix(${(len * 60) / 100}, ${b}, 0, ${sz}, ${x0}, ${y0})`;
       }

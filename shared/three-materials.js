@@ -6,6 +6,7 @@ import {HDRLoader} from 'three/addons/loaders/HDRLoader.js';
 // The original P1 GLB omitted alpha and fade flags. These material and node
 // indices apply only to that immutable 814-material, 44-node export.
 const p1Glass=new Set([0,1,50,62,197,405,420,421,431,434,435,587,589,591,605,606]);
+const p1Ground=new Set([8,9,12,13,14,15,16,24,87,102,105,108,183,237,436,443,445,446,447,448,491,551,581]);
 const p1Fade=new Set([10,20,26,27]);
 
 // P1 packed the canopy's snow into a city-wide mesh. Partition the
@@ -39,23 +40,51 @@ function separateCanopy(model,refs){
   }
 }
 
-export function materialLibrary(renderer,root){
+export function materialLibrary(renderer,glbUrl){
   const ktx=new KTX2Loader().setTranscoderPath('vendor/three/addons/libs/basis/').detectSupport(renderer);
   const png=new T.TextureLoader(),exr=new EXRLoader(),hdr=new HDRLoader();
   const anisotropy=renderer.capabilities.getMaxAnisotropy(),maps=new Map();
+  const uniforms={gain:{value:1},glossGain:{value:1},emitGain:{value:1},fill:{value:1},down:{value:0}};
+  const black=new T.DataTexture(new Uint8Array([0,0,0,255]),1,1);
+  black.needsUpdate=true;
+  // Bound simultaneous 4K decodes. Context restoration rebuilds the page.
+  const queue=[];
+  let active=0,bytes=0;
+  async function upload(url,loader,space,channel,packed,repeat){
+    if(active>=3)await new Promise(resolve=>queue.push(resolve));
+    active++;
+    try{
+      let tex;
+      if(loader===png){
+        const res=await fetch(url);
+        if(!res.ok)throw Error('Missing room texture '+url);
+        const bitmap=await createImageBitmap(await res.blob(),{premultiplyAlpha:'none',colorSpaceConversion:'none'});
+        tex=new T.Texture(bitmap);
+        tex.needsUpdate=true;
+      }else tex=await loader.loadAsync(url);
+      tex.flipY=false;tex.channel=channel;tex.colorSpace=space;
+      if(channel===2)tex.anisotropy=anisotropy;
+      if(repeat)tex.wrapS=tex.wrapT=T.RepeatWrapping;
+      if(packed){tex.generateMipmaps=false;tex.minFilter=T.LinearFilter;}
+      renderer.initTexture(tex);
+      let {width:w,height:h}=tex.image;
+      bytes+=w*h*4;
+      while(tex.generateMipmaps&&(w>1||h>1)){
+        w=Math.max(w>>1,1);h=Math.max(h>>1,1);
+        bytes+=w*h*4;
+      }
+      tex.image.close?.();
+      return tex;
+    }finally{active--;queue.shift()?.();}
+  }
   function texture(path,space,channel,packed,repeat){
     if(!path)return null;
-    const key=[path,space,channel,packed,repeat].join('|');
+    const url=new URL(path,glbUrl).href;
+    const key=[url,space,channel,packed,repeat].join('|');
     if(!maps.has(key)){
       const extension=path.split(/[?#]/)[0].split('.').pop().toLowerCase();
       const loader=({ktx2:ktx,exr,hdr})[extension]||png;
-      maps.set(key,loader.loadAsync(root+path).then(tex=>{
-        tex.flipY=false;tex.channel=channel;tex.colorSpace=space;
-        if(!channel||channel===2)tex.anisotropy=anisotropy;
-        if(repeat)tex.wrapS=tex.wrapT=T.RepeatWrapping;
-        if(packed){tex.generateMipmaps=false;tex.minFilter=T.LinearFilter;}
-        return tex;
-      }));
+      maps.set(key,upload(url,loader,space,channel,packed,repeat));
     }
     return maps.get(key);
   }
@@ -79,7 +108,6 @@ export function materialLibrary(renderer,root){
       const packed=encoding==='linear sqrt';
       const cs=spec.lightMapColorSpace??spec.colorSpace??data.lightMapColorSpace??data.colorSpace??encoding;
       const space=String(cs).toLowerCase()==='srgb'?T.SRGBColorSpace:T.NoColorSpace;
-      const scales={...data.scales,...spec.scales};
       const colorSpace=packed?T.NoColorSpace:T.SRGBColorSpace;
       const [base,light,gloss,emit,ink]=await Promise.all([
         texture(spec.baseColor,colorSpace,0,packed),
@@ -93,49 +121,171 @@ export function materialLibrary(renderer,root){
           emissive:emit?0xffffff:source.emissive||0,emissiveMap:emit||source.emissiveMap||null,
           lightMap:light||source.lightMap,lightMapIntensity:spec.intensity??Math.PI,flatShading:!attrs.normal});
       }
-      // Job 46 stores square roots of linear irradiance, gloss and emission.
+      const dim=spec.down;
+      const [dimBase,dimLight,dimGloss,dimEmit]=dim?await Promise.all([
+        texture(dim.baseColor,colorSpace,0,true),texture(dim.lightMap,space,1,true),
+        texture(dim.glossy,space,1,true),texture(dim.emissive,space,1,true)
+      ]):[];
+      const sampler=t=>({value:t||black});
       return new T.ShaderMaterial({...flags,toneMapped:true,
-        defines:{HAS_PRINT:+!!ink,HAS_EMIT:+!!emit,HAS_GLOSS:+!!gloss,HAS_BASE:+!!base},
-        uniforms:{alpha:{value:flags.opacity},base:{value:base},light:{value:light},gloss:{value:gloss},
-          emit:{value:emit},ink:{value:ink},scale:{value:new T.Vector4(scales.baseColor??1,scales.lightMap??4,scales.glossy??4,scales.emissive??16)}},
+        defines:{...(ink?{PRINTED:1}:{}),...(spec.finish?{['FINISH_'+spec.finish]:1}:{}),...(dim?{THEATER:1}:{})},
+        uniforms:{...uniforms,alpha:{value:flags.opacity},base:sampler(base),light:sampler(light),gloss:sampler(gloss),
+          emit:sampler(emit),ink:sampler(ink),dimBase:sampler(dimBase),dimLight:sampler(dimLight),
+          dimGloss:sampler(dimGloss),dimEmit:sampler(dimEmit)},
         vertexShader:`
-          attribute vec2 uv1;
-          attribute vec2 uv2;
-          varying vec2 albedoUV,lightUV,printUV;
-          void main(){
-            albedoUV=uv; lightUV=uv1; printUV=uv2;
-            gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);
-          }`,
+         attribute vec2 uv1;
+         attribute vec2 uv2;
+         varying vec2 albedoUV, lightUV, inkUV;
+         varying vec3 local;
+         void main(){
+          local=position;
+          albedoUV=uv; lightUV=uv1; inkUV=uv2;
+          gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);
+         }`,
         fragmentShader:`
-          uniform float alpha;
-          uniform vec4 scale;
-          uniform sampler2D base,light,gloss,emit,ink;
-          varying vec2 albedoUV,lightUV,printUV;
-          vec3 decodeMap(sampler2D t,vec2 coord){
-            vec3 c=texture2D(t,coord).rgb;
-            return c*c;
-          }
-          void main(){
-            vec3 color=vec3(1.);
-            #if HAS_BASE
-              color=decodeMap(base,albedoUV)*scale.x;
-            #endif
-            #if HAS_PRINT
-              vec4 p=texture2D(ink,printUV);
-              if(p.a<.1)discard;
-              color=mix(color,p.rgb,p.a);
-            #endif
-            color*=scale.y*decodeMap(light,lightUV);
-            #if HAS_GLOSS
-              color+=scale.z*decodeMap(gloss,lightUV);
-            #endif
-            #if HAS_EMIT
-              color+=scale.w*decodeMap(emit,lightUV);
-            #endif
-            gl_FragColor=vec4(color,alpha);
-            #include <tonemapping_fragment>
-            #include <colorspace_fragment>
-          }`
+         uniform sampler2D base,light,gloss,emit,ink;
+         #ifdef THEATER
+          uniform sampler2D dimBase,dimLight,dimGloss,dimEmit;
+          uniform float down;
+         #endif
+         uniform float alpha,gain,emitGain,glossGain,fill;
+         varying vec2 albedoUV, lightUV, inkUV;
+         varying vec3 local;
+         vec3 decodeMap(sampler2D t,vec2 coord){vec3 x=texture2D(t,coord).rgb;return x*x;}
+         float falloff(vec3 center,vec3 scale){
+          vec3 q=(local-center)*scale;
+          return 1./(1.+dot(q,q));
+         }
+         vec3 shade(float dim,sampler2D albedo,sampler2D illumination,sampler2D sheen,sampler2D emission){
+          vec3 color=decodeMap(albedo,albedoUV);
+          #ifdef PRINTED
+            vec4 printColor=texture2D(ink,inkUV);
+            if(printColor.a<.1)discard;
+            color=mix(color,printColor.rgb,printColor.a);
+          #endif
+          vec3 diffuse=color*(4.*decodeMap(illumination,lightUV)*gain+fill*mix(.17,.052,dim));
+          vec3 specular=4.*glossGain*decodeMap(sheen,lightUV);
+          vec3 glow=16.*emitGain*decodeMap(emission,lightUV);
+          #ifdef THEATER
+           // The fixed-camera dye formerly shared by the runner, plaster and seats
+           // has no useful color off-axis. Tint each physical finish separately.
+           vec3 normal=normalize(cross(dFdx(local),dFdy(local)));
+           float top=clamp(normal.y,0.,1.);
+           float key=.48+.62*max(0.,dot(normal,normalize(vec3(.35,.8,.42))));
+           vec3 ambient=mix(vec3(.17,.115,.09),vec3(.029,.013,.018),dim);
+           float s=falloff(vec3(.15,5.31,1.2),vec3(3.,1.7,2.4))
+                  +falloff(vec3(.15,5.40,5.65),vec3(3.,1.7,2.4))
+                  +falloff(vec3(.15,5.80,10.1),vec3(3.,1.7,2.4))
+                  +falloff(vec3(.15,5.99,13.7),vec3(3.,1.7,2.4));
+           float c=falloff(vec3(.41,1.83,17.2),vec3(4.,2.,1.55))
+                  +falloff(vec3(.41,1.83,19.3),vec3(4.,2.,1.55));
+           ambient+=s*s*mix(vec3(8.,6.2,2.4),vec3(2.4,.025,.02),dim);
+           if(local.z>14.94){
+            ambient+=c*vec3(2.8,1.9,.76);
+            ambient+=mix(vec3(.07,.08,.04),vec3(.005,.14,.18),dim);
+           }
+           #ifdef FINISH_corridor
+            color=local.y>.1?vec3(.026,.061,.052):vec3(.057,.059,.038);
+            float pool=1.-.6*smoothstep(.15,1.12,abs(local.x-1.42));
+            diffuse=color*(ambient+4.*decodeMap(illumination,lightUV)*.26)*pool;
+           #elif defined(FINISH_velvet)
+            diffuse*=vec3(.54,.28,.16)*(.59+.55*top);
+           #elif defined(FINISH_carpet)
+            vec3 carpet=mix(vec3(.14,.082,.054),vec3(.075,.063,.071),dim);
+            vec3 spill=dim*vec3(.01,.38,.55)*exp(-2.2*abs(local.z-.5));
+            diffuse=carpet*(ambient+spill+vec3(.13,.12,.1)+4.*decodeMap(illumination,lightUV)*.66)*key;
+           #elif defined(FINISH_cloth)
+            diffuse=(diffuse+ambient*color)*vec3(.44,1.45,.65)*key;
+           #elif defined(FINISH_pine)
+            diffuse=(diffuse+ambient*color)*vec3(1.4,.52,.45)*key;
+            diffuse+=mix(vec3(.075,.034,.002),vec3(.012,.006,.001),dim)*top;
+           #elif defined(FINISH_bulbs)
+            glow+=mix(1.,.36,dim)*vec3(6.,1.95,.14);
+           #elif defined(FINISH_ornaments)
+            diffuse*=vec3(3.,.43,.19);
+            glow+=vec3(.25,.07,.006);
+           #elif defined(FINISH_screen)
+            glow*=.65;
+           #elif defined(FINISH_sconce)
+            if(local.z<14.94 && dim>.5){glow=vec3(3.,.07,.05);diffuse*=.03;specular*=.02;}
+           #else
+            diffuse+=color*ambient*key;
+            // Spill from the amber inserts along both flights of stairs.
+            float aisle=min(abs(local.x-3.475),abs(local.x-15.15));
+            float inside=smoothstep(4.,4.52,local.z)*(1.-smoothstep(13.6,14.4,local.z));
+            float floorLevel=.46+(local.z-4.52)*.19;
+            float pool=inside*exp(-2.*aisle*aisle-5.*abs(local.y-floorLevel));
+            diffuse+=top*pool*vec3(.096,.057,.032);
+            diffuse+=top*inside*vec3(.012,.006,.003);
+           #endif
+          #else
+           // Interior practicals and cool skylight. Keep these coordinates in
+           // model space so the lighting holds when the camera leaves the route.
+           vec3 n=normalize(cross(dFdx(local),dFdy(local)));
+           float top=max(n.y,0.);
+           float x=local.x, y=local.y, z=local.z;
+           float room=smoothstep(-.4,.15,x)*(1.-smoothstep(14.4,15.,x))
+                     *smoothstep(-.7,.0,z)*(1.-smoothstep(8.7,9.2,z));
+           float roof=smoothstep(2.7,3.2,y);
+           float key=.52+.48*max(dot(n,normalize(vec3(.32,.85,.39))),0.);
+           float edge=exp(-1.6*abs(z-8.92))*smoothstep(-.2,.3,x)*(1.-smoothstep(14.,15.,x));
+           float win=exp(-.9*abs(z-.25));
+           vec3 sky=vec3(.135,.175,.42)*(.45+.55*top);
+           vec3 warm=vec3(1.,.61,.32);
+           vec3 outside=sky+warm*(.78*edge+.45*exp(-abs(z-10.))+.21*exp(-abs(z-12.)));
+           vec3 interior=warm*(.85+win*.26);
+           vec3 fillLight=mix(mix(outside,interior,room),sky,roof)*key;
+           float pale=smoothstep(.35,.68,min(color.r,color.b))*roof;
+           float rim=exp(-2.*abs(x))*smoothstep(-.25,.25,z)+exp(-2.*abs(z))
+                     +exp(-2.*abs(z-9.5))+exp(-2.*abs(x-14.4));
+           float drift=.63+.28*sin(4.6*x+sin(7.*z))+.12*sin(4.8*z+x);
+           float canopy=exp(-2.*abs(y-3.1))*exp(-abs(z-9.68));
+           fillLight+=vec3(.9,.35,.29)*(rim*.65+canopy*.75)*pale*drift;
+           fillLight+=pale*vec3(.086,.048,.125)*(drift-.42);
+           fillLight+=warm*(.36*falloff(vec3(.2,2.,5.),vec3(.5,.4,.32))
+                            +.43*falloff(vec3(9.,.6,8.5),vec3(.26,.65,.5)));
+           diffuse=color*(4.*decodeMap(illumination,lightUV)*gain+fillLight*fill);
+           #ifdef FINISH_lamp
+            glow+=vec3(3.2,1.34,.38);
+           #elif defined(FINISH_stock)
+            glow+=vec3(.44,.26,.12);
+           #elif defined(FINISH_poster)
+            glow+=mix(vec3(.065,.24,.31),vec3(.57,.31,.16),smoothstep(.41,1.21,y));
+           #elif defined(FINISH_fairy)
+            glow+=vec3(1.55,.86,.37);
+           #elif defined(FINISH_garland)
+            // The authored garland is a single mesh. Keep its missing fairy
+            // light finish tied to the branches, including from the reverse side.
+            vec2 cord=vec2(8.5*(x+.56*z),19.*y);
+            vec2 cell=floor(cord);
+            float f=fract(sin(dot(cell,vec2(15.27,46.6)))*741.71);
+            float spot=length(fract(cord)-.5);
+            float aa=clamp(length(fwidth(cord))*.45,.025,.25);
+            glow+=step(.66,f)*(1.-smoothstep(.12-aa,.12+aa,spot))*mix(vec3(3.2,.17,.025),vec3(5.,3.2,1.1),f);
+           #elif defined(FINISH_leather)
+            diffuse*=vec3(.62,.27,.25);
+           #endif
+           if(y<.08 && z>8.85 && z<14.4){
+            float road=smoothstep(10.3,10.6,z);
+            vec3 wet=mix(vec3(.08,.069,.056),vec3(.034,.03,.025),road);
+            diffuse+=top*wet*(.66+.8*edge);
+           }
+           if(y>.2 && y<2.8 && x>0. && x<14.4 && z>-.1 && z<.35){
+            diffuse+=warm*.018*max(n.z,0.);
+           }
+          #endif
+          return diffuse+specular+glow;
+         }
+         void main(){
+          vec3 rgb=shade(0.,base,light,gloss,emit);
+          #ifdef THEATER
+           // Interpolate complete linear radiance, including the practicals.
+           rgb=mix(rgb,shade(1.,dimBase,dimLight,dimGloss,dimEmit),down);
+          #endif
+          gl_FragColor=vec4(rgb,alpha);
+          #include <tonemapping_fragment>
+          #include <colorspace_fragment>
+         }`
       });
     }
     if(data.encoding==='linear sqrt')renderer.toneMapping=T.AgXToneMapping;
@@ -147,6 +297,7 @@ export function materialLibrary(renderer,root){
       for(let node=o;node&&node!==model;node=node.parent){
         if(node.userData.fade||preview&&p1Fade.has(refs.get(node)?.nodes))fades=true;
       }
+      if(preview)o.userData.walkable=p1Ground.has(refs.get(source)?.materials);
       const pane=preview&&p1Glass.has(refs.get(source)?.materials);
       const opacity=spec.opacity??(pane?.18:source.opacity);
       const flags={name,side:T.DoubleSide,transparent:fades||!!spec.transparent||source.transparent||opacity<1,
@@ -174,11 +325,11 @@ export function materialLibrary(renderer,root){
           return mat;
         }));
       }
-      tasks.push(variants.get(id).then(mat=>{o.material=mat;},err=>fallback(err.message)));
+      tasks.push(variants.get(id).then(mat=>{o.material=mat;}));
     });
     if(missing)console.warn('P1 preview: '+missing+' meshes without baked UVs or lightmaps, using emissive preview materials');
     await Promise.all(tasks);
     return fade;
   }
-  return {ktx,bind};
+  return {ktx,bind,uniforms,get textureBytes(){return bytes;}};
 }

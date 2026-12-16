@@ -1,12 +1,12 @@
 import {materialLibrary} from './three-materials.js';
 import {snowfall} from './three-snow.js';
+import {roomPass} from './three-post.js';
 import {vehicles} from './three-traffic.js';
 // Christmas lobby. Coordinates are glTF (u, height, v), in Blender units.
 import * as T from 'three';
 import {GLTFLoader} from 'three/addons/loaders/GLTFLoader.js';
 import {MeshoptDecoder} from 'three/addons/libs/meshopt_decoder.module.js';
 
-const root='roxy3d/three/lobby/';
 const V=T.Vector3, clamp=T.MathUtils.clamp;
 const W=1920,H=1080;
 export function floor(x,y,stand=0,out=new V()){
@@ -22,7 +22,7 @@ function heightField(root){
   const a=new V(),b=new V(),c=new V();
   root.updateMatrixWorld(true);
   root.traverse(o=>{
-    if(!o.isMesh||!(o.userData.walkable??/floor|tile|paving|carpet|snow|curb|step|stage|asphalt|pavement|platform|sidewalk/i.test(o.material.name)))return;
+    if(!o.isMesh||!o.userData.walkable)return;
     const g=o.geometry,p=g.attributes.position,idx=g.index;
     const read=(out,i)=>out.fromBufferAttribute(p,idx?idx.getX(i):i).applyMatrix4(o.matrixWorld);
     for(let i=0;i<(idx?.count??p.count);i+=3){
@@ -240,13 +240,19 @@ function doorRig(root,art,shots){
   const drives=[];
   if(!root.userData.baked)doorDetails(root,art.door_anims||[]);
   function hinge(spec,name,x,z,direction){
-    const leaf=root.getObjectByName(name);
+    const leaf=root.getObjectByName(name)||root.getObjectByName(name.replace(/^Screen/,'Door'));
     if(!leaf)return;
     const pivot=new T.Group();
     pivot.name=name+'Hinge';
     pivot.position.set(x,0,z);
     root.add(pivot);
     pivot.attach(leaf);
+    // Each DoorTrim contains a moving wreath above y=.835 and a fixed
+    // jamb tie below .79. Keep the garland across the lintel stationary.
+    const trim=spec.screen&&root.getObjectByName(name.replace(/^Screen/,'DoorTrim'));
+    if(trim)trim.traverse(o=>{
+      if(o.isMesh)splitDetail(o,leaf,'Wreath',(x,h)=>h>.81);
+    });
     drives.push({spec,pivot,direction});
   }
   for(const d of art.door_anims||[]){
@@ -271,6 +277,67 @@ function doorRig(root,art,shots){
   };
 }
 
+// The baked mesh groups multiple objects by sheet. Extract triangles
+// without copying the packed vertex attributes or changing their UVs.
+// Both parents use the same local coordinates at rest.
+function splitDetail(o,parent,name,inside){
+  const g=o.geometry,idx=g.index,p=g.attributes.position;
+  if(!idx)return;
+  const selected=[];
+  const match=i=>inside(p.getX(i),p.getY(i),p.getZ(i));
+  let n=0,fixed;
+  for(let i=0;i<idx.count;i+=3){
+    const a=idx.getX(i),b=idx.getX(i+1),c=idx.getX(i+2);
+    if(match(a)&&match(b)&&match(c)){
+      fixed??=idx.array.slice();
+      selected.push(a,b,c);
+    }else{
+      if(fixed){fixed[n]=a;fixed[n+1]=b;fixed[n+2]=c;}
+      n+=3;
+    }
+  }
+  if(!selected.length)return;
+  g.setIndex(new T.BufferAttribute(fixed.subarray(0,n),1));
+  const geo=new T.BufferGeometry();
+  for(const [key,data] of Object.entries(g.attributes))geo.setAttribute(key,data);
+  geo.setIndex(selected);
+  geo.computeBoundingBox();geo.computeBoundingSphere();
+  const part=new T.Mesh(geo,o.material);
+  part.name=name;
+  parent.add(part);
+}
+
+function canopyDetails(root,marquee){
+  const fixed=root.getObjectByName('Static');
+  if(!fixed||!marquee)return;
+  // Include both storefront panes, their slender posts, the overhead
+  // legend and the soffit trim. Never cut the floor or the ticket counter.
+  const inside=(x,h,v)=>(x>=2.99&&x<=13.01&&v>=8.94&&v<=9.073&&h>=0&&h<=2.06)||
+    (x>7.05&&x<11.99&&v>8.86&&v<10.45&&h>1.79&&h<3.45);
+  fixed.traverse(o=>{
+    if(o.isMesh&&o.visible)splitDetail(o,marquee,'CanopyDetail',inside);
+  });
+}
+
+// The winter export retained three entire rain primitives without their
+// support surfaces. Identify the individual draws by Blender bounds, not
+// by the shared pane shader (also used by windows and the ticket counter).
+function removeRunoff(root){
+  const water=[
+    [-21.602,-.081,-30.045,32.050,6.892,21.022], // edge drips and runnels
+    [-36.582,-.081,-48.449,59.505,6.898,44.699], // surface beads
+    [-20.115,-.004,-30.054,32.054,6.911,21.014] // splash crowns
+  ];
+  root.traverse(o=>{
+    if(!o.isMesh)return;
+    const g=o.geometry;
+    if(!g.boundingBox)g.computeBoundingBox();
+    const {min,max}=g.boundingBox;
+    const bounds=[min.x,min.y,min.z,max.x,max.y,max.z];
+    if(water.some(box=>box.every((v,i)=>Math.abs(v-bounds[i])<.003)))o.visible=false;
+  });
+}
+
 export async function createThreeWorld({canvas,q,fail,art,shots,traffic,sirens,weather}){
   const stage=document.getElementById('stage');
   stage.insertBefore(canvas,document.getElementById('cam'));
@@ -288,38 +355,65 @@ export async function createThreeWorld({canvas,q,fail,art,shots,traffic,sirens,w
     // Rebuild the sprite atlas and all its raw GL resources too.
     location.reload();
   });
-  const library=materialLibrary(renderer,root);
-  const [cal,model,extras]=await Promise.all([
-    fetch(root+'camera.json').then(r=>r.json()),
-    new GLTFLoader().setKTX2Loader(library.ktx).setMeshoptDecoder(MeshoptDecoder).loadAsync(root+'lobby.glb'),
-    new GLTFLoader().setKTX2Loader(library.ktx).setMeshoptDecoder(MeshoptDecoder).loadAsync(root+'extras.glb')
+
+  const aud=q.get('room')==='aud',preview=!aud&&q.get('model')==='p1';
+  const url=path=>new URL('roxy3d/three/'+path,document.baseURI);
+  const lobbyUrl=url(preview?'lobby/lobby.glb':'route/lobby.glb'),audUrl=url('aud/aud.glb');
+  const library=materialLibrary(renderer,aud?audUrl:lobbyUrl);
+  const loader=new GLTFLoader().setKTX2Loader(library.ktx).setMeshoptDecoder(MeshoptDecoder);
+  const [cal,model,hall]=await Promise.all([
+    fetch(url(preview?'lobby/camera.json':'route/lobby-camera.json')).then(r=>r.json()),
+    loader.loadAsync(lobbyUrl.href),loader.loadAsync(audUrl.href)
   ]);
-  const scene=new T.Scene(),lobbyRoot=model.scene;
-  const fade=await library.bind(model);
-  scene.add(lobbyRoot);
-  // The original projection collapses the nutcracker and cloth onto
-  // one another. Advance the case and cloth together along the camera ray.
-  const housing=lobbyRoot.getObjectByName('PollScreen');
-  if(housing&&!lobbyRoot.userData.baked)housing.position.set(.19,.19*Math.sqrt(2/3),.19);
-  const snow=snowfall(scene,weather);
-  const driveTraffic=vehicles(scene,extras.scene,traffic,sirens);
-  const stepDoors=doorRig(lobbyRoot,art,shots);
-  // Temporary diffuse rig for the unlit, vertex-only export.
-  if(!lobbyRoot.userData.baked){
+  const scene=new T.Scene(),lobbyRoot=model.scene,audRoot=hall.scene;
+  // Both GLBs are already in the common world. Keep inactive geometry on
+  // the CPU and don't decode its maps. Route A/B belong to a future move.
+  lobbyRoot.visible=!aud;audRoot.visible=aud;
+  scene.add(lobbyRoot,audRoot);
+  const extras=aud?null:loader.loadAsync(url('lobby/extras.glb').href).catch(error=>{
+    console.warn('Optional traffic unavailable',error.message);
+    return null;
+  });
+  const marquee=lobbyRoot.getObjectByName('Marquee');
+  const cap=lobbyRoot.getObjectByName('CanopySnow');
+  if(cap&&marquee)marquee.attach(cap);
+  const housing=lobbyRoot.getObjectByName('PollScreen')||lobbyRoot.getObjectByName('Poll');
+  // Clear the nutcracker along the isometric ray without moving the poll
+  // in the fixed projection. The picture follows the actual face in space.
+  if(housing)housing.position.add(new V(.19,.19*Math.sqrt(2/3),.19));
+  lobbyRoot.traverse(o=>{
+    if(/ \| (train |reindeer |rooftop Santa|street snowman|falling icicle )/.test(o.userData.source))o.visible=false;
+  });
+  removeRunoff(lobbyRoot);
+  if(!aud&&!preview)canopyDetails(lobbyRoot,marquee);
+  const fade=await library.bind(aud?hall:model);
+  const groundHeight=aud?()=>0:heightField(lobbyRoot);
+  const vehiclesModel=await extras;
+  const driveTraffic=vehiclesModel?vehicles(scene,vehiclesModel.scene,traffic,sirens,groundHeight,preview):null;
+  const snow=aud?null:snowfall(scene,weather);
+  const stepDoors=aud?null:doorRig(lobbyRoot,art,shots);
+  if(preview){
     const key=new T.DirectionalLight(0xffe6d6,2.1);
     key.position.set(6,12,4);
     scene.add(new T.HemisphereLight(0xfff4ff,0xa6a6d8,1.3),key);
-  }else{
-    // Baked shaders ignore scene lights. Moving traffic still needs fill.
+  }else if(!aud){
     scene.add(new T.HemisphereLight(0xfff4ff,0xa6a6d8,1.6));
   }
-  const camera=new T.OrthographicCamera(-1,1,1,-1,.035,cal.far);
-  const controls=rig(camera,cal,canvas,q.get('view')==='free');
-  controls.update({x:960,y:540,z:1},0);
-  renderer.setClearColor(0x16132a);
+  const camera=aud?audRoot.getObjectByName('RoomCamera'):new T.OrthographicCamera(-1,1,1,-1,.035,cal.far);
+  const controls=aud?null:rig(camera,cal,canvas,q.get('view')==='free');
+  if(aud){
+    camera.clearViewOffset();
+    camera.updateWorldMatrix(true,false);
+    stage.classList.add('aud-view');
+  }else controls.update({x:960,y:540,z:1},0);
+  const {uniforms}=library;
+  function setLights(down){uniforms.down.value=clamp(down,0,1);}
+  setLights((q.get('state')||q.get('lights'))==='down'?1:0);
   renderer.setSize(W,H,false);
+  const pass=preview?()=>renderer.render(scene,camera):roomPass(renderer);
+  if(preview)renderer.setClearColor(0x16132a);
   await renderer.compileAsync(scene,camera);
-  renderer.render(scene,camera);
+  pass(scene,camera,aud,uniforms.down.value);
   const gl=renderer.getContext();
   if(gl.getError()!==gl.NO_ERROR)throw Error('room warm-up failed');
   let previousFade;
@@ -327,7 +421,8 @@ export async function createThreeWorld({canvas,q,fail,art,shots,traffic,sirens,w
     if(lost)return;
     const w=Math.round(W*scale*devicePixelRatio),h=Math.round(H*scale*devicePixelRatio);
     if(canvas.width!==w||canvas.height!==h)renderer.setSize(w,h,false);
-    stepDoors();driveTraffic(t);snow(t,h);
+    if(aud){pass(scene,camera,true,uniforms.down.value);return;}
+    stepDoors();driveTraffic?.(t);snow(t,h);
     const opacity=controls.manual?1:cam.mqa??1;
     if(opacity!==previousFade){
       for(const [m,base] of fade){
@@ -337,7 +432,8 @@ export async function createThreeWorld({canvas,q,fail,art,shots,traffic,sirens,w
       }
       previousFade=opacity;
     }
-    renderer.render(scene,camera);
+    pass(scene,camera,false,0);
   }
-  return {groundHeight:heightField(lobbyRoot),scene,lobbyRoot,camera,renderer,controls,draw,update:controls.update,get lost(){return lost;}};
+  return {groundHeight,scene,lobbyRoot,audRoot,aud,housing,uniforms,setLights,textureBytes:library.textureBytes,
+    camera,renderer,controls,draw,update:controls?.update,get lost(){return lost;}};
 }

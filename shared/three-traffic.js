@@ -2,10 +2,10 @@
 // Geometry is shared. Each instance owns only the materials that change.
 import * as T from 'three';
 
-export function vehicles(scene,extras,traffic,sirens){
+export function vehicles(scene,extras,traffic,sirens,groundHeight,preview){
   const active=new Map(),idle=[];
   const trim=extras.getObjectByName('Trim');
-  if(trim)scene.add(trim);
+  if(preview&&trim)scene.add(trim);
   function instance(bus){
     const root=extras.getObjectByName(bus?'Bus':'Car').clone();
     const parts={root,bus};
@@ -52,7 +52,7 @@ export function vehicles(scene,extras,traffic,sirens){
         if(v.type==='sedan_a')car.paint.color.set(0x953644);
       }
       const {root,tail,amber,bar}=car;
-      root.position.set(v.u,.008,v.lane);
+      root.position.set(v.u,groundHeight(v.u,v.lane)+.008,v.lane);
       root.rotation.y=v.sign<0?Math.PI:0;
       for(const axle of car.axles)axle.rotation.z=-v.sign*v.u/axle.position.y;
       if(car.doors){
@@ -61,7 +61,7 @@ export function vehicles(scene,extras,traffic,sirens){
         car.doors[1].rotation.y=-angle;
       }
       tail.emissive.set(v.lightMode==='brake'?0xff1610:0x620606);
-      amber.emissive.set(v.signalling||v.lightMode==='ind'?0xff9600:0x351202);
+      amber.emissive.set((v.signalling||v.lightMode==='ind')&&Math.floor(t/400)%2===0?0xff9600:0x351202);
       bar.visible=sirens.some(s=>s.v===v);
       if(bar.visible)bar.children.forEach((lamp,i)=>{
         lamp.material.emissive.copy(lamp.material.color).multiplyScalar(Math.floor(t/250)%2===i?3:.1);

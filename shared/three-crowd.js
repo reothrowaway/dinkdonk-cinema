@@ -27,15 +27,20 @@ export async function createLobbyWorld({room,art,world,camEl,lights,attach,held,
     layout(location=4) in vec3 add;
     layout(location=5) in vec3 anchor;
     layout(location=6) in vec2 origin;
+    layout(location=7) in vec2 originalPixel;
+    out vec2 pixel,corner;
     uniform mat4 viewProjection;
     uniform vec3 right, up;
 
     uniform float lens;
+    uniform bool pin;
     flat out vec3 gain, offsetRGB;
     out vec2 sampleAt;
     flat out vec4 item;
     void main(){
       sampleAt=uv; item=layer;
+      pixel=originalPixel;
+      corner=vec2(gl_VertexID&1,(gl_VertexID>>1)&1);
       gain=tint; offsetRGB=add;
       vec2 d=point-origin;
       vec3 pos=anchor+right*(d.x/84.852814)+up*(-d.y/73.484692);
@@ -43,6 +48,7 @@ export async function createLobbyWorld({room,art,world,camEl,lights,attach,held,
       gl_Position=viewProjection*vec4(pos,1.);
       if(layer.w==0.){
         vec4 foot=viewProjection*vec4(anchor,1.);
+        if(pin)gl_Position.xy=foot.xy+(corner-.5)*vec2(.003,.005)*foot.w;
         gl_Position.z=(foot.z/foot.w-mix(.00016,.000008,lens))*gl_Position.w;
       }
     }`);
@@ -50,7 +56,8 @@ export async function createLobbyWorld({room,art,world,camEl,lights,attach,held,
   shader(gl.FRAGMENT_SHADER,`#version 300 es
     precision highp float;
     uniform sampler2D faces, props, moving[${units.length}];
-    in vec2 sampleAt;
+    in vec2 sampleAt,pixel,corner;
+    uniform bool probe,pin;
     flat in vec4 item;
     flat in vec3 gain, offsetRGB;
     out vec4 color;
@@ -59,11 +66,22 @@ export async function createLobbyWorld({room,art,world,camEl,lights,attach,held,
       return vec4(0.);
     }
     void main(){
+      if(pin){color=vec4(0.);return;}
       vec2 p=sampleAt*2.-1.;
-      vec4 c=item.y<.5 ? texture(faces,sampleAt) : item.y<1.5 ?
+      // Snap to original pixel centers above 2x, not to the padded
+      // 192px atlas cell. Preserve the mip gradient at the transition.
+      vec2 dx=dFdx(sampleAt),dy=dFdy(sampleAt);
+      vec2 faceUV=sampleAt;
+      if(item.y<.5&&item.x>0.){
+        float footprint=max(length(dFdx(pixel)),length(dFdy(pixel)));
+        float snap=1.-smoothstep(.32,.5,footprint);
+        faceUV+=snap*(.5-fract(pixel))*item.x/vec2(textureSize(faces,0));
+      }
+      vec4 c=item.y<.5 ? textureGrad(faces,faceUV,dx,dy) : item.y<1.5 ?
         vec4(0.,0.,0.,.55*max(0.,1.-length(p))) : item.y<2.5 ? texture(props,sampleAt) : scenery((int(item.y)-3)%${units.length},sampleAt);
       c.rgb=clamp(c.rgb*gain+offsetRGB*c.a,vec3(0.),vec3(c.a));
       if(c.a*item.z<.002)discard;
+      if(probe&&(c.a*item.z<.4||abs(corner.x-.5)>.15||abs(corner.y-.68)>.16))discard;
       if(item.y>${units.length+2.5})c.a=0.;
       color=c*item.z;
     }`);
@@ -74,7 +92,8 @@ export async function createLobbyWorld({room,art,world,camEl,lights,attach,held,
   const up=loc('up'),lens=loc('lens'),vp=loc('viewProjection'),right=loc('right');
   gl.uniform1i(loc('faces'),0);gl.uniform1i(loc('props'),1);
   gl.uniform1iv(loc('moving[0]'),units);
-  const stride=19, buffer=gl.createBuffer(), vertices=new Float32Array(4096*4*stride);
+  const probe=loc('probe'),pin=loc('pin');
+  const stride=21, buffer=gl.createBuffer(), vertices=new Float32Array(4096*4*stride);
   const indices=new Uint16Array(4096*6);
   for(let i=0;i<4096;i++){
     const v=i*4;
@@ -84,7 +103,7 @@ export async function createLobbyWorld({room,art,world,camEl,lights,attach,held,
   gl.bufferData(gl.ELEMENT_ARRAY_BUFFER,indices,gl.STATIC_DRAW);
   gl.bindBuffer(gl.ARRAY_BUFFER,buffer);
   gl.bufferData(gl.ARRAY_BUFFER,vertices.byteLength,gl.DYNAMIC_DRAW);
-  for(const [i,n,offset] of [[0,2,0],[1,2,8],[2,4,16],[3,3,32],[4,3,44],[5,3,56],[6,2,68]]){
+  for(const [i,n,offset] of [[0,2,0],[1,2,8],[2,4,16],[3,3,32],[4,3,44],[5,3,56],[6,2,68],[7,2,76]]){
     gl.enableVertexAttribArray(i);gl.vertexAttribPointer(i,n,gl.FLOAT,false,stride*4,offset);
   }
   // The lobby atlas has no evict operation. Rebuild only the current cast before
@@ -165,10 +184,10 @@ export async function createLobbyWorld({room,art,world,camEl,lights,attach,held,
     return props;
   }
   const props=await loadProps();
-  const scenery=await createScenery(gl,scene,fail);
+  const scenery=await createScenery(gl,scene,fail,room);
   const white=[1,1,1],unit={u0:0,v0:0,u1:1,v1:1},corners=[0,1,2,3];
   let n=0,ready=0,waiting=0,people=0,stamp,base,ground,wall;
-  function quad(x,y,w,h,uv,z,type,alpha,pose=null,light=white,flip=false,mirror=0,shade=1){
+  function quad(x,y,w,h,uv,z,type,alpha,pose=null,light=white,flip=false,mirror=0,shade=1,face=null){
     if(alpha<=0)return;
     const c=pose?.c??1,s=pose?.s??0,sx=pose?.sx??1,sy=pose?.sy??1;
     const ox=pose?.x??0,oy=pose?.y??0;
@@ -180,7 +199,7 @@ export async function createLobbyWorld({room,art,world,camEl,lights,attach,held,
       vertices[n++]=mirror?2*mirror-py:py;
       vertices[n++]=(u!==Number(flip))?uv.u1:uv.u0;
       vertices[n++]=v?uv.v1:uv.v0;
-      vertices[n++]=z;vertices[n++]=type;vertices[n++]=alpha;vertices[n++]=wall?4:ground||type===1?1:0;
+      vertices[n++]=face?face.boxH/face.h:0;vertices[n++]=type;vertices[n++]=alpha;vertices[n++]=wall?4:ground||type===1?1:0;
       for(let j=0;j<3;j++)vertices[n++]=light[j]*shade;
       for(let j=3;j<6;j++)vertices[n++]=(light[j]||0)*shade;
       if(wall){
@@ -191,12 +210,15 @@ export async function createLobbyWorld({room,art,world,camEl,lights,attach,held,
         vertices[n++]=(350+30*(u+v)-py)/73.484692;
         vertices[n++]=v;
         vertices[n++]=px;vertices[n++]=py;
+        vertices[n++]=0;vertices[n++]=0;
         continue;
       }
       vertices[n++]=base.at.x;
       vertices[n++]=base.at.y;
       vertices[n++]=base.at.z;
       vertices[n++]=base.x;vertices[n++]=base.y;
+      vertices[n++]=face?((u!==Number(flip)?1:0)*(1+2*face.mx)-face.mx)*face.w:0;
+      vertices[n++]=face?(v*(1+face.mt)-face.mt)*face.h:0;
     }
   }
   function frameUV(spec,k=0){
@@ -268,7 +290,7 @@ export async function createLobbyWorld({room,art,world,camEl,lights,attach,held,
     const iw=ew*(1+.18*impact),ih=eh*(1-.66*impact);
     function drawBody(mirror){
       const start=n/stride;
-      quad(-iw*(.5+inf.mx)+shiver,-ih*(1+inf.mt)+(ih-eh)/2,iw*(1+2*inf.mx),ih*(1+inf.mt),uv,z,0,alpha,body,light,w.glFlip,mirror,darkness);
+      quad(-iw*(.5+inf.mx)+shiver,-ih*(1+inf.mt)+(ih-eh)/2,iw*(1+2*inf.mx),ih*(1+inf.mt),uv,z,0,alpha,body,light,w.glFlip,mirror,darkness,inf);
       if(n/stride>start&&!queries.has(w)&&(w.nm||w.bub))bodies.push({walker:w,start,end:n/stride});
       for(const slot of ['cap','carry','stub']){
         const spec=(w.glSanta&&slot!=='stub'?w.glSanta[slot]:w[slot])?.glItem;
@@ -395,33 +417,53 @@ export async function createLobbyWorld({room,art,world,camEl,lights,attach,held,
   }
 
   const side=new T.Vector3(),temp=new T.Vector3();
-  // The actual body draw doubles as the visibility test for its HTML.
-  // Never wait on a query. Use the last completed result as the camera moves.
+  // A stray hat pixel beyond a wall isn't enough for an HTML label.
+  // Probe the opaque center of the face against the resolved scene depth.
+  // Discard stale results after a camera cut. Never wait for the GPU.
   const pool=[],seen=new WeakMap(),queries=new Map(),bodies=[];
-  const visible=w=>seen.get(w)===true;
+  function visible(w){
+    const hit=seen.get(w);
+    if(!hit)return false;
+    const [x,y]=project(w);
+    return Math.abs(x-hit.x)<55&&Math.abs(y-hit.y)<55;
+  }
   function collectVisibility(){
-    for(const [w,q] of queries){
-      if(!gl.getQueryParameter(q,gl.QUERY_RESULT_AVAILABLE))continue;
-      seen.set(w,!!gl.getQueryParameter(q,gl.QUERY_RESULT));
-      pool.push(q);
+    for(const [w,hit] of queries){
+      const {query,anchor}=hit;
+      if(!gl.getQueryParameter(anchor,gl.QUERY_RESULT_AVAILABLE)||!gl.getQueryParameter(query,gl.QUERY_RESULT_AVAILABLE))continue;
+      seen.set(w,gl.getQueryParameter(query,gl.QUERY_RESULT)&&gl.getQueryParameter(anchor,gl.QUERY_RESULT)?hit:null);
+      pool.push(query,anchor);
       queries.delete(w);
     }
   }
   function drawRange(start,end){
     if(end>start)gl.drawElements(gl.TRIANGLES,(end-start)*1.5,gl.UNSIGNED_SHORT,start*3);
   }
-  function drawBatch(start,end){
-    while(bodies.length&&bodies.at(-1).start<end){
-      const body=bodies.pop();
-      drawRange(start,body.start);
+  function probeLabels(){
+    gl.depthMask(false);
+    gl.colorMask(false,false,false,false);
+    gl.uniform1i(probe,1);
+    for(const body of bodies){
       const q=pool.pop()||gl.createQuery();
       gl.beginQuery(gl.ANY_SAMPLES_PASSED,q);
       drawRange(body.start,body.end);
       gl.endQuery(gl.ANY_SAMPLES_PASSED);
-      queries.set(body.walker,q);
-      start=body.end;
+      const [x,y]=project(body.walker);
+      queries.set(body.walker,{query:q,x,y});
     }
-    drawRange(start,end);
+    gl.uniform1i(probe,0);
+    // The torso can clear a desk or branch while the label would land on
+    // top of it. Require a second depth hit at the label's anchor.
+    gl.uniform1i(pin,1);
+    for(const body of bodies){
+      const hit=queries.get(body.walker);
+      hit.anchor=pool.pop()||gl.createQuery();
+      gl.beginQuery(gl.ANY_SAMPLES_PASSED,hit.anchor);
+      drawRange(body.start,body.end);
+      gl.endQuery(gl.ANY_SAMPLES_PASSED);
+    }
+    gl.uniform1i(pin,0);
+    gl.colorMask(true,true,true,true);
   }
   const labels=new Map();
   const names=document.createElement('div');
@@ -543,8 +585,9 @@ export async function createLobbyWorld({room,art,world,camEl,lights,attach,held,
         quad(f.x,f.y,f.w,f.h,f.uv,f.z,3+slot+(f.plus?units.length:0),f.alpha,f.pose);
         continue;
       }
+      const before=n;
       actor(f);
-      if(visible(f))showName(f);
+      if(n>before&&visible(f))showName(f);
     }
     for(const [w,label] of labels)if(label.seen!==stamp){label.remove();labels.delete(w);}
 
@@ -562,7 +605,6 @@ export async function createLobbyWorld({room,art,world,camEl,lights,attach,held,
     gl.bindBuffer(gl.ARRAY_BUFFER,buffer);
     if(n){
       gl.bufferSubData(gl.ARRAY_BUFFER,0,vertices,0,n);
-      bodies.reverse();
       if(!runs.length)runs.push({tex:[],start:0});
       for(let i=0;i<runs.length;i++){
         const start=i?runs[i].start:0,end=runs[i+1]?.start??n/stride;
@@ -572,8 +614,9 @@ export async function createLobbyWorld({room,art,world,camEl,lights,attach,held,
           gl.bindTexture(gl.TEXTURE_2D,textures[j]||scenery.blank);
         }
         gl.depthMask(!!runs[i].solid);
-        drawBatch(start,end);
+        drawRange(start,end);
       }
+      probeLabels();
       gl.activeTexture(gl.TEXTURE0);
     }
     gl.bindVertexArray(null);

@@ -3,8 +3,28 @@
 // with its own viewBox, never the bounds of the next animation frame.
 export function eventArt(world,gl,upload){
   const entries=new Map(),serializer=new XMLSerializer();
+  const actorLists=new WeakMap(),portraits=new Map();
+  function drawings(el){
+    let list=actorLists.get(el);
+    if(!list){
+      list=el.querySelectorAll(':scope > svg, :scope > .bod > svg');
+      actorLists.set(el,list);
+    }
+    return list;
+  }
+  // Body SVGs can be installed and removed in the middle of an incident.
+  new MutationObserver(changes=>{
+    for(const change of changes){
+      const el=change.target;
+      actorLists.delete(el);
+      if(el.parentElement)actorLists.delete(el.parentElement);
+    }
+  }).observe(world,{childList:true,subtree:true});
   function record(svg){
-    const e={dirty:true,texture:{},observer:new MutationObserver(()=>e.dirty=true)};
+    const e={dirty:true,next:0,texture:{},observer:new MutationObserver(changes=>{
+      e.dirty=true;
+      if(changes.some(c=>c.type==='childList'))e.nodes=null;
+    })};
     e.observer.observe(svg,{attributes:true,childList:true,subtree:true,characterData:true});
     entries.set(svg,e);
     return e;
@@ -17,7 +37,15 @@ export function eventArt(world,gl,upload){
       }
       e.image=null;
     }
-    if(!e.dirty||e.image)return;
+    const now=performance.now();
+    if(!e.dirty||e.image||now<e.next)return;
+    e.next=now+100;
+    e.nodes??=svg.querySelectorAll('foreignObject');
+    e.portraits=[];
+    for(const node of e.nodes){
+      const m=node.getCTM();
+      if(m)e.portraits.push({node,m});
+    }
     e.dirty=false;
     const rect=svg.getBBox();
     if(!(rect.width&&rect.height)){e.box=null;return;}
@@ -42,7 +70,12 @@ export function eventArt(world,gl,upload){
       if(e.texture.handle)gl.deleteTexture(e.texture.handle);
     }
     const root=world.querySelector(':scope > svg[data-cinema-incident]');
+    portraits.clear();
     if(!root)return;
+    for(const a of actors)if(a.em&&!a.gone){
+      const key=a.em.className+'|'+a.em.dataset.w;
+      if(!portraits.has(key))portraits.set(key,a);
+    }
     function put(svg,guest){
       if(svg.style.visibility==='hidden'||svg.style.display==='none')return;
       const e=entries.get(svg)||record(svg);
@@ -54,10 +87,9 @@ export function eventArt(world,gl,upload){
       const stand=guest?.stand||0;
       if(e.box)queue.push({texture:e.texture.handle,uv:whole,x:e.box.x+tx,y:e.box.y+ty,w:e.box.w,h:e.box.h,
         anchor,stand,z,alpha:svg.style.opacity===''?1:Number(svg.style.opacity)});
-      for(const node of svg.querySelectorAll('foreignObject')){
+      for(const {node,m} of e.portraits||[]){
         const child=node.firstElementChild;
-        const actor=actors.find(a=>a.em&&a.em.className===child?.className&&a.em.dataset.w===child.dataset.w);
-        const m=node.getCTM();
+        const actor=child&&portraits.get(child.className+'|'+child.dataset.w);
         if(!actor||!m)continue;
         queue.push({portrait:actor,x:node.x.baseVal.value,y:node.y.baseVal.value,w:node.width.baseVal.value,h:node.height.baseVal.value,
           anchor,stand,z:z+1,pose:{x:tx+m.e,y:ty+m.f,sx:Math.hypot(m.a,m.b),sy:Math.hypot(m.c,m.d)}});
@@ -65,7 +97,7 @@ export function eventArt(world,gl,upload){
     }
     for(const svg of world.querySelectorAll(':scope > svg'))if(svg===root||svg.style.overflow==='visible'&&svg.style.zIndex)put(svg);
     for(const w of actors)if(w.el&&!w.gone){
-      for(const svg of w.el.querySelectorAll(':scope > svg, :scope > .bod > svg'))put(svg,w);
+      for(const svg of drawings(w.el))put(svg,w);
     }
   };
 }
