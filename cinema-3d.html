@@ -334,10 +334,7 @@
   #stage.gl-lobby2 :is(.artov,.doorglow,.veh,.mqtext,.led,.tvscr,.wetsign,.poll-render-layer,.pigeon,.gnome,.menut,
     .items-j6,.items-fixture,.items-bridge,.items-haze,.sbeam,.ltv,[data-item]:not(.gl-performer *)) { display:none !important; }
   #three-room { position:absolute; inset:0; width:1920px; height:1080px; }
-  #three-names { position:absolute; inset:0; pointer-events:none; z-index:1402; }
-  #three-names .card-label { position:absolute; left:0; top:0; transform-origin:0 0; }
-  #stage.gl-flying #three-names { display:none; }
-  #stage.route-view > :not(#three-room):not(#room-loading) { visibility:hidden!important; }
+  #stage.route-view > :not(#three-room):not(#room-loading):not(#bubbles) { visibility:hidden!important; }
   #stage.aud-view > :not(#three-room):not(#room-loading) { display:none!important; }
   #stage.model-room #cam { visibility:hidden; pointer-events:none; }
   #stage.game-camera #three-room { touch-action:none; cursor:grab; pointer-events:auto; }
@@ -1958,7 +1955,8 @@
   }
 
   const onScreen = (w) => {
-    const [x, y] = toScreen(w.x, w.y);
+    if (modelRoom && !glWorld?.visible(w)) return false;
+    const [x, y] = glWorld?.project?.(w) ?? toScreen(w.x, w.y);
     const [x0, y0, x1, y1] = view();
     return w.alpha > 0.6 && !w.inDoor && x > x0 + 20 && x < x1 - 20 && y > y0 && y < y1 - 5;
   };
@@ -2017,6 +2015,49 @@
     if (w.teth) { w.teth.g.remove(); w.teth = null; }
     const i = bubOrder.indexOf(w);
     if (i >= 0) bubOrder.splice(i, 1);
+  }
+
+  // Flight B replaces the lobby cast with the room's occupied seats. A seat
+  // record is rebuilt on roster refresh, so keep speech by nick and reattach
+  // it to the new card. Only actual incoming lines can start a conversation.
+  const seatSpeakers = new Map();
+  if (modelRoom) SB.on('msg', m => {
+    const flight = threeWorld?.flight;
+    if (!flight?.inHall || !m.tokens?.length) return;
+    const key = m.nick.toLowerCase();
+    const seat = flight.seats.find(s => s.nick.toLowerCase() === key);
+    if (!seat) return;
+    let w = seatSpeakers.get(key);
+    if (!w) {
+      const nm = h('div', 'nm', m.nick);
+      nm.style.color = (/^#f{3}(f{3})?$/i.test(m.color || '') ? '#dcdcdc' : m.color) || SB.nickColor(m.nick);
+      if (m.rainbow) nm.replaceChildren(h('span', 'rbt', m.nick));
+      w = { key, nick: m.nick, nm, alpha: 1, lift: 0, seatAt: seat.seatAt };
+      seatSpeakers.set(key, w);
+    }
+    queueLine(w, m.tokens);
+  });
+  function forgetSeatSpeaker(w) {
+    if (!w) return;
+    if (w.seat) w.seat.speaker = null;
+    dropBubble(w);
+    seatSpeakers.delete(w.key);
+  }
+  function seatSpeech(dt) {
+    const flight = threeWorld?.flight;
+    for (const [key, w] of seatSpeakers) {
+      const seat = flight?.inHall && flight.seats.find(s => s.nick.toLowerCase() === key);
+      if (!seat || (!w.bub && !w.lines?.length && !w.pending)) {
+        forgetSeatSpeaker(w);
+        continue;
+      }
+      w.seatAt = seat.seatAt;
+      w.seat = seat;
+      seat.speaker = w;
+      if (w.pending && onScreen(w)) say(w, w.pending);
+      else soloSpeech(w, dt);
+      placeBubble(w, dt);
+    }
   }
 
   // --- routes ---
@@ -2556,6 +2597,7 @@
   Cinema.onWalkIn(spawn);
   Cinema.onPurge((nick) => {
     const key = nick.toLowerCase();
+    forgetSeatSpeaker(seatSpeakers.get(key));
     for (const w of [...figures]) if (w.key === key) removeWalker(w);
   });
   Cinema.onCombo(({ emote }) => {   // everyone wearing the combo emote jumps (no floating badge)
@@ -3864,7 +3906,7 @@
   function showNames() {
     const shown = [];
     const list = [];
-    for (const w of figures) if (w.nameWant && !w.gone && glWorld?.visible?.(w)!==false) list.push(w); else if (w.nameOn !== false && !w.staff) { w.nameOn = false; if (!bodiesInGL() || w.glPerformer) w.nm.style.opacity = '0'; }
+    for (const w of figures) if (w.nameWant && !w.gone && glWorld?.visible?.(w,true)!==false) list.push(w); else if (w.nameOn !== false && !w.staff) { w.nameOn = false; if (!bodiesInGL() || w.glPerformer) w.nm.style.opacity = '0'; }
     list.sort((a, b) => nameRank(b) - nameRank(a));
     for (const w of list) {
       if (w.nmW == null) continue;   // measured in measurePending() (next frame)
@@ -3872,8 +3914,8 @@
       const half = w.nmW * k / 2;
       const r = [x-half, y+7*k, x+half, y+23*k];
       // (Names "Everyone": a hidden name comes back only with room to spare, so names at the edge of touching don't blink)
-      const pad = NAMES === 'always' && !w.nameOn ? 12 : 0;
-      const clash = shown.some((o) => r[0] < o[2] + 2 + pad && r[2] > o[0] - 2 - pad && r[1] < o[3] + pad / 2 && r[3] > o[1] - pad / 2);
+      const pad = NAMES === 'always' && !w.nameOn ? 12 * k : 0;
+      const clash = shown.some((o) => r[0] < o[2] + 2*k + pad && r[2] > o[0] - 2*k - pad && r[1] < o[3] + pad / 2 && r[3] > o[1] - pad / 2);
       if (!clash) shown.push(r);
       if (!clash !== w.nameOn) { w.nameOn = !clash; if (!bodiesInGL() || w.glPerformer) w.nm.style.opacity = clash ? '0' : '1'; }
     }
@@ -3881,8 +3923,9 @@
   function placeBubble(w, dt) {
     if (!w.bub) return;
     // hidden (in the restroom, fading in off the street) or out of view: hold the line until they are visible
-    const [sx, sy] = glWorld?.project?.(w,(EH+w.lift)*.5) ?? toScreen(w.x, w.y - (EH + w.lift) * 0.5);
-    const hidden = glWorld?.visible?.(w)===false || pairedDoubles.has(w.key) || w.alpha < 0.3 || lobbyEvents?.concealed(w) || sx < 20 || sx > 1900 || sy > 1075 || sy < 0;
+    const height = w.seatAt ? 43 : EH;
+    const [sx, sy] = glWorld?.project?.(w,(height+w.lift)*.5) ?? toScreen(w.x, w.y - (EH + w.lift) * 0.5);
+    const hidden = glWorld?.visible?.(w)===false || (!w.seatAt && (pairedDoubles.has(w.key) || lobbyEvents?.concealed(w))) || w.alpha < 0.3 || sx < 20 || sx > 1900 || sy > 1075 || sy < 0;
     if (!hidden && !w.bubBlocked) w.bubT -= dt;   // no time lost while hidden or waiting for room
     if (w.bubT <= 0) { dropBubble(w); return; }
     // kept inside the stage; the pointer aims at the speaker (set in layoutBubbles, after any displacement)
@@ -3894,7 +3937,7 @@
     // bottom edge (screen px), from the speaker's standing height: a hop no longer bobs the bubble (and any stacked
     // above it) up and down; final position after layoutBubbles()
     // (13 px = a walking hop: the head never pokes into the bubble, also zoomed in; a combo jump can for a moment)
-    w.by = (glWorld?.project?.(w,EH+13) ?? toScreen(w.x, w.y - EH - 13))[1] - 16;
+    w.by = (glWorld?.project?.(w,height+13) ?? toScreen(w.x, w.y - EH - 13))[1] - 16;
     w.bubHidden = hidden;
     if (!hidden) w.bubAge += dt;
     const o = hidden ? '0' : String((Math.min(clamp(w.bubT / 0.4, 0, 1), clamp(w.bubAge / 0.25, 0, 1)) * w.alpha).toFixed(3));
@@ -3904,6 +3947,28 @@
   // when another spot near the speaker is free (soft). Rects in stage px: [left, top, right, bottom].
   const HARD_RECTS = [];
   const softRects = [];
+  let boardRect, treeRect;
+  function projectedKeepOuts() {
+    if (threeWorld?.flight?.inHall) return [];
+    if (!threeWorld?.controls?.manual && !threeWorld?.flight?.row)
+      return softRects.map(([l,t,r,b]) => [...toScreen(l,t), ...toScreen(r,b)]);
+    return softRects.map(rect => {
+      if (rect === boardRect) return glWorld.projectRect(rect, 10.155);
+      if (rect === treeRect) return glWorld.projectRect(rect, 0, P(...XA.train.path.center));
+      if (rect === pollScreen.softRect) return threeWorld.flight?.row ? null :
+        glWorld.projectRect(rect, PS.off + (threeWorld.housing?.position.z || 0) + .002);
+      return glWorld.projectRect(rect);
+    }).filter(Boolean);
+  }
+  function actionKeepOut() {
+    if (threeWorld?.flight?.row) return null;  // incident art stays in the lobby
+    const rect = lobbyEvents?.actionRect;
+    if (!rect || !threeWorld?.controls?.manual) return rect;
+    const svg = world.querySelector(':scope > svg[data-cinema-incident]');
+    const anchor = svg && [parseFloat(svg.style.left), parseFloat(svg.style.top)];
+    return glWorld.projectRect(rect.map((p,i) => i%2 ? (p-540)/cam.z+cam.y : (p-960)/cam.z+cam.x),
+      0, anchor?.every(Number.isFinite) ? anchor : null);
+  }
   // bubbles that would overlap are stacked upwards (the lower one stays next to its speaker); if that
   // leaves the stage or lands on a protected area, beside the speaker instead; else this one waits (hidden).
   // A bubble follows its speaker directly, but a change of spot (making room, stacking) glides on a spring (~0.4 s).
@@ -3951,7 +4016,7 @@
   }
   function layoutBubbles(dt) {
     if (BUB_MODE === 'static') { layoutStatic(); return; }
-    const opening = lobbyEvents?.actionRect;
+    const opening = actionKeepOut();
     const hard = opening ? [...HARD_RECTS, opening] : HARD_RECTS;
     const leash = BUB_MODE === 'leash';
     const tethered = new Set();
@@ -3959,6 +4024,7 @@
     const headY = (w) => w.by + 22;
     const reach = (w, x, by) => boxDist(w.sx, headY(w), x - w.bubW / 2, by - w.bubH, x + w.bubW / 2, by);
     const list = stackOrder();
+    const soft = list.length ? projectedKeepOuts() : [];
     const placed = [];
     // where the bubbles placed so far are drawn this frame (target + gliding offset + push). A later one that would
     // be drawn over one of them while it glides is pushed up above it (QA 04 Nov: overlaps 63 s -> 6 s in 2 min)
@@ -3978,7 +4044,6 @@
       // candidates carry a kind, so the spot chosen last frame can be found again ('up' = over the head/stacked)
       const cands = [['up', w.bx, by]];
       if(opening && bubbleCovers(w.bx,by,w,opening)) cands.push(...aroundAction(w.bx,by,w,opening,viewport));
-      const soft = softRects.map(([l, t, r, b]) => [...toScreen(l, t), ...toScreen(r, b)]);   // world -> screen
       [...hard, ...soft].forEach((r, i) => {
         if (over([r], w.bx, by, w)) cands.push([`l${i}`, fit(r[0] - half - 6), by], [`r${i}`, fit(r[2] + half + 6), by]);
       });
@@ -4105,7 +4170,7 @@
   // static mode: right over the head, no making room (overlaps allowed; later bubbles are later in the DOM: on top)
   function layoutStatic() {
     const viewport=view(), [vx0, vy0, vx1] = viewport;
-    const opening = lobbyEvents?.actionRect;
+    const opening = actionKeepOut();
     for (const w of bubOrder) {
       if (w.teth?.on) tether(w, null);
       if (!w.bub || w.bubHidden || !w.bubW) continue;
@@ -5077,7 +5142,7 @@
     if (T && c && [c.x, c.y, c.w, c.h].every(Number.isFinite)) {
       const ring = Array.from({ length: 24 }, (_, i) => P(T.path.center[0] + T.path.radius * Math.cos(i * Math.PI / 12), T.path.center[1] + T.path.radius * Math.sin(i * Math.PI / 12)));
       const xs = ring.map((p) => p[0]), ys = ring.map((p) => p[1]);
-      softRects.push([Math.min(c.x + 16, ...xs) - 10, c.y + c.h * 0.4, Math.max(c.x + c.w - 10, ...xs) + 10, Math.max(c.y + c.h, ...ys) + 6]);
+      softRects.push(treeRect = [Math.min(c.x + 16, ...xs) - 10, c.y + c.h * 0.4, Math.max(c.x + c.w - 10, ...xs) + 10, Math.max(c.y + c.h, ...ys) + 6]);
     }
   }
   function stepXmasActors(dt, t) {
@@ -7999,14 +8064,13 @@ void main() {
   // perf QA 07 Nov: all layout reads of new bubbles/names happen here, before any style write of the frame
   // (they used to be read mid-frame after writes, forcing a synchronous layout per new bubble)
   function measurePending() {
+    for (const w of bubOrder) if (!w.bubW) { w.bubW = w.bub.offsetWidth || 160; w.bubH = w.bub.offsetHeight || 50; }
     for (const w of figures) {
-      if (w.bub && !w.bubW) { w.bubW = w.bub.offsetWidth || 160; w.bubH = w.bub.offsetHeight || 50; }
-      if (w.nm && w.nmW == null && w.nameWant) {
+      if (w.nm && w.nmW == null && w.nameWant && (!modelRoom || glWorld)) {
         w.nmW = glWorld ? glWorld.nameWidth(w) : w.nm.offsetWidth;
         if (wantWorld) w.glRainbow = !!w.nm.querySelector('.rbt');
       }
     }
-    for (const k in staff) { const w = staff[k]; if (w.bub && !w.bubW) { w.bubW = w.bub.offsetWidth || 160; w.bubH = w.bub.offsetHeight || 50; } }
   }
   function frame(t) {
     measurePending();
@@ -8016,6 +8080,7 @@ void main() {
     lobbyEvents?.step(t);
     stepCamera(dt);
     threeWorld?.update?.(cam,t);
+    glWorld?.collectVisibility?.();   // share the latest depth result between names and speech
     serveQueue(dt);
     serveSnacks(dt);
     serveGate(dt);
@@ -8044,6 +8109,10 @@ void main() {
     }
     stepPairedDoubles(dt, t);
     for (const w of Object.values(staff)) { w.moving = false; drawFigure(w, dt, t); placeBubble(w, dt); }
+    if (seatSpeakers.size) seatSpeech(dt);
+    // Keep the entire speech layer, including fading tails, inside the dark cut.
+    const stops = threeWorld?.flight?.stops || 0;
+    if (stops < 0 || bubLayer.style.opacity) bubLayer.style.opacity = stops < 0 ? String(2 ** stops) : '';
     showNames();
     layoutBubbles(dt);
     // door sign flash when someone goes in (driven here, not by CSS animations: they stall in throttled sources)
@@ -8212,7 +8281,7 @@ void main() {
       MARQ.quad = f.letterboard_quads?.street?.quad_px || null;
       MARQ.foot = f.canopy_footprint || null;
       const b = f.parents?.body;   // speech bubbles keep off the board (soft: only if there's room elsewhere)
-      if (b && [b.x, b.y, b.w, b.h].every(Number.isFinite)) softRects.push([b.x, b.y, b.x + b.w, b.y + b.h]);
+      if (b && [b.x, b.y, b.w, b.h].every(Number.isFinite)) softRects.push(boardRect = [b.x, b.y, b.x + b.w, b.y + b.h]);
     } catch { /* no marquee: the lobby as before */ }
   }
   // "Dear Leader" poster (queue 68; owner 10 Nov 2026, Briefs 84-86): a rendered layer pack in roxy3d/out10l/, six

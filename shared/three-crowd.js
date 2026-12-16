@@ -6,7 +6,7 @@ import {floor} from './three-model.js';
 import {createLobbyAtlas} from './gl-lobby-emotes.js';
 import {createScenery} from './three-scenery.js';
 
-export async function createLobbyWorld({room,art,world,camEl,lights,attach,held,grip,fail,scene}){
+export async function createLobbyWorld({room,art,world,lights,attach,held,grip,fail,scene}){
   const {renderer,camera,controls}=room;
   const gl=renderer.getContext(),canvas=renderer.domElement,images=new Map();
   renderer.resetState();
@@ -46,9 +46,15 @@ export async function createLobbyWorld({room,art,world,camEl,lights,attach,held,
       vec3 pos=anchor+right*(d.x/84.852814)+up*(-d.y/73.484692);
       if(layer.w==1.)pos=anchor+vec3(d.x/120.+d.y/60.,0.,d.y/60.-d.x/120.);
       gl_Position=viewProjection*vec4(pos,1.);
-      if(layer.w==0.&&!travelling){
+      // The torso and foot probes gate the whole name. A per-pixel test
+      // below the foot would put the text underneath the sloping floor.
+      if(layer.y<0.){
+        gl_Position=viewProjection*vec4(anchor,1.);
+        gl_Position.xy+=d*vec2(1./960.,-1./540.)*gl_Position.w;
+        gl_Position.z=-gl_Position.w;
+      }else if(layer.w==0.&&(!travelling||pin)){
         vec4 foot=viewProjection*vec4(anchor,1.);
-        if(pin)gl_Position.xy=foot.xy+(corner-.5)*vec2(.003,.005)*foot.w;
+        if(pin)gl_Position=foot+vec4((corner-.5)*vec2(.003,.005)*foot.w,0.,0.);
         gl_Position.z=(foot.z/foot.w-mix(.00016,.000008,lens))*gl_Position.w;
       }
     }`);
@@ -239,6 +245,25 @@ export async function createLobbyWorld({room,art,world,camEl,lights,attach,held,
     metrics.font=font;
     return Math.ceil(metrics.measureText(w.nick).width)+8;
   }
+  // Keep the 2x raster, padding, colors and shadow in sync with gl-lobby2.js.
+  function label(w,x,y,z,alpha,scale){
+    const width=w.nmW||nameWidth(w);
+    const ink=w.rare==='gold'?'#ffd75a':w.rare==='purple'?'#d9a8ff':w.glInk;
+    const inf=atlas.custom('nm:'+ink+':'+w.nick+':'+width,width+8,23,2,ctx=>{
+      ctx.fillStyle='rgba(8,6,18,.5)';
+      ctx.beginPath();ctx.roundRect(4,4,width,15,2);ctx.fill();
+      ctx.font=font;ctx.textAlign='center';ctx.textBaseline='middle';
+      ctx.fillStyle=ink;
+      if(w.glRainbow&&!w.rare){
+        const gradient=ctx.createLinearGradient(4,0,width+4,0);
+        for(let i=0;i<=8;i++)gradient.addColorStop(i/8,'hsl('+i*45+',100%,65%)');
+        ctx.fillStyle=gradient;
+      }
+      ctx.shadowColor=w.rare?ink:'#000';ctx.shadowBlur=w.rare?10:4;
+      ctx.fillText(w.nick,4+width/2,12);
+    });
+    if(inf)quad(x-inf.w*scale/2,y+3*scale,inf.w*scale,inf.h*scale,inf.frames[0],z,-1,alpha);
+  }
   function aura(w,x,y,z,alpha){
     const ink=w.rare==='purple'?'200,140,255':'255,205,70';
     const inf=atlas.custom('aura:'+ink,124,124,2,ctx=>{
@@ -317,8 +342,7 @@ export async function createLobbyWorld({room,art,world,camEl,lights,attach,held,
     }
 
     drawBody(0);
-
-
+    if(!w.staff&&w.glLabel>0&&visible(w,true))label(w,x,y,z,alpha*w.glLabel,sx*project(w)[2]);
   }
   const events=eventArt(world,gl,scenery.upload);
   function curve(t,first,second){
@@ -421,22 +445,26 @@ export async function createLobbyWorld({room,art,world,camEl,lights,attach,held,
   }
 
   const side=new T.Vector3(),temp=new T.Vector3();
-  // A stray hat pixel beyond a wall isn't enough for an HTML label.
+  // A stray hat pixel beyond a wall isn't enough for speech.
   // Probe the opaque center of the face against the resolved scene depth.
   // Discard stale results after a camera cut. Never wait for the GPU.
   const pool=[],seen=new WeakMap(),queries=new Map(),bodies=[];
-  function visible(w){
+  function visible(w,needFoot=false){
+    if(!!w.seatAt!==!!room.flight?.inHall)return false;
     const hit=seen.get(w);
-    if(!hit)return false;
+    if(!hit||(needFoot&&!hit.foot))return false;
     const [x,y]=project(w);
     return Math.abs(x-hit.x)<55&&Math.abs(y-hit.y)<55;
   }
   function collectVisibility(){
     for(const [w,hit] of queries){
       const {query,anchor}=hit;
-      if(!gl.getQueryParameter(anchor,gl.QUERY_RESULT_AVAILABLE)||!gl.getQueryParameter(query,gl.QUERY_RESULT_AVAILABLE))continue;
-      seen.set(w,gl.getQueryParameter(query,gl.QUERY_RESULT)&&gl.getQueryParameter(anchor,gl.QUERY_RESULT)?hit:null);
-      pool.push(query,anchor);
+      if((anchor&&!gl.getQueryParameter(anchor,gl.QUERY_RESULT_AVAILABLE))||!gl.getQueryParameter(query,gl.QUERY_RESULT_AVAILABLE))continue;
+      // Speakers behind counters can still be heard when their feet are hidden.
+      hit.foot=anchor&&gl.getQueryParameter(anchor,gl.QUERY_RESULT);
+      seen.set(w,gl.getQueryParameter(query,gl.QUERY_RESULT)?hit:null);
+      pool.push(query);
+      if(anchor)pool.push(anchor);
       queries.delete(w);
     }
   }
@@ -460,6 +488,7 @@ export async function createLobbyWorld({room,art,world,camEl,lights,attach,held,
     // top of it. Require a second depth hit at the label's anchor.
     gl.uniform1i(pin,1);
     for(const body of bodies){
+      if(body.walker.seatAt)continue;
       const hit=queries.get(body.walker);
       hit.anchor=pool.pop()||gl.createQuery();
       gl.beginQuery(gl.ANY_SAMPLES_PASSED,hit.anchor);
@@ -469,10 +498,6 @@ export async function createLobbyWorld({room,art,world,camEl,lights,attach,held,
     gl.uniform1i(pin,0);
     gl.colorMask(true,true,true,true);
   }
-  const labels=new Map();
-  const names=document.createElement('div');
-  names.id='three-names';
-  camEl.after(names);
   const upright=new T.Vector3(),v=new T.Vector3(),point=new T.Vector4();
   function cardUp(){
     const m=camera.matrixWorld.elements;
@@ -485,31 +510,39 @@ export async function createLobbyWorld({room,art,world,camEl,lights,attach,held,
     return out;
   }
   function project(w,rise=0){
-    foot(v,w.x,w.y,w.stand||0).addScaledVector(cardUp(),rise/Math.sqrt(5400));
+    if(w.seatAt)v.copy(w.seatAt);
+    else foot(v,w.x,w.y,w.stand||0);
+    v.addScaledVector(cardUp(),rise/Math.sqrt(5400));
     point.set(v.x,v.y,v.z,1).applyMatrix4(controls.viewProjection);
     if(point.w<=0||Math.abs(point.z)>point.w)return [-10000,-10000,0];
     const scale=1080*camera.projectionMatrix.elements[5]/(2*Math.sqrt(7200)*point.w);
-    return [960+960*point.x/point.w,540-540*point.y/point.w,Math.min(scale,controls.perspective?1.65:4)];
+    const perspective=room.flight?.row?room.flight.lens:controls.perspective;
+    return [960+960*point.x/point.w,540-540*point.y/point.w,perspective?Math.min(scale,1.65):scale];
   }
-  function showName(w){
-    if(w.staff||!w.nm||!w.glLabel)return;
-    const [x,y,k]=project(w);
-    if(x<-100||x>2020||y<0||y>1080)return;
-    let label=labels.get(w);
-    if(!label){
-      label=document.createElement('div');
-      label.className='w card-label '+(w.rare||'');
-      names.append(label);labels.set(w,label);
+  // The scene stores keep-outs in the original isometric image. Rebuild
+  // each corner on the sign's wall, or on the same upright as an event.
+  function projectRect([l,t,r,b],surface,anchor){
+    let left=Infinity,top=Infinity,right=-Infinity,bottom=-Infinity;
+    if(!surface){
+      anchor??=[(l+r)/2,b];
+      foot(temp,anchor[0],anchor[1],0);
+      side.setFromMatrixColumn(camera.matrixWorld,0);side.y=0;side.normalize();
     }
-    if(label.source!==w.nm||label.textContent!==w.nm.textContent){
-      label.source=w.nm;
-      const nm=w.nm.cloneNode(true);
-      nm.style.opacity='1';
-      label.replaceChildren(nm);
+    for(const x of [l,r])for(const y of [t,b]){
+      if(surface){
+        const d=(x-900)/60,u=surface<0?-surface:surface+d,z=u-d;
+        v.set(u,(350+30*(u+z)-y)/Math.sqrt(5400),z);
+      }else{
+        v.copy(temp).addScaledVector(side,(x-anchor[0])/Math.sqrt(7200))
+          .addScaledVector(cardUp(),(anchor[1]-y)/Math.sqrt(5400));
+      }
+      point.set(v.x,v.y,v.z,1).applyMatrix4(controls.viewProjection);
+      if(point.w<=0||Math.abs(point.z)>point.w)continue;
+      const px=960+960*point.x/point.w,py=540-540*point.y/point.w;
+      left=Math.min(left,px);right=Math.max(right,px);
+      top=Math.min(top,py);bottom=Math.max(bottom,py);
     }
-    label.seen=stamp;
-    label.style.opacity=String(w.glLabel*w.alpha);
-    label.style.transform='translate('+x+'px,'+y+'px) scale('+Math.min(k,4)+')';
+    return left<right&&top<bottom?[left,top,right,bottom]:null;
   }
   function draw({actors,cam,scale,t}){
     if(gl.isContextLost())return;
@@ -519,7 +552,6 @@ export async function createLobbyWorld({room,art,world,camEl,lights,attach,held,
     gl.useProgram(program);
     gl.activeTexture(gl.TEXTURE0);
     gl.pixelStorei(gl.UNPACK_FLIP_Y_WEBGL,false);
-    collectVisibility();
     bodies.length=0;
     const route=room.flight,away=!!route?.row,hall=route?.inHall;
     gl.uniform1i(travelling,away);
@@ -575,8 +607,10 @@ export async function createLobbyWorld({room,art,world,camEl,lights,attach,held,
         const inf=faces.info(f.emName);
         if(inf?.frames){
           const h=43,w=Math.min(56,h*inf.w/inf.h);
+          const start=n/stride;
           quad(-w*(.5+inf.mx),-h*(1+inf.mt),w*(1+2*inf.mx),h*(1+inf.mt),
             faces.frameOf(inf,0,stamp),0,0,proximity,null,white,false,0,.8,inf);
+          if(f.speaker&&!queries.has(f.speaker))bodies.push({walker:f.speaker,start,end:n/stride});
         }
         continue;
       }
@@ -613,11 +647,8 @@ export async function createLobbyWorld({room,art,world,camEl,lights,attach,held,
         quad(f.x,f.y,f.w,f.h,f.uv,f.z,3+slot+(f.plus?units.length:0),f.alpha,f.pose);
         continue;
       }
-      const before=n;
       actor(f,proximity);
-      if(!away&&n>before&&visible(f))showName(f);
     }
-    for(const [w,label] of labels)if(label.seen!==stamp){label.remove();labels.delete(w);}
 
     if(n>vertices.length||faces.stats().full)throw Error('sprite capacity');
     gl.activeTexture(gl.TEXTURE1);gl.bindTexture(gl.TEXTURE_2D,props);
@@ -644,7 +675,7 @@ export async function createLobbyWorld({room,art,world,camEl,lights,attach,held,
         gl.depthMask(!!runs[i].solid);
         drawRange(start,end);
       }
-      if(!away)probeLabels();
+      probeLabels();
       gl.activeTexture(gl.TEXTURE0);
     }
     gl.bindVertexArray(null);
@@ -660,6 +691,6 @@ export async function createLobbyWorld({room,art,world,camEl,lights,attach,held,
       draw.checked=true;
     }
   }
-  return {gpuBusy,draw,nameWidth,project,visible,stats:()=>({people,ready,waiting,cards:items.length,occluded:items.filter(f=>f.glPose&&!visible(f)).length,fixtureBytes,scenery:scenery.stats(),quads:n/(4*stride),pollOpen:pollOpenNow,
+  return {gpuBusy,draw,nameWidth,project,projectRect,visible,collectVisibility,stats:()=>({people,ready,waiting,cards:items.length,occluded:items.filter(f=>f.glPose&&!visible(f)).length,fixtureBytes,scenery:scenery.stats(),quads:n/(4*stride),pollOpen:pollOpenNow,
     atlas:{...atlas.stats(),cycles,warming:!!warming},size:[canvas.width,canvas.height]})};
 }
