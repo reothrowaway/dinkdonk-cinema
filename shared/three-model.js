@@ -1,5 +1,4 @@
 import {flightRig} from './three-flight.js';
-import {snowCaps} from './three-powder.js';
 import {materialLibrary} from './three-materials.js';
 import {snowfall} from './three-snow.js';
 import {roomPass} from './three-post.js';
@@ -360,12 +359,14 @@ export async function createThreeWorld({canvas,q,fail,art,shots,traffic,sirens,w
 
   const aud=q.get('room')==='aud',preview=!aud&&q.get('model')==='p1';
   const url=path=>new URL('roxy3d/three/'+path,document.baseURI);
-  const lobbyUrl=url(preview?'lobby/lobby.glb':'route/lobby.glb'),audUrl=url('aud/aud.glb');
+  const lobbyDir=aud?'route':'p51';
+  const lobbyUrl=url(preview?'lobby/lobby.glb':lobbyDir+'/lobby.glb'),audUrl=url('aud/aud.glb');
   const library=materialLibrary(renderer,aud?audUrl:lobbyUrl);
   const loader=new GLTFLoader().setKTX2Loader(library.ktx).setMeshoptDecoder(MeshoptDecoder);
-  const [cal,model,hall]=await Promise.all([
-    fetch(url(preview?'lobby/camera.json':'route/lobby-camera.json')).then(r=>r.json()),
-    loader.loadAsync(lobbyUrl.href),loader.loadAsync(audUrl.href)
+  const [cal,model,hall,agx]=await Promise.all([
+    fetch(url(preview?'lobby/camera.json':lobbyDir+'/lobby-camera.json')).then(r=>r.json()),
+    loader.loadAsync(lobbyUrl.href),loader.loadAsync(audUrl.href),
+    aud||preview?null:new T.TextureLoader().loadAsync(url('p51/agx-base.png').href)
   ]);
   const scene=new T.Scene(),lobbyRoot=model.scene,audRoot=hall.scene;
   // Both rooms share world coordinates. Load the remaining maps on first flight.
@@ -378,6 +379,8 @@ export async function createThreeWorld({canvas,q,fail,art,shots,traffic,sirens,w
   const marquee=lobbyRoot.getObjectByName('Marquee');
   const cap=lobbyRoot.getObjectByName('CanopySnow');
   if(cap&&marquee)marquee.attach(cap);
+  const drift=lobbyRoot.getObjectByName('CanopyDrift');
+  if(drift&&marquee)marquee.attach(drift);
   const housing=lobbyRoot.getObjectByName('PollScreen')||lobbyRoot.getObjectByName('Poll');
   // Clear the nutcracker along the isometric ray without moving the poll
   // in the fixed projection. The picture follows the actual face in space.
@@ -388,7 +391,6 @@ export async function createThreeWorld({canvas,q,fail,art,shots,traffic,sirens,w
   removeRunoff(lobbyRoot);
   if(!aud&&!preview)canopyDetails(lobbyRoot,marquee);
   const fade=await library.bind(aud?hall:model);
-  if(!preview&&!aud)lobbyRoot.add(snowCaps());
   const groundHeight=aud?()=>0:heightField(lobbyRoot);
   const vehiclesModel=await extras;
   const driveTraffic=vehiclesModel?vehicles(lobbyRoot,vehiclesModel.scene,traffic,sirens,groundHeight,preview):null;
@@ -412,7 +414,7 @@ export async function createThreeWorld({canvas,q,fail,art,shots,traffic,sirens,w
   function setLights(down){uniforms.down.value=clamp(down,0,1);}
   setLights((q.get('state')||q.get('lights'))==='down'?1:0);
   renderer.setSize(W,H,false);
-  const pass=preview?()=>renderer.render(scene,camera):roomPass(renderer);
+  const pass=preview?()=>renderer.render(scene,camera):roomPass(renderer,agx);
   if(preview)renderer.setClearColor(0x16132a);
   await renderer.compileAsync(scene,camera);
   pass(scene,camera,aud,uniforms.down.value);

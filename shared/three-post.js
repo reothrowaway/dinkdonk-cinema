@@ -1,20 +1,64 @@
 import * as T from 'three';
 
 // Resolve the HDR scene and its depth before drawing display-referred cards.
-export function roomPass(renderer){
+export function roomPass(renderer,agx=null){
+  if(agx){
+    agx.flipY=false;
+    agx.generateMipmaps=false;
+    agx.minFilter=agx.magFilter=T.LinearFilter;
+  }
   // Gather only the model's light. The screen-space pass has no reference inputs.
   const hdr=new T.WebGLRenderTarget(1920,1080,{type:T.HalfFloatType,samples:4,
    depthTexture:new T.DepthTexture(1920,1080),
    generateMipmaps:true,minFilter:T.LinearMipmapLinearFilter});
   const post=new T.Scene(),flat=new T.OrthographicCamera(-1,1,1,-1,0,1);
+  // Keep the entire halo chain on the scene pixel grid. The five separable
+  // passes double their tap spacing and retain the compact filament core.
+  const buffer=()=>new T.WebGLRenderTarget(1920,1080,{type:T.HalfFloatType,depthBuffer:false});
+  const ping=buffer(),pong=buffer(),core=buffer(),glare=new T.Scene();
+  const blurMaterial=new T.ShaderMaterial({
+   depthTest:false,depthWrite:false,toneMapped:false,
+   uniforms:{image:{value:null},stepUV:{value:new T.Vector2()},threshold:{value:false}},
+   vertexShader:`varying vec2 coord;
+    void main(){coord=uv;gl_Position=vec4(position.xy,0.,1.);}`,
+   fragmentShader:`varying vec2 coord;
+    uniform sampler2D image;
+    uniform vec2 stepUV;
+    uniform bool threshold;
+    vec3 tap(float k){
+     vec3 c=textureLod(image,coord+k*stepUV,0.).rgb;
+     return threshold?c*smoothstep(.018,.19,max(c.r,max(c.g,c.b))):c;
+    }
+    void main(){
+     vec3 color=.375*tap(0.)+.25*(tap(1.)+tap(-1.))+.0625*(tap(2.)+tap(-2.));
+     gl_FragColor=vec4(color,1.);
+    }`
+  });
+  glare.add(new T.Mesh(new T.PlaneGeometry(2,2),blurMaterial));
+  function blur(){
+    const {width:w,height:h}=hdr;
+    core.setSize(w,h);ping.setSize(w,h);pong.setSize(w,h);
+    const u=blurMaterial.uniforms;
+    for(const radius of [1,2,4,8,16]){
+      u.image.value=radius===1?hdr.texture:radius===4?core.texture:pong.texture;
+      u.threshold.value=radius===1;
+      u.stepUV.value.set(radius/w,0);
+      renderer.setRenderTarget(ping);renderer.render(glare,flat);
+      u.image.value=ping.texture;u.threshold.value=false;
+      u.stepUV.value.set(0,radius/h);
+      renderer.setRenderTarget(radius===2?core:pong);renderer.render(glare,flat);
+    }
+  }
+
   const grade=new T.ShaderMaterial({
    depthFunc:T.AlwaysDepth,depthWrite:true,
-   uniforms:{src:{value:hdr.texture},bg:{value:new T.Color()},strength:{value:.26},
+   uniforms:{agx:{value:agx},lobby:{value:false},core:{value:core.texture},halo:{value:pong.texture},src:{value:hdr.texture},bg:{value:new T.Color()},strength:{value:.26},
     depthMap:{value:hdr.depthTexture},inv:{value:new T.Matrix4()},occlusion:{value:1}},
    vertexShader:`varying vec2 coord;
    void main(){coord=uv;gl_Position=vec4(position.xy,0.,1.);}`,
    fragmentShader:`varying vec2 coord;
-   uniform sampler2D src;
+   uniform sampler2D src,halo,core,agx;
+   uniform bool lobby;
    uniform vec3 bg;
    uniform float strength;
    uniform float occlusion;
@@ -48,9 +92,21 @@ export function roomPass(renderer){
    void main(){
     gl_FragDepth=texture2D(depthMap,coord).x;
     vec4 pixel=textureLod(src,coord,0.);
-    vec3 glow=.24*gather(2.)+.34*gather(3.)+.26*gather(4.)+.16*gather(5.);
-    gl_FragColor=vec4(pixel.rgb*contact()+glow*strength,1.);
-    #include <tonemapping_fragment>
+    vec3 glow=lobby
+      ? mix(texture2D(halo,coord).rgb,texture2D(core,coord).rgb,.66)
+      : .24*gather(2.)+.34*gather(3.)+.26*gather(4.)+.16*gather(5.);
+    gl_FragColor=vec4(pixel.rgb*(lobby?1.:contact())+glow*strength,1.);
+    if(lobby){
+     // Blender 5.2.3 display transform sampled on a 64^3 RGB lattice.
+     // Each blue slice occupies 64 rows. Interpolate between adjacent slices.
+     vec3 q=clamp((log2(max(gl_FragColor.rgb*toneMappingExposure,vec3(1e-8)))+14.)/22.,0.,1.)*63.;
+     vec2 st=(q.rg+vec2(.5,.5+64.*floor(q.b)))/vec2(64.,4096.);
+     vec4 low=textureLod(agx,st,0.);
+     vec4 high=textureLod(agx,st+vec2(0.,1./64.),0.);
+     gl_FragColor.rgb=sRGBTransferEOTF(mix(low,high,fract(q.b))).rgb;
+    }else{
+     #include <tonemapping_fragment>
+    }
     gl_FragColor.rgb+=bg*(1.-pixel.a);
     #include <colorspace_fragment>
    }`
@@ -62,7 +118,9 @@ export function roomPass(renderer){
   renderer.setClearColor(0,0);
   const corridor=new T.Color(0x0a0d10);
   return (scene,camera,aud,down,stops=0,part='')=>{
-    renderer.toneMappingExposure=2**stops;
+    const lobby=!!agx&&!aud&&!part;
+    grade.uniforms.lobby.value=lobby;
+    renderer.toneMappingExposure=2**(stops+(lobby ? .25 : 0));
     hdr.setSize(renderer.domElement.width,renderer.domElement.height);
     grade.uniforms.bg.value.setHex(aud?0x0c0d10:0x090a10).lerp(dark,aud?down:0);
     const bg=grade.uniforms.bg.value;
@@ -72,6 +130,7 @@ export function roomPass(renderer){
     grade.uniforms.inv.value.copy(camera.projectionMatrixInverse);
     renderer.setRenderTarget(hdr);
     renderer.render(scene,camera);
+    if(lobby)blur();
     renderer.setRenderTarget(null);
     renderer.render(post,flat);
   };

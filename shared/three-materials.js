@@ -129,7 +129,8 @@ export function materialLibrary(renderer,glbUrl){
       ]):[];
       const sampler=t=>({value:t||black});
       return new T.ShaderMaterial({...flags,toneMapped:true,
-        defines:{...(ink?{PRINTED:1}:{}),...(spec.finish?{['FINISH_'+spec.finish]:1}:{}),...(dim||name.startsWith('B-')?{THEATER:1}:{})},
+        defines:{...(data.phaseZero?{LINKED_LOBBY:1}:{}),
+          ...(ink?{PRINTED:1}:{}),...(spec.finish?{['FINISH_'+spec.finish]:1}:{}),...(dim||name.startsWith('B-')?{THEATER:1}:{})},
         uniforms:{...uniforms,alpha:{value:flags.opacity},base:sampler(base),light:sampler(light),gloss:sampler(gloss),
           emit:sampler(emit),ink:sampler(ink),dimBase:sampler(dimBase),dimLight:sampler(dimLight),
           dimGloss:sampler(dimGloss),dimEmit:sampler(dimEmit)},
@@ -164,7 +165,11 @@ export function materialLibrary(renderer,glbUrl){
             if(printColor.a<.1)discard;
             color=mix(color,printColor.rgb,printColor.a);
           #endif
-          vec3 diffuse=color*(4.*decodeMap(illumination,lightUV)*gain+fill*mix(.17,.052,dim));
+          #ifdef LINKED_LOBBY
+           vec3 diffuse;
+          #else
+           vec3 diffuse=color*(4.*decodeMap(illumination,lightUV)*gain+fill*mix(.17,.052,dim));
+          #endif
           vec3 specular=4.*glossGain*decodeMap(sheen,lightUV);
           vec3 glow=16.*emitGain*decodeMap(emission,lightUV);
           #ifdef THEATER
@@ -219,8 +224,46 @@ export function materialLibrary(renderer,glbUrl){
             diffuse+=top*pool*vec3(.096,.057,.032);
             diffuse+=top*inside*vec3(.012,.006,.003);
            #endif
+          #elif defined(LINKED_LOBBY)
+           // The Christmas room already includes the linked direct and indirect passes.
+           diffuse=color*4.*decodeMap(illumination,lightUV)*gain;
+           // Retain the baked shading on the individual materials. Some
+           // miniature bulbs are smaller than a texel on the emission sheet.
+           #ifdef FINISH_firlight
+            glow=max(glow,emitGain*vec3(5.,2.05,.44));
+           #elif defined(FINISH_redglass)
+            diffuse*=vec3(16.,.3,.16);
+           #elif defined(FINISH_goldglass)
+            diffuse*=vec3(18.,3.2,.35);
+           #elif defined(FINISH_needle)
+            diffuse*=vec3(1.7,1.43,1.);
+           #elif defined(FINISH_lamp) || defined(FINISH_fairy)
+            glow=max(glow,emitGain*vec3(3.2,1.34,.38));
+           #elif defined(FINISH_skylight)
+            glow=max(glow,emitGain*vec3(1.5,.63,.24));
+           #elif defined(FINISH_tube)
+            glow*=1.8;
+           #elif defined(FINISH_cyan)
+            glow=max(glow,emitGain*vec3(.6,2.4,3.8));
+           #elif defined(FINISH_festive)
+            glow*=1.85;
+           #elif defined(FINISH_snow) || defined(FINISH_ridge)
+            // Compensate for absorption in the layered snow material.
+            diffuse*=vec3(1.32,1.38,1.51);
+           #elif defined(FINISH_masonry)
+            diffuse*=vec3(.72,.60,.60);
+           #elif defined(FINISH_asphalt)
+            specular*=.7;
+           #elif defined(FINISH_walksnow)
+            if(max(color.r,max(color.g,color.b))<.0005)discard;
+            specular*=.63;
+           #elif defined(FINISH_billboard)
+            // Both cutout decals lack the diffuse pass of their backing.
+            diffuse=max(diffuse,color*.64);
+           #endif
+
           #else
-           // Interior practicals and cool skylight. Keep these coordinates in
+           // Legacy route A only. Keep these coordinates in
            // model space so the lighting holds when the camera leaves the route.
            vec3 n=normalize(cross(dFdx(local),dFdy(local)));
            float top=max(n.y,0.);
