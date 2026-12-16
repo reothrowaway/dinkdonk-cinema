@@ -1,0 +1,182 @@
+import * as T from 'three';
+import {auditoriumCards} from './three-aud-cards.js';
+
+// Two independent sets of globals, CSS, room subscriptions and settings. The
+// embedded document owns only the live UI and simulation. The same canvas,
+// depth buffer, renderer and GLBs travel between both stages.
+async function controller(api) {
+  const response = await fetch('auditorium.html');
+  if (!response.ok) throw Error('Missing auditorium UI');
+  const source = new DOMParser().parseFromString(await response.text(), 'text/html');
+  source.querySelectorAll('script').forEach(el => el.remove());
+  const frame = document.createElement('iframe');
+  frame.title = 'Screen 1';
+  frame.style.cssText = 'position:fixed;inset:0;width:100%;height:100%;border:0;opacity:0;pointer-events:none';
+  document.body.append(frame);
+  const win = frame.contentWindow, doc = frame.contentDocument;
+  // Opening from this page gives core, cinema and the atlas the same origin,
+  // query (everyone, relay, fps, etc.) and path as the main document.
+  doc.open();
+  doc.write('<!doctype html><html lang="en"><head></head><body></body></html>');
+  doc.close();
+  Object.assign(win, {worldHall:api, DD_ROOM_PAGE:'auditorium', DD_ROOM_CAPS:'vote'});
+  if (window.obsstudio) {
+    win.obsstudio = window.obsstudio;
+    doc.documentElement.classList.add('obs');
+  }
+  doc.head.append(...source.querySelectorAll('style,link[rel=stylesheet]'));
+  doc.body.append(source.getElementById('stage'));
+  const css = doc.createElement('style');
+  css.textContent = `
+    html,body,#stage {background:transparent!important}
+    #three-room {position:absolute;inset:0;width:1920px;height:1080px}
+    #stage.travelling > :not(#three-room) {display:none!important}
+    .film-aperture #cam {clip-path:var(--film-world-clip);will-change:auto}
+  `;
+  doc.head.append(css);
+  await Promise.all(['fps-cap','house-notice','obs-look-director','page-look','core','cinema',
+    'auditorium-items','gl-emotes','three-aud-life','scene-filter-menu'].map(name => new Promise((resolve,reject) => {
+    const script = doc.createElement('script');
+    script.src = 'shared/'+name+'.js';
+    script.async = false;
+    script.dataset.room = 'auditorium';
+    script.onload = resolve;
+    script.onerror = () => reject(Error('Missing auditorium script '+name));
+    doc.body.append(script);
+  })));
+  if (!win.DD_AUD || !api.read) throw Error('Auditorium initialization failed');
+  window.DD_AUD = win.DD_AUD;
+  Object.defineProperty(window,'auditoriumEvents',{get:()=>win.auditoriumEvents});
+  return {frame,win,stage:doc.getElementById('stage')};
+}
+
+export async function connectAuditorium(world,q) {
+  const {renderer,camera,controls,flight,audRoot} = world;
+  const canvas = renderer.domElement, lobby = canvas.parentElement, home = canvas.nextSibling;
+  const root = audRoot.getObjectByName('audRoot'), screen = root.getObjectByName('Screen');
+  const doors = ['DoorL','DoorR'].map(name => root.getObjectByName(name));
+  const cards = auditoriumCards(renderer,window.GLEmotes,root);
+  const api = {cards,scene:cut,film:false,quad:null};
+  let target = q.get('room')==='aud' || q.get('room')==='auditorium' ? 'aud' : null;
+  let travelling = false, mounted = false, busy = false;
+  const {frame,win,stage} = await controller(api);
+
+  // The model's existing post pass restores scene depth. Replace the exact
+  // Screen triangles with premultiplied transparent black AFTER bloom, before
+  // the depth-tested foreground cards. No color key or rectangular CSS mask.
+  const aperture = new T.Scene();
+  const hole = new T.Mesh(screen.geometry,new T.ShaderMaterial({
+    side:T.DoubleSide, blending:T.NoBlending, depthWrite:false,
+    polygonOffset:true, polygonOffsetUnits:-4, polygonOffsetFactor:-1,
+    vertexShader:'void main(){gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}',
+    fragmentShader:'void main(){gl_FragColor=vec4(0.);}'
+  }));
+  hole.matrixAutoUpdate=false;
+  aperture.add(hole);
+  const projection = new T.Matrix4(), crop = new T.Matrix4(), point = new T.Vector3();
+  const pivot = new T.Matrix4();
+  function cut(name) {
+    if (['auditorium','aud','cinema','cut-to-cinema'].includes(name)) target='aud';
+    if (['lobby','cut-to-lobby'].includes(name)) target='lobby';
+  }
+  async function switchAtEnd(part) {
+    busy=true;
+    try {
+      if (!flight.row && part==='lobby') return;
+      if (!flight.row) await flight.play();
+      if (!flight.direction && !flight.row) throw Error('Route did not load');
+      flight.seek(part==='aud'?1600:1);
+      await flight.play({reverse:part==='lobby'});
+      // A hard return skips both the B root and the first frame of A.
+      if (part==='lobby') flight.update({x:960,y:540,z:1},performance.now());
+    } finally { busy=false; }
+  }
+  function mount(on) {
+    if (on===mounted) return;
+    mounted=on;
+    document.documentElement.classList.toggle('hall-on',on);
+    if (on) stage.prepend(canvas);
+    else lobby.insertBefore(canvas,home);
+    frame.style.opacity=on?'1':'0';
+    frame.style.pointerEvents=on?'auto':'none';
+  }
+  function prepare() {
+    if (!api.ready) return false;
+    if (target && !busy && !flight.loading) {
+      const next=target;
+      target=null;
+      if (next!==flight.part) switchAtEnd(next).catch(e=>console.error('[hall cut]',e));
+    }
+    const parked=flight.part==='aud';
+    const moving = !!flight.direction && !busy;
+    if (moving !== travelling) {
+      travelling=moving;
+      win.DD_AUD.camera(moving?'wide':null);
+    }
+    api.tick();
+    if (flight.inHall) world.setLights(api.fade());
+    // Preserve job 50's moving projection and job 53's roster speech in B.
+    const film=flight.inHall && win.document.documentElement.classList.contains('film-aperture');
+    mount(parked || film);
+    if (!mounted) {
+      if (api.film) { api.film=false; api.send(); }
+      return false;
+    }
+    stage.classList.toggle('travelling',!parked);
+    renderer.resetState();
+    const state=api.read();
+    renderer.resetState();
+    api.state=state;
+    if (parked) {
+      const ref=root.getObjectByName('RoomCamera');
+      ref.updateWorldMatrix(true,false);
+      camera.matrixWorld.copy(ref.matrixWorld);
+      camera.matrixWorldInverse.copy(ref.matrixWorldInverse);
+      camera.matrix.copy(camera.matrixWorld);
+      camera.matrix.decompose(camera.position,camera.quaternion,camera.scale);
+      const {x,y,z}=state.cam;
+      crop.set(z,0,0,(960-x)*z/960, 0,z,0,(y-540)*z/540, 0,0,1,0, 0,0,0,1);
+      camera.projectionMatrix.multiplyMatrices(crop,ref.projectionMatrix);
+      camera.projectionMatrixInverse.copy(camera.projectionMatrix).invert();
+      camera.near=ref.near; camera.far=ref.far;
+      controls.viewProjection.multiplyMatrices(camera.projectionMatrix,camera.matrixWorldInverse);
+      const g=state.hinges;
+      if (g) doors.forEach((door,i)=>{
+        const x=g.hinges_u[i],v=g.plane_v;
+        door.matrixAutoUpdate=false;
+        door.matrix.makeTranslation(x,0,v).multiply(pivot.makeRotationY(i?-state.door:state.door))
+          .multiply(pivot.makeTranslation(-x,0,-v));
+        door.matrixWorldNeedsUpdate=true;
+      });
+    }
+    // The flight helper appends a CanvasTexture plane to each screen.
+    // Parked views use the original live slides. Film never uses that plane.
+    const active=parked?audRoot:world.scene.children.find(o=>o.visible && o.getObjectByName('Screen'));
+    const face=active?.getObjectByName('Screen');
+    for (const mesh of face?.parent.children || []) {
+      if (mesh.material?.map?.isCanvasTexture) mesh.visible=false;
+    }
+    screen.updateWorldMatrix(true,false);
+    hole.matrix.copy(screen.matrixWorld);
+    hole.matrixWorldNeedsUpdate=true;
+    projection.multiplyMatrices(camera.projectionMatrix,camera.matrixWorldInverse).multiply(screen.matrixWorld);
+    const scale=Math.min(innerWidth/1920,innerHeight/1080);
+    const {u,zpx_world:h,v}=state.layout.screen;
+    api.quad=[[u[0],h[1]],[u[1],h[1]],[u[1],h[0]],[u[0],h[0]]].map(([x,y])=>{
+      point.set(x,y/Math.sqrt(5400),v).applyMatrix4(projection);
+      return [+(innerWidth/2+960*scale*point.x).toFixed(2),+(innerHeight/2-540*scale*point.y).toFixed(2)];
+    });
+    api.film=state.film;
+    api.send();
+    return true;
+  }
+  function draw() {
+    if (api.film) {
+      const clear=renderer.autoClear;
+      renderer.autoClear=false;
+      try { renderer.render(aperture,camera); } finally { renderer.autoClear=clear; }
+    }
+    cards.draw(api.state,camera,Math.min(1,2**flight.stops));
+  }
+  return {api,win,prepare,draw,cut,get active(){return mounted;}};
+}

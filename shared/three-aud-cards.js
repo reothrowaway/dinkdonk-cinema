@@ -1,0 +1,187 @@
+import * as T from 'three';
+// Atlas sampling, tiles, procedural glows and premultiplied batching from gl-room.js.
+// Replace the plate and slice lookup with the depth restored by the world post pass.
+  const VS_SPRITE = `#version 300 es
+    in vec3 aPos; in vec2 aUv; in vec2 aLocal; in vec4 aMisc; in vec3 aClip; in vec2 aExtra;
+    uniform mat4 vp;
+    out vec2 vUv; out vec2 vLocal; flat out vec4 vMisc; flat out vec3 vClip; flat out vec2 vExtra;
+    void main() {
+      gl_Position = vp * vec4(aPos,1.);
+      vUv = aUv; vLocal = aLocal; vMisc = aMisc; vClip = aClip; vExtra = aExtra;
+    }`;
+  // vMisc: z_index, alpha, brightness, kind
+  const FS_SPRITE = `#version 300 es
+    precision highp float; out vec4 o;
+    uniform sampler2D uAtlas;
+    in vec2 vUv; in vec2 vLocal; flat in vec4 vMisc; flat in vec3 vClip; flat in vec2 vExtra;
+    void main() {
+      vec4 c;
+      if (vMisc.w > 1.5 && vMisc.w < 2.5) {   // a lit/dark tile pair (the item sheets' two rows), mixed by the house level: plus-lighter of
+        // lit x (1 - h) and dark x h inside the tile, as the page's .aud-up / .aud-down
+        if (vLocal.y > vClip.x + vClip.y * (vLocal.x - vClip.z)) discard;
+        c = texture(uAtlas, vUv) * (1.0 - vExtra.y) + texture(uAtlas, vUv + vec2(0.0, vExtra.x)) * vExtra.y;
+        c.rgb *= vMisc.z;
+      } else if (vMisc.w > 2.5) {   // procedural glows, vUv 0..1 over their box
+        float r = length(vUv * 2.0 - 1.0);
+        bool gold = vMisc.w < 3.5 || (vMisc.w > 4.5 && vMisc.w < 5.5);
+        if (vMisc.w < 4.5) {   // aura: radial-gradient(closest-side, c0, c1 50%, c2 0) (the page's .w .aura)
+          vec4 c0 = gold ? vec4(1.0, 0.839, 0.353, 0.5) : vec4(0.784, 0.549, 1.0, 0.5);
+          vec4 c1 = gold ? vec4(1.0, 0.745, 0.196, 0.34) : vec4(0.627, 0.353, 0.941, 0.34);
+          vec4 c2 = gold ? vec4(1.0, 0.667, 0.118, 0.0) : vec4(0.549, 0.235, 0.902, 0.0);
+          vec4 s = r < 0.5 ? mix(c0, c1, r / 0.5) : mix(c1, c2, clamp((r - 0.5) / 0.5, 0.0, 1.0));
+          c = vec4(s.rgb * s.a, s.a);
+        } else {   // sparkle: a 4 px dot with a 5 px glow (box-shadow 0 0 5px 2px), vUv over a 14 px box
+          vec3 core = gold ? vec3(1.0, 0.984, 0.878) : vec3(0.965, 0.925, 1.0);
+          vec3 glow = gold ? vec3(1.0, 0.863, 0.431) : vec3(0.784, 0.588, 1.0);
+          float d = r * 7.0;   // px from the centre
+          float a = d < 2.0 ? 1.0 : 0.9 * exp(-pow(max(d - 2.0, 0.0) / 2.5, 2.0));
+          vec3 col = d < 2.0 ? core : glow;
+          c = vec4(col * a, a);
+        }
+      } else if (vMisc.w > 0.5) {   // contact shadow: radial-gradient(closest-side, rgba(0,0,0,.5), transparent)
+        float r = length(vUv * 2.0 - 1.0);
+        c = vec4(0.0, 0.0, 0.0, 0.5 * clamp(1.0 - r, 0.0, 1.0));
+      } else {
+        if (vLocal.y > vClip.x + vClip.y * (vLocal.x - vClip.z)) discard;
+        c = texture(uAtlas, vUv);
+        c.rgb *= vMisc.z;
+      }
+      if (c.a * vMisc.y < .002) discard;
+      o = c * vMisc.y;
+    }`;
+  const FLOATS = 3 + 2 + 2 + 4 + 3 + 2;
+  const NOCLIP = [1e9, 0, 0];
+export function auditoriumCards(renderer,atlas,root) {
+    const gl=renderer.getContext();
+    renderer.resetState();
+    const compile = (vs, fs) => {
+      const p = gl.createProgram();
+      for (const [type, src] of [[gl.VERTEX_SHADER, vs], [gl.FRAGMENT_SHADER, fs]]) {
+        const s = gl.createShader(type);
+        gl.shaderSource(s, src); gl.compileShader(s);
+        if (!gl.getShaderParameter(s, gl.COMPILE_STATUS)) throw new Error(gl.getShaderInfoLog(s));
+        gl.attachShader(p, s);
+      }
+      gl.linkProgram(p);
+      if (!gl.getProgramParameter(p, gl.LINK_STATUS)) throw new Error(gl.getProgramInfoLog(p));
+      p.loc = {};
+      const n = gl.getProgramParameter(p, gl.ACTIVE_UNIFORMS);
+      for (let i = 0; i < n; i++) { const u = gl.getActiveUniform(p, i); p.loc[u.name] = gl.getUniformLocation(p, u.name); }
+      return p;
+    };
+    const spriteProg = compile(VS_SPRITE, FS_SPRITE);
+    const spriteBuf = gl.createBuffer();
+    const spriteVao = gl.createVertexArray();
+    gl.bindVertexArray(spriteVao);
+    gl.bindBuffer(gl.ARRAY_BUFFER, spriteBuf);
+    let off = 0;
+    for (const [name, n] of [['aPos', 3], ['aUv', 2], ['aLocal', 2], ['aMisc', 4], ['aClip', 3], ['aExtra', 2]]) {
+      const loc = gl.getAttribLocation(spriteProg, name);
+      if (loc >= 0) { gl.enableVertexAttribArray(loc); gl.vertexAttribPointer(loc, n, gl.FLOAT, false, FLOATS * 4, off * 4); }
+      off += n;
+    }
+    gl.bindVertexArray(null);
+    const emotes = atlas.create(gl, { cellH: 128, tag: 'glroom', retainPoses: true });
+    // auditorium.glTile applies 1.5 / 4096 on each edge. Keep its 1.5 texel
+    // inset even when the pose cache uses the larger texture.
+    const insetDelta = 1.5 / 4096 - 1.5 / (emotes.side || 4096);
+
+    const tex = (filter, mip) => {
+      const t = gl.createTexture();
+      gl.bindTexture(gl.TEXTURE_2D, t);
+      gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, mip ? gl.LINEAR_MIPMAP_LINEAR : filter);
+      gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, filter);
+      gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE);
+      gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE);
+      return t;
+    };
+    // pictures a sprite can draw from instead of the emote atlas (sprite.tex): loaded once per URL, mipmapped
+    const textures = new Map();
+    function texture(url) {
+      let e = textures.get(url);
+      if (e) return e;
+      e = { url, tex: null, w: 0, h: 0, ready: false, failed: false };
+      textures.set(url, e);
+      // (premultiplied like the atlas: the sprite shader and the blend expect it; ImageBitmaps ignore UNPACK_PREMULTIPLY)
+      fetch(url).then((r) => { if (!r.ok) throw new Error(`${url}: ${r.status}`); return r.blob(); })
+        .then((bl) => createImageBitmap(bl, { premultiplyAlpha: 'premultiply', colorSpaceConversion: 'none' })).then((b) => {
+        renderer.resetState();
+        gl.pixelStorei(gl.UNPACK_FLIP_Y_WEBGL,false);
+        e.tex = tex(gl.LINEAR, true);
+        gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, gl.RGBA, gl.UNSIGNED_BYTE, b);
+        gl.generateMipmap(gl.TEXTURE_2D);
+        e.w = b.width; e.h = b.height; b.close(); renderer.resetState(); e.ready = true;
+      }).catch(() => { e.failed = true; });
+      return e;
+    }
+    let data = new Float32Array(FLOATS * 6 * 512);
+    const stats = {sprites:0,draws:0};
+    const side = new T.Vector3(), vp = new T.Matrix4();
+    const unit = Math.sqrt(5400); // draft height pixels per meter
+    // Floor props only carry the live depth key. Solve P(u,v,h) and depthZ together.
+    function anchorOf(s,layout){
+      if(s.anchor)return s.anchor;
+      const {Ox,Oy,k}=layout.camera, div=layout.page_layers.key_z_divisor||90;
+      const x=(s.quad[0][0]+s.quad[3][0])/2, y=(s.quad[0][1]+s.quad[3][1])/2;
+      const diff=(x-Ox)/(60*k), sum=((s.z-1000)/100+(y-Oy)/(k*div))/(1+30/div);
+      return [(sum+diff)/2,(sum-diff)/2,30*sum-(y-Oy)/k,x,y];
+    }
+    function draw({sprites,layout},camera,light){
+      stats.draws=0;
+      renderer.resetState();
+      gl.viewport(0,0,gl.drawingBufferWidth,gl.drawingBufferHeight);
+      gl.enable(gl.DEPTH_TEST); gl.depthFunc(gl.LEQUAL); gl.depthMask(false); gl.disable(gl.CULL_FACE);
+      side.setFromMatrixColumn(camera.matrixWorld,0); side.y=0; side.normalize();
+      vp.multiplyMatrices(camera.projectionMatrix,camera.matrixWorldInverse).multiply(root.matrixWorld);
+      let n = 0;
+      const need = sprites.length * 6 * FLOATS;
+      if (data.length < need) data = new Float32Array(need * 1.5 | 0);
+      let o = 0;
+      for (const s of sprites) {
+        const [u,v,h,x,y]=anchorOf(s,layout);
+        const uv = s.uv || { u0: 0, v0: 0, u1: 1, v1: 1 };
+        const d = s.kind === 2 ? insetDelta : 0;
+        const U = [[uv.u0 - d, uv.v0 - d], [uv.u1 + d, uv.v0 - d], [uv.u0 - d, uv.v1 + d], [uv.u1 + d, uv.v1 + d]];
+        const loc = s.local || U;
+        const clip = s.clip || NOCLIP;
+        for (const k of [0, 1, 2, 2, 1, 3]) {
+          const p = s.quad[k];
+          const dx=(p[0]-x)/60, dy=(y-p[1])/(unit*layout.camera.k);
+          // Upright cards pivot about the foot. The contact patch lies on the floor.
+          const ground=s.kind===1, spread=ground ? dy*Math.sqrt(3) : 0;
+          data[o++] = u+side.x*dx+side.z*spread;
+          data[o++] = h/unit+(ground?.012:dy);
+          data[o++] = v+side.z*dx-side.x*spread;
+          data[o++] = U[k][0]; data[o++] = U[k][1]; data[o++] = loc[k][0]; data[o++] = loc[k][1];
+          data[o++] = s.z; data[o++] = s.alpha ?? 1; data[o++] = (s.bright ?? 1)*light; data[o++] = s.kind || 0;
+          data[o++] = clip[0]; data[o++] = clip[1]; data[o++] = clip[2];
+          data[o++] = s.dv || 0; data[o++] = s.house || 0;
+        }
+        n++;
+      }
+      if (n) {
+        emotes.flushMips();
+        gl.enable(gl.BLEND);
+        gl.blendFunc(gl.ONE, gl.ONE_MINUS_SRC_ALPHA);
+        gl.useProgram(spriteProg);
+        gl.uniformMatrix4fv(spriteProg.loc.vp,false,vp.elements);
+        gl.uniform1i(spriteProg.loc.uAtlas, 0);
+        gl.bindVertexArray(spriteVao);
+        gl.bindBuffer(gl.ARRAY_BUFFER, spriteBuf);
+        gl.bufferData(gl.ARRAY_BUFFER, data.subarray(0, o), gl.STREAM_DRAW);
+        // one draw per run of sprites that share a picture (the atlas, or a sprite's own texture)
+        gl.activeTexture(gl.TEXTURE0);
+        let from = 0, cur;
+        for (let i = 0; i <= n; i++) {
+          const t = i < n ? (sprites[i].tex?.ready ? sprites[i].tex.tex : emotes.tex) : null;
+          if (i && t !== cur) { gl.bindTexture(gl.TEXTURE_2D, cur); gl.drawArrays(gl.TRIANGLES, from * 6, (i - from) * 6); from = i; stats.draws++; }
+          cur = t;
+        }
+      }
+      gl.bindVertexArray(null);
+      stats.sprites=n;
+      renderer.resetState();
+    }
+    renderer.resetState();
+    return {draw,emotes,texture,stats};
+}

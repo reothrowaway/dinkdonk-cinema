@@ -334,6 +334,8 @@
   #stage.gl-lobby2 :is(.artov,.doorglow,.veh,.mqtext,.led,.tvscr,.wetsign,.poll-render-layer,.pigeon,.gnome,.menut,
     .items-j6,.items-fixture,.items-bridge,.items-haze,.sbeam,.ltv,[data-item]:not(.gl-performer *)) { display:none !important; }
   #three-room { position:absolute; inset:0; width:1920px; height:1080px; }
+  html.hall-on, html.hall-on body { background:transparent!important; }
+  html.hall-on #stage { opacity:0; pointer-events:none; }
   #stage.route-view > :not(#three-room):not(#room-loading):not(#bubbles) { visibility:hidden!important; }
   #stage.aud-view > :not(#three-room):not(#room-loading) { display:none!important; }
   #stage.model-room #cam { visibility:hidden; pointer-events:none; }
@@ -653,7 +655,19 @@
   const wantWorld = q.get('glroom') !== '0';
   const XMAS = q.get('xmas') !== '0';
   const modelRoom = q.get('plate') !== '1';
-  let threeWorld = null, pendingFlight = null;
+  let threeWorld = null, pendingFlight = null, hall = null;
+  const bothRooms = modelRoom && q.get('model') !== 'p1';
+  // The panel's two hard cuts go to the bridge alone. Follow the resulting
+  // program scene, ignoring warm-up visibility changes and unrelated scenes.
+  let pendingCut = null;
+  function cutRoom(name) {
+    if (hall) hall.cut(name);
+    else pendingCut = name;
+  }
+  if (bothRooms) window.addEventListener('obsSceneChanged', ({detail}) => {
+    if (detail?.name === 'DinkDonk Cinema') cutRoom('auditorium');
+    if (detail?.name === (q.get('lobbyScene') || 'DinkDonk Lobby')) cutRoom('lobby');
+  });
   if (modelRoom) {
     window.DD_FLY_PLAY = (options = {}) => {
       if (!threeWorld || loading) { pendingFlight = options; return; }
@@ -681,8 +695,14 @@
         return fallbackWorld('no matching depth bake');
       }
       const [mod, three] = await Promise.all([import(modelRoom?'./shared/three-crowd.js':'./shared/gl-lobby2.js'),import(modelRoom?'./shared/three-model.js':'./shared/three-world.js')]);
+      const worldQuery = new URLSearchParams(q);
+      if (bothRooms) {
+        worldQuery.delete('room'); // start the dual-root rig even on a direct auditorium link
+        // Establish the alpha-capable framebuffer before the opaque lobby requests its context.
+        $('three-room').getContext('webgl2',{alpha:true,premultipliedAlpha:true,antialias:true,depth:true,powerPreference:'high-performance'});
+      }
       const initRoom = three.createThreeWorld({
-        canvas:$('three-room'), art, shots, traffic, sirens, weather, dir:ART, plate:artImgs[0][1], q, fail:fallbackWorld,
+        canvas:$('three-room'), art, shots, traffic, sirens, weather, dir:ART, plate:artImgs[0][1], q:worldQuery, fail:fallbackWorld,
         density:()=>Math.max(dpr(),scale*devicePixelRatio*cam.z)
       });
       const room=modelRoom?await initRoom:null;
@@ -703,6 +723,11 @@
           world, traffic, police:POLICE, sirens }
       });
       [threeWorld,glWorld] = await Promise.all([initRoom,modReady]);
+      if (bothRooms) {
+        const {connectAuditorium} = await import('./shared/three-aud.js');
+        hall = threeWorld.hall = await connectAuditorium(threeWorld,q);
+        if (pendingCut) { hall.cut(pendingCut); pendingCut = null; }
+      }
       window.__threeRoom = threeWorld;
       if (loading) preloadStreet();
       window.__glLobby2 = { stats: () => ({...glWorld.stats(),draws:glDraws,flying:glFlying || !!threeWorld.flight?.direction}) };
@@ -741,7 +766,13 @@
     for (const w of pairedDoubles.values()) actors.push(w);
     for (const key in staff) actors.push(staff[key]);
     if (mopper) actors.push(mopper);
-    try { threeWorld.draw(cam,scale,t); glDraws++; if (!threeWorld.aud) glWorld.draw({actors,cam,scale,t,standee:glStandee}); }
+    try {
+      const inHall = hall?.prepare(t);
+      threeWorld.draw(cam,scale,t);
+      glDraws++;
+      if (inHall) hall.draw();
+      else if (!threeWorld.aud) glWorld.draw({actors,cam,scale,t,standee:glStandee});
+    }
     catch (error) { fallbackWorld(error); }
   }
   const NAME_MODES = ['always', 'recent', 'off'];
@@ -7842,6 +7873,8 @@ void main() {
       case 'gag': if (!inRoom()) { if (lobbyEvents) void lobbyEvents.play('restroom-gag').catch(console.error); else if (timedEventsEnabled) { const pair = pickGagPair(); if (pair) startGag(...pair); } } break;   // (test hook; the room sends a 'gag' event)
       case 'fly': window.DD_FLY_PLAY?.({reverse:c.reverse}); break;
       case 'flyback': window.DD_FLY_PLAY?.({reverse:true}); break;
+      case 'scene': case 'cut': cutRoom(c.value); break;
+      case 'cut-to-lobby': case 'cut-to-cinema': cutRoom(c.cmd); break;
       case 'settings':   // the panel's scene settings (on connect and on every change)
         applySettings(c.values, c.serverTime);
         break;
