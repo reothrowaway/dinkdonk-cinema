@@ -5544,3 +5544,45 @@ merge left PROGRESS.md alone because another session had uncommitted lines in it
 SHA-256. Zip rebuilt (sha256 e82794bcad86ca98…); fresh-extract smoke: auditorium revealed at 11.4 s with 7 seated, lobby
 GL revealed at 7.8 s, no page errors. Worktree and branch removed (merged). Open: the intermittent long gap while the
 auditorium lights go down (seen before this job, still there).
+
+## 16 Dec 2026 - three.js world P0 started: Astra job 43 (Claude)
+
+Owner: "Start P0". Branch `experimental/threejs-world`, worktree `../standby-3d` (pushed, 9ba16943). Claude: research
+report and notes committed on the branch, three r187 vendored (same bytes as the club's), `.glb/.gltf/.bin/.ktx2/.wasm`
+MIME types in the branch copies of `standby-server.js` and `web/server.js` (not live), lobby parity checklist
+`roxy3d/THREEJS-PARITY-LOBBY.md`. Astra job 43 (`roxy3d/ASTRA-43-threejs-p0.md`, session
+01a27f5c-7a2a-7791-b01e-e5baf4a4e804, GPT-6.3 Astra high; runner `roxy3d/tools/astra-job.sh` on the branch): copy and
+hash the Christmas sources from the NAS worktree, check them against the live plates, inventory scenes and route,
+probe OBS's browser (portable QA OBS + headless Edge), one local 4096 test bake with time and estimate. Codex weekly
+14% at start. Nothing live changed.
+
+## 16 Dec 2026 - three.js world P0: Astra job 43 done except the test bake (Claude, Astra)
+
+Job 43 (session 01a27f5c-7a2a-7791-b01e-e5baf4a4e804) plus one follow-up after an independent Opus review; notes
+`roxy3d/NOTES-43-threejs-p0.md` on `experimental/threejs-world` (pushed). Astra: 40 Christmas sources copied from the
+NAS worktree into the branch's ignored `roxy3d/three/src/` with a SHA-256 manifest (verify compares, never rewrites);
+lobby master for P1 = `xmasdoors30/xmas_doors30b.blend` (job 30 doors; cheap preview lines up with lit_bg@2x at 0 px,
+11.5/255 mean error from foreground groups and snow light), auditorium `xmas/styled_xmas_aud03.blend` (draft 16, 8.5),
+flight `fly/v12-xmas/round03/production_A` + `round02/production_B`: all 1,600 poses match the Godot route, hard cut
+in darkness at A1100 -> B1 confirmed, route geometry confirmed in view at four camera positions; depth maps reproduced
+byte-for-byte. OBS probe (portable OBS 32.2.2, CEF 127): WebGL2, BC7/S3TC, parallel shader compile, GPU timer queries,
+ImageDecoder (128 AlienPls GIF frames, 15 cpMOP WebP frames, right timing); WebGPU adapter null -> stay on WebGL2.
+P1b: keep both rooms resident, toggle visibility at the dark hand-off.
+**Test bake FAILED**: one 4096 corridor sheet, 64 samples: 50 s GPU sampling, then out of GPU memory at the OptiX
+denoise (peak 4,320 MiB of 6 GB) and a black EXR. Estimate 21-34 sheets, ~30-45 min a pass locally (1-3 h with
+margin), unproven. Retry needs the owner's word (asked: raw GPU bake + CPU denoise, or RunPod).
+Claude: parity checklist fixed after the review (Christmas: wet reflections off; combos, float reactions, tree visits,
+Santa gift run, shared-room protocol, smaller systems; zooms keep the projected plate). Nothing live changed.
+Owner, 16 Dec 2026: bakes for the three.js world run on **RunPod, budget EUR 10** for the job ("RunPod with budget",
+"€10 would be the budget"); per the 29 Nov rule every bake of this job that can run on RunPod runs there. Claude caps it
+at $10 total spend (RunPod bills USD). RunPod balance $3.71 at 16 Dec 16:20, no pods; the test bake is capped at $1.
+
+## 16 Dec 2026 - three.js world P0 done: RunPod test bake passed (Claude, Astra)
+
+Job 43b (same session 01a27f5c-…): the B60 corridor test sheet (4096², 64 samples) baked on one RunPod RTX 4090
+(US-IL-1, $0.89/h): bake 15 s, albedo/normal 19 s, OptiX denoise 1.3 s, peak VRAM 3,906 MiB, 5 min end to end incl.
+Blender install and download; raw and denoised EXRs valid (finite, non-black, hashes match, 0 Cycles errors). Spend
+$0.072 (balance $3.708 -> $3.635); Claude checked: 0 pods, 0 volumes, $0/h. Revised estimate for a full pass of 21-34
+sheets: ~18-34 min and ~$0.3-0.5 on RunPod (multi-worker scaling unmeasured). Evidence in the branch's ignored
+`roxy3d/three/p0/bake-runpod/` (REPORT.md). P0 gate met: sources open and match, probe passes, checklist reviewed,
+decisions 1-7 answered. Next: P1 lobby speed slice (owner's go).
