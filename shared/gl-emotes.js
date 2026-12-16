@@ -269,7 +269,9 @@
   const TINTS = { gold: 'sepia(1) saturate(3.4) hue-rotate(-12deg) brightness(1.12) contrast(1.05)',
     purple: 'sepia(1) saturate(3) hue-rotate(228deg) brightness(1.02) contrast(1.05)' };
   function create(gl, { cellH = 128, tag = 'gl-emotes', budget = 3.5, size, retainPoses = false, timeout = 6000 } = {}) {
-    const ATLAS = retainPoses && gl.getParameter(gl.MAX_TEXTURE_SIZE) >= 8192 ? 8192 : 4096;
+    // 4096² streaming by default: the 8192² pose store costs ~270 MiB more VRAM and the owner's 6 GB card runs near full
+    // on stream (job 38); it saved ~5 % CPU per draw at 30 fps (Claude, 16 Dec 2026). ?emoteatlas=8192 opts in.
+    const ATLAS = retainPoses && q.get('emoteatlas') === '8192' && gl.getParameter(gl.MAX_TEXTURE_SIZE) >= 8192 ? 8192 : 4096;
     // The auditorium can keep previously drawn poses on the GPU. Reserve
     // the final fifth for new faces and fall back to streaming as it fills.
     const retain = () => ATLAS > 4096 && ay + rowH <= 6500;
