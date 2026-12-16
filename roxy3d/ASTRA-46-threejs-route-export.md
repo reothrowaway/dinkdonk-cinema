@@ -61,6 +61,16 @@ Read decision 9 in the report. This changes step 4 and adds the lobby interior:
   3D model render vs the live plate upscaled, to show the 3D stays sharp where the plate pixelates.
 - Budget for this job is now **$5.00** of RunPod (total job cap $10; spent $0.07). Same canary-first rule.
 
+## Amendment 2 (owner, 16 Dec 2026, decision 10: full 3D everywhere; replaces decisions 1 and 9)
+
+Read decision 10 in the report. The page will show the 3D model at every view, like a game camera that can move and
+zoom anywhere; no plates are projected. So the bake scope is **every surface a free camera can see** in the lobby, the
+street and nearby buildings, the corridor and the auditorium (not only route- or zoom-visible surfaces), with the
+same split as Amendment 1 (lightmaps separate from high-resolution material textures; emissive maps for neon, signs,
+lights; LOD detail for close-up areas). Keep the room exports, the camera path and the look checks; the look check now
+also renders the wide lobby and auditorium views from the 3D model and compares them with the approved plates (they
+should read as the same rooms; report region errors). Budget for this job **$6.00** of RunPod (total cap $10).
+
 ## Keep
 
 - Nothing live changes; nothing shipped; no commit (Claude commits); no PROGRESS edit.

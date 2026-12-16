@@ -204,6 +204,14 @@ These answers override the recommendations and options below where they differ.
 9. **Zoom-ins use the 3D model** (owner, 16 Dec 2026: the plates pixelate when zoomed; "when we zoom in, we won't lose much detail ... we can use LOD"). Amends decision 1: the approved plate stays the picture at the wide view and light zooms (up to its native density, about 2x at 1080p); deeper director, peek and poll zooms cross-fade to the real 3D model. For sharpness up close, lighting is baked separately (lightmap, low frequency) from the surface colors (Blender material textures at high resolution, tiling where possible), with extra texture detail (LOD) for the director's zoom targets: poll screen, counters, posters, peek spots.
 8. **No speed, load or VRAM tests while building** (owner, later on 16 Dec 2026): the P1/P1b speed and memory gates and the job 45 real-load test move to **one final measurement phase after P6**, on the finished world, compared with the live rooms. Until then every phase gate is QA and look checks only.
 
+**Decision 10 (owner, 16 Dec 2026) replaces decisions 1 and 9: full 3D everywhere.** "My main idea is for this to
+be a full 3D thing ... as if it was just a camera from a video game where you can zoom in wherever ... and you can move
+in 3D space." The 3D model is what the page shows at every view, wide included; no plate is projected. Lighting is
+baked in Cycles on RunPod for the whole scene (lightmaps separate from high-resolution material textures, LOD for
+close-ups), animated lights become emissive materials with bloom, walkers are emote cards in the 3D scene with real
+depth (as in the 3D club). The wide view must read as the same lobby after look passes (P2), not match pixel for
+pixel. The plate-projection page from job 44 is a stepping stone (page logic, loop pack and export reuse).
+
 ## Decisions you still have to make (one at a time)
 
 Ask these in order, one per message. The recommended option comes first. Decision 1 comes before decision 4 for a reason. Decision 1 decides what gets exported and baked in P1. Decision 4 only decides where the auditorium sits, and placing both rooms in one world frame at export is just a transform that keeps every answer to 4 open.
