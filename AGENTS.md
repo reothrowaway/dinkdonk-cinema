@@ -86,6 +86,9 @@ to fill it, and look at it (screenshot) and at the browser console (it should sh
 - Short, concrete answers in American English. Dates look like "5 Nov 2026".
 - When a decision is needed, ask **one** question at a time and give options. Put the recommended option first.
 - Show results (a screenshot or one draft image) before moving on to the next thing.
+- **Post progress pictures during long jobs** (owner, 16 Dec 2026: "you really need to post images of the progress,
+  because this is how I catch if you're actually doing something"). At every check-in of a running job, send the
+  newest screenshots or renders, not only text. Briefs ask the job to save numbered progress pictures as it goes.
 - If you don't know a DGG meme, an emote, or what dinkdonk.mov is, search the web. Don't guess.
 - Log what you changed, and why, in `roxy3d/PROGRESS.md` (newest at the bottom, with the date). Queued owner
   requests live in `roxy3d/QUEUE-owner.md`.
