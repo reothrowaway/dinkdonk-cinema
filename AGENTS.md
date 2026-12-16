@@ -105,6 +105,12 @@ Sol or Terra, read GPT-6.3 Astra at high effort; the workflow, briefs, reviews a
 already running on another model finish on it, under the 90% stop. The 90% stop is the owner's (10 Dec 2026:
 "everything stops after 90% usage").
 
+**Fast mode until 31 Dec 2026** (owner, 16 Dec 2026: Fast is billed at the Standard rate until 1 Jan 2027, "we should
+use fast until January 1st ... Astra ... should be done on fast"). Until then every Codex job runs on the **Fast**
+service tier instead of normal speed: `-c 'service_tier="fast"' -c features.fast_mode=true` (both `tools/astra-job.sh`
+runners add it automatically before 1 Jan 2027). Wherever this file says "normal speed" or "default service tier", read
+Fast until then. From 1 Jan 2027 jobs go back to normal speed. Model, effort, the 90% stop and the workflow are unchanged.
+
 **At 90% or more Codex weekly usage, Claude Opus 5.5 does the work instead** (owner, 10 Dec 2026: "when codex is at 90%
 or more, opus 5.5 does it instead"). Work that would go to a Codex job (design, visual and Blender work included) is then
 done by Claude Opus 5.5, itself or through an Opus 5.5 subagent, from the same brief and with the same workflow. The
