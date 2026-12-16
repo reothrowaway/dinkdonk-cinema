@@ -5635,3 +5635,16 @@ close-up emotes, label fixes, per-frame allocations, game camera (WASD/dolly), b
 space, KTX2, no black meshes). Job 46 (session 01a27ff6-97eb-7252-b2e0-2914199647b4) baking on RunPod (RTX 4090):
 auditorium + route exports done and registered; first auditorium bake too dark (light linking lost when meshes were
 joined), being re-baked. Spend so far ~$0.26 of the job's $6.
+
+## 16 Dec 2026 - three.js: job 46 done, jobs 48-49 (Claude, Astra)
+
+Job 46 (session 01a27ff6-…) DONE: full-3D exports of lobby, auditorium and route with separate base-color, lightmap,
+gloss and emissive maps (26 bake sheets, 137 manifest entries verified), 1,600 route poses verified, auditorium
+registration 0.000038 px. RunPod $1.05 for the job ($1.14 incl. the P0 test; balance $2.56; Claude checked 0 pods, 0
+volumes, $0/h). Decoded textures 2.80 GiB (too much for the 6 GB card: job 49 must compress or stream). Lobby needs
+look passes (snow, reflections, holiday glow too bright/flat); auditorium close; close-ups much sharper than the old
+plates. Notes `roxy3d/NOTES-46-threejs-route.md`. Job 48 committed b3a59952 (world-space extras, 3D vehicles, game
+camera, bake-ready materials) + vendor loaders 30b8926d after an Opus review; job 49 (`ASTRA-49-threejs-wire-bakes.md`)
+started: wire the bakes into cinema-3d.html, auditorium in the same world, review fixes. Drive C: nearly full (~13 GB
+free): job 46 intermediates (route/linked, route/exact, a duplicate portable Blender) moved to
+Y:\Angelthump-archive\standby-3d\roxy3d\three\route (hash-checked).
