@@ -200,7 +200,8 @@ These answers override the recommendations and options below where they differ.
 4. **Move between rooms: A.** Replay route 97b (Christmas variant) live, with its hand-off in darkness.
 5. **OBS: A.** One browser source in one scene over the film capture; only T1 cuts to "Film fullscreen" (on a copy of the collection).
 6. **T1/T2/T3: B.** Rebuilt as live camera moves with the real chatters, not kept as videos.
-7. **Bakes:** one local test bake (one sheet) in P0 on the owner's OK; local vs RunPod is chosen from its real numbers.
+7. **Bakes: RunPod**, budget EUR 10 for the job (capped at $10). The local test bake ran out of GPU memory; the RunPod test passed ($0.07).
+8. **No speed, load or VRAM tests while building** (owner, later on 16 Dec 2026): the P1/P1b speed and memory gates and the job 45 real-load test move to **one final measurement phase after P6**, on the finished world, compared with the live rooms. Until then every phase gate is QA and look checks only.
 
 ## Decisions you still have to make (one at a time)
 

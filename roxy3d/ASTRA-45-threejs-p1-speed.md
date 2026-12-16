@@ -1,3 +1,5 @@
+> **Deferred (owner, 16 Dec 2026):** no speed tests while building; this runs once, on the finished world, after P6.
+
 # Astra job 45: three.js lobby speed gate under the owner's real load (P1 gate) (16 Dec 2026)
 
 Same session as job 44 (resume). Branch `experimental/threejs-world`, worktree `standby-3d`. Read first:
