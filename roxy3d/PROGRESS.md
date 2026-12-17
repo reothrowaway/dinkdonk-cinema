@@ -5764,3 +5764,13 @@ Astra job 77 (same session) changed `shared/three-lights.js`, `three-model.js` a
 - **Sign emote:** continuous neon tubes from the original Blender paths, in both bell poses.
 - **Director framing:** checked and matching (66 checks).
 The 3D road is still darker overall than the regular one. Branch commit is below. No live files changed and no perf tests were run.
+
+## 17 Dec 2026 · three.js port, job 77 snow rounds 2-3 (Claude + Astra)
+
+The owner on the road: keep the darker outside and match only how the lobby lights brighten the snow outside. Lit snow was "a
+weak spot, pay more attention to that".
+- **Round 2 (aec8486d):** warm pools on the banks, sidewalk, awning and snowman. The cafe lantern is back and the old BRIDGE OUT board is gone.
+- **Claude's review of round 2:** the banks were still faceted and too grey, and the road had no slush.
+- **Round 3 (commit below):** smooth continuous snowbanks with contact shadows, directional amber light on the lobby side and cool
+  shadow on the road side, and grey road slush with tire tracks and clumps that catch the light.
+- **Unchanged:** the night grade. **Still differs (Astra):** the bank crowns are a bit brighter and the snowman's amber rim is a bit stronger.
