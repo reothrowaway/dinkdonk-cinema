@@ -5871,3 +5871,8 @@ Backups are in `backups/2026-12-17-filter-default/`. AGENTS.md and web/README.md
   gap count swings 101-361 between runs of one build), so it stays opt-in. Kept (branch e9d5788e): a face-bank swap now
   frees the old sheet at once (`dispose()` in gl-emotes.js, three-faces.js), so at most two sheets are alive (the big
   store had peaked at 4.15 GB page VRAM with three). Hosted new3d copy not redeployed for this.
+- Lobby GPU profile (branch 58cddb09, `p82/RESULTS-lobby-gpu.md`): 3D lobby ~15 ms GPU per frame (scene ~10, glow
+  ~2.7, final pass ~2.1); the building model (5.9 M triangles) is most of the scene, with over-dense parts (nine snow
+  drifts at 118 k triangles each, tree, glass, claw). Built (bc552844): wide glow (radii 4-32) at half resolution and no
+  HDR mip chain for lobby frames: lobby 15.4 -> 12.9 ms (-16 %), auditorium 8.4 -> 7.7 ms (-9 %); look checked with
+  before/after stills. Open: simplify the over-dense meshes (Astra job), MSAA 4x -> 2x (owner's call).
