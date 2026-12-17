@@ -3802,33 +3802,48 @@
   }
   function bodiesInGL() { return !!glWorld; }
   function worldAssets() { return wantWorld && (ART_DIR === 'out10t' || ART_DIR === 'out10x9'); }
-  // Pack the clear carpet between the ticket and snack counters, before
-  // the tree. v <= 5.85 leaves a tile to the back rope at v = 6.895.
-  // At a given screen y, u+v is fixed. Intersect that row with the
-  // rectangle and size the whole cast to fit, including wide emotes.
+  const eventCounter = () => XMAS ? [4.45,5.15] : L.snack[Math.floor(L.snack.length / 2)]?.at;
+
+  // Sample the open carpet around the live director's portal. Stay
+  // between the counters and a tile short of the back rope (v=6.895).
+  // Reject overlaps in projection, where diagonal neighbors can stack.
   function returnMarks(count) {
-    const u0 = 4.7, u1 = 7.6, v0 = 4.92, v1 = 5.85;
-    for (let size = EH; ; size *= .95) {
-      const marks = [], gap = size * 1.32;
-      for (let y = OY + 30 * (u0 + v0) + gap / 4; y <= OY + 30 * (u1 + v1); y += gap) {
-        const sum = (y - OY) / 30;
-        const left = OX + 60 * (2 * Math.max(u0, sum - v1) - sum);
-        const right = OX + 60 * (2 * Math.min(u1, sum - v0) - sum);
-        const cols = 1 + Math.floor((right - left) / gap);
-        for (let i = 0; i < cols; i++) {
-          marks.push({ x: (left + right) / 2 + (i - (cols - 1) / 2) * gap, y, size });
+    const cx = clamp(eventCounter()[0] + 2.05, 6.5, 10.25);
+    const free = [];
+    let gap = Math.min(64, 106 / Math.sqrt(count));
+    while (free.length < count) {
+      // Prefer the first open spot. If the floor is crowded, take the
+      // widest gap sampled and fit the cast to that separation.
+      let best = null, clearance = -1;
+      for (let i = 0; i < 80 && clearance < gap; i++) {
+        const v = rand(4.9, 5.86);
+        const u = rand(cx - 1.77, Math.min(cx + 1.3, XMAS ? 13.32 - v : 10.9)); // train or bench
+        const [x,y] = P(u,v);
+        let room = gap;
+        for (const m of free) {
+          const dx = Math.abs(x - m.x), dy = Math.abs(y - m.y);
+          // Leave breathing room in every direction as well as enough
+          // space for the corners of square emotes on a diagonal.
+          room = Math.min(room, .85 * Math.hypot(dx, dy), Math.max(dx, dy));
         }
+        if (room > clearance) { best = { x, y }; clearance = room; }
       }
-      if (marks.length >= count) {
-        marks.length = count;
-        const xs = marks.map(m => m.x);
-        return {
-          free: marks.reverse(), // farthest row leaves the claw first
-          left: Math.min(...xs) - size / 2, right: Math.max(...xs) + size / 2,
-          top: marks.at(-1).y - size, bottom: marks[0].y
-        };
-      }
+      gap = clearance;
+      free.push(best);
     }
+    for (const m of free) {
+      m.size = gap * rand(.75,.84);
+      m.arrival = rand(.68,1);
+      m.height = rand(20,54);
+      m.spin = rand(-55,55);
+    }
+    return {
+      free,
+      left: Math.min(...free.map(m => m.x - m.size / 2)),
+      right: Math.max(...free.map(m => m.x + m.size / 2)),
+      top: Math.min(...free.map(m => m.y - m.size)),
+      bottom: Math.max(...free.map(m => m.y))
+    };
   }
   let landings = null;
 
@@ -3902,11 +3917,14 @@
         else scale = 0;
       }
       if (w.glLanding) {
-        const mark = w.glLanding, p = 1 - (1 - scale) ** 2;
-        x += (mark.x - x) * p;
-        y += (mark.y - y) * p - 36 * Math.sin(Math.PI * p);
-        scale *= Math.min(1, mark.size / Math.max(w.glWidth, w.glHeight));
-        lift = 0; tilt *= 1 - p; sq = 1; st = 0;
+        // Vary the flight time within the live cue's stagger. Each
+        // guest takes one arc and settles without jitter on the floor.
+        const mark = w.glLanding, p = Math.min(1, scale / mark.arrival);
+        const arc = p === 1 ? 0 : Math.sin(Math.PI * p);
+        x = (1 - p) * x + p * mark.x;
+        y = (1 - p) * y + p * mark.y - mark.height * arc;
+        scale = p * Math.min(1, mark.size / Math.max(w.glWidth, w.glHeight));
+        lift = 0; tilt = mark.spin * arc; sq = 1; st = 0;
       }
     } else {
       w.glSwallowed = false;
@@ -7960,7 +7978,7 @@ void main() {
         if (show.seconds >= 13.7) {
           tx = (landings.left + landings.right) / 2;
           ty = (landings.top + landings.bottom) / 2;
-          tz = Math.min(6.6, 1660 / (landings.right - landings.left), 870 / (landings.bottom - landings.top));
+          tz = Math.min(7.2, 1660 / (landings.right - landings.left), 870 / (landings.bottom - landings.top));
           // Rejoin the live pullback before walking plans take over.
           if (show.seconds >= 16) { tx = 960; ty = 540; tz = 1; }
         }
@@ -10042,7 +10060,7 @@ void main() {
           // shifts the middle counter to C. Keep both acts on clear carpet
           // without changing customer routes or the jukebox itself.
           juke: PROPS.on && (XMAS ? [7.95,4.1] : PROPS.jukeFront),
-          counter: XMAS ? [4.45,5.15] : L.snack[Math.floor(L.snack.length / 2)]?.at,
+          counter: eventCounter(),
           claw: PROPS.clawOn && PROPS.clawSpot,
           clawBusy: !!PROPS.clawBusy,
           ticket: L.windows[0]?.at,
