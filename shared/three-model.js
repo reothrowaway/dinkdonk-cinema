@@ -307,6 +307,7 @@ function splitDetail(o,parent,name,inside){
   }
   if(!selected.length)return;
   g.setIndex(new T.BufferAttribute(fixed.subarray(0,n),1));
+  if(!parent)return;
   const geo=new T.BufferGeometry();
   for(const [key,data] of Object.entries(g.attributes))geo.setAttribute(key,data);
   geo.setIndex(selected);
@@ -413,7 +414,7 @@ export async function createThreeWorld({canvas,q,fail,art,shots,traffic,sirens,w
   const winter=lights?await winterDetails(lobbyRoot,marquee,lights,url,fade):null;
   const groundHeight=aud?()=>0:heightField(lobbyRoot);
   const vehiclesModel=await extras;
-  const driveTraffic=vehiclesModel?vehicles(lobbyRoot,vehiclesModel.scene,traffic,sirens,groundHeight,preview):null;
+  const driveTraffic=vehiclesModel?vehicles(lobbyRoot,vehiclesModel.scene,traffic,sirens,groundHeight,preview,lights):null;
   const snow=aud?null:snowfall(lobbyRoot,weather);
   const stepDoors=aud?null:doorRig(lobbyRoot,art,shots);
   if(preview){

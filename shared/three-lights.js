@@ -48,6 +48,90 @@ function searchlight(root,x,y,z,length){
   };
 }
 
+// Recover the actual 36 x 30 paths from build_pass10_final.emote and
+// build_pass10_draft6. The atlas merges both circuits with the face and
+// loses portions of the thin cores. Keep each bend lit through the joint.
+function roofEmote(root,split,raised){
+  for(const name of ['Static','Glass'])root.getObjectByName(name)?.traverse(o=>{
+    if(o.isMesh&&o.visible&&/^doors-2[345]-/.test(o.material.name))
+      split(o,null,null,(x,y,z)=>x>3.81&&x<5.4&&y>4.24&&y<5.61&&z>-.606&&z<-.53);
+  });
+  const yellow=[8,5.1,.24],green=[1.05,7.,1.62],white=[6,7,5],dark=[.009,.014,.01],
+    lips=[5,.84,.09],gold=[10,5.15,.42];
+  const paths=[[
+    [yellow,.023,[8,15],[11,10],[15,3],[17,5],[19,10],[22,13],[25,15],[8,15]],
+    [yellow,.022,[1,29],[1,24],[4,23],[5,25],[13,25],[22,25],[23,29]],
+    [green,.021,[4,23],[5,20],[7,17],[9,15],[14,15],[15,17],[18,18],[20,17],[22,18],[25,17],[26,20],[24,24],[22,25],[16,25],[10,25],[6,24]],
+    [white,.016,[14.6,15.5],[18,15.7],[20,16.4],[19.5,18.1],[17.2,18.2],[15.5,17.4]],
+    [white,.016,[20.5,15.7],[24.7,15.6],[25.2,17.3],[23.3,18.6],[21.2,18.0]],
+    [dark,.020,[18.2,17.3],[18.4,18.2]],
+    [dark,.020,[23.3,17.6],[23.3,18.6]],
+    [lips,.019,[14,21],[16.6,20.5],[19.8,20.6],[22,21.5],[19.4,22.2],[16.5,21.9],[14,21]],
+    [green,.011,[12,23],[16,23.5],[21.5,23.1]],
+  ],[
+    [green,.015,[24.6,24.5],[27,28.4],[30,28.9],[32.3,26.2]],
+    [green,.015,[31.5,25],[33,24.4],[34,25.3],[33.4,27],[32.1,27.1]],
+    [gold,.014,[32.8,26],[32.3,29.2]],
+    [gold,.014,[30.6,29.4],[31.4,28.8],[33,29],[33.7,29.8],[34,31.9],[34.7,32.3],[30,32.1],[30.7,31.4],[30.6,29.4]],
+    [gold,.014,[32.5,32.2],[32.5,33.2]],
+  ],[
+    [green,.015,[24.6,24.5],[26,26],[28,24],[28,19],[26.8,17.4]],
+    [green,.015,[25.8,18.2],[27,17],[28.2,17.3],[28.2,19],[26.8,19.6]],
+    [gold,.014,[27.7,18],[28.6,12.7]],
+    [gold,.014,[26.2,10],[27.6,8.6],[29.6,8.8],[30.6,10.3],[30,12.8],[31,13.3],[26.5,13],[27,12.4],[26.2,10]],
+    [gold,.014,[28.5,13.1],[28.5,14]],
+    [gold,.014,[24.2,7],[23.1,5]],
+    [gold,.014,[32.1,8],[33.8,6.5]],
+  ]];
+  const positions=[],colors=[],indices=[];
+  const joint=new T.SphereGeometry(1,8,6),rod=new T.CylinderGeometry(1,1,1,8,1,true);
+  const point=new T.Vector3(),axis=new T.Vector3(0,1,0),turn=new T.Quaternion();
+  function append(g,center,r,h,color,circuit){
+    const start=positions.length/3,attr=g.attributes.position,scale=new T.Vector3(r,h,r);
+    for(let i=0;i<attr.count;i++){
+      point.fromBufferAttribute(attr,i).multiply(scale).applyQuaternion(turn).add(center);
+      positions.push(point.x,point.y,point.z);
+      colors.push(...color,circuit);
+    }
+    for(const i of g.index.array)indices.push(start+i);
+  }
+  paths.forEach((lines,circuit)=>{
+    for(const [color,radius,...line] of lines){
+      const r=radius*.82;
+      let a;
+      const z=color===dark?-.51:color===white?-.53:-.554;
+      for(const [x,y] of line){
+        const b=new T.Vector3(3.8+.045*x,(325+(30-y)*94/30)/Math.sqrt(5400),z);
+        turn.identity();
+        append(joint,b,r,r,color,circuit);
+        if(a){
+          turn.setFromUnitVectors(axis,b.clone().sub(a).normalize());
+          append(rod,a.clone().lerp(b,.5),r,b.distanceTo(a),color,circuit);
+        }
+        a=b;
+      }
+    }
+  });
+  const g=new T.BufferGeometry();
+  g.setAttribute('position',new T.Float32BufferAttribute(positions,3));
+  g.setAttribute('tube',new T.Float32BufferAttribute(colors,4));
+  g.setIndex(indices);
+  const mesh=new T.Mesh(g,new T.ShaderMaterial({
+    uniforms:{raised},
+    vertexShader:`attribute vec4 tube;
+      uniform float raised;
+      varying vec4 power;
+      void main(){
+        float on=tube.w==0.?1.:tube.w==1.?1.-raised:raised;
+        power=vec4(mix(vec3(.012,.018,.021),tube.rgb,on),1.+on);
+        gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);
+      }`,
+    fragmentShader:`varying vec4 power;
+      void main(){gl_FragColor=power;}`
+  }));
+  mesh.name='RoofEmote';root.add(mesh);
+}
+
 export function lobbyLights(root,q,art){
   const night=Object.hasOwn(levels,q.get('night'))?q.get('night'):'clear';
   const loop=q.get('loop')!=='0',fps=art.fps||24;
@@ -56,11 +140,13 @@ export function lobbyLights(root,q,art){
   const props=new T.Vector3(1,1,1),dips=new T.Vector2();
   const rimSpill=new T.Vector2();
   const uniforms={rimSpill:{value:rimSpill},parallelView:{value:1},
+    motorists:{value:new Float32Array(32)},signals:{value:new Float32Array(16)},motorCount:{value:0},
     nightLevel:{value:levels[night]},windows:{value:windows},posters:{value:posters},
     bulbs:{value:bulbs},claw:{value:claw},props:{value:props},dips:{value:dips},raised:{value:0}};
   const sky=q.get('sky')!=='0';
   let left,right;
   function mount(split){
+    roofEmote(root,split,uniforms.raised);
     // B95 predates the deep winter parapet. Lift the buried rigs and
     // shafts together, keeping their original x/z and relative aim.
     const rigs=new T.Group();
@@ -118,7 +204,7 @@ export function lobbyLights(root,q,art){
 }
 
 export const nightShader=`
- uniform float nightLevel,raised,fixture,parallelView;
+ uniform float nightLevel,fixture,parallelView;
  uniform vec2 rimSpill;
  float canopyReturn(float x){
    return mix(rimSpill.x,rimSpill.y,smoothstep(7.5,11.5,x));
@@ -216,6 +302,87 @@ export const nightShader=`
    return frame<0.?-1.:mod(j-frame*60./72.,12.)<3.?1.:.2;
  }
 
+ #if defined(FINISH_asphalt) || defined(FINISH_walksnow)
+ uniform vec4 motorists[8]; // ground position, signed half length, brake
+ uniform vec2 signals[8];   // indicator and signed police flasher
+ uniform int motorCount;
+ float ripple(vec2 p){
+   vec3 a=fract(p.xyx*vec3(.1031,.103,.0973));
+   a+=dot(a,a.yzx+33.33);
+   return fract((a.x+a.y)*a.z);
+ }
+ vec3 street(vec3 p,vec3 base){
+   // Mirror the eye ray in the wet wheel tracks. Project light from
+   // shop fronts, sill bulbs and canopy onto patches of broken water.
+   vec3 axis=vec3(viewMatrix[0][2],viewMatrix[1][2],viewMatrix[2][2]);
+   vec3 eye=mix(normalize(cameraPosition-p),axis,parallelView);
+   float slope=eye.x/max(.18,eye.z);
+   float z=p.z;
+   vec2 st=vec2(p.x-z,p.x+z);
+   float patchy=sin(5.*st.x+sin(7.*z))+sin(16.*z+2.*sin(4.*p.x));
+   float grit=ripple(floor(p.xz*vec2(16.,122.)))-.5;
+   float r=sin(91.*z+3.*patchy)+sin(57.*p.x+sin(39.*z));
+   float wet=max(.08,.59+.07*patchy+.062*r+.32*grit);
+   float u=p.x-slope*(z-10.17)+.023*r+.067*grit+.035*patchy;
+   float pane=u-1.1*slope;
+   float gate=smoothstep(6.88,7.53,u)*(1.-smoothstep(11.57,12.25,u));
+   float shop=smoothstep(-6.3,-5.7,pane)*(1.-smoothstep(-1.3,-.88,pane));
+   float bay=smoothstep(3.,3.55,pane)*(1.-smoothstep(12.6,13.,pane));
+   float bulbsAt=(u-7.35)*(23./4.30);
+   float gapToBulb=fract(bulbsAt+.5)-.5;
+   float strand=exp(-19.*gapToBulb*gapToBulb);
+   float lamp=exp(-3.9*abs(u-5.06));
+   float sill=exp(-11.*abs(fract((pane-3.)/.83)-.5));
+   float edge=exp(-.51*(z-10.6));
+   float sky=exp(-1.8*abs(z-12.));
+   vec3 light=vec3(.032,.054,.096)*(.48+.65*sky);
+   light+=vec3(1.,.51,.19)*(.38*lamp+bay*(.051+.16*sill)+shop*(.096+.082*strand));
+   light+=vec3(1.,.117,.23)*(.21*exp(-3.5*abs(pane+.43))+.14*exp(-6.*abs(pane-7.8)));
+   light+=vec3(.06,.48,.65)*.45*exp(-3.2*abs(pane+2.34));
+   float chase=bulbs[int(mod(round(bulbsAt),4.))];
+   light+=vec3(1.,.47,.125)*gate*(.15+.18*strand*chase)*canopyReturn(u);
+   float glint=smoothstep(.81,1.02,wet)*strand;
+   light+=vec3(1.,.64,.35)*glint*(.56*gate+.42*shop+.09);
+   // The foreground festoon is on the other side of the road. Only a
+   // broad grazing return reaches the near track from its low bulbs.
+   float festoon=fract((u+6.81*slope+5.8)/1.04+.5)-.5;
+   light+=vec3(1.,.46,.21)*smoothstep(12.,13.55,z)*(.052+.21*exp(-23.*festoon*festoon));
+   vec3 beamLight=vec3(0.);
+   float shade=1.;
+   for(int i=0;i<8;i++){
+     if(i>=motorCount)break;
+     vec4 car=motorists[i];
+     vec2 q=p.xz-car.xy;
+     float len=abs(car.z),w=len>1.?.418:.354;
+     float d=q.x*sign(car.z);
+     float side=abs(q.y);
+     if(side>1.65||abs(d)>len+3.4)continue;
+     // Broad underbody penumbra, tight contact at both axles.
+     vec2 gap=max(abs(q)-vec2(len-.04,w),0.);
+     vec2 tire=(abs(q)-vec2(len*.62,w-.03))*vec2(8.,14.);
+     shade*=(1.-.98*exp(-18.*dot(gap,gap)))*(1.-.94*exp(-dot(tire,tire)));
+     float a=d-len,b=-d-len;
+     float cone=max(0.,a);
+     float ray=(side-w*.69)/(.09+.24*cone);
+     float beam=smoothstep(-.05,.33,a)*exp(-ray*ray-.72*cone*cone);
+     float rear=exp(-3.8*abs(b-.09)-6.*abs(side-w*.68));
+     vec2 bulbs=abs(vec2(a,b)-.06);
+     vec2 contact=exp(-8.*bulbs-14.*abs(side-w*.69));
+     beamLight+=vec3(1.,.69,.32)*(.95*beam+2.5*contact.x);
+     beamLight+=vec3(1.,.017,.006)*(.33+1.12*car.w)*(rear+contact.y);
+     beamLight+=vec3(1.,.31,.009)*signals[i].x*(contact.x+contact.y);
+     beamLight+=(signals[i].y>0.?vec3(.013,.18,1.):vec3(1.,.011,.013))*
+        abs(signals[i].y)*exp(-dot(q,q)*1.75);
+   }
+   float surface=.66;
+   #ifdef FINISH_walksnow
+     // Dry snow banks receive spill and shadows, without a polished reflection.
+     surface=.19;
+   #endif
+   return shade*(base+surface*wet*edge*smoothstep(.02,.45,eye.z)*light)+
+          beamLight*(.22+.78*wet)*mix(.48,1.,surface);
+ }
+ #endif
  vec3 illuminate(vec3 bounce,vec3 glow){
    vec3 p=site;
    float x=p.x,y=p.y,z=p.z;
@@ -257,16 +424,6 @@ export const nightShader=`
        glow=vec3(9.,4.7,1.5)*a*a;
      }
    }
-   // The two D6 poses share a mounting point. The raised glass was
-   // unpowered when the phase-zero emission map was baked.
-   if(abs(z+.554)<.0125&&x>4.825&&x<5.38&&y>4.28&&y<5.50&&
-      (x>4.995||y>5.35||(y<4.91&&x>4.89))){
-     bool up=y>4.68||(x<4.99&&y>4.58);
-     float on=up?raised:1.-raised;
-     vec3 tube=y<4.41||y>4.95?vec3(5.,2.9,.26):vec3(.69,4.7,1.1);
-     glow=max(glow,tube)*on;
-     bounce*=.12+.88*on;
-   }
    if(x<0.&&z>8.69&&z<9.5){
      if(z<8.78&&x>-3.97&&x<-1.73){
        int col=int(round((x+3.70)/.85)),row=int(round((2.7353-y)/.74845));
@@ -291,6 +448,9 @@ export const nightShader=`
    // Preserve the pools of warm light at the display, the street lamp
    // and the entrance. Leave the intervening pavement in blue shade.
    vec3 ambient=nightLight(bounce,zone);
+   #if defined(FINISH_asphalt) || defined(FINISH_walksnow)
+     if(z>=10.59&&z<=13.51)ambient=street(p,ambient);
+   #endif
    // Light returned from the sign housing onto both dark brass lips.
    if(x>7.12&&x<11.93&&z>8.91&&z<10.42&&y>2.86&&y<3.12){
      float band=exp(-19.*abs(y-2.978));
