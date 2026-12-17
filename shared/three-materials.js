@@ -469,7 +469,7 @@ export function materialLibrary(renderer,glbUrl){
            #ifdef FINISH_vestibule
             // The amber glass uses a transparent mix. Preserve its emitting lobe on thin panes.
             if(abs(local.z-9.)<.025&&local.x>=2.99&&local.x<=13.01&&local.y<1.98){
-             glow=max(glow,emitGain*.62*vec3(1.,.43,.075));
+             glow=max(glow,emitGain*.72*vec3(1.,.46,.097));
             }
            #elif defined(FINISH_firlight)
             glow=max(glow,emitGain*vec3(5.,2.05,.44));
@@ -478,7 +478,7 @@ export function materialLibrary(renderer,glbUrl){
            #elif defined(FINISH_goldglass)
             diffuse*=vec3(18.,3.2,.35);
            #elif defined(FINISH_needle)
-            diffuse*=vec3(1.7,1.43,1.);
+            diffuse=diffuse*vec3(1.84,1.83,1.12)+vec3(.024,.084,.013);
            #elif defined(FINISH_lamp) || defined(FINISH_fairy)
             glow=max(glow,emitGain*vec3(3.2,1.34,.38));
            #elif defined(FINISH_skylight)
@@ -717,7 +717,29 @@ export function materialLibrary(renderer,glbUrl){
             }
            #endif
           #endif
-          ${lights?'return illuminate(diffuse+specular,glow);':'return diffuse+specular+glow;'}
+          #ifdef HOLIDAY_TRIM
+           // Nineteen blown-glass ornaments above the snack counter.
+           // Reconstruct each ellipsoid normal in object space so the fine
+           // bright reflections survive the original low-density atlas.
+           if(abs(local.z-3.85)<.153&&local.x>5.13&&local.x<12.76&&local.y>1.3&&local.y<1.90){
+             float id=round((local.x-5.29)/.40555556);
+             float radius=mix(.146,.127,mod(id,2.));
+             const float centers[19]=float[19](1.676,1.59192,1.51833,1.5569,1.62243,1.63884,1.53652,1.53782,1.57505,1.69224,1.57082,1.53688,1.53931,1.64404,1.61726,1.55419,1.51936,1.5962,1.67048);
+             float drop=centers[int(clamp(id,0.,18.))];
+             vec3 n=(local-vec3(5.29+id*.40555556,drop,3.85))/vec3(radius,radius*1.04,radius);
+             if(abs(length(n)-1.)<.08){
+               n=normalize(n);
+               vec3 metal=mix(vec3(.51,.018,.006),vec3(.96,.43,.115),mod(id,2.));
+               float key=max(0.,dot(n,normalize(vec3(.38,.72,.69))));
+               vec3 ray=reflect(normalize(local-cameraPosition),n);
+               float spot=pow(max(0.,dot(ray,normalize(vec3(.59,.62,.48)))),44.);
+               float strip=exp(-82.*pow(abs(ray.y-.28),2.));
+               diffuse=metal*(.18+.86*key);
+               specular=vec3(1.,.84,.58)*(spot*2.95+.19*strip)+.17*specular;
+             }
+           }
+          #endif
+          ${lights?'return illuminate(localLight(site,color,diffuse)+specular,glow);':'return diffuse+specular+glow;'}
          }
          void main(){
           vec3 rgb=shade(0.,base,light,gloss,emit);
@@ -726,6 +748,10 @@ export function materialLibrary(renderer,glbUrl){
            rgb=mix(rgb,shade(1.,dimBase,dimLight,dimGloss,dimEmit),down);
           #endif
           gl_FragColor=vec4(rgb,alpha);
+          // Pack an emission mask in the unused HDR range of opaque samples.
+          // Blended materials retain their coverage. The display pass consumes
+          // this tag before the auditorium aperture or any page cards draw.
+          ${lights&&!flags.transparent?'gl_FragColor.a+=bloomMask;':''}
           #include <tonemapping_fragment>
           #include <colorspace_fragment>
          }`

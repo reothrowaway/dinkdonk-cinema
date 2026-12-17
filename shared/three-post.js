@@ -12,7 +12,7 @@ export function roomPass(renderer,agx=null,lights=null){
    depthTexture:new T.DepthTexture(1920,1080),
    generateMipmaps:true,minFilter:T.LinearMipmapLinearFilter});
   const post=new T.Scene(),flat=new T.OrthographicCamera(-1,1,1,-1,0,1);
-  // Keep the entire halo chain on the scene pixel grid. The five separable
+  // Keep the entire halo chain on the scene pixel grid. The six separable
   // passes double their tap spacing and retain the compact filament core.
   const buffer=()=>new T.WebGLRenderTarget(1920,1080,{type:T.HalfFloatType,depthBuffer:false});
   const ping=buffer(),pong=buffer(),core=buffer(),glare=new T.Scene();
@@ -26,13 +26,14 @@ export function roomPass(renderer,agx=null,lights=null){
     uniform vec2 stepUV;
     uniform bool threshold;
     vec3 tap(float k){
-     vec3 c=textureLod(image,coord+k*stepUV,0.).rgb;
+     vec4 sampleHDR=textureLod(image,coord+k*stepUV,0.);
+     vec3 c=sampleHDR.rgb;
      if(!threshold)return c;
      // Both compositor lobes start from the linear image, before exposure.
      float peak=max(c.r,max(c.g,c.b));
-     float bloom=.22*smoothstep(2.65,2.95,peak);
-     float fog=.045*smoothstep(3.05,3.35,peak);
-     return c*(bloom+fog);
+     float bloom=.48*smoothstep(1.45,3.,peak);
+     float fog=.21*smoothstep(3.,5.,peak);
+     return min(c,vec3(12.))*(bloom+fog)*clamp(sampleHDR.a-1.,0.,1.);
     }
     void main(){
      vec3 color=.375*tap(0.)+.25*(tap(1.)+tap(-1.))+.0625*(tap(2.)+tap(-2.));
@@ -44,7 +45,7 @@ export function roomPass(renderer,agx=null,lights=null){
     const {width:w,height:h}=hdr;
     core.setSize(w,h);ping.setSize(w,h);pong.setSize(w,h);
     const u=blurMaterial.uniforms;
-    for(const radius of [1,2,4,8,16]){
+    for(const radius of [1,2,4,8,16,32]){
       u.image.value=radius===1?hdr.texture:radius===4?core.texture:pong.texture;
       u.threshold.value=radius===1;
       u.stepUV.value.set(radius/w,0);
@@ -117,7 +118,8 @@ export function roomPass(renderer,agx=null,lights=null){
      float r=float(i);
      for(int j=0;j<4;++j){
       vec2 axis=vec2(j<2?1.:-1.,j==0||j==2?1.:-1.);
-      vec3 c=textureLod(src,coord+axis*r*px,0.).rgb;
+      vec4 tap=textureLod(src,coord+axis*r*px,0.);
+      vec3 c=tap.rgb*clamp(tap.a-1.,0.,1.);
       sum+=c*smoothstep(4.85,5.15,max(c.r,max(c.g,c.b)))*pow(.74,r);
      }
     }
@@ -128,7 +130,7 @@ export function roomPass(renderer,agx=null,lights=null){
     vec4 pixel=textureLod(src,coord,0.);
     if(lobby)pixel.rgb=wideResolve(pixel.rgb);
     vec3 glow=lobby
-      ? mix(texture2D(halo,coord).rgb,texture2D(core,coord).rgb,.76)+streaks()
+      ? texture2D(halo,coord).rgb*.19+texture2D(core,coord).rgb*.47+streaks()
       : .24*gather(2.)+.34*gather(3.)+.26*gather(4.)+.16*gather(5.);
     gl_FragColor=vec4(pixel.rgb*(lobby?1.:contact())+glow*strength,1.);
     if(lobby){

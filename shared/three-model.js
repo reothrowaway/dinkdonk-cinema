@@ -1,3 +1,4 @@
+import {winterDetails} from './three-winter.js';
 import {lobbyLights} from './three-lights.js';
 import {flightRig} from './three-flight.js';
 import {materialLibrary,retryAsset} from './three-materials.js';
@@ -402,8 +403,14 @@ export async function createThreeWorld({canvas,q,fail,art,shots,traffic,sirens,w
   removeRunoff(lobbyRoot);
   if(!aud&&!preview)canopyDetails(lobbyRoot,marquee);
   const lights=!aud&&!preview?lobbyLights(lobbyRoot,q,art):null;
+  if(lights){
+    const map=await retryAsset(()=>new T.TextureLoader().loadAsync(url('p72/practicals.png').href));
+    map.flipY=false;
+    lights.uniforms.practicals={value:map};
+  }
   const fade=await library.bind(aud?hall:model,undefined,lights);
   lights?.mount(splitDetail);
+  const winter=lights?await winterDetails(lobbyRoot,marquee,lights,url,fade):null;
   const groundHeight=aud?()=>0:heightField(lobbyRoot);
   const vehiclesModel=await extras;
   const driveTraffic=vehiclesModel?vehicles(lobbyRoot,vehiclesModel.scene,traffic,sirens,groundHeight,preview):null;
@@ -414,6 +421,8 @@ export async function createThreeWorld({canvas,q,fail,art,shots,traffic,sirens,w
     key.position.set(6,12,4);
     scene.add(new T.HemisphereLight(0xfff4ff,0xa6a6d8,1.3),key);
   }else if(!aud){
+    // The linked interior has no hemisphere term. Only the separate
+    // vehicle materials on the street use this sky light.
     scene.add(new T.HemisphereLight(0xfff4ff,0xa6a6d8,1.6));
   }
   const camera=aud?audRoot.getObjectByName('RoomCamera'):new T.OrthographicCamera(-1,1,1,-1,.035,cal.far);
@@ -441,6 +450,7 @@ export async function createThreeWorld({canvas,q,fail,art,shots,traffic,sirens,w
     if(canvas.width!==w||canvas.height!==h)renderer.setSize(w,h,false);
     if(aud){pass(scene,camera,true,uniforms.down.value);return;}
     lights?.update(t,camera);
+    winter?.(h,controls.manual?1:cam.mqa??1);
     if(flight?.row){
       pass(scene,camera,flight.inHall,flight.inHall?uniforms.down.value:0,flight.stops,flight.part);
       return;

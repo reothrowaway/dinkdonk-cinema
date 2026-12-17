@@ -4,7 +4,7 @@ import * as T from 'three';
 // original clocks and switches, including spontaneous dips and dance beats.
 const levels={subtle:1,clear:2,strong:3};
 const groups=['MarqueeBulbs','JukeboxPink','JukeboxTeal','TVScreen',
-  'ClawChase0','ClawChase1','ClawChase2','ClawChase3'];
+  'ClawChase0','ClawChase1','ClawChase2','ClawChase3','MarqueeBoard'];
 export function circuit(mesh){
   for(let o=mesh;o;o=o.parent){
     const id=groups.indexOf(o.name);
@@ -111,10 +111,61 @@ export function lobbyLights(root,q,art){
 
 export const nightShader=`
  uniform float nightLevel,raised,fixture;
+ uniform sampler2D practicals;
+ vec3 poolAt(vec2 texel){
+   vec3 e=textureLod(practicals,texel/1024.,0.).rgb;
+   return 4.*e*e;
+ }
+ // Cycles receivers. World dimensions and texel margins match p72/bake.py.
+ float footprint(vec2 p,vec2 c,vec2 halfSize,float radius){
+   vec2 d=max(abs(p-c)-halfSize,vec2(0.));
+   return exp(-dot(d,d)/(radius*radius));
+ }
+ vec3 localLight(vec3 p,vec3 albedo,vec3 base){
+   float x=p.x,y=p.y,z=p.z;
+   if(x<0.||x>13.||z<0.||z>9.02||y>3.18)return base;
+   // Keep pale plaster and wood honey colored in the lobby.
+   float neutral=smoothstep(.15,.55,min(albedo.r,min(albedo.g,albedo.b)));
+   base*=mix(vec3(1.),vec3(1.08,1.018,.93),neutral);
+   vec3 surface=base;
+   if(y<.37){
+     vec3 pool=poolAt(8.+60.*p.xz);
+     float low=1.-smoothstep(.06,.37,y);
+     float gold=exp(-.86*dot(p.xz-vec2(10.,6.08),p.xz-vec2(10.,6.08)));
+     // Let the carpet dye show through. Gifts and track take a warmer bounce.
+     vec3 lit=base*.82+pool*(albedo*1.16+vec3(.029,.012,.008)+gold*vec3(.089,.035,.008));
+     surface=mix(base,lit,low);
+     if(y<.054){
+       float shade=footprint(p.xz,vec2(8.6,4.3),vec2(3.,.30),.135)
+                  +footprint(p.xz,vec2(4.1,6.70),vec2(.30,1.7),.125)
+                  +footprint(p.xz,vec2(11.9,6.2),vec2(.60,.136),.155)
+                  +footprint(p.xz,vec2(12.32,7.87),vec2(.35),.12)
+                  +footprint(p.xz,vec2(11.93,3.62),vec2(.215,.20),.11);
+       surface*=1.-.56*min(1.,shade)*(1.-smoothstep(.005,.054,y));
+       vec2 jukebox=p.xz-vec2(11.96,4.24);
+       surface+=vec3(.39,.003,.035)*exp(-dot(jukebox,jukebox)*6.);
+     }
+   }
+   if(z<.42||x<.35){
+     bool back=z<x;
+     vec3 e=poolAt((back?vec2(8.,560.):vec2(8.,764.))+60.*vec2(back?x:z,y));
+     surface=mix(surface,base*.89+e*(.71*albedo+vec3(.056,.032,.019)),1.-smoothstep(.14,.42,min(x,z)));
+   }
+   if(z>4.49&&z<4.77&&x>5.3&&x<11.9&&y<1.){
+     vec3 e=poolAt(vec2(568.+(x-5.3)*440./6.6,766.+78.*y));
+     surface+=e*(.6*albedo+.018);
+   }
+   if(z>8.85&&x>3.&&y<2.4){
+     vec3 e=poolAt(vec2(568.+(x-3.)*44.,860.+y*130./2.4));
+     surface+=e*(albedo*.45+.046);
+   }
+   return surface;
+ }
  uniform float windows[6],posters[3],bulbs[4],claw[4];
  uniform vec3 props;
  uniform vec2 dips;
  varying vec3 site;
+ float bloomMask=0.;
 
  // Preserve the entrance, including the snow on the illuminated marquee.
  float outdoors(vec3 p){
@@ -164,6 +215,10 @@ export const nightShader=`
      // groups rise and fall relative to their own baked exposure.
      glow*=level/initial;
      glow+=vec3(5.,2.4,.62)*max(0.,level-initial);
+   }else if(fixture==9.){
+     float along=z>10.1?(x-7.29)/4.42:(z-9.09)/1.02;
+     float pane=clamp(min(along,1.-along)*14.,0.,1.)*smoothstep(.0,.08,.33-abs(y-2.555));
+     glow=max(glow,vec3(1.65,1.18,.81)*(.66+.34*pane));
    }else if(fixture==2.||fixture==3.){
      bool pink=fixture==2.;
      float power=pink?props.x:props.y;
@@ -222,6 +277,24 @@ export const nightShader=`
    // Preserve the pools of warm light at the display, the street lamp
    // and the entrance. Leave the intervening pavement in blue shade.
    vec3 ambient=nightLight(bounce,zone);
+   // Light returned from the sign housing onto both dark brass lips.
+   if(x>7.12&&x<11.93&&z>8.91&&z<10.42&&y>2.86&&y<3.12){
+     float band=exp(-19.*abs(y-2.978));
+     ambient+=vec3(.39,.169,.052)*band;
+   }
+   if(x>3.&&x<13.&&y<.014&&z>9.05&&z<10.55){
+     // The wet slabs stretch each sill lamp towards the viewer. Break
+     // the streak at the grout and stagger the bright cores with the grain.
+     float dz=z-9.08;
+     float jitter=.009*sin(x*73.+z*85.)+.016*sin(x*15.+z*43.);
+     float d=fract((x-.46*dz+jitter)*5.+.3)-.5;
+     float wet=.6+.4*sin(71.*z+sin(14.*x)+cos(173.*z));
+     float streak=exp(-19.*d*d-1.75*dz)*wet;
+     float spill=exp(-3.3*dz)*(.55+.45*cos(x*3.1));
+     float grout=smoothstep(.022,.11,bounce.r);
+     float doors=smoothstep(8.54,8.85,x)*(1.-smoothstep(10.43,10.77,x));
+     ambient+=vec3(1.,.36,.063)*grout*(.41*spill+.84*streak*(1.-doors)+.22*doors*wet);
+   }
    if(zone>0.&&z>8.5&&z<13.){
      vec3 lamp=(p-vec3(5.07,1.,10.37))*vec3(.77,.37,.87);
      vec3 shop=(p-vec3(-3.74,.35,8.85))*vec3(.73,1.35,1.26);
@@ -238,6 +311,8 @@ export const nightShader=`
      vec3 screen=(p-vec3(5.65,.73,3.54))*vec3(4.,5.,4.);
      ambient+=vec3(.10,.19,.36)*exp(-dot(screen,screen))*(props.z-.92);
    }
+   float peak=max(glow.r,max(glow.g,glow.b));
+   bloomMask=smoothstep(2.6,3.25,peak);
    return ambient+glow;
  }
 `;
