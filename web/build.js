@@ -84,4 +84,5 @@ patch(path.join(SITE, 'control.html'), 'The standby server is not reachable (sta
 const art = artFiles(STANDBY, fail);
 for (const rel of art.files) copy(path.join(STANDBY, rel), path.join(SITE, rel));
 console.log(`auditorium draft ${art.draft}: ${art.audCount} files from ${art.audArt}`);
+console.log(`3D world: ${art.worldCount} files, ${art.worldBytes} bytes`);
 console.log(`web build: ${OUT} (${(bytes / 1048576).toFixed(0)} MB)`);

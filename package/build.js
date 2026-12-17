@@ -90,6 +90,7 @@ for (const file of [shaderFile, lookGuide]) copy(path.join(STANDBY, file), path.
 const art = artFiles(STANDBY, fail);
 for (const rel of art.files) copy(path.join(STANDBY, rel), path.join(SCREENS, rel));
 log(`auditorium draft ${art.draft}: ${art.audCount} files from ${art.audArt}`);
+log(`3D world: ${art.worldCount} files, ${art.worldBytes} bytes`);
 
 // ---------- 3. chat relay (DSA OBS overlay) ----------
 if (!fs.existsSync(path.join(RELAY, 'server.js'))) fail(`chat relay not found at ${RELAY}`);

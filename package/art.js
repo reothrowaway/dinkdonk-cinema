@@ -94,8 +94,10 @@ function artFiles(standby, fail) {
     if (!fs.existsSync(path.join(standby, shots, f))) fail(`screen shot file missing: ${shots}/${f}`);
     files.push(`${shots}/${f}`);
   }
-  files.push(...threeArtFiles(standby, fail), THREE_MANIFEST);
-  return { files, draft, audArt, audCount };
+  const world = threeArtFiles(standby, fail);
+  files.push(...world, THREE_MANIFEST);
+  const worldBytes = world.reduce((sum, rel) => sum + fs.statSync(path.join(standby, rel)).size, 0);
+  return { files, draft, audArt, audCount, worldCount: world.length, worldBytes };
 }
 
 // The manifest doubles as an exact allowlist. Never walk the working art folders.
@@ -104,14 +106,15 @@ function threeArtFiles(standby, fail = message => { throw Error(message); }) {
   const lines = fs.readFileSync(path.join(standby, THREE_MANIFEST), 'utf8').trimEnd().split(/\r?\n/);
   const files = new Set();
   for (const line of lines) {
-    const match = /^([a-f0-9]{64})  (roxy3d\/three\/(?:[\w-]+\/)+[\w.-]+\.(?:glb|png|bin|json))$/.exec(line);
+    // The PNG loader checks one sibling KTX2 index even with no sidecars.
+    const match = /^([a-f0-9]{64})  (roxy3d\/(?:three-ktx2\.json|three\/(?:[\w-]+\/)+[\w.-]+\.(?:glb|png|bin|json)))$/.exec(line);
     if (!match || files.has(match[2])) fail('Invalid or duplicate entry in ' + THREE_MANIFEST);
     const [, hash, rel] = match, file = path.join(standby, rel);
     if (!fs.existsSync(file) || require('node:crypto').createHash('sha256').update(fs.readFileSync(file)).digest('hex') !== hash)
       fail('Missing or corrupt 3D asset (check git lfs pull): ' + rel);
     files.add(rel);
   }
-  if (files.size !== 242) fail('Incomplete 3D v1 manifest');
+  if (files.size !== 247 || !files.has('roxy3d/three-ktx2.json')) fail('Incomplete 3D v1 manifest');
   return [...files];
 }
 

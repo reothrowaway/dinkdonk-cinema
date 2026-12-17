@@ -1,21 +1,25 @@
 # Cinema 3D promotion and rollback
 
-17 Dec 2026 · experimental/threejs-world · job 69
+17 Dec 2026 · experimental/threejs-world · job 75 refresh of job 69
 
 **Hold release for the owner's go-ahead.** These are future steps. The branch still opens the existing rooms at their original URLs. The opt-in world starts at `cinema-3d.html?everyone=1`. The two legacy pages remain required for fallback and the embedded auditorium UI. The release target is the default Christmas model with layout 16. The old plate, P1 and alternate season experiments are outside this pack.
 
 ## 1. Prepare and review the branch
 
-1. Read AGENTS.md and WORKING-ON.md, claim the files and spare ports, and check both checkouts for edits. Record the branch head and the old main SHA. For this job the starting point was `9c2c51fd`, after page fixes `57bc46ff`. Prepare a separate integration worktree from current main. Review the full branch diff including prior work on the page, shared scripts, events, servers, MIME types and vendor modules. Do not copy just the files touched in job 69.
-2. Claude stages only the owned changes below. Keep the two existing tracked pack members. The other 240 paths come from the manifest. Leave all test logs, room data, screenshots, scratch files, private settings and local builds out of Git. The root ignore rules expose just the listed runtime additions and this guide.
+1. Read AGENTS.md and WORKING-ON.md, claim the files and spare ports, and check both checkouts for edits. Record the branch head and the old main SHA. Job 75 started at `54e7e842`. Prepare a separate integration worktree from current main. Review the full branch diff including the page, shared scripts, events, servers, MIME types, vendor modules and jobs 70–74.
+2. Claude stages only reviewed changes. At this revision three pack files are already tracked, including the empty KTX2 index. The pending job 69 ignore rules expose another 240 paths. Four more are still ignored. Stage those four by exact name below. Leave all other working art, test logs, room data, screenshots, scratch files, private settings and local builds out of Git.
 3. Check Git LFS availability and repository quota first. The exact path `roxy3d/three/p63/lobby.glb` needs LFS (114,034,380 bytes). Ensure the pre-push hook runs Git LFS, preserving any existing hooks. Use `git lfs install --local` if needed. Install the attributes before staging the binary. In PowerShell, from the branch root, stage after review with the following commands.
 
 ```powershell
-git add -- .gitattributes .gitignore package/three-v1.sha256 package/art.js package/build.js
-git add -- cinema-3d.html control.html standby-server.js obs-bridge.js shared/three-aud.js shared/three-shots.js
-git add -- web/build.js web/server.js web/shim.js web/setup.html web/test/security.test.js
-git add -- roxy3d/three/p69/PROMOTE.md roxy3d/NOTES-69-threejs-promotion-prep.md
+node -e "require('./package/art').threeArtFiles('.')"
+if ($LASTEXITCODE) { throw 'Verify the world pack before staging' }
+git add -- .gitattributes .gitignore package/three-v1.sha256 package/art.js package/build.js web/build.js
+git add -- roxy3d/three/p69/PROMOTE.md roxy3d/NOTES-75-threejs-refresh.md
 $pack = Get-Content package/three-v1.sha256 | ForEach-Object { $_.Substring(66) }
+$winter = @('roxy3d/three/p72/lenses.json', 'roxy3d/three/p72/practicals.png',
+            'roxy3d/three/p73/rolls.bin', 'roxy3d/three/p73/wrap.png')
+if ($winter | Where-Object { $_ -notin $pack }) { throw 'Review winter pack selection' }
+git add -f -- $winter
 git add -- $pack
 git check-attr filter -- roxy3d/three/p63/lobby.glb
 git cat-file -s :roxy3d/three/p63/lobby.glb
@@ -30,7 +34,9 @@ The staged lobby blob should be a small pointer. Confirm its SHA-256 object ID a
 node -e "const fs=require('node:fs'),files=require('./package/art').threeArtFiles('.'); console.log(files.length,files.reduce((n,f)=>n+fs.statSync(f).size,0))"
 ```
 
-Expect **242 files, 656,687,838 bytes**. The manifest is relative to the project root, or to `screens/` and `site/` in the builds. The builders both fail on an absent asset, LFS pointer or wrong digest. Keep the full `vendor/three/` tree with its license and decoders, all shared modules including `three-faces.js`, fonts, assets, emotes, event and filter modules, the Christmas shots and camera tracks.
+Expect **247 files, 658,500,486 bytes** in the refreshed v1 pack. The manifest is relative to the project root, or to `screens/` and `site/` in the builds. Both builders verify SHA-256, copy the manifest and report the world count and bytes. A missing file, LFS pointer or wrong digest fails the build. Keep the full `vendor/three/` tree with its license and decoders, all shared modules including the winter, lighting and post passes, fonts, assets, emotes, event and filter modules, the Christmas shots and camera tracks.
+
+The PNG release requests `roxy3d/three-ktx2.json` once. Keep its empty version 1 map table until a separate compressed pack has passed review. A conversion requires updating the builder allowlist, hashes and count for the populated index and sidecars. Keep the PNG fallbacks. Job 73 replaced both job 72 snow files. Only the lamp positions and practical-light sheet still come from p72. Check all 247 requests with the poll open and the flight loaded.
 
 The two pre-existing legacy Christmas fly-through files remain outside Git by design. On a clean checkout restore just these from `screens/roxy3d/fly/transition-xmas/` in the last trusted extracted Christmas package into `roxy3d/fly/transition-xmas/` before either full build. Verify both with `Get-FileHash`.
 
@@ -52,6 +58,7 @@ Get-FileHash "$scratch/DinkDonk-Cinema.zip"
 
 2. Check WORKING-ON.md and `nvidia-smi` first. Use an isolated read-only real DGG relay on 18785 and the extracted `screens/standby-server.js` with `STANDBY_PORT=18786` and `DGG_RELAY=127.0.0.1:18785`. Give the test bridge a separate OBS WebSocket endpoint on 18788, `OBS_BRIDGE_PORT=18789` and isolated credentials. Keep 18787 for headless QA. Never use the package launcher against the owner's running services. Test `http://127.0.0.1:18786/cinema-3d.html?everyone=1&relay=127.0.0.1:18785&bridge=127.0.0.1:18789` and `/control.html`. Use actual rendered frames and the console. An HTTP 200 alone can hide a fallback.
 3. Stop the test bridge and its endpoint. Run the built `web/server.js` on loopback with `PORT=18788`, private fresh DATA and a temporary random ADMIN_TOKEN of at least 24 characters. Create two isolated rooms through the admin UI. Unkeyed world and auditorium URLs must be refused. Use the keyed setup page's 3D link and control link. Check that the auditorium template, control requests, two room streams, two command streams and two chat sockets use the correct key. Test each room, reconnect, reload and emergency fallback. Keep keys out of logs. Stop all owned processes by exact PID and verify the ports are clear.
+4. Compare both builds with the [job 75 evidence](../../NOTES-75-threejs-refresh.md). Check the night grade, marquee spill, snow, occupied seats and speech, auditorium halos and both house fades. Verify transparent film pixels and opaque surroundings after bloom. Test route texture retries and eviction, both flights, direct cuts, T1–T3 and context recovery in the active room. Run a separate 20-minute real-chat console check without fault injection.
 
 ## 3. Prove the OBS collection copy before shipping
 
