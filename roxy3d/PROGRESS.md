@@ -5752,3 +5752,15 @@ off-screen headful Edge on 18785/18786) found the following:
   with `DGG_RELAY=127.0.0.1:18772`, and the shared room filled (11 people). The page also admits local walk-ins for `?relay=` links when the
   server room stays empty.
 Branch `experimental/threejs-world` c193e1d6. No live files changed and no perf tests were run.
+
+## 17 Dec 2026 · three.js port, job 77: owner parity audit, round 1 (Claude + Astra)
+
+The owner is auditing parity himself from labeled 4K before/after side-by-sides. Claude made them with
+`roxy3d/three/p77/shots.mjs`, `crop.ps1` and `pair.ps1`: both pages on one test server, the room director off, real chat.
+His first findings were tame or missing road reflections, a plain bus and cars, and a glitchy DINK DONK sign emote.
+Astra job 77 (same session) changed `shared/three-lights.js`, `three-model.js` and `three-traffic.js`:
+- **Road:** warm reflections of the marquee, shops, string lights and cars.
+- **Vehicles:** glossy bodies, contact shadows, light spill, and lit bus windows and interiors on all five vehicle types.
+- **Sign emote:** continuous neon tubes from the original Blender paths, in both bell poses.
+- **Director framing:** checked and matching (66 checks).
+The 3D road is still darker overall than the regular one. Branch commit is below. No live files changed and no perf tests were run.
