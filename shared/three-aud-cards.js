@@ -161,7 +161,7 @@ export function auditoriumCards(renderer,atlas,root) {
           const dx=(p[0]-x)/60, dy=(y-p[1])/(unit*layout.camera.k);
           // Upright cards pivot about the foot. The contact patch lies on the floor.
           const ground=s.kind===1, spread=ground ? dy*Math.sqrt(3) : 0;
-          const reach = s.carry ? .23 : 0;
+          const reach = s.foreground ? 1.65 : s.carry ? .23 : 0;
           data[o++] = u+side.x*dx+side.z*spread+front.x*reach;
           data[o++] = h/unit+(ground?.012:dy)+front.y*reach;
           data[o++] = v+side.z*dx-side.x*spread+front.z*reach;

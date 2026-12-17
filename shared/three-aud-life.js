@@ -967,7 +967,7 @@
         if (!glPhase.has(w.key)) glPhase.set(w.key, Math.random() * 60000);
         const fr = E.frameOf(inf, glPhase.get(w.key), now);
         const W = w.emW, H = w.emH, L = -W / 2 - W * inf.mx, R = W / 2 + W * inf.mx, T = -H * (1 + inf.mt);
-        const flip = sprAttrs(w.em).flip;
+        const flip = sprAttrs(w.em).flip && SB.emoteFacing(w.emName) !== 'front' && !/MMMM/i.test(w.emName);
         const [ua, ub] = flip ? [fr.u1, fr.u0] : [fr.u0, fr.u1];
         const rb = w.rb ?? 0.5;
         out.push({ z: g.zi, alpha: w.alpha, bright: 1 - (1 - rb) * emo,
@@ -1006,12 +1006,12 @@
         const L = Math.round(ah);
         const armPic = glPic(`arm:${L}`, 8, L + 2, (c) => { c.fillStyle = '#41372c'; rrect(c, 0, 0, 8, L + 2, 5); c.fillStyle = '#e4b569'; rrect(c, 1, 1, 6, L, 4); });
         const base = { z: g.zi, alpha: w.alpha * op };
-        const a = glBox(armPic, bodyMatrix(), al - 1, at - 1, 8, ah + 2, arm.style.transform, 4 / 8, (ah + 1) / (ah + 2), same, base);
+        const a = glBox(armPic, bodyMatrix(), al - 2, at - 1, 10, ah + 2, arm.style.transform, 4 / 8, (ah + 1) / (ah + 2), same, base);
         if (a) out.push(a);
         // the palm: left 50%, top 0 of the arm, translate(-50%, -70%), 19 px emoji, inside the arm's own transform
         const armM = new DOMMatrix(bodyMatrix()).translate(al + 3, at + ah).multiply(new DOMMatrix(arm.style.transform || 'none')).translate(-3, -ah);
         const palm = glPic('palm', 22, 22, (c) => { c.font = '19px/1 "Segoe UI Emoji", sans-serif'; c.textAlign = 'center'; c.textBaseline = 'middle'; c.fillText('✋', 11, 12); });
-        const p = glBox(palm, armM, 3 - 11, -0.7 * 22, 22, 22, '', 0, 0, same, base);
+        const p = glBox(palm, armM, 3 - 15, -0.7 * 30, 30, 30, '', 0, 0, same, base);
         if (p) out.push(p);
       }
       // found glasses held up (.lost-glasses.in-hand, its show animation read from the computed transform) with the row tag
@@ -1039,13 +1039,23 @@
         if (w.checkPhone) drawCheckGlow(out,w,px,py,toStage);
       }
       const anchor = [...w.pos, g.x, g.y];
+      // The aisle performer crosses the near edge of a row. A seated
+      // foreground guest must not cut off the performer's face.
+      const featured = w.seen && !w.sitting && preshowEvents?.playing() &&
+        (w === hall.snacker || (w.usher && w.task === 'phone-check'));
       // Held tiles stand in front of the chest. Keep the floor contact at
       // the feet and leave the guard rail in front when the cast is behind it.
       for (const sprite of out) {
         sprite.anchor = anchor;
+        if (featured && sprite.kind !== 1) {
+          sprite.foreground = true;
+          sprite.bright = Math.max(sprite.bright || 0, 1.14);
+          sprite.alpha = 1;
+          sprite.clip = null;
+        }
         if (w.seen && !w.sitting && sprite.kind === 2 && w.crew) sprite.carry = true;
       }
-      if (out.length) list.push({ zi: g.zi, out });
+      if (out.length) list.push({ zi: featured ? 1e6 : g.zi, out });
 
     }
     // litter on the floor (Blender tiles, audItems.litter): its own depth, mirrored by half, faded in and swept by opacity;
@@ -1078,7 +1088,13 @@
         const src = el.getAttribute('src'), bw = parseFloat(el.style.width), bh = parseFloat(el.style.height);
         const inf = src && glRoom.emotes.info(`img:${new URL(src, location.href).href}`);
         if (!inf || inf === 'pending' || !Number.isFinite(bw + bh)) continue;
-        s = glBox(inf, new DOMMatrix(), -bw * inf.mx, -bh * inf.mt, bw * (1 + 2 * inf.mx), bh * (1 + inf.mt), el.style.transform, 0.5, (0.8 + inf.mt) / (1 + inf.mt), same, { z: zi, alpha: 1 });
+        s = glBox(inf, new DOMMatrix(), -bw * inf.mx, -bh * inf.mt, bw * (1 + 2 * inf.mx), bh * (1 + inf.mt), el.style.transform, 0.5, (0.8 + inf.mt) / (1 + inf.mt), same, { z: zi, alpha: 1, foreground: true, bright: 1.25 });
+        if (s) {
+          // Lift the real passing bucket, keeping the owner's and receiver's endpoints.
+          const k = clamp((new DOMMatrix(el.style.transform).a-1)/.85,0,1);
+          const cx = (s.quad[0][0]+s.quad[3][0])/2, cy = (s.quad[0][1]+s.quad[3][1])/2;
+          for (const p of s.quad) { p[0] += (p[0]-cx)*.53*k; p[1] += ((p[1]-cy)*.53-55)*k; }
+        }
       } else if (cl.contains('seat-pass')) {
         const text = el.textContent || 'HELD', tw = 6.02 * text.length, bw = tw + 10, bh = 16;
         const pic = glPic(`pass:${text}`, bw + 4, bh + 5, (c) => {
@@ -1096,7 +1112,7 @@
         const x = parseFloat(el.style.left), y = parseFloat(el.style.top);
         s = glBox(glPic('lost-glasses', 32, 14, drawLostGlasses), new DOMMatrix(), x, y, 32, 14, el.style.transform, 0.5, 6 / 14, same, { z: zi, alpha: 1 });
       }
-      if (s) list.push({ zi, out: [s] });
+      if (s) list.push({ zi: s.foreground ? 1e6 : zi, out: [s] });
     }
     list.sort((a,b) => a.zi-b.zi);
     return list.flatMap(e => e.out);
@@ -1780,12 +1796,15 @@
     const el = nameLayer.appendChild(h('div', 'fl', text));
     el.style.color = color;
     if (size) el.style.fontSize = `${size}px`;
-    const top = y - w.emH - 30;
+    const call = w.key === '#vendor';
+    if (call) Object.assign(el.style,{color:'#fff4bb',textShadow:'0 2px 3px black, 0 0 6px black',fontWeight:'700'});
+    const top = y - w.emH - (call ? 49 : 30);
     el.animate([
       { transform: `translate(${x}px, ${top}px) translate(-50%, 0)`, opacity: 0 },
       { transform: `translate(${x}px, ${top - 10}px) translate(-50%, 0)`, opacity: 1, offset: 0.15 },
+      ...(call ? [{ transform: `translate(${x}px, ${top - 18}px) translate(-50%, 0)`, opacity: 1, offset:.8 }] : []),
       { transform: `translate(${x}px, ${top - 38}px) translate(-50%, 0)`, opacity: 0 },
-    ], { duration: 1500, easing: 'ease-out' }).onfinish = () => el.remove();
+    ], { duration: call ? 2450 : 1500, easing: call ? 'linear' : 'ease-out' }).onfinish = () => el.remove();
     return el;
   }
   function stepJannies(now) {
@@ -2327,15 +2346,36 @@
     w.onArrive = (x) => {
       floatAt(x, 'popcorn! soda!', '#ffd84a', 28);
       const front = [...walkers.values()].filter((g) => g.sitting && !g.dozing && !g.crew && g.seat && rows.indexOf(g.seat.row) <= 1);
-      front.sort(() => Math.random() - 0.5).slice(0, 3).forEach((g, i) => timers.push(setTimeout(() => {
-        if (walkers.get(w.key) === w && walkers.get(g.key) === g && g.sitting) { g.bounce = 1; floatAt(g, i % 2 ? '+1 \u{1F964}' : '+1 \u{1F37F}', '#ffe2a8', 22); w.bod?.querySelector(i % 2 ? '.vendor-tray .cola' : '.vendor-tray .corn')?.remove(); }
-      }, 2500 + i * 2600)));
+      // Sell to people the camera can see. Tie each receipt to a
+      // single item leaving the tray, including on an interrupted walk.
+      const sold = new Set();
+      for (let i=0; i<3; i++) timers.push(setTimeout(() => {
+        if (walkers.get(w.key)!==w || w.exiting) return;
+        const [sx,sy]=P(...w.pos);
+        const distance = g => { const [x,y]=P(...g.pos); return Math.hypot(x-sx,y-sy); };
+        const g=front.filter(g=>walkers.get(g.key)===g && g.sitting && !sold.has(g)).sort((a,b)=>distance(a)-distance(b))[0];
+        if (!g || distance(g)>300) return;
+        sold.add(g);
+        const [gx,gy]=P(...g.pos), item=i%2?'🥤':'🍿';
+        w.bod.querySelector(i%2?'.vendor-tray .cola':'.vendor-tray .corn')?.remove();
+        const hand=nameLayer.appendChild(h('div','fl',item));
+        hand.style.fontSize='26px';
+        const at=(x,y)=>`translate(${x}px,${y}px) translate(-50%,-100%)`;
+        const sale=hand.animate([{transform:at(sx+7,sy-10)},{transform:at((gx+sx)/2,Math.min(gy,sy)-96)},{transform:at(gx,gy-g.emH)}],{duration:1250,easing:'ease-in-out'});
+        sale.onfinish=()=>{
+          hand.remove();
+          if (walkers.get(w.key)!==w || w.exiting || walkers.get(g.key)!==g || !g.sitting) return;
+          g.bounce=1; floatAt(g,'+1 '+item,'#ffe2a8',22);
+        };
+        w.sale=hand;
+      }, 3200+i*3600));
       go(x, [[...x.pos], near, far], (y) => { floatAt(y, 'last call!', '#ffd84a', 28); go(y, [[...y.pos], near, [...cross]], crewOut); });
     };
     return {
       state: () => walkers.get(w.key) === w ? 'playing' : 'complete',
       cancel() {
         timers.forEach(clearTimeout);
+        w.sale?.remove();
         if (walkers.get(w.key) !== w || w.exiting) return;
         w.wait = 0;
         if (w.path === entry) goOut(w, [[...w.pos], ...entry.slice(0, w.seg + 1).reverse()], crewDone);
@@ -2791,10 +2831,7 @@
   }
   function dropBubble(w) {
     if (!w.bub) return;
-    // fades out like the lobby's (a removed bubble let the ones above it fall at once)
-    const old = w.bub;
-    old.animate([{ opacity: old.style.opacity || 1 }, { opacity: 0 }], { duration: 280, easing: 'ease-out', fill: 'forwards' }).onfinish = () => old.remove();
-    setTimeout(() => old.remove(), 400);   // animations pause in a hidden tab: removed anyway
+    w.bub.remove();
     w.bub = null;
     w.bubbleMeasured = null;
     if (w.teth) { w.teth.g.remove(); w.teth = null; }
@@ -2878,7 +2915,7 @@
     }
     w.holdBelow = below;
     top = clamp(natural + dy, 8, 1072 - bh);
-    if (!guests) placed.push({ x0: left, y0: top, x1: left + bw, y1: top + bh, w });
+
     // eased offsets from the natural spot (x: from the clamped left edge; y: from over the head)
     const ox = left - (x - bw / 2);
     const oy = top - natural;
@@ -2888,10 +2925,14 @@
     }
     let dl = clamp(x - bw / 2 + w.offX, 8, 1912 - bw);
     let dt2 = clamp(natural + w.offY, 8, 1072 - bh);
-    if (guests) {
-      [dl,dt2] = preshowEvents.clearOfGuests(dl,dt2,bw,bh,guests,placed);
-      placed.push({x0:dl,y0:dt2,x1:dl+bw,y1:dt2+bh,w});
-    }
+    if (guests) [dl,dt2] = preshowEvents.clearOfGuests(dl,dt2,bw,bh,guests,placed);
+    // Check the final eased rectangle during a show. Keep the chosen
+    // static, stack or leash behavior between shows.
+    const hit = r => dl < r.x1+5 && dl+bw > r.x0-5 && dt2 < r.y1+8 && dt2+bh > r.y0-8;
+    const directed = preshowEvents?.playing();
+    if (directed && (placed.some(hit) || guests?.some(hit))) { style(b,'opacity','0'); return; }
+    if (directed || guests) placed.push({x0:dl,y0:dt2,x1:dl+bw,y1:dt2+bh,w});
+    else placed.push({x0:left,y0:top,x1:left+bw,y1:top+bh,w});
     // the tail flips side once the box has passed the speaker's middle on its glide
     b.classList.toggle('below', dt2 > (head + y) / 2);
     style(b, 'transform', `translate(${dl.toFixed(1)}px, ${dt2.toFixed(1)}px)`);  // QA perf: cached
@@ -3129,7 +3170,10 @@
       sq = 1 - 0.035 * w.dozeK * (bs ? w.breath : ph);
     }
     const cue = preshowEvents?.pose(w);
-    if (cue) { lift += cue.lift; tilt += cue.tilt; sq *= cue.sq; }
+    if (cue) {
+      const volley = !reducedMotion.matches && preshowEvents.status().event === 'beach-ball';
+      lift += cue.lift * (volley ? 1.55 : 1); tilt += cue.tilt * (volley ? 1.5 : 1); sq *= cue.sq;
+    }
     // A seated guest along the line of sight dips as the tray or runner
     // passes. Keep their feet planted and leave scripted poses alone.
     const lead = aisleLead();
@@ -3208,7 +3252,7 @@
       const ty = y - lift;
       if (hide > 0) {
         sprDrop(sprObs.takeRecords());   // a data-flip set earlier in this frame (SB.faceEmote) drops the cached flip
-        const flip = sprAttrs(w.em).flip;
+        const flip = sprAttrs(w.em).flip && SB.emoteFacing(w.emName) !== 'front' && !/MMMM/i.test(w.emName);
         if (m.cEl !== w.em || m.cH !== hide || m.cF !== flip || m.cW !== w.emW || m.cE !== w.emH) {
           m.cEl = w.em; m.cH = hide; m.cF = flip; m.cW = w.emW; m.cE = w.emH;
           const edge = w.emH - hide;
@@ -3259,15 +3303,17 @@
       }
       style(w.zz, 'visibility', w.bub ? 'hidden' : '');
     }
-    if (!wm || wm.nEl !== w.nm || wm.nx !== x || wm.ny !== y || wm.nl !== lift) {
-      if (wm) { wm.nEl = w.nm; wm.nx = x; wm.ny = y; wm.nl = lift; }
-      style(w.nm, 'transform', `translate(${x.toFixed(1)}px, ${(y - lift).toFixed(1)}px) translateX(-50%)`);
+    if (!wm || wm.nEl !== w.nm || wm.nx !== x || wm.ny !== y || wm.nl !== lift || wm.zoom !== cam.z) {
+      if (wm) { wm.nEl = w.nm; wm.nx = x; wm.ny = y; wm.nl = lift; wm.zoom = cam.z; }
+      style(w.nm, 'transform', `translate(${x.toFixed(1)}px, ${(y - lift).toFixed(1)}px) translateX(-50%) scale(${Math.min(1,1.55/cam.z).toFixed(2)})`);
     }
     style(w.nm, 'visibility', w.seen && !w.bub ? '' : 'hidden');
     // shown (or not) in tick(), after every walker has moved: names that would land on each other show one at a time
     // Names setting (owner, 7 Dec 2026): recent = new or talking (default), always = everyone (overlaps take turns), off
     w.nameWant = (NAMES === 'always' || (NAMES === 'recent' && (w.nameT > 0 || (hall.snacker === w && preshowEvents?.playing()))) || w.jan || director.follow?.w === w) && !w.bub && w.seen && !w.usher;   // (the usher has none)
     w.nx = x; w.ny = y - lift;
+    if (preshowEvents?.playing()) w.nameWant = false;
+    style(w.nm,'transition',preshowEvents?.playing()?'none':'');
     if (!w.nameWant) style(w.nm, 'opacity', '0');
   }
 
@@ -3690,6 +3736,18 @@
     if (slow && !director.outro) [tx, ty, tz] = screenShot();
     const eventCamera = !f && !slow && (!reducedMotion.matches && show.discussion && !$('ps-notice').hidden ? screenShot() : preshowEvents?.camera());
     if (eventCamera) [tx, ty, tz] = eventCamera;
+    const event = preshowEvents?.playing() && preshowEvents.status().event;
+    if (eventCamera && event === 'popcorn-pass') { tz=3.55; ty-=25; }
+    // The live beach ball is placed in the screen overlay before this
+    // step. Invert that same transform to track its world-space arc.
+    const ball = !f && !slow && !reducedMotion.matches && event === 'beach-ball' &&
+      document.querySelector('.festival-beach-ball');
+    if (ball && ball.style.transform) {
+      const p=new DOMMatrix(ball.style.transform);
+      const m=new DOMMatrix(getComputedStyle($('cam')).transform);
+      const target=m.inverse().transformPoint({x:p.e+parseFloat(ball.style.width)/2,y:p.f+parseFloat(ball.style.height)/2});
+      if (Number.isFinite(target.x+target.y)) { tx=target.x; ty=target.y+48; tz=1.94; }
+    }
     const lead = !f && !slow && !eventCamera && !reducedMotion.matches && aisleLead();
     if (lead && lead.key !== '#interval-ices') {
       // Hold on the mouth while the runner is below the seats. Do not pan
@@ -3702,7 +3760,8 @@
     const fit = (c, half, size) => clamp(c, half, size - half);
     tx = fit(tx, 960 / tz, 1920);
     ty = fit(ty, 540 / tz, 1080);
-    const zT = slow ? 3.5 : 1.5, pT = slow ? 3.5 : director.follow || lead ? 0.75 : 1.4;
+    const zT = slow ? 3.5 : eventCamera || ball ? .86 : 1.5;
+    const pT = slow ? 3.5 : ball ? .32 : director.follow || lead || eventCamera ? .75 : 1.4;
     [cam.z, cam.vz] = damp(cam.z, cam.vz, tz, zT, dt);
     breathZoom = cam.z;
     [cam.x, cam.vx] = damp(cam.x, cam.vx, tx, pT, dt);
@@ -4673,7 +4732,7 @@
         breakDeadline: () => show.intermissionUntil,
         present: w => walkers.get(w.key) === w,
         toAisle: (runner, seat, aisle) => [[...runner.pos], ...aisleTo(seat.row, aisle > 10 ? 'right' : 'main', aisle).slice(0, -1),
-          [aisle, seat.v + .12, seat.z]],
+          [aisle + (runner.key === '#interval-ices' ? (aisle < 10 ? .36 : -.36) : 0), seat.v + .12, seat.z]],
         go, hold, face: faceToward, out: crewOut,
         exitEntry: (w, entry) => goOut(w, [[...w.pos], ...entry.slice(0, w.seg + 1).reverse()], crewDone),
         label: w => floatAt(w, 'Audience Q&A', '#ffe5a8', 21),

@@ -89,7 +89,10 @@ export function eventArt(world,gl,upload){
       const left=parseFloat(svg.style.left)||0,top=parseFloat(svg.style.top)||0;
       const x=guest?.x??left,y=guest?.y??top,anchor=[x,y];
       const z=guest?guest.z+1:Number(svg.style.zIndex)||0;
-      const tx=guest?x+left:x,ty=guest?y+top-guest.lift:y;
+      const glyph=svg.hasAttribute('data-glyph-carrier');
+      const print=guest?.glRole==='marquee-photo';
+      const tx=guest?x+left-(print?20:0):x;
+      const ty=guest?y+top-guest.lift-(glyph?16:print?12:0):y;
       const stand=guest?.stand||0;
       // Screen 3 is on v=0. Its echo art follows the wall rather than
       // crossing the middle of the doorway as a camera-facing card.
@@ -104,7 +107,7 @@ export function eventArt(world,gl,upload){
         if(!actor||!m)continue;
         if(!opacity)continue;
         queue.push({portrait:actor,x:node.x.baseVal.value,y:node.y.baseVal.value,w:node.width.baseVal.value,h:node.height.baseVal.value,
-          anchor,stand,z:z+1,alpha:opacity,wall:wall?wall+.001:0,pose:{x:tx+m.e,y:ty+m.f,
+          anchor,stand,z:z+1,glFeatured:guest?.glFeatured,alpha:opacity,wall:wall?wall+.001:0,pose:{x:tx+m.e,y:ty+m.f,
             c:m.a/Math.hypot(m.a,m.b)||1,s:m.b/Math.hypot(m.a,m.b)||0,sx:Math.hypot(m.a,m.b),sy:Math.hypot(m.c,m.d)}});
       }
     }

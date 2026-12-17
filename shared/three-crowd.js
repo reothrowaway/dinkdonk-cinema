@@ -197,7 +197,7 @@ export async function createLobbyWorld({room,art,world,lights,attach,held,grip,f
   const props=await loadProps();
   const scenery=await createScenery(gl,scene,fail,room);
   const white=[1,1,1],unit={u0:0,v0:0,u1:1,v1:1},corners=[0,1,2,3];
-  let n=0,ready=0,waiting=0,people=0,stamp,base,ground,wall;
+  let n=0,ready=0,waiting=0,people=0,stamp,base,ground,wall,directed;
   function quad(x,y,w,h,uv,z,type,alpha,pose=null,light=white,flip=false,mirror=0,shade=1,face=null){
     if(alpha<=0)return;
     const c=pose?.c??1,s=pose?.s??0,sx=pose?.sx??1,sy=pose?.sy??1;
@@ -300,7 +300,11 @@ export async function createLobbyWorld({room,art,world,lights,attach,held,grip,f
       inf=w.glGeneration===cycles?w.glPrevious:null;
       if(!inf)return;
     }
-    const {x,y,z}=w,alpha=proximity*(w.vis>=0?w.vis:w.alpha)*(w.glPose?.opacity??1);
+    const {x,y,z}=w;
+    // Keep scheduled door concealment and departure fades. A recruited
+    // bystander must not inherit proximity fading on the next frame.
+    const visibleAlpha=w.vis>=0?w.vis:w.alpha;
+    const alpha=proximity*(w.glRole && w.alphaT===1 && !w.thru ? 1 : visibleAlpha)*(w.glPose?.opacity??1);
     if(alpha<=0)return;
     const pose=w.glPose;
     if(!pose)return;
@@ -343,7 +347,9 @@ export async function createLobbyWorld({room,art,world,lights,attach,held,grip,f
     }
 
     drawBody(0);
-    if(!w.staff&&w.glLabel>0&&visible(w,true))label(w,x,y,z,alpha*w.glLabel*(1-(w.glOverlap||0)),sx*project(w)[2]);
+    if(!w.staff && w.glLabel>0 && visible(w,true) && (!directed || w.glRole==='aristortle')){
+      label(w,x,y,z,alpha*w.glLabel,Math.min(1.48,sx*project(w)[2]));
+    }
   }
   const events=eventArt(world,gl,scenery.upload);
   function curve(t,first,second){
@@ -430,8 +436,8 @@ export async function createLobbyWorld({room,art,world,lights,attach,held,grip,f
           e.tex=scenery.upload({},e.image);
           e.image.width=e.image.height=1;
         }
-        const scale=e.win?1.55:1;
-        items.push({texture:e.tex.handle,uv:unit,anchor:[x,e.feet],stand:e.stand,x:x-e.width*scale/2+(e.drift||0)*p,
+        const scale=e.win?1.55:e.heart?1.7:1;
+        items.push({texture:e.tex.handle,uv:unit,anchor:[x,e.feet],stand:e.stand,glFeatured:!!e.heart,x:x-e.width*scale/2+(e.drift||0)*p,
           y:(e.rise?e.y-e.rise*p:e.win?e.y-10*p:y)-32*scale,w:e.width*scale,h:64*scale,
           z:1800,alpha:e.win?Math.min(1,t*10,(1-t)*8):Math.min(p/.15,(1-p)/.85)});
       }
@@ -475,7 +481,7 @@ export async function createLobbyWorld({room,art,world,lights,attach,held,grip,f
     return state===gl.WAIT_FAILED;
   }
 
-  const side=new T.Vector3(),temp=new T.Vector3();
+  const toward=new T.Vector3(),side=new T.Vector3(),temp=new T.Vector3();
   // A stray hat pixel beyond a wall isn't enough for speech.
   // Probe the opaque center of the face against the resolved scene depth.
   // Discard stale results after a camera cut. Never wait for the GPU.
@@ -543,6 +549,7 @@ export async function createLobbyWorld({room,art,world,lights,attach,held,grip,f
   function project(w,rise=0){
     if(w.seatAt)v.copy(w.seatAt);
     else foot(v,w.x,w.y,w.stand||0);
+    if(w.glAside)v.addScaledVector(side,w.glAside/Math.sqrt(7200));
     v.addScaledVector(cardUp(),rise/Math.sqrt(5400));
     point.set(v.x,v.y,v.z,1).applyMatrix4(controls.viewProjection);
     if(point.w<=0||Math.abs(point.z)>point.w)return [-10000,-10000,0];
@@ -585,6 +592,7 @@ export async function createLobbyWorld({room,art,world,lights,attach,held,grip,f
     gl.pixelStorei(gl.UNPACK_FLIP_Y_WEBGL,false);
     bodies.length=0;
     const route=room.flight,away=!!route?.row,hall=route?.inHall;
+    directed=!away && !!cam.show;
     gl.uniform1i(travelling,away);
     gl.uniform1f(exposure,away?Math.min(1,2**route.stops):1);
     if(!hall)repack(actors,cam);
@@ -606,13 +614,35 @@ export async function createLobbyWorld({room,art,world,lights,attach,held,grip,f
     // small patch of floor can interfere. Fade their labels first, then
     // ease crowd opacity down where their cards overlap a performer.
     const cast=hall?[]:items.filter(w=>w.glFeatured || (w.glRole && w.glRole!=='black-hole' && w.glRole!=='aristortle'));
+    // Make a gap beside a performer without changing any paths, queue
+    // positions or occupancy. Offset the entire card along camera right,
+    // including accessories, shadow and the projected speech anchor.
+    const clearLane=directed && !controls.manual &&
+      ['aristortle','quickdraw','yee-vs-pepe','marquee-photo'].includes(cam.show);
     for(const w of items){
-      if(hall||(!cast.length&&!w.glOverlap))continue;
+      if(hall||(!cast.length&&!w.glOverlap&&!w.glAside))continue;
       let overlap=0;
-      if(!w.glRole&&!w.staff)for(const a of cast){
-        const d=Math.hypot((w.x-a.x)/109,(w.y-a.y)/76);
+      if(w.glRole){w.glAside=w.glOverlap=0;w.glOverlapAt=t;continue;}
+      let left=0,right=0;
+      if(!w.staff)for(const a of cast){
+        const dx=w.x-a.x,dy=w.y-a.y;
+        if(clearLane && !w.thru && Math.abs(dy)<65 && Math.abs(dx)<84){
+          const gap=69*(1-T.MathUtils.smoothstep(Math.abs(dy),34,65));
+          left=Math.min(left,-gap-dx); right=Math.max(right,gap-dx);
+        }
+        // Once the shutter fires, reserve the raised print as well as
+        // the photographer. The sleeve lifts the print above the lens.
+        if(clearLane && a.glPrint && dy<0 && Math.abs(dx-18)<95){
+          const gap=84*(1-T.MathUtils.smoothstep(Math.abs(dy+96),60,84));
+          left=Math.min(left,18-gap-dx); right=Math.max(right,18+gap-dx);
+        }
+        const d=Math.hypot(dx/109,dy/76);
         overlap=Math.max(overlap,1-T.MathUtils.smoothstep(d,.38,1.05));
       }
+      const aside=w.glAside||0;
+      const goal=left && right ? (aside<0 ? left : aside>0 ? right : -left<right ? left : right) : 0;
+      w.glAside=aside+(T.MathUtils.clamp(goal,-90,90)-aside)*(1-Math.exp(-Math.max(0,t-(w.glOverlapAt??t))/170));
+      if(!goal && Math.abs(w.glAside)<.1)w.glAside=0;
       const prev=w.glOverlap||0;
       w.glOverlap=prev+(overlap-prev)*(1-Math.exp(-Math.max(0,t-(w.glOverlapAt??t))/120));
       if(w.glOverlap<.001&&!overlap)w.glOverlap=0;
@@ -624,6 +654,7 @@ export async function createLobbyWorld({room,art,world,lights,attach,held,grip,f
       reactions();
     }
     side.setFromMatrixColumn(camera.matrixWorld,0);side.y=0;side.normalize();
+    toward.setFromMatrixColumn(camera.matrixWorld,2);
     let used=0;
     for(const f of items){
       const x=f.anchor?.[0]??f.pose?.x??(f.texture?f.x+f.w/2:f.x);
@@ -635,6 +666,22 @@ export async function createLobbyWorld({room,art,world,lights,attach,held,grip,f
         const d=(x-900)/60,u=f.wall<0?-f.wall:f.wall+d,v=u-d;
         card.at.set(u,(350+30*(u+v)-y)/73.484692,v);
       }else foot(card.at,x,y,f.stand||0);
+      if(f.glAside)card.at.addScaledVector(side,f.glAside/Math.sqrt(7200));
+      // Pull the performance just in front of shallow obstacles in
+      // the directed ortho view. Leave the floor, shadows and the
+      // physical depth test in free camera views alone.
+      // The stall passage can remain active until its door finishes
+      // closing. Restore the whole card on the outward step. Include
+      // other guests in the same aisle, still hiding shut-door poses.
+      // Guests release the stall before walking to the sinks. Their
+      // cards still need clearance inside the 3 x 5 tile partition.
+      const aisle=cam.show==='restroom-gag' && f.emName &&
+        (f.stall || (f.u>=0 && f.u<3 && f.v>=3 && f.v<8)) && (!f.inDoor || f.thruOut);
+      if(directed && !controls.manual && !f.onFloor && (aisle || (f.glFeatured && !f.thru))){
+        const dz = cam.show==='restroom-gag' ? 2.25 :
+          f.glRole==='black-hole' || f.glRole==='aristortle' || f.glRole==='quickdraw' ? 1.05 : .43;
+        card.at.x+=toward.x*dz; card.at.y+=toward.y*dz; card.at.z+=toward.z*dz;
+      }
       // Solid texels on physical fixtures occlude both the walker and
       // its asynchronous visibility query. Keep glows and fades blended.
       card.solid=!!f.wall&&!f.plus&&f.alpha===1;
@@ -702,7 +749,7 @@ export async function createLobbyWorld({room,art,world,lights,attach,held,grip,f
         quad(f.x,f.y,f.w,f.h,f.uv,f.z,3+slot+(f.plus?units.length:0),f.alpha,f.pose);
         continue;
       }
-      actor(f,proximity*(1-.72*(f.glOverlap||0)));
+      actor(f,proximity*(1-.32*(f.glOverlap||0)));
     }
 
     if(n>vertices.length||faces.stats().full)throw Error('sprite capacity');

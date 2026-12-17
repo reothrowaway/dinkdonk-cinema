@@ -404,7 +404,7 @@
   .snowball.trail { box-shadow: none; opacity: .45; }
   .snowbit { position: absolute; left: 0; top: 0; width: 5px; height: 5px; margin: -2.5px 0 0 -2.5px; border-radius: 50%;
     background: #f4f8ff; box-shadow: 0 0 0 1px rgba(38, 56, 86, .45), 0 0 3px rgba(255, 255, 255, .8); pointer-events: none; }
-  .fightdim { filter: opacity(.15); }   /* bystanders' bubbles near the snowball fight, while it runs */
+  .fightdim { visibility: hidden; }   /* hide at once, even between two layout passes */
   .fightwin small { display: block; margin-top: 4px; font-size: 22px; text-align: center; color: #fff; }
   .ticket { position: absolute; left: -9px; top: -6px; width: 18px; height: 11px; background: #ffd75a; border-radius: 2px;
     box-shadow: 0 0 8px rgba(255, 215, 90, .9); }
@@ -2050,7 +2050,7 @@
   }
   function dropBubble(w) {
     if (!w.bub) return;
-    fadeOut(w.bub); w.bub = null;
+    w.bub.remove(); w.bub = null;
     if (w.teth) { w.teth.g.remove(); w.teth = null; }
     const i = bubOrder.indexOf(w);
     if (i >= 0) bubOrder.splice(i, 1);
@@ -3859,10 +3859,23 @@
       if (eventPose.floorBeat) { lift = 0; tilt = 0; sq = 1; st = 0; }
       lift += eventPose.lift; tilt += eventPose.tilt;
     }
+    // Use the travel director's assigned order and gestures. Spread
+    // the front and back chorus lines in projection once on their marks.
+    if (cam.show === 'mirrorball' && w.el.dataset.eventWalk === 'mark' && lobbyEvents?.performer(w) === 'mirrorball') {
+      const i = Number(w.el.dataset.eventSlot), n = lobbyEvents.status().participants;
+      const cols = Math.min(6,Math.ceil(n/Math.ceil(n/6)));
+      const row = Math.floor(i/cols), count = Math.min(cols,n-row*cols);
+      const mix = w.danceSet = Math.min(1,(w.danceSet||0)+dt*2);
+      const [cx,cy] = P(6.6,5.5);
+      const [px,py] = P(w.u,w.v,w.stand||0);
+      x += mix*(cx+(i%cols-(count-1)/2)*67+(row%2?13:-13)-px);
+      y += mix*(cy+45-row*50-py);
+    } else w.danceSet = 0;
     w.x = x; w.y = y; w.lift = lift;
     if (wantWorld) {
       w.glPose = { tilt, scale: eventPose?.scale ?? 1, sx: (2 - sq) * (1 + st), sy: sq * (1 - st * .6) };
-      w.glFlip = w.em?.dataset.flip === 'true';
+      // Match SB.faceEmote. Keep the lettered MMMM variants in reading order.
+      w.glFlip = w.em?.dataset.flip === 'true' && SB.emoteFacing(w.emName) !== 'front' && !/MMMM/i.test(w.emName);
       w.glOffer = w.el.classList.contains('umbrella-offer');
       w.glStowed = w.el.classList.contains('umbrella-stowed');
       w.glGust = glGust;
@@ -3871,9 +3884,13 @@
     // The short shows attach SVG, animated costumes and props to the original body.
     // Keep an entire shrinking body (including the name) above its portal.
     if (glWorld) {
-      const role = lobbyEvents?.performer(w);
+      const role = lobbyEvents?.performer(w) || (w === lobbyLife.turtle ? 'aristortle' : null);
       w.glRole = role;
-      w.glFeatured = role === 'quickdraw' || !!eventPose?.overRing;
+      w.glFeatured = !!(role && role !== 'infinity-foyer' && (role !== 'black-hole' || eventPose?.overRing || eventPose?.scale>0));
+      if (role === 'marquee-photo' && w.el.dataset.eventWalk === 'mark') w.glFlip = false;
+      if (role === 'yee-vs-pepe' && w.el.classList.contains('ko')) {
+        w.glPose.tilt=-84; w.glPose.dx=12; w.lift+=Math.min(25,w.glWidth*.42);
+      }
       // The winter costumes have extra-wide animation cells. Keep the
       // visible heads at ordinary walker height during the face-off.
       if (role === 'quickdraw' && w.glHeight > 0) {
@@ -3990,7 +4007,13 @@
     // hidden (in the restroom, fading in off the street) or out of view: hold the line until they are visible
     const height = w.seatAt ? 43 : EH;
     const [sx, sy] = glWorld?.project?.(w,(height+w.lift)*.5) ?? toScreen(w.x, w.y - (EH + w.lift) * 0.5);
-    const hidden = glWorld?.visible?.(w)===false || (!w.seatAt && (pairedDoubles.has(w.key) || lobbyEvents?.concealed(w))) || w.alpha < 0.3 || sx < 20 || sx > 1900 || sy > 1075 || sy < 0;
+    // The snow banner and the bus shelter share the left speech lane.
+    // Hold offstage lines for the duration of the duel, including lines
+    // that would slide into the shelter from a speaker across the street.
+    const offstage = cam.show && !w.glRole &&
+      (cam.show === 'yee-vs-pepe' || (w.v > 9.1 && w.u < 3.35));
+    const hidden = offstage || (cam.show && w.bub.classList.contains('fightdim')) ||
+      (!w.glFeatured && glWorld?.visible?.(w)===false) || (!w.seatAt && (pairedDoubles.has(w.key) || lobbyEvents?.concealed(w))) || w.alpha < 0.3 || sx < 20 || sx > 1900 || sy > 1075 || sy < 0;
     if (!hidden && !w.bubBlocked) w.bubT -= dt;   // no time lost while hidden or waiting for room
     if (w.bubT <= 0) { dropBubble(w); return; }
     // kept inside the stage; the pointer aims at the speaker (set in layoutBubbles, after any displacement)
@@ -4027,6 +4050,10 @@
   }
   function actionKeepOut() {
     if (threeWorld?.flight?.row) return null;  // incident art stays in the lobby
+    if (cam.show === 'restroom-gag' && gag?.heartsFrom && !gag.out && glWorld?.project && !threeWorld?.controls?.manual) {
+      const [x,y] = glWorld.project(gag.a,0);
+      return [x-195,y-505,x+195,y+20];
+    }
     const rect = lobbyEvents?.actionRect;
     if (!rect || !threeWorld?.controls?.manual) return rect;
     const svg = world.querySelector(':scope > svg[data-cinema-incident]');
@@ -4080,15 +4107,21 @@
       .sort((a,b)=>Math.hypot(a[1]-x,a[2]-y)-Math.hypot(b[1]-x,b[2]-y));
   }
   function layoutBubbles(dt) {
-    if (BUB_MODE === 'static') { layoutStatic(); return; }
+    if (BUB_MODE === 'static' && !cam.show) { layoutStatic(); return; }
     const opening = actionKeepOut();
     const hard = opening ? [...HARD_RECTS, opening] : HARD_RECTS;
-    const leash = BUB_MODE === 'leash';
+    const leash = BUB_MODE === 'leash' && !cam.show;
     const tethered = new Set();
     // the leash: how far a bubble with its bottom edge at (x, by) is from its speaker's head
     const headY = (w) => w.by + 22;
     const reach = (w, x, by) => boxDist(w.sx, headY(w), x - w.bubW / 2, by - w.bubH, x + w.bubW / 2, by);
     const list = stackOrder();
+    if (cam.show) {
+      // Preserve a real line from the host and the performers' queued
+      // reactions before finding space for incidental speech.
+      const rank = w => w.key === 'destiny' ? 2 : w.glRole ? 1 : 0;
+      list.sort((a,b) => rank(b)-rank(a));
+    }
     const soft = list.length ? projectedKeepOuts() : [];
     const placed = [];
     // where the bubbles placed so far are drawn this frame (target + gliding offset + push). A later one that would
@@ -4119,6 +4152,17 @@
         const xr = fit(w.sx + half + 20), xl = fit(w.sx - half - 20);
         cands.push(['R', xr, stackAt(xr)], ['L', xl, stackAt(xl)]);
       } else cands.push(['R', fit(w.bx + 2 * half + 12), low], ['L', fit(w.bx - 2 * half - 12), low]);
+      if (cam.show) {
+        for (const x of [w.bx, fit(w.sx-half-40), fit(w.sx+half+40), fit(vx0+half+16), fit(vx1-half-16)]) {
+          let y = Math.max(vy0+w.bubH+12, Math.min(low,viewport[3]-14));
+          for (let n=0; n<10; n++) {
+            const p=hitAt(x,y,w), r=over(hard,x,y,w);
+            if (!p && !r) break;
+            y = (p ? p.top : r[1])-12;
+          }
+          cands.push(['lane'+x,x,y]);
+        }
+      }
       const ok = cands.filter(([, x, y]) => y - w.bubH >= vy0 + 8 &&!hitAt(x, y, w) && !over(hard, x, y, w) && (!leash || reach(w, x, y) <= LEASH));
       const best = ok.find(([, x, y]) => !over(soft, x, y, w)) || ok[0];
       // stay on last frame's kind of spot while it still works; switch only after the better one held BUB_HOLD s
@@ -4189,9 +4233,14 @@
         cx=bx;cy=bYfree;
         w.offX=cx-w.bx;w.offY=cy-w.by;w.offVX=w.offVY=w.pushOff=w.pushV=0;
       }
-      // a new bubble takes its room as it fades in, so the one above it is eased up instead of shoved
-      const grow = clamp(w.bubAge / 0.3, 0, 1);
-      drawn.push({ x: cx, half, top: cy - w.bubH * grow * grow * (3 - 2 * grow), bottom: cy });
+      // Protect the entire painted rectangle, even on the first frame.
+      // An eased offset can still cross another speaker's target.
+      const clashes = (x,y) => drawn.some(p=>Math.abs(p.x-x)<p.half+half+4 && y>p.top-5 && y-w.bubH<p.bottom+5);
+      if (clashes(cx,cy)) {
+        cx=bx; cy=bYfree;
+        if (clashes(cx,cy)) { w.bubBlocked=true; w.bubO=w.bub.style.opacity='0'; continue; }
+      }
+      drawn.push({ x:cx, half, top:cy-w.bubH, bottom:cy });
       const position = `translate(${cx.toFixed(1)}px, ${cy.toFixed(1)}px) translate(-50%, -100%)`;
       if (!bodiesInGL() || w.bub.glPosition !== position) {
         w.bub.style.transform = position;
@@ -4227,6 +4276,11 @@
       if (a[0] < c[2] && a[2] > c[0] && a[1] < c[3] && a[3] > c[1]) overlaps++;
     }
     const s = window.__bubStats ||= { frames: 0, maxD: 0, sumD: 0, n: 0, over: 0, chips: 0, framesOver150: 0 };
+    if (cam.show) {
+      const shot = (s.events ||= {})[cam.show] ||= { frames:0, over:0 };
+      shot.frames++;
+      if (overlaps) shot.over++;
+    }
     s.frames++; s.maxD = Math.max(s.maxD, Math.round(maxD)); s.sumD += sumD; s.n += rects.length; s.over += overlaps ? 1 : 0;
     s.chips = Math.max(s.chips, shown.filter((w) => w.bubChip).length);
     if (maxD > 150) s.framesOver150++;
@@ -7085,7 +7139,7 @@ void main() {
     const [x, y] = P(stall.spot[0] - 0.15, stall.spot[1], 86);
     if (modelRoom) {
       glEffects.push({x,y:y-58,feet:y+86,at:performance.now(),ms:rand(1600,2300),
-        text:HEARTS[Math.floor(Math.random()*HEARTS.length)],loud:true,drift:rand(-24,24),rise:rand(60,100)});
+        text:HEARTS[Math.floor(Math.random()*HEARTS.length)],loud:true,heart:true,drift:rand(-46,46),rise:rand(76,132)});
       return;
     }
     const el = h('div', 'heart', HEARTS[Math.floor(Math.random() * HEARTS.length)]);
@@ -7112,7 +7166,10 @@ void main() {
     if (g.inside === 2 && !g.out) {
       g.heartsFrom ||= now;
       if (now - g.heartsFrom > 9000) g.out = true;
-      else if (Math.random() < 0.7) heartPuff(g.stall);
+      else {
+        heartPuff(g.stall);
+        if (Math.random()<.38) heartPuff(g.stall);
+      }
     }
   }
   setInterval(stepGag, 250);
@@ -7138,7 +7195,7 @@ void main() {
   // blockout: snowball area u 3.42-6.20, v 9.29-10.14, clear of the shelter and the bus lane). The two marks stand
   // 1.5 m apart along the sidewalk so the throws read at stream size, both east of the street lamp (4.95, 10.32, drawn
   // in front) and off the arrival lane (v 9.78-10.05) (Opus review of the blockout, 5 Dec 2026).
-  const SNOW_AT = [5.45, 9.48];
+  const SNOW_AT = [6.43, 9.59];
   let fight = null;
   // like a gag's pick, but someone on their way to a door still counts while they are in the lobby (when the doors are
   // open, everyone is on their way in; the fight is a detour of ~15 s, then they go on)
@@ -7150,7 +7207,7 @@ void main() {
     return ok && !w.npc && w.key !== '#turtle' && w.nick !== 'Aristortle' && w.v > 2.9 && w.v < 8.6 && !w.group?.janitor && w !== lobbyLife.turtle;
   }
   function fightMarks() {
-    if (XMAS) return [[4.85, 9.47], [6.2, 9.45]];   // (4.7 touched the lamp post at stream size: re-review 6 Dec)
+    if (XMAS) return [[5.55,9.58], [7.31,9.6]];   // (4.7 touched the lamp post at stream size: re-review 6 Dec)
     return [[FIGHT_AT[0] - 0.32, FIGHT_AT[1] + 0.12], [FIGHT_AT[0] + 0.32, FIGHT_AT[1] - 0.12]];
   }
   function manualFightPair(candidates) {
@@ -7338,7 +7395,7 @@ void main() {
       el.classList.remove('ko');
       setTimeout(() => el.classList.remove('getup'), 600);
       f.lose.bounce = 0.6;
-      if (tr >= 5500 || !f.banner?.isConnected) floatAt(f.lose, '\u{1F633}', '#ffb3c8');
+      floatAt(f.lose, '\u{1F633}', '#ffb3c8');
     }
     if (tr > 6000) endFight(f, true);
   }
@@ -7771,6 +7828,7 @@ void main() {
   // on the same centre. ?widezoom=<1-1.6>, live from the panel ("Wide shot zoom").
   let WIDE_Z = clamp(Number(q.get('widezoom')) || 1, 1, 1.6);
   let MQ_FADE = q.get('mqfade') === '0' ? 0 : q.has('mqfade') ? clamp(Number(q.get('mqfade')) || 0.75, 0, 1) : 0.75;
+  const reducedMotion = matchMedia('(prefers-reduced-motion: reduce)');
   function stepCamera(dt) {
     const now = performance.now();
     // Keep the lobby wide under the route so A1 hands back to the same
@@ -7820,6 +7878,26 @@ void main() {
         ty += push * (kind === 'black-hole' ? 8 : 26);
       }
     }
+    const show = !away && lobbyEvents?.status();
+    const kind = cam.show = show?.event || '';
+    // The shared story clock starts after the trip. Follow the actual
+    // gathering while it is still running, then hand off to the shot.
+    if (kind && !reducedMotion.matches && !director.spot) {
+      if (kind === 'restroom-gag' && gag && gag.arrived < 2) {
+        const [ax,ay]=screenOf(gag.a), [bx,by]=screenOf(gag.b);
+        tx=(ax+bx)/2; ty=(ay+by)/2-42;
+        tz=clamp(Math.min(1340/(Math.abs(ax-bx)+120),760/(Math.abs(ay-by)+150)),1.33,2.4);
+      } else if (kind === 'yee-vs-pepe' && fight?.at>=2) {
+        [tx,ty]=P(...SNOW_AT); ty-=70; tz=2.85;
+      } else if (show.staging || show.seconds<2.8) {
+        const mark = kind === 'mirrorball' ? [6.6,5.5,2.08,56] :
+          kind === 'glyph-cascade' ? [9.25,10.05,1.76,62] :
+          kind === 'marquee-photo' ? [8.45,9.78,2.18,54] : null;
+        if (mark) {
+          [tx,ty]=P(mark[0],mark[1]); ty-=mark[3]; tz=Math.max(tz,mark[2]);
+        }
+      }
+    }
     const stallShot = !away && f && f === gag?.shot && gag.arrived === 2;
     cam.stallLift = (cam.stallLift || 0) + ((stallShot ? 1 : 0) - (cam.stallLift || 0)) * (1-Math.exp(-dt*3));
     if (stallShot) {
@@ -7833,9 +7911,9 @@ void main() {
     const hh = (vy1 - vy0) / 2;
     tx = fit(tx, hw / tz, 1920);
     ty = fit(ty, hh / tz, 1080);
-    [cam.z, cam.vz] = damp(cam.z, cam.vz, tz, 1.5, dt);
-    [cam.x, cam.vx] = damp(cam.x, cam.vx, tx, f ? 0.75 : 1.4, dt);
-    [cam.y, cam.vy] = damp(cam.y, cam.vy, ty, f ? 0.75 : 1.4, dt);
+    [cam.z, cam.vz] = damp(cam.z, cam.vz, tz, kind ? .78 : 1.5, dt);
+    [cam.x, cam.vx] = damp(cam.x, cam.vx, tx, f || kind ? 0.75 : 1.4, dt);
+    [cam.y, cam.vy] = damp(cam.y, cam.vy, ty, f || kind ? 0.75 : 1.4, dt);
     cam.x = fit(cam.x, hw / cam.z, 1920);
     cam.y = fit(cam.y, hh / cam.z, 1080);
     // a bad target must never freeze the camera (and with it every bubble): back to the wide shot
@@ -7848,7 +7926,7 @@ void main() {
     // shot. The marquee's light and shadow on the street stay. How see-through: the panel's "See-through when zoomed
     // in" (0 = solid), or ?mqfade=<0..1> (default 0.75).
     {
-      const clearStage = lobbyEvents?.camera && ['black-hole','mirrorball','quickdraw'].includes(lobbyEvents.status().event);
+      const clearStage = kind && kind !== 'infinity-foyer';
       cam.cutaway = (cam.cutaway || 0) + ((clearStage ? 1 : 0) - (cam.cutaway || 0)) * (1-Math.exp(-dt*4));
       const fade = Math.max(MQ_FADE * clamp((cam.z - WIDE_Z - 0.08) / 0.45, 0, 1), Math.min(1,MQ_FADE/.75) * cam.cutaway);
       const a = Math.round((1 - fade) * 50) / 50;
@@ -9844,8 +9922,8 @@ void main() {
     ]).then(([{ createLobbyEvents }, { paperStage }, { sidewalk }, { marqueePhoto }]) => {
       const incidents = {
         ...nativeIncidents,
-        'infinity-foyer': paperStage['infinity-foyer'], 'glyph-cascade': sidewalk['glyph-cascade'],
-        'marquee-photo': {...marqueePhoto, start(ctx) {
+        'infinity-foyer': paperStage['infinity-foyer'], 'glyph-cascade': {...sidewalk['glyph-cascade'], anchor:()=>[9.25,10.05]},
+        'marquee-photo': {...marqueePhoto, anchor:()=>[8.45,9.78], start(ctx) {
           const scene = marqueePhoto.start(ctx);
           if (!scene) return;
           // The live shutter places the subjects in cast order. Save pose
