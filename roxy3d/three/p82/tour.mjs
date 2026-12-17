@@ -242,7 +242,7 @@ try {
       ...(await roomState()), page: await pageState(), iv: ts.map(x => Math.round(x * 10) / 10)};
     rows.push(row);
     if (row.passes) log(name, 'passes', JSON.stringify(row.passes));
-    if (shots && /^(wide|close1|pollhold|filter|event|dark|film|t1|t2|t3|flight|arrive|downIn)$/.test(name)) await page.screenshot({path: OUT + tag + '-' + name + '.jpg', type: 'jpeg', quality: 70}).catch(() => {});
+    if (shots && /^(wide|close1|pollhold|filter|event|dark|film|t1|t2|t3|flight|arrive|downIn)$/.test(name)) await page.screenshot(process.env.SHOTPNG ? {path: OUT + tag + '-' + name + '.png'} : {path: OUT + tag + '-' + name + '.jpg', type: 'jpeg', quality: 70}).catch(() => {});
     log(name, `GL ${row.glFps}/s mean ${row.glMean} p99 ${row.glP99} worst ${row.glWorst} | rAF ${row.fps}/s mean ${row.mean} p95 ${row.p95} p99 ${row.p99} worst ${row.worst} GPUtimer mean ${row.gpuFrameMean} p99 ${row.gpuFrameP99} max ${row.gpuFrameMax} busy ${row.gpuTimedPct}% up ${row.uploadMBps}MB/s ${row.uploadsPerFrame}/f ${row.powerW}W ${row.clkMean}MHz | rend ${row.rendererMsPerFrame} gpuP ${row.gpuProcMsPerFrame} board ${row.boardMsPerFrame} vram ${row.vramPeak} people ${row.people} seated ${row.seated}`);
     fs.writeFileSync(OUT + tag + '.json', JSON.stringify({meta, rows, errors}, null, 1));
     return row;

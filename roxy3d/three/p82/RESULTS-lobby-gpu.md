@@ -29,3 +29,13 @@ cap (~1,670 MHz). Per-pass GPU timer (`tour.mjs ... passes`): each frame's GPU t
 - Inside it the cost is spread out: each big part costs 0.4-0.6 ms. Over-dense parts: nine snow drifts on signs,
   bus stop and parapets at 118,406 triangles each (~0.2-0.4 ms each, ~3 ms together), Tree 353 k (0.5 ms), Glass 333 k
   (0.9 ms), Claw 272 k (0.6 ms), Marquee 221 k (0.6 ms).
+
+## Built (17 Dec 2026): half-res wide glow + no lobby mip chain (`shared/three-post.js`)
+
+| Room (diag tour, uncapped) | Before GPU ms/frame | After | Saves |
+|---|---|---|---|
+| Lobby | 15.4 (glow 2.65, final 2.10) | 12.9 (glow 1.33, final 1.82) | 2.5 ms, -16 % |
+| Auditorium | 8.4 (glow 2.48) | 7.7 (glow 1.51) | 0.7 ms, -9 % |
+
+Glow radii 1-2 (the filament core) stay full-res; radii 4-32 run at half resolution. `?halfglow=0` and `?lobbymips=1`
+switch back. Look checked with labeled before/after stills (`out/glow/`): marquee neon, stars, sconces unchanged.

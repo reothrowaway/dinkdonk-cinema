@@ -12,10 +12,13 @@ export function roomPass(renderer,agx=null,lights=null){
    depthTexture:new T.DepthTexture(1920,1080),
    generateMipmaps:true,minFilter:T.LinearMipmapLinearFilter});
   const post=new T.Scene(),flat=new T.OrthographicCamera(-1,1,1,-1,0,1);
-  // Keep the entire halo chain on the scene pixel grid. The six separable
-  // passes double their tap spacing and retain the compact filament core.
+  // The six separable passes double their tap spacing and retain the compact filament core.
   const buffer=()=>new T.WebGLRenderTarget(1920,1080,{type:T.HalfFloatType,depthBuffer:false});
-  const ping=buffer(),pong=buffer(),core=buffer(),glare=new T.Scene();
+  // The wide halo (radii 4-32) runs at half resolution: the filament core (radii 1-2) stays on the full pixel grid, the
+  // soft halo loses nothing visible and the glow costs ~1.3 ms less per lobby frame (Claude, 17 Dec 2026; ?halfglow=0).
+  const query=new URLSearchParams(location.search);
+  const halfGlow=query.get('halfglow')!=='0', lobbyMips=query.get('lobbymips')==='1';
+  const ping=buffer(),pongF=buffer(),pingH=buffer(),pong=buffer(),core=buffer(),glare=new T.Scene();
   const blurMaterial=new T.ShaderMaterial({
    depthTest:false,depthWrite:false,toneMapped:false,
    uniforms:{image:{value:null},stepUV:{value:new T.Vector2()},threshold:{value:false}},
@@ -43,16 +46,19 @@ export function roomPass(renderer,agx=null,lights=null){
   glare.add(new T.Mesh(new T.PlaneGeometry(2,2),blurMaterial));
   function blur(){
     const {width:w,height:h}=hdr;
-    core.setSize(w,h);ping.setSize(w,h);pong.setSize(w,h);
+    const hw=halfGlow?Math.max(1,w>>1):w,hh=halfGlow?Math.max(1,h>>1):h;
+    core.setSize(w,h);ping.setSize(w,h);pongF.setSize(w,h);pingH.setSize(hw,hh);pong.setSize(hw,hh);
     const u=blurMaterial.uniforms;
     for(const radius of [1,2,4,8,16,32]){
-      u.image.value=radius===1?hdr.texture:radius===4?core.texture:pong.texture;
+      // (stepUV is in texture coordinates, so the tap spacing on screen is the same at either size)
+      const across=radius<4?ping:pingH;
+      u.image.value=radius===1?hdr.texture:radius===2?pongF.texture:radius===4?core.texture:pong.texture;
       u.threshold.value=radius===1;
       u.stepUV.value.set(radius/w,0);
-      renderer.setRenderTarget(ping);renderer.render(glare,flat);
-      u.image.value=ping.texture;u.threshold.value=false;
+      renderer.setRenderTarget(across);renderer.render(glare,flat);
+      u.image.value=across.texture;u.threshold.value=false;
       u.stepUV.value.set(0,radius/h);
-      renderer.setRenderTarget(radius===2?core:pong);renderer.render(glare,flat);
+      renderer.setRenderTarget(radius===1?pongF:radius===2?core:pong);renderer.render(glare,flat);
     }
   }
 
@@ -175,7 +181,12 @@ export function roomPass(renderer,agx=null,lights=null){
     grade.uniforms.strength.value=aud ? .26 : lobby ? 1 : .15;
     grade.uniforms.inv.value.copy(camera.projectionMatrixInverse);
     renderer.setRenderTarget(hdr);
+    // Only the auditorium's gather() reads the HDR mip chain: skip building it for lobby frames (~0.8 ms, Claude,
+    // 17 Dec 2026; ?lobbymips=1). Toggled around the draw only, so the target is still allocated with its mips.
+    const skipMips=lobby&&!lobbyMips;
+    if(skipMips)hdr.texture.generateMipmaps=false;
     renderer.render(scene,camera);
+    if(skipMips)hdr.texture.generateMipmaps=true;
     if(lobby||house)blur();
     renderer.setRenderTarget(null);
     renderer.render(post,flat);
