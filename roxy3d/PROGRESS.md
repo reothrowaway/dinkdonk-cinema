@@ -5694,3 +5694,8 @@ Astra's assessment: ~12 is uncertain with this bake method; biggest levers: rebu
 casters and re-bake (1.5-3 pts), restore omitted local detail (0.5-1.2), keep HDR light and separate glossy transport
 (0.4-1). Look passes paused for the owner's eyes. Job 59 (checklist QA vs the live rooms, events clips, populated
 poll, close-up emotes; no look changes) running.
+Job 59 (session 01a28179-…, 9b51e374): checklist QA vs the live rooms: lobby 13 same / 22 different / 4 missing,
+auditorium 1 / 6 / 0; fixed populated poll scrolling, close-up emote sampling, missing event props and reactions,
+Infinity Foyer doors, Marquee Photo shutter; all 15 released events run with real chat (clips in `roxy3d/three/p59/clips/`).
+Job 60 (same session): fix cast visibility, world-anchored effects, props/street, auditorium visibility; frames for
+the second reviewer. Animated lighting waits for the owner's look feedback.
