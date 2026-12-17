@@ -131,6 +131,7 @@ export function materialLibrary(renderer,glbUrl){
       return new T.ShaderMaterial({...flags,toneMapped:true,
         defines:{...(data.phaseZero?{LINKED_LOBBY:1}:{}),
           ...(data.job57 && name==='doors-22-solid'?{WET_PAVING:1}:{}),
+          ...(data.trim63?{HOLIDAY_TRIM:1}:{}),
           ...(spec.sills?{CLEAR_SILLS:1}:{}),
           ...(ink?{PRINTED:1}:{}),...(spec.finish?{['FINISH_'+spec.finish]:1}:{}),...(dim||name.startsWith('B-')?{THEATER:1}:{})},
         uniforms:{...uniforms,alpha:{value:flags.opacity},base:sampler(base),light:sampler(light),gloss:sampler(gloss),
@@ -344,6 +345,8 @@ export function materialLibrary(renderer,glbUrl){
             diffuse*=.33+.36*top;
             diffuse+=gain*(vec3(.043,.026,.057)+top*vec3(.31,.28,.59)
                     +vec3(1.,.51,.28)*hot*rim*rim*bulbs);
+           #elif defined(FINISH_goldInk)
+            diffuse=vec3(.63,.289,.085)+.16*diffuse;
            #elif defined(FINISH_sculpt)
             // Same layered-snow response on the newly charted powder.
             diffuse*=vec3(1.48,1.34,1.49);
@@ -545,6 +548,17 @@ export function materialLibrary(renderer,glbUrl){
            if(y>.2 && y<2.8 && x>0. && x<14.4 && z>-.1 && z<.35){
             diffuse+=warm*.029*max(n.z,0.);
            }
+          #endif
+          #ifdef HOLIDAY_TRIM
+           #ifdef FINISH_festive
+            if(local.y>2.5 && abs(local.x)<.29 && local.z<4.6)glow*=.68;
+           #endif
+           #ifdef FINISH_billboard
+            if(local.x<-.84){
+             float paper=smoothstep(.03,.78,color.r);
+             diffuse=mix(diffuse,vec3(.97,.63,.363)*paper+.055,.52);
+            }
+           #endif
           #endif
           return diffuse+specular+glow;
          }
