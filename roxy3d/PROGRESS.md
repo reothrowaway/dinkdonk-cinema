@@ -5791,3 +5791,16 @@ The owner approved downloading KTX-Software 4.4.2 (Khronos GitHub release, signe
 - Commit 7536f56b. The 231 new assets stay local with the art pack until the LFS step at promotion (`roxy3d/three/p78/pack-additions.txt`).
 - **Claude's review:** the poll type is clearly sharper. The plushies' new detail shows a dotted weave that may read as a grid; that one is for the owner.
 - **Unverified:** a populated poll ballot.
+
+## 17 Dec 2026 · three.js port, job 79: the fly-through uses the real rooms (Claude + Astra)
+
+A sweep for redesigns that were never used or got rolled back found these:
+- **Christmas screen doors:** the 13 Dec fix (job 30, c062982a) is live and in the 3D room. Both fly-throughs were made on 6 Dec, before it, and still showed the old doors: the live video `fly/transition-xmas/transition.webm` and the 3D `route/A.glb`.
+- **WIN A BUDDY claw machine (28 Nov):** never promoted. It awaits the owner's decision.
+- Nothing else was rolled back.
+
+The owner asked: "shouldnt the fly through use the actual lobby?" Astra job 79 made the 3D flight run the original camera route through the real lobby and auditorium models in both directions. It now shows the fixed doors and the job 77/78 street, snow and detail work.
+- **Peak texture memory:** 1.29 GB → 1.11 GB.
+- **Pack:** 478 → 364 files (-285 MB).
+- **Kept local** with the art pack until LFS: `route/travel.json`.
+- **Not re-rendered:** the live page's flight video, since it retires if the 3D world is promoted.
