@@ -2,7 +2,7 @@ import * as T from 'three';
 
 // Part B has the same 16:9 screen and seats as the parked hall. The room
 // summary supplies show state, the roster supplies the actual seat IDs.
-export function houseScreen(hall,route,layout){
+export function houseScreen(hall,layout){
   const {screen,rows}=layout,scale=73.48469228349535;
   const [left,right]=screen.u,[bottom,top]=screen.zpx_world;
   const canvas=document.createElement('canvas');
@@ -13,12 +13,11 @@ export function houseScreen(hall,route,layout){
   texture.colorSpace=T.SRGBColorSpace;
   const material=new T.MeshBasicMaterial({map:texture});
   const geometry=new T.PlaneGeometry(right-left,(top-bottom)/scale);
-  const panels=[hall,route].map(parent=>{
-    const mesh=new T.Mesh(geometry,material);
-    mesh.position.set((left+right)/2,(top+bottom)/(2*scale),screen.v+.012);
-    parent.getObjectByName('Screen').parent.add(mesh);
-    return mesh;
-  });
+  const panel=new T.Mesh(geometry,material);
+  panel.position.set((left+right)/2,(top+bottom)/(2*scale),screen.v+.012);
+  hall.getObjectByName('Screen').parent.add(panel);
+  let enabled=false;
+  panel.visible=false;
   const seats=[],slides=['upnext','loading','audience'];
   let show={},last='',title='',download=null;
   const get=path=>fetch(path,{cache:'no-store',signal:AbortSignal.timeout(4000)})
@@ -30,7 +29,7 @@ export function houseScreen(hall,route,layout){
     show=state?.auditorium?.show||list?.show||{};
     download=progress?.available?progress:null;
     title=window.DD_FLY?.title?.()||'Next movie coming up';
-    for(const panel of panels)panel.visible=show.screen!=='film'&&!(show.phase==='film'&&(!show.screen||show.screen==='auto'));
+    enabled=show.screen!=='film'&&!(show.phase==='film'&&(!show.screen||show.screen==='auto'));
     if(!list)return;
     const occupied=new Set();
     seats.length=0;
@@ -54,6 +53,7 @@ export function houseScreen(hall,route,layout){
     ctx.fillText(text,480,y,838);
   }
   function paint(seconds){
+    panel.visible=enabled;
     const fixed=slides.indexOf(show.screen);
     const phase=seconds+2,idx=fixed<0?(1+Math.floor(phase/8))%3:fixed;
     const fade=fixed<0?Math.min(1,(phase%8)/.55):1;

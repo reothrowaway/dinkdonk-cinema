@@ -388,8 +388,20 @@ function doorRig(root,art,shots){
     const d=stall.door_anim;
     if(d)hinge(d,'Stall'+(i+1),d.opening_world[0][0],d.opening_world[0][1],-1);
   }
-  return ()=>{
+  const rotation=new T.Matrix4(),offset=new T.Matrix4();
+  return approach=>{
     for(const {spec,pivot,direction} of drives){
+      // The production doors swing toward the camera on jambs slightly
+      // forward of their normal simulation hinges. Move the whole leaf.
+      if(approach&&spec.screen===1){
+        const x=direction>0?4.335:5.265;
+        pivot.matrixAutoUpdate=false;
+        pivot.matrix.makeTranslation(x,0,.078).multiply(rotation.makeRotationY(direction*approach[5]))
+          .multiply(offset.makeTranslation(pivot.position.x-x,0,pivot.position.z-.078));
+        pivot.matrixWorldNeedsUpdate=true;
+        continue;
+      }
+      pivot.matrixAutoUpdate=true;
       const shot=shots.find(s=>s.spec===spec);
       const t=shot?shot.t*(spec.fps||18)/spec.frames:0;
       // Infinity Foyer owns the doorway independently of playDoor shots.
@@ -534,7 +546,7 @@ export async function createThreeWorld({canvas,q,fail,art,shots,traffic,sirens,w
   }
   const fade=await library.bind(aud?hall:model,undefined,lights);
   lights?.mount(splitDetail);
-  const winter=lights?await winterDetails(lobbyRoot,marquee,lights,url,fade):null;
+  const winter=lights?await winterDetails(lobbyRoot,marquee,lights,url,fade,library.uniforms.treeFade):null;
   const groundHeight=aud?()=>0:heightField(lobbyRoot);
   if(lights)roundSnow(lobbyRoot,lights);
   const vehiclesModel=await extras;
@@ -567,7 +579,7 @@ export async function createThreeWorld({canvas,q,fail,art,shots,traffic,sirens,w
   pass(scene,camera,aud,uniforms.down.value);
   const gl=renderer.getContext();
   if(gl.getError()!==gl.NO_ERROR)throw Error('room warm-up failed');
-  const flight=aud||preview?null:flightRig({url,library,loader,hall,audUrl,lobbyRoot,scene,stage,camera,controls,removeRunoff});
+  const flight=aud||preview?null:flightRig({url,library,hall,audUrl,lobbyRoot,stage,camera,controls,split:splitDetail});
   const hallScale=audRoot.getObjectByName('RoomCamera')?.projectionMatrix.elements[5];
   let previousFade;
   function draw(cam,scale,t){
@@ -575,19 +587,24 @@ export async function createThreeWorld({canvas,q,fail,art,shots,traffic,sirens,w
     if(flight){
       const zoom=flight.part==='lobby'?controls.zoomScale:
         flight.part==='aud'&&hallScale?camera.projectionMatrix.elements[5]/hallScale:1;
-      library.zoomDetail(flight.destination?1:zoom);
+      // Perspective close passes use the same material tier as free camera.
+      const r=flight.row;
+      const close=flight.approach?T.MathUtils.smoothstep(r,240,425):
+        flight.part==='B'?1-T.MathUtils.smoothstep(r,1440,1540):0;
+      library.zoomDetail(flight.approach||flight.part==='B'?1+3*close:zoom);
     }
     const w=Math.round(W*scale*devicePixelRatio),h=Math.round(H*scale*devicePixelRatio);
     if(canvas.width!==w||canvas.height!==h)renderer.setSize(w,h,false);
     if(aud){pass(scene,camera,true,uniforms.down.value);return;}
     lights?.update(t,camera);
-    winter?.(h,controls.manual?1:cam.mqa??1);
-    if(flight?.row){
-      pass(scene,camera,flight.inHall,flight.inHall?uniforms.down.value:0,flight.stops,flight.part);
+    if(flight?.inHall){
+      pass(scene,camera,true,uniforms.down.value,flight.stops,flight.part);
       return;
     }
-    stepDoors();driveTraffic?.(t);snow(t,h);
-    const opacity=controls.manual?1:cam.mqa??1;
+    const approach=flight?.approach;
+    const opacity=approach||controls.manual?1:cam.mqa??1;
+    winter?.(h,opacity);
+    stepDoors(approach);driveTraffic?.(t,approach);snow(t,h);
     if(opacity!==previousFade){
       for(const [m,base] of fade){
         m.opacity=base*opacity;
@@ -596,7 +613,7 @@ export async function createThreeWorld({canvas,q,fail,art,shots,traffic,sirens,w
       }
       previousFade=opacity;
     }
-    pass(scene,camera,false,0);
+    pass(scene,camera,false,0,flight?.stops,approach?'A':'');
   }
   return {groundHeight,lights,scene,lobbyRoot,audRoot,aud,housing,uniforms,setLights,flight,get textureBytes(){return library.textureBytes;},
     camera,renderer,controls,draw,update:flight?.update??controls?.update,get lost(){return lost;}};

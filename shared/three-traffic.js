@@ -148,12 +148,21 @@ export function vehicles(scene,extras,traffic,sirens,groundHeight,preview,lights
     parts.color=parts.paint.color.clone();
     return parts;
   }
-  return t=>{
+  // Reuse the same lit fleet, axles and road reflections. Route vehicles
+  // have stable identities and never enter the live traffic simulation.
+  const convoy=[{type:'bus',sign:1},{type:'sedan',sign:-1}];
+  return (t,approach)=>{
+    const fleet=approach?convoy:traffic;
+    if(approach){
+      const [x,z,yaw,u,v]=approach;
+      convoy[0].u=x;convoy[0].lane=z;convoy[0].yaw=yaw;
+      convoy[1].u=u;convoy[1].lane=v;
+    }
     if(road)road.motorCount.value=0;
-    for(const [v,car] of active)if(v.gone||!traffic.includes(v)){
+    for(const [v,car] of active)if(v.gone||!fleet.includes(v)){
       scene.remove(car.root);idle.push(car);active.delete(v);
     }
-    for(const v of traffic){
+    for(const v of fleet){
       if(v.gone)continue;
       let car=active.get(v);
       if(!car){
@@ -174,7 +183,7 @@ export function vehicles(scene,extras,traffic,sirens,groundHeight,preview,lights
         if(car.patrol)car.patrol.visible=variant==='patrol';
       }
       root.position.set(v.u,groundHeight(v.u,v.lane)+.008,v.lane);
-      root.rotation.y=v.sign<0?Math.PI:0;
+      root.rotation.y=v.sign<0?Math.PI:approach?v.yaw:0;
       for(const axle of car.axles)axle.rotation.z=-v.sign*v.u/axle.position.y;
       if(car.doors){
         const angle=v.open?1.38:0;

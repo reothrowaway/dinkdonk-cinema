@@ -24,7 +24,7 @@ function cafeLamp(root){
 
 // Lamp centers measured on the Christmas mesh. Width is the full halo
 // diameter in room units, so the footprints grow with the camera.
-export async function winterDetails(root,marquee,lights,url,fade){
+export async function winterDetails(root,marquee,lights,url,fade,treeFade){
   await snowRolls(root,marquee,url,fade,lights.uniforms.rimSpill);
   const res=await fetch(url('p72/lenses.json'));
   if(!res.ok)throw Error('Missing winter lamp positions');
@@ -49,10 +49,10 @@ export async function winterDetails(root,marquee,lights,url,fade){
     geo.setAttribute('lamp',new T.BufferAttribute(new Float32Array(data),3));
     const mat=new T.ShaderMaterial({
       depthWrite:false,transparent:true,blending:T.AdditiveBlending,
-      uniforms:{pixels,rimSpill:lights.uniforms.rimSpill,bulbs:lights.uniforms.bulbs,alpha:canopy?canopyFade:{value:1}},
+      uniforms:{pixels,treeFade,rimSpill:lights.uniforms.rimSpill,bulbs:lights.uniforms.bulbs,alpha:canopy?canopyFade:{value:1}},
       vertexShader:`
         attribute vec3 lamp;
-        uniform float pixels,bulbs[4];
+        uniform float pixels,bulbs[4],treeFade;
         uniform vec2 rimSpill;
         varying float gain;
         void main(){
@@ -61,6 +61,7 @@ export async function winterDetails(root,marquee,lights,url,fade){
           gl_Position=projectionMatrix*p;
           gl_PointSize=clamp(pixels*projectionMatrix[1][1]*lamp.x/gl_Position.w,1.,512.);
           gain=lamp.y*(lamp.y>1.2&&lamp.z<0.?.37:.56);
+          if(position.x>8.85&&position.x<10.25&&position.z>4.75&&position.z<6.87)gain*=treeFade;
           if(lamp.z>=0.&&lamp.z<4.)gain*=bulbs[int(lamp.z)];
           if(lamp.z>=0.)gain*=mix(rimSpill.x,rimSpill.y,smoothstep(7.5,11.5,position.x));
         }`,

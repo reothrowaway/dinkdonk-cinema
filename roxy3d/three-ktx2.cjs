@@ -7,7 +7,7 @@ const root=path.join(__dirname,'three'),index=path.join(__dirname,'three-ktx2.js
 const plan=process.argv[2]==='--plan';
 if(process.argv.length>(plan?3:2))throw Error('Usage: node roxy3d/three-ktx2.cjs [--plan]');
 const sha=b=>createHash('sha256').update(b).digest('hex');
-const sources=['p63/lobby','aud/aud','route/A','route/B'];
+const sources=['p63/lobby','aud/aud'];
 const maps=new Map();
 for(const name of sources){
   const glb=fs.readFileSync(path.join(root,name+'.glb'));
@@ -42,7 +42,7 @@ for(const name of sources){
         const levels=print?1+Math.floor(Math.log2(Math.max(width,height))):1;
         const file=key.replace(/\.png$/,'.ktx2');
         // Keep light gradients, packed RGB and fine lettering on UASTC.
-        // Only constant swatches and sparse flight gloss use BasisLZ.
+        // Only constant swatches and sparse gloss shared with the lobby use BasisLZ.
         const sparse=width===4&&height===4||field==='glossy'&&/^route\/maps\/A-[23]-/.test(key);
         const codec=sparse?'etc1s':'uastc';
         const args=['create','--format','R8G8B8A8_'+(tf==='srgb'?'SRGB':'UNORM'),'--assign-tf',tf,

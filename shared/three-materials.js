@@ -113,53 +113,21 @@ export function materialLibrary(renderer,glbUrl){
   const ktx=new KTX2Loader().setTranscoderPath('vendor/three/addons/libs/basis/').detectSupport(renderer);
   const png=new T.TextureLoader(),exr=new EXRLoader(),hdr=new HDRLoader();
   const anisotropy=renderer.capabilities.getMaxAnisotropy(),maps=new Map();
-  const uniforms={gain:{value:1},glossGain:{value:1},emitGain:{value:1},fill:{value:1},down:{value:0}};
+  const uniforms={treeFade:{value:1},gain:{value:1},glossGain:{value:1},emitGain:{value:1},fill:{value:1},down:{value:0}};
   const black=new T.DataTexture(new Uint8Array([0,0,0,255]),1,1);
   black.needsUpdate=true;
   const closeMap={value:black},closeAmount={value:0};
   // Bound simultaneous 4K decodes. Context restoration rebuilds the page.
   const queue=[];
   let active=0,bytes=0;
-  // A map can belong to both a parked room and a moving root. Its decoded
-  // source stays warm even when the last visible GPU reference goes away.
+  // Only the close tile needs an explicit residency toggle.
   const records=new Map();
-  let epoch=0;
   function makeResident(tex,record){
     tex.needsUpdate=true;
     renderer.initTexture(tex);
     record.resident=true;
     bytes+=record.bytes;
   }
-  function ready(root){
-    for(const record of records.values())if(record.roots.has(root)&&!record.resident)return false;
-    return true;
-  }
-  async function stream(...roots){
-    if(roots.includes('A')||roots.includes('B'))zoomDetail(1);
-    const token=++epoch;
-    const pending=[];
-    for(const [tex,record] of records){
-      if(record.roots.has('detail'))continue;
-      if(roots.some(root=>record.roots.has(root))){
-        if(!record.resident)pending.push([tex,record]);
-      }else if(record.resident){
-        tex.dispose();
-        record.resident=false;
-        bytes-=record.bytes;
-      }
-    }
-    let batch=0;
-    for(const [tex,record] of pending){
-      if(batch+record.bytes>64*1024*1024){
-        await new Promise(resolve=>requestAnimationFrame(resolve));
-        if(token!==epoch)return;
-        batch=0;
-      }
-      makeResident(tex,record);
-      batch+=record.bytes;
-    }
-  }
-
   // One optional index, never a speculative request per PNG. An incomplete
   // installation or an unsupported transcode falls back to the same URL.
   const base=new URL('roxy3d/three/',document.baseURI).href;
@@ -209,7 +177,7 @@ export function materialLibrary(renderer,glbUrl){
         w=Math.max(w>>1,1);h=Math.max(h>>1,1);
         size+=w*h*4;
       }
-      const record={bytes:size,roots:new Set([root]),resident:false};
+      const record={bytes:size,resident:false};
       records.set(tex,record);
       if(root==='lobby'||root==='aud')makeResident(tex,record);
       return tex;
@@ -226,13 +194,10 @@ export function materialLibrary(renderer,glbUrl){
       maps.set(key,task);
       task.catch(()=>{if(maps.get(key)===task)maps.delete(key);});
     }
-    return maps.get(key).then(tex=>{
-      records.get(tex).roots.add(root);
-      return tex;
-    });
+    return maps.get(key);
   }
 
-  // Keep the decoded tile in the same CPU cache as travel textures.
+  // Keep the decoded tile on the CPU between close passes.
   // The actual GPU allocation is only bound above the close threshold.
   let loadingDetail=false,detail;
   function zoomDetail(z){
@@ -270,7 +235,7 @@ export function materialLibrary(renderer,glbUrl){
     const preview=!data.baked&&parser?.json.materials?.length===814&&parser.json.nodes.length===44;
     if(preview)separateCanopy(model,refs);
     let missing=0;
-    async function build(source,spec,o,flags,fixture){
+    async function build(source,spec,o,flags,fixture,tree){
       const attrs=o.geometry.attributes,name=source.name;
       const map=attrs.uv?source.map:null;
       if(map)map.anisotropy=anisotropy;
@@ -304,11 +269,12 @@ export function materialLibrary(renderer,glbUrl){
       const sampler=t=>({value:t||black});
       return new T.ShaderMaterial({...flags,toneMapped:true,
         defines:{...(data.phaseZero?{LINKED_LOBBY:1}:{}),
+          ...(tree?{PASS_FIR:1}:{}),
           ...(data.job57 && name==='doors-22-solid'?{WET_PAVING:1}:{}),
           ...(lights&&name==='doors-21-solid'?{ROAD_FLAKES:1}:{}),
           ...(data.trim63?{HOLIDAY_TRIM:1}:{}),
           ...(spec.sills?{CLEAR_SILLS:1}:{}),
-          ...(ink?{PRINTED:1}:{}),...(spec.finish?{['FINISH_'+spec.finish]:1}:{}),...(dim||name.startsWith('B-')?{THEATER:1}:{})},
+          ...(ink?{PRINTED:1}:{}),...(spec.finish?{['FINISH_'+spec.finish]:1}:{}),...(dim?{THEATER:1}:{})},
         uniforms:{...uniforms,...lights?.uniforms,closeMap,closeAmount,fixture:{value:fixture},alpha:{value:flags.opacity},base:sampler(base),light:sampler(light),gloss:sampler(gloss),
           emit:sampler(emit),ink:sampler(ink),dimBase:sampler(dimBase),dimLight:sampler(dimLight),
           dimGloss:sampler(dimGloss),dimEmit:sampler(dimEmit)},
@@ -371,7 +337,7 @@ export function materialLibrary(renderer,glbUrl){
           uniform sampler2D dimBase,dimLight,dimGloss,dimEmit;
           uniform float down;
          #endif
-         uniform float alpha,gain,emitGain,glossGain,fill,closeAmount;
+         uniform float alpha,gain,emitGain,glossGain,fill,closeAmount,treeFade;
          uniform sampler2D closeMap;
          varying vec2 albedoUV, lightUV, inkUV;
          varying vec3 local;
@@ -802,6 +768,9 @@ export function materialLibrary(renderer,glbUrl){
                float facing=abs(dot(n,normalize(vec3(viewMatrix[0][2],viewMatrix[1][2],viewMatrix[2][2]))));
                glow+=emitGain*closeAmount*vec3(1.7,3.8,4.2)*smoothstep(.2,.91,facing);
               }
+             #elif defined(FINISH_leather)
+              diffuse*=1.+.42*micro.g;
+              specular*=1.+.35*micro.r;
              #elif defined(FINISH_needle) || defined(FINISH_sprigs)
               diffuse*=1.+.68*micro.r+.37*micro.g;
              #elif !defined(PRINTED)
@@ -836,6 +805,9 @@ export function materialLibrary(renderer,glbUrl){
             lights?'return illuminate(localLight(site,color,diffuse)+specular,glow);':'return diffuse+specular+glow;'}
          }
          void main(){
+          #ifdef PASS_FIR
+           if(treeFade<1.&&fract(52.982*fract(dot(gl_FragCoord.xy,vec2(.06711,.00584))))>treeFade)discard;
+          #endif
           vec3 rgb=shade(0.,base,light,gloss,emit);
           #ifdef THEATER
            // Interpolate complete linear radiance, including the practicals.
@@ -883,9 +855,10 @@ export function materialLibrary(renderer,glbUrl){
         }
       }
       const fixture=lights?circuit(o):0;
-      const id=[source.uuid,fixture,fades,!!attrs.normal,!!attrs.uv2].join(':');
+      const tree=!!lights&&o.parent?.name==='Tree';
+      const id=[source.uuid,fixture,tree,fades,!!attrs.normal,!!attrs.uv2].join(':');
       if(!variants.has(id)){
-        variants.set(id,build(source,spec,o,flags,fixture).then(mat=>{
+        variants.set(id,build(source,spec,o,flags,fixture,tree).then(mat=>{
           if(fades)fade.push([mat,opacity]);
           return mat;
         }));
@@ -898,5 +871,5 @@ export function materialLibrary(renderer,glbUrl){
     for(const [mesh,material] of bindings)mesh.material=material;
     return fade;
   }
-  return {ktx,bind,uniforms,stream,ready,zoomDetail,get textureBytes(){return bytes;}};
+  return {ktx,bind,uniforms,zoomDetail,get textureBytes(){return bytes;}};
 }

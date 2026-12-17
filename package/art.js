@@ -117,7 +117,9 @@ function threeArtFiles(standby, fail = message => { throw Error(message); }) {
   if (!files.has(index)) fail('Missing 3D texture index');
   const {version, maps} = JSON.parse(fs.readFileSync(path.join(standby, index), 'utf8'));
   const hashes = new Map(lines.map(line => [line.slice(66), line.slice(0, 64)]));
-  if (version !== 1 || Object.keys(maps).length !== 230 || files.size !== 248 + 230)
+  if (version !== 1 || Object.keys(maps).length !== 175 || files.size !== 364 ||
+      !files.has('roxy3d/three/route/camera.bin') || !files.has('roxy3d/three/route/travel.json') ||
+      !files.has('roxy3d/three/p63/lobby.glb') || !files.has('roxy3d/three/aud/aud.glb'))
     fail('Incomplete 3D v1 manifest');
   for (const [png, map] of Object.entries(maps)) {
     if (!png.endsWith('.png') || map.file !== png.slice(0, -4) + '.ktx2' ||

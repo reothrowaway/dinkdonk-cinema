@@ -249,9 +249,9 @@ export async function createScenery(gl,state,fail,room){
     const pose={x:tl[0],y:tl[1],skewY:(tr[1]-tl[1])/w,skewX:(bl[0]-tl[0])/h};
     sprite(tex,w*a,0,w*(b-a),h,z,alpha,plus,{u0:a,v0:0,u1:b,v1:1},pose);
   }
-  function lettering(flight=false){
+  function lettering(){
     const mq=state.marquee;
-    if(!flight&&mq.quad&&mq.lines){
+    if(mq.quad&&mq.lines){
       const tex=paint('board',JSON.stringify(mq.lines),640,116,c=>{
         c.textAlign='center';c.textBaseline='middle';
         const rows=mq.lines.map((s,i)=>{
@@ -527,7 +527,7 @@ export async function createScenery(gl,state,fail,room){
     // Redraw the actual type at the new density. Hysteresis keeps spring
     // overshoot from reallocating textures on consecutive frames.
     const zoom=manual?room.controls.zoomScale:cam.z;
-    const close=!room.flight?.row&&zoom>(boardDensity>3?2.1:2.55);
+    const close=room.flight?.approach?room.flight.row>330&&room.flight.row<690:zoom>(boardDensity>3?2.1:2.55);
     boardDensity=close&&!state.hold&&maxSize>=3840?6:3;
     pollDensity=close&&state.hold&&zoom>(pollDensity>2?4.6:5.5)?Math.min(4,Math.floor(maxSize/1180)):2;
     // The closed poll and the flight bypass their usual paint calls.
@@ -541,9 +541,8 @@ export async function createScenery(gl,state,fail,room){
       tex.canvas.width=tex.canvas.height=1;
     }
     anchor=null;wall=stand=0;groundPlane=false;
-    // A supplies the marquee and outdoor dressing. The door boards and
-    // posters retain their wall coordinates throughout the approach.
-    if(room.flight?.row){lettering(true);return;}
+    // Flight uses the live board, titles and full-resolution posters.
+    if(room.flight?.row){fade=1;lettering();return;}
     for(const n of state.npcs){
       if(!n.spec)continue;
       const [x,y]=anchor=P(n.u,n.v);

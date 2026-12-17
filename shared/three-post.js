@@ -59,7 +59,7 @@ export function roomPass(renderer,agx=null,lights=null){
   const grade=new T.ShaderMaterial({
    depthFunc:T.AlwaysDepth,depthWrite:true,
    uniforms:{house:{value:false},agx:{value:agx},lobby:{value:false},core:{value:core.texture},halo:{value:pong.texture},src:{value:hdr.texture},bg:{value:new T.Color()},strength:{value:.26},
-    depthMap:{value:hdr.depthTexture},inv:{value:new T.Matrix4()},occlusion:{value:1}},
+    depthMap:{value:hdr.depthTexture},inv:{value:new T.Matrix4()},occlusion:{value:1},haze:{value:1}},
    vertexShader:`varying vec2 coord;
    void main(){coord=uv;gl_Position=vec4(position.xy,0.,1.);}`,
    fragmentShader:`varying vec2 coord;
@@ -67,7 +67,7 @@ export function roomPass(renderer,agx=null,lights=null){
    uniform bool lobby,house;
    uniform vec3 bg;
    uniform float strength;
-   uniform float occlusion;
+   uniform float occlusion,haze;
    uniform sampler2D depthMap;
    uniform mat4 inv;
    vec3 pointAt(vec2 xy){
@@ -149,7 +149,7 @@ export function roomPass(renderer,agx=null,lights=null){
     }else{
      #include <tonemapping_fragment>
     }
-    gl_FragColor.rgb+=bg*(lobby?max(1.-pixel.a,smoothstep(64.,95.,-pointAt(coord).z)):max(0.,1.-pixel.a));
+    gl_FragColor.rgb+=bg*(lobby?max(1.-pixel.a,smoothstep(64.,95.,-pointAt(coord).z)*haze):max(0.,1.-pixel.a));
     #include <colorspace_fragment>
    }`
   });
@@ -160,8 +160,9 @@ export function roomPass(renderer,agx=null,lights=null){
   renderer.setClearColor(0,0);
   const corridor=new T.Color(0x0a0d10);
   return (scene,camera,aud,down,stops=0,part='')=>{
-    const lobby=!!agx&&!aud&&!part;
-    const house=aud&&(!part||part==='aud');
+    const lobby=!!agx&&!aud;
+    const house=aud;
+    grade.uniforms.haze.value=1-T.MathUtils.smoothstep(camera.position.y,28,40);
     grade.uniforms.house.value=house;
     grade.uniforms.lobby.value=lobby;
     renderer.toneMappingExposure=2**(stops+(lobby ? .25 : 0));
@@ -169,7 +170,7 @@ export function roomPass(renderer,agx=null,lights=null){
     grade.uniforms.bg.value.setHex(aud?0x0c0d10:0x090a10).lerp(dark,aud?down:0);
     const bg=grade.uniforms.bg.value;
     if(lobby&&lights)bg.setHex(({subtle:0x0b1021,clear:0x060b19,strong:0x030712})[lights.night]);
-    if(part==='B')bg.setHex(0x171a20).lerp(corridor,T.MathUtils.smoothstep(camera.position.y,4,14));
+    if(part==='B')bg.lerp(corridor,1-T.MathUtils.smoothstep(camera.position.y,4,14));
     bg.multiplyScalar(Math.min(1,renderer.toneMappingExposure));
     grade.uniforms.strength.value=aud ? .26 : lobby ? 1 : .15;
     grade.uniforms.inv.value.copy(camera.projectionMatrixInverse);

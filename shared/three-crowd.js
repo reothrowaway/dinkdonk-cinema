@@ -77,7 +77,7 @@ export async function createLobbyWorld({room,art,world,lights,attach,held,grip,f
       return vec4(0.);
     }
     void main(){
-      if(pin){color=vec4(0.);return;}
+      if(pin||item.w==3.){color=vec4(0.);return;}
       vec2 p=sampleAt*2.-1.;
       // Narrow bilinear blending to a screen pixel at magnification.
       // Use the original face grid, keeping the mip gradients continuous.
@@ -215,7 +215,7 @@ export async function createLobbyWorld({room,art,world,lights,attach,held,grip,f
       vertices[n++]=mirror?2*mirror-py:py;
       vertices[n++]=(u!==Number(flip))?uv.u1:uv.u0;
       vertices[n++]=v?uv.v1:uv.v0;
-      vertices[n++]=face?face.boxH/face.h:0;vertices[n++]=type;vertices[n++]=alpha;vertices[n++]=base.announcement?2:wall?4:ground||type===1?1:0;
+      vertices[n++]=face?face.boxH/face.h:0;vertices[n++]=type;vertices[n++]=alpha;vertices[n++]=base.seatProbe?3:base.announcement?2:wall?4:ground||type===1?1:0;
       for(let j=0;j<3;j++)vertices[n++]=light[j]*shade;
       for(let j=3;j<6;j++)vertices[n++]=(light[j]||0)*shade;
       if(wall){
@@ -614,6 +614,14 @@ export async function createLobbyWorld({room,art,world,lights,attach,held,grip,f
   function draw({actors,cam,scale,t}){
     if(gl.isContextLost())return;
     stamp=t;
+    // In the connected world render the actual hall cast throughout B,
+    // including walking poses, hats, held items and seat height. Keep the
+    // flight speech layer here, using depth-only tests at occupied seats.
+    const live=room.flight?.inHall&&room.hall?.api;
+    if(live){
+      renderer.resetState();
+      live.cards.draw(live.read(),camera,Math.min(1,2**room.flight.stops));
+    }
     renderer.resetState();
     gl.bindVertexArray(vao);
     gl.useProgram(program);
@@ -626,16 +634,18 @@ export async function createLobbyWorld({room,art,world,lights,attach,held,grip,f
     gl.uniform1i(travelling,away);
     gl.uniform1f(exposure,away?Math.min(1,2**route.stops):1);
     if(!hall)repack(actors,cam);
-    if(away){
+    if(away&&!room.hall){
       seatAtlas??=faceBank(gl,()=>createLobbyAtlas(gl,{cellH:128,tag:'hall'}));
       seatAtlas.update(route.seats,s=>s.emName);
       for(const seat of route.seats)seatAtlas.current.ensure(seat.emName);
     }
-    const faces=hall?seatAtlas.current:atlas;
+    const faces=hall&&!live?seatAtlas.current:atlas;
     n=ready=waiting=0;
     items.length=0;
     people=0;
-    if(hall)items.push(...route.seats);
+    if(hall){
+      for(const seat of route.seats)if(!live||seat.speaker)items.push(seat);
+    }
     else for(const w of actors){
       if(w.gone)continue;
       if(!w.staff)people++;
@@ -713,7 +723,7 @@ export async function createLobbyWorld({room,art,world,lights,attach,held,grip,f
       const x=f.anchor?.[0]??f.pose?.x??(f.texture?f.x+f.w/2:f.x);
       const y=f.anchor?.[1]??f.pose?.y??(f.texture?f.y+f.h:f.y);
       const card=f.card=cardPool[used++]??={at:new T.Vector3()};
-      card.x=x;card.y=y;
+      card.x=x;card.y=y;card.seatProbe=!!live;
       // The TV garland and prize cabinet otherwise slice through the
       // letters. Keep normal depth for actors, free views and the flight.
       card.announcement=!!f.announcement&&!away&&!controls.manual;
@@ -756,6 +766,14 @@ export async function createLobbyWorld({room,art,world,lights,attach,held,grip,f
       const proximity=away&&!wall?T.MathUtils.smoothstep(base.distance,.35,1.25):1;
       if(!proximity)continue;
       if(f.seatAt){
+        if(live){
+          if(!queries.has(f.speaker)){
+            const start=n/stride;
+            quad(-6,-27,12,12,unit,0,0,1);
+            bodies.push({walker:f.speaker,start,end:n/stride});
+          }
+          continue;
+        }
         const inf=seatAtlas.face(f.emName);
         if(inf?.frames){
           const h=43,w=Math.min(56,h*inf.w/inf.h);
@@ -830,7 +848,7 @@ export async function createLobbyWorld({room,art,world,lights,attach,held,grip,f
           gl.bindTexture(gl.TEXTURE_2D,textures[j]||scenery.blank);
         }
         gl.depthMask(!!runs[i].solid);
-        drawRange(start,end);
+        if(!live)drawRange(start,end);
       }
       probeLabels();
       gl.activeTexture(gl.TEXTURE0);
