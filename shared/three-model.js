@@ -1,6 +1,6 @@
 import {lobbyLights} from './three-lights.js';
 import {flightRig} from './three-flight.js';
-import {materialLibrary} from './three-materials.js';
+import {materialLibrary,retryAsset} from './three-materials.js';
 import {snowfall} from './three-snow.js';
 import {roomPass} from './three-post.js';
 import {vehicles} from './three-traffic.js';
@@ -372,11 +372,11 @@ export async function createThreeWorld({canvas,q,fail,art,shots,traffic,sirens,w
   const loader=new GLTFLoader().setKTX2Loader(library.ktx).setMeshoptDecoder(MeshoptDecoder);
   const [cal,model,hall,agx]=await Promise.all([
     fetch(url(preview?'lobby/camera.json':lobbyDir+'/lobby-camera.json')).then(r=>r.json()),
-    loader.loadAsync(lobbyUrl.href),loader.loadAsync(audUrl.href),
-    aud||preview?null:new T.TextureLoader().loadAsync(url('p51/agx-base.png').href)
+    retryAsset(()=>loader.loadAsync(lobbyUrl.href)),retryAsset(()=>loader.loadAsync(audUrl.href)),
+    aud||preview?null:retryAsset(()=>new T.TextureLoader().loadAsync(url('p51/agx-base.png').href))
   ]);
   const scene=new T.Scene(),lobbyRoot=model.scene,audRoot=hall.scene;
-  // Both rooms share world coordinates. Load the remaining maps on first flight.
+  // Both rooms share world coordinates. Warm the hall independently of the optional flight.
   lobbyRoot.visible=!aud;audRoot.visible=aud;
   scene.add(lobbyRoot,audRoot);
   const extras=aud?null:loader.loadAsync(url('lobby/extras.glb').href).catch(error=>{

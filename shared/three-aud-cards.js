@@ -1,4 +1,5 @@
 import * as T from 'three';
+import {faceBank} from './three-faces.js';
 // Atlas sampling, tiles, procedural glows and premultiplied batching from gl-room.js.
 // Replace the plate and slice lookup with the depth restored by the world post pass.
   const VS_SPRITE = `#version 300 es
@@ -91,10 +92,10 @@ export function auditoriumCards(renderer,atlas,root) {
       off += n;
     }
     gl.bindVertexArray(null);
-    const emotes = atlas.create(gl, { cellH: 128, tag: 'glroom', retainPoses: true });
+    const faces = faceBank(gl,()=>atlas.create(gl, { cellH: 128, tag: 'glroom', retainPoses: true }));
     // auditorium.glTile applies 1.5 / 4096 on each edge. Keep its 1.5 texel
     // inset even when the pose cache uses the larger texture.
-    const insetDelta = 1.5 / 4096 - 1.5 / (emotes.side || 4096);
+    const insetDelta = 1.5 / 4096 - 1.5 / (faces.current.side || 4096);
 
     const tex = (filter, mip) => {
       const t = gl.createTexture();
@@ -173,6 +174,7 @@ export function auditoriumCards(renderer,atlas,root) {
         n++;
       }
       if (n) {
+        const emotes=faces.current;
         emotes.flushMips();
         gl.enable(gl.BLEND);
         gl.blendFunc(gl.ONE, gl.ONE_MINUS_SRC_ALPHA);
@@ -196,5 +198,5 @@ export function auditoriumCards(renderer,atlas,root) {
       renderer.resetState();
     }
     renderer.resetState();
-    return {draw,emotes,texture,stats};
+    return {draw,faces,get emotes(){return faces.current;},texture,stats};
 }

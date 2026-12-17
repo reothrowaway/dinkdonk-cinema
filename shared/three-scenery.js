@@ -112,10 +112,8 @@ export async function createScenery(gl,state,fail,room){
     c.strokeStyle='rgba(200,225,255,.35)';c.beginPath();c.ellipse(18,7,17,6,0,0,Math.PI*2);c.stroke();
   });
   function ground(){
-    let prints=0;
     for(let i=state.marks.length-1;i>=0;i--){
       const m=state.marks[i],age=Math.max(0,stamp-m.at)/(m.ring?480:7000);
-      if(age>=1||(!m.ring&&++prints>30)){state.marks.splice(i,1);continue}
       anchor=[m.x,m.y];
       if(m.ring){
         const p=1-(1-age)**1.65,k=.25+.85*p;
@@ -437,7 +435,6 @@ export async function createScenery(gl,state,fail,room){
     wall=0;groundPlane=true;
     for(let i=state.spills.length-1;i>=0;i--){
       const e=state.spills[i],t=Math.max(0,stamp-e.at)/1400;
-      if(t>=1){state.spills.splice(i,1);continue}
       const u=1-(1-t)**1.68,a=u<.25?4*u:(1-u)/.75,k=u<.25?.6+.4*a:1.1-.1*a;
       sprite(spill,e.x-75*k,e.y-48*k,150*k,96*k,3,a,true);
     }

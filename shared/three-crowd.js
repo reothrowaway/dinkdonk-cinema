@@ -3,6 +3,7 @@ import {eventArt} from './three-events.js';
 // The actual quads share Three's framebuffer and depth attachment.
 import * as T from 'three';
 import {floor} from './three-model.js';
+import {faceBank} from './three-faces.js';
 import {createLobbyAtlas} from './gl-lobby-emotes.js';
 import {createScenery} from './three-scenery.js';
 
@@ -120,10 +121,12 @@ export async function createLobbyWorld({room,art,world,lights,attach,held,grip,f
   // The lobby atlas has no evict operation. Rebuild only the current cast before
   // the sheet fills. Never reuse UVs across textures or drop a pending upload.
   function bank(){
-    return {atlas:createLobbyAtlas(gl,{cellH:192,tag:'lobby2'}),keys:new Set()};
+    const atlas=createLobbyAtlas(gl,{cellH:192,tag:'lobby2'});
+    atlas.ensure('NiceMeMe');
+    return {atlas,keys:new Set(['NiceMeMe'])};
   }
   let active=bank(),atlas=active.atlas,warming=null,retired=null,cycles=0;
-  let nextRepack=3000;
+  let nextRepack=3000, retryAt=0;
   function busy(b){
     for(const key of b.keys)if(b.atlas.info(key)==='pending')return true;
     return false;
@@ -136,19 +139,17 @@ export async function createLobbyWorld({room,art,world,lights,attach,held,grip,f
       gl.deleteTexture(retired.atlas.tex);
       retired=null;
     }
-    if((moving&&atlas.stats().used<3600)||actors.some(w=>w.glPrint))return;
+    if((moving&&!atlas.stats().full&&atlas.stats().used<3600)||actors.some(w=>w.glPrint))return;
     if(!warming){
-      if(retired||atlas.stats().used<nextRepack)return;
+      if(retired||stamp<retryAt||(!atlas.stats().full&&atlas.stats().used<nextRepack))return;
       warming=bank();
-      warming.keys.add('NiceMeMe');
-      warming.atlas.ensure('NiceMeMe');
     }
     for(const w of actors)if(!w.gone&&w.emName)faceFor(w,warming);
     if(busy(warming))return;
     warming.atlas.flushMips();
-    if(warming.atlas.stats().full)throw Error('active cast exceeds atlas');
     retired=active;
     active=warming;warming=null;atlas=active.atlas;cycles++;
+    retryAt=stamp+15000;
     nextRepack=Math.max(3000,Math.min(3800,atlas.stats().used+512));
     for(const w of actors)w.glPrevious=null;
   }
@@ -199,6 +200,7 @@ export async function createLobbyWorld({room,art,world,lights,attach,held,grip,f
   const white=[1,1,1],unit={u0:0,v0:0,u1:1,v1:1},corners=[0,1,2,3];
   let n=0,ready=0,waiting=0,people=0,stamp,base,ground,wall,directed;
   function quad(x,y,w,h,uv,z,type,alpha,pose=null,light=white,flip=false,mirror=0,shade=1,face=null){
+    if(n+4*stride>vertices.length)return;
     if(alpha<=0)return;
     const c=pose?.c??1,s=pose?.s??0,sx=pose?.sx??1,sy=pose?.sy??1;
     const ox=pose?.x??0,oy=pose?.y??0;
@@ -299,7 +301,8 @@ export async function createLobbyWorld({room,art,world,lights,attach,held,grip,f
       waiting++;
       // Keep the previous pose visible during a sheet change.
       inf=w.glGeneration===cycles?w.glPrevious:null;
-      if(!inf)return;
+      if(!inf&&atlas.stats().full)inf=atlas.info('NiceMeMe');
+      if(!inf?.frames)return;
     }
     const {x,y,z}=w;
     // Keep scheduled door concealment and departure fades. A recruited
@@ -419,14 +422,26 @@ export async function createLobbyWorld({room,art,world,lights,attach,held,grip,f
     items.push({texture:tex.handle,uv:unit,anchor:[e.x,e.feet],stand:e.stand,x:e.x-w/2,y:e.y-h*(beam?1:.5),
       w,h,z:1801,plus:true,alpha:(1-t)*(bell?1:Math.min(1,t*10))});
   }
+  // Simulation time continues while the hall owns the shared canvas.
+  function expire(now){
+    for(let i=scene.effects.length-1;i>=0;i--){
+      const e=scene.effects[i];
+      if(!e.done && now-e.at<e.ms)continue;
+      if(e.tex)gl.deleteTexture(e.tex.handle);
+      scene.effects.splice(i,1);
+    }
+    let prints=0;
+    for(let i=scene.marks.length-1;i>=0;i--){
+      const m=scene.marks[i];
+      if(now-m.at>=(m.ring?480:7000)||(!m.ring&&++prints>30))scene.marks.splice(i,1);
+    }
+    for(let i=scene.spills.length-1;i>=0;i--){
+      if(now-scene.spills[i].at>=1400)scene.spills.splice(i,1);
+    }
+  }
   function reactions(){
     for(let i=scene.effects.length-1;i>=0;i--){
       const e=scene.effects[i];
-      if(e.done||stamp-e.at>=e.ms){
-        if(e.tex)gl.deleteTexture(e.tex.handle);
-        scene.effects.splice(i,1);
-        continue;
-      }
       if(stamp<e.at)continue;
       const t=(stamp-e.at)/e.ms,ticket=e.ms===650;
       if(e.shape){burst(e,t);continue;}
@@ -609,10 +624,11 @@ export async function createLobbyWorld({room,art,world,lights,attach,held,grip,f
     gl.uniform1f(exposure,away?Math.min(1,2**route.stops):1);
     if(!hall)repack(actors,cam);
     if(away){
-      seatAtlas??=createLobbyAtlas(gl,{cellH:128,tag:'hall'});
-      for(const seat of route.seats)seatAtlas.ensure(seat.emName);
+      seatAtlas??=faceBank(gl,()=>createLobbyAtlas(gl,{cellH:128,tag:'hall'}));
+      seatAtlas.update(route.seats,s=>s.emName);
+      for(const seat of route.seats)seatAtlas.current.ensure(seat.emName);
     }
-    const faces=hall?seatAtlas:atlas;
+    const faces=hall?seatAtlas.current:atlas;
     n=ready=waiting=0;
     items.length=0;
     people=0;
@@ -734,7 +750,7 @@ export async function createLobbyWorld({room,art,world,lights,attach,held,grip,f
       const proximity=away&&!wall?T.MathUtils.smoothstep(base.distance,.35,1.25):1;
       if(!proximity)continue;
       if(f.seatAt){
-        const inf=faces.info(f.emName);
+        const inf=seatAtlas.face(f.emName);
         if(inf?.frames){
           const h=43,w=Math.min(56,h*inf.w/inf.h);
           const start=n/stride;
@@ -786,7 +802,6 @@ export async function createLobbyWorld({room,art,world,lights,attach,held,grip,f
       actor(f,proximity);
     }
 
-    if(n>vertices.length||faces.stats().full)throw Error('sprite capacity');
     gl.activeTexture(gl.TEXTURE1);gl.bindTexture(gl.TEXTURE_2D,props);
     gl.activeTexture(gl.TEXTURE0);faces.flushMips();gl.bindTexture(gl.TEXTURE_2D,faces.tex);
     gl.uniformMatrix4fv(vp,false,controls.viewProjection.elements);
@@ -827,6 +842,6 @@ export async function createLobbyWorld({room,art,world,lights,attach,held,grip,f
       draw.checked=true;
     }
   }
-  return {gpuBusy,draw,nameWidth,project,projectRect,visible,collectVisibility,stats:()=>({people,ready,waiting,cards:items.length,occluded:items.filter(f=>f.glPose&&!visible(f)).length,fixtureBytes,scenery:scenery.stats(),quads:n/(4*stride),pollOpen:pollOpenNow,
-    atlas:{...atlas.stats(),cycles,warming:!!warming},size:[canvas.width,canvas.height]})};
+  return {gpuBusy,expire,draw,nameWidth,project,projectRect,visible,collectVisibility,stats:()=>({people,ready,waiting,cards:items.length,occluded:items.filter(f=>f.glPose&&!visible(f)).length,fixtureBytes,scenery:scenery.stats(),quads:n/(4*stride),pollOpen:pollOpenNow,
+    routeAtlas:seatAtlas?.stats(),atlas:{...atlas.stats(),cycles,warming:!!warming},size:[canvas.width,canvas.height]})};
 }

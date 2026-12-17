@@ -2,16 +2,33 @@
 // contents at the physical screen's aspect, including the scrolling strip.
 export function pollPicture(source){
   const W=1180,H=630,cache=new Map();
+  // A short LRU spans ballot changes. Keep failed URLs out of the image
+  // cache and throttle retries even when the scrolling strip redraws.
+  const failed=new Map(), limit=32;
+  function remember(map,key,value){
+    map.delete(key);
+    map.set(key,value);
+    if(map.size>limit)map.delete(map.keys().next().value);
+  }
   let rev=0,root,suggestions,last=-Infinity,texture;
   const observer=new MutationObserver(()=>rev++);
   function picture(url){
     if(!url)return;
-    if(!cache.has(url)){
-      const im=new Image();
-      im.crossOrigin='anonymous';im.onload=()=>rev++;im.src=url;
-      cache.set(url,im);
+    if(performance.now()<failed.get(url))return;
+    let im=cache.get(url);
+    if(!im){
+      im=new Image();
+      im.crossOrigin='anonymous';
+      im.onload=()=>rev++;
+      im.onerror=()=>{
+        if(cache.get(url)!==im)return;
+        cache.delete(url);
+        remember(failed,url,performance.now()+10000);
+        setTimeout(()=>rev++,10000);
+      };
+      im.src=url;
     }
-    const im=cache.get(url);
+    remember(cache,url,im);
     if(im.complete&&im.naturalWidth)return im;
   }
   function draw(c){

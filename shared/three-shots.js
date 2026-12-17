@@ -152,15 +152,23 @@ export function connectShots(world,hall,clock=()=>performance.now()) {
     }
     if (my===gen) play('T2');
   }
+  // The legacy panel treats idle as enabled. Publish blocked with the
+  // same reason the command uses, without misreporting the actual phase.
+  function readiness(){
+    const film=page.filmReady();
+    if (!hall.ready()) return 'the auditorium layout and textures';
+    if (hall.room()!=='aud' || flight.loading) return 'the settled auditorium on air';
+    if (film!==true) return film;
+    if (!page.filmVisible() || !api.film) return 'the film visible on the screen';
+    if (page.inObs() && !page.bridgeReady()) return 'the OBS bridge connected';
+    return '';
+  }
   function command(value) {
     const s=String(value).toLowerCase();
     if (s==='stop') { if (state!=='idle') finish(false,'Stopped'); return true; }
+    const reason=readiness();
+    if (reason) { note=s.toUpperCase()+' needs '+reason; return false; }
     if (state==='idle' && (s==='t1'||s==='t3r')) {
-      const ok=page.filmReady();
-      if (flight.part!=='aud'||flight.direction||ok!==true||!api.film) {
-        note=s.toUpperCase()+' needs '+(ok===true?'the auditorium with the film visible':ok);
-        return false;
-      }
       const my=++gen;
       begin(s==='t1'?'T1':'T3r',my).catch(e=>{if(my===gen) finish(false,'Shot failed: '+e.message);});
     } else if (state==='film' && s==='t2') returnFromFilm(++gen);
@@ -205,5 +213,10 @@ export function connectShots(world,hall,clock=()=>performance.now()) {
   };
   window.DD_SHOTS=win.DD_SHOTS={command,prepare,onBridge:m=>pending.get(m.rid)?.(m),
     active:()=>state!=='idle',ownsBridge:()=>false,
-    state:()=>({state,note,shot,frame:shot?index+1:0,frames:shot?tracks[shot.slice(0,2)]:0})};
+    state:()=>{
+      const reason=readiness(), blocked=!!reason && ['idle','film','hold'].includes(state);
+      return {state:blocked?'blocked':state, ready:!reason && ['idle','film','hold'].includes(state),
+        reason,note:blocked?'Needs '+reason:note,shot,frame:shot?index+1:0,frames:shot?tracks[shot.slice(0,2)]:0};
+    }};
+
 }

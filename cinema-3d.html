@@ -663,21 +663,42 @@
   const modelRoom = q.get('plate') !== '1';
   let threeWorld = null, pendingFlight = null, hall = null;
   const bothRooms = modelRoom && q.get('model') !== 'p1';
-  // The panel's two hard cuts go to the bridge alone. Follow the resulting
-  // program scene, ignoring warm-up visibility changes and unrelated scenes.
+  // A context reload is specific to this source. The shared record owns
+  // phase and seating, but cannot distinguish two viewers on different roots.
+  const recoveryKey = 'cinema-3d:restore:' + location.pathname + location.search;
+  let recovery = null, sourceVisible = true, sourceActive = true;
+  try { recovery = sessionStorage.getItem(recoveryKey); } catch {}
+  let settled = recovery || (['aud','auditorium'].includes(q.get('room')) ? 'aud' : 'lobby');
   let pendingCut = null;
+  const onAir = room => bothRooms && (!hall || loading || threeWorld.lost || hall.room() !== room)
+    ? (room === 'aud' ? 'the auditorium' : 'the lobby') + ' is off air'
+    : document.hidden || !sourceVisible || !sourceActive ? 'the source is hidden' : '';
+  const worldState = () => ({ id: pageId, room:null, loading:true, hallReady:false, layoutReady:false,
+    ...hall?.status(), visible: !document.hidden && sourceVisible && sourceActive });
+  for (const type of ['obsSourceVisibleChanged','obsSourceActiveChanged']) {
+    window.addEventListener(type, ({detail}) => {
+      if (type === 'obsSourceVisibleChanged') sourceVisible = detail?.visible !== false;
+      else sourceActive = detail?.active !== false;
+      if (hall) hall.win.dispatchEvent(new hall.win.CustomEvent(type,{detail}));
+    });
+  }
+  if (bothRooms) $('three-room').addEventListener('webglcontextlost', () => {
+    try { sessionStorage.setItem(recoveryKey,settled); } catch {}
+  });
   function cutRoom(name) {
+    pendingFlight = null;
     if (hall) hall.cut(name);
     else pendingCut = name;
   }
+  // Legacy two-scene installations still issue their hard cuts through OBS.
   if (bothRooms) window.addEventListener('obsSceneChanged', ({detail}) => {
     if (detail?.name === 'DinkDonk Cinema') cutRoom('auditorium');
     if (detail?.name === (q.get('lobbyScene') || 'DinkDonk Lobby')) cutRoom('lobby');
   });
   if (modelRoom) {
     window.DD_FLY_PLAY = (options = {}) => {
-      if (!threeWorld || loading) { pendingFlight = options; return; }
-      return threeWorld.flight?.play(options);
+      if (!threeWorld || loading || !hall?.ready()) { pendingFlight = options; return; }
+      return hall.fly(options);
     };
     if (Number(q.get('fly')) > 0) setTimeout(() => window.DD_FLY_PLAY(), Number(q.get('fly')) * 1000);
   }
@@ -691,8 +712,10 @@
   function fallbackWorld(reason) {
     if (glFailed) return;
     glFailed = true;
-    console.warn('[cinema-3d] live lobby fallback', String(reason));
-    location.replace('lobby.html' + location.search + location.hash);
+    const page = settled === 'aud' ? 'auditorium.html' : 'lobby.html';
+    console.warn('[cinema-3d] fallback to '+page, String(reason));
+    try { sessionStorage.removeItem(recoveryKey); } catch {}
+    location.replace(page + location.search + location.hash);
   }
   if (!XMAS || !wantWorld) return fallbackWorld('Christmas GL only');
   async function startWorld() {
@@ -732,7 +755,15 @@
       if (bothRooms) {
         const {connectAuditorium} = await import('./shared/three-aud.js');
         const {connectShots} = await import('./shared/three-shots.js');
-        hall = threeWorld.hall = await connectAuditorium(threeWorld,q);
+        hall = threeWorld.hall = await connectAuditorium(threeWorld,q,{recovery,onAir,worldState,
+          settled(room) {
+            settled = room;
+            if (recovery) {
+              recovery = null;
+              try { sessionStorage.removeItem(recoveryKey); } catch {}
+            }
+          }
+        });
         connectShots(threeWorld,hall);
         if (pendingCut) { hall.cut(pendingCut); pendingCut = null; }
       }
@@ -1662,6 +1693,7 @@
   const roll = (w, k) => w.rolls?.[k] ?? Math.random();
 
   function splash(u, v) {
+    if (threeWorld?.flight?.row) return;
     const el = h('div', 'splash');
     const [x, y] = P(u, v);
     if (wantWorld) glMarks.push({x,y,z:depth(u,v)-1,at:performance.now(),ring:true});
@@ -1676,6 +1708,7 @@
   // wet prints on the lobby floor behind people who just came in out of the rain; they dry in ~7 s
   const prints = [];
   function wetPrint(u, v) {
+    if (threeWorld?.flight?.row) return;
     const it = ITEMS?.wet_print;
     let el;
     if (it?.file && Array.isArray(it.anchor)) {
@@ -1915,7 +1948,7 @@
     recentFloats.push([x, y, now]);
     if (glWorld) {
       const effect={x,y,feet,stand,at:now,ms:lifetime,callout:true,text,color,loud,remove(){this.done=true}};
-      glEffects.push(effect);
+      if (!threeWorld?.flight?.row) glEffects.push(effect);
       if (bodiesInGL()) return effect;
     }
     const el = h('div', loud ? 'fl loud' : 'fl', text);
@@ -1932,6 +1965,7 @@
   const floatAt = (w, text, color, loud) => { const [x, y] = screenOf(w); return floatText(x, y - EH - 26, text, color, loud, y, w.stand || 0); };
 
   function flyTicket(from, to, torn) {
+    if (threeWorld?.flight?.row) return;
     if (glWorld) {
       const [x,y]=P(from.u,from.v,EH*.6),[toX,toY]=P(to.u,to.v,EH*.5);
       glEffects.push({x,y,toX,toY,feet:y+EH*.6,toFeet:toY+EH*.5,mid:Math.min(y,toY)-40,torn:!!torn,at:performance.now(),ms:650});
@@ -2659,7 +2693,7 @@
   function ringBell() {
     for (const d of [0, 260]) {
       if (modelRoom) {
-        glEffects.push({shape:'bell', x:BELL_AT[0], y:BELL_AT[1], feet:BELL_AT[1], stand:355,
+        if (!threeWorld?.flight?.row) glEffects.push({shape:'bell', x:BELL_AT[0], y:BELL_AT[1], feet:BELL_AT[1], stand:355,
           at:performance.now()+d, ms:900});
         continue;
       }
@@ -6763,6 +6797,7 @@ void main() {
   // ---------- HUD ----------
   // a wedge of warm projector light spills out of the door for a moment when someone goes in
   function doorGlow(i) {
+    if (threeWorld?.flight?.row) return;
     const d = DOORS[i];
     if (!d) return;
     const [x, y] = d.wall === 'u' ? P(0.35, d.at, 40) : P(d.at, 0.35, 40);
@@ -7226,7 +7261,7 @@ void main() {
   function heartPuff(stall) {
     const [x, y] = P(stall.spot[0] - 0.15, stall.spot[1], 86);
     if (modelRoom) {
-      glEffects.push({x,y:y-58,feet:y+86,at:performance.now(),ms:rand(1600,2300),
+      if (!threeWorld?.flight?.row) glEffects.push({x,y:y-58,feet:y+86,at:performance.now(),ms:rand(1600,2300),
         text:HEARTS[Math.floor(Math.random()*HEARTS.length)],loud:true,heart:true,drift:rand(-46,46),rise:rand(76,132)});
       return;
     }
@@ -7799,7 +7834,7 @@ void main() {
     if (modelRoom) {
       const {foot:feet}=reeduSpot(w),at=performance.now(),stand=w.stand||0;
       for (const [shape, delay, ms] of [['burst',0,1250],['beam',0,1500],['ring',0,1300],['ring',160,1700],['ring',340,2100],['sparks',0,1800]]) {
-        glEffects.push({shape,x,y,feet,stand,k,at:at+delay,ms});
+        if (!threeWorld?.flight?.row) glEffects.push({shape,x,y,feet,stand,k,at:at+delay,ms});
       }
       return;
     }
@@ -7851,7 +7886,7 @@ void main() {
     if (modelRoom) {
       const ms=REEDU.total-REEDU.win-300, y=top-34*k;
       reeduKeep([x-125*k,y-32*k,x+125*k,y+24*k],ms);
-      glEffects.push({x,y,feet:reeduSpot(w).foot,stand:w.stand||0,at:performance.now(),ms,
+      if (!threeWorld?.flight?.row) glEffects.push({x,y,feet:reeduSpot(w).foot,stand:w.stand||0,at:performance.now(),ms,
         text:'PEPE WINS',loud:true,color:'#7dff9a',win:true});
       return;
     }
@@ -8329,6 +8364,7 @@ void main() {
       const f = director.follow;
       // obs: this screen is the OBS source (the panel shows it before a bigger preview tab)
       const body = { id: pageId, page: 'lobby', ts: Date.now(), size: [innerWidth, innerHeight], obs: !!window.obsstudio,
+        world: bothRooms ? worldState() : undefined,
         timedShow: lobbyEvents && eventShowState(lobbyEvents.status()),
         settings: currentSettings(), urlSettings,   // the panel shows what this screen uses, and its URL's values
         director: { on: director.on, every: director.every, zoom: director.zoom, wantNext: director.wantNext,
@@ -8361,6 +8397,7 @@ void main() {
     const dt = clamp((t - last) / 1000, 0, 0.1);
     last = t;
     lastFrame = performance.now();
+    glWorld?.expire?.(t);
     lobbyEvents?.step(t);
     stepCamera(dt);
     threeWorld?.update?.(cam,t);
@@ -8413,14 +8450,14 @@ void main() {
     stepProps(dt, t);
     if (modelRoom && (RAIN2 || weather.name === "off")) stepWeather(dt);
     if (glWorld) drawWorld(t);
-    if (loading && lobbyReady && !glFailed && !glFlying && Object.keys(staff).length &&
+    if (loading && lobbyReady && (!bothRooms || hall?.reveal()) && !glFailed && !glFlying && Object.keys(staff).length &&
         (!lobbyItems || document.body.classList.contains('lobby-items-ready')) &&
-        (wantWorld ? glDraws && (threeWorld.aud || glWorld.stats().ready > 0 &&
+        (wantWorld ? glDraws && (threeWorld.aud || hall?.active || glWorld.stats().ready > 0 &&
           signs.every(s => !s.plane || !s.src || s.posterDone === s.src))
           : propLoops.every(l => !(l.g || l.br) || (l.bmp && l.frame >= 0)))) {
       if (loading.drawn()) loading = null;
     }
-    if (!loading && threeWorld && pendingFlight) {
+    if (!loading && hall?.ready() && pendingFlight) {
       window.DD_FLY_PLAY(pendingFlight);
       pendingFlight = null;
     }
@@ -9838,12 +9875,16 @@ void main() {
       j = await res.json();
     } catch { return; }
     if (j.open !== msState.open) { msState.open = j.open; renderPollScreen(); }   // (the strip takes room from the posters)
+    // The lite endpoint returns just this round's six newest decisions.
     msState.events = j.events || [];
+    const current = new Set(msState.events.map(e=>e.id));
+    for (const id of msState.seen) if (!current.has(id)) msState.seen.delete(id);
     msState.hint = j;
     renderMovieStrip();
   }
   function renderMovieStrip() {
     const box = pollScreen.ms;
+    if (!msState.open) msState.seen.clear();
     if (!box) return;
     const building = !pollScreen.draft || pollScreen.draft.state === 'building';
     box.classList.toggle('on', msState.open && building);
@@ -10012,7 +10053,7 @@ void main() {
       ride: !!w.ride, alpha: w.alpha ?? 1, status: w.staff ? 'staff' : statusOf(w),
       em: w.emName, emW: Number(w.em?.dataset.w) || 0, emH: parseFloat(w.em?.style.height) || 0,
       flip: w.em?.dataset.flip === 'true', rainbow: !!w.nm?.classList.contains('rbt') })),
-    wide: () => { lobbyEvents?.interrupt('flight or wide shot'); director.wantNext = false; director.spot = null; endFollow(); },
+    wide: () => { if (lobbyEvents?.status().event) lobbyEvents.interrupt('flight or wide shot'); director.wantNext = false; director.spot = null; endFollow(); },
     camera: () => ({ zoom: director.zoom, spot: director.spot && { ...director.spot } }),   // QA: what the camera aims at
   };
   {
@@ -10049,8 +10090,8 @@ void main() {
       };
       lobbyEvents = createLobbyEvents({
         world, project: P, toScreen, depth, walkers, incidents, readHouse, preview: q.get('event'), timed, enabled: timedEventsEnabled,
-        blocked: lobbyBlock = label => !lobbyReady ? 'room loading' : director.follow && !incidents[label]?.ownsFollow?.() ? 'director follow' : director.spot ? 'director spot' :
-          director.wantNext ? 'director next' : gag && label !== 'restroom-gag' ? 'restroom gag' : fight && label !== 'yee-vs-pepe' ? 'fight' : pollScreen.open ? 'poll open' : null,
+        blocked: lobbyBlock = label => onAir('lobby') || (!lobbyReady ? 'room loading' : director.follow && !incidents[label]?.ownsFollow?.() ? 'director follow' : director.spot ? 'director spot' :
+          director.wantNext ? 'director next' : gag && label !== 'restroom-gag' ? 'restroom gag' : fight && label !== 'yee-vs-pepe' ? 'fight' : pollScreen.open ? 'poll open' : null),
         anchors: () => ({
           injectChatterMessage,
           layout: L===LAYOUTS[3] ? 3 : L===LAYOUTS[2] ? 2 : 1, moody: LOOK==='gamer',

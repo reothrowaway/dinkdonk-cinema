@@ -1,4 +1,5 @@
 import * as T from 'three';
+import {retryAsset} from './three-materials.js';
 import {houseScreen} from './three-preshow.js';
 import {snowCaps} from './three-powder.js';
 
@@ -44,26 +45,38 @@ function flakes(root,points,fields){
 export function flightRig({url,library,loader,hall,audUrl,lobbyRoot,scene,stage,camera,controls,removeRunoff}){
   const {near,far}=camera;
   const roots={lobby:lobbyRoot,aud:hall.scene};
-  let frames,motion,snow,screen,refreshAt=0,parkTime=0,previous=0,position=0,parked=false;
+  let frames,motion,snow,screen,refreshAt=0,previous=0,position=0,parked=false;
+  let generation=0,loading=null;
+  async function warmHall(){
+    try{
+      await library.bind(hall,audUrl);
+      flight.hallReady=true;
+      flight.hallError='';
+    }catch(error){
+      flight.hallError='Auditorium textures unavailable, retrying';
+      console.warn(flight.hallError,error);
+      setTimeout(warmHall,8000);
+    }
+  }
   async function load(){
     async function read(file,binary=false){
-      const res=await fetch(url(file));
+      const res=await fetch(url(file),{signal:AbortSignal.timeout(30000)});
       if(!res.ok)throw Error('Flight asset unavailable '+file);
       return binary?res.arrayBuffer():res.json();
     }
     const a=url('route/A.glb'),b=url('route/B.glb');
-    const [A,B,cameras,actions,points,fields,seats]=await Promise.all([
+    const [A,B,cameras,actions,points,fields]=await retryAsset(()=>Promise.all([
       loader.loadAsync(a.href),loader.loadAsync(b.href),read('route/camera.bin',true),
-      read('route/motion.json'),read('route/flakes.bin',true),read('route/flakes.json'),read('aud/seats.json')
-    ]);
+      read('route/motion.json'),read('route/flakes.bin',true),read('route/flakes.json')
+    ]));
     frames=new Float64Array(cameras);
     if(frames.length!==48*end)throw Error('Incomplete flight cameras');
     motion={A:tracks(A.scene,actions.A),B:tracks(B.scene,actions.B)};
-    await Promise.all([library.bind(A,a),library.bind(B,b),library.bind(hall,audUrl)]);
+    await Promise.all([library.bind(A,a),library.bind(B,b)]);
     removeRunoff(A.scene);
     A.scene.add(snowCaps());
     snow=flakes(A.scene,points,fields);
-    screen=houseScreen(hall.scene,B.scene,seats);
+    screen=houseScreen(hall.scene,B.scene,flight.layout);
     roots.A=A.scene;roots.B=B.scene;
     roots.A.visible=roots.B.visible=false;
     scene.add(roots.A,roots.B);
@@ -76,43 +89,63 @@ export function flightRig({url,library,loader,hall,audUrl,lobbyRoot,scene,stage,
     flight.part=part;
     flight.inHall=part==='B'||part==='aud';
   }
-  async function play({reverse}={}){
-    if(flight.loading)return;
-    flight.loading=true;
+  // A cut only selects an already resident root. Invalidate any outstanding
+  // flight request so a late download cannot steal the camera back.
+  function park(aud){
+    generation++;
+    parked=aud;
+    flight.direction=flight.stops=previous=0;
+    flight.destination=null;
+    flight.error='';
+    position=flight.row=aud?end:0;
+    select(aud?'aud':'lobby');
+    camera.matrixAutoUpdate=camera.matrixWorldAutoUpdate=!aud;
+    if(!aud){
+      camera.near=near;camera.far=far;
+      controls.resume();window.DD_FLY?.wide();
+    }
+  }
+  async function play({reverse=false}={}){
+    const dest=reverse?'lobby':'aud';
+    if(!flight.layout || !flight.hallReady || flight.destination===dest)return;
+    if(!flight.direction&&flight.part===dest){
+      if(flight.destination)park(dest==='aud');
+      return;
+    }
+    const token=++generation;
+    flight.destination=dest;
+    flight.error='';
     try{
-      if(!screen)await load();
-      if(!position){
+      if(!screen)await (loading??=load().finally(()=>{loading=null;}));
+      if(token!==generation)return;
+      if(!position||parked){
         await screen.refresh();
+        if(token!==generation)return;
         refreshAt=performance.now()+8000;
         window.DD_FLY?.wide();
       }
-      flight.direction=(reverse??parked)?-1:1;
-      if(!position)position=flight.direction<0?end:1;
+      flight.direction=reverse?-1:1;
+      if(!position)position=reverse?end:1;
       parked=false;previous=0;
     }catch(error){
-      console.error('Flight unavailable',error);
-    }finally{flight.loading=false;}
+      if(token!==generation)return;
+      flight.error='Flight unavailable. Retry Fly or cut directly.';
+      flight.destination=null;
+      console.warn(flight.error,error);
+    }
   }
   function update(cam,t){
+    if(parked)return;
     if(!position){controls.update(cam,t);return;}
     // Advance in authored time. Keep both sides of the dark hand-off
     // even if the previous frame took longer than the fade.
     if(previous&&flight.direction)position+=flight.direction*T.MathUtils.clamp(t-previous,0,100)*.03;
     previous=t;
-    if(position<1){
-      position=flight.row=flight.direction=flight.stops=0;
-      select('lobby');
-      camera.matrixAutoUpdate=camera.matrixWorldAutoUpdate=true;
-      camera.near=near;camera.far=far;
-      controls.resume();window.DD_FLY?.wide();controls.update(cam,t);
-      return;
-    }
-    if(position>=end&&flight.direction>0){
-      parkTime=t;parked=true;position=end;flight.direction=0;
-    }
+    if(position<1){park(false);controls.update(cam,t);return;}
+    if(position>=end&&flight.direction>0){park(true);return;}
     const row=flight.row=Math.round(position),offset=48*(row-1);
     const part=row<=cut?'A':'B';
-    select(parked?'aud':part);
+    select(part);
     camera.matrixAutoUpdate=camera.matrixWorldAutoUpdate=false;
     camera.matrixWorldInverse.fromArray(frames,offset+7);
     camera.matrixWorld.copy(camera.matrixWorldInverse).invert();
@@ -124,18 +157,20 @@ export function flightRig({url,library,loader,hall,audUrl,lobbyRoot,scene,stage,
     controls.viewProjection.multiplyMatrices(camera.projectionMatrix,camera.matrixWorldInverse);
     flight.stops=frames[offset+39];
     flight.lens=frames[offset+40]?0:1;
-    if(!parked)motion[part](row-(part==='A'?1:cut+1));
+    motion[part](row-(part==='A'?1:cut+1));
     if(part==='A')for(const move of snow)move(row/30);
-    else screen.paint((row-cut)/30+(parked?(t-parkTime)/1000:0));
+    else screen.paint((row-cut)/30);
     if(t>=refreshAt){
       refreshAt=t+8000;
       screen.refresh();
     }
   }
-  const flight={play,update,row:0,part:'lobby',direction:0,stops:0,inHall:false,seats:[],
+  const flight={play,park,update,hallReady:false,hallError:'',error:'',destination:null,
+    get loading(){return !!flight.destination&&!flight.direction;},row:0,part:'lobby',direction:0,stops:0,inHall:false,seats:[],
     seek(row){
       if(!screen||!Number.isFinite(row))throw Error('Start flight before seeking');
       position=clamp(Math.round(row));parked=false;flight.direction=0;
     }};
+  void warmHall();
   return flight;
 }

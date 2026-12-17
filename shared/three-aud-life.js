@@ -216,7 +216,7 @@
   function setPhase(phase, manual = false) {
     if (!phases.includes(phase)) return;
     if (manual) { show.auto = false; show.completedAt = 0; }
-    if (phase !== show.phase) { show.shot = 'push'; show.lightsOn = false; show.house = ''; }
+    if (phase !== show.phase) { director.outro = false; show.shot = 'push'; show.lightsOn = false; show.house = ''; }
     if (phase === 'seating') houseOut = false;
     show.phase = phase;
     applyPhase();
@@ -921,6 +921,7 @@
   function glBuildFast(now) {
     glMiss.clear();
     sprFlush();
+    glRoom.faces.update(walkers.values(),w=>w.em && w.emName && glFaceKey(w));
     const E = glRoom.emotes;
     const emo = emoFade.level;
     const list = [];
@@ -961,8 +962,8 @@
         }
       }
       const key = glFaceKey(w);
-      const inf = E.info(key);
-      if (!inf || inf === 'pending') glMiss.add(key);
+      const inf = glRoom.faces.face(key);
+      if (!E.entries.get(key)?.frames) glMiss.add(key);
       if (inf && inf !== 'pending') {
         if (!glPhase.has(w.key)) glPhase.set(w.key, Math.random() * 60000);
         const fr = E.frameOf(inf, glPhase.get(w.key), now);
@@ -1567,6 +1568,7 @@
     w.nm.remove();
     if (w.seat) w.seat.taken = false;
     walkers.delete(w.key);
+    glPhase.delete(w.key);
     if (w.jan) jannies.delete(w.key);
     // a janny removed on its way to escort someone (purged, panel): they leave alone instead of waiting in their seat
     // for good (onPurge ignores anyone already on the way out; QA 05 Nov)
@@ -1680,7 +1682,7 @@
   const noteMod = (d) => { if (d?.nick && Array.isArray(d.features) && d.features.includes('moderator') && !d.features.includes('admin') && !d.features.includes('bot')) seenMods.set(String(d.nick).toLowerCase(), String(d.nick)); };
   SB.on('msg', noteMod);
   SB.on('join', noteMod);
-  const shotsOn = () => { const st = window.DD_SHOTS?.state?.(); return !!st && st.state !== 'idle'; };
+  const shotsOn = () => !!window.DD_SHOTS?.active();
   function dutyActive() {
     return JAN_DUTY && !!L && !!screenPoly && (dark() || director.screenAt > 0 || shotsOn());
   }
@@ -3791,6 +3793,7 @@
     [cam.y, cam.vy] = damp(cam.y, cam.vy, ty, pT, dt);
     cam.x = fit(cam.x, 960 / cam.z, 1920);
     cam.y = fit(cam.y, 540 / cam.z, 1080);
+    if (director.outro && Math.abs(cam.z-WIDE_Z)<.001 && Math.hypot(cam.x-960,cam.y-540)<1) director.outro=false;
     // a bad target must never freeze the camera for good (a NaN never leaves the springs; the lobby had one): wide shot
     if (![cam.x, cam.y, cam.z].every(Number.isFinite)) { Object.assign(cam, { x: 960, y: 540, z: 1, vx: 0, vy: 0, vz: 0 }); endFollow(); }
     // (Tried and dropped, perf 9 Nov, camahead_ab_9nov.txt: also handing the compositor the spring's next 6 frames as
@@ -3808,7 +3811,7 @@
     else if (k === 'r') followSomeone();
     else if (k === 'w' || k === 'escape') {
       if (usher?.task === 'phone-check' || preshowEvents?.camera()) preshowEvents.interrupt();
-      director.wantNext = false; director.screenAt = 0; endFollow();
+      director.wantNext = false; director.screenAt = 0; director.outro = false; endFollow();
     }
     else if (k === 'd') director.on = !director.on;
   });
@@ -3945,7 +3948,7 @@
       case 'follow': followSomeone(key); break;
       case 'random': if (!inRoom()) followSomeone(); break;   // the room picks one nick for every screen
       case 'next': if (!inRoom()) director.wantNext = true; break;   // the room flags the next arrival
-      case 'wide': director.wantNext = false; director.screenAt = 0; endFollow(); break;
+      case 'wide': director.wantNext = false; director.screenAt = 0; director.outro = false; endFollow(); break;
       case 'director': director.on = !!c.on; if (director.on) director.next = Math.min(director.next, now + 20000); break;
       case 'every': if (Number.isFinite(+c.value)) director.every = clamp(+c.value, 30, 1800); break;
       case 'zoom': if (Number.isFinite(+c.value)) director.zoom = clamp(+c.value, 1.2, 3); break;
@@ -3972,6 +3975,7 @@
     }
   }
   function resetHall() {
+    director.outro = false;
     clearLostProperty();
     cleanupGeneration++;
     hall.cleaning = false;
@@ -4039,7 +4043,7 @@
   function applySnapshot(ev) {
     const s = ev.show;
     if (s) {
-      if (firstSnapshot && !q.has('room') && !q.has('fly') && ['dim','film','up'].includes(s.phase)) window.worldHall.scene('auditorium');
+      if (firstSnapshot) window.worldHall.snapshot(s.phase);
       firstSnapshot = false;
       if (s.phase !== show.phase) setPhase(s.phase);
       Object.assign(show, { shot: s.shot, lightsOn: !!s.lightsOn, house: ['down', 'up'].includes(s.house) ? s.house : '', auto: !!s.auto });
@@ -4126,6 +4130,7 @@
       const f = director.follow;
       // obs: this screen is the OBS source (the panel shows it before a bigger preview tab)
       const body = { id: pageId, page: 'auditorium', ts: Date.now(), size: [innerWidth, innerHeight], obs: !!window.obsstudio,
+        world: window.worldHall.worldState(),
         timedShow: preshowEvents && eventShowState(preshowEvents.status()),
         settings: currentSettings(), urlSettings,   // the panel shows what this screen uses, and its URL's values
         preshow: { phase: show.phase, shot: show.shot, lightsOn: show.lightsOn, house: show.house, lightsDown: houseDark, push: pushWanted, houseOut, auto: show.auto, download: show.download, alwaysGreen,
@@ -4137,6 +4142,9 @@
           following: f?.w.nick || null, nextIn: Math.max(0, Math.round((director.next - performance.now()) / 1000)) },
         chatters: [...walkers.values()].map((w) => ({ nick: w.nick, emote: w.emName, status: statusOf(w), followed: f?.w === w }))
           .concat(arrivals.map((m) => ({ nick: m.nick, emote: m.emote, status: 'waiting outside', followed: false }))) };
+      // Do not write the default Seating phase over a saved Film record
+      // while the first room snapshot is still in transit.
+      if (firstSnapshot && Cinema.room?.page) delete body.preshow;
       statePending = true;
       fetch('/ctl/state', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body), signal: AbortSignal.timeout(3500) })
         .then((r) => { if (r.status === 404) { alive = false; es.close(); } })
@@ -4155,6 +4163,8 @@
       list: [...jannies.values()].map((j) => ({ nick: j.nick, auto: !!j.auto, spot: j.spot, leaving: !!j.leaving, mopping: !!j.mopUntil,
         at: toScreen(...P(...j.pos)).map(Math.round) })) }),
     inObs: () => !!window.obsstudio && q.get('bridge') !== '0',
+    bridgeReady: () => bridge.linked && bridge.ws?.readyState === 1,
+    filmVisible: filmOnScreen,
     // T1 only from the Film phase with the house lights down (the shots are rendered in the dark room)
     filmReady: () => (!L || !screenPoly ? 'the auditorium layout' : show.phase !== 'film' || show.lightsOn || !$('stage').classList.contains('lights-down')
       ? 'the Film phase with the house lights down' : true),
@@ -4606,13 +4616,46 @@
   Cinema.onPurge(onPurge);
   setInterval(() => { if (pendingSnapshot && L && seats.length) applySnapshot(pendingSnapshot); }, 500);
 
+  async function loadLayout() {
+    const read = async path => {
+      const res = await fetch(path,{cache:'no-store',signal:AbortSignal.timeout(12000)});
+      if (!res.ok) throw Error(path+' HTTP '+res.status);
+      return res.json();
+    };
+    const [base,map] = await Promise.all([
+      read(ART+'cinema_layout_'+DRAFT+'.json'),read('roxy3d/three/aud/seats.json')
+    ]);
+    const vector = (a,n) => Array.isArray(a) && a.length===n && a.every(Number.isFinite);
+    const list = (a,test) => Array.isArray(a) && a.length>0 && a.every(test);
+    const camera=base?.camera, stairs=base?.stairs, screen=map?.screen;
+    if (!vector(base?.room?.v,2) || !camera || !vector([camera.k,camera.Ox,camera.Oy],3) || camera.k<=0 ||
+        !list(stairs?.treads_v0_v1_zpx_world,p=>vector(p,3)) || !list(stairs.u_ranges,p=>vector(p,2)) ||
+        !list(base.walk_route?.rear_portal_to_cross_aisle,p=>vector(p,3)) ||
+        !Array.isArray(base.page_layers?.slices)) throw Error('Invalid auditorium layout');
+    if (!Array.isArray(base.rows) || map?.rows?.length!==base.rows.length ||
+        !list(map?.rows,(r,i)=>base.rows[i]?.row===r?.row && typeof r?.row==='string' && r.row && vector([r.v,r.floor_zpx_world],2) &&
+          list(r.seat_u_by_block?.main,Number.isFinite) &&
+          ['left','main','right'].every(b=>{
+            const seats=r.seat_u_by_block[b], reference=base.rows[i].seat_u_by_block?.[b];
+            return Array.isArray(seats) && seats.length===reference?.length &&
+              seats.every((u,j)=>Number.isFinite(u) && u===reference[j]);
+          }) && Object.keys(r.seat_u_by_block).length===3) ||
+        !vector(screen?.u,2) || !vector(screen.zpx_world,2) || !Number.isFinite(screen.v) ||
+        !['TL','TR','BR','BL'].every(k=>vector(screen.corners_1920x1080?.[k],2) && vector(screen.corners_wall?.[k],3)))
+      throw Error('Invalid seat map or screen');
+    return {...base, rows:map.rows, screen};
+  }
   (async () => {
-    try {
-      const res = await fetch(`${ART}cinema_layout_${DRAFT}.json`, { cache: 'no-store' });
-      L = await res.json();
-      const map = await fetch('roxy3d/three/aud/seats.json').then(r=>r.json());
-      L.rows = map.rows; L.screen = map.screen;
-    } catch (error) { console.error('[auditorium] layout', error); }
+    for (let delay=500; !L; delay=Math.min(delay*2,15000)) {
+      try {
+        L = await loadLayout();
+        window.worldHall.layoutError = '';
+      } catch (error) {
+        window.worldHall.layoutError = 'Seating unavailable, retrying: '+error.message;
+        console.warn('[auditorium]',window.worldHall.layoutError);
+        await new Promise(resolve=>setTimeout(resolve,delay));
+      }
+    }
     if (L) {
       ({ k: K, Ox: OX, Oy: OY } = L.camera);
       EH = 45 * K;
@@ -4660,7 +4703,9 @@
     }
     applyPhase();
     SB.mountStage($('stage'));
-    window.worldHall.ready = !!L;
+    if (pendingSnapshot) applySnapshot(pendingSnapshot);
+    window.worldHall.layout = L;
+    window.worldHall.ready = true;
     window.worldHall.tick = () => tick(performance.now());
     SB.start();
     pollDownload();
@@ -4680,6 +4725,7 @@
   // same checks, in the same order, as the events' ready() and canStart() below
   const PHASE_NAMES = { seating: 'Seating', dim: 'Pre-show', film: 'Film', up: 'After the film' };
   function eventWhy(kind) {
+    if (window.worldHall.onAir()) return window.worldHall.onAir();
     const now = 'now: ' + (PHASE_NAMES[show.phase] || show.phase);
     if (show.discussion) return 'the audience Q&A is on';
     if (!L || !screenPoly) return 'the room is still loading';
@@ -4737,7 +4783,7 @@
         phoneFloat: w => floatAt(w, '📵', '#d2e7ff', 39),
         resumePatrol: usherNext,
         ready: kind => {
-          if (show.discussion) return false;
+          if (window.worldHall.onAir() || show.discussion) return false;
           if (!L || !screenPoly || houseOut || shotsActive || director.follow || director.wantNext || director.outro) return false;
           if (kind === 'phone-check') return show.phase === 'dim' && dark() && $('stage').classList.contains('dim-done')
             && show.screen === 'auto' && !alwaysGreen && !show.intermissionUntil && !pushWanted && !shotCam;

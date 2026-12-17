@@ -41,6 +41,19 @@ function separateCanopy(model,refs){
   }
 }
 
+// A failed request must not poison subsequent trips. Share the entire retry
+// sequence between consumers, including the delay between attempts.
+export async function retryAsset(read) {
+  const delays=[350,1400];
+  for (let attempt=0;;attempt++) {
+    try { return await read(); }
+    catch (error) {
+      if (attempt===delays.length) throw error;
+      await new Promise(resolve=>setTimeout(resolve,delays[attempt]));
+    }
+  }
+}
+
 export function materialLibrary(renderer,glbUrl){
   const ktx=new KTX2Loader().setTranscoderPath('vendor/three/addons/libs/basis/').detectSupport(renderer);
   const png=new T.TextureLoader(),exr=new EXRLoader(),hdr=new HDRLoader();
@@ -57,7 +70,7 @@ export function materialLibrary(renderer,glbUrl){
     try{
       let tex;
       if(loader===png){
-        const res=await fetch(url);
+        const res=await fetch(url,{signal:AbortSignal.timeout(30000)});
         if(!res.ok)throw Error('Missing room texture '+url);
         const bitmap=await createImageBitmap(await res.blob(),{premultiplyAlpha:'none',colorSpaceConversion:'none'});
         tex=new T.Texture(bitmap);
@@ -85,14 +98,16 @@ export function materialLibrary(renderer,glbUrl){
     if(!maps.has(key)){
       const extension=path.split(/[?#]/)[0].split('.').pop().toLowerCase();
       const loader=({ktx2:ktx,exr,hdr})[extension]||png;
-      maps.set(key,upload(url,loader,space,channel,packed,repeat));
+      const task=retryAsset(()=>upload(url,loader,space,channel,packed,repeat));
+      maps.set(key,task);
+      task.catch(()=>{if(maps.get(key)===task)maps.delete(key);});
     }
     return maps.get(key);
   }
 
   async function bind(gltf,baseUrl=glbUrl,lights=null){
     const texture=(...args)=>readMap(baseUrl,...args);
-    const model=gltf.scene,data=model.userData,variants=new Map(),fade=[],tasks=[];
+    const model=gltf.scene,data=model.userData,variants=new Map(),fade=[],tasks=[],bindings=[];
     const parser=gltf.parser,refs=parser?.associations;
     const preview=!data.baked&&parser?.json.materials?.length===814&&parser.json.nodes.length===44;
     if(preview)separateCanopy(model,refs);
@@ -598,7 +613,7 @@ export function materialLibrary(renderer,glbUrl){
         if(Math.max(color.r,color.g,color.b)<.02)color.setHex(0x9d94a0);
         const mat=new T.MeshBasicMaterial({...flags,color,map:attrs.uv?source.map:null});
         if(fades)fade.push([mat,opacity]);
-        o.material=mat;
+        bindings.push([o,mat]);
       }
       // Validate before consulting the material cache. The same source
       // material can be shared by meshes with different UV attributes.
@@ -616,10 +631,12 @@ export function materialLibrary(renderer,glbUrl){
           return mat;
         }));
       }
-      tasks.push(variants.get(id).then(mat=>{o.material=mat;}));
+      tasks.push(variants.get(id).then(mat=>bindings.push([o,mat])));
     });
     if(missing)console.warn('P1 preview: '+missing+' meshes without baked UVs or lightmaps, using emissive preview materials');
+    // Keep the source materials intact until the whole model is ready.
     await Promise.all(tasks);
+    for(const [mesh,material] of bindings)mesh.material=material;
     return fade;
   }
   return {ktx,bind,uniforms,get textureBytes(){return bytes;}};

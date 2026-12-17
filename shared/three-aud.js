@@ -50,15 +50,31 @@ async function controller(api) {
   return {frame,win,stage:doc.getElementById('stage')};
 }
 
-export async function connectAuditorium(world,q) {
+export async function connectAuditorium(world,q,{recovery,onAir,worldState,settled}) {
   const {renderer,camera,controls,flight,audRoot} = world;
   const canvas = renderer.domElement, lobby = canvas.parentElement, home = canvas.nextSibling;
   const root = audRoot.getObjectByName('audRoot'), screen = root.getObjectByName('Screen');
   const doors = ['DoorL','DoorR'].map(name => root.getObjectByName(name));
   const cards = auditoriumCards(renderer,window.GLEmotes,root);
-  const api = {cards,scene:cut,film:false,quad:null};
-  let target = q.get('room')==='aud' || q.get('room')==='auditorium' ? 'aud' : null;
-  let travelling = false, mounted = false, busy = false;
+  let target = recovery || (['aud','auditorium'].includes(q.get('room')) ? 'aud' : null);
+  let travelling = false, mounted = false, commanded = !!target;
+  // A recovering hall must never expose default Seating while Film is
+  // still in transit. A room=0 viewer has no server record to wait for.
+  const ready = () => !!api.ready && flight.hallReady && (!recovery || api.recordReady);
+  const room = () => flight.direction || world.lost ? null :
+    ['lobby','aud'].includes(flight.part) ? flight.part : null;
+  function status() {
+    const error = world.lost ? 'WebGL lost, restoring ' + flight.part :
+      api.layoutError || flight.hallError || flight.error;
+    return {room:room(), destination:target || flight.destination, direction:flight.direction,
+      loading:flight.loading || !!target, layoutReady:!!api.ready, hallReady:ready(), error};
+  }
+  const api = {cards,scene:cut,set layout(value){flight.layout=value;},film:false,quad:null,onAir:()=>onAir('aud'),worldState,
+    recordReady:q.get('room')==='0',
+    snapshot(phase) {
+      api.recordReady=true;
+      if (!commanded && !q.has('room') && !q.has('fly') && ['dim','film','up'].includes(phase)) cut('aud');
+    }};
   const {frame,win,stage} = await controller(api);
 
   // The model's existing post pass restores scene depth. Replace the exact
@@ -77,19 +93,18 @@ export async function connectAuditorium(world,q) {
   const pivot = new T.Matrix4();
   function cut(name) {
     if (['auditorium','aud','cinema','cut-to-cinema'].includes(name)) target='aud';
-    if (['lobby','cut-to-lobby'].includes(name)) target='lobby';
+    else if (['lobby','cut-to-lobby'].includes(name)) target='lobby';
+    else return;
+    commanded=true;
+    if (target==='lobby' || ready()) {
+      if (flight.part!==target || flight.destination || flight.error) flight.park(target==='aud');
+      target=null;
+    }
   }
-  async function switchAtEnd(part) {
-    busy=true;
-    try {
-      if (!flight.row && part==='lobby') return;
-      if (!flight.row) await flight.play();
-      if (!flight.direction && !flight.row) throw Error('Route did not load');
-      flight.seek(part==='aud'?1600:1);
-      await flight.play({reverse:part==='lobby'});
-      // A hard return skips both the B root and the first frame of A.
-      if (part==='lobby') flight.update({x:960,y:540,z:1},performance.now());
-    } finally { busy=false; }
+  function fly(options) {
+    commanded=true;
+    target=null;
+    return flight.play(options);
   }
   function mount(on) {
     if (on===mounted) return;
@@ -101,14 +116,12 @@ export async function connectAuditorium(world,q) {
     frame.style.pointerEvents=on?'auto':'none';
   }
   function prepare() {
+    if (world.lost) return false;
+    if (target==='lobby' || (target && ready())) cut(target);
     if (!api.ready) return false;
-    if (target && !busy && !flight.loading) {
-      const next=target;
-      target=null;
-      if (next!==flight.part) switchAtEnd(next).catch(e=>console.error('[hall cut]',e));
-    }
+    if (room() && !target) settled(room());
     const parked=flight.part==='aud';
-    const moving = !!flight.direction && !busy;
+    const moving = !!flight.direction;
     if (moving !== travelling) {
       travelling=moving;
       win.DD_AUD.camera(moving?'wide':null);
@@ -178,5 +191,6 @@ export async function connectAuditorium(world,q) {
     }
     cards.draw(api.state,camera,Math.min(1,2**flight.stops));
   }
-  return {api,win,prepare,draw,cut,get active(){return mounted;}};
+  return {api,win,prepare,draw,cut,fly,ready,room,status,
+    reveal:()=>!target || (!recovery && !!(api.layoutError || flight.hallError)),get active(){return mounted;}};
 }
