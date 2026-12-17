@@ -5894,3 +5894,15 @@ Backups are in `backups/2026-12-17-filter-default/`. AGENTS.md and web/README.md
   SHA-256. Zip: 2.1 GB, SHA-256 f52f278d…9d34, extracted fresh: world revealed with 37 in the lobby, 49 seated, legacy
   auditorium loads, no errors. Old zip (daddd0da…0e88) backed up in Y:/dd-builds/release-20261217/backup-old-zip/.
 - Open: the hosted new3d test instance (8084) is now redundant; a non-Christmas 3D version is needed after the holidays.
+
+## 17 Dec 2026 - Claude + Astra: QA round 83 of the live 3D world (report only)
+
+- Owner asked for a QA round split between Claude and Astra plus a visual reviewer, no repairs. Astra job 83 (lobby,
+  session 01a285cb-1955-7b71-9a3e-6ee457d7ed9d), Claude (auditorium), Astra job 84 (visual review, session
+  01a285cb-1955-73e1-a90c-7307e9798587), worktree `../standby-qa83` (branch qa/round-83, local; reports hold chatter
+  names, so they stay local). Merged report: `../standby-qa83/roxy3d/QA-ROUND-83.md`.
+- Top problems: the 3D page silently falls back to the 2D page when it has not drawn within 90 s (seen 1 of 3 busy
+  starts; cinema-3d.html revealPartial/fallbackWorld); the flight shows the end of the set; slow emote loads become
+  permanent name-text cards (gl-emotes.js 6 s timeout); projector haze cut by a hard rectangle with the lights down;
+  early reveal at 93%. Zoom: 3D sharper on the room, 2D warmer; faces blocky in both. The overnight perf goal was
+  set and then cleared by the owner; no perf work done after the QA.
