@@ -46,20 +46,29 @@ export function flightRig({url,library,loader,hall,audUrl,lobbyRoot,scene,stage,
   const {near,far}=camera;
   const roots={lobby:lobbyRoot,aud:hall.scene};
   let frames,motion,snow,screen,refreshAt=0,previous=0,position=0,parked=false;
-  let generation=0,loading=null,retire;
-  function retireFlight(){
-    clearTimeout(retire);
-    // Keep an immediate reversal hot. Later departures reuse the decoded
-    // route without fetching or decoding again. Cuts need no uploads.
-    retire=setTimeout(()=>{
-      if(flight.destination||flight.direction||flight.part==='A'||flight.part==='B')return;
-      if(loading)retireFlight(); // A cut canceled the first request during bind.
-      else library.releaseFlight();
-    },15000);
+  let generation=0,loading=null,windowKey='';
+  // The atlas sheets span street AND interior primitives throughout A.
+  // Evict by root, never by distance to a doorway. With at most three
+  // authored rows per update, these leads exceed a full room of batches.
+  function windowFor(row,dir){
+    if(row<=cut){
+      if(dir<0)return row<=450?['A','lobby']:['A'];
+      if(row<=560)return ['A','lobby'];
+      return row>=820?['A','B']:['A'];
+    }
+    return dir<0&&row<=1350?['B','A']:['B','aud'];
+  }
+  function prepare(parts){
+    windowKey=parts.join('/');
+    return library.stream(...parts);
+  }
+  function advance(row,dir){
+    const parts=windowFor(row,dir);
+    if(parts.join('/')!==windowKey)void prepare(parts);
   }
   async function warmHall(){
     try{
-      await library.bind(hall,audUrl);
+      await library.bind(hall,audUrl,null,'aud');
       flight.hallReady=true;
       flight.hallError='';
     }catch(error){
@@ -82,7 +91,7 @@ export function flightRig({url,library,loader,hall,audUrl,lobbyRoot,scene,stage,
     frames=new Float64Array(cameras);
     if(frames.length!==48*end)throw Error('Incomplete flight cameras');
     motion={A:tracks(A.scene,actions.A),B:tracks(B.scene,actions.B)};
-    await Promise.all([library.bind(A,a,null,true),library.bind(B,b,null,true)]);
+    await Promise.all([library.bind(A,a,null,'A'),library.bind(B,b,null,'B')]);
     removeRunoff(A.scene);
     A.scene.add(snowCaps());
     snow=flakes(A.scene,points,fields);
@@ -99,17 +108,23 @@ export function flightRig({url,library,loader,hall,audUrl,lobbyRoot,scene,stage,
     flight.part=part;
     flight.inHall=part==='B'||part==='aud';
   }
-  // A cut only selects an already resident root. Invalidate any outstanding
-  // flight request so a late download cannot steal the camera back.
-  function park(aud){
-    generation++;
+  // Normal cuts select a warm room immediately. During travel a cut may
+  // target a retired root. Keep drawing the current shot until it is ready.
+  async function park(aud){
+    const token=++generation,dest=aud?'aud':'lobby';
+    if(!library.ready(dest)){
+      flight.direction=0;
+      flight.destination=dest;
+      await prepare([flight.part,dest]);
+      if(token!==generation)return;
+    }
     parked=aud;
     flight.direction=flight.stops=previous=0;
     flight.destination=null;
     flight.error='';
     position=flight.row=aud?end:0;
-    select(aud?'aud':'lobby');
-    retireFlight();
+    select(dest);
+    void prepare(['lobby','aud']);
     camera.matrixAutoUpdate=camera.matrixWorldAutoUpdate=!aud;
     if(!aud){
       camera.near=near;camera.far=far;
@@ -123,14 +138,19 @@ export function flightRig({url,library,loader,hall,audUrl,lobbyRoot,scene,stage,
       if(flight.destination)park(dest==='aud');
       return;
     }
-    clearTimeout(retire);
     const token=++generation;
     flight.destination=dest;
     flight.error='';
     try{
       if(!screen)await (loading??=load().finally(()=>{loading=null;}));
       if(token!==generation)return;
-      await library.warmFlight(()=>token===generation);
+      // Finish the first upload before departure. A reversal close to
+      // either boundary also prepares the new destination before turning.
+      const dir=reverse?-1:1;
+      const parts=windowFor(Math.round(position)||1,dir);
+      flight.direction=0;
+      if(!parts.includes(flight.part))parts.push(flight.part);
+      await prepare(parts);
       if(token!==generation)return;
       if(!position||parked){
         await screen.refresh();
@@ -138,14 +158,14 @@ export function flightRig({url,library,loader,hall,audUrl,lobbyRoot,scene,stage,
         refreshAt=performance.now()+8000;
         window.DD_FLY?.wide();
       }
-      flight.direction=reverse?-1:1;
+      flight.direction=dir;
       if(!position)position=reverse?end:1;
       parked=false;previous=0;
     }catch(error){
       if(token!==generation)return;
       flight.error='Flight unavailable. Retry Fly or cut directly.';
       flight.destination=null;
-      retireFlight();
+      if(!position||parked)void prepare(['lobby','aud']);
       console.warn(flight.error,error);
     }
   }
@@ -161,6 +181,7 @@ export function flightRig({url,library,loader,hall,audUrl,lobbyRoot,scene,stage,
     const row=flight.row=Math.round(position),offset=48*(row-1);
     const part=row<=cut?'A':'B';
     select(part);
+    if(flight.direction)advance(row,flight.direction);
     camera.matrixAutoUpdate=camera.matrixWorldAutoUpdate=false;
     camera.matrixWorldInverse.fromArray(frames,offset+7);
     camera.matrixWorld.copy(camera.matrixWorldInverse).invert();
@@ -182,9 +203,14 @@ export function flightRig({url,library,loader,hall,audUrl,lobbyRoot,scene,stage,
   }
   const flight={play,park,update,hallReady:false,hallError:'',error:'',destination:null,
     get loading(){return !!flight.destination&&!flight.direction;},row:0,part:'lobby',direction:0,stops:0,inHall:false,seats:[],
-    seek(row){
+    async seek(row){
       if(!screen||!Number.isFinite(row))throw Error('Start flight before seeking');
-      position=clamp(Math.round(row));parked=false;flight.direction=0;
+      const token=++generation;
+      const next=clamp(Math.round(row));
+      flight.direction=0;
+      await prepare([flight.part,next<=cut?'A':'B']);
+      if(token!==generation)return;
+      position=next;parked=false;previous=0;
     }};
   void warmHall();
   return flight;

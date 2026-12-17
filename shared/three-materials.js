@@ -59,7 +59,7 @@ export async function retryAsset(read) {
 // their one-texel bilinear halo in the equality test. Pack the rest with that
 // halo so sampling never blends two unrelated tiles. The first rows hold
 // the lookup table itself, without another sampler or a new asset format.
-function compactBake(bitmap,keepPixels) {
+function compactBake(bitmap) {
   const size=bitmap.width;
   if((size!==4096 && size!==2048) || size!==bitmap.height || typeof OffscreenCanvas==='undefined')return;
   const canvas=new OffscreenCanvas(size,size);
@@ -85,7 +85,6 @@ function compactBake(bitmap,keepPixels) {
   const columns=Math.max(1,Math.ceil(Math.sqrt(tiles.length)));
   const w=columns*66,h=side+Math.ceil(tiles.length/columns)*66;
   if(w*h>=size*size*.94){
-    if(!keepPixels)return;
     const full=new T.DataTexture(new Uint8Array(src.buffer),size,size);
     full.magFilter=T.LinearFilter;
     return full;
@@ -119,40 +118,70 @@ export function materialLibrary(renderer,glbUrl){
   // Bound simultaneous 4K decodes. Context restoration rebuilds the page.
   const queue=[];
   let active=0,bytes=0;
-  // Bind both parked rooms before the route. Only first-time route uploads
-  // are disposable. A and B reuse some of the lobby and most hall maps.
-  const travel=new Map();
-  function releaseFlight(){
-    for(const [tex,record] of travel)if(record.resident){
-      tex.dispose();
-      bytes-=record.bytes;
-      record.resident=false;
-    }
+  // A map can belong to both a parked room and a moving root. Its decoded
+  // source stays warm even when the last visible GPU reference goes away.
+  const records=new Map();
+  let epoch=0;
+  function makeResident(tex,record){
+    tex.needsUpdate=true;
+    renderer.initTexture(tex);
+    record.resident=true;
+    bytes+=record.bytes;
   }
-  async function warmFlight(current){
-    // Leave the selected room drawing until the last upload. A cut or
-    // another travel request cancels this preparation, never a parked map.
+  function ready(root){
+    for(const record of records.values())if(record.roots.has(root)&&!record.resident)return false;
+    return true;
+  }
+  async function stream(...roots){
+    const token=++epoch;
+    const pending=[];
+    for(const [tex,record] of records){
+      if(roots.some(root=>record.roots.has(root))){
+        if(!record.resident)pending.push([tex,record]);
+      }else if(record.resident){
+        tex.dispose();
+        record.resident=false;
+        bytes-=record.bytes;
+      }
+    }
     let batch=0;
-    for(const [tex,record] of travel){
-      if(record.resident)continue;
+    for(const [tex,record] of pending){
       if(batch+record.bytes>64*1024*1024){
         await new Promise(resolve=>requestAnimationFrame(resolve));
+        if(token!==epoch)return;
         batch=0;
       }
-      if(!current())return;
-      tex.needsUpdate=true;
-      renderer.initTexture(tex);
-      record.resident=true;
+      makeResident(tex,record);
       batch+=record.bytes;
-      bytes+=record.bytes;
     }
   }
-  async function upload(url,loader,space,channel,packed,repeat,route){
+
+  // One optional index, never a speculative request per PNG. An incomplete
+  // installation or an unsupported transcode falls back to the same URL.
+  const base=new URL('roxy3d/three/',document.baseURI).href;
+  const index=fetch(new URL('../three-ktx2.json',base),{cache:'no-store',signal:AbortSignal.timeout(4000)})
+    .then(r=>r.ok?r.json():null).then(m=>m?.version===1?m.maps:null).catch(()=>null);
+  async function sidecar(url,space,packed){
+    if(!url.startsWith(base))return null;
+    const key=url.slice(base.length),entry=(await index)?.[key];
+    if(!entry||entry.file!==key.replace(/\.png$/,'.ktx2')||
+       entry.tf!==(space===T.SRGBColorSpace?'srgb':'linear')||packed!==(entry.levels===1))return null;
+    try{
+      const tex=await ktx.loadAsync(base+entry.file);
+      if(tex.image.width===entry.width&&tex.image.height===entry.height&&tex.mipmaps.length===entry.levels)return tex;
+      tex.dispose();
+      throw Error('Unexpected image dimensions or mip count');
+    }catch(error){
+      console.warn('Using PNG for '+key,error);
+      return null;
+    }
+  }
+  async function upload(url,loader,space,channel,packed,repeat,root){
     if(active>=3)await new Promise(resolve=>queue.push(resolve));
     active++;
     try{
-      let tex;
-      if(loader===png){
+      let tex=loader===png?await sidecar(url,space,packed):await loader.loadAsync(url);
+      if(!tex){
         const res=await fetch(url,{signal:AbortSignal.timeout(30000)});
         if(!res.ok)throw Error('Missing room texture '+url);
         const options={premultiplyAlpha:'none',colorSpaceConversion:'none'};
@@ -161,45 +190,46 @@ export function materialLibrary(renderer,glbUrl){
           Object.assign(options,{resizeWidth:1024,resizeHeight:1024,resizeQuality:'high'});
         }
         const bitmap=await createImageBitmap(await res.blob(),options);
-        tex=packed ? compactBake(bitmap,route) : null;
+        tex=packed ? compactBake(bitmap) : null;
         if(tex)bitmap.close();else tex=new T.Texture(bitmap);
-        tex.needsUpdate=true;
-      }else tex=await loader.loadAsync(url);
+      }
       tex.flipY=false;tex.channel=channel;tex.colorSpace=space;
       if(channel===2)tex.anisotropy=anisotropy;
       if(repeat)tex.wrapS=tex.wrapT=T.RepeatWrapping;
       if(packed){tex.generateMipmaps=false;tex.minFilter=T.LinearFilter;}
-      renderer.initTexture(tex);
       let {width:w,height:h}=tex.image;
-      bytes+=w*h*4;
-      while(tex.generateMipmaps&&(w>1||h>1)){
+      let size=w*h*4;
+      if(tex.isCompressedTexture){
+        size=tex.mipmaps.reduce((total,mip)=>total+mip.data.byteLength,0);
+      }else while(tex.generateMipmaps&&(w>1||h>1)){
         w=Math.max(w>>1,1);h=Math.max(h>>1,1);
-        bytes+=w*h*4;
+        size+=w*h*4;
       }
-      tex.image.close?.();
-      if(tex.isDataTexture){
-        if(route)travel.set(tex,{resident:true,bytes:tex.image.data.byteLength});
-        else tex.image.data=null;
-      }
+      const record={bytes:size,roots:new Set([root]),resident:false};
+      records.set(tex,record);
+      if(root==='lobby'||root==='aud')makeResident(tex,record);
       return tex;
     }finally{active--;queue.shift()?.();}
   }
-  function readMap(glbUrl,route,path,space,channel,packed,repeat){
+  function readMap(glbUrl,root,path,space,channel,packed,repeat){
     if(!path)return null;
     const url=new URL(path,glbUrl).href;
     const key=[url,space,packed?0:channel,packed,repeat].join('|');
     if(!maps.has(key)){
       const extension=path.split(/[?#]/)[0].split('.').pop().toLowerCase();
       const loader=({ktx2:ktx,exr,hdr})[extension]||png;
-      const task=retryAsset(()=>upload(url,loader,space,channel,packed,repeat,route));
+      const task=retryAsset(()=>upload(url,loader,space,channel,packed,repeat,root));
       maps.set(key,task);
       task.catch(()=>{if(maps.get(key)===task)maps.delete(key);});
     }
-    return maps.get(key);
+    return maps.get(key).then(tex=>{
+      records.get(tex).roots.add(root);
+      return tex;
+    });
   }
 
-  async function bind(gltf,baseUrl=glbUrl,lights=null,route=false){
-    const texture=(...args)=>readMap(baseUrl,route,...args);
+  async function bind(gltf,baseUrl=glbUrl,lights=null,root='lobby'){
+    const texture=(...args)=>readMap(baseUrl,root,...args);
     const model=gltf.scene,data=model.userData,variants=new Map(),fade=[],tasks=[],bindings=[];
     const parser=gltf.parser,refs=parser?.associations;
     const preview=!data.baked&&parser?.json.materials?.length===814&&parser.json.nodes.length===44;
@@ -747,5 +777,5 @@ export function materialLibrary(renderer,glbUrl){
     for(const [mesh,material] of bindings)mesh.material=material;
     return fade;
   }
-  return {ktx,bind,uniforms,releaseFlight,warmFlight,get textureBytes(){return bytes;}};
+  return {ktx,bind,uniforms,stream,ready,get textureBytes(){return bytes;}};
 }

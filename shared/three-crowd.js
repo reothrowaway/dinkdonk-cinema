@@ -49,7 +49,10 @@ export async function createLobbyWorld({room,art,world,lights,attach,held,grip,f
       gl_Position=viewProjection*vec4(pos,1.);
       // The torso and foot probes gate the whole name. A per-pixel test
       // below the foot would put the text underneath the sloping floor.
-      if(layer.y<0.){
+      if(layer.w==2.){
+        // Keep the announcement at its projected position through zooms.
+        gl_Position.z=-gl_Position.w;
+      }else if(layer.y<0.){
         gl_Position=viewProjection*vec4(anchor,1.);
         gl_Position.xy+=d*vec2(1./960.,-1./540.)*gl_Position.w;
         gl_Position.z=-gl_Position.w;
@@ -212,7 +215,7 @@ export async function createLobbyWorld({room,art,world,lights,attach,held,grip,f
       vertices[n++]=mirror?2*mirror-py:py;
       vertices[n++]=(u!==Number(flip))?uv.u1:uv.u0;
       vertices[n++]=v?uv.v1:uv.v0;
-      vertices[n++]=face?face.boxH/face.h:0;vertices[n++]=type;vertices[n++]=alpha;vertices[n++]=wall?4:ground||type===1?1:0;
+      vertices[n++]=face?face.boxH/face.h:0;vertices[n++]=type;vertices[n++]=alpha;vertices[n++]=base.announcement?2:wall?4:ground||type===1?1:0;
       for(let j=0;j<3;j++)vertices[n++]=light[j]*shade;
       for(let j=3;j<6;j++)vertices[n++]=(light[j]||0)*shade;
       if(wall){
@@ -465,7 +468,7 @@ export async function createLobbyWorld({room,art,world,lights,attach,held,grip,f
           y:(e.rise?e.y-e.rise*p:e.win?e.y-10*p:y)-32*scale,w:e.width*scale,h:64*scale,
           // Callouts stay legible until expiry. The next frame drops both
           // the quad and its texture, without a translucent text tail.
-          z:1800,alpha:e.callout?1:e.win?Math.min(1,t*10,(1-t)*8):Math.min(p/.15,(1-p)/.85)});
+          announcement:e.announcement,z:1800,alpha:e.callout?1:e.win?Math.min(1,t*10,(1-t)*8):Math.min(p/.15,(1-p)/.85)});
       }
     }
   }
@@ -711,6 +714,9 @@ export async function createLobbyWorld({room,art,world,lights,attach,held,grip,f
       const y=f.anchor?.[1]??f.pose?.y??(f.texture?f.y+f.h:f.y);
       const card=f.card=cardPool[used++]??={at:new T.Vector3()};
       card.x=x;card.y=y;
+      // The TV garland and prize cabinet otherwise slice through the
+      // letters. Keep normal depth for actors, free views and the flight.
+      card.announcement=!!f.announcement&&!away&&!controls.manual;
       if(f.seatAt)card.at.copy(f.seatAt);
       else if(f.wall){
         const d=(x-900)/60,u=f.wall<0?-f.wall:f.wall+d,v=u-d;
@@ -741,7 +747,7 @@ export async function createLobbyWorld({room,art,world,lights,attach,held,grip,f
     // testing on. Sort entire actors, keeping face, hat and items together.
     // Keep duelist props and the shrinking guests together over translucent
     // bystanders and the portal. The room still depth-tests every texel.
-    items.sort((a,b)=>b.card.solid-a.card.solid||!!a.glFeatured-!!b.glFeatured||b.card.distance-a.card.distance||a.z-b.z);
+    items.sort((a,b)=>b.card.solid-a.card.solid||a.card.announcement-b.card.announcement||!!a.glFeatured-!!b.glFeatured||b.card.distance-a.card.distance||a.z-b.z);
     runs.length=0;
     for(const f of items){
       base=f.card;ground=f.onFloor;wall=f.wall;

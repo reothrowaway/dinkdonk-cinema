@@ -5796,7 +5796,7 @@
         if (win) {
           PROPS.clawWinT = performance.now() + 2600;
           w.bounce = 1;
-          floatAt(w, '\u{1F9F8} WON A BUDDY!', '#9fd4ff');
+          floatAt(w, '\u{1F9F8} WON A BUDDY!', '#9fd4ff').announcement=true;
           // the rendered plush (manifest.items.buddy, Brief 96) held like popcorn; older art: the page's CSS plush
           if (!w.carry) { w.carry = ITEMS?.buddy ? itemEl('buddy', 'buddy', HELD.carry) : h('div', 'buddy'); w.bod.append(w.carry); placeItem(w, w.carry, 'carry'); }
         } else if (Math.random() < 0.8) floatAt(w, CLAW_LOST[Math.floor(Math.random() * CLAW_LOST.length)], '#9fd4ff');
@@ -5855,7 +5855,7 @@
     if (!PROPS.on || !PROPS.tv || (!force && now - PROPS.tvAt < 45000)) return false;
     PROPS.tvAt = now;
     PROPS.tvUntil = now + 8000;
-    floatText(PROPS.tvPos[0], PROPS.tvPos[1] - 30, 'BREAKING NEWS', '#ff6a6a');
+    floatText(PROPS.tvPos[0], PROPS.tvPos[1] - 30, 'BREAKING NEWS', '#ff6a6a').announcement=true;
     let n = 0;   // a few chatters close by look up at it
     for (const w of figures) {
       if (n >= 4) break;
