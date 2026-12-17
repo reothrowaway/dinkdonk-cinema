@@ -1,0 +1,620 @@
+import {winterDetails} from './three-winter.js';
+import {lobbyLights,driftMaterial} from './three-lights.js';
+import {flightRig} from './three-flight.js';
+import {materialLibrary,retryAsset} from './three-materials.js';
+import {snowfall} from './three-snow.js';
+import {roomPass} from './three-post.js';
+import {vehicles} from './three-traffic.js';
+// Christmas lobby. Coordinates are glTF (u, height, v), in Blender units.
+import * as T from 'three';
+import {GLTFLoader} from 'three/addons/loaders/GLTFLoader.js';
+import {MeshoptDecoder} from 'three/addons/libs/meshopt_decoder.module.js';
+
+const V=T.Vector3, clamp=T.MathUtils.clamp;
+const W=1920,H=1080;
+export function floor(x,y,stand=0,out=new V()){
+  const a=(x-900)/120,b=(y+stand-350)/60;
+  return out.set(b+a,stand/Math.sqrt(5400),b-a);
+}
+
+
+// Sample the upper envelope of the two overlapping rows at each curb.
+// A soft maximum fills sharp creases without flattening the individual tops.
+function bankGeometry(banks){
+  const step=48,positions=[],occlusion=[],indices=[];
+  for(const z0 of [9.92,13.16]){
+    const row=banks.filter(b=>b.c.z>z0&&b.c.z<z0+1);
+    if(!row.length)continue;
+    const x0=Math.floor(Math.min(...row.map(b=>b.c.x)))-1;
+    const width=(Math.ceil(Math.max(...row.map(b=>b.c.x)))+1-x0)*step+1;
+    const heights=new Float32Array(width*(step+1)).fill(-.032);
+    for(const {c,r} of row){
+      const u=(c.x-x0)*step,v=(c.z-z0)*step,a=r.x*step,b=r.z*step;
+      for(let j=Math.max(0,Math.floor(v-1.25*b));j<=Math.min(step,v+1.25*b);j++){
+        for(let i=Math.floor(u-1.25*a);i<=u+1.25*a;i++){
+          const s=1-((i-u)/a)**2-((j-v)/b)**2;
+          if(s<-.4)continue;
+          const h=c.y+r.y*(s>.16?Math.sqrt(s):.2+1.25*s);
+          const k=j*width+i,old=heights[k],blend=Math.max(0,.068-Math.abs(h-old));
+          heights[k]=Math.max(h,old)+blend*blend/(4*.068);
+        }
+      }
+    }
+    const offset=positions.length/3;
+    for(let j=0;j<=step;j++)for(let i=0;i<width;i++){
+      const k=j*width+i,h=heights[k],x=x0+i/step,z=z0+j/step;
+      const flake=.004*Math.sin(43*x+18*z)*Math.sin(34*z-19*x);
+      positions.push(x,h+flake,z);
+      // Nearby higher lobes shelter the valleys from the sky.
+      const ridge=(d)=>Math.max(0,(heights[k-d]+heights[k+d])*.5-h);
+      const shade=i>3&&i<width-4&&j>3&&j<step-3?ridge(4)+ridge(4*width):0;
+      occlusion.push(1-Math.min(.47,6*shade));
+      if(!i||!j||Math.max(h,heights[k-1],heights[k-width],heights[k-width-1])<0)continue;
+      const a=offset+k,b=a-width;
+      indices.push(b-1,a-1,b,b,a-1,a);
+    }
+  }
+  const geo=new T.BufferGeometry();
+  geo.setAttribute('position',new T.Float32BufferAttribute(positions,3));
+  geo.setAttribute('shelter',new T.Float32BufferAttribute(occlusion,1));
+  geo.setIndex(indices);
+  geo.computeVertexNormals();
+  return geo;
+}
+
+// The export split each snow ellipsoid across lightmap charts and up to
+// four materials. Weld only for identification. Never join the UVs or
+// alter the original walk surface used for actor and traffic placement.
+function roundSnow(root,lights){
+  const points=new Map(),parts=[];
+  function find(v){
+    if(v.parent!==v)v.parent=find(v.parent);
+    return v.parent;
+  }
+  root.traverse(o=>{
+    if(!o.isMesh||!/^doors-[5678]-solid$/.test(o.material.name))return;
+    if(!o.userData.walkable&&o.parent.name!=='Static')return;
+    const g=o.geometry,idx=g.index?.array,p=g.attributes.position;
+    if(!idx)return;
+    const refs=[];
+    for(let i=0;i<p.count;i++){
+      const y=p.getY(i),z=p.getZ(i);
+      if(z<9.86||z>14.1||y<-.41||y>.41)continue;
+      const x=p.getX(i);
+      if(x<-12||x>23)continue;
+      // Pack the bounded street coordinates, allowing a tenth of a
+      // millimeter for copies on opposite sides of a chart seam.
+      const key=(Math.round(x*1e4)*1e4+Math.round(y*1e4))*5e4+Math.round(z*1e4);
+      let v=points.get(key);
+      if(!v){v={x,y,z};v.parent=v;points.set(key,v);}
+      refs[i]=v;
+    }
+    if(!refs.length)return;
+    for(let i=0;i<idx.length;i+=3){
+      const a=refs[idx[i]],b=refs[idx[i+1]],c=refs[idx[i+2]];
+      if(a&&b&&c){find(b).parent=find(a);find(c).parent=find(a);}
+    }
+    parts.push({g,idx,refs});
+  });
+  const groups=[];
+  for(const v of points.values()){
+    const top=find(v);
+    if(!top.box){top.box=new T.Box3();groups.push(top);}
+    top.box.expandByPoint(v);
+  }
+  const shapes=[],banks=[];
+  for(const group of groups){
+    const box=group.box,c=box.getCenter(new V()),r=box.getSize(new V()).multiplyScalar(.5);
+    // Snow rings share a bed at .012 and an elliptical footprint. Exclude
+    // curbstones, poles, fence feet and the flat scatter on the road.
+    if(Math.abs(c.y-.012)>.0001||r.y<.02||r.x<=0||Math.abs(r.z/r.x-.5847)>.002)continue;
+    group.snow=true;
+    if(c.z<10.82||c.z>13.2)banks.push({c,r});
+    else shapes.push(new T.Matrix4().makeScale(r.x,r.y,r.z).setPosition(c));
+  }
+  if(!shapes.length||!banks.length)return;
+  for(const {g,idx,refs} of parts){
+    const keep=idx.slice();
+    let n=0;
+    for(let i=0;i<idx.length;i+=3){
+      const a=refs[idx[i]];
+      if(a&&find(a).snow&&refs[idx[i+1]]&&refs[idx[i+2]])continue;
+      keep[n++]=idx[i];keep[n++]=idx[i+1];keep[n++]=idx[i+2];
+    }
+    if(n<idx.length)g.setIndex(new T.BufferAttribute(keep.subarray(0,n),1));
+  }
+  const cap=new T.SphereGeometry(1,18,8,0,Math.PI*2,0,Math.PI*.53);
+  const mat=driftMaterial(lights);
+  const drifts=new T.Mesh(bankGeometry(banks),mat);
+  drifts.name='CurbBanks';
+  const snow=new T.InstancedMesh(cap,mat,shapes.length);
+  shapes.forEach((m,i)=>snow.setMatrixAt(i,m));
+  snow.name='StreetDrifts';
+  root.add(snow,drifts);
+}
+
+// Rasterize walkable top faces once in glTF coordinates. Keep the highest
+// sample at each cell, omitting signs, chair seats and vehicle bodies.
+function heightField(root){
+  const step=32,width=32*step,heights=new Float32Array(width*width);
+  const a=new V(),b=new V(),c=new V();
+  root.updateMatrixWorld(true);
+  root.traverse(o=>{
+    if(!o.isMesh||!o.userData.walkable)return;
+    const g=o.geometry,p=g.attributes.position,idx=g.index;
+    const read=(out,i)=>out.fromBufferAttribute(p,idx?idx.getX(i):i).applyMatrix4(o.matrixWorld);
+    for(let i=0;i<(idx?.count??p.count);i+=3){
+      read(a,i);read(b,i+1);read(c,i+2);
+      if(Math.min(a.y,b.y,c.y)<-.15||Math.max(a.y,b.y,c.y)>.48)continue;
+      b.sub(a);c.sub(a);
+      const det=b.x*c.z-b.z*c.x;
+      if(Math.abs(det)<1e-8||Math.hypot(b.y*c.z-b.z*c.y,b.x*c.y-b.y*c.x)>1.4*Math.abs(det))continue;
+      const lo=(x,e,f)=>Math.max(0,Math.ceil((x+8+Math.min(0,e,f))*step));
+      const hi=(x,e,f)=>Math.min(width-1,Math.floor((x+8+Math.max(0,e,f))*step));
+      const x0=lo(a.x,b.x,c.x),x1=hi(a.x,b.x,c.x),z1=hi(a.z,b.z,c.z);
+      for(let z=lo(a.z,b.z,c.z);z<=z1;z++)for(let x=x0;x<=x1;x++){
+        const dx=x/step-8-a.x,dz=z/step-8-a.z;
+        const u=(dx*c.z-dz*c.x)/det,v=(dz*b.x-dx*b.z)/det;
+        if(u>=0&&v>=0&&u+v<=1){
+          const j=z*width+x;
+          heights[j]=Math.max(heights[j],a.y+b.y*u+c.y*v);
+        }
+      }
+    }
+  });
+  return (x,z)=>{
+    const u=(x+8)*step,v=(z+8)*step;
+    if(u<0||v<0||u>=width-1||v>=width-1)return 0;
+    const j=Math.floor(v)*width+Math.floor(u),lerp=T.MathUtils.lerp;
+    const row=i=>lerp(heights[i],heights[i+1],u%1);
+    return lerp(row(j),row(j+width),v%1);
+  };
+}
+
+function rig(camera,cal,canvas,free){
+  const basis=new T.Matrix4().fromArray(cal.gltfWorld);
+  const back=new V().setFromMatrixColumn(basis,2).normalize();
+  const distance=cal.gltfWorld[13]/back.y;
+  const target=floor(960,540);
+  const position=target.clone().addScaledVector(back,distance);
+  const height=cal.scale*H/W;
+  const spherical=new T.Spherical(),offset=new V();
+  let shot={position,target,height,perspective:0},flight=null,manual=free;
+  const snapshot=()=>({...shot,position:shot.position.clone(),target:shot.target.clone()});
+  const axis=v=>Array.isArray(v)?new V(...v):v.clone();
+  function flyTo(pose,ms=900){
+    const from=snapshot(),to=snapshot();
+    if(pose.position)to.position.copy(axis(pose.position));
+    if(pose.target)to.target.copy(axis(pose.target));
+    if(pose.perspective!=null)to.perspective=clamp(+pose.perspective,0,1);
+    const d=to.position.distanceTo(to.target);
+    if(d<.01)throw Error('camera and target coincide');
+    to.height=pose.fov?2*d*Math.tan(pose.fov*Math.PI/360):(pose.height??from.height);
+    if(!(to.height>0))throw Error('invalid camera height');
+    manual=true;
+    flight={from,to,ms,start:performance.now()};
+  }
+  function orbit(yaw,pitch){
+    flight=null;manual=true;
+    spherical.setFromVector3(offset.subVectors(shot.position,shot.target));
+    spherical.theta+=yaw;
+    spherical.phi=clamp(spherical.phi+pitch,.025,Math.PI-.025);
+    shot.position.setFromSpherical(spherical).add(shot.target);
+  }
+  function pan(x,y){
+    flight=null;manual=true;
+    offset.set(x,-y,0).applyQuaternion(camera.quaternion).multiplyScalar(shot.height/H);
+    shot.position.add(offset);shot.target.add(offset);
+  }
+  function zoom(factor){
+    flight=null;manual=true;
+    shot.height=clamp(shot.height/factor,.15,65);
+  }
+  const keys=new Set(),velocity=new V(),wish=new V(),look=new V();
+  let wheel=0,last=0;
+  function reset(){
+    if(manual)parked=snapshot();
+    manual=false;flight=null;keys.clear();wheel=0;velocity.setScalar(0);
+  }
+  let parked=null;
+  function takeControl(){
+    if(!manual&&parked){
+      shot=parked;
+      parked=null;
+    }
+    flight=null;manual=true;
+  }
+  function drive(t){
+    const dt=clamp((t-last)/1000,0,.1);
+    last=t;
+    if(flight||!manual)return;
+    const axis=(a,b)=>Number(keys.has(a)||keys.has(b));
+    const forward=axis('KeyW','ArrowUp')-axis('KeyS','ArrowDown');
+    const strafe=axis('KeyD','ArrowRight')-axis('KeyA','ArrowLeft');
+    const vertical=axis('KeyE')-axis('KeyQ');
+    const speed=axis('ShiftLeft','ShiftRight')?8:2.4;
+    wish.set(strafe,0,-forward).applyQuaternion(camera.quaternion);
+    wish.y+=vertical;
+    const k=1-Math.exp(-11*dt);
+    velocity.lerp(wish.normalize().multiplyScalar(speed),k);
+    offset.copy(velocity).multiplyScalar(dt).addScaledVector(look.subVectors(shot.target,shot.position).normalize(),wheel*k);
+    wheel*=1-k;
+    shot.position.add(offset);shot.target.add(offset);
+  }
+  if(free){
+    window.addEventListener('keydown',e=>{
+      if(e.altKey||e.ctrlKey||e.metaKey||e.target.matches?.('input,textarea,[contenteditable=true]'))return;
+      if(e.code==='Home'||e.code==='Escape'){e.preventDefault();reset();return;}
+      if(!/^(Key[WASDQE]|Arrow(Up|Down|Left|Right)|Shift(Left|Right))$/.test(e.code))return;
+      e.preventDefault();keys.add(e.code);
+      if(!e.code.startsWith('Shift'))takeControl();
+    });
+    window.addEventListener('keyup',e=>keys.delete(e.code));
+    window.addEventListener('blur',()=>{keys.clear();wheel=0;velocity.setScalar(0);});
+    canvas.addEventListener('contextmenu',e=>e.preventDefault());
+    canvas.addEventListener('pointerdown',e=>canvas.setPointerCapture(e.pointerId));
+    canvas.addEventListener('pointermove',e=>{
+      if(!canvas.hasPointerCapture(e.pointerId)||!e.buttons)return;
+      takeControl();
+      const s=H/canvas.getBoundingClientRect().height;
+      const yaw=-e.movementX*.004*s,pitch=e.movementY*.004*s;
+      if(e.buttons&4)pan(-e.movementX*s,-e.movementY*s);
+      else if(e.buttons&2||e.shiftKey)orbit(yaw,-pitch);
+      else{
+        manual=true;flight=null;
+        spherical.setFromVector3(offset.subVectors(shot.target,shot.position));
+        spherical.theta+=yaw;
+        spherical.phi=clamp(spherical.phi+pitch,.025,Math.PI-.025);
+        shot.target.setFromSpherical(spherical).add(shot.position);
+      }
+    });
+    canvas.addEventListener('wheel',e=>{
+      e.preventDefault();takeControl();
+      wheel-=clamp(e.deltaY*(e.deltaMode?16:1)*.006,-3,3)*(e.shiftKey?3:1);
+    },{passive:false});
+    flyTo({position:[11.4,1.52,10.6],target:[7.4,1,4.2],perspective:1,fov:62},0);
+  }
+  const viewProjection=new T.Matrix4();
+  function update(cam,t){
+    if(free)drive(t);
+    if(!manual){
+      floor(cam.x,cam.y,0,shot.target);
+      // Look down the stall aisle on the directed follow. Leave orbit and flights alone.
+      shot.position.copy(back);
+      shot.position.y += (cam.stallLift || 0) * .92;
+      shot.position.setLength(distance).add(shot.target);
+      shot.height=height/cam.z;
+      shot.perspective=0;
+    }else if(flight){
+      const {from,to,ms,start}=flight;
+      const u=ms>0?clamp((t-start)/ms,0,1):1,k=u*u*(3-2*u);
+      shot.target.lerpVectors(from.target,to.target,k);
+      shot.position.lerpVectors(from.position,to.position,k);
+      for(const key of ['height','perspective'])shot[key]=T.MathUtils.lerp(from[key],to[key],k);
+      if(u===1)flight=null;
+    }
+    const {position,target,height:h,perspective:p}=shot;
+    camera.position.copy(position);
+    camera.lookAt(target);
+    camera.updateMatrixWorld();
+    // Clip w = 1-p + p*distance/focus. The target plane keeps its exact
+    // framing through a lens blend. Remap near and far to -w and +w.
+    const n=camera.near,f=camera.far,a=1-p,b=p/Math.max(.01,position.distanceTo(target));
+    const z=(2*a+b*(n+f))/(f-n);
+    camera.projectionMatrix.set(2*H/(W*h),0,0,0, 0,2/h,0,0, 0,0,-z,-a-n*(b+z), 0,0,-b,a);
+    camera.projectionMatrixInverse.copy(camera.projectionMatrix).invert();
+    viewProjection.multiplyMatrices(camera.projectionMatrix,camera.matrixWorldInverse);
+    canvas.parentElement.classList.toggle('detached-camera',manual);
+  }
+  return {update,viewProjection,flyTo,orbit,pan,zoom,snapshot,get zoomScale(){return height/shot.height;},
+    resume:reset,get perspective(){return shot.perspective;},get manual(){return manual;},get moving(){return !!flight;}};
+}
+
+// The P1 export grouped the tufting, stitching and hardware by material,
+// separate from the six swinging cores. Split only those index lists. Keep
+// the common vertex buffers (including any UVs) and leave wall trim fixed.
+function doorDetails(root,doors){
+  const fixed=root.getObjectByName('Static');
+  if(!fixed)return;
+  const leaves=new Map();
+  for(const d of doors){
+    const pair=['L','R'].map(s=>root.getObjectByName('Screen'+d.screen+s));
+    leaves.set(d,pair);
+    for(const leaf of pair)if(leaf){
+      // Christmas bows at the two jambs stay on the wall.
+      for(const o of [...leaf.children]){
+        if(['Christmas | balsam shadow','30 | claret velvet'].includes(o.material?.name))fixed.attach(o);
+      }
+    }
+  }
+  for(const mesh of [...fixed.children]){
+    if(!mesh.isMesh||!/(oxblood leather upholstery|burgundy upholstery stitching|worn theatre brass plates|Pass6 rubbed metal)/i.test(mesh.material.name))continue;
+    const g=mesh.geometry,points=g.attributes.position,index=g.index;
+    const groups=new Map();
+    for(let i=0;i<(index?.count??points.count);i+=3){
+      const ids=[i,i+1,i+2].map(j=>index?index.getX(j):j);
+      const x=ids.reduce((sum,id)=>sum+points.getX(id),0)/3;
+      const door=doors.find(d=>Math.abs(x-d.at)<.46);
+      const leaf=door&&ids.every(id=>points.getZ(id)>-.02&&points.getZ(id)<.13&&
+        points.getY(id)>.02&&points.getY(id)<1.48&&Math.abs(points.getX(id)-door.at)<.47)
+        ?leaves.get(door)[x<door.at?0:1]:null;
+      if(!groups.has(leaf))groups.set(leaf,[]);
+      groups.get(leaf).push(...ids);
+    }
+    if(groups.size===1&&groups.has(null))continue;
+    for(const [parent,ids] of groups){
+      const geometry=new T.BufferGeometry();
+      for(const [name,data] of Object.entries(g.attributes))geometry.setAttribute(name,data);
+      geometry.setIndex(ids);
+      const part=new T.Mesh(geometry,mesh.material);
+      part.name=mesh.name;
+      fixed.add(part);
+      if(parent)parent.attach(part);
+    }
+    fixed.remove(mesh);
+  }
+}
+
+// Door sheets still own the simulation clocks (including hold and reversal).
+// Move the named leaves in the GLB instead of painting a second set of doors.
+function doorRig(root,art,shots){
+  const drives=[];
+  if(!root.userData.baked)doorDetails(root,art.door_anims||[]);
+  function hinge(spec,name,x,z,direction){
+    const leaf=root.getObjectByName(name)||root.getObjectByName(name.replace(/^Screen/,'Door'));
+    if(!leaf)return;
+    const pivot=new T.Group();
+    pivot.name=name+'Hinge';
+    pivot.position.set(x,0,z);
+    root.add(pivot);
+    pivot.attach(leaf);
+    // Each DoorTrim contains a moving wreath above y=.835 and a fixed
+    // jamb tie below .79. Keep the garland across the lintel stationary.
+    const trim=spec.screen&&root.getObjectByName(name.replace(/^Screen/,'DoorTrim'));
+    if(trim)trim.traverse(o=>{
+      if(o.isMesh)splitDetail(o,leaf,'Wreath',(x,h)=>h>.81);
+    });
+    drives.push({spec,pivot,direction});
+  }
+  for(const d of art.door_anims||[]){
+    if(!d.screen)continue;
+    const [l,r]=d.opening_world;
+    hinge(d,'Screen'+d.screen+'L',l[0]+.09,l[1],1);
+    hinge(d,'Screen'+d.screen+'R',r[0]-.09,r[1],-1);
+  }
+  const wc=art.restroom?.door_anim;
+  if(wc)hinge(wc,'WC',wc.opening_world[0][0]+.04,wc.opening_world[0][1],-1);
+  for(const [i,stall] of (art.restroom?.stalls||[]).entries()){
+    const d=stall.door_anim;
+    if(d)hinge(d,'Stall'+(i+1),d.opening_world[0][0],d.opening_world[0][1],-1);
+  }
+  const rotation=new T.Matrix4(),offset=new T.Matrix4();
+  return approach=>{
+    for(const {spec,pivot,direction} of drives){
+      // The production doors swing toward the camera on jambs slightly
+      // forward of their normal simulation hinges. Move the whole leaf.
+      if(approach&&spec.screen===1){
+        const x=direction>0?4.335:5.265;
+        pivot.matrixAutoUpdate=false;
+        pivot.matrix.makeTranslation(x,0,.078).multiply(rotation.makeRotationY(direction*approach[5]))
+          .multiply(offset.makeTranslation(pivot.position.x-x,0,pivot.position.z-.078));
+        pivot.matrixWorldNeedsUpdate=true;
+        continue;
+      }
+      pivot.matrixAutoUpdate=true;
+      const shot=shots.find(s=>s.spec===spec);
+      const t=shot?shot.t*(spec.fps||18)/spec.frames:0;
+      // Infinity Foyer owns the doorway independently of playDoor shots.
+      // Its 16 poses hold both leaves open through frames 5 to 10.
+      const f=spec.incidentFrame;
+      const k=f==null?clamp(Math.min(t,1-t)/.35,0,1):clamp(Math.min(f,spec.frames-1-f)*3/(spec.frames-1),0,1);
+      pivot.rotation.y=direction*1.43*k*k*(3-2*k);
+    }
+  };
+}
+
+// The baked mesh groups multiple objects by sheet. Extract triangles
+// without copying the packed vertex attributes or changing their UVs.
+// Both parents use the same local coordinates at rest.
+function splitDetail(o,parent,name,inside){
+  const g=o.geometry,idx=g.index,p=g.attributes.position;
+  if(!idx)return;
+  const selected=[];
+  const match=i=>inside(p.getX(i),p.getY(i),p.getZ(i));
+  let n=0,fixed;
+  for(let i=0;i<idx.count;i+=3){
+    const a=idx.getX(i),b=idx.getX(i+1),c=idx.getX(i+2);
+    if(match(a)&&match(b)&&match(c)){
+      fixed??=idx.array.slice();
+      selected.push(a,b,c);
+    }else{
+      if(fixed){fixed[n]=a;fixed[n+1]=b;fixed[n+2]=c;}
+      n+=3;
+    }
+  }
+  if(!selected.length)return;
+  g.setIndex(new T.BufferAttribute(fixed.subarray(0,n),1));
+  if(!parent)return;
+  const geo=new T.BufferGeometry();
+  for(const [key,data] of Object.entries(g.attributes))geo.setAttribute(key,data);
+  geo.setIndex(selected);
+  geo.computeBoundingBox();geo.computeBoundingSphere();
+  const part=new T.Mesh(geo,o.material);
+  part.name=name;
+  parent.add(part);
+}
+
+function canopyDetails(root,marquee){
+  const fixed=root.getObjectByName('Static');
+  if(!fixed||!marquee)return;
+  // Include both storefront panes, their slender posts, the overhead
+  // legend and the soffit trim. Never cut the floor or the ticket counter.
+  const inside=(x,h,v)=>(x>=2.99&&x<=13.01&&v>=8.94&&v<=9.073&&h>=0&&h<=2.06)||
+    (x>7.05&&x<11.99&&v>8.86&&v<10.45&&h>1.79&&h<3.45);
+  fixed.traverse(o=>{
+    if(o.isMesh&&o.visible)splitDetail(o,marquee,'CanopyDetail',inside);
+  });
+}
+
+// The winter export retained three entire rain primitives without their
+// support surfaces. Identify the individual draws by Blender bounds, not
+// by the shared pane shader (also used by windows and the ticket counter).
+function removeRunoff(root){
+  const water=[
+    [-21.602,-.081,-30.045,32.050,6.892,21.022], // edge drips and runnels
+    [-36.582,-.081,-48.449,59.505,6.898,44.699], // surface beads
+    [-20.115,-.004,-30.054,32.054,6.911,21.014] // splash crowns
+  ];
+  root.traverse(o=>{
+    if(!o.isMesh)return;
+    const g=o.geometry;
+    if(!g.boundingBox)g.computeBoundingBox();
+    const {min,max}=g.boundingBox;
+    const bounds=[min.x,min.y,min.z,max.x,max.y,max.z];
+    if(water.some(box=>box.every((v,i)=>Math.abs(v-bounds[i])<.003)))o.visible=false;
+  });
+}
+
+export async function createThreeWorld({canvas,q,fail,art,shots,traffic,sirens,weather}){
+  const stage=document.getElementById('stage');
+  stage.insertBefore(canvas,document.getElementById('cam'));
+  stage.classList.add('model-room');
+  stage.classList.toggle('game-camera',q.get('view')==='free');
+  const renderer=new T.WebGLRenderer({canvas,alpha:false,depth:true,antialias:true,powerPreference:'high-performance'});
+  renderer.debug.onShaderError=(gl,p,vs,fs)=>fail(gl.getProgramInfoLog(p)||gl.getShaderInfoLog(vs)||gl.getShaderInfoLog(fs)||'room shader');
+  let lost=false,timer;
+  canvas.addEventListener('webglcontextlost',event=>{
+    event.preventDefault();lost=true;
+    timer=setTimeout(()=>fail('room context did not recover'),3000);
+  });
+  canvas.addEventListener('webglcontextrestored',()=>{
+    clearTimeout(timer);
+    // Rebuild the sprite atlas and all its raw GL resources too.
+    location.reload();
+  });
+
+  const aud=q.get('room')==='aud',preview=!aud&&q.get('model')==='p1';
+  const url=path=>new URL('roxy3d/three/'+path,document.baseURI);
+  const lobbyDir=aud?'route':'p63';
+  const lobbyUrl=url(preview?'lobby/lobby.glb':lobbyDir+'/lobby.glb'),audUrl=url('aud/aud.glb');
+  const library=materialLibrary(renderer,aud?audUrl:lobbyUrl);
+  const loader=new GLTFLoader().setKTX2Loader(library.ktx).setMeshoptDecoder(MeshoptDecoder);
+  const [cal,model,hall,agx]=await Promise.all([
+    fetch(url(preview?'lobby/camera.json':lobbyDir+'/lobby-camera.json')).then(r=>r.json()),
+    retryAsset(()=>loader.loadAsync(lobbyUrl.href)),retryAsset(()=>loader.loadAsync(audUrl.href)),
+    aud||preview?null:retryAsset(()=>new T.TextureLoader().loadAsync(url('p51/agx-base.png').href))
+  ]);
+  const scene=new T.Scene(),lobbyRoot=model.scene,audRoot=hall.scene;
+  // Both rooms share world coordinates. Warm the hall independently of the optional flight.
+  lobbyRoot.visible=!aud;audRoot.visible=aud;
+  scene.add(lobbyRoot,audRoot);
+  const extras=aud?null:loader.loadAsync(url('lobby/extras.glb').href).catch(error=>{
+    console.warn('Optional traffic unavailable',error.message);
+    return null;
+  });
+  const marquee=lobbyRoot.getObjectByName('Marquee');
+  const cap=lobbyRoot.getObjectByName('CanopySnow');
+  if(cap&&marquee)marquee.attach(cap);
+  if(marquee){
+    for(const name of ['CanopyDrift','WinterCanopy','SillLamps0','SillLamps1','CanopyLenses']){
+      const piece=lobbyRoot.getObjectByName(name);
+      if(piece)marquee.attach(piece);
+    }
+  }
+  const housing=lobbyRoot.getObjectByName('PollScreen')||lobbyRoot.getObjectByName('Poll');
+  // Clear the nutcracker along the isometric ray without moving the poll
+  // in the fixed projection. The picture follows the actual face in space.
+  if(housing)housing.position.add(new V(.19,.19*Math.sqrt(2/3),.19));
+  lobbyRoot.traverse(o=>{
+    if(/ \| (train |reindeer |rooftop Santa|street snowman|falling icicle )/.test(o.userData.source))o.visible=false;
+  });
+  removeRunoff(lobbyRoot);
+  // The retired L30 BRIDGE OUT prop is still part of the static export.
+  // Its feet overlap the separate walkable snow. Keep the snow and cable.
+  if(!aud&&!preview&&q.get('bridge')!=='1'){
+    lobbyRoot.getObjectByName('Static')?.traverse(o=>{
+      if(o.isMesh&&/^doors-[678]-solid$/.test(o.material.name))
+        splitDetail(o,null,null,(x,y,z)=>x>4.14&&x<5.6&&z>13.85&&z<14.21&&y>=0&&y<1.23);
+    });
+  }
+  if(!aud&&!preview)canopyDetails(lobbyRoot,marquee);
+  const lights=!aud&&!preview?lobbyLights(lobbyRoot,q,art):null;
+  if(lights){
+    const map=await retryAsset(()=>new T.TextureLoader().loadAsync(url('p72/practicals.png').href));
+    map.flipY=false;
+    lights.uniforms.practicals={value:map};
+  }
+  const fade=await library.bind(aud?hall:model,undefined,lights);
+  lights?.mount(splitDetail);
+  const winter=lights?await winterDetails(lobbyRoot,marquee,lights,url,fade,library.uniforms.treeFade):null;
+  const groundHeight=aud?()=>0:heightField(lobbyRoot);
+  if(lights)roundSnow(lobbyRoot,lights);
+  const vehiclesModel=await extras;
+  const driveTraffic=vehiclesModel?vehicles(lobbyRoot,vehiclesModel.scene,traffic,sirens,groundHeight,preview,lights):null;
+  const snow=aud?null:snowfall(lobbyRoot,weather);
+  const stepDoors=aud?null:doorRig(lobbyRoot,art,shots);
+  if(preview){
+    const key=new T.DirectionalLight(0xffe6d6,2.1);
+    key.position.set(6,12,4);
+    scene.add(new T.HemisphereLight(0xfff4ff,0xa6a6d8,1.3),key);
+  }else if(!aud){
+    // The linked interior has no hemisphere term. Only the separate
+    // vehicle materials on the street use this sky light.
+    scene.add(new T.HemisphereLight(0xfff4ff,0xa6a6d8,1.6));
+  }
+  const camera=aud?audRoot.getObjectByName('RoomCamera'):new T.OrthographicCamera(-1,1,1,-1,.035,cal.far);
+  const controls=aud?null:rig(camera,cal,canvas,q.get('view')==='free');
+  if(aud){
+    camera.clearViewOffset();
+    camera.updateWorldMatrix(true,false);
+    stage.classList.add('aud-view');
+  }else controls.update({x:960,y:540,z:1},0);
+  const {uniforms}=library;
+  function setLights(down){uniforms.down.value=clamp(down,0,1);}
+  setLights((q.get('state')||q.get('lights'))==='down'?1:0);
+  renderer.setSize(W,H,false);
+  const pass=preview?()=>renderer.render(scene,camera):roomPass(renderer,agx,lights);
+  if(preview)renderer.setClearColor(0x16132a);
+  await renderer.compileAsync(scene,camera);
+  pass(scene,camera,aud,uniforms.down.value);
+  const gl=renderer.getContext();
+  if(gl.getError()!==gl.NO_ERROR)throw Error('room warm-up failed');
+  const flight=aud||preview?null:flightRig({url,library,hall,audUrl,lobbyRoot,stage,camera,controls,split:splitDetail});
+  const hallScale=audRoot.getObjectByName('RoomCamera')?.projectionMatrix.elements[5];
+  let previousFade;
+  function draw(cam,scale,t){
+    if(lost)return;
+    if(flight){
+      const zoom=flight.part==='lobby'?controls.zoomScale:
+        flight.part==='aud'&&hallScale?camera.projectionMatrix.elements[5]/hallScale:1;
+      // Perspective close passes use the same material tier as free camera.
+      const r=flight.row;
+      const close=flight.approach?T.MathUtils.smoothstep(r,240,425):
+        flight.part==='B'?1-T.MathUtils.smoothstep(r,1440,1540):0;
+      library.zoomDetail(flight.approach||flight.part==='B'?1+3*close:zoom);
+    }
+    const w=Math.round(W*scale*devicePixelRatio),h=Math.round(H*scale*devicePixelRatio);
+    if(canvas.width!==w||canvas.height!==h)renderer.setSize(w,h,false);
+    if(aud){pass(scene,camera,true,uniforms.down.value);return;}
+    lights?.update(t,camera);
+    if(flight?.inHall){
+      pass(scene,camera,true,uniforms.down.value,flight.stops,flight.part);
+      return;
+    }
+    const approach=flight?.approach;
+    const opacity=approach||controls.manual?1:cam.mqa??1;
+    winter?.(h,opacity);
+    stepDoors(approach);driveTraffic?.(t,approach);snow(t,h);
+    if(opacity!==previousFade){
+      for(const [m,base] of fade){
+        m.opacity=base*opacity;
+        if(m.uniforms?.alpha)m.uniforms.alpha.value=m.opacity;
+        m.depthWrite=m.opacity>=1;
+      }
+      previousFade=opacity;
+    }
+    pass(scene,camera,false,0,flight?.stops,approach?'A':'');
+  }
+  return {groundHeight,lights,scene,lobbyRoot,audRoot,aud,housing,uniforms,setLights,flight,get textureBytes(){return library.textureBytes;},
+    camera,renderer,controls,draw,update:flight?.update??controls?.update,get lost(){return lost;}};
+}

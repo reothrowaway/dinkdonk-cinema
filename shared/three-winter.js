@@ -1,0 +1,240 @@
+import * as T from 'three';
+
+// Only the foot and lower shaft of the cafe streetlight survived in
+// HouseLights. Continue that shaft to the original square lantern.
+function cafeLamp(root){
+  const lamp=new T.Group();
+  lamp.name='CafeLamp';
+  lamp.position.set(-4.35,0,9.725);
+  const metal=new T.MeshBasicMaterial({color:0x49332a});
+  const glass=new T.ShaderMaterial({
+    vertexShader:`void main(){gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}`,
+    fragmentShader:`void main(){gl_FragColor=vec4(9.,5.3,1.75,2.);}`
+  });
+  function section(y,top,bottom,height,sides,material){
+    const piece=new T.Mesh(new T.CylinderGeometry(top,bottom,height,sides),material);
+    piece.position.y=y;lamp.add(piece);
+  }
+  section(1.071,.019,.025,.59,8,metal);
+  section(1.363,.119,.078,.037,4,metal);
+  section(1.474,.174,.114,.19,4,glass);
+  section(1.595,.034,.187,.055,4,metal);
+  root.add(lamp);
+}
+
+// Lamp centers measured on the Christmas mesh. Width is the full halo
+// diameter in room units, so the footprints grow with the camera.
+export async function winterDetails(root,marquee,lights,url,fade,treeFade){
+  await snowRolls(root,marquee,url,fade,lights.uniforms.rimSpill);
+  const res=await fetch(url('p72/lenses.json'));
+  if(!res.ok)throw Error('Missing winter lamp positions');
+  const lamps=await res.json(),pixels={value:540},canopyFade={value:1};
+  cafeLamp(root);
+  // Glass-front sill bulbs belong to the same fade as the marquee.
+  for(let i=0;i<53;i++){
+    const x=3.1+i*.187;
+    if(i<=28||i>=41)lamps.push([x,.173,9.12,.32,.78,4]);
+  }
+  lamps.push([-4.35,1.474,9.73,.88,.88,-1],[5.07,2.475,10.37,.68,.89,-1]);
+  for(const canopy of [false,true]){
+    const pos=[],data=[],fir=[];
+    for(const [x,y,z,size,power,group] of lamps){
+      if((group>=0)!==canopy)continue;
+      pos.push(x,y,z);data.push(size,power,group);
+      if(power===.98)fir.push(x,y,z);
+    }
+    sprigs(canopy?marquee:root,fir,canopy,fade);
+    const geo=new T.BufferGeometry();
+    geo.setAttribute('position',new T.BufferAttribute(new Float32Array(pos),3));
+    geo.setAttribute('lamp',new T.BufferAttribute(new Float32Array(data),3));
+    const mat=new T.ShaderMaterial({
+      depthWrite:false,transparent:true,blending:T.AdditiveBlending,
+      uniforms:{pixels,treeFade,rimSpill:lights.uniforms.rimSpill,bulbs:lights.uniforms.bulbs,alpha:canopy?canopyFade:{value:1}},
+      vertexShader:`
+        attribute vec3 lamp;
+        uniform float pixels,bulbs[4],treeFade;
+        uniform vec2 rimSpill;
+        varying float gain;
+        void main(){
+          vec4 p=modelViewMatrix*vec4(position,1.);
+          p.z+=min(.085,lamp.x*.245);
+          gl_Position=projectionMatrix*p;
+          gl_PointSize=clamp(pixels*projectionMatrix[1][1]*lamp.x/gl_Position.w,1.,512.);
+          gain=lamp.y*(lamp.y>1.2&&lamp.z<0.?.37:.56);
+          if(position.x>8.85&&position.x<10.25&&position.z>4.75&&position.z<6.87)gain*=treeFade;
+          if(lamp.z>=0.&&lamp.z<4.)gain*=bulbs[int(lamp.z)];
+          if(lamp.z>=0.)gain*=mix(rimSpill.x,rimSpill.y,smoothstep(7.5,11.5,position.x));
+        }`,
+      fragmentShader:`
+        uniform float alpha;
+        varying float gain;
+        void main(){
+          vec2 uv=2.*gl_PointCoord-1.;
+          float r=dot(uv,uv);
+          float a=max(0.,exp(-4.8*r)-.0083);
+          float core=1.-smoothstep(.06,.20,r);
+          gl_FragColor=vec4(vec3(1.,.51,.153)+core*vec3(1.6,.89,.26),gain*a*alpha);
+        }`
+    });
+    const sprite=new T.Points(geo,mat);
+    sprite.name='Halo'+(canopy?'Marquee':'Lamps');
+    sprite.renderOrder=4;
+    (canopy?marquee:root).add(sprite);
+  }
+  return (height,opacity)=>{pixels.value=height*.5;canopyFade.value=opacity;};
+}
+
+
+// Three indexed strips share one linear Cycles sheet. The first is mounted
+// on the fading marquee. The other two follow the back and return cornices.
+async function snowRolls(root,marquee,url,fade,rimSpill){
+  const [res,map]=await Promise.all([fetch(url('p73/rolls.bin')),
+    new T.TextureLoader().loadAsync(url('p73/wrap.png').href)]);
+  if(!res.ok)throw Error('Missing winter cornice mesh');
+  map.flipY=false;
+  const bytes=await res.arrayBuffer();
+  let off=0;
+  function take(Type,count){
+    const data=new Type(bytes,off,count);
+    off+=data.byteLength;
+    return data;
+  }
+  for(const name of ['CanopyDrift','WinterCanopy']){
+    const old=root.getObjectByName(name);
+    if(old)old.visible=false;
+  }
+  const icicles=[];
+  for(let strip=0;strip<3;strip++){
+    const [n,count]=take(Uint32Array,2);
+    const geo=new T.BufferGeometry();
+    geo.setAttribute('position',new T.BufferAttribute(take(Float32Array,3*n),3));
+    geo.setAttribute('uv',new T.BufferAttribute(take(Float32Array,2*n),2));
+    geo.setIndex(new T.BufferAttribute(take(Uint16Array,count),1));
+    geo.computeVertexNormals();
+    const canopy=strip===0;
+    const mat=new T.ShaderMaterial({
+      transparent:canopy,side:T.DoubleSide,
+      uniforms:{rimSpill,wrap:{value:map},alpha:{value:1},canopy:{value:canopy}},
+      vertexShader:`
+        varying vec2 st;
+        varying vec3 p,n;
+        void main(){
+          p=position;n=normal;st=uv;
+          gl_Position=projectionMatrix*modelViewMatrix*vec4(p,1.);
+        }`,
+      fragmentShader:`
+        uniform sampler2D wrap;
+        uniform vec2 rimSpill;
+        uniform float alpha;
+        uniform bool canopy;
+        varying vec2 st;
+        varying vec3 p,n;
+        vec3 light(vec2 uv){
+          vec3 a=texture2D(wrap,uv).rgb;
+          return 4.*a*a;
+        }
+        void main(){
+          vec3 N=normalize(n);
+          vec3 key=normalize(vec3(-.73,.69,-.47));
+          float up=clamp(.54+.46*dot(N,key),0.,1.);
+          float edge=pow(max(0.,1.-abs(dot(N,normalize(cameraPosition-p)))),2.);
+          // Forward scatter across the powder above the row of filaments.
+          vec2 r=vec2(4./1024.,4./512.);
+          vec3 spill=.44*light(st)+.14*(light(st+vec2(r.x,0.))+light(st-vec2(r.x,0.))
+                       +light(st+vec2(0.,r.y))+light(st-vec2(0.,r.y)));
+          float frost=.83+.05*sin(15.*p.x+sin(11.*p.z))+.045*cos(19.*p.z+sin(8.*p.x));
+          // Cool lee sides, soft peach ridges catching the sign bounce.
+          float crest=smoothstep(.743,.957,up);
+          vec3 sky=mix(vec3(.084,.082,.30),vec3(.38,.39,1.14),up*up);
+          // Windward shoulders receive a longer path of warm scattered light.
+          if(canopy){
+            float shoulder=smoothstep(3.355,3.535,p.y)*smoothstep(.52,.96,N.y);
+            crest+=.52*shoulder;
+          }
+          vec3 warm=vec3(1.05,.35,.098)*crest;
+          vec3 snow=sky*(canopy?1.14:.62)+warm+vec3(.12,.08,.113)*edge;
+          if(canopy)spill*=mix(rimSpill.x,rimSpill.y,smoothstep(7.5,11.5,p.x));
+          snow+=spill*vec3(1.61,1.06,.93)*(canopy?.54+1.25*crest:1.48+.38*crest)/(1.+.5*spill.r);
+          if(canopy){
+            float d=abs(p.z-10.17);
+            float bulb=fract((p.x-7.35)*23./4.30+.5)-.5;
+            float glow=exp(-6.*d)*(.36+.64*exp(-16.*bulb*bulb));
+            snow+=vec3(1.,.45,.19)*glow*mix(rimSpill.x,rimSpill.y,smoothstep(7.5,11.5,p.x));
+          }
+          gl_FragColor=vec4(snow*(frost+.028*sin(58.*p.x+sin(28.*p.z))+.022*sin(73.*p.z+2.*sin(18.*p.x))),alpha);
+        }`
+    });
+    const roll=new T.Mesh(geo,mat);
+    roll.name=['Marquee powder','North cornice','West cornice'][strip];
+    (canopy?marquee:root).add(roll);
+    if(canopy)fade.push([mat,1]);
+    else{
+      // Two faceted slivers per drip, attached to the front of the roll.
+      const stride=37;
+      const pos=geo.attributes.position;
+      for(let i=1;i<n/stride-1;i+=2){
+        const seed=Math.sin(47.37*i+strip)*43758.54,k=seed-Math.floor(seed);
+        if(k<.63)continue;
+        const j=i*stride+33;
+        const a=new T.Vector3().fromBufferAttribute(pos,j);
+        const length=.085+.25*(k-.63)/.37;
+        const base=strip===1?[.022,0,0]:[0,0,.022];
+        const left=a.clone().sub(new T.Vector3(...base)),right=a.clone().add(new T.Vector3(...base));
+        const ridge=a.clone();ridge[strip===1?'z':'x']+=.021;
+        const tip=a.clone();tip.y-=length;tip.x+=.014*Math.sin(i);
+        for(const v of [left,ridge,tip,ridge,right,tip])icicles.push(...v.toArray());
+      }
+    }
+  }
+  if(off!==bytes.byteLength)throw Error('Unexpected snow layout');
+  const g=new T.BufferGeometry();
+  g.setAttribute('position',new T.BufferAttribute(new Float32Array(icicles),3));
+  const drops=new T.Mesh(g,new T.ShaderMaterial({
+    transparent:true,depthWrite:false,side:T.DoubleSide,
+    vertexShader:`varying vec3 tint;
+      void main(){
+        tint=gl_VertexID%6<3?vec3(.39,.26,.23):vec3(1.12,.84,.59);
+        gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);
+      }`,
+    fragmentShader:`varying vec3 tint;
+      void main(){gl_FragColor=vec4(tint,.65);}`
+  }));
+  drops.name='Eave ice';root.add(drops);
+}
+
+
+// Layer needle fans around the actual fairy-light cable. Keep the lamp
+// center clear so it still twinkles between branches at director scale.
+function sprigs(parent,positions,canopy,fade){
+  const vertices=[],colors=[];
+  for(let i=0;i<positions.length;i+=3){
+    const x=positions[i],y=positions[i+1],z=positions[i+2];
+    if(canopy?y>2.42:!((y>2.53&&(x<.3||z<.3))||(z>4.5&&z<4.8&&y<.85)))continue;
+    const west=x<.3;
+    for(let j=0;j<20;j++){
+      const phase=i*1.3+j*2.39,angle=phase+.32*Math.sin(i);
+      const side=Math.sin(angle),up=Math.cos(angle),len=.06+.076*(.5+.5*Math.cos(phase*3.2));
+      const b=.008+.006*Math.cos(phase*.67);
+      const point=(u,v,d)=>vertices.push(x+(west?d:u),y+v,z+(west?u:d));
+      point(up*b-.022*side,-side*b-.038,-.038);
+      point(-up*b-.022*side,side*b-.038,-.038);
+      point(len*side,len*up-.043,.032+.043*Math.sin(phase*1.71));
+      const k=.48+.34*up+.15*Math.sin(8.*phase);
+      colors.push(.016,.038,.007,.024,.044,.008,.102*k,.224*k,.044*k);
+    }
+  }
+  const geo=new T.BufferGeometry();
+  geo.setAttribute('position',new T.BufferAttribute(new Float32Array(vertices),3));
+  geo.setAttribute('tint',new T.BufferAttribute(new Float32Array(colors),3));
+  const mat=new T.ShaderMaterial({
+    side:T.DoubleSide,transparent:canopy,uniforms:{alpha:{value:1}},
+    vertexShader:`attribute vec3 tint; varying vec3 colorOut;
+      void main(){colorOut=tint;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}`,
+    fragmentShader:`uniform float alpha;varying vec3 colorOut;
+      void main(){gl_FragColor=vec4(colorOut,alpha);}`
+  });
+  const needles=new T.Mesh(geo,mat);
+  needles.name='Fir tips';parent.add(needles);
+  if(canopy)fade.push([mat,1]);
+}
+

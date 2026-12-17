@@ -14,6 +14,7 @@ const WEB = __dirname;
 const STANDBY = path.resolve(WEB, '..');
 const SHADER = 'C:/Program Files/obs-studio/data/obs-plugins/obs-shaderfilter/examples/corner-pin.shader';
 const args = process.argv.slice(2);
+const base = args.includes('--base-package') && path.resolve(args[args.indexOf('--base-package') + 1]);
 const OUT = path.resolve(args.includes('--out') ? args[args.indexOf('--out') + 1] : path.join(STANDBY, '..', 'dist', 'web'));
 const SITE = path.join(OUT, 'site');
 
@@ -59,10 +60,11 @@ if (fs.existsSync(path.join(STANDBY, 'cache', 'dinkdonk.json'))) copy(path.join(
 
 // pages (unchanged; the server injects web/shim.js into them)
 // roxy.html is the redirect stub left by the lobby's rename to lobby.html (05 Nov), for old URLs
-for (const f of ['lobby.html', 'roxy.html', 'auditorium.html', 'control.html', 'dinkdonk.js', 'poll-draft.js', 'movie-suggest.js', 'movie-test-list.js']) copy(path.join(STANDBY, f), path.join(SITE, f));
+for (const f of ['cinema-3d.html', 'lobby.html', 'roxy.html', 'auditorium.html', 'control.html', 'dinkdonk.js', 'poll-draft.js', 'movie-suggest.js', 'movie-test-list.js']) copy(path.join(STANDBY, f), path.join(SITE, f));
 // QA copies, for testing changes on the hosted server before they go live (same room key)
 for (const f of ['lobby-qa.html', 'auditorium-qa.html', 'control-qa.html']) copy(path.join(STANDBY, f), path.join(SITE, f));
 for (const f of [...eventFiles, ...extrasFiles, shaderFile, lookGuide, 'concepts/vaporwave/scene-looks.json']) copy(path.join(STANDBY, f), path.join(SITE, f));
+copyTree(path.join(STANDBY, 'vendor', 'three'), path.join(SITE, 'vendor', 'three'));
 copyTree(path.join(STANDBY, 'shared'), path.join(SITE, 'shared'));
 copy(path.join(STANDBY, 'userscripts', 'dinkdonk-poll-draft.user.js'), path.join(SITE, 'userscripts', 'dinkdonk-poll-draft.user.js'));   // template for each room's poll script
 copyTree(path.join(STANDBY, 'assets'), path.join(SITE, 'assets'));
@@ -71,7 +73,7 @@ copy(path.join(WEB, 'shim.js'), path.join(SITE, 'web', 'shim.js'));
 copy(path.join(WEB, 'room-looks.js'), path.join(SITE, 'web', 'room-looks.js'));
 copy(path.join(WEB, 'testfilm.html'), path.join(SITE, 'web', 'testfilm.html'));
 copyTree(path.join(WEB, 'guide'), path.join(SITE, 'web', 'guide'));   // OBS screenshots for setup.html
-copy(SHADER, path.join(SITE, 'web', 'corner-pin.shader'));
+copy(base ? path.join(base, 'obs', 'corner-pin.shader') : SHADER, path.join(SITE, 'web', 'corner-pin.shader'));
 
 // the server keeps dinkdonk.mov's cache in its data folder, outside the served site: dinkdonk.js reads DINKDONK_CACHE
 // itself since 15 Nov 2026 (it used to be patched in here); fail the build if that ever goes away
@@ -82,4 +84,5 @@ patch(path.join(SITE, 'control.html'), 'The standby server is not reachable (sta
 const art = artFiles(STANDBY, fail);
 for (const rel of art.files) copy(path.join(STANDBY, rel), path.join(SITE, rel));
 console.log(`auditorium draft ${art.draft}: ${art.audCount} files from ${art.audArt}`);
+console.log(`3D world: ${art.worldCount} files, ${art.worldBytes} bytes`);
 console.log(`web build: ${OUT} (${(bytes / 1048576).toFixed(0)} MB)`);

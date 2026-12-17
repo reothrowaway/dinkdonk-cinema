@@ -55,10 +55,12 @@ const TYPES = {
   '.json': 'application/json; charset=utf-8', '.png': 'image/png', '.svg': 'image/svg+xml', '.woff2': 'font/woff2',
   '.webp': 'image/webp', '.avif': 'image/avif', '.gif': 'image/gif', '.webm': 'video/webm', '.mp4': 'video/mp4',
   '.shader': 'text/plain; charset=utf-8', '.ico': 'image/x-icon',
+  '.glb': 'model/gltf-binary', '.gltf': 'model/gltf+json', '.bin': 'application/octet-stream', '.ktx2': 'image/ktx2',
+  '.wasm': 'application/wasm',
 };
 // pages that need a room key; the shim goes into the ones that talk to the server
-const KEYED = new Set(['lobby.html', 'roxy.html', 'auditorium.html', 'control.html', 'setup.html', 'lobby-qa.html', 'auditorium-qa.html', 'control-qa.html']);
-const SHIMMED = new Set(['lobby.html', 'auditorium.html', 'control.html', 'lobby-qa.html', 'auditorium-qa.html', 'control-qa.html']);
+const KEYED = new Set(['cinema-3d.html', 'lobby.html', 'roxy.html', 'auditorium.html', 'control.html', 'setup.html', 'lobby-qa.html', 'auditorium-qa.html', 'control-qa.html']);
+const SHIMMED = new Set(['cinema-3d.html', 'lobby.html', 'auditorium.html', 'control.html', 'lobby-qa.html', 'auditorium-qa.html', 'control-qa.html']);
 const PRIVATE = /^(dinkdonk\.js|server\.js|poll-draft\.js|movie-suggest\.js|movie-test-list\.js)$/i;
 
 // ---------- rooms ----------
@@ -99,7 +101,7 @@ async function refreshEmoteNames() {
 const roomStates = new Map();   // key -> room
 const roomFile = (k) => path.join(DATA, 'room-state', `${k}.json`);
 // The newest available production layout supplies the room's seat assignments.
-const LAYOUT_FILE = ['15', '14', '13'].map((d) => path.join(SITE, 'roxy3d', 'qa11', `cinema_layout_${d}.json`)).find((f) => fs.existsSync(f)) || null;
+const LAYOUT_FILE = ['16', '15', '14', '13'].map((d) => path.join(SITE, 'roxy3d', 'qa11', `cinema_layout_${d}.json`)).find((f) => fs.existsSync(f)) || null;
 function ensureRoom(k) {
   if (!roomStates.has(k)) {
     roomStates.set(k, createRoom({ file: roomFile(k), layoutFile: LAYOUT_FILE,
@@ -381,7 +383,8 @@ bridgeWss.on('connection', (ws, req, key, role) => {
       }
       // Brief 102: the panel's answer to a page's screen-shot request (cut to the fullscreen film and back, the film's
       // layer), passed on to the pages; the waiting shot matches its rid. Known fields only (Codex audit 15 Nov 2026, C3)
-      if (typeof m.rid === 'string' && /^[A-Za-z0-9]{1,16}$/.test(m.rid)) {
+      // Legacy shots use alphanumerics. The world uses three- followed by a counter.
+      if (typeof m.rid === 'string' && /^(?:[A-Za-z0-9]{1,16}|three-[0-9]{1,10})$/.test(m.rid)) {
         const reply = { rid: m.rid, ok: m.ok === true };
         if (typeof m.error === 'string') reply.error = m.error.slice(0, 200);
         if (typeof m.skipped === 'string') reply.skipped = m.skipped.slice(0, 200);

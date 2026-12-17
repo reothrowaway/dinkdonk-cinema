@@ -1,0 +1,1 @@
+three 0.187.0 (npm), MIT. Base files copied 16 Dec 2026 from the club (mrmouton/club/vendor/three, same bytes). KTX2/EXR/HDR loaders, basis transcoder, fflate, ktx-parse, zstddec, ColorSpaces, WorkerPool added by Astra job 48 from the three@0.187.0 npm tarball (npm sha512 integrity checked). Only the files the 3D page loads.

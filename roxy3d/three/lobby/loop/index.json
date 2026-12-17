@@ -1,0 +1,22 @@
+{
+  "tile": 4,
+  "columns": 2048,
+  "frames": 48,
+  "fps": 24,
+  "levels": {
+    "1": {
+      "atlas": "tiles-1.png",
+      "map": "lookup-1.png",
+      "unique": 49849,
+      "across": 8,
+      "rgbaBytes": 28160000
+    },
+    "2": {
+      "atlas": "tiles-2.png",
+      "map": "lookup-2.png",
+      "unique": 223066,
+      "across": 8,
+      "rgbaBytes": 113819648
+    }
+  }
+}

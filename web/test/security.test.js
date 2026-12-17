@@ -36,7 +36,7 @@ function freePort() {
   return new Promise((resolve, reject) => {
     const s = net.createServer();
     s.once('error', reject);
-    s.listen(0, '127.0.0.1', () => { const { port } = s.address(); s.close(() => resolve(port)); });
+    s.listen(Number(process.env.DD_TEST_PORT) || 0, '127.0.0.1', () => { const { port } = s.address(); s.close(() => resolve(port)); });
   });
 }
 const alive = () => child && child.exitCode === null && child.signalCode === null;
@@ -104,6 +104,14 @@ test('malformed bridge messages from one room leave other rooms connected and wo
   const aHost = await connect('/__bridge', ROOM_A, '&role=obs');
   const aPage = await connect('/__bridge', ROOM_A, '&role=page');
   assert.ok(aHost.ok && aPage.ok, 'room A connects');
+
+  // A dropped reply leaves T2 waiting even though OBS already switched scenes.
+  for (const rid of ['three-x', 'three-1-extra', 'three-12345678901', 'three-1']) {
+    aHost.ws.send(JSON.stringify({ rid, ok: true, extra: 'ignored' }));
+  }
+  await waitFor(() => aPage.inbox.includes('{"rid":"three-1","ok":true}'), 'world shot reply');
+  assert.equal(aPage.inbox.filter(t => t.includes('three-')).length, 1);
+  assert.ok(!bPage.inbox.some(t => t.includes('three-')));
 
   // invalid message types from room A, on both roles
   const bad = ['null', '1', '-0', 'true', '"text"', '[]', '[1,2,3]', '{broken', '', '{"glow":null}', '{"glow":"x"}',
@@ -200,10 +208,12 @@ async function httpStatus(pathname, k) {
   await r.arrayBuffer();
   return r.status;
 }
-const PROTECTED_HTTP = ['/api/room', '/ctl/settings', '/ctl/room-state', '/ms/state.json', '/dd/poll-script.user.js', '/control.html', '/control-qa.html', '/auditorium.html'];
+const PROTECTED_HTTP = ['/api/room', '/ctl/settings', '/ctl/room-state', '/ms/state.json', '/dd/poll-script.user.js', '/control.html', '/control-qa.html', '/auditorium.html', '/cinema-3d.html'];
 
 test('issued room keys open the protected HTTP and WebSocket paths', async () => {
   for (const p of PROTECTED_HTTP) assert.equal(await httpStatus(p, ROOM_A), 200, `${p} with an issued key`);
+  const world = await (await fetch(`${base}/cinema-3d.html?k=${ROOM_A}`)).text();
+  assert.ok(world.includes('<script src="/web/shim.js"></script>'));
   const room = await (await fetch(`${base}/api/room?k=${ROOM_A}`)).json();
   assert.equal(room.name, 'Test room A');
   for (const p of ['/__bridge', '/__dgg_chat_ws']) {
