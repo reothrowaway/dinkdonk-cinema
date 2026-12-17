@@ -1,3 +1,4 @@
+import {auditoriumLight} from './three-aud-light.js';
 import {nightShader,circuit} from './three-lights.js';
 import * as T from 'three';
 import {KTX2Loader} from 'three/addons/loaders/KTX2Loader.js';
@@ -261,7 +262,7 @@ export function materialLibrary(renderer,glbUrl){
           emissive:emit?0xffffff:source.emissive||0,emissiveMap:emit||source.emissiveMap||null,
           lightMap:light||source.lightMap,lightMapIntensity:spec.intensity??Math.PI,flatShading:!attrs.normal});
       }
-      const dim=spec.down;
+      const dim=spec.down,house=name.startsWith('aud-');
       const [dimBase,dimLight,dimGloss,dimEmit]=dim?await Promise.all([
         texture(dim.baseColor,colorSpace,0,true),texture(dim.lightMap,space,1,true),
         texture(dim.glossy,space,1,true),texture(dim.emissive,space,1,true)
@@ -319,7 +320,13 @@ export function materialLibrary(renderer,glbUrl){
           #if defined(LINKED_LOBBY) && (defined(FINISH_ridge) || defined(FINISH_snow))
            gl_Position=projectionMatrix*viewMatrix*vec4(local,1.);
           #else
-           gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);
+           vec3 point=position;
+           ${house&&spec.finish==='ornaments'?`
+           // Seat the existing star against the tree tip, just in front of the needles.
+           if(local.y>3.13&&abs(local.x+local.z-17.31)<.05)
+             point+=vec3(.075,-.12,.075);
+           `:''}
+           gl_Position=projectionMatrix*modelViewMatrix*vec4(point,1.);
           #endif
          }`,
         fragmentShader:`
@@ -374,6 +381,7 @@ export function materialLibrary(renderer,glbUrl){
           vec3 q=(local-center)*scale;
           return 1./(1.+dot(q,q));
          }
+         ${house?auditoriumLight:''}
          vec3 shade(float dim,sampler2D albedo,sampler2D illumination,sampler2D sheen,sampler2D emission){
           vec3 color=decodeMap(albedo,albedoUV);
           #ifdef PRINTED
@@ -739,7 +747,8 @@ export function materialLibrary(renderer,glbUrl){
              }
            }
           #endif
-          ${lights?'return illuminate(localLight(site,color,diffuse)+specular,glow);':'return diffuse+specular+glow;'}
+          ${house?'return houseLight(diffuse,specular,glow,normal,dim);':
+            lights?'return illuminate(localLight(site,color,diffuse)+specular,glow);':'return diffuse+specular+glow;'}
          }
          void main(){
           vec3 rgb=shade(0.,base,light,gloss,emit);
@@ -752,6 +761,7 @@ export function materialLibrary(renderer,glbUrl){
           // Blended materials retain their coverage. The display pass consumes
           // this tag before the auditorium aperture or any page cards draw.
           ${lights&&!flags.transparent?'gl_FragColor.a+=bloomMask;':''}
+          ${house&&!flags.transparent?'gl_FragColor.a+=houseMask;':''}
           #include <tonemapping_fragment>
           #include <colorspace_fragment>
          }`

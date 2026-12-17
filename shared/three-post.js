@@ -58,13 +58,13 @@ export function roomPass(renderer,agx=null,lights=null){
 
   const grade=new T.ShaderMaterial({
    depthFunc:T.AlwaysDepth,depthWrite:true,
-   uniforms:{agx:{value:agx},lobby:{value:false},core:{value:core.texture},halo:{value:pong.texture},src:{value:hdr.texture},bg:{value:new T.Color()},strength:{value:.26},
+   uniforms:{house:{value:false},agx:{value:agx},lobby:{value:false},core:{value:core.texture},halo:{value:pong.texture},src:{value:hdr.texture},bg:{value:new T.Color()},strength:{value:.26},
     depthMap:{value:hdr.depthTexture},inv:{value:new T.Matrix4()},occlusion:{value:1}},
    vertexShader:`varying vec2 coord;
    void main(){coord=uv;gl_Position=vec4(position.xy,0.,1.);}`,
    fragmentShader:`varying vec2 coord;
    uniform sampler2D src,halo,core,agx;
-   uniform bool lobby;
+   uniform bool lobby,house;
    uniform vec3 bg;
    uniform float strength;
    uniform float occlusion;
@@ -132,6 +132,11 @@ export function roomPass(renderer,agx=null,lights=null){
     vec3 glow=lobby
       ? texture2D(halo,coord).rgb*.19+texture2D(core,coord).rgb*.47+streaks()
       : .24*gather(2.)+.34*gather(3.)+.26*gather(4.)+.16*gather(5.);
+    if(house){
+      // Only marked lamps seed the high-energy halo. Keep a little
+      // of the old broad fill for bounce on the fabrics.
+      glow=.36*glow+texture2D(core,coord).rgb*2.35+texture2D(halo,coord).rgb*.53;
+    }
     gl_FragColor=vec4(pixel.rgb*(lobby?1.:contact())+glow*strength,1.);
     if(lobby){
      // Blender 5.2.3 display transform sampled on a 64^3 RGB lattice.
@@ -144,7 +149,7 @@ export function roomPass(renderer,agx=null,lights=null){
     }else{
      #include <tonemapping_fragment>
     }
-    gl_FragColor.rgb+=bg*(lobby?max(1.-pixel.a,smoothstep(64.,95.,-pointAt(coord).z)):1.-pixel.a);
+    gl_FragColor.rgb+=bg*(lobby?max(1.-pixel.a,smoothstep(64.,95.,-pointAt(coord).z)):max(0.,1.-pixel.a));
     #include <colorspace_fragment>
    }`
   });
@@ -156,6 +161,8 @@ export function roomPass(renderer,agx=null,lights=null){
   const corridor=new T.Color(0x0a0d10);
   return (scene,camera,aud,down,stops=0,part='')=>{
     const lobby=!!agx&&!aud&&!part;
+    const house=aud&&(!part||part==='aud');
+    grade.uniforms.house.value=house;
     grade.uniforms.lobby.value=lobby;
     renderer.toneMappingExposure=2**(stops+(lobby ? .25 : 0));
     hdr.setSize(renderer.domElement.width,renderer.domElement.height);
@@ -168,7 +175,7 @@ export function roomPass(renderer,agx=null,lights=null){
     grade.uniforms.inv.value.copy(camera.projectionMatrixInverse);
     renderer.setRenderTarget(hdr);
     renderer.render(scene,camera);
-    if(lobby)blur();
+    if(lobby||house)blur();
     renderer.setRenderTarget(null);
     renderer.render(post,flat);
   };
