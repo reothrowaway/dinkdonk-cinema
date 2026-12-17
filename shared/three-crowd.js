@@ -136,7 +136,7 @@ export async function createLobbyWorld({room,art,world,lights,attach,held,grip,f
       gl.deleteTexture(retired.atlas.tex);
       retired=null;
     }
-    if(moving&&atlas.stats().used<3600)return;
+    if((moving&&atlas.stats().used<3600)||actors.some(w=>w.glPrint))return;
     if(!warming){
       if(retired||atlas.stats().used<nextRepack)return;
       warming=bank();
@@ -300,7 +300,7 @@ export async function createLobbyWorld({room,art,world,lights,attach,held,grip,f
       inf=w.glGeneration===cycles?w.glPrevious:null;
       if(!inf)return;
     }
-    const {x,y,z}=w,alpha=proximity*(w.vis>=0?w.vis:w.alpha);
+    const {x,y,z}=w,alpha=proximity*(w.vis>=0?w.vis:w.alpha)*(w.glPose?.opacity??1);
     if(alpha<=0)return;
     const pose=w.glPose;
     if(!pose)return;
@@ -312,7 +312,7 @@ export async function createLobbyWorld({room,art,world,lights,attach,held,grip,f
 
     if(darkness>=.5)quad(x-sw/2,y-7*shadow,sw,14*shadow,unit,z,1,alpha*Number(w.shS));
     if(w.rare)aura(w,x,y,z,alpha);
-    const body={x,y:y-w.lift*sx+(w.wet?w.glInset||0:0),sx:pose.sx*sx,sy:pose.sy*sx,c:Math.cos(rot),s:Math.sin(rot)};
+    const body={x:x+(pose.dx||0),y:y-w.lift*sx+(w.wet?w.glInset||0:0),sx:pose.sx*sx,sy:pose.sy*sx,c:Math.cos(rot),s:Math.sin(rot)};
     const light=w.rare?white:lights[w.lt]||(w.out?[.84,.84,.84]:white);
     const shiver=w.gait?.shiver?Math.sign(Math.sin(stamp*Math.PI/80)):0;
     // The crossing impact scales the emote around its center.
@@ -343,7 +343,7 @@ export async function createLobbyWorld({room,art,world,lights,attach,held,grip,f
     }
 
     drawBody(0);
-    if(!w.staff&&w.glLabel>0&&visible(w,true))label(w,x,y,z,alpha*w.glLabel,sx*project(w)[2]);
+    if(!w.staff&&w.glLabel>0&&visible(w,true))label(w,x,y,z,alpha*w.glLabel*(1-(w.glOverlap||0)),sx*project(w)[2]);
   }
   const events=eventArt(world,gl,scenery.upload);
   function curve(t,first,second){
@@ -371,12 +371,38 @@ export async function createLobbyWorld({room,art,world,lights,attach,held,grip,f
     g.fillStyle=e.color||'#ffe08a';
     g.shadowColor='rgba(255,140,200,.8)';g.shadowBlur=6*k;
     if(e.loud){
-      g.strokeStyle='#14243d';g.lineWidth=1.2;g.fillStyle='#f4fbff';
+      g.strokeStyle='#14243d';g.lineWidth=1.2;g.fillStyle=e.win?e.color:'#f4fbff';
       g.shadowColor='rgba(0,0,0,.95)';g.strokeText(e.text,0,10);
       g.shadowBlur=3*k;g.shadowOffsetY=2*k;g.shadowColor='#000';
     }
     g.fillText(e.text,0,e.loud?10:6);
     e.image=image;e.density=k;e.width=w;
+  }
+  const bursts=new Map();
+  function burst(e,t) {
+    let tex=bursts.get(e.shape);
+    const beam=e.shape==='beam', flash=e.shape==='burst', spark=e.shape==='sparks', bell=e.shape==='bell';
+    if(!tex){
+      const cv=new OffscreenCanvas(512,512),c=cv.getContext('2d');
+      c.translate(256,256);
+      if(beam||flash){
+        const g=c.createRadialGradient(0,0,0,0,0,255);
+        g.addColorStop(0,'white');g.addColorStop(.33,'#74ff9e');g.addColorStop(1,'#00fa6900');
+        c.fillStyle=g;c.fillRect(-256,-256,512,512);
+      }else if(spark){
+        c.fillStyle='#ffdc7b';
+        for(let i=0;i<32;i++){c.rotate(2.4);c.fillRect(90+(i*73)%135,-2,13,5);}
+      }else{
+        c.shadowBlur=15;c.shadowColor=c.strokeStyle=bell?'#ffcd72':'#87ffa5';
+        c.lineWidth=bell?16:6;c.beginPath();c.arc(0,0,230,0,Math.PI*2);c.stroke();
+      }
+      tex=scenery.upload({},cv,true);bursts.set(e.shape,tex);
+    }
+    const p=1-(1-t)**2,k=e.k||1;
+    const size=k*(bell?18+138*p:flash?40+320*p:spark?72+440*p:30+e.ms*.31*p);
+    const w=beam?60*k:size,h=beam?450*k*p:size;
+    items.push({texture:tex.handle,uv:unit,anchor:[e.x,e.feet],stand:e.stand,x:e.x-w/2,y:e.y-h*(beam?1:.5),
+      w,h,z:1801,plus:true,alpha:(1-t)*(bell?1:Math.min(1,t*10))});
   }
   function reactions(){
     for(let i=scene.effects.length-1;i>=0;i--){
@@ -386,7 +412,9 @@ export async function createLobbyWorld({room,art,world,lights,attach,held,grip,f
         scene.effects.splice(i,1);
         continue;
       }
-      const t=Math.max(0,(stamp-e.at)/e.ms),ticket=e.ms===650;
+      if(stamp<e.at)continue;
+      const t=(stamp-e.at)/e.ms,ticket=e.ms===650;
+      if(e.shape){burst(e,t);continue;}
       const p=curve(t,ticket ? .42 : 0,.58),k=Math.min(1,p*2),j=Math.max(0,p*2-1);
       const x=ticket?e.x+(e.toX-e.x)*p:e.x;
       const y=ticket?e.y+(e.mid-e.y)*k+(e.toY-e.mid)*j:
@@ -402,8 +430,10 @@ export async function createLobbyWorld({room,art,world,lights,attach,held,grip,f
           e.tex=scenery.upload({},e.image);
           e.image.width=e.image.height=1;
         }
-        items.push({texture:e.tex.handle,uv:unit,anchor:[x,e.feet],stand:e.stand,x:x-e.width/2,y:y-32,w:e.width,h:64,
-          z:1800,alpha:Math.min(p/.15,(1-p)/.85)});
+        const scale=e.win?1.55:1;
+        items.push({texture:e.tex.handle,uv:unit,anchor:[x,e.feet],stand:e.stand,x:x-e.width*scale/2+(e.drift||0)*p,
+          y:(e.rise?e.y-e.rise*p:e.win?e.y-10*p:y)-32*scale,w:e.width*scale,h:64*scale,
+          z:1800,alpha:e.win?Math.min(1,t*10,(1-t)*8):Math.min(p/.15,(1-p)/.85)});
       }
     }
   }
@@ -572,8 +602,24 @@ export async function createLobbyWorld({room,art,world,lights,attach,held,grip,f
       if(!w.staff)people++;
       if(w.emName&&w.glPose)items.push(w);
     }
+    // Reserve room for a directed gesture. Only people sharing the same
+    // small patch of floor can interfere. Fade their labels first, then
+    // ease crowd opacity down where their cards overlap a performer.
+    const cast=hall?[]:items.filter(w=>w.glFeatured || (w.glRole && w.glRole!=='black-hole' && w.glRole!=='aristortle'));
+    for(const w of items){
+      if(hall||(!cast.length&&!w.glOverlap))continue;
+      let overlap=0;
+      if(!w.glRole&&!w.staff)for(const a of cast){
+        const d=Math.hypot((w.x-a.x)/109,(w.y-a.y)/76);
+        overlap=Math.max(overlap,1-T.MathUtils.smoothstep(d,.38,1.05));
+      }
+      const prev=w.glOverlap||0;
+      w.glOverlap=prev+(overlap-prev)*(1-Math.exp(-Math.max(0,t-(w.glOverlapAt??t))/120));
+      if(w.glOverlap<.001&&!overlap)w.glOverlap=0;
+      w.glOverlapAt=t;
+    }
     if(!hall)scenery.collect(items,t,cam,controls.manual);
-    if(!away){
+    if(!hall){
       events(items,actors,unit);
       reactions();
     }
@@ -596,7 +642,9 @@ export async function createLobbyWorld({room,art,world,lights,attach,held,grip,f
     }
     // Premultiplied translucent cards draw far to near with room depth
     // testing on. Sort entire actors, keeping face, hat and items together.
-    items.sort((a,b)=>b.card.solid-a.card.solid||b.card.distance-a.card.distance||a.z-b.z);
+    // Keep duelist props and the shrinking guests together over translucent
+    // bystanders and the portal. The room still depth-tests every texel.
+    items.sort((a,b)=>b.card.solid-a.card.solid||!!a.glFeatured-!!b.glFeatured||b.card.distance-a.card.distance||a.z-b.z);
     runs.length=0;
     for(const f of items){
       base=f.card;ground=f.onFloor;wall=f.wall;
@@ -622,8 +670,14 @@ export async function createLobbyWorld({room,art,world,lights,attach,held,grip,f
       }
       if(f.portrait){
         const w=f.portrait,inf=faceFor(w);
-        if(inf?.frames)quad(f.x-inf.mx*f.w,f.y-inf.mt*f.h,f.w*(1+2*inf.mx),f.h*(1+inf.mt),
-          atlas.frameOf(inf,w.glPhase,stamp),f.z,0,f.alpha,f.pose,white,false,0,1,inf);
+        if(inf?.frames){
+          const uv=atlas.frameOf(inf,w.glPhase,w.time??stamp);
+          // A dynamic cell samples shutter time but belongs to this draw.
+          // Protect it from another instance of the same animated emote.
+          if(w.time!=null && 'used' in uv)uv.used=stamp;
+          quad(f.x-inf.mx*f.w,f.y-inf.mt*f.h,f.w*(1+2*inf.mx),f.h*(1+inf.mt),
+            uv,f.z,0,f.alpha,f.pose,white,!!w.glFlip,0,1,inf);
+        }
         continue;
       }
       if(f.gnome){
@@ -648,7 +702,7 @@ export async function createLobbyWorld({room,art,world,lights,attach,held,grip,f
         quad(f.x,f.y,f.w,f.h,f.uv,f.z,3+slot+(f.plus?units.length:0),f.alpha,f.pose);
         continue;
       }
-      actor(f,proximity);
+      actor(f,proximity*(1-.72*(f.glOverlap||0)));
     }
 
     if(n>vertices.length||faces.stats().full)throw Error('sprite capacity');

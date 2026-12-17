@@ -33,6 +33,7 @@ export function eventArt(world,gl,upload){
       if(e.image.naturalWidth){
         upload(e.texture,e.image);
         e.box=e.pending;
+        e.portraits=e.nextPortraits;
       }
       e.image=null;
     }
@@ -42,10 +43,10 @@ export function eventArt(world,gl,upload){
     // The shutter can replace portraits in the same tick, before the
     // mutation callback. Pair this frame's nodes with this frame's clone.
     const nodes=svg.querySelectorAll('foreignObject');
-    e.portraits=[];
+    const next=[];
     for(const node of nodes){
       const m=node.getCTM();
-      if(m)e.portraits.push({node,m});
+      if(m)next.push({node,m,opacity:Number(node.closest('[opacity]')?.getAttribute('opacity')??1)});
     }
     e.dirty=false;
     const rect=svg.getBBox();
@@ -61,6 +62,10 @@ export function eventArt(world,gl,upload){
     // HTML emote clones cannot go through an SVG canvas. Keep their local
     // transforms and draw the original animated atlas frame at that spot.
     for(const node of copy.querySelectorAll('foreignObject'))node.remove();
+    // The print clip is defined on a different SVG. The bulbs and both
+    // captured poses already fit inside the dark area of the paper.
+    for(const g of copy.querySelectorAll('g[clip-path*="marquee-portrait"]'))g.removeAttribute('clip-path');
+    e.nextPortraits=next;
     e.pending={x,y,w,h};
     e.image=new Image();
     e.image.src='data:image/svg+xml;charset=utf-8,'+encodeURIComponent(serializer.serializeToString(copy));
@@ -90,21 +95,23 @@ export function eventArt(world,gl,upload){
       // crossing the middle of the doorway as a camera-facing card.
       const wall=e.doorway?.dataset.infinityDoorway==='screen_3' ? .025 : 0;
       if(e.box)queue.push({texture:e.texture.handle,uv:whole,x:e.box.x+tx,y:e.box.y+ty,w:e.box.w,h:e.box.h,
-        anchor,stand,z,wall,onFloor:e.onFloor,alpha:svg.style.opacity===''?1:Number(svg.style.opacity)});
-      for(const {node,m} of e.portraits||[]){
+        anchor,stand,z,wall,glFeatured:guest?.glFeatured,onFloor:e.onFloor,alpha:svg.style.opacity===''?1:Number(svg.style.opacity)});
+      let tile=0;
+      for(const {node,m,opacity} of e.portraits||[]){
         const child=node.firstElementChild;
-        const actor=child&&portraits.get(child.className+'|'+child.dataset.w);
+        const still=child instanceof HTMLCanvasElement;
+        const actor=still ? guest?.glPrint?.[tile++] : child&&portraits.get(child.className+'|'+child.dataset.w);
         if(!actor||!m)continue;
-        const opacity=Number(node.closest('[opacity]')?.getAttribute('opacity')??1);
         if(!opacity)continue;
         queue.push({portrait:actor,x:node.x.baseVal.value,y:node.y.baseVal.value,w:node.width.baseVal.value,h:node.height.baseVal.value,
-          anchor,stand,z:z+1,alpha:opacity,wall:wall?wall+.001:0,pose:{x:tx+m.e,y:ty+m.f,sx:Math.hypot(m.a,m.b),sy:Math.hypot(m.c,m.d)}});
+          anchor,stand,z:z+1,alpha:opacity,wall:wall?wall+.001:0,pose:{x:tx+m.e,y:ty+m.f,
+            c:m.a/Math.hypot(m.a,m.b)||1,s:m.b/Math.hypot(m.a,m.b)||0,sx:Math.hypot(m.a,m.b),sy:Math.hypot(m.c,m.d)}});
       }
     }
     for(const svg of world.querySelectorAll(':scope > svg'))if(svg===root||svg.style.overflow==='visible'&&svg.style.zIndex)put(svg);
     for(const w of actors)if(w.el&&!w.gone){
       for(const svg of drawings(w.el))put(svg,w);
-      if(w.bod&&!w.glPhoto)for(const svg of drawings(w.bod))put(svg,w);
+      if(w.bod)for(const svg of drawings(w.bod))put(svg,w);
     }
   };
 }

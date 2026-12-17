@@ -147,7 +147,7 @@ export async function createScenery(gl,state,fail,room){
   const gnomes=[];
   const itemList=[];
   for(const [key,p] of Object.entries(layers)){
-    if(!/^(?:gnome-|pigeon-fly|soda|nachos)/.test(key))continue;
+    if(!/^(?:gnome-|pigeon-fly|soda|nachos|tv-flicker)/.test(key))continue;
     [p.x,p.y,p.w,p.h]=p.rect;
     [p.columns,p.rows]=p.grid||[1,1];
     p.url=pack+(p.file_2x||p.file);
@@ -167,15 +167,23 @@ export async function createScenery(gl,state,fail,room){
     wall=2.888;
     sprite(tex,p.x+p.w*.5,p.y+p.h*y,p.w*w*(1-cut),p.h*h,p.z_index,1,false,{u0:cut,u1:1,v0:0,v1:1});
   }
+  // The winter package already supplies the four holiday menu textures.
+  // Clip each placement to its source slice AND the trimmed texture.
+  let menuState=0,placements=0,tvFrame=-1;
   function menusAndBirds(){
     wall=3.164;
-    const which=Math.floor(Date.now()/animation.menu.period_ms)%2;
+    const which=menuState=Math.floor(Date.now()/animation.menu.period_ms)%2;
+    placements=0;
     for(const [i,menu] of state.menus.entries()){
       const p=layers[(i?'nachos':'soda')+(which?'-alternate':'')];
       const tex=assets.get(p).tex;
+      const crop=tex.crop||{x:0,y:0,w:1,h:1};
+      const left=p.x+crop.x*p.w,width=p.w*crop.w;
       for(const s of menu.spans||[]){
-        const a=Math.max(s.x,p.x),b=Math.min(s.x+s.w,p.x+p.w);
-        if(b>a)sprite(tex,a,p.y,b-a,p.h,s.z_index+1,1,false,{u0:(a-p.x)/p.w,u1:(b-p.x)/p.w,v0:0,v1:1});
+        const a=Math.max(s.x,left),b=Math.min(s.x+s.w,left+width);
+        if(b<=a)continue;
+        placements++;
+        sprite(tex,a,p.y+p.h*crop.y,b-a,p.h*crop.h,s.z_index+1,1,false,{u0:(a-left)/width,u1:(b-left)/width,v0:0,v1:1});
       }
     }
     wall=0;
@@ -377,6 +385,34 @@ export async function createScenery(gl,state,fail,room){
     door_cabge_open:8.934,door_noodles_open:8.892,
     dog_up:8.824,snarkers_up:8.803,snarkers_glint:8.806
   };
+  // Only the moving prop pictures. Leave the room lighting cycle, winter
+  // string lights and lighting bakes alone. Reuse the page clocks so the
+  // idle and chase sheets cannot appear together.
+  const loops=state.loops.filter(({p})=>/^(popcorn_|menu_|soda_logo|tickets_letter_|poster_bulbs_|steam_)/.test(p.name));
+  await warm(loops.map(l=>l.p));
+  function fixtures(){
+    for(const l of loops){
+      if(l.off)continue;
+      const p=l.p;
+      if(p.name.startsWith('steam_')){
+        const i=Number(p.name.slice(6)),s=art.steam;
+        anchor=[p.x+s.anchor[0]*p.w/s.frame_width,p.y+s.anchor[1]*p.h/s.frame_height];
+        stand=i<2?3.59*73.484692:0;
+      }else if(p.name.startsWith('poster_bulbs_')){
+        const plane=state.signs[Number(p.name.split('_')[2])-1]?.surface;
+        wall=(plane||.1)+.012;
+      }else wall=p.parent==='partition_left'?-3.18:3.18;
+      sheet(p,p.x,p.y,p.z_index??3,Math.max(0,l.frame),1,p.blend!=='source-over');
+      anchor=null;wall=stand=0;
+    }
+    if(state.lifeOn){
+      const tv=layers['tv-flicker'],phase=stamp/1000/animation.tv.seconds%1;
+      tvFrame=Math.max(0,animation.tv.start_fractions.findLastIndex(t=>t<=phase));
+      wall=8.77;
+      sheet(tv,tv.x,tv.y,tv.depth,tvFrame);
+      wall=0;
+    }
+  }
   function street(){
     for(const o of state.overlays){
       const dt=Math.max(0,stamp-o.at);
@@ -498,8 +534,10 @@ export async function createScenery(gl,state,fail,room){
     const indicator=state.wc.busy?wc?.occupied:wc?.vacant;
     if(indicator)lamp(indicator);
     wall=0;
-    lettering();television();projection();street();menusAndBirds();
+    lettering();television();projection();street();fixtures();menusAndBirds();
   }
   if(gl.getError()!==gl.NO_ERROR)throw Error('scenery upload');
-  return {collect,blank,upload,stats:()=>({textures:textures.size,bytes,posters:state.signs.filter(s=>s.ready).length})};
+  return {collect,blank,upload,stats:()=>({textures:textures.size,bytes,posters:state.signs.filter(s=>s.ready).length,
+    menuState,placements,tvFrame,loops:loops.map(l=>[l.p.name,l.off?-1:l.frame]),
+    windows:state.overlays.filter(o=>o.alpha>0).flatMap(o=>o.layers.map(p=>p.name))})};
 }

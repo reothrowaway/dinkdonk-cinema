@@ -143,6 +143,8 @@ export function auditoriumCards(renderer,atlas,root) {
       gl.enable(gl.DEPTH_TEST); gl.depthFunc(gl.LEQUAL); gl.depthMask(false); gl.disable(gl.CULL_FACE);
       side.setFromMatrixColumn(camera.matrixWorld,0); side.y=0; side.normalize();
       vp.multiplyMatrices(camera.projectionMatrix,camera.matrixWorldInverse).multiply(root.matrixWorld);
+      const front = new T.Vector3().setFromMatrixColumn(camera.matrixWorld,2)
+        .transformDirection(new T.Matrix4().copy(root.matrixWorld).invert());
       let n = 0;
       const need = sprites.length * 6 * FLOATS;
       if (data.length < need) data = new Float32Array(need * 1.5 | 0);
@@ -159,9 +161,10 @@ export function auditoriumCards(renderer,atlas,root) {
           const dx=(p[0]-x)/60, dy=(y-p[1])/(unit*layout.camera.k);
           // Upright cards pivot about the foot. The contact patch lies on the floor.
           const ground=s.kind===1, spread=ground ? dy*Math.sqrt(3) : 0;
-          data[o++] = u+side.x*dx+side.z*spread;
-          data[o++] = h/unit+(ground?.012:dy);
-          data[o++] = v+side.z*dx-side.x*spread;
+          const reach = s.carry ? .23 : 0;
+          data[o++] = u+side.x*dx+side.z*spread+front.x*reach;
+          data[o++] = h/unit+(ground?.012:dy)+front.y*reach;
+          data[o++] = v+side.z*dx-side.x*spread+front.z*reach;
           data[o++] = U[k][0]; data[o++] = U[k][1]; data[o++] = loc[k][0]; data[o++] = loc[k][1];
           data[o++] = s.face ? s.face.boxH/s.face.h : 0; data[o++] = s.alpha ?? 1; data[o++] = (s.bright ?? 1)*light; data[o++] = s.kind || 0;
           data[o++] = clip[0]; data[o++] = clip[1]; data[o++] = clip[2];

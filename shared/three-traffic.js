@@ -6,6 +6,26 @@ export function vehicles(scene,extras,traffic,sirens,groundHeight,preview){
   const active=new Map(),idle=[];
   const trim=extras.getObjectByName('Trim');
   if(preview&&trim)scene.add(trim);
+  // Share the fleet markings even when a pooled sedan changes duty.
+  const labels=new Map();
+  function sign(root,text,w,h,x,y,z,angle){
+    if(!labels.has(text)){
+      const cv=document.createElement('canvas');
+      cv.width=256;cv.height=64;
+      const ctx=cv.getContext('2d');
+      ctx.fillStyle=text==='TAXI'?'#ffcd52':text==='POLICE'?'#eeeeea':'#181918';
+      ctx.fillRect(0,0,256,64);
+      ctx.fillStyle=/TAXI|POLICE/.test(text)?'#151a22':'#ffb548';
+      ctx.font='bold 54px sans-serif';ctx.textAlign='center';
+      ctx.fillText(text,128,52,244);
+      const map=new T.CanvasTexture(cv);
+      map.colorSpace=T.SRGBColorSpace;
+      labels.set(text,new T.MeshBasicMaterial({map}));
+    }
+    const panel=new T.Mesh(new T.PlaneGeometry(w,h),labels.get(text));
+    panel.position.set(x,y,z);panel.rotation.y=angle;
+    root.add(panel);
+  }
   function instance(bus){
     const root=extras.getObjectByName(bus?'Bus':'Car').clone();
     const parts={root,bus};
@@ -33,6 +53,22 @@ export function vehicles(scene,extras,traffic,sirens,groundHeight,preview){
       light.position.set(0,.448,x*.093);bar.add(light);
     }
     root.add(bar);parts.bar=bar;
+    if(bus){
+      for(const side of [-1,1]){
+        sign(root,side>0?'05 DINK DONK':'DGG 05',.49,.083,side*1.345,.789,0,side*Math.PI/2);
+        sign(root,'d.gg TRANSIT',.92,.133,-.13,.37,side*.426,side>0?0:Math.PI);
+      }
+    }else{
+      parts.taxi=new T.Group();parts.patrol=new T.Group();
+      root.add(parts.taxi,parts.patrol);
+      const box=new T.Mesh(new T.BoxGeometry(.27,.088,.14),new T.MeshStandardMaterial({color:0xffba24}));
+      box.position.set(0,.46,0);parts.taxi.add(box);
+      for(const side of [-1,1]){
+        const yaw=side>0?0:Math.PI;
+        sign(parts.taxi,'TAXI',.266,.083,0,.46,.072*side,yaw);
+        sign(parts.patrol,'POLICE',.49,.115,0,.214,.349*side,yaw);
+      }
+    }
     parts.color=parts.paint.color.clone();
     return parts;
   }
@@ -47,11 +83,19 @@ export function vehicles(scene,extras,traffic,sirens,groundHeight,preview){
         const bus=v.type==='bus',i=idle.findIndex(c=>c.bus===bus);
         car=i<0?instance(bus):idle.splice(i,1)[0];
         active.set(v,car);scene.add(car.root);
-        car.paint.color.copy(car.color);
-        if(v.type==='taxi')car.paint.color.set(0xffb019);
-        if(v.type==='sedan_a')car.paint.color.set(0x953644);
+        car.variant=null;
       }
       const {root,tail,amber,bar}=car;
+      const variant=sirens.some(s=>s.v===v)?'patrol':v.type;
+      if(variant!==car.variant){
+        car.variant=variant;
+        car.paint.color.copy(car.color);
+        if(variant==='taxi')car.paint.color.set(0xffb019);
+        if(variant==='sedan_a')car.paint.color.set(0x953644);
+        if(variant==='patrol')car.paint.color.set(0x182338);
+        if(car.taxi)car.taxi.visible=variant==='taxi';
+        if(car.patrol)car.patrol.visible=variant==='patrol';
+      }
       root.position.set(v.u,groundHeight(v.u,v.lane)+.008,v.lane);
       root.rotation.y=v.sign<0?Math.PI:0;
       for(const axle of car.axles)axle.rotation.z=-v.sign*v.u/axle.position.y;
@@ -62,7 +106,7 @@ export function vehicles(scene,extras,traffic,sirens,groundHeight,preview){
       }
       tail.emissive.set(v.lightMode==='brake'?0xff1610:0x620606);
       amber.emissive.set((v.signalling||v.lightMode==='ind')&&Math.floor(t/400)%2===0?0xff9600:0x351202);
-      bar.visible=sirens.some(s=>s.v===v);
+      bar.visible=variant==='patrol';
       if(bar.visible)bar.children.forEach((lamp,i)=>{
         lamp.material.emissive.copy(lamp.material.color).multiplyScalar(Math.floor(t/250)%2===i?3:.1);
       });

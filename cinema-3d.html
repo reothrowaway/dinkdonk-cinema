@@ -345,12 +345,6 @@
   /* The photo shutter reads sprite dimensions and the hand props use SVG
      bounds. Keep only the cast laid out under the hidden simulation camera. */
   #stage.gl-lobby2.model-room #world .w.gl-cast { display:block !important; opacity:0 !important; }
-  /* The photo sleeve owns cross-origin canvas pixels. Show the original
-     SVG at the photographer's stage position. #cam hides the body. */
-  #stage.gl-lobby2.model-room:not(.route-view):not(.detached-camera) #world .w.gl-photo { opacity:1 !important; }
-  /* The portrait clip lives under the hidden incident root. Its contents
-     already fit inside the 80 by 53 print, including the top row of bulbs. */
-  #stage.model-room .gl-photo .bod svg g[clip-path] { clip-path:none; }
   #stage.game-camera #three-room { touch-action:none; cursor:grab; pointer-events:auto; }
   #stage.free-view #cam { transform:none !important; }
   #stage.free-view #cam > :not(#three-room) { display:none !important; }
@@ -1934,7 +1928,7 @@
     ], { duration: 1500, easing: 'ease-out' }).onfinish = () => el.remove();
     return el;
   }
-  const floatAt = (w, text, color, loud) => { const [x, y] = screenOf(w); return floatText(x, y - EH - 26, text, color, loud, y); };
+  const floatAt = (w, text, color, loud) => { const [x, y] = screenOf(w); return floatText(x, y - EH - 26, text, color, loud, y, w.stand || 0); };
 
   function flyTicket(from, to, torn) {
     if (glWorld) {
@@ -2663,6 +2657,11 @@
   const sirens = [];
   function ringBell() {
     for (const d of [0, 260]) {
+      if (modelRoom) {
+        glEffects.push({shape:'bell', x:BELL_AT[0], y:BELL_AT[1], feet:BELL_AT[1], stand:355,
+          at:performance.now()+d, ms:900});
+        continue;
+      }
       const el = h('div', 'bellring');
       fx.append(el);
       el.animate([{ transform: `translate(${BELL_AT[0]}px, ${BELL_AT[1]}px) scale(.3)`, opacity: 0.95 },
@@ -2724,7 +2723,7 @@
     if (!cat || cat.el.style.display === 'none') return false;
     if (cat.state === 'sleep') { cat.state = 'sit'; cat.t = 0; cat.dur = 12; }
     const [cx, cy] = P(cat.u, cat.v);
-    for (let k = 0; k < 4; k++) setTimeout(() => floatText(cx + (k % 2 ? 9 : -9), cy - 26, '\u2665', '#ff8fc0'), k * 320);
+    for (let k = 0; k < 4; k++) setTimeout(() => floatText(cx + (k % 2 ? 9 : -9), cy - 26, '\u2665', '#ff8fc0', false, cy), k * 320);
     let n = 0;
     for (const w of figures) {
       if (n >= 4) break;
@@ -3873,13 +3872,24 @@
     // Keep an entire shrinking body (including the name) above its portal.
     if (glWorld) {
       const role = lobbyEvents?.performer(w);
-      if (modelRoom && (role === 'marquee-photo') !== !!w.glPhoto) {
-        w.glPhoto = role === 'marquee-photo';
-        w.el.classList.toggle('gl-photo', w.glPhoto);
-        w.tEl = w.tBod = null;
+      w.glRole = role;
+      w.glFeatured = role === 'quickdraw' || !!eventPose?.overRing;
+      // The winter costumes have extra-wide animation cells. Keep the
+      // visible heads at ordinary walker height during the face-off.
+      if (role === 'quickdraw' && w.glHeight > 0) {
+        const push = clamp((cam.z-1)/1.8,0,1);
+        w.glPose.scale *= 1 + push * (clamp(EH/w.glHeight,1,1.8)-1);
       }
-      if (modelRoom && !!role !== !!w.glCast) {
-        w.glCast = !!role;
+      if (w.reeducating && w.bod) {
+        const css = getComputedStyle(w.bod);
+        const k = parseFloat(css.scale);
+        if (Number.isFinite(k)) w.glPose.scale *= k;
+        w.glPose.tilt += parseFloat(css.rotate) || 0;
+        w.glPose.opacity = Number(css.opacity);
+        w.glPose.dx = parseFloat(css.translate) || 0;
+      }
+      if (modelRoom && !!(role || w.reeducating) !== !!w.glCast) {
+        w.glCast = !!(role || w.reeducating);
         w.el.classList.toggle('gl-cast', w.glCast);
       }
       const html = !modelRoom && !!(w.reeducating || w.fighting ||
@@ -3892,7 +3902,7 @@
       }
     }
     const sprite = bodiesInGL() && !w.glPerformer;
-    if (sprite && !w.glPhoto) {
+    if (sprite) {
       w.shS = 1 - Math.min(lift,26) / 52;
     } else {
       // only touch the DOM when something changed (most figures stand still most of the time)
@@ -4801,7 +4811,7 @@
     return chosen;
   }
   // The winter tree cuts off the east mark from both public entrances.
-  const QUICK_MARKS = wantWorld && XMAS ? [[6.15,5.65], [8.55,5.35]] : [[8.55,5.35], [10.95,5.05]];   // a proper duel line (was 1.25 tiles apart, review 28 Nov 2026)
+  const QUICK_MARKS = modelRoom && XMAS ? [[5.05,6.32], [6.68,5.35]] : [[8.55,5.35], [10.95,5.05]];
   const QUICK_ROLES = ['PARDNER', 'YEEHAW'];
   function quickdrawPair(candidates, anchors, named, cue) {
     if (!LOBBYLIFE_ON) return [];
@@ -4876,13 +4886,13 @@
       },
       camera(time) {
         const [mx, my] = mid(), push = ease(ramp(time, 0, 1.2)) * (1 - ease(ramp(time, 9, 10)));
-        return push > 0 ? {x: mx, y: my - EH * .8, z: 1 + 1.3 * push} : null;
+        return push > 0 ? {x: mx, y: my - EH * .8, z: 1 + 2.26 * push} : null;
       },
       pose(w, x, y, time) {
         if (w === lose && time >= 5.3) {   // spins back and drops flat, then gets up again
           const down = ease(ramp(time, 5.3, 5.75)) * (1 - ease(ramp(time, 8.4, 9.2)));
           const away = Math.sign(screenOf(lose)[0] - screenOf(win)[0]) || 1;
-          return {x: x + away * 10 * down, y, lift: 14 * pulse(time, 5.3, 5.75), tilt: away * 92 * down};
+          return {x: x + away * 10 * down, y, lift: 14 * pulse(time, 5.3, 5.75) + 12 * down, tilt: away * 92 * down};
         }
         if (time > 1.2 && time < 4.6) return {x, y, lift: 0, tilt: Math.sin(time * 2.4 + (w === a ? 0 : 1.3)) * 3};   // the standoff sway
         if (w === win && time >= 5.6 && time < 6.3) return {x, y, lift: 8 * pulse(time, 5.6, 6.3), tilt: 0};
@@ -7037,10 +7047,11 @@ void main() {
         { until: () => g.out },
         { wait: first ? 0.01 : 1.2 },
         ...stallOutSteps(w, stall),
-        { call: () => floatAt(w, first ? '😳' : '😌', '#ffb3d9') },
         ...ambientSteps([...stall.route].reverse()),
         { to: R.inside }, ...(first ? [] : [{ call: () => playDoor('wc') }]),
         ...ambientSteps([R.door, R.outside]),
+        { call: () => floatAt(w, first ? '😳' : '😌', '#ffb3d9') },
+        { wait: .55 },
         { call: () => { if (w.stall === stall) w.stall = null; returnAmbientTrip(trip); finishGag(g); } },
       ];
     }));
@@ -7072,6 +7083,11 @@ void main() {
   const HEARTS = ['❤️', '💕', '💖', '💗', '💘'];
   function heartPuff(stall) {
     const [x, y] = P(stall.spot[0] - 0.15, stall.spot[1], 86);
+    if (modelRoom) {
+      glEffects.push({x,y:y-58,feet:y+86,at:performance.now(),ms:rand(1600,2300),
+        text:HEARTS[Math.floor(Math.random()*HEARTS.length)],loud:true,drift:rand(-24,24),rise:rand(60,100)});
+      return;
+    }
     const el = h('div', 'heart', HEARTS[Math.floor(Math.random() * HEARTS.length)]);
     fx.append(el);
     const dx = rand(-24, 24), rise = rand(60, 100), s = rand(0.8, 1.3);
@@ -7635,6 +7651,13 @@ void main() {
   // the collapse: flash, light beam, three shockwaves, ash, sparks, a short jolt of the whole picture, and the wave
   function reeduBurst(w) {
     const { x, mid: y, k } = reeduSpot(w);
+    if (modelRoom) {
+      const {foot:feet}=reeduSpot(w),at=performance.now(),stand=w.stand||0;
+      for (const [shape, delay, ms] of [['burst',0,1250],['beam',0,1500],['ring',0,1300],['ring',160,1700],['ring',340,2100],['sparks',0,1800]]) {
+        glEffects.push({shape,x,y,feet,stand,k,at:at+delay,ms});
+      }
+      return;
+    }
     reeduFx('reedu-flash', x, y, [{ transform: `scale(${0.3 * k})`, opacity: 1 }, { transform: `scale(${4.2 * k})`, opacity: 0.95, offset: 0.22 }, { transform: `scale(${5.5 * k})`, opacity: 0 }], { duration: 1100, easing: 'ease-out' });
     reeduFx('reedu-beam', x, y, [
       { transform: `scale(${0.6 * k}, .05)`, opacity: 0 }, { transform: `scale(${k}, ${k})`, opacity: 0.95, offset: 0.18 },
@@ -7680,6 +7703,13 @@ void main() {
   }
   function reeduWin(w) {
     const { x, top, k } = reeduSpot(w);
+    if (modelRoom) {
+      const ms=REEDU.total-REEDU.win-300, y=top-34*k;
+      reeduKeep([x-125*k,y-32*k,x+125*k,y+24*k],ms);
+      glEffects.push({x,y,feet:reeduSpot(w).foot,stand:w.stand||0,at:performance.now(),ms,
+        text:'PEPE WINS',loud:true,color:'#7dff9a',win:true});
+      return;
+    }
     const el = h('div', 'reedu-fx reedu-win', 'PEPE WINS');
     fx.append(el);
     const y = top - 34 * k;
@@ -7783,6 +7813,18 @@ void main() {
       tx = director.spot.x; ty = director.spot.y; tz = director.spot.z;   // "Zoom to the poll"
     } else if (lobbyEvents?.camera) {
       ({ x: tx, y: ty, z: tz } = lobbyEvents.camera);
+      const kind = lobbyEvents.status().event;
+      if (kind === 'black-hole' || kind === 'mirrorball') {
+        const push = clamp((tz-1)/(kind === 'black-hole' ? .3 : .74),0,1);
+        tz += push * (kind === 'black-hole' ? .48 : .39);
+        ty += push * (kind === 'black-hole' ? 8 : 26);
+      }
+    }
+    const stallShot = !away && f && f === gag?.shot && gag.arrived === 2;
+    cam.stallLift = (cam.stallLift || 0) + ((stallShot ? 1 : 0) - (cam.stallLift || 0)) * (1-Math.exp(-dt*3));
+    if (stallShot) {
+      const [ax,ay]=screenOf(gag.a), [bx,by]=screenOf(gag.b);
+      tx=(ax+bx)/2; ty=(ay+by)/2-55; tz=Math.max(tz,2.38);
     }
     // the view never leaves the stage (with fit=cover only the cropped middle is on screen: its half size)
     const fit = (c, half, size) => clamp(c, half, size - half);
@@ -7806,7 +7848,10 @@ void main() {
     // shot. The marquee's light and shadow on the street stay. How see-through: the panel's "See-through when zoomed
     // in" (0 = solid), or ?mqfade=<0..1> (default 0.75).
     {
-      const a = Math.round((1 - MQ_FADE * clamp((cam.z - WIDE_Z - 0.08) / 0.45, 0, 1)) * 50) / 50;
+      const clearStage = lobbyEvents?.camera && ['black-hole','mirrorball','quickdraw'].includes(lobbyEvents.status().event);
+      cam.cutaway = (cam.cutaway || 0) + ((clearStage ? 1 : 0) - (cam.cutaway || 0)) * (1-Math.exp(-dt*4));
+      const fade = Math.max(MQ_FADE * clamp((cam.z - WIDE_Z - 0.08) / 0.45, 0, 1), Math.min(1,MQ_FADE/.75) * cam.cutaway);
+      const a = Math.round((1 - fade) * 50) / 50;
       if (a !== cam.mqa) { cam.mqa = a; if (!bodiesInGL()) camEl.style.setProperty('--mqa', String(a)); }
     }
   }
@@ -9800,7 +9845,24 @@ void main() {
       const incidents = {
         ...nativeIncidents,
         'infinity-foyer': paperStage['infinity-foyer'], 'glyph-cascade': sidewalk['glyph-cascade'],
-        'marquee-photo': marqueePhoto,
+        'marquee-photo': {...marqueePhoto, start(ctx) {
+          const scene = marqueePhoto.start(ctx);
+          if (!scene) return;
+          // The live shutter places the subjects in cast order. Save pose
+          // identities at exposure, never read the cross-origin canvases.
+          const [camera,...subjects]=ctx.cast.keys();
+          const paint=scene.paint, dispose=scene.dispose;
+          scene.paint=(...args)=>{
+            paint(...args);
+            if (!camera.glPrint && camera.bod.querySelector('foreignObject canvas')) {
+              const time=performance.now();
+              camera.glPrint=subjects.map(w=>({emName:w.emName,glFace:w.glFace,glPhase:w.glPhase,
+                glFlip:w.glFlip,time}));
+            }
+          };
+          scene.dispose=(...args)=>{delete camera.glPrint;dispose?.(...args);};
+          return scene;
+        }},
         ...lobbyLifeIncidents,
       };
       lobbyEvents = createLobbyEvents({
@@ -9812,8 +9874,11 @@ void main() {
           layout: L===LAYOUTS[3] ? 3 : L===LAYOUTS[2] ? 2 : 1, moody: LOOK==='gamer',
           canWalk: w => !ownsAmbientTrip(w.ambientTrip) && wcBusy!==w && wcWait!==w && benchBusy!==w && PROPS.clawBusy!==w &&
             !PROPS.dance?.includes(w) && !gateLine.includes(w) && !windows.some(win=>win.cur===w),
-          juke: PROPS.on && PROPS.jukeFront,
-          counter: L.snack[Math.floor(L.snack.length / 2)]?.at,
+          // The winter tree occupies the old dance marks and closing B
+          // shifts the middle counter to C. Keep both acts on clear carpet
+          // without changing customer routes or the jukebox itself.
+          juke: PROPS.on && (XMAS ? [7.95,4.1] : PROPS.jukeFront),
+          counter: XMAS ? [4.45,5.15] : L.snack[Math.floor(L.snack.length / 2)]?.at,
           claw: PROPS.clawOn && PROPS.clawSpot,
           clawBusy: !!PROPS.clawBusy,
           ticket: L.windows[0]?.at,

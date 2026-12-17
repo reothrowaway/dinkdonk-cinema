@@ -975,12 +975,12 @@
           quad: [toStage(L, T), toStage(R, T), toStage(L, 0), toStage(R, 0)],
           uv: { u0: ua, v0: fr.v0, u1: ub, v1: fr.v1 },
           local: [[L + W / 2, T + H], [R + W / 2, T + H], [L + W / 2, H], [R + W / 2, H]],
-          clip: g.hide > 0 ? [H - g.hide, 0.5, W / 2] : null });
+          clip: g.hide > 0 ? [H - g.hide, g.slope, W / 2] : null });
         // 3-D glasses (concepts/cinema-mods/preshow/glasses.js): inside the emote box, so its clip applies; never mirrored
         if (w.glasses?.isConnected && w.glasses.classList.contains('aud-glasses')) {
           const gx = 0.17 * W, gw = 0.66 * W, gy = 0.24 * H, gh = gw * 30 / 72;
           const t = glTile('glasses', 0, 1, [gx - W / 2, gy - H, gw, gh], toStage,
-            { z: g.zi, alpha: w.alpha, local: [[gx, gy], [gx + gw, gy], [gx, gy + gh], [gx + gw, gy + gh]], clip: g.hide > 0 ? [H - g.hide, 0.5, W / 2] : null });
+            { z: g.zi, alpha: w.alpha, local: [[gx, gy], [gx + gw, gy], [gx, gy + gh], [gx + gw, gy + gh]], clip: g.hide > 0 ? [H - g.hide, g.slope, W / 2] : null });
           if (t) out.push(t);
         }
       }
@@ -1039,7 +1039,12 @@
         if (w.checkPhone) drawCheckGlow(out,w,px,py,toStage);
       }
       const anchor = [...w.pos, g.x, g.y];
-      for (const sprite of out) sprite.anchor = anchor;
+      // Held tiles stand in front of the chest. Keep the floor contact at
+      // the feet and leave the guard rail in front when the cast is behind it.
+      for (const sprite of out) {
+        sprite.anchor = anchor;
+        if (w.seen && !w.sitting && sprite.kind === 2 && w.crew) sprite.carry = true;
+      }
       if (out.length) list.push({ zi: g.zi, out });
 
     }
@@ -2307,8 +2312,8 @@
       tray.className = 'vendor-tray';
       tray.innerHTML = VENDOR_TRAY;
       // about the emote's width, held low so the face (and the cap) stays visible
-      const tw = Math.max(20, (w.emW || EH) * .95), th = tw * 32 / 60;
-      tray.style.cssText = `position:absolute;left:${(-tw / 2).toFixed(1)}px;top:${(4 - th).toFixed(1)}px;width:${tw.toFixed(1)}px;height:${th.toFixed(1)}px;pointer-events:none;z-index:4`;
+      const tw = Math.max(46, (w.emW || EH) * 1.12), th = tw * 32 / 60;
+      tray.style.cssText = `position:absolute;left:${(7 - tw / 2).toFixed(1)}px;top:${(6 - th).toFixed(1)}px;width:${tw.toFixed(1)}px;height:${th.toFixed(1)}px;pointer-events:none;z-index:4`;
       tray.firstElementChild.setAttribute('width', '100%'); tray.firstElementChild.setAttribute('height', '100%');
       audItems?.vendor(tray.firstElementChild);
       w.bod.append(tray);
@@ -2316,13 +2321,16 @@
     const entry = w.path;
     const timers = [];
     const cross = L.walk_route.rear_portal_to_cross_aisle.at(-1);
+    // Keep the entire tray on the screen side of the cross aisle. Both
+    // turns use the empty gap between blocks, never a wheelchair bay.
+    const near = [cross[0],cross[1]-.46,24], far = [15.0,near[1],24];
     w.onArrive = (x) => {
       floatAt(x, 'popcorn! soda!', '#ffd84a', 28);
       const front = [...walkers.values()].filter((g) => g.sitting && !g.dozing && !g.crew && g.seat && rows.indexOf(g.seat.row) <= 1);
       front.sort(() => Math.random() - 0.5).slice(0, 3).forEach((g, i) => timers.push(setTimeout(() => {
         if (walkers.get(w.key) === w && walkers.get(g.key) === g && g.sitting) { g.bounce = 1; floatAt(g, i % 2 ? '+1 \u{1F964}' : '+1 \u{1F37F}', '#ffe2a8', 22); w.bod?.querySelector(i % 2 ? '.vendor-tray .cola' : '.vendor-tray .corn')?.remove(); }
       }, 2500 + i * 2600)));
-      go(x, [[...x.pos], [15.0, cross[1], 24]], (y) => { floatAt(y, 'last call!', '#ffd84a', 28); go(y, [[...y.pos], [...cross]], crewOut); });
+      go(x, [[...x.pos], near, far], (y) => { floatAt(y, 'last call!', '#ffd84a', 28); go(y, [[...y.pos], near, [...cross]], crewOut); });
     };
     return {
       state: () => walkers.get(w.key) === w ? 'playing' : 'complete',
@@ -2341,7 +2349,10 @@
     if (kind === 'aisle-vendor') return show.phase === 'seating' && seated.length >= 8 && sendVendor();
     if (kind !== 'popcorn-run' || !dark()) return null;
     const cast = seated.filter(w => !w.dozing && !w.texting && !w.reeducating && !w.pendingSeat && director.follow?.w !== w);
-    return cast.length && snackRun(cast[Math.floor(Math.random() * cast.length)]);
+    // Prefer a short walk out of a row over crossing a dozen occupied seats.
+    const edge = cast.filter(w => Math.abs(w.seat.u - (w.seat.block === 'right' ? 15.15 : 3.475)) < 2.4);
+    const pool = edge.length ? edge : cast;
+    return pool.length && snackRun(pool[Math.floor(Math.random() * pool.length)]);
   }
   function sendConductor(hurry) {
     const w = crewWalker('conductor', SB.emotes?.names?.has('DinkDonk') ? 'DinkDonk' : Cinema.defaultEmote('roxy-usher'), { cap: true, pace: hurry ? 1.7 : 1 });
@@ -2464,6 +2475,18 @@
   let usher = null;
   let usherDue = 0;
   let lastRowGuide = -Infinity;
+  // The snack run and vendor have no camera or keep-out in the shared
+  // director. Use their actual path, including the corridor return.
+  function aisleLead() {
+    if (!preshowEvents?.playing()) return null;
+    return hall.snacker || walkers.get('#vendor') || walkers.get('#interval-ices');
+  }
+  function aisleBounds() {
+    const w=aisleLead();
+    if (!w?.seen || !w.g) return null;
+    const {x,y,lift}=w.g;
+    return [x-62,y-lift-Math.max(88,w.emH+35),x+62,y+24];
+  }
   const guests = () => walkers.size - jannies.size - (usher ? 1 : 0) - crewCount();   // (crew: the hall-life staff below)
   function addUsher(forCheck) {
     const w = makeWalker({ nick: 'usher', emote: Cinema.defaultEmote('roxy-usher'), color: '#fff' });   // the lobby usher's emote
@@ -2954,6 +2977,11 @@
     for (const [l, t, r, b] of reeduKeeps) { const [x0, y0] = toScreen(l, t), [x1, y1] = toScreen(r, b); placed.push({ x0, y0, x1, y1 }); }
     tethered.clear();
     let applauding = bubOrder.length && preshowEvents?.bubbleClearance(toScreen);
+    const aisle = aisleBounds();
+    if (aisle) {
+      const [x0,y0]=toScreen(aisle[0],aisle[1]), [x1,y1]=toScreen(aisle[2],aisle[3]);
+      applauding = [...(applauding || []),{x0,y0,x1,y1}];
+    }
     if (bubOrder.length && usher?.task === 'phone-return' && usher.box) {
       const [l,t,r,b] = usher.box;
       const [x0,y0] = toScreen(l-16,t-20), [x1,y1] = toScreen(r+16,b+16);
@@ -2971,6 +2999,8 @@
     const shown = [];
     const action = preshowEvents?.actionBounds();
     if (action) shown.push(action);
+    const aisle = aisleBounds();
+    if (aisle) shown.push(aisle);
     const list = [];
     for (const w of walkers.values()) if (w.nameWant) list.push(w);
     list.sort((a, b) => nameRank(b) - nameRank(a));
@@ -2980,7 +3010,7 @@
       // hysteresis (29 Nov 2026): a name that was hidden for a clash needs 6 px of room to come back, one that shows
       // keeps showing until it really overlaps (the probe saw names drop out for single frames)
       const m = w.nmClash ? 6 : 0;
-      const clash = shown.some((s) => r[0] < s[2] + 2 + m && r[2] > s[0] - 2 - m && r[1] < s[3] + m && r[3] > s[1] - m);
+      const clash = shown.some((s) => !(s === aisle && w === hall.snacker) && r[0] < s[2] + 2 + m && r[2] > s[0] - 2 - m && r[1] < s[3] + m && r[3] > s[1] - m);
       w.nmClash = clash;
       if (!clash) shown.push(r);
       style(w.nm, 'opacity', clash ? '0' : w.alpha.toFixed(3));
@@ -3100,6 +3130,16 @@
     }
     const cue = preshowEvents?.pose(w);
     if (cue) { lift += cue.lift; tilt += cue.tilt; sq *= cue.sq; }
+    // A seated guest along the line of sight dips as the tray or runner
+    // passes. Keep their feet planted and leave scripted poses alone.
+    const lead = aisleLead();
+    let dip = 0;
+    if (w.sitting && !cue && lead?.seen && lead !== w && !reducedMotion.matches) {
+      const [x,y]=P(...w.pos), [lx,ly]=P(...lead.pos);
+      if (y>ly-12 && y<ly+75) dip=clamp((72-Math.abs(x-lx))/42,0,1)*clamp((75-y+ly)/38,0,1);
+    }
+    w.aisleDip = (w.aisleDip || 0) + (dip-(w.aisleDip || 0))*Math.min(1,dt*8);
+    if (w.aisleDip>.002) tilt += (w.pos[0]>lead?.pos[0]?1:-1)*10*w.aisleDip;
     w.lift = lift; w.tilt = tilt; w.sq = sq;   // (read by the screen shots' player, DD_AUD.figures)
     const [u, v, z] = w.pos;
     // in the tunnel (under the left seat block, between the rear portal and the mouth) nobody is seen:
@@ -3128,7 +3168,7 @@
     // with the depth slices: an emote wider than its backrest would otherwise show its flat bottom beside it.
     const inRow = w.sitting || (!layers && w.seat && w.seg >= w.path.length - 2 && Math.abs(v - (w.seat.v - LEG_DV)) < 0.05);
     const [x, y] = P(u, v, z);
-    const grow = w.sitting ? SIT_SCALE : 1;   // seated emotes can be drawn larger, growing up from the seat
+    const grow = w.sitting ? SIT_SCALE*(1-.28*w.aisleDip) : 1;
     let cut = 0;
     if (inRow) {
       const yb = P(u, w.seat.v + BACK_DV, w.seat.z + BACK_Z)[1];
@@ -3136,7 +3176,12 @@
     }
     // The backrest top runs along the row, which slopes down to the right on screen (30 px down per 60 across),
     // so the emote is cut on that diagonal, not on a level line. A hop lifts it out from behind the backs.
-    const hide = Math.max(0, cut - lift) / grow;   // in the emote's own (unscaled) pixels
+    // Invert the squash and tilt before clipping a seated face and its
+    // glasses. The backrest stays put while the head turns or bobs.
+    const r = tilt * Math.PI / 180;
+    const up = Math.max(.25, sq * (Math.cos(r) + .5 * Math.sin(r)));
+    const hide = Math.max(0, cut - lift) / (grow * up);
+    const slope = (2 - sq) * (.5 * Math.cos(r) - Math.sin(r)) / up;
     if (w.sitting && !lift && Math.abs(hide - w.hideLocal) > 0.5) { w.hideLocal = hide; placeItem(w); }
     // The staged usher walks the open stair aisle, above the flanking backrests.
     const zi = w.seen && !w.inCorr && (w.task === 'phone-check' || w.task === 'phone-return') ? 30000 : layers ? depthZ(u, v, z) : Math.round((u + v) * 100) + 10;
@@ -3191,7 +3236,7 @@
     w.box = [x - w.emW * grow / 2 - 10, y - lift - w.emH * grow - 10, x + w.emW * grow / 2 + 10, y + 8, zi];
     // The simulation also runs behind the lobby. Load each face before the first cut.
     if (w.em && w.emName) glRoom.emotes.ensure(glFaceKey(w));
-    w.g = { x, y, lift, tilt, sq, grow, hide, zi };   // (the WebGL room draws the body from this)
+    w.g = { x, y, lift, tilt, sq, grow, hide, slope, zi };   // (the WebGL room draws the body from this)
     w.nameT = Math.max(0, w.nameT - dt);
     if (w.bub) {
       // a bubble waits (hidden, clock stopped) while its speaker walks through the tunnel; outside the zoomed-in view
@@ -3221,7 +3266,7 @@
     style(w.nm, 'visibility', w.seen && !w.bub ? '' : 'hidden');
     // shown (or not) in tick(), after every walker has moved: names that would land on each other show one at a time
     // Names setting (owner, 7 Dec 2026): recent = new or talking (default), always = everyone (overlaps take turns), off
-    w.nameWant = (NAMES === 'always' || (NAMES === 'recent' && w.nameT > 0) || w.jan || director.follow?.w === w) && !w.bub && w.seen && !w.usher;   // (the usher has none)
+    w.nameWant = (NAMES === 'always' || (NAMES === 'recent' && (w.nameT > 0 || (hall.snacker === w && preshowEvents?.playing()))) || w.jan || director.follow?.w === w) && !w.bub && w.seen && !w.usher;   // (the usher has none)
     w.nx = x; w.ny = y - lift;
     if (!w.nameWant) style(w.nm, 'opacity', '0');
   }
@@ -3645,10 +3690,19 @@
     if (slow && !director.outro) [tx, ty, tz] = screenShot();
     const eventCamera = !f && !slow && (!reducedMotion.matches && show.discussion && !$('ps-notice').hidden ? screenShot() : preshowEvents?.camera());
     if (eventCamera) [tx, ty, tz] = eventCamera;
+    const lead = !f && !slow && !eventCamera && !reducedMotion.matches && aisleLead();
+    if (lead && lead.key !== '#interval-ices') {
+      // Hold on the mouth while the runner is below the seats. Do not pan
+      // through the audience in pursuit of a hidden face.
+      const [x,y] = lead.seen ? P(...lead.pos) : P(2.1,9.4,8);
+      tx = x + (lead.inCorr ? 64 : 0);
+      ty = y - 32;
+      tz = lead.seen ? (lead.inCorr ? 1.85 : 2.35) : 1.6;
+    }
     const fit = (c, half, size) => clamp(c, half, size - half);
     tx = fit(tx, 960 / tz, 1920);
     ty = fit(ty, 540 / tz, 1080);
-    const zT = slow ? 3.5 : 1.5, pT = slow ? 3.5 : director.follow ? 0.75 : 1.4;
+    const zT = slow ? 3.5 : 1.5, pT = slow ? 3.5 : director.follow || lead ? 0.75 : 1.4;
     [cam.z, cam.vz] = damp(cam.z, cam.vz, tz, zT, dt);
     breathZoom = cam.z;
     [cam.x, cam.vx] = damp(cam.x, cam.vx, tx, pT, dt);

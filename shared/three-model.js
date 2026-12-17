@@ -162,7 +162,10 @@ function rig(camera,cal,canvas,free){
     if(free)drive(t);
     if(!manual){
       floor(cam.x,cam.y,0,shot.target);
-      shot.position.copy(shot.target).addScaledVector(back,distance);
+      // Look down the stall aisle on the directed follow. Leave orbit and flights alone.
+      shot.position.copy(back);
+      shot.position.y += (cam.stallLift || 0) * .92;
+      shot.position.setLength(distance).add(shot.target);
       shot.height=height/cam.z;
       shot.perspective=0;
     }else if(flight){
@@ -435,7 +438,7 @@ export async function createThreeWorld({canvas,q,fail,art,shots,traffic,sirens,w
     if(canvas.width!==w||canvas.height!==h)renderer.setSize(w,h,false);
     if(aud){pass(scene,camera,true,uniforms.down.value);return;}
     if(flight?.row){
-      pass(scene,camera,flight.inHall,0,flight.stops,flight.part);
+      pass(scene,camera,flight.inHall,flight.inHall?uniforms.down.value:0,flight.stops,flight.part);
       return;
     }
     stepDoors();driveTraffic?.(t);snow(t,h);
