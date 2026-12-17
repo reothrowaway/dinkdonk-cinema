@@ -26,7 +26,8 @@
       const url = new URL(u, location.href);
       // (the poll screen's state is per room too: /dd/draft.json)
       // (and the room's movie suggestions: /ms/state.json, /ms/cmd)
-      if (url.origin === location.origin && (url.pathname.startsWith('/ctl/') || url.pathname.startsWith('/ms/') || url.pathname === '/dd/draft.json')) { url.searchParams.set('k', KEY); return url.href; }
+      if (url.origin === location.origin && (url.pathname.startsWith('/ctl/') || url.pathname.startsWith('/ms/') || url.pathname === '/dd/draft.json' ||
+          (PAGE === 'cinema-3d.html' && url.pathname === '/auditorium.html'))) { url.searchParams.set('k', KEY); return url.href; }
     } catch { /* not a URL: leave it */ }
     return u;
   };
@@ -262,18 +263,32 @@
     }
     // Brief 102 (as obs-bridge.js): the auditorium's browser source in SCENE has an enabled colour key, and the film
     // item is in SCENE too
+    // Discovery also runs in the relay panel, whose own URL is control.html.
+    async function roomBrowser(items) {
+      for (const item of items.filter(i => i.inputKind === 'browser_source')) {
+        const { inputSettings } = await request('GetInputSettings', { inputName: item.sourceName });
+        let path;
+        try { path = new URL(inputSettings.url).pathname; } catch { continue; }
+        if (/\/(cinema-3d|auditorium(?:-qa)?)\.html$/i.test(path)) {
+          return { ...item, world: /\/cinema-3d\.html$/i.test(path) };
+        }
+      }
+      return items.find(i => i.inputKind === 'browser_source');
+    }
     async function keyedSetup() {
       const items = (await request('GetSceneItemList', { sceneName: SCENE })).sceneItems || [];
-      const film = items.find((i) => i.sourceName === FILM), aud = items.find((i) => i.inputKind === 'browser_source');
+      const film = items.find((i) => i.sourceName === FILM), aud = await roomBrowser(items);
       if (!film || !aud) return false;
+      if (aud.world) return true;
       const { filters } = await request('GetSourceFilterList', { sourceName: aud.sourceName });
       return filters.some((f) => f.filterEnabled && /color_key|chroma_key/.test(f.filterKind));
     }
     // the film just under (during T2/T3) or just over (otherwise) the auditorium's browser source
     async function setLayer(under) {
       const items = (await request('GetSceneItemList', { sceneName: SCENE })).sceneItems || [];
-      const film = items.find((i) => i.sourceName === FILM), aud = items.find((i) => i.inputKind === 'browser_source');
+      const film = items.find((i) => i.sourceName === FILM), aud = await roomBrowser(items);
       if (!film || !aud) return { skipped: 'film or auditorium item missing' };
+      if (aud.world) under = true;
       const isUnder = film.sceneItemIndex < aud.sceneItemIndex;
       if (isUnder !== under) await request('SetSceneItemIndex', { sceneName: SCENE, sceneItemId: film.sceneItemId, sceneItemIndex: aud.sceneItemIndex });
       return { film: under ? 'under the auditorium' : 'over the auditorium', moved: isUnder !== under };
@@ -308,7 +323,7 @@
     async function warmNow() {
       if (warmed) return { already: true };
       const items = (await request('GetSceneItemList', { sceneName: SCENE })).sceneItems || [];
-      const aud = items.find((i) => i.inputKind === 'browser_source');
+      const aud = await roomBrowser(items);
       if (!aud) return { skipped: `no browser source in "${SCENE}"` };
       const prog = await request('GetCurrentProgramScene');
       const scene = prog.currentProgramSceneName || prog.sceneName;
@@ -331,7 +346,7 @@
     // page closed within its 2 minutes) keeps the auditorium rendering in that scene; removed when the link comes up,
     // exact matches only (the cinema's browser source, another scene, at canvas width + 400, 0)
     async function cleanupLeftovers() {
-      const aud = ((await request('GetSceneItemList', { sceneName: SCENE })).sceneItems || []).find((i) => i.inputKind === 'browser_source');
+      const aud = await roomBrowser((await request('GetSceneItemList', { sceneName: SCENE })).sceneItems || []);
       if (!aud) return 0;
       const { baseWidth = 1920 } = await request('GetVideoSettings');
       let removed = 0;
@@ -362,6 +377,8 @@
     async function sampleGlow() {
       if (!obs.ready || !sent.film) return;
       const { imageData } = await request('GetSourceScreenshot', { sourceName: FILM, imageFormat: 'png', imageWidth: 96, imageHeight: 54 });
+      // A bridge without a capture must never turn missing image data into a page request.
+      if (typeof imageData !== 'string' || !imageData.startsWith('data:image/png;base64,')) return;
       const bmp = await createImageBitmap(await (await nativeFetch(imageData)).blob());
       const cv = typeof OffscreenCanvas === 'function' ? new OffscreenCanvas(bmp.width, bmp.height) : Object.assign(document.createElement('canvas'), { width: bmp.width, height: bmp.height });
       const cx = cv.getContext('2d');
@@ -510,7 +527,7 @@
   // Alt+C (Option+C on a Mac) opens this room's control panel in its own tab, any time. When the page is opened in a
   // normal browser, a hint saying so shows for the first 10 seconds. Never inside OBS (window.obsstudio), so it can't
   // end up on stream.
-  if (/^(lobby|auditorium)(-qa)?\.html$/.test(PAGE)) {
+  if (/^(cinema-3d|lobby|auditorium)(-qa)?\.html$/.test(PAGE)) {
     const CTL_URL = `/control.html?k=${encodeURIComponent(KEY)}`;
     const openPanel = () => window.open(CTL_URL, 'dd-control');
     addEventListener('keydown', (e) => {

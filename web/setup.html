@@ -100,7 +100,8 @@
 
   <div class="card" id="step2" hidden>
     <h2>2 · Create the scenes</h2>
-    <div class="row"><label><input type="checkbox" id="newcol"> Put them in a new scene collection, "DinkDonk Cinema", and leave the current one as it is (good for a first try; OBS switches to it)</label></div>
+    <div class="row"><label><input type="checkbox" id="world"> Use one 3D browser source in a separate “DinkDonk Cinema 3D” collection. Keep the film beneath it and use the panel to move between rooms.</label></div>
+    <div class="row" id="legacy-col"><label><input type="checkbox" id="newcol"> Put them in a new scene collection, "DinkDonk Cinema", and leave the current one as it is (good for a first try; OBS switches to it)</label></div>
     <div class="row"><label><input type="checkbox" id="cinemalooks" checked> Use this room’s cinema filter settings. New rooms change looks every 30 seconds. Uncheck to switch both rooms to the original picture.</label></div>
     <div class="row"><label for="film">Your film plays in</label><select id="film"></select></div>
     <div class="row"><label><input type="checkbox" id="relayonly"> Link the film through the control panel (only if the film never shows up on the screen; then keep the control panel open in this browser during the film)</label></div>
@@ -109,7 +110,7 @@
       <select id="who"><option value="everyone">Everyone who chats</option><option value="tag">Only chatters who tag…</option></select>
       <input id="nick" placeholder="your DGG nick" hidden>
     </div>
-    <p class="dim" style="margin:6px 0">This adds three scenes to your current scene collection: <b>DinkDonk Lobby</b>, <b>DinkDonk Cinema</b> (the auditorium) and <b>Film screen (src)</b>, a helper that holds your film source. Running it again updates them; nothing else is changed.</p>
+    <p id="legacy-scenes" class="dim" style="margin:6px 0">This adds three scenes to your current scene collection: <b>DinkDonk Lobby</b>, <b>DinkDonk Cinema</b> (the auditorium) and <b>Film screen (src)</b>, a helper that holds your film source. Running it again updates them; nothing else is changed.</p>
     <div class="row"><button class="primary" id="create">Create scenes in OBS</button></div>
     <div id="log"></div>
   </div>
@@ -131,6 +132,7 @@
   <div class="card">
     <h2>By hand instead</h2>
     <p class="dim" style="margin:0 0 6px">Add these as Browser sources at your canvas size (e.g. 1920×1080). Keep this link to yourself: it's your room key.</p>
+    <div class="url"><span style="width:90px">3D world</span><input readonly id="u-world"><button data-copy="u-world">Copy</button></div>
     <div class="url"><span style="width:90px">Lobby</span><input readonly id="u-lobby"><button data-copy="u-lobby">Copy</button></div>
     <div class="url"><span style="width:90px">Auditorium</span><input readonly id="u-aud"><button data-copy="u-aud">Copy</button></div>
     <div class="url"><span style="width:90px">Control</span><input readonly id="u-ctl"><button data-copy="u-ctl">Copy</button></div>
@@ -148,9 +150,12 @@
 
   function who() { return $('who').value === 'tag' && $('nick').value.trim() ? `tag=${encodeURIComponent($('nick').value.trim().replace(/^@/, ''))}` : 'everyone=1'; }
   const obsFragment = (pw, port) => pw === undefined ? '' : `#obs=${encodeURIComponent(pw)}&obsport=${port}` + ($('relayonly').checked ? '&relay=1' : '');
+  const worldUrl = (pw, port) => `${base}cinema-3d.html?k=${KEY}&${who()}` + obsFragment(pw, port);
+  $('world').onchange = () => { $('legacy-col').hidden = $('legacy-scenes').hidden = $('world').checked; fillFilm(); };
   const lobbyUrl = () => `${base}lobby.html?k=${KEY}&${who()}`;
   const audUrl = (pw, port) => `${base}auditorium.html?k=${KEY}&${who()}` + obsFragment(pw, port);
   function fillUrls() {
+    $('u-world').value = worldUrl();
     $('u-lobby').value = lobbyUrl();
     $('u-aud').value = audUrl();
     $('u-ctl').value = `${base}control.html?k=${KEY}`;
@@ -216,7 +221,7 @@
   let canvas = { w: 1920, h: 1080 };
   let shader = null;   // true / false / null (unknown)
   const AUDIO_KINDS = /^(wasapi_|pulse_|alsa_|coreaudio_|jack_|sck_audio)/;
-  const TEST = '__test__', TEST_SRC = 'DinkDonk test film', NEW_COLLECTION = 'DinkDonk Cinema';
+  const TEST = '__test__', TEST_SRC = 'DinkDonk test film';
   let currentInputs = [];
   // A new collection starts empty, so the current one's sources can't be used there: test pattern or nothing.
   function fillFilm() {
@@ -224,7 +229,7 @@
     pick.innerHTML = '';
     pick.append(new Option('Nothing yet: I\'ll add my film source to "Film screen (src)" myself', ''));
     pick.append(new Option('A moving test pattern (to try it out)', TEST));
-    if ($('newcol').checked) { pick.value = TEST; return; }
+    if ($('world').checked || $('newcol').checked) { pick.value = TEST; return; }
     const ours = new Set([LOBBY_SRC, AUD_SRC, TEST_SRC]);
     const guess = currentInputs.filter((i) => !AUDIO_KINDS.test(i.inputKind) && !ours.has(i.inputName));
     for (const i of guess) pick.append(new Option(`${i.inputName}  (${i.inputKind.replace(/_/g, ' ')})`, i.inputName));
@@ -313,7 +318,9 @@
     $('log').textContent = '';
     try {
       let previous = null;
-      if ($('newcol').checked) {
+      const world = $('world').checked;
+      const NEW_COLLECTION = world ? 'DinkDonk Cinema 3D' : 'DinkDonk Cinema';
+      if (world || $('newcol').checked) {
         const list = await req('GetSceneCollectionList');
         previous = list.currentSceneCollectionName;
         if (previous !== NEW_COLLECTION) {
@@ -338,8 +345,10 @@
       }
 
       // the lobby: one browser source filling the canvas
-      await ensureScene(LOBBY, scenes);
-      await ensureBrowser(LOBBY, LOBBY_SRC, { url: lobbyUrl(), ...size, shutdown: true, restart_when_active: false, reroute_audio: false }, inputs);
+      if (!world) {
+        await ensureScene(LOBBY, scenes);
+        await ensureBrowser(LOBBY, LOBBY_SRC, { url: lobbyUrl(), ...size, shutdown: true, restart_when_active: false, reroute_audio: false }, inputs);
+      }
 
       // the film holder: the streamer's own film source, fitted to the canvas (the corner-pin filter goes on this)
       await ensureScene(FILM, scenes);
@@ -356,12 +365,12 @@
 
       // the auditorium: the browser source, with the film holder above it (hidden until the Film phase)
       await ensureScene(CINEMA, scenes);
-      await ensureBrowser(CINEMA, AUD_SRC, { url: audUrl($('pw').value, Number($('port').value) || 4455), ...size, shutdown: false, restart_when_active: false, reroute_audio: false }, inputs);
+      await ensureBrowser(CINEMA, AUD_SRC, { url: (world ? worldUrl : audUrl)($('pw').value, Number($('port').value) || 4455), ...size, shutdown: false, restart_when_active: false, reroute_audio: false }, inputs);
       let fid = await itemId(CINEMA, FILM);
       if (fid == null) { fid = (await req('CreateSceneItem', { sceneName: CINEMA, sourceName: FILM, sceneItemEnabled: false })).sceneItemId; line(`+ "${FILM}" in "${CINEMA}"`); }
       const { sceneItems } = await req('GetSceneItemList', { sceneName: CINEMA });
       const top = Math.max(...sceneItems.map((i) => i.sceneItemIndex));
-      await req('SetSceneItemIndex', { sceneName: CINEMA, sceneItemId: fid, sceneItemIndex: top });
+      await req('SetSceneItemIndex', { sceneName: CINEMA, sceneItemId: fid, sceneItemIndex: world ? 0 : top });
       await req('SetSceneItemTransform', { sceneName: CINEMA, sceneItemId: fid, sceneItemTransform: { positionX: 0, positionY: 0, scaleX: 1, scaleY: 1, rotation: 0, boundsType: 'OBS_BOUNDS_NONE', alignment: 5 } });
 
       // the control panel's screen shots T1/T2/T3 (Brief 102): T1 ends with a cut to the film full screen, a scene of its
@@ -377,7 +386,10 @@
         await req('SetSceneItemEnabled', { sceneName: FULL, sceneItemId: id, sceneItemEnabled: true });
       }
       const { filters } = await req('GetSourceFilterList', { sourceName: AUD_SRC });
-      if (!filters.some((f) => /color_key|chroma_key/.test(f.filterKind))) {
+      if (world) {
+        for (const f of filters.filter(f => /color_key|chroma_key/.test(f.filterKind) && f.filterEnabled))
+          await req('SetSourceFilterEnabled', { sourceName: AUD_SRC, filterName: f.filterName, filterEnabled: false });
+      } else if (!filters.some((f) => /color_key|chroma_key/.test(f.filterKind))) {
         const key = { sourceName: AUD_SRC, filterName: 'Key #00ff00', filterSettings: { key_color_type: 'custom', key_color: 0xff00ff00, similarity: 1, smoothness: 1 } };
         try { await req('CreateSourceFilter', { ...key, filterKind: 'color_key_filter_v2' }); }
         catch { await req('CreateSourceFilter', { ...key, filterKind: 'color_key_filter' }); }   // (older OBS)
@@ -400,9 +412,9 @@
           catch (e) { $('back').textContent = e.message; $('back').disabled = false; }
         };
       }
-      line('Done. Switch to "DinkDonk Cinema" or "DinkDonk Lobby" to see them.', 'ok');
+      line(world ? 'Done. Use the control panel for both rooms in DinkDonk Cinema.' : 'Done. Switch to "DinkDonk Cinema" or "DinkDonk Lobby" to see them.', 'ok');
       if (!film) line(`Add your film source into the "${FILM}" scene, sized to fill it.`, 'warn');
-      if (shader === false) line('Install obs-shaderfilter and restart OBS for the film on the cinema screen; until then it stays green.', 'warn');
+      if (shader === false) line('Install obs-shaderfilter and restart OBS to pin the film to the cinema screen.', 'warn');
       startPreview();
     } catch (e) {
       line(`Stopped: ${e.message}`, 'warn');

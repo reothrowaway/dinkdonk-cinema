@@ -199,7 +199,7 @@ const settings = createSettings({
 const room = ROOM_ON ? createRoom({
   file: path.join(ROOT, 'cache', PORT === 18770 ? 'room-state.json' : `room-state-${PORT}.json`),
   // Resolve the newest available production layout for seat assignment.
-  layoutFile: ['15', '14', '13'].map((d) => path.join(ROOT, 'roxy3d', 'qa11', `cinema_layout_${d}.json`)).find((f) => fs.existsSync(f)) || null,
+  layoutFile: ['16', '15', '14', '13'].map((d) => path.join(ROOT, 'roxy3d', 'qa11', `cinema_layout_${d}.json`)).find((f) => fs.existsSync(f)) || null,
   emoteNames: () => emoteNameSet,
   crowd: () => settings.get('lobby').crowd,   // the panel's lobby crowd setting (undefined: the room's own 14)
   log: (m) => console.log(m),

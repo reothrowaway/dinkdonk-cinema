@@ -94,7 +94,25 @@ function artFiles(standby, fail) {
     if (!fs.existsSync(path.join(standby, shots, f))) fail(`screen shot file missing: ${shots}/${f}`);
     files.push(`${shots}/${f}`);
   }
+  files.push(...threeArtFiles(standby, fail), THREE_MANIFEST);
   return { files, draft, audArt, audCount };
 }
 
-module.exports = { artFiles };
+// The manifest doubles as an exact allowlist. Never walk the working art folders.
+const THREE_MANIFEST = 'package/three-v1.sha256';
+function threeArtFiles(standby, fail = message => { throw Error(message); }) {
+  const lines = fs.readFileSync(path.join(standby, THREE_MANIFEST), 'utf8').trimEnd().split(/\r?\n/);
+  const files = new Set();
+  for (const line of lines) {
+    const match = /^([a-f0-9]{64})  (roxy3d\/three\/(?:[\w-]+\/)+[\w.-]+\.(?:glb|png|bin|json))$/.exec(line);
+    if (!match || files.has(match[2])) fail('Invalid or duplicate entry in ' + THREE_MANIFEST);
+    const [, hash, rel] = match, file = path.join(standby, rel);
+    if (!fs.existsSync(file) || require('node:crypto').createHash('sha256').update(fs.readFileSync(file)).digest('hex') !== hash)
+      fail('Missing or corrupt 3D asset (check git lfs pull): ' + rel);
+    files.add(rel);
+  }
+  if (files.size !== 242) fail('Incomplete 3D v1 manifest');
+  return [...files];
+}
+
+module.exports = { artFiles, threeArtFiles };

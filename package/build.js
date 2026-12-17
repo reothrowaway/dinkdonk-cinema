@@ -3,7 +3,7 @@
 // Builds the shareable "DinkDonk Cinema" package: the lobby (lobby.html) and the auditorium (auditorium.html) with only
 // the art they load, the standby server, the OBS film-screen bridge, the DSA chat relay, ready-to-import OBS scene
 // collections (1080p / 1440p / 2160p) and one START.bat. The live files here are only read, never changed.
-// Usage: node package/build.js [--out <folder>] [--no-zip] [--base-package <previous extracted package>]
+// Usage: node package/build.js [--out <folder>] [--no-zip] [--zip-dir <folder>] [--base-package <previous extracted package>]
 // Output: ..\dist\DinkDonk-Cinema\ and ..\dist\DinkDonk-Cinema.zip (next to the standby folder's parent).
 
 const fs = require('node:fs');
@@ -66,10 +66,11 @@ fs.mkdirSync(SCREENS, { recursive: true });
 // ---------- 1. pages, server, bridge ----------
 // (poll-draft.js: the server requires it since 7 Nov; the userscript is what the server hands out for the poll builder)
 // (movie-suggest.js + movie-test-list.js: chat movie suggestions, required by the server since 15 Nov 2026)
-for (const f of ['lobby.html', 'auditorium.html', 'control.html', 'standby-server.js', 'dinkdonk.js', 'poll-draft.js', 'movie-suggest.js', 'movie-test-list.js', 'obs-bridge.js', 'lan-proxy.js',
+for (const f of ['cinema-3d.html', 'lobby.html', 'auditorium.html', 'control.html', 'standby-server.js', 'dinkdonk.js', 'poll-draft.js', 'movie-suggest.js', 'movie-test-list.js', 'obs-bridge.js', 'lan-proxy.js',
   'userscripts/dinkdonk-poll-draft.user.js']) {
   copy(path.join(STANDBY, glQA && f === 'lobby.html' ? 'lobby-qa.html' : f), path.join(SCREENS, f));
 }
+copyTree(path.join(STANDBY, 'vendor', 'three'), path.join(SCREENS, 'vendor', 'three'));
 copyTree(path.join(STANDBY, 'shared'), path.join(SCREENS, 'shared'));
 copyTree(path.join(STANDBY, 'assets'), path.join(SCREENS, 'assets'));
 for (const file of [...eventFiles, ...extrasFiles]) copy(path.join(STANDBY, file), path.join(SCREENS, file));
@@ -82,7 +83,7 @@ fs.writeFileSync(path.join(SCREENS, 'index.html'),
 // the bridge points the corner-pin filter at the shader shipped in obs\ instead of an OBS install path
 patch(path.join(SCREENS, 'obs-bridge.js'), `const SHADER = '${SHADER}';`,
   "const SHADER = path.join(__dirname, '..', 'obs', 'corner-pin.shader').replace(/\\\\/g, '/');");
-copy(SHADER, path.join(OUT, 'obs', 'corner-pin.shader'));
+copy(base ? path.join(base, 'obs', 'corner-pin.shader') : SHADER, path.join(OUT, 'obs', 'corner-pin.shader'));
 for (const file of [shaderFile, lookGuide]) copy(path.join(STANDBY, file), path.join(OUT, 'obs', path.basename(file)));
 
 // ---------- 2. art: only what the two pages load ----------
@@ -166,6 +167,28 @@ function collection(w, h) {
 }
 for (const [w, h] of [[1920, 1080], [2560, 1440], [3840, 2160]]) {
   fs.writeFileSync(path.join(OUT, 'obs', `DinkDonk Cinema ${h}p.json`), JSON.stringify(collection(w, h), null, 2));
+
+  // Optional single-source collection. OBS stores scene items from bottom to top.
+  const world = collection(w, h);
+  world.name = 'DinkDonk Cinema 3D ' + h + 'p';
+  const keep = new Set(['DinkDonk Cinema', FULL, 'Film screen (src)', AUD]);
+  for (const src of world.sources) if (keep.has(src.name) && src.id === 'scene' && src.name !== 'DinkDonk Cinema')
+    for (const item of src.settings.items) keep.add(item.name);
+  world.sources = world.sources.filter(s => keep.has(s.name));
+  world.scene_order = world.scene_order.filter(s => keep.has(s.name));
+  const browser = world.sources.find(s => s.name === AUD);
+  browser.filters = [];
+  Object.assign(browser.settings, { url: 'http://127.0.0.1:18770/cinema-3d.html?everyone=1',
+    width: w, height: h, shutdown: false, restart_when_active: false });
+  const scene = world.sources.find(s => s.name === 'DinkDonk Cinema');
+  const items = scene.settings.items;
+  scene.settings.items = ['Film screen (src)', AUD].map(name => {
+    const item = items.find(it => it.name === name);
+    if (!item) fail('Missing 3D scene item ' + name);
+    item.visible = name === AUD;
+    return item;
+  });
+  fs.writeFileSync(path.join(OUT, 'obs', world.name + '.json'), JSON.stringify(world, null, 2));
 }
 
 // ---------- 5. launcher + readme ----------
@@ -176,8 +199,12 @@ log(`package: ${OUT} (${(bytes / 1048576).toFixed(0)} MB)`);
 
 // ---------- 6. zip ----------
 if (!args.includes('--no-zip')) {
-  const zip = `${OUT}.zip`;
-  fs.rmSync(zip, { force: true });
+  const dir = args.indexOf('--zip-dir');
+  const zip = dir < 0 ? OUT + '.zip' : path.resolve(args[dir + 1], path.basename(OUT) + '.zip');
+  if (dir >= 0) {
+    if (fs.existsSync(zip)) fail('Choose a fresh zip destination');
+    fs.mkdirSync(path.dirname(zip), { recursive: true });
+  } else fs.rmSync(zip, { force: true });
   // Windows' own bsdtar writes real zips; a Git Bash tar earlier on PATH would write a tar named .zip
   const tar = path.join(process.env.SystemRoot || 'C:\\Windows', 'System32', 'tar.exe');
   execFileSync(tar, ['-a', '-c', '-f', zip, '-C', path.dirname(OUT), path.basename(OUT)], { stdio: 'inherit' });

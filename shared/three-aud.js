@@ -20,6 +20,11 @@ async function controller(api) {
   doc.write('<!doctype html><html lang="en"><head></head><body></body></html>');
   doc.close();
   Object.assign(win, {worldHall:api, DD_ROOM_PAGE:'auditorium', DD_ROOM_CAPS:'vote'});
+  // The parsed template has no scripts. Share the keyed parent transport before
+  // loading core and cinema, including on reconnect. Keep separate room IDs.
+  if (window.DD_WEB) Object.assign(win, {
+    DD_WEB: window.DD_WEB, fetch: window.fetch, WebSocket: window.WebSocket, EventSource: window.EventSource
+  });
   if (window.obsstudio) {
     win.obsstudio = window.obsstudio;
     doc.documentElement.classList.add('obs');

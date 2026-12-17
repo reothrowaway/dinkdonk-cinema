@@ -215,7 +215,7 @@ export function connectShots(world,hall,clock=()=>performance.now()) {
     active:()=>state!=='idle',ownsBridge:()=>false,
     state:()=>{
       const reason=readiness(), blocked=!!reason && ['idle','film','hold'].includes(state);
-      return {state:blocked?'blocked':state, ready:!reason && ['idle','film','hold'].includes(state),
+      return {active:state!=='idle', phase:state, state:blocked?'blocked':state, ready:!reason && ['idle','film','hold'].includes(state),
         reason,note:blocked?'Needs '+reason:note,shot,frame:shot?index+1:0,frames:shot?tracks[shot.slice(0,2)]:0};
     }};
 

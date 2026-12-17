@@ -691,7 +691,7 @@
     else pendingCut = name;
   }
   // Legacy two-scene installations still issue their hard cuts through OBS.
-  if (bothRooms) window.addEventListener('obsSceneChanged', ({detail}) => {
+  if (bothRooms && (q.has('lobbyScene') || q.get('twoScenes') === '1')) window.addEventListener('obsSceneChanged', ({detail}) => {
     if (detail?.name === 'DinkDonk Cinema') cutRoom('auditorium');
     if (detail?.name === (q.get('lobbyScene') || 'DinkDonk Lobby')) cutRoom('lobby');
   });

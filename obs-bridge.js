@@ -178,6 +178,7 @@ function setReady(on) {
   for (const c of pages) wsSend(c, { obs: on, keyed: on && obs.keyed });
 }
 // Brief 102: the auditorium's browser source in SCENE has an enabled colour key, and the film item is in SCENE too
+const worldPage = /(?:^|[\\/])cinema-3d\.html$/i;
 async function keyedSetup() {
   const items = (await request('GetSceneItemList', { sceneName: SCENE })).sceneItems || [];
   const film = items.find(i => i.sourceName === FILM);
@@ -186,13 +187,14 @@ async function keyedSetup() {
   for (const item of items.filter(i => i.inputKind === 'browser_source')) {
     const { inputSettings } = await request('GetInputSettings', { inputName: item.sourceName });
     const page = inputSettings.is_local_file ? inputSettings.local_file : new URL(inputSettings.url || 'about:blank').pathname;
-    if (!/(?:^|[\\/])auditorium(?:-qa)?\.html$/i.test(page || '')) continue;
+    if (!worldPage.test(page) && !/(?:^|[\\/])auditorium(?:-qa)?\.html$/i.test(page || '')) continue;
     if (aud) return false; // Multiple auditorium items: preserve the collection's order.
-    aud = item;
+    aud = { ...item, world: worldPage.test(page) };
   }
   if (!aud) return false;
-  const { filters } = await request('GetSourceFilterList', { sourceName: aud.sourceName });
-  const keyed = filters.some(f => f.filterEnabled && /color_key|chroma_key/.test(f.filterKind));
+  // The world opens a true alpha aperture. No green filter on this source.
+  const { filters } = aud.world ? { filters: [] } : await request('GetSourceFilterList', { sourceName: aud.sourceName });
+  const keyed = aud.world || filters.some(f => f.filterEnabled && /color_key|chroma_key/.test(f.filterKind));
   if (keyed && film.sceneItemIndex > aud.sceneItemIndex) {
     await request('SetSceneItemIndex', { sceneName: SCENE, sceneItemId: film.sceneItemId, sceneItemIndex: aud.sceneItemIndex });
   }
@@ -297,6 +299,7 @@ async function roomBrowser(target) {
       if (item.inputKind !== 'browser_source') continue;
       const { inputSettings: cfg } = await request('GetInputSettings', { inputName: item.sourceName });
       const page = cfg.is_local_file ? cfg.local_file : URL.canParse(cfg.url) ? new URL(cfg.url).pathname : '';
+      if (worldPage.test(page)) return { ...item, home: sceneName, world: true };
       if (match.test(page || '')) return { ...item, home: sceneName };
       // Older cinema collections can use a custom URL. Exclude an off-canvas lobby reference.
       if (!lobby && sceneName === target && !lobbyPage.test(page || '')) cinemaFallback ??= { ...item, home: sceneName };
@@ -460,6 +463,18 @@ function cutRoute(req, res, what = 'cut') {
         return reply(500, { error: e.message });
       }
     }
+    // Manual bridge requests in a single-source collection. Shot T2 uses
+    // cutToCinema directly, since it actually returns from Film fullscreen.
+    try {
+      const room = await roomBrowser(SCENE);
+      if (room?.world) {
+        if (what === 'warm' || what === 'warm-lobby') return reply(200, { already: true });
+        if (!b.dry && !driver) return reply(503, { error: 'World page disconnected' });
+        const cut = what === 'lobby' ? 'cut-to-lobby' : 'cut-to-cinema';
+        if (!b.dry) wsSend(driver, { cut });
+        return reply(200, { scene: SCENE, cut, dry: !!b.dry });
+      }
+    } catch (e) { log('world discovery:', e.message); }
     if (what === 'warm' || what === 'warm-lobby') {
       try {
         const r = what === 'warm-lobby' ? await queueWarm(() => warmRoom(LOBBY_SCENE)) : await warmCinema();
