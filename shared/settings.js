@@ -25,6 +25,8 @@ const text = (key, label, max, group, hint = '') => ({ key, label, kind: 'text',
 // free layout (bubbles could end up far from their chatter)
 const BUBMODE = pick('bubmode', 'Where chat bubbles sit', [['static', 'Right above the chatter (bubbles may overlap)'], ['leash', 'Moved aside to stay readable, with a line to the chatter'], ['stack', 'Old free layout (can end up far from the chatter)']], 'static', 'Look');
 const BUBSTYLE = pick('bubstyle', 'Chat bubble style', [[0, 'Old dialog box'], [1, 'Marquee'], [2, 'Ticket stub'], [3, 'Neon'], [4, 'Comic'], [5, 'RPG window']], 3, 'Look');
+// how long a chat bubble stays on screen (owner, 17 Dec 2026); a hidden or waiting bubble keeps its time
+const bubtime = (def) => num('bubtime', 'How long a chat bubble stays', 2, 30, 0.5, def, 'Look', 'seconds on screen');
 const JANIDLE = num('janidle', 'A janny (mod) goes home after', 20, 3600, 10, 600, 'People', 'seconds without chatting');
 // the wide shot's own zoom (owner, 11 Nov 2026): the camera's resting view; follows and the film push are not changed
 const WIDEZOOM = num('widezoom', 'Wide shot zoom', 1, 1.6, 0.01, 1, 'Look', '1 = the whole room fits; higher = a little closer');
@@ -64,6 +66,7 @@ const SCHEMA = {
     ...cinemaFilters('off'),   // owner, 17 Dec 2026: filters off by default
     BUBSTYLE,
     BUBMODE,
+    bubtime(5.5),
     num('bubbles', 'Most chat bubbles at once', 2, 14, 1, 8, 'Look', 'when full, the oldest bubble fades out for a new one'),
     WIDEZOOM,
     num('seethru', 'Front fades when zoomed in', 0, 1, 0.05, 0.75, 'Look', 'how much the street marquee and front glass fade so you see inside: 0 = not at all, 1 = fully gone'),
@@ -89,6 +92,7 @@ const SCHEMA = {
     ...cinemaFilters('off'),
     BUBSTYLE,
     BUBMODE,
+    bubtime(6),
     bool('screen', 'Screen always green', false, 'Look', 'a plain green screen all the time, never the pre-show slides'),
     pick('slidefade', 'How pre-show slides change', [['cross', 'Cross-fade'], ['seq', 'Fade out, then in']], 'cross', 'Look'),
     num('sitscale', 'Seated emote size', 0.5, 2, 0.05, 1.2, 'Look'),

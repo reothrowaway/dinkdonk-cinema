@@ -2791,6 +2791,7 @@
   const s0 = (w) => w.wait > 0 || !w.path[w.seg + 1];
 
   // ---------- speech ----------
+  let BUB_SECS = clamp(Number(q.get('bubtime')) || 6, 2, 30);   // seconds a bubble stays (panel: bubtime)
   function say(w, tokens) {
     dropBubble(w);
     const b = h('div', 'bub');
@@ -2805,8 +2806,8 @@
     w.bubChip = false;
     w.bubFresh = true;   // first placement snaps, later moves glide (placeBubble)
     w.bubAge = 0;
-    w.bubT = 6;
-    w.nameT = 6;
+    w.bubT = BUB_SECS;
+    w.nameT = BUB_SECS;
     if (w.sitting) { w.bounce = 1; turnNeighbours(w); spotlight(w); }
     w.idleT = 0;
     bubOrder.push(w);
@@ -3832,6 +3833,7 @@
     timedEvents: { get: () => timedEventsEnabled, set: (v) => { timedEventsEnabled = !!v; preshowEvents?.setEnabled(timedEventsEnabled); } },
     bubstyle: { get: () => BUB_STYLE, set: (v) => setBubStyle(v) },
     bubmode: { get: () => BUB_MODE, set: (v) => setBubMode(v) },
+    bubtime: { get: () => BUB_SECS, set: (v) => { BUB_SECS = clamp(Number(v) || 6, 2, 30); } },
     screen: { get: () => alwaysGreen, set: (v) => { alwaysGreen = !!v; applyPhase(); } },
     slidefade: { get: () => (SEQ_FADE ? 'seq' : 'cross'), set: (v) => setSeqFade(v === 'seq') },
     sitscale: { get: () => SIT_SCALE, set: (v) => { SIT_SCALE = clamp(Number(v) || 1.2, 0.5, 2); } },

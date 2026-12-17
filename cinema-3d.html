@@ -2097,6 +2097,7 @@
   // speech of someone not visible yet (still off screen, in the restroom) waits, so it can't push a
   // readable bubble out of the allowance (MAX_BUB on screen, ?bubbles=N; the oldest fades out for a new one)
   let MAX_BUB = clamp(Number(q.get('bubbles')) || 8, 2, 14);   // (panel settings can change it live)
+  let BUB_SECS = clamp(Number(q.get('bubtime')) || 5.5, 2, 30);   // seconds a bubble stays (panel: bubtime)
   function fadeOut(el) {
     const a = el.animate([{ opacity: el.style.opacity || 1 }, { opacity: 0 }], { duration: 280, easing: 'ease-out' });
     a.onfinish = () => el.remove();
@@ -2121,7 +2122,7 @@
     w.bubH = 0;
     b.style.opacity = '0'; w.bubO = '0';
     w.bubTail = null;
-    w.bubT = 5.5;
+    w.bubT = BUB_SECS;
     w.bubAge = 0;          // fades in over its first 0.25 s
     w.bubShown = false;    // first placement snaps; later moves glide (layoutBubbles)
     bubOrder.push(w);
@@ -8208,6 +8209,7 @@ void main() {
     bubstyle: { get: () => BUB_STYLE, set: (v) => setBubStyle(v) },
     bubmode: { get: () => BUB_MODE, set: (v) => setBubMode(v) },
     bubbles: { get: () => MAX_BUB, set: (v) => { MAX_BUB = clamp(Number(v) || 8, 2, 14); } },
+    bubtime: { get: () => BUB_SECS, set: (v) => { BUB_SECS = clamp(Number(v) || 5.5, 2, 30); } },
     pollscreen: { get: () => POLLSCREEN, set: (v) => setPollScreenOn(v) },
     pollzoomx: { get: () => POLL_ZX, set: (v) => { POLL_ZX = clamp(Number(v) || 1, 0.5, 2.5); rezoomPoll(); } },
     crowd: { get: () => CROWD, set: (v) => { CROWD = Number(v) === 0 ? 0 : clamp(Number(v) || 14, 4, 60); } },
