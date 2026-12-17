@@ -5706,3 +5706,9 @@ stills). Night summary for the owner: full-3D world with both rooms, live fly-th
 OBS setup (portable QA OBS), name tags/bubbles 1:1, events. Lobby look 32.9 -> 21.2 vs the approved render; look passes
 and animated lighting paused for the owner's feedback. RunPod port total $2.82 (balance $0.89). Codex 38%.
 Nothing live changed.
+Job 63 (session 01a281e1-…, ac8c6962): the three parity levers tested: roof edges with real casters (canary failed,
+rejected), local detail (kept: billboard lettering, rail bulbs), HDR + two reflection angles (rejected); 21.21 -> 21.18.
+Codex's approval review blocked uploading the unpublished scene to RunPod, so bakes ran locally ($0). Parity has
+levelled off at ~21 (from 32.9). Job 64 (dc40cb9d): Black Hole return on separate opaque marks (14/15 events passed
+the second reviewer; a natural-scatter follow-up is running). Job 65 started: the colder, darker outside (owner
+direction, after parity) with three strengths and a `?night=` switch, and the animated lights.
