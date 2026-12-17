@@ -37,9 +37,9 @@
     return strengths[room][preset] ?? (room === 'auditorium' ? 55 : 85);
   }
   function choosePreset(room, settings = {}, seed = '', nowMs = Date.now()) {
-    if (settings.filterDirector === false) {
-      if (settings.cinemaFilter === 'off') return 'off';
-      return /^(?:[0-9]|1[0-2])$/.test(String(settings.cinemaFilter)) ? Number(settings.cinemaFilter) : room === 'auditorium' ? 1 : 12;
+    // Off unless the panel turned the automatic director on (owner, 17 Dec 2026: filters off by default).
+    if (settings.filterDirector !== true) {
+      return /^(?:[0-9]|1[0-2])$/.test(String(settings.cinemaFilter)) ? Number(settings.cinemaFilter) : 'off';
     }
     const interval = intervalMs(settings);
     const key = seed + '/' + room;

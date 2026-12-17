@@ -50,7 +50,7 @@
         for (const [value, label] of options.options) preset.add(new Option(label, value));
       }
       const settings = values[page] || {};
-      automatic.checked = settings.filterDirector ?? true;
+      automatic.checked = settings.filterDirector ?? false;
       preset.value = automatic.checked ? '' : String(settings.cinemaFilter ?? options.def);
       if (seconds.getRootNode().activeElement !== seconds) seconds.value = settings.filterSeconds ?? 30;
       seconds.disabled = !automatic.checked;

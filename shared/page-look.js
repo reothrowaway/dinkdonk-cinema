@@ -179,7 +179,7 @@
     const preset = director.choosePreset(room,settings,'',now);
     if (release && (stage.dataset.cinemaFilter !== String(preset) || shownFrom !== room)) fadeTo(preset, room);
     else show(preset, room);
-    if (settings.filterDirector !== false) timer = setTimeout(update, Math.ceil(director.untilNextPreset(room, settings, '', now)));
+    if (settings.filterDirector === true) timer = setTimeout(update, Math.ceil(director.untilNextPreset(room, settings, '', now)));
   }
   function reapply() {
     if (fadeTarget) {   // finish a running fade at once, with the new screen state
