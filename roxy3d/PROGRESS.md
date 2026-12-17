@@ -5732,3 +5732,8 @@ one-source scene; `roxy3d/three/p69/PROMOTE.md` has the steps and rollback. Held
 art pack itself and Git LFS for `p63/lobby.glb` (114 MB, over GitHub's 100 MB file limit; LFS quota), because KTX2
 compression (needs a verified encoder download, owner's OK) would replace the PNG maps and shrink the 2.8 GB decoded
 texture memory before the final measurement round.
+Job 70 (f.k.a. memory, same session): texture memory cut with no new tools and no visible change (8 comparisons, worst
+region 0.04 vs a 0.5 limit; base color kept at full resolution): one room warmed 4.50 -> 3.11 GB, during the flight
+6.13 -> 4.51 GB, settled after the flight 6.13 -> 3.11 GB; +1.40 GB system RAM for the warm flight cache. Still likely
+too much next to OBS + a 4K decode on the 6 GB card: KTX2 compression needs the owner's OK to download the encoder
+(KTX-Software from Khronos). Waiting on the owner for that, the look verdict and promotion.
