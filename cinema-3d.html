@@ -1909,11 +1909,12 @@
   const recentFloats = [];   // [x, y, time] - floats close together stack upwards instead of overlapping
   function floatText(x, y, text, color, loud = false, feet = y + EH + 26, stand = 0) {
     const now = performance.now();
-    while (recentFloats.length && now - recentFloats[0][2] > 1500) recentFloats.shift();   // = animation length
+    const lifetime = modelRoom ? 1150 : 1500;
+    while (recentFloats.length && now - recentFloats[0][2] >= lifetime) recentFloats.shift();
     for (const [fx0, fy0] of recentFloats) if (Math.abs(fx0 - x) < 90 && Math.abs(fy0 - y) < 18) y = fy0 - 20;
     recentFloats.push([x, y, now]);
     if (glWorld) {
-      const effect={x,y,feet,stand,at:now,ms:1500,text,color,loud,remove(){this.done=true}};
+      const effect={x,y,feet,stand,at:now,ms:lifetime,callout:true,text,color,loud,remove(){this.done=true}};
       glEffects.push(effect);
       if (bodiesInGL()) return effect;
     }
@@ -3801,6 +3802,36 @@
   }
   function bodiesInGL() { return !!glWorld; }
   function worldAssets() { return wantWorld && (ART_DIR === 'out10t' || ART_DIR === 'out10x9'); }
+  // Pack the clear carpet between the ticket and snack counters, before
+  // the tree. v <= 5.85 leaves a tile to the back rope at v = 6.895.
+  // At a given screen y, u+v is fixed. Intersect that row with the
+  // rectangle and size the whole cast to fit, including wide emotes.
+  function returnMarks(count) {
+    const u0 = 4.7, u1 = 7.6, v0 = 4.92, v1 = 5.85;
+    for (let size = EH; ; size *= .95) {
+      const marks = [], gap = size * 1.32;
+      for (let y = OY + 30 * (u0 + v0) + gap / 4; y <= OY + 30 * (u1 + v1); y += gap) {
+        const sum = (y - OY) / 30;
+        const left = OX + 60 * (2 * Math.max(u0, sum - v1) - sum);
+        const right = OX + 60 * (2 * Math.min(u1, sum - v0) - sum);
+        const cols = 1 + Math.floor((right - left) / gap);
+        for (let i = 0; i < cols; i++) {
+          marks.push({ x: (left + right) / 2 + (i - (cols - 1) / 2) * gap, y, size });
+        }
+      }
+      if (marks.length >= count) {
+        marks.length = count;
+        const xs = marks.map(m => m.x);
+        return {
+          free: marks.reverse(), // farthest row leaves the claw first
+          left: Math.min(...xs) - size / 2, right: Math.max(...xs) + size / 2,
+          top: marks.at(-1).y - size, bottom: marks[0].y
+        };
+      }
+    }
+  }
+  let landings = null;
+
   function drawFigure(w, dt, t) {
     lobbyEvents?.syncGuestTravel(w);
     if (w.ambientTrip && w.ambientTrip.plan !== w.plan) w.ambientTrip = null;
@@ -3859,26 +3890,36 @@
       if (eventPose.floorBeat) { lift = 0; tilt = 0; sq = 1; st = 0; }
       lift += eventPose.lift; tilt += eventPose.tilt;
     }
-    // Let the claw eject its guests on the carpet side of the queue.
-    // The two ropes occupy v 6.895 to 7.905. Keep a full tile clear
-    // without changing anyone's actual queue slot or walking plan.
-    if (cam.show === 'black-hole' && !reducedMotion.matches && lobbyEvents?.performer(w) === 'black-hole') {
+    // Use the live cue's stagger and growth, but leave the prize chute
+    // immediately. Hold each mark until the last guest has landed.
+    let scale = eventPose?.scale ?? 1;
+    if (landings && lobbyEvents.inShow(w)) {
       if (eventPose?.scale === 0) w.glSwallowed = true;
-      if (w.glSwallowed && eventPose?.scale !== 0) {
-        const d=(x-OX)/60, u=((y-OY)/30+d)/2, v=u-d;
-        // Full clearance through both ends of the rope footprints
-        // (u 5.095 to 9.305), then feather in the open floor beyond.
-        const edge=clamp(Math.min(u-3.3,11.1-u)/.75,0,1);
-        // Keep a guest on the same side of the ropes for the return.
-        if (w.glLanding == null) w.glLanding = w.v > 7.9 ? 8.95 : 5.85;
-        const dv = w.glLanding>7.9 ? Math.max(0,w.glLanding-v) : Math.min(0,w.glLanding-v);
-        w.glReturn = edge*dv;
+      if (w.glSwallowed && !w.glLanding) {
+        // A departure or doorway can suspend the live pose. Don't
+        // briefly draw the full-size walker while it is still inside.
+        if (eventPose?.scale > 0) w.glLanding = landings.free.pop();
+        else scale = 0;
+      }
+      if (w.glLanding) {
+        const mark = w.glLanding, p = 1 - (1 - scale) ** 2;
+        x += (mark.x - x) * p;
+        y += (mark.y - y) * p - 36 * Math.sin(Math.PI * p);
+        scale *= Math.min(1, mark.size / Math.max(w.glWidth, w.glHeight));
+        lift = 0; tilt *= 1 - p; sq = 1; st = 0;
       }
     } else {
-      w.glSwallowed=false; w.glLanding=null;
-      if (w.glReturn) w.glReturn = Math.abs(w.glReturn)<.005 ? 0 : w.glReturn*Math.exp(-dt*5);
+      w.glSwallowed = false;
+      // Blend back to the real, still moving walker as the camera widens.
+      if (w.glLanding) {
+        const k = Math.min(1, (w.glLanding.release || 0) + dt * 1.4);
+        w.glLanding.release = k;
+        x += (w.glLanding.x - x) * (1 - k);
+        y += (w.glLanding.y - y) * (1 - k);
+        scale *= k * k + (1 - k * k) * Math.min(1, w.glLanding.size / Math.max(w.glWidth, w.glHeight));
+        if (k === 1) w.glLanding = null;
+      }
     }
-    if (w.glReturn) { x-=60*w.glReturn; y+=30*w.glReturn; }
     // Use the travel director's assigned order and gestures. Spread
     // the front and back chorus lines in projection once on their marks.
     if (cam.show === 'mirrorball' && w.el.dataset.eventWalk === 'mark' && lobbyEvents?.performer(w) === 'mirrorball') {
@@ -3893,7 +3934,7 @@
     } else w.danceSet = 0;
     w.x = x; w.y = y; w.lift = lift;
     if (wantWorld) {
-      w.glPose = { tilt, scale: eventPose?.scale ?? 1, sx: (2 - sq) * (1 + st), sy: sq * (1 - st * .6) };
+      w.glPose = { tilt, scale, sx: (2 - sq) * (1 + st), sy: sq * (1 - st * .6) };
       // Match SB.faceEmote. Keep the lettered MMMM variants in reading order.
       w.glFlip = w.em?.dataset.flip === 'true' && SB.emoteFacing(w.emName) !== 'front' && !/MMMM/i.test(w.emName);
       w.glOffer = w.el.classList.contains('umbrella-offer');
@@ -4073,6 +4114,10 @@
     if (cam.show === 'restroom-gag' && gag?.heartsFrom && !gag.out && glWorld?.project && !threeWorld?.controls?.manual) {
       const [x,y] = glWorld.project(gag.a,0);
       return [x-195,y-505,x+195,y+20];
+    }
+    if (cam.returnArea && !threeWorld?.controls?.manual) {
+      const {left, top, right, bottom} = cam.returnArea;
+      return [...toScreen(left - 6, top - 8), ...toScreen(right + 6, bottom + 6)];
     }
     const rect = lobbyEvents?.actionRect;
     if (!rect || !threeWorld?.controls?.manual) return rect;
@@ -7905,6 +7950,22 @@ void main() {
     }
     const show = !away && lobbyEvents?.status();
     const kind = cam.show = show?.event || '';
+    cam.returnArea = null;
+    if (kind === 'black-hole' && show.participants && !reducedMotion.matches) {
+      landings ??= returnMarks(show.participants);
+      if (show.seconds >= 9.8 && !director.spot) {
+        // Show the claw during ejection, then settle on the carpet.
+        cam.returnArea = landings;
+        [tx,ty] = P(7.7,6.35); tz = 2.85;
+        if (show.seconds >= 13.7) {
+          tx = (landings.left + landings.right) / 2;
+          ty = (landings.top + landings.bottom) / 2;
+          tz = Math.min(6.6, 1660 / (landings.right - landings.left), 870 / (landings.bottom - landings.top));
+          // Rejoin the live pullback before walking plans take over.
+          if (show.seconds >= 16) { tx = 960; ty = 540; tz = 1; }
+        }
+      }
+    } else landings = null;
     // The shared story clock starts after the trip. Follow the actual
     // gathering while it is still running, then hand off to the shot.
     if (kind && !reducedMotion.matches && !director.spot) {

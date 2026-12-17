@@ -305,7 +305,10 @@ export async function createLobbyWorld({room,art,world,lights,attach,held,grip,f
     // Keep scheduled door concealment and departure fades. A recruited
     // bystander must not inherit proximity fading on the next frame.
     const visibleAlpha=w.vis>=0?w.vis:w.alpha;
-    const alpha=proximity*(w.glRole && w.alphaT===1 && !w.thru ? 1 : visibleAlpha)*(w.glPose?.opacity??1);
+    // The return is a stage pose. Door and retirement fades continue
+    // on the underlying walker, never on a guest at a return mark.
+    const returning=w.glRole==='black-hole' && w.glLanding;
+    const alpha=returning ? 1 : proximity*(w.glRole && w.alphaT===1 && !w.thru ? 1 : visibleAlpha)*(w.glPose?.opacity??1);
     if(alpha<=0)return;
     const pose=w.glPose;
     if(!pose)return;
@@ -442,7 +445,9 @@ export async function createLobbyWorld({room,art,world,lights,attach,held,grip,f
         const scale=e.win?1.55:e.heart?1.7:1;
         items.push({texture:e.tex.handle,uv:unit,anchor:[x,e.feet],stand:e.stand,glFeatured:!!e.heart,x:x-e.width*scale/2+(e.drift||0)*p,
           y:(e.rise?e.y-e.rise*p:e.win?e.y-10*p:y)-32*scale,w:e.width*scale,h:64*scale,
-          z:1800,alpha:e.win?Math.min(1,t*10,(1-t)*8):Math.min(p/.15,(1-p)/.85)});
+          // Callouts stay legible until expiry. The next frame drops both
+          // the quad and its texture, without a translucent text tail.
+          z:1800,alpha:e.callout?1:e.win?Math.min(1,t*10,(1-t)*8):Math.min(p/.15,(1-p)/.85)});
       }
     }
   }
@@ -628,6 +633,7 @@ export async function createLobbyWorld({room,art,world,lights,attach,held,grip,f
     // by the first mark directly under the second one.
     const duel=clearLane && cast.length===2 && (cam.show==='quickdraw' || cam.show==='yee-vs-pepe') &&
       Math.abs(cast[0].x-cast[1].x)<220 && Math.abs(cast[0].y-cast[1].y)<80;
+    const carpet=directed && !controls.manual && cam.returnArea;
     const mid=duel?(cast[0].x+cast[1].x)/2:0;
     for(const w of items){
       if(hall||(!cast.length&&!w.glOverlap&&!w.glAside))continue;
@@ -653,10 +659,19 @@ export async function createLobbyWorld({room,art,world,lights,attach,held,grip,f
         const d=Math.hypot(dx/109,dy/76);
         overlap=Math.max(overlap,1-T.MathUtils.smoothstep(d,.38,1.05));
       }
+      // Reserve all rows together so an arriving walker can't step
+      // between the small returning guests while the camera pushes in.
+      if(carpet && !w.staff && !w.thru){
+        const half=(w.glWidth||0)/2+8;
+        const dy=Math.max(carpet.top-w.y,w.y-(w.glHeight||0)-carpet.bottom);
+        const k=1-T.MathUtils.smoothstep(dy,0,26);
+        left=Math.min(0,carpet.left-half-w.x)*k;
+        right=Math.max(0,carpet.right+half-w.x)*k;
+      }
       const aside=w.glAside||0;
       const goLeft=duel ? w.x<mid+Math.sign(-aside)*12 : aside<0 || (!aside && -left<right);
       const goal=left && right ? (goLeft?left:right) : 0;
-      const limit=duel?215:90;
+      const limit=duel || carpet ? 215 : 90;
       w.glAside=aside+(T.MathUtils.clamp(goal,-limit,limit)-aside)*(1-Math.exp(-Math.max(0,t-(w.glOverlapAt??t))/(duel?95:170)));
       if(!goal && Math.abs(w.glAside)<.1)w.glAside=0;
       const prev=w.glOverlap||0;
