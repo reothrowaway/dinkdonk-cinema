@@ -5833,3 +5833,11 @@ alternate url").
   - remote off-screen Edge: the page revealed with real chat;
   - the live cinema (8080) and the club sites still healthy.
 - **Redeploy after branch changes:** rebuild, re-upload to `/opt/dinkdonk-cinema-3d/next`, then swap and restart that service only.
+
+## 17 Dec 2026 · three.js port: owner remote-check fixes (Claude + Astra)
+
+From the owner's check of the hosted 3D copy (all on the `experimental/threejs-world` branch):
+- **Car roof line (Astra job 81):** a repeating shader highlight in `shared/three-traffic.js` put a white streak across moving car roofs. The highlight now follows the car body. Checked on all five types, both directions, the street spots and the flight.
+- **Cinema filters off by default:** `settings.js`, `obs-look-director.js`, `page-look.js` and `scene-filter-menu.js`. A manual pick or the automatic director still works. Live pages unchanged; the AGENTS rule still says on for live.
+- **New panel setting "How long a chat bubble stays":** 2-30 s, lobby 5.5 s and auditorium 6 s by default. Measured in the 3D lobby: median 3.0 s at 3 s and 12.0 s at 12 s.
+- **Hosted 3D instance redeployed:** only the 8 changed files, hashes match the build. The live hosted cinema was untouched.
