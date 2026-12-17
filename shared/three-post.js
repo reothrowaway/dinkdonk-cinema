@@ -27,7 +27,12 @@ export function roomPass(renderer,agx=null){
     uniform bool threshold;
     vec3 tap(float k){
      vec3 c=textureLod(image,coord+k*stepUV,0.).rgb;
-     return threshold?c*smoothstep(.018,.19,max(c.r,max(c.g,c.b))):c;
+     if(!threshold)return c;
+     // Both compositor lobes start from the linear image, before exposure.
+     float peak=max(c.r,max(c.g,c.b));
+     float bloom=.22*smoothstep(2.65,2.95,peak);
+     float fog=.045*smoothstep(3.05,3.35,peak);
+     return c*(bloom+fog);
     }
     void main(){
      vec3 color=.375*tap(0.)+.25*(tap(1.)+tap(-1.))+.0625*(tap(2.)+tap(-2.));
@@ -89,11 +94,24 @@ export function roomPass(renderer,agx=null){
     vec3 c=textureLod(src,coord,level).rgb;
     return c*smoothstep(.04,.40,max(c.r,max(c.g,c.b)));
    }
+   vec3 streaks(){
+    vec2 px=1./vec2(textureSize(src,0));
+    vec3 sum=vec3(0.);
+    for(int i=1;i<=4;++i){
+     float r=float(i);
+     for(int j=0;j<4;++j){
+      vec2 axis=vec2(j<2?1.:-1.,j==0||j==2?1.:-1.);
+      vec3 c=textureLod(src,coord+axis*r*px,0.).rgb;
+      sum+=c*smoothstep(4.85,5.15,max(c.r,max(c.g,c.b)))*pow(.74,r);
+     }
+    }
+    return sum*(.018/7.97);
+   }
    void main(){
     gl_FragDepth=texture2D(depthMap,coord).x;
     vec4 pixel=textureLod(src,coord,0.);
     vec3 glow=lobby
-      ? mix(texture2D(halo,coord).rgb,texture2D(core,coord).rgb,.66)
+      ? mix(texture2D(halo,coord).rgb,texture2D(core,coord).rgb,.76)+streaks()
       : .24*gather(2.)+.34*gather(3.)+.26*gather(4.)+.16*gather(5.);
     gl_FragColor=vec4(pixel.rgb*(lobby?1.:contact())+glow*strength,1.);
     if(lobby){
@@ -126,7 +144,7 @@ export function roomPass(renderer,agx=null){
     const bg=grade.uniforms.bg.value;
     if(part==='B')bg.setHex(0x171a20).lerp(corridor,T.MathUtils.smoothstep(camera.position.y,4,14));
     bg.multiplyScalar(Math.min(1,renderer.toneMappingExposure));
-    grade.uniforms.strength.value=aud?.26:.15;
+    grade.uniforms.strength.value=aud ? .26 : lobby ? 1 : .15;
     grade.uniforms.inv.value.copy(camera.projectionMatrixInverse);
     renderer.setRenderTarget(hdr);
     renderer.render(scene,camera);

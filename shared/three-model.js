@@ -359,7 +359,7 @@ export async function createThreeWorld({canvas,q,fail,art,shots,traffic,sirens,w
 
   const aud=q.get('room')==='aud',preview=!aud&&q.get('model')==='p1';
   const url=path=>new URL('roxy3d/three/'+path,document.baseURI);
-  const lobbyDir=aud?'route':'p52';
+  const lobbyDir=aud?'route':'p56';
   const lobbyUrl=url(preview?'lobby/lobby.glb':lobbyDir+'/lobby.glb'),audUrl=url('aud/aud.glb');
   const library=materialLibrary(renderer,aud?audUrl:lobbyUrl);
   const loader=new GLTFLoader().setKTX2Loader(library.ktx).setMeshoptDecoder(MeshoptDecoder);
@@ -379,8 +379,12 @@ export async function createThreeWorld({canvas,q,fail,art,shots,traffic,sirens,w
   const marquee=lobbyRoot.getObjectByName('Marquee');
   const cap=lobbyRoot.getObjectByName('CanopySnow');
   if(cap&&marquee)marquee.attach(cap);
-  const drift=lobbyRoot.getObjectByName('CanopyDrift');
-  if(drift&&marquee)marquee.attach(drift);
+  if(marquee){
+    for(const name of ['CanopyDrift','WinterCanopy','SillLamps0','SillLamps1','CanopyLenses']){
+      const piece=lobbyRoot.getObjectByName(name);
+      if(piece)marquee.attach(piece);
+    }
+  }
   const housing=lobbyRoot.getObjectByName('PollScreen')||lobbyRoot.getObjectByName('Poll');
   // Clear the nutcracker along the isometric ray without moving the poll
   // in the fixed projection. The picture follows the actual face in space.

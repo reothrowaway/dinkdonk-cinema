@@ -130,6 +130,7 @@ export function materialLibrary(renderer,glbUrl){
       const sampler=t=>({value:t||black});
       return new T.ShaderMaterial({...flags,toneMapped:true,
         defines:{...(data.phaseZero?{LINKED_LOBBY:1}:{}),
+          ...(spec.sills?{CLEAR_SILLS:1}:{}),
           ...(ink?{PRINTED:1}:{}),...(spec.finish?{['FINISH_'+spec.finish]:1}:{}),...(dim||name.startsWith('B-')?{THEATER:1}:{})},
         uniforms:{...uniforms,alpha:{value:flags.opacity},base:sampler(base),light:sampler(light),gloss:sampler(gloss),
           emit:sampler(emit),ink:sampler(ink),dimBase:sampler(dimBase),dimLight:sampler(dimLight),
@@ -229,7 +230,16 @@ export function materialLibrary(renderer,glbUrl){
            diffuse=color*4.*decodeMap(illumination,lightUV)*gain;
            // Retain the baked shading on the individual materials. Some
            // miniature bulbs are smaller than a texel on the emission sheet.
-           #ifdef FINISH_firlight
+           #ifdef CLEAR_SILLS
+            // The snow shell was wrapping over the bottom of the glass, above the wet sill.
+            if(local.y<.27&&abs(local.z-9.)<.145&&local.x>2.91&&local.x<13.09)discard;
+           #endif
+           #ifdef FINISH_vestibule
+            // The amber glass uses a transparent mix. Preserve its emitting lobe on thin panes.
+            if(abs(local.z-9.)<.025&&local.x>=2.99&&local.x<=13.01&&local.y<1.98){
+             glow=max(glow,emitGain*.62*vec3(1.,.43,.075));
+            }
+           #elif defined(FINISH_firlight)
             glow=max(glow,emitGain*vec3(5.,2.05,.44));
            #elif defined(FINISH_redglass)
             diffuse*=vec3(16.,.3,.16);
@@ -246,10 +256,13 @@ export function materialLibrary(renderer,glbUrl){
            #elif defined(FINISH_cyan)
             glow=max(glow,emitGain*vec3(.6,2.4,3.8));
            #elif defined(FINISH_festive)
-            glow*=1.85;
+            glow*=1.35;
+           #elif defined(FINISH_sculpt)
+            // Same layered-snow response on the newly charted powder.
+            diffuse*=vec3(1.48,1.34,1.49);
            #elif defined(FINISH_snow) || defined(FINISH_ridge)
             // Compensate for absorption in the layered snow material.
-            diffuse*=vec3(1.32,1.38,1.51);
+            diffuse*=vec3(1.43,1.45,1.74);
            #elif defined(FINISH_masonry)
             diffuse*=vec3(.72,.60,.60);
            #elif defined(FINISH_asphalt)
