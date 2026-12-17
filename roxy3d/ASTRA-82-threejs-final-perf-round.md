@@ -1,4 +1,4 @@
-# Astra job 82: three.js world: the final measurement round (17 Dec 2026)
+# Perf round 82 (Opus agent, owner 17 Dec 2026: "perf can be done by opus since usage is lower"): three.js world: the final measurement round
 
 Resume of the job 68-81 session. The owner: "let's start with the perf round". This is the one measurement round on
 the finished 3D world (AGENTS: "Measure the finished version, not the drafts"), compared with today's live pages, and
