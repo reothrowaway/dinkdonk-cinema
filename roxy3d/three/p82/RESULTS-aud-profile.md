@@ -40,3 +40,21 @@ Open: cut the upload volume itself (re-upload fewer pose changes per second, for
 at a lower emote frame rate), then re-measure with the same tour.
 
 Presented-frame counts from the trace are not usable with the off-screen window (the compositor drops its frames).
+
+## Follow-up: big emote store re-test and swap fix (17 Dec 2026)
+
+| Run (short tour, uncapped) | Store | GPU ms/frame | Renderer CPU ms/frame | GPU-process CPU ms/frame | Gaps >50 ms | Page VRAM peak |
+|---|---|---|---|---|---|---|
+| t6 base | 4096 | 9.46 | 11.1 | 15.6 | 226 | 3.0 GB |
+| t8 base | 4096 | 9.32 | 14.1 | 15.5 | 101 | 2.4 GB |
+| t6 big | 8192 | 9.97 | 8.2 | 20.2 | 87 | 3.1 GB |
+| t8 big | 8192 | 9.63 | 11.0 | 19.6 | 51 | 4.15 GB (two big sheets alive) |
+| t9 big + swap fix | 8192 | 9.60 | 9.8 | 19.4 | 229 | 3.1 GB |
+| t10 base + swap fix | 4096 | 8.76 | - | - | 361 | 2.8 GB |
+
+- The big store is not a measured gain: GPU-process CPU +4 ms and GPU +0.3 ms per frame, renderer CPU -2.5 ms. It stays
+  opt-in (`?emoteatlas=8192`).
+- The long-gap count swings 101-361 between runs of the same build, so under uncapped GPU saturation it is not a usable
+  metric. Judge by GPU ms and CPU ms per frame.
+- Kept: the face-bank swap frees the old sheet at once (`dispose()` in `gl-emotes.js`, `three-faces.js`), so at most two
+  sheets are ever alive; an 8192² sheet warms its successor only at 95 % full.

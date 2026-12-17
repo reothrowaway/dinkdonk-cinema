@@ -271,6 +271,8 @@
   function create(gl, { cellH = 128, tag = 'gl-emotes', budget = 3.5, size, retainPoses = false, timeout = 6000 } = {}) {
     // 4096² streaming by default: the 8192² pose store costs ~270 MiB more VRAM and the owner's 6 GB card runs near full
     // on stream (job 38); it saved ~5 % CPU per draw at 30 fps (Claude, 16 Dec 2026). ?emoteatlas=8192 opts in.
+    // (17 Dec 2026, 3D auditorium: 8192² re-tested uncapped; uploads ~0 but GPU-process CPU +4 ms and GPU +0.3 ms per frame,
+    // long gaps not reliably fewer, so it stays opt-in.)
     const ATLAS = retainPoses && q.get('emoteatlas') === '8192' && gl.getParameter(gl.MAX_TEXTURE_SIZE) >= 8192 ? 8192 : 4096;
     // The auditorium can keep previously drawn poses on the GPU. Reserve
     // the final fifth for new faces and fall back to streaming as it fills.
@@ -290,7 +292,7 @@
       if (h > cv.height) cv.height = h;
     }
     const ctx = cv.getContext('2d', { willReadFrequently: true });
-    let ax = 0, ay = 0, rowH = 0, full = false, mipDirty = true;
+    let ax = 0, ay = 0, rowH = 0, full = false, mipDirty = true, dead = false;
     // Cache prepared, premultiplied mip chains only for poses actually drawn.
     // Eviction costs a repaint, never a lost frame. Shots have a smaller budget.
     const maxBytes = (size ? 32 : 512) * 1024 * 1024;
@@ -319,10 +321,12 @@
       return at;
     }
     function enqueue(key, run) {
+      if (dead) return;
       jobs.push({ key, run });
       if (jobs.length === 1) requestAnimationFrame(drain);
     }
     function drain() {
+      if (dead) return;
       const deadline = performance.now() + budget;
       do {
         const { key, run } = jobs[0];
@@ -441,6 +445,7 @@
           return levels;
         }
         function paint(slot, index, pose = list[index]) {
+          if (dead) return;
           slot.index = index;
           gl.bindTexture(gl.TEXTURE_2D, tex);
           if (!dynamic) {
@@ -534,6 +539,7 @@
     function custom(key, w, h, scale, draw) {
       const v = infos.get(key);
       if (v !== undefined) return v;
+      if (dead) return null;
       const cw = Math.ceil(w * scale), ch = Math.ceil(h * scale);
       const at = place(cw, ch);
       if (!at) { full = true; infos.set(key, null); return null; }
@@ -559,7 +565,7 @@
       return inf.current ? inf.current(phase, now) : inf.frames[0];
     }
     function flushMips() {
-      if (!mipDirty) return;
+      if (!mipDirty || dead) return;
       gl.bindTexture(gl.TEXTURE_2D, tex);
       gl.generateMipmap(gl.TEXTURE_2D);
       mipDirty = false;
@@ -581,7 +587,13 @@
         });
       } finally { gl.bindFramebuffer(gl.FRAMEBUFFER, old); gl.deleteFramebuffer(fb); }
     }
-    return { tex, info, ensure, custom, frameOf, flushMips, cellCoverage, entries: infos, side: ATLAS,
+    // Free the sheet now: late decodes and pose changes skip it instead of writing into it (faceBank swaps).
+    function dispose() {
+      if (dead) return;
+      dead = true; jobs.length = 0; cache.clear(); cachedBytes = 0;
+      gl.deleteTexture(tex);
+    }
+    return { tex, info, ensure, custom, frameOf, flushMips, cellCoverage, dispose, entries: infos, side: ATLAS,
       stats: () => ({ entries: infos.size, cachedBytes, scratch: cv.width * cv.height * 4, full, used: ay + rowH }) };
   }
   function probeCheck(names, sleepers) {

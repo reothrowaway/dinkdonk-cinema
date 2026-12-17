@@ -22,7 +22,8 @@ export function faceBank(gl,create){
     }
     const {full,used}=current.stats();
     if(!warming){
-      if((!full && used<current.side*.85)||performance.now()<retryAt)return;
+      // An 8192² sheet warms its successor only when nearly full: two big sheets cost ~680 MiB (Claude, 17 Dec 2026).
+      if((!full && used<current.side*(current.side>4096?.95:.85))||performance.now()<retryAt)return;
       warming=sheet();
     }
     for(const actor of cast){
@@ -31,7 +32,9 @@ export function faceBank(gl,create){
     }
     if(pending(warming))return;
     warming.flushMips();
-    retired=current;
+    // Free the old sheet at once when it can be disposed, so at most two sheets are alive at any time.
+    if(current.dispose)current.dispose();
+    else retired=current;
     current=warming;
     warming=null;
     cycles++;
