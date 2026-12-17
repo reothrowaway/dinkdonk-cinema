@@ -402,6 +402,14 @@ export async function createThreeWorld({canvas,q,fail,art,shots,traffic,sirens,w
     if(/ \| (train |reindeer |rooftop Santa|street snowman|falling icicle )/.test(o.userData.source))o.visible=false;
   });
   removeRunoff(lobbyRoot);
+  // The retired L30 BRIDGE OUT prop is still part of the static export.
+  // Its feet overlap the separate walkable snow. Keep the snow and cable.
+  if(!aud&&!preview&&q.get('bridge')!=='1'){
+    lobbyRoot.getObjectByName('Static')?.traverse(o=>{
+      if(o.isMesh&&/^doors-[678]-solid$/.test(o.material.name))
+        splitDetail(o,null,null,(x,y,z)=>x>4.14&&x<5.6&&z>13.85&&z<14.21&&y>=0&&y<1.23);
+    });
+  }
   if(!aud&&!preview)canopyDetails(lobbyRoot,marquee);
   const lights=!aud&&!preview?lobbyLights(lobbyRoot,q,art):null;
   if(lights){

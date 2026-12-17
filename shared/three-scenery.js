@@ -61,17 +61,32 @@ export async function createScenery(gl,state,fail,room){
     canvas.width=canvas.height=1;
     return tex;
   }
-  async function load(url,backup){
+  async function load(url,backup,snowman){
     let res=await fetch(url);
     if(!res.ok&&backup&&backup!==url)res=await fetch(backup);
     if(!res.ok)throw Error('missing scenery '+url);
     const b=await createImageBitmap(await res.blob(),{premultiplyAlpha:'premultiply'});
-    try{return trimmed(b,url)}finally{b.close()}
+    try{
+      if(!snowman)return trimmed(b,url);
+      // The upright actor uses a prelit sheet. Scatter a little window
+      // light along the right shoulder and snowball, keeping its alpha.
+      const canvas=new OffscreenCanvas(b.width,b.height),ctx=canvas.getContext('2d');
+      ctx.drawImage(b,0,0);
+      ctx.scale(b.width/167,b.height/162);
+      ctx.globalCompositeOperation='source-atop';
+      for(const [x,y,r] of [[97,51,13],[104,76,19],[109,96,23]]){
+        const rim=ctx.createRadialGradient(x,y,0,x,y,r);
+        rim.addColorStop(0,'rgba(255,215,164,.36)');
+        rim.addColorStop(1,'rgba(255,215,164,0)');
+        ctx.fillStyle=rim;ctx.fillRect(x-r,y-r,2*r,2*r);
+      }
+      return trimmed(canvas,url);
+    }finally{b.close()}
   }
   function prepare(spec){
     if(!spec||assets.has(spec))return;
     const url=spec.url||dir+(spec.file_2x||spec.file);
-    if(!textures.has(url))textures.set(url,load(url,spec.file&&dir+spec.file));
+    if(!textures.has(url))textures.set(url,load(url,spec.file&&dir+spec.file,spec===state.winter.snow?.specs.up));
     const a={};
     assets.set(spec,a);
     return textures.get(url).then(tex=>a.tex=tex);

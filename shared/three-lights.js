@@ -383,6 +383,45 @@ export const nightShader=`
           beamLight*(.22+.78*wet)*mix(.48,1.,surface);
  }
  #endif
+ // Light returned from the glass lobby, entrance bulbs, shop windows
+ // and two lampposts. Each source dies away independently along the curb.
+ float spillAt(float delta,float spread){
+   float t=delta/spread;
+   return exp(-t*t);
+ }
+ vec3 frontage(float x,float z){
+   float glass=smoothstep(2.48,3.8,x)*(1.-smoothstep(12.55,13.7,x));
+   float window=.82+.18*spillAt(fract((x-3.)/.83)-.5,.28);
+   float shop=spillAt(x+3.69,2.32)+.72*spillAt(x+6.05,1.14);
+   float post=spillAt(x+4.35,1.17)+.77*spillAt(x-5.07,1.18);
+   float porch=spillAt(x-9.48,2.17)*canopyReturn(x);
+   float rim=spillAt(fract((x-7.35)*23./4.30+.5)-.5,.23);
+   float sill=spillAt(z-9.18,1.73);
+   return vec3(1.,.693,.441)*sill*(glass*window+.75*shop)
+        + vec3(1.,.81,.55)*post*spillAt(z-10.11,1.13)
+        + vec3(1.,.635,.35)*porch*(.67+.12*rim)*spillAt(z-10.14,.91);
+ }
+ // Sparse grains in surface coordinates. Widen subpixel crystals while
+ // reducing their energy at wide, keeping them fixed through a zoom.
+ float crystals(vec2 coords){
+   vec2 st=coords*12.;
+   vec3 k=fract(floor(st).xyx*vec3(.1031,.103,.0973));
+   k+=dot(k,k.yzx+33.33);
+   vec3 h=fract((k.xxy+k.yzz)*k.zyx);
+   float pixel=clamp(length(fwidth(st)),.045,.52);
+   vec2 d=fract(st)-.25-.5*h.xy;
+   return smoothstep(.82,.99,h.z)*exp(-dot(d,d)/(.009+.32*pixel*pixel))/(1.+14.*pixel*pixel);
+ }
+ vec3 powderLight(vec3 p,vec3 light,vec3 n,float grain){
+   // The shaded sides retain the blue sky. A broad scattering lobe
+   // wraps over the top of each mound, with a tighter grazing sheen.
+   float cap=smoothstep(-.28,.97,n.y-.24*n.z);
+   float soft=.22+.72*cap+.10*sin(16.*p.x+19.*p.z+sin(28.*p.z));
+   vec3 a=abs(n);
+   vec2 plane=a.y>=max(a.x,a.z)?p.xz:(a.x>a.z?p.zy:p.xy);
+   float sparkle=crystals(plane)*grain;
+   return light*(soft+sparkle)+vec3(.48,.57,.81)*light.r*(.21+sparkle);
+ }
  vec3 illuminate(vec3 bounce,vec3 glow){
    vec3 p=site;
    float x=p.x,y=p.y,z=p.z;
@@ -509,6 +548,70 @@ export const nightShader=`
        ambient+=zone*vec3(.084,.033,.009)*gate*canopyReturn(x);
      }
    }
+   #if defined(CURB_DRIFTS) || defined(FINISH_walksnow) || defined(WET_PAVING) || defined(FINISH_asphalt)
+     if(x>-8.&&x<14.&&z>8.85&&z<16.31&&y>-.025&&y<.421){
+       vec3 warm=frontage(x,z);
+       #ifdef CURB_DRIFTS
+         if(z>10.13&&z<10.89&&y>.012){
+           vec3 n=normalize(cross(dFdx(p),dFdy(p)));
+           float crest=smoothstep(.005,.235,y);
+           float cover=smoothstep(.005,.068,bounce.r+bounce.b);
+           float west=1.-smoothstep(-1.,1.,x);
+           float apron=spillAt(x-9.78,2.32);
+           vec3 local=warm*mix(vec3(1.),vec3(2.35,2.04,1.67),west);
+           ambient+=powderLight(p,local,n,11.)*cover*(.054+.37*crest)*(1.-.66*apron);
+         }else if(z>13.26&&z<14.08&&y>.017){
+           float lamp=spillAt(x-4.3,1.12)+spillAt(x+2.,1.12)+spillAt(x-10.2,1.12);
+           float arc=.5+.5*cos(1.63*x);
+           vec3 fill=vec3(.158,.116,.099)*(.68+.34*arc+.55*lamp);
+           vec3 n=normalize(cross(dFdx(p),dFdy(p)));
+           ambient+=powderLight(p,fill,n,8.)*smoothstep(.005,.19,y);
+         }else if(z>10.88&&z<11.18){
+           ambient+=warm*.095*smoothstep(.012,.083,y);
+         }
+       #elif defined(FINISH_asphalt)
+         ambient+=warm*.052*(1.-smoothstep(10.6,11.05,z));
+       #else
+         if(z<10.52&&y<.038){
+           // Taper individual lamp footprints before they can form stripes.
+           float u=(x-3.1)/.187;
+           float sill=spillAt(u-round(u),.28)*spillAt(z-9.145,.093);
+           float under=spillAt(z-9.155,.24);
+           float post=spillAt(x-5.07,.62)*spillAt(z-9.79,.49);
+           float front=smoothstep(2.99,3.15,x)*(1.-smoothstep(12.81,13.,x));
+           float glass=front*(1.-smoothstep(8.33,8.54,x)+smoothstep(10.55,10.77,x));
+           float near=spillAt(x-9.55,2.3);
+           float grout=smoothstep(.012,.09,bounce.r+bounce.b);
+           float curb=smoothstep(9.71,10.46,z);
+           vec3 light=warm*vec3(1.,.85,.61)*(.08+.058*front+.23*curb*near);
+           light+=vec3(1.,.45,.115)*(glass*(under*.17+.68*sill)+.26*post);
+           light+=vec3(.21,.079,.026)*near*spillAt(z-9.52,.34);
+           ambient+=grout*(light+warm*crystals(p.xz)*1.7);
+         }else if(z>13.64){
+           float lamps=spillAt(x-4.3,.62)+spillAt(x+2.,.62)+spillAt(x-10.2,.62);
+           float chain=spillAt(fract((x+.08)/.29)-.5,.3)*spillAt(z-16.11,.16);
+           float band=spillAt(z-15.67,.88);
+           ambient+=vec3(.105,.066,.037)*band*(.32+.59*chain+lamps+3.*crystals(p.xz));
+         }
+       #endif
+     }
+   #endif
+   #if defined(FINISH_ridge) || defined(FINISH_snow) || defined(FINISH_sculpt)
+     if(z>8.85&&z<10.45&&y>1.27&&y<1.84&&x>-.34&&x<3.14){
+       float ends=spillAt(x-2.59,.48)+.48*spillAt(x-.08,.49);
+       float cord=spillAt(z-9.23,.56);
+       float lip=smoothstep(1.31,1.51,y);
+       vec3 light=vec3(.28,.19,.79)*(1.-.52*ends)+vec3(1.,.285,.12)*(1.73*ends+.32*cord);
+       ambient+=powderLight(p,light,normalize(cross(dFdx(p),dFdy(p))),8.)*(.35+.65*lip);
+     }else if(z>16.24&&z<17.87&&y>1.06&&y<2.48){
+       float contact=spillAt(z-16.68,.46)*(.81+.19*cos(3.2*x));
+       ambient+=powderLight(p,vec3(.8,.24,.21)*contact,normalize(cross(dFdx(p),dFdy(p))),7.);
+     }else if(x<-.17&&x>-6.7&&z>8.1&&z<9.46&&y>.5&&y<3.72){
+       float edge=spillAt(z-8.94,.51);
+       float lights=.68+.32*sin(7.*x+1.4);
+       ambient+=powderLight(p,vec3(.56,.216,.269)*edge*lights,normalize(cross(dFdx(p),dFdy(p))),8.);
+     }
+   #endif
    if(z>-.18&&z<0.&&y>3.938&&y<3.98&&min(abs(x-.629),abs(x-2.4392))<.084)
      glow=max(glow,vec3(4.5,5.,6.));
    if(x>5.1&&x<6.2&&z>3.32&&z<4.2){

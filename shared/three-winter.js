@@ -1,5 +1,27 @@
 import * as T from 'three';
 
+// Only the foot and lower shaft of the cafe streetlight survived in
+// HouseLights. Continue that shaft to the original square lantern.
+function cafeLamp(root){
+  const lamp=new T.Group();
+  lamp.name='CafeLamp';
+  lamp.position.set(-4.35,0,9.725);
+  const metal=new T.MeshBasicMaterial({color:0x49332a});
+  const glass=new T.ShaderMaterial({
+    vertexShader:`void main(){gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}`,
+    fragmentShader:`void main(){gl_FragColor=vec4(9.,5.3,1.75,2.);}`
+  });
+  function section(y,top,bottom,height,sides,material){
+    const piece=new T.Mesh(new T.CylinderGeometry(top,bottom,height,sides),material);
+    piece.position.y=y;lamp.add(piece);
+  }
+  section(1.071,.019,.025,.59,8,metal);
+  section(1.363,.119,.078,.037,4,metal);
+  section(1.474,.174,.114,.19,4,glass);
+  section(1.595,.034,.187,.055,4,metal);
+  root.add(lamp);
+}
+
 // Lamp centers measured on the Christmas mesh. Width is the full halo
 // diameter in room units, so the footprints grow with the camera.
 export async function winterDetails(root,marquee,lights,url,fade){
@@ -7,6 +29,13 @@ export async function winterDetails(root,marquee,lights,url,fade){
   const res=await fetch(url('p72/lenses.json'));
   if(!res.ok)throw Error('Missing winter lamp positions');
   const lamps=await res.json(),pixels={value:540},canopyFade={value:1};
+  cafeLamp(root);
+  // Glass-front sill bulbs belong to the same fade as the marquee.
+  for(let i=0;i<53;i++){
+    const x=3.1+i*.187;
+    if(i<=28||i>=41)lamps.push([x,.173,9.12,.32,.78,4]);
+  }
+  lamps.push([-4.35,1.474,9.73,.88,.88,-1],[5.07,2.475,10.37,.68,.89,-1]);
   for(const canopy of [false,true]){
     const pos=[],data=[],fir=[];
     for(const [x,y,z,size,power,group] of lamps){
@@ -125,6 +154,12 @@ async function snowRolls(root,marquee,url,fade,rimSpill){
           vec3 snow=sky*(canopy?1.14:.62)+warm+vec3(.12,.08,.113)*edge;
           if(canopy)spill*=mix(rimSpill.x,rimSpill.y,smoothstep(7.5,11.5,p.x));
           snow+=spill*vec3(1.61,1.06,.93)*(canopy?.54+1.25*crest:1.48+.38*crest)/(1.+.5*spill.r);
+          if(canopy){
+            float d=abs(p.z-10.17);
+            float bulb=fract((p.x-7.35)*23./4.30+.5)-.5;
+            float glow=exp(-6.*d)*(.36+.64*exp(-16.*bulb*bulb));
+            snow+=vec3(1.,.45,.19)*glow*mix(rimSpill.x,rimSpill.y,smoothstep(7.5,11.5,p.x));
+          }
           gl_FragColor=vec4(snow*(frost+.028*sin(58.*p.x+sin(28.*p.z))+.022*sin(73.*p.z+2.*sin(18.*p.x))),alpha);
         }`
     });

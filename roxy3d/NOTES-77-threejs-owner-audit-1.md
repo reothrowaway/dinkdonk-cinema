@@ -28,3 +28,39 @@ The first development probe fell back to the regular page on a shader compile er
 Closed the isolated Edge contexts and stopped server PID 39424 and relay PID 49704. Verified zero recorded PIDs, zero listeners on 18785 and 18786 and no test profiles. Weekly usage was 51%. No speed tests, live page edits, commit or PROGRESS change.
 
 STATUS: COMPLETE - Astra 77 round 1 applied locally and checked in off-screen Edge.
+
+## 17 Dec 2026 | Follow-up to d22dfb41 | Warm light on snow
+
+The owner narrowed the road comparison to the light that reaches the snow. I used the regular side of the wide, entrance, street-left, tree-claw and road comparisons as the target for each pool. I kept the 3D night exposure, sky, road reflections, cold roofs outside the pools, vehicle lights and airborne snow settings from round 1.
+
+- In shared/three-materials.js and shared/three-lights.js the curb banks use three solid mesh materials. They had missed the snow shading. The new local light follows the glass, marquee, shop windows, street lamps and opposite string lights. The tops of the mounds catch more light than the sides. Surface grains stay in world coordinates through zooms. The sidewalk has individual contact spots at the sill. The asphalt contribution fades out by z = 11.05, just beyond the lobby curb.
+- In shared/three-winter.js the marquee snow catches the bulbs along its edge. Added sill halos and restored the upper shaft and lantern above the existing café post. The export stopped partway up the shaft. In shared/three-scenery.js the upright snowman picks up a little warm light on the window side when its texture loads. The source sheet, silhouette and animation are unchanged.
+- The black board in the left lane view was the L30 BRIDGE OUT prop still in the static model. The regular page gates the joke on `?bridge=1`. In shared/three-model.js the default lobby now removes those triangles while retaining the separate snow and string-light fence. The opt-in path is unchanged and was not exercised.
+
+### Review
+
+[Progress pictures](three/p77/astra2/) start with the previous road and the first pass at wide, shelter and snowman. The next passes softened the sidewalk stripes, extended the shelter light over the drift, restored the café lantern and reduced stretched glints on steep faces. One intermediate probe hit a locked screenshot while making thumbnails. The repeat completed before making the final captures.
+
+[Labeled pairs](three/p77/astra2/out/pairs/) cover wide, 4-entrance, 5-street-left, 7-tree-claw, 9-road and 10-snow. The last spot is a 4.2× view of the snowman, sill, curb and lamp. The others use the original 2.5× spots. Separate crops come from the wide frames. The original 4K screenshots and logs are in [out](three/p77/astra2/out/). The pages ran sequentially in isolated off-screen headful Edge profiles with everyone=1 and real chat on 18785/18786. The regular wide was quiet with zero nonstaff figures at the sample. Chat arrived during the zooms. Moving actors, traffic, flakes and lamp phases differ between shots.
+
+### Final checks
+
+Reviewed all 11 pairs. The final 3D wide had 18 nonstaff figures and the 3D world active. Neither final capture logged a page or shader error with the existing f_decodeMap filter. The zoom targets matched and the largest sampled translation difference was 0.66 CSS pixels at the entrance. The five JS files passed node --check and the diff passed git diff --check.
+
+Median sRGB in small patches of the original 3840 ? 2160 captures, measured with [samples.cjs](three/p77/astra2/samples.cjs). A passing figure covered the sill pavement sample in the final road zoom, so I judged that spot from the snow close-up.
+
+| Patch | Regular | d22dfb41 | Final 3D |
+| --- | --- | --- | --- |
+| Glass-front bank | 154/147/146 | 118/117/123 | 160/153/151 |
+| Opposite bank by the string lights | 120/111/112 | 35/46/59 | 118/112/115 |
+| Caf? lamp | 255/253/235 | 65/67/69 | 254/245/233 |
+| Shelter center | 178/169/210 | 63/75/108 | 176/168/203 |
+| Road away from curb | 84/86/92 | 31/41/52 | 31/41/52 |
+| West roof away from lights | 107/118/173 | 25/44/83 | 25/44/83 |
+| East roof away from lights | 30/72/97 | 8/24/40 | 8/24/40 |
+
+The bank faces are still more angular in 3D and the regular shot has denser falling flakes. The shelter end is a little cooler and the caf? bank a little dimmer in 3D. A dark seam between foreground roof sections remains below the left run of lights. It is separate from the removed board.
+
+Closed the isolated Edge instances and stopped the server and relay by PID (35900 and 24972). Checked all recorded PIDs, both listeners and test profiles were gone. Weekly usage was 52%. No speed tests, live file edits, PROGRESS edits or commit.
+
+STATUS: COMPLETE - Astra 77 snow follow-up applied locally and verified in off-screen Edge.
