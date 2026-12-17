@@ -5717,3 +5717,10 @@ Job 64 follow-up (d8a611df): Black Hole return scattered naturally (45 guests, r
 at 14.45) and the animated lights (light-loop phases, marquee chase, searchlights, jukebox/TV, claw, poster bulbs);
 picture sent to the owner. Job 66 (checklist pass 2 vs the live rooms, behavior gaps fixed, 3D-look-only differences
 marked accepted) running.
+Job 66 (56da0187): checklist pass 2: 20 same, 22 accepted 3D-look differences, 4 deliberate staging choices, 0
+missing; name sizing in close-ups and the poll's suggestion prompts/stamps restored. Job 67 (report only,
+`roxy3d/three/p67/REPORT.md`): 30-min real-chat soak without page errors; 7 high / 4 medium / 1 low: texture-cache keeps
+failed loads (Claude verified), WebGL loss restores the wrong room, missing layout leaves a dead auditorium, both
+builders and hosted auth can't run the world, the panel's hard cuts target the legacy bridge, events can run in the
+hidden room, plus outro/shot-readiness/backlog/atlas/retention issues. Promotion on hold. Job 68 fixing the code
+findings; distribution, hosted and panel/bridge changes listed for promotion (owner's call).
