@@ -5699,3 +5699,10 @@ auditorium 1 / 6 / 0; fixed populated poll scrolling, close-up emote sampling, m
 Infinity Foyer doors, Marquee Photo shutter; all 15 released events run with real chat (clips in `roxy3d/three/p59/clips/`).
 Job 60 (same session): fix cast visibility, world-anchored effects, props/street, auditorium visibility; frames for
 the second reviewer. Animated lighting waits for the owner's look feedback.
+Jobs 60-62 (same session, de28b5a2, 7834c9ec, 66919252): checklist fixes and two rounds of event fixes after a
+second reviewer at stream size (AGENTS rule): 3/15 -> 11/15 pass, then the last four (black hole return, Pepe vs Yee
+marks, Quickdraw duelists, Beach Ball push-in) and the bystander darkening fixed in job 62 (Claude checked the p62
+stills). Night summary for the owner: full-3D world with both rooms, live fly-through, live T1-T3, film hole, one-scene
+OBS setup (portable QA OBS), name tags/bubbles 1:1, events. Lobby look 32.9 -> 21.2 vs the approved render; look passes
+and animated lighting paused for the owner's feedback. RunPod port total $2.82 (balance $0.89). Codex 38%.
+Nothing live changed.
