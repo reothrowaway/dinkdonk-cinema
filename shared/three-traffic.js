@@ -15,16 +15,21 @@ function finish(source,bus,lights){
     name,side:T.DoubleSide,transparent:glass,depthWrite:!glass,
     uniforms:{coloring:{value:color},radiance:{value:emissive},coat:{value:coat},
       cabin:{value:cabin},coach:{value:bus},glazing:{value:glass},parallelView:lights.uniforms.parallelView},
-    vertexShader:`varying vec3 site,body;
+    vertexShader:`varying vec3 site,body,offset;
+      uniform bool coach;
       void main(){
         site=(modelMatrix*vec4(position,1.)).xyz;
         body=position;
+        offset=mat3(modelMatrix)*(position*(coach?vec3(.1,0.,.46):vec3(.37,0.,.86)));
         gl_Position=projectionMatrix*viewMatrix*vec4(site,1.);
       }`,
-    fragmentShader:`varying vec3 site,body;
+    fragmentShader:`varying vec3 site,body,offset;
       uniform vec3 coloring,radiance;
       uniform float coat,parallelView;
       uniform bool cabin,coach,glazing;
+      float shine(vec3 ray,vec3 source){
+        return pow(max(0.,dot(ray,normalize(source))),5.);
+      }
       void main(){
         vec3 n=normalize(cross(dFdx(site),dFdy(site)));
         vec3 axis=vec3(viewMatrix[0][2],viewMatrix[1][2],viewMatrix[2][2]);
@@ -34,8 +39,21 @@ function finish(source,bus,lights){
         float gate=exp(-.29*(x-9.45)*(x-9.45));
         float shop=exp(-.24*(x+3.72)*(x+3.72));
         float pole=exp(-.92*(x-5.06)*(x-5.06));
-        float key=max(0.,dot(n,normalize(vec3(-.34,.83,.47))));
-        vec3 spill=vec3(1.,.51,.21)*(.49*gate+.38*shop+.72*pole);
+        // Bend the reflected normal around the car, including when it
+        // turns on the route. Keep the actual panel edges from the mesh.
+        float top=max(0.,n.y);
+        float shoulder=1.-smoothstep(0.,.32,abs(h-.59));
+        vec3 curve=offset;
+        curve.y=(1.-top)*(.34*shoulder-.14);
+        n=normalize(n+curve*min(1.,coat*2.));
+        vec3 ray=reflect(-eye,n);
+        float fresnel=pow(1.-clamp(dot(n,eye),0.,1.),4.);
+        // Broad sky and frontage reflections. The warm lobe follows
+        // the direction of each light, never a repeated world-space mask.
+        vec3 sky=normalize(vec3(-.34,.83,.47));
+        float key=max(0.,dot(n,sky));
+        vec3 warm=vec3(1.,.51,.21);
+        vec3 spill=warm*(.49*gate+.38*shop+.72*pole);
         vec3 light=vec3(.046,.068,.12)+vec3(.18,.26,.45)*key+spill*(.18+.68*max(0.,n.y));
         light*=.27+.73*smoothstep(.03,.86,h);
         if(cabin&&coach)light+=vec3(1.22,.58,.21)*(.22+.78*key);
@@ -43,25 +61,25 @@ function finish(source,bus,lights){
           vec2 vent=max(abs(body.xz-vec2(-.3,.04))-vec2(.325,.23),0.);
           light*=1.-.77*exp(-dot(vent,vent)*96.);
         }
-        // A slight crown on the long metal panels, with a tighter return
-        // at the shoulder where they turn into the roof.
-        n=normalize(n+vec3(.07*sin(8.*x),.12*sin(10.*h),.23*body.z)*coat);
-        vec3 ray=reflect(-eye,n);
-        float fresnel=pow(1.-clamp(dot(n,eye),0.,1.),4.);
-        float u=x+ray.x*(site.z-9.1)/max(.29,abs(ray.z));
-        float stripe=exp(-13.*abs(fract(u*.86+2.25*site.y)-.5));
-        float bay=.5+.5*cos(u*1.93+2.*site.y);
-        float bulbs=exp(-13.*abs(fract(4.3*u)-.5));
-        float rim=exp(-32.*abs(h-.905));
-        vec3 env=vec3(.025,.046,.09)*(.21+bay+max(0.,ray.y));
-        env+=vec3(1.,.57,.29)*(.33+.51*gate+.73*shop+pole)*
-          (stripe*(.15+.71*bay)+bulbs*(rim+.16*bay)+rim*.32);
-        env+=vec3(.76,.11,.21)*exp(-1.6*abs(u+.51));
+        float skyGloss=pow(max(0.,dot(ray,normalize(vec3(-.74,.61,-.27)))),14.);
+        vec3 env=vec3(.032,.042,.071)*(.29+.52*max(0.,ray.y)+3.6*skyGloss);
+        float reflection=gate*shine(ray,vec3(9.45,2.1,8.7)-site)
+          +shop*shine(ray,vec3(-3.72,1.8,9.1)-site)
+          +pole*shine(ray,vec3(5.06,1.72,10.1)-site);
+        env+=warm*.56*reflection;
         float gloss=coat*(.42+fresnel)*smoothstep(.04,.44,h);
+        if(!coach&&coat>.5){
+          // The cabin shades the inboard ends of the hood and trunk.
+          // Let light catch the shoulder above the darker lower doors.
+          float deck=top*(1.-smoothstep(.66,.93,h));
+          float occlusion=deck*(1.-smoothstep(.42,.73,abs(body.x)));
+          float shade=(.57+.18*top+.28*shoulder)*(1.-.57*occlusion);
+          // Local bounce from the rear lamps on the trunk and fenders.
+          light+=vec3(.28,.019,.008)*smoothstep(.57,.84,-body.x)*smoothstep(.2,.6,h);
+          light*=shade;
+          gloss*=shade;
+        }
         vec3 surface=coloring*light+gloss*env;
-        // Moving strip highlights across the roof and hood.
-        float line=abs(fract(.69*x+.33*site.z+.2*site.y)-.5);
-        surface+=gloss*max(0.,n.y)*vec3(.67,.78,1.)*exp(-28.*line);
         if(glazing){
           float pane=smoothstep(.485,.755,site.y);
           float lamp=.63+.37*cos(body.x*14.);
