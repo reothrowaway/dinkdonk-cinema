@@ -1,6 +1,46 @@
 {
   "version": 1,
   "maps": {
+    "buddy80/base-6a9a17261265.png": {
+      "file": "buddy80/base-6a9a17261265.ktx2",
+      "tf": "linear",
+      "width": 2048,
+      "height": 2048,
+      "levels": 1,
+      "codec": "uastc",
+      "sourceSha256": "6a9a1726126584055f3192a885bf11c439589fb278539cb72da3656badb309b9",
+      "sha256": "232ecc2bfbedd80789c8592cec9087758b1c063772b6b4051e953230bd79ac9d"
+    },
+    "buddy80/emit-afe01ac6df48.png": {
+      "file": "buddy80/emit-afe01ac6df48.ktx2",
+      "tf": "linear",
+      "width": 2048,
+      "height": 2048,
+      "levels": 1,
+      "codec": "uastc",
+      "sourceSha256": "afe01ac6df48875627a4b540793a80461289e202500cc81dac0b7ad71176e948",
+      "sha256": "252af7af91a2344b7e2e272c40f0fcaabfde8fda7e432f9726a2a04cbd927987"
+    },
+    "buddy80/gloss-d3bc04b68705.png": {
+      "file": "buddy80/gloss-d3bc04b68705.ktx2",
+      "tf": "linear",
+      "width": 2048,
+      "height": 2048,
+      "levels": 1,
+      "codec": "uastc",
+      "sourceSha256": "d3bc04b6870509204f5897e8888e1c9a44268f8bbd499730a3c7b663588e1699",
+      "sha256": "c87920e27d74724f7f3509c2d8160673fc321f0c4dd45a99138fcd8141f3bfcb"
+    },
+    "buddy80/light-2d7822660832.png": {
+      "file": "buddy80/light-2d7822660832.ktx2",
+      "tf": "linear",
+      "width": 2048,
+      "height": 2048,
+      "levels": 1,
+      "codec": "uastc",
+      "sourceSha256": "2d7822660832f8c604973a4d31e90298936a0759b1573235253dc1bf3afe5989",
+      "sha256": "9881150a4ee479b1d779e819b1c12d1666f6b7a5b61f5e4120c31dce1e571f18"
+    },
     "detail78/close.png": {
       "file": "detail78/close.ktx2",
       "tf": "linear",

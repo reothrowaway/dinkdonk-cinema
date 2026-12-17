@@ -392,6 +392,19 @@ export function materialLibrary(renderer,glbUrl){
          }
          ${house?auditoriumLight:''}
          vec3 shade(float dim,sampler2D albedo,sampler2D illumination,sampler2D sheen,sampler2D emission){
+          #if defined(LINKED_LOBBY) && defined(FINISH_buddy_glass)
+           {
+            // Clear showcase glazing. The former panes reflected the round
+            // prize pile. Return just the tube and a cool grazing reflection.
+            vec3 axis=vec3(viewMatrix[0][2],viewMatrix[1][2],viewMatrix[2][2]);
+            vec3 eye=mix(normalize(cameraPosition-site),axis,parallelView);
+            vec3 n=normalize(cross(dFdx(site),dFdy(site)));
+            float edge=pow(1.-clamp(abs(dot(n,eye)),0.,1.),4.);
+            float rim=exp(-46.*abs(.99-site.y));
+            return illuminate(vec3(.016,.023,.039)+edge*vec3(.17,.24,.31),
+                              vec3(1.,.51,.21)*rim*emitGain);
+           }
+          #endif
           vec3 color=decodeMap(albedo,albedoUV);
           #ifdef PRINTED
             vec4 printColor=texture2D(ink,inkUV);
@@ -460,6 +473,14 @@ export function materialLibrary(renderer,glbUrl){
           #elif defined(LINKED_LOBBY)
            // The Christmas room already includes the linked direct and indirect passes.
            diffuse=color*4.*decodeMap(illumination,lightUV)*gain;
+           #ifdef FINISH_buddy_tube
+            // Preserve the filament through sub-texel islands on the bent ends.
+            glow=max(glow,emitGain*vec3(4.5,2.1,.78));
+           #elif defined(FINISH_buddy_plush)
+            // Warm return off the two rails, strongest on the front row.
+            float rim=max(smoothstep(7.86,8.13,local.z),smoothstep(12.4,12.68,local.x));
+            diffuse+=color*vec3(.066,.046,.026)*rim;
+           #endif
            #ifdef WET_PAVING
             // Slabs 038 through 046 under the entrance. The baked R and G
             // exceed the 4.0 map ceiling. Recover their ratio to intact B
@@ -773,17 +794,16 @@ export function materialLibrary(renderer,glbUrl){
               specular*=1.+.35*micro.r;
              #elif defined(FINISH_needle) || defined(FINISH_sprigs)
               diffuse*=1.+.68*micro.r+.37*micro.g;
+             #elif defined(FINISH_buddy_plush)
+              // Fine velour pile, without the round toys' regular dot pattern.
+              diffuse*=1.+.25*micro.r+.11*micro.g;
+             #elif defined(FINISH_buddy_metal) || defined(FINISH_buddy_case)
+              diffuse*=1.+.18*micro.r;
+              specular*=1.+.31*micro.r;
              #elif !defined(PRINTED)
               if(local.y>=.53&&local.y<=.61&&local.x>5.59&&local.x<11.61&&local.z>=4.&&local.z<4.61){
                diffuse*=1.+.86*micro.g;
                specular*=1.+.63*micro.g;
-              }else if(local.x>11.94&&local.x<12.73&&local.z>7.45&&local.z<8.26&&local.y<1.26){
-               // Keep the fabric off the glass and the flat cabinet lining.
-               vec3 face=abs(normalize(cross(dFdx(local),dFdy(local))));
-               bool plush=max(face.x,face.z)<.998&&local.x>12.01&&local.x<12.665
-                          &&local.z>7.55&&local.z<8.125&&local.y>.49&&local.y<.83;
-               diffuse*=1.+(plush ? .47*micro.b+.18*micro.g : .22*micro.r);
-               specular*=1.+.29*micro.r;
               }else if(local.z>3.09&&local.z<3.49&&local.x>5.5&&local.x<11.7&&local.y>.45&&local.y<1.21){
                diffuse*=1.+.42*micro.r;
                specular*=1.+.58*micro.r;
