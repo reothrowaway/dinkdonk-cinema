@@ -54,6 +54,61 @@ export async function retryAsset(read) {
   }
 }
 
+// The baked atlases have large solid regions, especially between UV islands.
+// Keep every source texel. Store constant 64x64 tiles as one color, including
+// their one-texel bilinear halo in the equality test. Pack the rest with that
+// halo so sampling never blends two unrelated tiles. The first rows hold
+// the lookup table itself, without another sampler or a new asset format.
+function compactBake(bitmap,keepPixels) {
+  const size=bitmap.width;
+  if((size!==4096 && size!==2048) || size!==bitmap.height || typeof OffscreenCanvas==='undefined')return;
+  const canvas=new OffscreenCanvas(size,size);
+  const ctx=canvas.getContext('2d',{willReadFrequently:true,alpha:false});
+  if(!ctx)return;
+  ctx.drawImage(bitmap,0,0);
+  const src=new Uint32Array(ctx.getImageData(0,0,size,size).data.buffer);
+  canvas.width=canvas.height=1;
+  const side=size/64, tiles=[], solid=[];
+  for(let y=0;y<size;y+=64)for(let x=0;x<size;x+=64){
+    const l=Math.max(0,x-1),r=Math.min(size,x+65),b=Math.min(size,y+65);
+    const color=src[y*size+x];
+    let flat=true;
+    rows:for(let j=Math.max(0,y-1);j<b;j++){
+      const end=j*size+r;
+      for(let i=j*size+l;i<end;i++)if(src[i]!==color){flat=false;break rows;}
+    }
+    const index=y/64*side+x/64;
+    if(flat)solid.push({index,color});
+    else tiles.push({index,x,y,l,r});
+  }
+  // Skip dense sheets. Avoid paying a second sample for a marginal saving.
+  const columns=Math.max(1,Math.ceil(Math.sqrt(tiles.length)));
+  const w=columns*66,h=side+Math.ceil(tiles.length/columns)*66;
+  if(w*h>=size*size*.94){
+    if(!keepPixels)return;
+    const full=new T.DataTexture(new Uint8Array(src.buffer),size,size);
+    full.magFilter=T.LinearFilter;
+    return full;
+  }
+  const data=new Uint8Array(w*h*4),dst=new Uint32Array(data.buffer);
+  const entry=i=>Math.floor(i/side)*w+i%side;
+  for(const {index,color} of solid)dst[entry(index)]=color;
+  tiles.forEach(({index,x,y,l,r},i)=>{
+    const col=i%columns,row=Math.floor(i/columns),p=4*entry(index);
+    data[p]=col;data[p+1]=row; // alpha zero marks a non-constant tile
+    const to=(side+row*66)*w+col*66;
+    for(let j=0;j<66;j++){
+      const start=Math.min(size-1,Math.max(0,y+j-1))*size,offset=to+j*w;
+      dst.set(src.subarray(start+l,start+r),offset+l-x+1);
+      if(!x)dst[offset]=src[start];
+      if(r===size)dst[offset+65]=src[start+size-1];
+    }
+  });
+  const tex=new T.DataTexture(data,w,h);
+  tex.magFilter=T.LinearFilter;
+  return tex;
+}
+
 export function materialLibrary(renderer,glbUrl){
   const ktx=new KTX2Loader().setTranscoderPath('vendor/three/addons/libs/basis/').detectSupport(renderer);
   const png=new T.TextureLoader(),exr=new EXRLoader(),hdr=new HDRLoader();
@@ -64,7 +119,35 @@ export function materialLibrary(renderer,glbUrl){
   // Bound simultaneous 4K decodes. Context restoration rebuilds the page.
   const queue=[];
   let active=0,bytes=0;
-  async function upload(url,loader,space,channel,packed,repeat){
+  // Bind both parked rooms before the route. Only first-time route uploads
+  // are disposable. A and B reuse some of the lobby and most hall maps.
+  const travel=new Map();
+  function releaseFlight(){
+    for(const [tex,record] of travel)if(record.resident){
+      tex.dispose();
+      bytes-=record.bytes;
+      record.resident=false;
+    }
+  }
+  async function warmFlight(current){
+    // Leave the selected room drawing until the last upload. A cut or
+    // another travel request cancels this preparation, never a parked map.
+    let batch=0;
+    for(const [tex,record] of travel){
+      if(record.resident)continue;
+      if(batch+record.bytes>64*1024*1024){
+        await new Promise(resolve=>requestAnimationFrame(resolve));
+        batch=0;
+      }
+      if(!current())return;
+      tex.needsUpdate=true;
+      renderer.initTexture(tex);
+      record.resident=true;
+      batch+=record.bytes;
+      bytes+=record.bytes;
+    }
+  }
+  async function upload(url,loader,space,channel,packed,repeat,route){
     if(active>=3)await new Promise(resolve=>queue.push(resolve));
     active++;
     try{
@@ -72,8 +155,14 @@ export function materialLibrary(renderer,glbUrl){
       if(loader===png){
         const res=await fetch(url,{signal:AbortSignal.timeout(30000)});
         if(!res.ok)throw Error('Missing room texture '+url);
-        const bitmap=await createImageBitmap(await res.blob(),{premultiplyAlpha:'none',colorSpaceConversion:'none'});
-        tex=new T.Texture(bitmap);
+        const options={premultiplyAlpha:'none',colorSpaceConversion:'none'};
+        // Only the auditorium's glossy bakes pass the close-view error gate.
+        if(packed && /\/route\/maps\/aud-\d+-(up|down)-[a-f0-9]+-gloss\.png$/.test(url)){
+          Object.assign(options,{resizeWidth:1024,resizeHeight:1024,resizeQuality:'high'});
+        }
+        const bitmap=await createImageBitmap(await res.blob(),options);
+        tex=packed ? compactBake(bitmap,route) : null;
+        if(tex)bitmap.close();else tex=new T.Texture(bitmap);
         tex.needsUpdate=true;
       }else tex=await loader.loadAsync(url);
       tex.flipY=false;tex.channel=channel;tex.colorSpace=space;
@@ -88,25 +177,29 @@ export function materialLibrary(renderer,glbUrl){
         bytes+=w*h*4;
       }
       tex.image.close?.();
+      if(tex.isDataTexture){
+        if(route)travel.set(tex,{resident:true,bytes:tex.image.data.byteLength});
+        else tex.image.data=null;
+      }
       return tex;
     }finally{active--;queue.shift()?.();}
   }
-  function readMap(glbUrl,path,space,channel,packed,repeat){
+  function readMap(glbUrl,route,path,space,channel,packed,repeat){
     if(!path)return null;
     const url=new URL(path,glbUrl).href;
-    const key=[url,space,channel,packed,repeat].join('|');
+    const key=[url,space,packed?0:channel,packed,repeat].join('|');
     if(!maps.has(key)){
       const extension=path.split(/[?#]/)[0].split('.').pop().toLowerCase();
       const loader=({ktx2:ktx,exr,hdr})[extension]||png;
-      const task=retryAsset(()=>upload(url,loader,space,channel,packed,repeat));
+      const task=retryAsset(()=>upload(url,loader,space,channel,packed,repeat,route));
       maps.set(key,task);
       task.catch(()=>{if(maps.get(key)===task)maps.delete(key);});
     }
     return maps.get(key);
   }
 
-  async function bind(gltf,baseUrl=glbUrl,lights=null){
-    const texture=(...args)=>readMap(baseUrl,...args);
+  async function bind(gltf,baseUrl=glbUrl,lights=null,route=false){
+    const texture=(...args)=>readMap(baseUrl,route,...args);
     const model=gltf.scene,data=model.userData,variants=new Map(),fade=[],tasks=[],bindings=[];
     const parser=gltf.parser,refs=parser?.associations;
     const preview=!data.baked&&parser?.json.materials?.length===814&&parser.json.nodes.length===44;
@@ -231,7 +324,22 @@ export function materialLibrary(renderer,glbUrl){
                       mix(snowHash(cell+vec2(0.,1.)),snowHash(cell+1.),f.x),f.y);
           }
          #endif
-         vec3 decodeMap(sampler2D t,vec2 coord){vec3 x=texture2D(t,coord).rgb;return x*x;}
+         vec3 decodeMap(sampler2D t,vec2 coord){
+          ivec2 size=textureSize(t,0);
+          // Compact bakes are a whole number of 66-pixel columns plus
+          // 32 or 64 lookup rows. The original bakes are square powers of two.
+          int side=size.y%66;
+          if(size.x%66==0 && (side==32 || side==64)){
+           vec2 pixel=clamp(coord*float(side*64),vec2(.5),vec2(float(side*64)-.5));
+           ivec2 tile=ivec2(pixel/64.);
+           vec4 address=texelFetch(t,tile,0);
+           if(address.a>.5)return address.rgb*address.rgb;
+           vec2 origin=round(address.rg*255.)*66.+vec2(1.,float(side)+1.);
+           coord=(origin+(pixel-vec2(tile*64)))/vec2(size);
+          }
+          vec3 x=texture2D(t,coord).rgb;
+          return x*x;
+         }
          float falloff(vec3 center,vec3 scale){
           vec3 q=(local-center)*scale;
           return 1./(1.+dot(q,q));
@@ -639,5 +747,5 @@ export function materialLibrary(renderer,glbUrl){
     for(const [mesh,material] of bindings)mesh.material=material;
     return fade;
   }
-  return {ktx,bind,uniforms,get textureBytes(){return bytes;}};
+  return {ktx,bind,uniforms,releaseFlight,warmFlight,get textureBytes(){return bytes;}};
 }

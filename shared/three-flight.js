@@ -46,7 +46,17 @@ export function flightRig({url,library,loader,hall,audUrl,lobbyRoot,scene,stage,
   const {near,far}=camera;
   const roots={lobby:lobbyRoot,aud:hall.scene};
   let frames,motion,snow,screen,refreshAt=0,previous=0,position=0,parked=false;
-  let generation=0,loading=null;
+  let generation=0,loading=null,retire;
+  function retireFlight(){
+    clearTimeout(retire);
+    // Keep an immediate reversal hot. Later departures reuse the decoded
+    // route without fetching or decoding again. Cuts need no uploads.
+    retire=setTimeout(()=>{
+      if(flight.destination||flight.direction||flight.part==='A'||flight.part==='B')return;
+      if(loading)retireFlight(); // A cut canceled the first request during bind.
+      else library.releaseFlight();
+    },15000);
+  }
   async function warmHall(){
     try{
       await library.bind(hall,audUrl);
@@ -72,7 +82,7 @@ export function flightRig({url,library,loader,hall,audUrl,lobbyRoot,scene,stage,
     frames=new Float64Array(cameras);
     if(frames.length!==48*end)throw Error('Incomplete flight cameras');
     motion={A:tracks(A.scene,actions.A),B:tracks(B.scene,actions.B)};
-    await Promise.all([library.bind(A,a),library.bind(B,b)]);
+    await Promise.all([library.bind(A,a,null,true),library.bind(B,b,null,true)]);
     removeRunoff(A.scene);
     A.scene.add(snowCaps());
     snow=flakes(A.scene,points,fields);
@@ -99,6 +109,7 @@ export function flightRig({url,library,loader,hall,audUrl,lobbyRoot,scene,stage,
     flight.error='';
     position=flight.row=aud?end:0;
     select(aud?'aud':'lobby');
+    retireFlight();
     camera.matrixAutoUpdate=camera.matrixWorldAutoUpdate=!aud;
     if(!aud){
       camera.near=near;camera.far=far;
@@ -112,11 +123,14 @@ export function flightRig({url,library,loader,hall,audUrl,lobbyRoot,scene,stage,
       if(flight.destination)park(dest==='aud');
       return;
     }
+    clearTimeout(retire);
     const token=++generation;
     flight.destination=dest;
     flight.error='';
     try{
       if(!screen)await (loading??=load().finally(()=>{loading=null;}));
+      if(token!==generation)return;
+      await library.warmFlight(()=>token===generation);
       if(token!==generation)return;
       if(!position||parked){
         await screen.refresh();
@@ -131,6 +145,7 @@ export function flightRig({url,library,loader,hall,audUrl,lobbyRoot,scene,stage,
       if(token!==generation)return;
       flight.error='Flight unavailable. Retry Fly or cut directly.';
       flight.destination=null;
+      retireFlight();
       console.warn(flight.error,error);
     }
   }
