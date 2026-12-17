@@ -289,6 +289,7 @@ export async function createLobbyWorld({room,art,world,lights,attach,held,grip,f
     b.keys.add(key);
     return b.atlas.info(key);
   }
+  let stubScale=1;
   function actor(w,proximity){
     let inf=faceFor(w);
     if(inf?.frames){
@@ -312,7 +313,9 @@ export async function createLobbyWorld({room,art,world,lights,attach,held,grip,f
     const uv=atlas.frameOf(inf,w.glPhase,stamp);
     const sx=pose.scale,rot=pose.tilt*Math.PI/180;
     const shadow=Number(w.shS)*sx,sw=(w.jan?40:Math.max(24,Math.min(52,ew*.8)))*shadow;
-    const darkness=w.glDoorLight??1;
+    // Shade the overlapping bystander as a single opaque figure. Scaling
+    // RGB leaves the original cutout alpha intact, even on photo emotes.
+    const darkness=(w.glDoorLight??1)*(1-.32*(w.glOverlap||0));
 
     if(darkness>=.5)quad(x-sw/2,y-7*shadow,sw,14*shadow,unit,z,1,alpha*Number(w.shS));
     if(w.rare)aura(w,x,y,z,alpha);
@@ -329,7 +332,7 @@ export async function createLobbyWorld({room,art,world,lights,attach,held,grip,f
       for(const slot of ['cap','carry','stub']){
         const spec=(w.glSanta&&slot!=='stub'?w.glSanta[slot]:w[slot])?.glItem;
         if(!spec||!images.has(spec))continue;
-        const k=held[slot]||1,[px,py]=attach[slot](ew,eh);
+        const k=(held[slot]||1)*(slot==='stub'?stubScale:1),[px,py]=attach[slot](ew,eh);
         quad(px-spec.anchor[0]*k,py-spec.anchor[1]*k,spec.w*k,spec.h*k,frameUV(spec),z,2,alpha,body,white,false,mirror,darkness);
       }
       if(w.glHat){const {it,x,y,hw,hh}=w.glHat;quad(x,y,hw,hh,frameUV(it),z,2,alpha,body,white,false,mirror,darkness)}
@@ -593,6 +596,7 @@ export async function createLobbyWorld({room,art,world,lights,attach,held,grip,f
     bodies.length=0;
     const route=room.flight,away=!!route?.row,hall=route?.inHall;
     directed=!away && !!cam.show;
+    stubScale=away||controls.manual ? 1 : 1-.22*T.MathUtils.smoothstep(cam.z,1.35,2.4);
     gl.uniform1i(travelling,away);
     gl.uniform1f(exposure,away?Math.min(1,2**route.stops):1);
     if(!hall)repack(actors,cam);
@@ -612,13 +616,19 @@ export async function createLobbyWorld({room,art,world,lights,attach,held,grip,f
     }
     // Reserve room for a directed gesture. Only people sharing the same
     // small patch of floor can interfere. Fade their labels first, then
-    // ease crowd opacity down where their cards overlap a performer.
+    // darken bystanders where their cards overlap a performer.
     const cast=hall?[]:items.filter(w=>w.glFeatured || (w.glRole && w.glRole!=='black-hole' && w.glRole!=='aristortle'));
     // Make a gap beside a performer without changing any paths, queue
     // positions or occupancy. Offset the entire card along camera right,
     // including accessories, shadow and the projected speech anchor.
     const clearLane=directed && !controls.manual &&
       ['aristortle','quickdraw','yee-vs-pepe','marquee-photo'].includes(cam.show);
+    // Reserve one continuous lane, including the space between the
+    // duelists. Independent offsets can otherwise put a guest displaced
+    // by the first mark directly under the second one.
+    const duel=clearLane && cast.length===2 && (cam.show==='quickdraw' || cam.show==='yee-vs-pepe') &&
+      Math.abs(cast[0].x-cast[1].x)<220 && Math.abs(cast[0].y-cast[1].y)<80;
+    const mid=duel?(cast[0].x+cast[1].x)/2:0;
     for(const w of items){
       if(hall||(!cast.length&&!w.glOverlap&&!w.glAside))continue;
       let overlap=0;
@@ -626,7 +636,11 @@ export async function createLobbyWorld({room,art,world,lights,attach,held,grip,f
       let left=0,right=0;
       if(!w.staff)for(const a of cast){
         const dx=w.x-a.x,dy=w.y-a.y;
-        if(clearLane && !w.thru && Math.abs(dy)<65 && Math.abs(dx)<84){
+        if(duel && !w.thru && Math.abs(dy)<106){
+          const half=Math.min(62,Math.max(28,(w.glWidth||0)/2));
+          const gap=(half+67)*(1-T.MathUtils.smoothstep(Math.abs(dy),64,106));
+          left=Math.min(left,-gap-dx); right=Math.max(right,gap-dx);
+        }else if(clearLane && !w.thru && Math.abs(dy)<65 && Math.abs(dx)<84){
           const gap=69*(1-T.MathUtils.smoothstep(Math.abs(dy),34,65));
           left=Math.min(left,-gap-dx); right=Math.max(right,gap-dx);
         }
@@ -640,8 +654,10 @@ export async function createLobbyWorld({room,art,world,lights,attach,held,grip,f
         overlap=Math.max(overlap,1-T.MathUtils.smoothstep(d,.38,1.05));
       }
       const aside=w.glAside||0;
-      const goal=left && right ? (aside<0 ? left : aside>0 ? right : -left<right ? left : right) : 0;
-      w.glAside=aside+(T.MathUtils.clamp(goal,-90,90)-aside)*(1-Math.exp(-Math.max(0,t-(w.glOverlapAt??t))/170));
+      const goLeft=duel ? w.x<mid+Math.sign(-aside)*12 : aside<0 || (!aside && -left<right);
+      const goal=left && right ? (goLeft?left:right) : 0;
+      const limit=duel?215:90;
+      w.glAside=aside+(T.MathUtils.clamp(goal,-limit,limit)-aside)*(1-Math.exp(-Math.max(0,t-(w.glOverlapAt??t))/(duel?95:170)));
       if(!goal && Math.abs(w.glAside)<.1)w.glAside=0;
       const prev=w.glOverlap||0;
       w.glOverlap=prev+(overlap-prev)*(1-Math.exp(-Math.max(0,t-(w.glOverlapAt??t))/120));
@@ -749,7 +765,7 @@ export async function createLobbyWorld({room,art,world,lights,attach,held,grip,f
         quad(f.x,f.y,f.w,f.h,f.uv,f.z,3+slot+(f.plus?units.length:0),f.alpha,f.pose);
         continue;
       }
-      actor(f,proximity*(1-.32*(f.glOverlap||0)));
+      actor(f,proximity);
     }
 
     if(n>vertices.length||faces.stats().full)throw Error('sprite capacity');

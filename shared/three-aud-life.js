@@ -1005,14 +1005,16 @@
         if (!Number.isFinite(ah + al + at)) continue;
         const L = Math.round(ah);
         const armPic = glPic(`arm:${L}`, 8, L + 2, (c) => { c.fillStyle = '#41372c'; rrect(c, 0, 0, 8, L + 2, 5); c.fillStyle = '#e4b569'; rrect(c, 1, 1, 6, L, 4); });
-        const base = { z: g.zi, alpha: w.alpha * op };
-        const a = glBox(armPic, bodyMatrix(), al - 2, at - 1, 10, ah + 2, arm.style.transform, 4 / 8, (ah + 1) / (ah + 2), same, base);
-        if (a) out.push(a);
-        // the palm: left 50%, top 0 of the arm, translate(-50%, -70%), 19 px emoji, inside the arm's own transform
+        // Keep the volley visible over the seat in front, even when the
+        // hitter is a small or unusually wide emote.
+        const base = { z: g.zi, alpha: w.alpha * Math.min(1,op*1.5), foreground:true };
+        const a = glBox(armPic, bodyMatrix(), al - 4, at - 1, 14, ah + 2, arm.style.transform, 4 / 8, (ah + 1) / (ah + 2), same, base);
+        if (a) { a.anchor = [...w.pos, g.x, g.y]; list.push({zi:1e6,out:[a]}); }
+        // Anchor the enlarged palm at the rotating wrist.
         const armM = new DOMMatrix(bodyMatrix()).translate(al + 3, at + ah).multiply(new DOMMatrix(arm.style.transform || 'none')).translate(-3, -ah);
-        const palm = glPic('palm', 22, 22, (c) => { c.font = '19px/1 "Segoe UI Emoji", sans-serif'; c.textAlign = 'center'; c.textBaseline = 'middle'; c.fillText('✋', 11, 12); });
-        const p = glBox(palm, armM, 3 - 15, -0.7 * 30, 30, 30, '', 0, 0, same, base);
-        if (p) out.push(p);
+        const palm = glPic('palm', 46, 46, (c) => { c.font = '40px/1 "Segoe UI Emoji", sans-serif'; c.textAlign = 'center'; c.textBaseline = 'middle'; c.fillText('✋', 23, 24); });
+        const p = glBox(palm, armM, 3 - 23, -0.7 * 46, 46, 46, '', 0, 0, same, base);
+        if (p) { p.anchor = [...w.pos, g.x, g.y]; list.push({zi:1e6,out:[p]}); }
       }
       // found glasses held up (.lost-glasses.in-hand, its show animation read from the computed transform) with the row tag
       for (const lg of (w.bod.sprLost ??= w.bod.getElementsByClassName('lost-glasses'))) {
@@ -2937,7 +2939,7 @@
     b.classList.toggle('below', dt2 > (head + y) / 2);
     style(b, 'transform', `translate(${dl.toFixed(1)}px, ${dt2.toFixed(1)}px)`);  // QA perf: cached
     w.bubAge = (w.bubAge || 0) + dt;
-    const op = String(Math.min(1, w.bubAge / 0.25, Math.max(0, w.bubT) / 0.4).toFixed(3));
+    const op = String(Math.min(1, w.bubAge / (directed ? .06 : .25), Math.max(0, w.bubT) / (directed ? .065 : .4)).toFixed(3));
     style(b, 'opacity', op);
     const tailX = clamp(x - (dl + bw / 2), -bw / 2 + 12, bw / 2 - 12);
     { const tl = `${tailX.toFixed(0)}px`; if (w.bubTail !== tl || w.bubTailEl !== b) { w.bubTail = tl; w.bubTailEl = b; b.style.setProperty('--tail', tl); } }  // QA perf: write only on change
@@ -3172,7 +3174,7 @@
     const cue = preshowEvents?.pose(w);
     if (cue) {
       const volley = !reducedMotion.matches && preshowEvents.status().event === 'beach-ball';
-      lift += cue.lift * (volley ? 1.55 : 1); tilt += cue.tilt * (volley ? 1.5 : 1); sq *= cue.sq;
+      lift += cue.lift * (volley ? 1.85 : 1); tilt += cue.tilt * (volley ? 1.75 : 1); sq *= cue.sq;
     }
     // A seated guest along the line of sight dips as the tray or runner
     // passes. Keep their feet planted and leave scripted poses alone.
@@ -3699,6 +3701,10 @@
     sendScreen();
     applyArtRes();
   }
+  // A phone cue may start only from a wide shot. Remember that it
+  // acquired one before following the patrol during its own wait.
+  let phoneApproach=false;
+  const phoneWide = () => Math.abs(cam.z-WIDE_Z)<.025;
   function stepCamera(dt) {
     const now = performance.now();
     if (shotCam) { stepShotCamera(now); return; }
@@ -3742,13 +3748,30 @@
     // step. Invert that same transform to track its world-space arc.
     const ball = !f && !slow && !reducedMotion.matches && event === 'beach-ball' &&
       document.querySelector('.festival-beach-ball');
+    // Hold the same zoom between contacts, including the toss and exit.
+    if (ball) tz=2.65;
     if (ball && ball.style.transform) {
       const p=new DOMMatrix(ball.style.transform);
       const m=new DOMMatrix(getComputedStyle($('cam')).transform);
       const target=m.inverse().transformPoint({x:p.e+parseFloat(ball.style.width)/2,y:p.f+parseFloat(ball.style.height)/2});
-      if (Number.isFinite(target.x+target.y)) { tx=target.x; ty=target.y+48; tz=1.94; }
+      if (Number.isFinite(target.x+target.y)) { tx=target.x; ty=target.y+44; }
     }
-    const lead = !f && !slow && !eventCamera && !reducedMotion.matches && aisleLead();
+    // Follow the usher's walk until the first phone lights. Blend into
+    // the shared reveal instead of pulling back out to its wide start.
+    // A manual cue may wait for the patrol to finish its current leg.
+    // Frame that approach too, without starting a check or moving the usher.
+    const waiting = !event && show.phase==='dim' && dark() &&
+      preshowEvents?.wantsPhoneCheck() && preshowEvents.status().cue?.state==='waiting';
+    phoneApproach=!!(waiting && !f && !slow && !reducedMotion.matches && (phoneApproach || phoneWide()));
+    const approach = !f && !slow && !reducedMotion.matches &&
+      (phoneApproach || (event==='phone-check' && usher?.task==='phone-check')) &&
+      (usher?.seen && usher.pos || [2.1,9.4,8]);
+    if (approach) {
+      const [x,y]=P(...approach);
+      const blend=eventCamera ? clamp((tz-1)/.9,0,1) : 0;
+      tx=x+(tx-x)*blend; ty=y-45+(ty-y+45)*blend; tz=Math.max(1.9,tz);
+    }
+    const lead = !f && !slow && !ball && !eventCamera && !reducedMotion.matches && aisleLead();
     if (lead && lead.key !== '#interval-ices') {
       // Hold on the mouth while the runner is below the seats. Do not pan
       // through the audience in pursuit of a hidden face.
@@ -3760,8 +3783,8 @@
     const fit = (c, half, size) => clamp(c, half, size - half);
     tx = fit(tx, 960 / tz, 1920);
     ty = fit(ty, 540 / tz, 1080);
-    const zT = slow ? 3.5 : eventCamera || ball ? .86 : 1.5;
-    const pT = slow ? 3.5 : ball ? .32 : director.follow || lead || eventCamera ? .75 : 1.4;
+    const zT = slow ? 3.5 : ball ? .32 : eventCamera || approach ? .86 : 1.5;
+    const pT = slow ? 3.5 : ball ? .24 : director.follow || lead || eventCamera || approach ? .75 : 1.4;
     [cam.z, cam.vz] = damp(cam.z, cam.vz, tz, zT, dt);
     breathZoom = cam.z;
     [cam.x, cam.vx] = damp(cam.x, cam.vx, tx, pT, dt);
@@ -4699,7 +4722,7 @@
       preshowEvents = createHouseEvents({
         startPhoneCheck, phonePoint,
         phoneDim: () => show.phase === 'dim' && dark(),
-        phoneWide: () => Math.abs(cam.z-WIDE_Z)<.025,
+        phoneWide: () => phoneApproach || phoneWide(),
         phoneUsher: () => usher,
         waitingForUsher: () => !availablePhoneUsher(usher),
         phoneRows: () => rows,
