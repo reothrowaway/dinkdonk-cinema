@@ -5740,3 +5740,15 @@ too much next to OBS + a 4K decode on the 6 GB card: KTX2 compression needs the 
 Job 71 (same session): flight GPU texture peak 4.51 -> 3.91 GB (no pop-in in 3,200-frame captures both ways; warm cache ~3.1 GB system RAM), KTX2 converter + loader switch ready but not run (needs the encoder download, owner's OK; PNG fallback verified for 229 maps), 508 real-chat rare-trigger pairs logged, BREAKING NEWS and claw-win captions fixed; some rare triggers never fired.
 Job 72 (session 01a281e1-…): by-eye look pass after an independent art review: selective emissive bloom + 1,209 halos, interior fill removed and local warm light baked locally (RTX 3050; RunPod uploads blocked by Codex's review), rounded warm-lit canopy and cornice snow with icicles, fuller garlands, better baubles, contact shadows; interior MAE 14.45 -> 15.55 but much closer by eye (close-up nearly matches the old render). Runtime assets in roxy3d/three/p72/ (lenses.json, practicals.png, rolls.bin, wrap.png) must join the art pack at promotion.
 Jobs 73-74 (7850538b and the job 74 commit): lobby snow folds, wet-pavement reflections, spill breathing with the bulb chase; the auditorium's by-eye look pass vs draft 16 lights up/down (halos, sconces, aisle lights, corridor, screen spill, seat shadows; 115 film-hole checks passed, both fades fine). Both rooms now read close to the approved renders by eye; the outside stays colder (owner direction). Still waiting on the owner: KTX2 encoder download, the look verdict, promotion (PROMOTE.md, art pack + LFS).
+
+## 17 Dec 2026 · three.js port, job 76: owner test fixes (Claude + Astra)
+
+Owner's test of `cinema-3d.html` showed no chatters, and Alt+C did nothing. Astra job 76 (session 01a28241-1e8b-79d3-b27e-d81d0dd97785,
+off-screen headful Edge on 18785/18786) found the following:
+- **Hanging loading card:** the card waited at 93% on every image decode. The model path no longer waits for posters or the old street sheets,
+  and a drawn world now reveals 5 s after its first draw (it logs what was still missing).
+- **Alt+C:** the shortcut existed only in the hosted shim. The page now handles it and shows a hint.
+- **No chatters:** the test server was still reading chat from 18765, which was off. The test relay was on 18772. Claude restarted the test server
+  with `DGG_RELAY=127.0.0.1:18772`, and the shared room filled (11 people). The page also admits local walk-ins for `?relay=` links when the
+  server room stays empty.
+Branch `experimental/threejs-world` c193e1d6. No live files changed and no perf tests were run.
