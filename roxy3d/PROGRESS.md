@@ -5774,3 +5774,9 @@ weak spot, pay more attention to that".
 - **Round 3 (commit below):** smooth continuous snowbanks with contact shadows, directional amber light on the lobby side and cool
   shadow on the road side, and grey road slush with tire tracks and clumps that catch the light.
 - **Unchanged:** the night grade. **Still differs (Astra):** the bank crowns are a bit brighter and the snowman's amber rim is a bit stronger.
+
+## 17 Dec 2026 · three.js port: owner parity audit status
+
+The owner reviewed the labeled auditorium before/after pairs (`roxy3d/three/p77/out/pairs/aud-*`) and said: "looks fine". For the
+lobby after the job 77 snow rounds: "This is fine for now". Still open: KTX2 compression (needs his OK to download KTX-Software),
+promotion via PROMOTE.md (art pack through Git LFS), then the final measurement round.
