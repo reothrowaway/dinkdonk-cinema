@@ -5674,3 +5674,13 @@ snow drifts, emissive garlands/pendants, bows, facade), inverted bake normals fi
 light removed; score vs full@2x phase 0: 28.8 -> 27.7 (target ~12; upper right regressed). RunPod $1.18 (balance
 $1.38; job total $2.32 of the EUR 10 cap; Claude checked 0 pods, 0 volumes, $0/h). Jobs 52 (parity pass 2, same
 session, RunPod cap $1) and 53 (name tags and bubbles one-to-one with the old lobby, session 01a28125-3342-79f2-b5d5-f1d3371b80ee) started in parallel.
+
+## 17 Dec 2026 - three.js: jobs 52-54 done, 55-56 running (Claude, Astra)
+
+Job 53 (session 01a28125-…, 8de97d13): name tags and speech bubbles use the live lobby's own rendering in the 3D page
+(all Names settings, six styles, three modes; free camera and fly-through too). Job 54 (session 01a28131-…, fcd2420e):
+the auditorium's life in the same page (independent audience state, seating 117 real chatters, sleeping, departures,
+lights up/down mix, film hole transparent on all 633 sampled pixels, Beach Ball event, both rooms reported); OBS film
+pin and bridge glow not yet checked. Job 52 (8b9bbca4): parity pass 2, 27.7 -> 25.3 (upper right fixed), RunPod $0.40
+(total for the port $2.72; account balance $0.99, owner tops up if more bakes are needed). Running: job 55 (T1/T2/T3 as
+live camera moves + one-scene setup in the portable QA OBS) and job 56 (parity pass 3, RunPod cap $0.60).
