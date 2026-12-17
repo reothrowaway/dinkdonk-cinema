@@ -3305,9 +3305,9 @@
       }
       style(w.zz, 'visibility', w.bub ? 'hidden' : '');
     }
-    if (!wm || wm.nEl !== w.nm || wm.nx !== x || wm.ny !== y || wm.nl !== lift || wm.zoom !== cam.z) {
-      if (wm) { wm.nEl = w.nm; wm.nx = x; wm.ny = y; wm.nl = lift; wm.zoom = cam.z; }
-      style(w.nm, 'transform', `translate(${x.toFixed(1)}px, ${(y - lift).toFixed(1)}px) translateX(-50%) scale(${Math.min(1,1.55/cam.z).toFixed(2)})`);
+    if (!wm || wm.nEl !== w.nm || wm.nx !== x || wm.ny !== y || wm.nl !== lift) {
+      if (wm) { wm.nEl = w.nm; wm.nx = x; wm.ny = y; wm.nl = lift; }
+      style(w.nm, 'transform', `translate(${x.toFixed(1)}px, ${(y - lift).toFixed(1)}px) translateX(-50%)`);
     }
     style(w.nm, 'visibility', w.seen && !w.bub ? '' : 'hidden');
     // shown (or not) in tick(), after every walker has moved: names that would land on each other show one at a time

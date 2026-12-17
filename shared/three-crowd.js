@@ -354,7 +354,10 @@ export async function createLobbyWorld({room,art,world,lights,attach,held,grip,f
 
     drawBody(0);
     if(!w.staff && w.glLabel>0 && visible(w,true) && (!directed || w.glRole==='aristortle')){
-      label(w,x,y,z,alpha*w.glLabel,Math.min(1.48,sx*project(w)[2]));
+      // Only a performance needs the smaller cast label. Ordinary
+      // follows use the same projected scale as showNames' collision box.
+      const k=sx*project(w)[2];
+      label(w,x,y,z,alpha*w.glLabel,directed?Math.min(1.48,k):k);
     }
   }
   const events=eventArt(world,gl,scenery.upload);
