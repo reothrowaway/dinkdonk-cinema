@@ -5876,3 +5876,21 @@ Backups are in `backups/2026-12-17-filter-default/`. AGENTS.md and web/README.md
   drifts at 118 k triangles each, tree, glass, claw). Built (bc552844): wide glow (radii 4-32) at half resolution and no
   HDR mip chain for lobby frames: lobby 15.4 -> 12.9 ms (-16 %), auditorium 8.4 -> 7.7 ms (-9 %); look checked with
   before/after stills. Open: simplify the over-dense meshes (Astra job), MSAA 4x -> 2x (owner's call).
+
+## 17 Dec 2026 - Claude: 3D world promoted to all four copies
+
+- Owner: "promote this to the actual live thing", then "All four copies". Release = merge of experimental/threejs-world
+  into main (179f2696, from e951e91a; no conflicts). Art pack v1 committed from the manifest (372 files, 636 MB);
+  `roxy3d/three/p63/lobby.glb` (121 MB) in Git LFS (`.gitattributes`, LFS hooks installed). The stale job 69 .gitignore
+  whitelist was not used (the files are force-added from `package/three-v1.sha256`).
+- OBS proof in the portable QA OBS (`roxy3d/three/p83/`, collection made from OwnerCopy2 by `make3d.mjs`, bridge on
+  test ports): lobby, flight both ways, film pinned in the screen aperture, Movie, T1 (cut to Film fullscreen), T2 (back
+  to the hold), T3 (lands wide) all correct in the recording (contact sheets p83/sheet.jpg, sheet2.jpg).
+- GitHub: main pushed e951e91a..179f2696 with the LFS object. Local live: the live checkout fast-forwarded (owner's
+  services were off); new OBS collection `Moobies_1440p_3D.json` ("Moobies 1440p 3D") made from his transitions
+  collection with `make3d.mjs` (world URL http://127.0.0.1:18770/cinema-3d.html?everyone=1, no colour key, old lobby
+  source and DinkDonk Lobby scene removed); his original collection untouched (copy in backups/2026-12-17-3d-promotion/).
+- Hosted: deployed (`previous` kept on the server for rollback), healthz ok, all 15,235 files match ../dist/web by
+  SHA-256. Zip: 2.1 GB, SHA-256 f52f278d…9d34, extracted fresh: world revealed with 37 in the lobby, 49 seated, legacy
+  auditorium loads, no errors. Old zip (daddd0da…0e88) backed up in Y:/dd-builds/release-20261217/backup-old-zip/.
+- Open: the hosted new3d test instance (8084) is now redundant; a non-Christmas 3D version is needed after the holidays.
