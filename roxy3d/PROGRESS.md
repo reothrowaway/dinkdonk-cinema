@@ -5780,3 +5780,14 @@ weak spot, pay more attention to that".
 The owner reviewed the labeled auditorium before/after pairs (`roxy3d/three/p77/out/pairs/aud-*`) and said: "looks fine". For the
 lobby after the job 77 snow rounds: "This is fine for now". Still open: KTX2 compression (needs his OK to download KTX-Software),
 promotion via PROMOTE.md (art pack through Git LFS), then the final measurement round.
+
+## 17 Dec 2026 · three.js port, job 78: KTX2 + zoom detail (Claude + Astra)
+
+The owner approved downloading KTX-Software 4.4.2 (Khronos GitHub release, signed). Claude unpacked it with 7-Zip to
+`C:\Users\maxsp\tools\ktx-4.4.2` instead of installing it. He also asked for higher-res textures and LOD to stop pixelation at zoom.
+- **KTX2:** Astra job 78 converted 230 textures to KTX2; the PNG fallback stays.
+- **Texture memory:** 3.11 GB settled → 1.10 GB, and 3.91 GB flight peak → 1.29 GB.
+- **Zoom detail:** a detail atlas, marquee and poll lettering at double resolution, and extra GPU textures freed when the camera returns to wide.
+- Commit 7536f56b. The 231 new assets stay local with the art pack until the LFS step at promotion (`roxy3d/three/p78/pack-additions.txt`).
+- **Claude's review:** the poll type is clearly sharper. The plushies' new detail shows a dotted weave that may read as a grid; that one is for the owner.
+- **Unverified:** a populated poll ballot.
