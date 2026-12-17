@@ -149,7 +149,7 @@ export function pollPicture(source){
       }
     }
   }
-  return paint=>{
+  return (paint,density)=>{
     // poll-screen.js detaches the original after installing the four
     // mirrors. Only a mounted strip has a stride and an animated transform.
     const img=root?.isConnected ? root :
@@ -164,12 +164,12 @@ export function pollPicture(source){
       rev++;
     }
     const now=performance.now();
-    if(now-last<100)return texture;
+    if(now-last<100&&texture?.width===W*density)return texture;
     last=now;
     // Read the animated transform once, inside draw(), at most 10 Hz.
     const moving=root.querySelector('.pscr-strip')||
       [root,suggestions].some(el=>el?.getAnimations({subtree:true}).some(a=>a.playState==='running'));
-    texture=paint('poll',moving?'motion'+now:rev,W,H,draw,2);
+    texture=paint('poll',moving?'motion'+now:rev,W,H,draw,density);
     return texture;
   };
 }

@@ -41,20 +41,32 @@ for(const name of sources){
         const width=half?1024:Math.ceil(w/4)*4,height=half?1024:Math.ceil(h/4)*4;
         const levels=print?1+Math.floor(Math.log2(Math.max(width,height))):1;
         const file=key.replace(/\.png$/,'.ktx2');
+        // Keep light gradients, packed RGB and fine lettering on UASTC.
+        // Only constant swatches and sparse flight gloss use BasisLZ.
+        const sparse=width===4&&height===4||field==='glossy'&&/^route\/maps\/A-[23]-/.test(key);
+        const codec=sparse?'etc1s':'uastc';
         const args=['create','--format','R8G8B8A8_'+(tf==='srgb'?'SRGB':'UNORM'),'--assign-tf',tf,
-          '--encode','uastc-ldr-4x4','--uastc-quality','3'];
+          '--threads','12',...(sparse?['--encode','basis-lz','--qlevel','255','--clevel','2']:
+            ['--encode','uastc','--uastc-quality',print?'3':'2','--zstd','9'])];
         if(width!==w||height!==h)args.push('--width',String(width),'--height',String(height));
         if(print)args.push('--generate-mipmap');
-        maps.set(key,{file,tf,print,width,height,levels,sourceSha256:sha(png),args});
+        maps.set(key,{file,tf,print,width,height,levels,codec,sourceSha256:sha(png),args});
       }
     }
   }
 }
+// Dedicated linear surface detail has its own UVs and a complete mip chain.
+const close='detail78/close.png';
+maps.set(close,{file:'detail78/close.ktx2',tf:'linear',print:false,width:2048,height:2048,
+  levels:12,codec:'uastc',sourceSha256:sha(fs.readFileSync(path.join(root,close))),
+  args:['create','--format','R8G8B8A8_UNORM','--assign-tf','linear','--threads','12',
+    '--encode','uastc','--uastc-quality','3','--zstd','9','--generate-mipmap']});
 function check(data,entry){
   const dfd=data.readUInt32LE(48);
   if(data.subarray(0,12).toString('hex')!=='ab4b5458203230bb0d0a1a0a'||
      data.readUInt32LE(20)!==entry.width||data.readUInt32LE(24)!==entry.height||
-     data.readUInt32LE(40)!==entry.levels||data[dfd+12]!==166||
+     data.readUInt32LE(40)!==entry.levels||data[dfd+12]!== (entry.codec==='etc1s'?163:166)||
+     data.readUInt32LE(44)!== (entry.codec==='etc1s'?1:2)||
      data[dfd+14]!== (entry.tf==='srgb'?2:1))throw Error('Unexpected KTX2 header '+entry.file);
 }
 const manifest={version:1,maps:{}};
@@ -84,6 +96,7 @@ for(const [key,{args,print,...entry}] of jobs){
     fs.renameSync(partial,checkpoint);
     fs.copyFileSync(tmp,out,fs.constants.COPYFILE_EXCL);
     fs.unlinkSync(tmp);
+    console.log('Validated',entry.codec,entry.file);
   }
   const bytes=fs.readFileSync(out);
   check(bytes,entry);

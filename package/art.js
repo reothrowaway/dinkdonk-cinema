@@ -106,15 +106,25 @@ function threeArtFiles(standby, fail = message => { throw Error(message); }) {
   const lines = fs.readFileSync(path.join(standby, THREE_MANIFEST), 'utf8').trimEnd().split(/\r?\n/);
   const files = new Set();
   for (const line of lines) {
-    // The PNG loader checks one sibling KTX2 index even with no sidecars.
-    const match = /^([a-f0-9]{64})  (roxy3d\/(?:three-ktx2\.json|three\/(?:[\w-]+\/)+[\w.-]+\.(?:glb|png|bin|json)))$/.exec(line);
+    const match = /^([a-f0-9]{64})  (roxy3d\/(?:three-ktx2\.json|three\/(?:[\w-]+\/)+[\w.-]+\.(?:glb|png|bin|json|ktx2)))$/.exec(line);
     if (!match || files.has(match[2])) fail('Invalid or duplicate entry in ' + THREE_MANIFEST);
     const [, hash, rel] = match, file = path.join(standby, rel);
     if (!fs.existsSync(file) || require('node:crypto').createHash('sha256').update(fs.readFileSync(file)).digest('hex') !== hash)
       fail('Missing or corrupt 3D asset (check git lfs pull): ' + rel);
     files.add(rel);
   }
-  if (files.size !== 247 || !files.has('roxy3d/three-ktx2.json')) fail('Incomplete 3D v1 manifest');
+  const index = 'roxy3d/three-ktx2.json';
+  if (!files.has(index)) fail('Missing 3D texture index');
+  const {version, maps} = JSON.parse(fs.readFileSync(path.join(standby, index), 'utf8'));
+  const hashes = new Map(lines.map(line => [line.slice(66), line.slice(0, 64)]));
+  if (version !== 1 || Object.keys(maps).length !== 230 || files.size !== 248 + 230)
+    fail('Incomplete 3D v1 manifest');
+  for (const [png, map] of Object.entries(maps)) {
+    if (!png.endsWith('.png') || map.file !== png.slice(0, -4) + '.ktx2' ||
+        !map.sourceSha256 || !map.sha256 || hashes.get('roxy3d/three/' + png) !== map.sourceSha256 ||
+        hashes.get('roxy3d/three/' + map.file) !== map.sha256)
+      fail('Mismatched 3D texture pair: ' + png);
+  }
   return [...files];
 }
 

@@ -306,7 +306,7 @@ function rig(camera,cal,canvas,free){
     viewProjection.multiplyMatrices(camera.projectionMatrix,camera.matrixWorldInverse);
     canvas.parentElement.classList.toggle('detached-camera',manual);
   }
-  return {update,viewProjection,flyTo,orbit,pan,zoom,snapshot,
+  return {update,viewProjection,flyTo,orbit,pan,zoom,snapshot,get zoomScale(){return height/shot.height;},
     resume:reset,get perspective(){return shot.perspective;},get manual(){return manual;},get moving(){return !!flight;}};
 }
 
@@ -568,9 +568,15 @@ export async function createThreeWorld({canvas,q,fail,art,shots,traffic,sirens,w
   const gl=renderer.getContext();
   if(gl.getError()!==gl.NO_ERROR)throw Error('room warm-up failed');
   const flight=aud||preview?null:flightRig({url,library,loader,hall,audUrl,lobbyRoot,scene,stage,camera,controls,removeRunoff});
+  const hallScale=audRoot.getObjectByName('RoomCamera')?.projectionMatrix.elements[5];
   let previousFade;
   function draw(cam,scale,t){
     if(lost)return;
+    if(flight){
+      const zoom=flight.part==='lobby'?controls.zoomScale:
+        flight.part==='aud'&&hallScale?camera.projectionMatrix.elements[5]/hallScale:1;
+      library.zoomDetail(flight.destination?1:zoom);
+    }
     const w=Math.round(W*scale*devicePixelRatio),h=Math.round(H*scale*devicePixelRatio);
     if(canvas.width!==w||canvas.height!==h)renderer.setSize(w,h,false);
     if(aud){pass(scene,camera,true,uniforms.down.value);return;}

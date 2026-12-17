@@ -33,13 +33,19 @@ export async function createScenery(gl,state,fail,room){
     return tex;
   }
   const blank=upload({},new OffscreenCanvas(1,1)).handle;
+  const maxSize=gl.getParameter(gl.MAX_TEXTURE_SIZE);
+  let boardDensity=3,pollDensity=2;
   function paint(key,version,w,h,draw,density=2){
     let tex=canvases.get(key);
-    if(tex&&tex.version===version)return tex;
+    if(tex&&tex.version===version&&tex.density===density)return tex;
     if(!tex){
       tex={canvas:new OffscreenCanvas(Math.ceil(w*density),Math.ceil(h*density))};
       canvases.set(key,tex);
+    }else if(tex.density!==density){
+      tex.canvas.width=Math.ceil(w*density);
+      tex.canvas.height=Math.ceil(h*density);
     }
+    tex.density=density;
     const ctx=tex.canvas.getContext('2d');
     ctx.save();ctx.scale(density,density);ctx.clearRect(0,0,w,h);
     draw(ctx);ctx.restore();
@@ -265,7 +271,7 @@ export async function createScenery(gl,state,fail,room){
           c.fillStyle=i?'#3a2a20':'#17120e';
           c.fillText(r.text,320,y+r.size/2);y+=r.size+4;
         }
-      },3);
+      },boardDensity);
       wall=10.155;
       mapped(tex,mq.quad[0],mq.quad[1],mq.quad[3],900,fade);
     }
@@ -365,7 +371,7 @@ export async function createScenery(gl,state,fail,room){
     if(state.hold){
       anchor=[995,343];
       sprite(fabric,870,200,252,288,1391);
-      const tex=picture(paint);
+      const tex=picture(paint,pollDensity);
       if(tex){
         wall=slot+.005;
         sprite(tex,0,0,223.68,134.3,1392,1,false,whole,{x:883.26,y:219.985,skewY:.5});
@@ -518,6 +524,22 @@ export async function createScenery(gl,state,fail,room){
   }
   function collect(items,t,cam,manual){
     used=0;queue=items;stamp=t;fade=manual?1:cam.mqa??1;
+    // Redraw the actual type at the new density. Hysteresis keeps spring
+    // overshoot from reallocating textures on consecutive frames.
+    const zoom=manual?room.controls.zoomScale:cam.z;
+    const close=!room.flight?.row&&zoom>(boardDensity>3?2.1:2.55);
+    boardDensity=close&&!state.hold&&maxSize>=3840?6:3;
+    pollDensity=close&&state.hold&&zoom>(pollDensity>2?4.6:5.5)?Math.min(4,Math.floor(maxSize/1180)):2;
+    // The closed poll and the flight bypass their usual paint calls.
+    for(const key of ['poll','board']){
+      const tex=canvases.get(key);
+      if(!tex||tex.density<=(key==='poll'?pollDensity:boardDensity))continue;
+      gl.deleteTexture(tex.handle);
+      bytes-=tex.width*tex.height*4;
+      tex.width=tex.height=0;
+      canvases.delete(key);
+      tex.canvas.width=tex.canvas.height=1;
+    }
     anchor=null;wall=stand=0;groundPlane=false;
     // A supplies the marquee and outdoor dressing. The door boards and
     // posters retain their wall coordinates throughout the approach.
@@ -553,6 +575,7 @@ export async function createScenery(gl,state,fail,room){
   }
   if(gl.getError()!==gl.NO_ERROR)throw Error('scenery upload');
   return {collect,blank,upload,stats:()=>({textures:textures.size,bytes,posters:state.signs.filter(s=>s.ready).length,
+    detail:[canvases.get('board')?.width,canvases.get('poll')?.width],
     menuState,placements,tvFrame,loops:loops.map(l=>[l.p.name,l.off?-1:l.frame]),
     windows:state.overlays.filter(o=>o.alpha>0).flatMap(o=>o.layers.map(p=>p.name))})};
 }

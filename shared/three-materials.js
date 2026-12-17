@@ -116,6 +116,7 @@ export function materialLibrary(renderer,glbUrl){
   const uniforms={gain:{value:1},glossGain:{value:1},emitGain:{value:1},fill:{value:1},down:{value:0}};
   const black=new T.DataTexture(new Uint8Array([0,0,0,255]),1,1);
   black.needsUpdate=true;
+  const closeMap={value:black},closeAmount={value:0};
   // Bound simultaneous 4K decodes. Context restoration rebuilds the page.
   const queue=[];
   let active=0,bytes=0;
@@ -134,9 +135,11 @@ export function materialLibrary(renderer,glbUrl){
     return true;
   }
   async function stream(...roots){
+    if(roots.includes('A')||roots.includes('B'))zoomDetail(1);
     const token=++epoch;
     const pending=[];
     for(const [tex,record] of records){
+      if(record.roots.has('detail'))continue;
       if(roots.some(root=>record.roots.has(root))){
         if(!record.resident)pending.push([tex,record]);
       }else if(record.resident){
@@ -229,6 +232,37 @@ export function materialLibrary(renderer,glbUrl){
     });
   }
 
+  // Keep the decoded tile in the same CPU cache as travel textures.
+  // The actual GPU allocation is only bound above the close threshold.
+  let loadingDetail=false,detail;
+  function zoomDetail(z){
+    if(z<1.6){
+      closeAmount.value=0;
+      closeMap.value=black;
+      if(detail&&records.get(detail).resident){
+        const r=records.get(detail);
+        detail.dispose();r.resident=false;bytes-=r.bytes;
+      }
+      return;
+    }
+    if(!detail&&!loadingDetail&&z>1.85){
+      loadingDetail=true;
+      readMap(base,'detail','detail78/close.png',T.NoColorSpace,2,false,true)
+        .then(tex=>{detail=tex;})
+        .catch(error=>{
+          console.warn('Close texture unavailable',error);
+          setTimeout(()=>{loadingDetail=false;},30000);
+        });
+    }
+    if(!detail)return;
+    const r=records.get(detail);
+    if(!r.resident){
+      if(z<=1.85)return;
+      makeResident(detail,r);
+      closeMap.value=detail;
+    }
+    closeAmount.value=T.MathUtils.smoothstep(z,1.9,3.8);
+  }
   async function bind(gltf,baseUrl=glbUrl,lights=null,root='lobby'){
     const texture=(...args)=>readMap(baseUrl,root,...args);
     const model=gltf.scene,data=model.userData,variants=new Map(),fade=[],tasks=[],bindings=[];
@@ -275,7 +309,7 @@ export function materialLibrary(renderer,glbUrl){
           ...(data.trim63?{HOLIDAY_TRIM:1}:{}),
           ...(spec.sills?{CLEAR_SILLS:1}:{}),
           ...(ink?{PRINTED:1}:{}),...(spec.finish?{['FINISH_'+spec.finish]:1}:{}),...(dim||name.startsWith('B-')?{THEATER:1}:{})},
-        uniforms:{...uniforms,...lights?.uniforms,fixture:{value:fixture},alpha:{value:flags.opacity},base:sampler(base),light:sampler(light),gloss:sampler(gloss),
+        uniforms:{...uniforms,...lights?.uniforms,closeMap,closeAmount,fixture:{value:fixture},alpha:{value:flags.opacity},base:sampler(base),light:sampler(light),gloss:sampler(gloss),
           emit:sampler(emit),ink:sampler(ink),dimBase:sampler(dimBase),dimLight:sampler(dimLight),
           dimGloss:sampler(dimGloss),dimEmit:sampler(dimEmit)},
         vertexShader:`
@@ -337,7 +371,8 @@ export function materialLibrary(renderer,glbUrl){
           uniform sampler2D dimBase,dimLight,dimGloss,dimEmit;
           uniform float down;
          #endif
-         uniform float alpha,gain,emitGain,glossGain,fill;
+         uniform float alpha,gain,emitGain,glossGain,fill,closeAmount;
+         uniform sampler2D closeMap;
          varying vec2 albedoUV, lightUV, inkUV;
          varying vec3 local;
          #ifdef FINISH_softcap
@@ -381,6 +416,13 @@ export function materialLibrary(renderer,glbUrl){
          float falloff(vec3 center,vec3 scale){
           vec3 q=(local-center)*scale;
           return 1./(1.+dot(q,q));
+         }
+         // The fine layer is authored in room units, independent of the
+         // much coarser lightmap UVs. Mips suppress subpixel weave at grazing angles.
+         vec3 surfaceGrain(vec3 p){
+          vec3 a=abs(cross(dFdx(p),dFdy(p)));
+          vec2 uv=a.y>max(a.x,a.z)?p.xz:(a.x>a.z?p.zy:p.xy);
+          return texture2D(closeMap,uv*.5).rgb-.5;
          }
          ${house?auditoriumLight:''}
          vec3 shade(float dim,sampler2D albedo,sampler2D illumination,sampler2D sheen,sampler2D emission){
@@ -748,6 +790,48 @@ export function materialLibrary(renderer,glbUrl){
              }
            }
           #endif
+          #if defined(LINKED_LOBBY) || defined(THEATER)
+           if(closeAmount>0.){
+            vec3 micro=surfaceGrain(local)*closeAmount;
+            #ifdef LINKED_LOBBY
+             #ifdef FINISH_cyan
+              // Keep the glass jacket luminous between core segments. The
+              // baked core is narrower than one emission texel in places.
+              if(local.y>3.5&&local.z<-.4){
+               vec3 n=normalize(cross(dFdx(local),dFdy(local)));
+               float facing=abs(dot(n,normalize(vec3(viewMatrix[0][2],viewMatrix[1][2],viewMatrix[2][2]))));
+               glow+=emitGain*closeAmount*vec3(1.7,3.8,4.2)*smoothstep(.2,.91,facing);
+              }
+             #elif defined(FINISH_needle) || defined(FINISH_sprigs)
+              diffuse*=1.+.68*micro.r+.37*micro.g;
+             #elif !defined(PRINTED)
+              if(local.y>=.53&&local.y<=.61&&local.x>5.59&&local.x<11.61&&local.z>=4.&&local.z<4.61){
+               diffuse*=1.+.86*micro.g;
+               specular*=1.+.63*micro.g;
+              }else if(local.x>11.94&&local.x<12.73&&local.z>7.45&&local.z<8.26&&local.y<1.26){
+               // Keep the fabric off the glass and the flat cabinet lining.
+               vec3 face=abs(normalize(cross(dFdx(local),dFdy(local))));
+               bool plush=max(face.x,face.z)<.998&&local.x>12.01&&local.x<12.665
+                          &&local.z>7.55&&local.z<8.125&&local.y>.49&&local.y<.83;
+               diffuse*=1.+(plush ? .47*micro.b+.18*micro.g : .22*micro.r);
+               specular*=1.+.29*micro.r;
+              }else if(local.z>3.09&&local.z<3.49&&local.x>5.5&&local.x<11.7&&local.y>.45&&local.y<1.21){
+               diffuse*=1.+.42*micro.r;
+               specular*=1.+.58*micro.r;
+              }else if(local.z<.3&&local.x>5.4&&local.x<12.7&&local.y<1.63){
+               specular*=1.+.42*micro.r;
+              }
+             #endif
+            #else
+             #if defined(FINISH_velvet) || defined(FINISH_cloth)
+              diffuse*=1.+.77*micro.b;
+              specular*=1.+.44*micro.b;
+             #elif !defined(FINISH_screen)
+              if(local.z<.24&&local.y>1.1)diffuse*=1.+.43*micro.r;
+             #endif
+            #endif
+           }
+          #endif
           ${house?'return houseLight(diffuse,specular,glow,normal,dim);':
             lights?'return illuminate(localLight(site,color,diffuse)+specular,glow);':'return diffuse+specular+glow;'}
          }
@@ -814,5 +898,5 @@ export function materialLibrary(renderer,glbUrl){
     for(const [mesh,material] of bindings)mesh.material=material;
     return fade;
   }
-  return {ktx,bind,uniforms,stream,ready,get textureBytes(){return bytes;}};
+  return {ktx,bind,uniforms,stream,ready,zoomDetail,get textureBytes(){return bytes;}};
 }
