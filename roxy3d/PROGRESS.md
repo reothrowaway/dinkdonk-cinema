@@ -5684,3 +5684,8 @@ lights up/down mix, film hole transparent on all 633 sampled pixels, Beach Ball 
 pin and bridge glow not yet checked. Job 52 (8b9bbca4): parity pass 2, 27.7 -> 25.3 (upper right fixed), RunPod $0.40
 (total for the port $2.72; account balance $0.99, owner tops up if more bakes are needed). Running: job 55 (T1/T2/T3 as
 live camera moves + one-scene setup in the portable QA OBS) and job 56 (parity pass 3, RunPod cap $0.60).
+Job 55 (session 01a28143-…, 73357552): T1/T2/T3 as live camera moves with seated chatters (241/301/331 frames, max
+corner error 0.005 px vs the approved shots); one-scene setup verified in the portable QA OBS (film only in the hole,
+lobby opaque, glow, T1 cut and return); clips in `roxy3d/three/p55/` (OBS-60s.mp4 80 MB, desktop only). Job 56
+(39ca1519): parity pass 3, 25.3 -> 23.8 (fairy lights, entrance, canopy), RunPod $0.10 (port total $2.82, balance
+$0.89). Job 57 (parity pass 4: roofs, cap $0.50) running.
