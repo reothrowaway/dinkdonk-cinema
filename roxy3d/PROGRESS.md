@@ -5813,3 +5813,23 @@ The owner approved the 28 Nov Buddy claw redesign for the 3D lobby ("Yes, use th
 - **Bake and memory:** 4 maps at 2048² baked locally, plus KTX2 versions. Texture residency +16 MiB.
 - **Commit** below. The updated lobby.glb and 8 maps stay local until the LFS step.
 - **Live lobby:** keeps the old cabinet until promotion.
+
+## 17 Dec 2026 · three.js port: hosted test instance for the owner (Claude)
+
+The owner wanted the 3D world at an extra address for remote checks, with the live hosted rooms unchanged ("for now it should still be an
+alternate url").
+- **Build:** a hosted edition from `experimental/threejs-world` (`node web/build.js --base-package ../dist/pkg-trim/DinkDonk-Cinema --out
+  /y/dd-builds/web3d-20261217`, 2.2 GB).
+- **Server:** a **separate** instance on the Hetzner server:
+  - folder `/opt/dinkdonk-cinema-3d/current`
+  - service `dinkdonk-cinema-3d` on port 8084
+  - its own `DATA=/var/lib/dinkdonk-cinema-3d`
+  - its own admin token in `/etc/dinkdonk-cinema-3d.env` (server only)
+- **Caddy:** `new3d.2-29-56-208.sslip.io` proxies to it. One `redir /new3dscene` line in the main domain's block sends
+  `https://2-29-56-208.sslip.io/new3dscene?k=KEY` to the 3D page. The previous Caddyfile is kept in `/etc/caddy/Caddyfile.bak-20261217-new3d`.
+- **Room key:** the owner's key is in `/root/new3d-owner-key.txt` on the server and nowhere in the repo.
+- **Checks:**
+  - unkeyed page 403, keyed page and panel 200;
+  - remote off-screen Edge: the page revealed with real chat;
+  - the live cinema (8080) and the club sites still healthy.
+- **Redeploy after branch changes:** rebuild, re-upload to `/opt/dinkdonk-cinema-3d/next`, then swap and restart that service only.
