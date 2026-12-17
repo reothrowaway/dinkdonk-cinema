@@ -367,7 +367,11 @@ export async function createScenery(gl,state,fail,room){
   }
   // Street overlay changes are infrequent. Keep the start and end of
   // each transition so the renderer never needs a computed style.
-  await warm(state.overlays.flatMap(o=>o.layers));
+  // The model takes its emission switches from the same records as the
+  // sprite fallback. Do not cover those surfaces with phase-zero patches.
+  room.lights?.connect(state,ease);
+  const patches=state.overlays.filter(o=>!room.lights||(!o.dip&&o.layers[0]?.kind!=='window'));
+  await warm(patches.flatMap(o=>o.layers));
   const spill=paint('spill',0,150,96,c=>{
     c.scale(1,96/150);
     const g=c.createRadialGradient(75,75,0,75,75,75);
@@ -385,10 +389,8 @@ export async function createScenery(gl,state,fail,room){
     door_cabge_open:8.934,door_noodles_open:8.892,
     dog_up:8.824,snarkers_up:8.803,snarkers_glint:8.806
   };
-  // Only the moving prop pictures. Leave the room lighting cycle, winter
-  // string lights and lighting bakes alone. Reuse the page clocks so the
-  // idle and chase sheets cannot appear together.
-  const loops=state.loops.filter(({p})=>/^(popcorn_|menu_|soda_logo|tickets_letter_|poster_bulbs_|steam_)/.test(p.name));
+  // Poster sockets in the linked lobby now emit directly.
+  const loops=state.loops.filter(({p})=>!(room.lights&&p.name.startsWith('poster_bulbs_'))&&/^(popcorn_|menu_|soda_logo|tickets_letter_|poster_bulbs_|steam_)/.test(p.name));
   await warm(loops.map(l=>l.p));
   function fixtures(){
     for(const l of loops){
@@ -414,7 +416,7 @@ export async function createScenery(gl,state,fail,room){
     }
   }
   function street(){
-    for(const o of state.overlays){
+    for(const o of patches){
       const dt=Math.max(0,stamp-o.at);
       if(o.dip){
         const alpha=state.dipKeys.findLast(k=>k[0]<=dt/950)?.[1]||0;

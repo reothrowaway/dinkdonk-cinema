@@ -1,3 +1,4 @@
+import {nightShader,circuit} from './three-lights.js';
 import * as T from 'three';
 import {KTX2Loader} from 'three/addons/loaders/KTX2Loader.js';
 import {EXRLoader} from 'three/addons/loaders/EXRLoader.js';
@@ -89,14 +90,14 @@ export function materialLibrary(renderer,glbUrl){
     return maps.get(key);
   }
 
-  async function bind(gltf,baseUrl=glbUrl){
+  async function bind(gltf,baseUrl=glbUrl,lights=null){
     const texture=(...args)=>readMap(baseUrl,...args);
     const model=gltf.scene,data=model.userData,variants=new Map(),fade=[],tasks=[];
     const parser=gltf.parser,refs=parser?.associations;
     const preview=!data.baked&&parser?.json.materials?.length===814&&parser.json.nodes.length===44;
     if(preview)separateCanopy(model,refs);
     let missing=0;
-    async function build(source,spec,o,flags){
+    async function build(source,spec,o,flags,fixture){
       const attrs=o.geometry.attributes,name=source.name;
       const map=attrs.uv?source.map:null;
       if(map)map.anisotropy=anisotropy;
@@ -134,7 +135,7 @@ export function materialLibrary(renderer,glbUrl){
           ...(data.trim63?{HOLIDAY_TRIM:1}:{}),
           ...(spec.sills?{CLEAR_SILLS:1}:{}),
           ...(ink?{PRINTED:1}:{}),...(spec.finish?{['FINISH_'+spec.finish]:1}:{}),...(dim||name.startsWith('B-')?{THEATER:1}:{})},
-        uniforms:{...uniforms,alpha:{value:flags.opacity},base:sampler(base),light:sampler(light),gloss:sampler(gloss),
+        uniforms:{...uniforms,...lights?.uniforms,fixture:{value:fixture},alpha:{value:flags.opacity},base:sampler(base),light:sampler(light),gloss:sampler(gloss),
           emit:sampler(emit),ink:sampler(ink),dimBase:sampler(dimBase),dimLight:sampler(dimLight),
           dimGloss:sampler(dimGloss),dimEmit:sampler(dimEmit)},
         vertexShader:`
@@ -142,6 +143,7 @@ export function materialLibrary(renderer,glbUrl){
          attribute vec2 uv2;
          varying vec2 albedoUV, lightUV, inkUV;
          varying vec3 local;
+         ${lights?'varying vec3 site;':''}
          #ifdef FINISH_softcap
           varying vec3 crownNormal;
          #endif
@@ -174,6 +176,7 @@ export function materialLibrary(renderer,glbUrl){
           #ifdef FINISH_softcap
            crownNormal=normal;
           #endif
+          ${lights?'site=(modelMatrix*vec4(position,1.)).xyz;':''}
           albedoUV=uv; lightUV=uv1; inkUV=uv2;
           #if defined(LINKED_LOBBY) && (defined(FINISH_ridge) || defined(FINISH_snow))
            gl_Position=projectionMatrix*viewMatrix*vec4(local,1.);
@@ -182,6 +185,7 @@ export function materialLibrary(renderer,glbUrl){
           #endif
          }`,
         fragmentShader:`
+         ${lights?nightShader:''}
          uniform sampler2D base,light,gloss,emit,ink;
          #ifdef THEATER
           uniform sampler2D dimBase,dimLight,dimGloss,dimEmit;
@@ -560,7 +564,7 @@ export function materialLibrary(renderer,glbUrl){
             }
            #endif
           #endif
-          return diffuse+specular+glow;
+          ${lights?'return illuminate(diffuse+specular,glow);':'return diffuse+specular+glow;'}
          }
          void main(){
           vec3 rgb=shade(0.,base,light,gloss,emit);
@@ -604,9 +608,10 @@ export function materialLibrary(renderer,glbUrl){
           fallback(!attrs.uv1?'missing UV2':!attrs.uv?'missing UV1':'missing lightmap');return;
         }
       }
-      const id=[source.uuid,fades,!!attrs.normal,!!attrs.uv2].join(':');
+      const fixture=lights?circuit(o):0;
+      const id=[source.uuid,fixture,fades,!!attrs.normal,!!attrs.uv2].join(':');
       if(!variants.has(id)){
-        variants.set(id,build(source,spec,o,flags).then(mat=>{
+        variants.set(id,build(source,spec,o,flags,fixture).then(mat=>{
           if(fades)fade.push([mat,opacity]);
           return mat;
         }));

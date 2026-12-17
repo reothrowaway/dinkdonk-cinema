@@ -1,3 +1,4 @@
+import {lobbyLights} from './three-lights.js';
 import {flightRig} from './three-flight.js';
 import {materialLibrary} from './three-materials.js';
 import {snowfall} from './three-snow.js';
@@ -400,7 +401,9 @@ export async function createThreeWorld({canvas,q,fail,art,shots,traffic,sirens,w
   });
   removeRunoff(lobbyRoot);
   if(!aud&&!preview)canopyDetails(lobbyRoot,marquee);
-  const fade=await library.bind(aud?hall:model);
+  const lights=!aud&&!preview?lobbyLights(lobbyRoot,q,art):null;
+  const fade=await library.bind(aud?hall:model,undefined,lights);
+  lights?.mount(splitDetail);
   const groundHeight=aud?()=>0:heightField(lobbyRoot);
   const vehiclesModel=await extras;
   const driveTraffic=vehiclesModel?vehicles(lobbyRoot,vehiclesModel.scene,traffic,sirens,groundHeight,preview):null;
@@ -424,7 +427,7 @@ export async function createThreeWorld({canvas,q,fail,art,shots,traffic,sirens,w
   function setLights(down){uniforms.down.value=clamp(down,0,1);}
   setLights((q.get('state')||q.get('lights'))==='down'?1:0);
   renderer.setSize(W,H,false);
-  const pass=preview?()=>renderer.render(scene,camera):roomPass(renderer,agx);
+  const pass=preview?()=>renderer.render(scene,camera):roomPass(renderer,agx,lights);
   if(preview)renderer.setClearColor(0x16132a);
   await renderer.compileAsync(scene,camera);
   pass(scene,camera,aud,uniforms.down.value);
@@ -437,6 +440,7 @@ export async function createThreeWorld({canvas,q,fail,art,shots,traffic,sirens,w
     const w=Math.round(W*scale*devicePixelRatio),h=Math.round(H*scale*devicePixelRatio);
     if(canvas.width!==w||canvas.height!==h)renderer.setSize(w,h,false);
     if(aud){pass(scene,camera,true,uniforms.down.value);return;}
+    lights?.update(t,camera);
     if(flight?.row){
       pass(scene,camera,flight.inHall,flight.inHall?uniforms.down.value:0,flight.stops,flight.part);
       return;
@@ -453,6 +457,6 @@ export async function createThreeWorld({canvas,q,fail,art,shots,traffic,sirens,w
     }
     pass(scene,camera,false,0);
   }
-  return {groundHeight,scene,lobbyRoot,audRoot,aud,housing,uniforms,setLights,flight,get textureBytes(){return library.textureBytes;},
+  return {groundHeight,lights,scene,lobbyRoot,audRoot,aud,housing,uniforms,setLights,flight,get textureBytes(){return library.textureBytes;},
     camera,renderer,controls,draw,update:flight?.update??controls?.update,get lost(){return lost;}};
 }

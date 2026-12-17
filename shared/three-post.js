@@ -1,7 +1,7 @@
 import * as T from 'three';
 
 // Resolve the HDR scene and its depth before drawing display-referred cards.
-export function roomPass(renderer,agx=null){
+export function roomPass(renderer,agx=null,lights=null){
   if(agx){
     agx.flipY=false;
     agx.generateMipmaps=false;
@@ -142,7 +142,7 @@ export function roomPass(renderer,agx=null){
     }else{
      #include <tonemapping_fragment>
     }
-    gl_FragColor.rgb+=bg*(1.-pixel.a);
+    gl_FragColor.rgb+=bg*(lobby?max(1.-pixel.a,smoothstep(64.,95.,-pointAt(coord).z)):1.-pixel.a);
     #include <colorspace_fragment>
    }`
   });
@@ -159,6 +159,7 @@ export function roomPass(renderer,agx=null){
     hdr.setSize(renderer.domElement.width,renderer.domElement.height);
     grade.uniforms.bg.value.setHex(aud?0x0c0d10:0x090a10).lerp(dark,aud?down:0);
     const bg=grade.uniforms.bg.value;
+    if(lobby&&lights)bg.setHex(({subtle:0x0b1021,clear:0x060b19,strong:0x030712})[lights.night]);
     if(part==='B')bg.setHex(0x171a20).lerp(corridor,T.MathUtils.smoothstep(camera.position.y,4,14));
     bg.multiplyScalar(Math.min(1,renderer.toneMappingExposure));
     grade.uniforms.strength.value=aud ? .26 : lobby ? 1 : .15;
