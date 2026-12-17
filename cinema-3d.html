@@ -725,7 +725,9 @@
       [threeWorld,glWorld] = await Promise.all([initRoom,modReady]);
       if (bothRooms) {
         const {connectAuditorium} = await import('./shared/three-aud.js');
+        const {connectShots} = await import('./shared/three-shots.js');
         hall = threeWorld.hall = await connectAuditorium(threeWorld,q);
+        connectShots(threeWorld,hall);
         if (pendingCut) { hall.cut(pendingCut); pendingCut = null; }
       }
       window.__threeRoom = threeWorld;
