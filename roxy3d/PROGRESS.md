@@ -5841,3 +5841,15 @@ From the owner's check of the hosted 3D copy (all on the `experimental/threejs-w
 - **Cinema filters off by default:** `settings.js`, `obs-look-director.js`, `page-look.js` and `scene-filter-menu.js`. A manual pick or the automatic director still works. Live pages unchanged; the AGENTS rule still says on for live.
 - **New panel setting "How long a chat bubble stays":** 2-30 s, lobby 5.5 s and auditorium 6 s by default. Measured in the 3D lobby: median 3.0 s at 3 s and 12.0 s at 12 s.
 - **Hosted 3D instance redeployed:** only the 8 changed files, hashes match the build. The live hosted cinema was untouched.
+
+## 17 Dec 2026 · Cinema filters off by default, live everywhere (Claude)
+
+Owner: "the filter should be turned off by default", then "Yes, live too". The live shared files took the same change as the 3D branch:
+`settings.js`, `obs-look-director.js`, `page-look.js`, `scene-filter-menu.js`. Panel defaults are now Filter = Off and Change automatically = off.
+Backups are in `backups/2026-12-17-filter-default/`. AGENTS.md and web/README.md are updated. Commit 3cf34993.
+- **Local:** checked on 18773 with real chat. Both rooms showed no filter at 20 and 40 s, the panel showed the new defaults, and there were no page errors.
+  The owner's server keeps its saved manual picks in `cache/ctl-settings.json`: lobby "Anamorphic neon" (5) and auditorium "Miami dusk" (4). Saved picks win over the default, so they were left as they are.
+- **Hosted:** `bash web/deploy/deploy.sh`. All 14,817 files match `../dist/web` by SHA-256, and health is ok. The 3D test instance is unaffected.
+- **Zip:** `node package/build.js --base-package ../dist/pkg-trim/DinkDonk-Cinema`, 1.55 GB. Smoke test on 18774/18775: a fresh room had 26 people in the lobby,
+  26 of 33 auditorium figures seated, no filter in either room, and no page errors.
+- The live services 18770/18765/18790 were off throughout. The new defaults apply when the owner next starts them.
