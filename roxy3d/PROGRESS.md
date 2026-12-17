@@ -5853,3 +5853,16 @@ Backups are in `backups/2026-12-17-filter-default/`. AGENTS.md and web/README.md
 - **Zip:** `node package/build.js --base-package ../dist/pkg-trim/DinkDonk-Cinema`, 1.55 GB. Smoke test on 18774/18775: a fresh room had 26 people in the lobby,
   26 of 33 auditorium figures seated, no filter in either room, and no page errors.
 - The live services 18770/18765/18790 were off throughout. The new defaults apply when the owner next starts them.
+
+## 17 Dec 2026 - Claude: 3D auditorium profile + GPU headroom metric (perf round 82)
+
+- Owner: fps from uncapped runs is not enough ("barely scraping by 70 FPS with 100% GPU utilization"); judge by how much
+  of the GPU the scene uses, and store the profiles. New rule in AGENTS.md (performance section).
+- `roxy3d/three/p82/tour.mjs` (branch, cb62d56a) now times every frame on the GPU (WebGL timer query), logs GPU power,
+  clocks and limit reason, and counts texture upload volume. Profiles go to `p82/profiles/`.
+- Result (`p82/RESULTS-aud-profile.md`): uncapped the GPU sits at its 75 W cap at ~1,600 MHz. 3D auditorium GPU work
+  7.4-8.5 ms per frame (22-26 % of the GPU at 30 fps, 45-51 % at 60), film ~10 ms, beach-ball event ~12 ms (36 % / 72 %).
+- The 100-300 ms stalls are not GPU work (max 10-25 ms GPU per frame): 85 % of long-frame time is `texSubImage2D` in
+  `gl-emotes.js` paint, animated emote poses re-uploaded at 60-110 MB/s. Tried a pixel-unpack-buffer path (no better,
+  more GPU time, reverted) and `?emoteatlas=8192` (uploads ~0, gaps -60 %, but +1.5-2 ms GPU and +400 MB VRAM; not
+  promoted). Open: cut the upload volume itself.

@@ -268,6 +268,12 @@ From the owner, 7-18 Nov 2026. They apply to every agent.
   (`?fps=0`), 2-3 minutes, reported before the next one starts. Judge 30 and 60 from the uncapped frame times (worst and
   p99 frames under 33.3 ms / 16.7 ms mean no drops at that cap). No capped legs, no long multi-run series, and don't re-measure
   the live pages as a baseline unless the owner asks.
+- **Judge headroom by GPU work per frame, not by fps** (owner, 17 Dec 2026: "we might be barely scraping by 70 FPS with
+  100% GPU utilization, and then when we stream, we won't have that 100% allocated to the scene"). Every uncapped test
+  reports the GPU time each frame takes (WebGL timer query, `roxy3d/three/p82/tour.mjs`) with the GPU clock, power and
+  limit reason it ran at, and turns it into the share of the GPU the scene needs at 30 and 60 fps (GPU ms x fps / 1000).
+  The RTX 3050 laptop GPU hits its 75 W power cap at about 1,600 MHz when it runs flat out, so that is the full-power
+  reference. Store each test's profile (`profiles/`) next to its results.
 - Keep QA runs free of Windows private/public network access prompts. Reuse the established portable OBS and browser
   helper executable paths across runs. Keep run-specific configurations and measurements separate from the binaries.
 - During performance checks, repeatedly zoom from a wide shot to a tight close-up and back in both rooms. In the
