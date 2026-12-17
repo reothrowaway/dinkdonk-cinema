@@ -5804,3 +5804,12 @@ The owner asked: "shouldnt the fly through use the actual lobby?" Astra job 79 m
 - **Pack:** 478 → 364 files (-285 MB).
 - **Kept local** with the art pack until LFS: `route/travel.json`.
 - **Not re-rendered:** the live page's flight video, since it retires if the 3D world is promoted.
+
+## 17 Dec 2026 · three.js port, job 80: WIN A BUDDY claw machine (Claude + Astra)
+
+The owner approved the 28 Nov Buddy claw redesign for the 3D lobby ("Yes, use the redesign"). It came from `concepts/buddy-claw/`, a finished, reviewed study that was never promoted.
+- **Fit:** Astra job 80 fitted it to the Christmas 3D lobby and the fly-through: warm cabinet, dark liner, amber tubes, nine seated Buddies with the target prize under the gripper, and the header chase.
+- **Kept:** the footprint, the controls and the claw win (checked with a real chatter).
+- **Bake and memory:** 4 maps at 2048² baked locally, plus KTX2 versions. Texture residency +16 MiB.
+- **Commit** below. The updated lobby.glb and 8 maps stay local until the LFS step.
+- **Live lobby:** keeps the old cabinet until promotion.
