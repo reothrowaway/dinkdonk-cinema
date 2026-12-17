@@ -5689,3 +5689,8 @@ corner error 0.005 px vs the approved shots); one-scene setup verified in the po
 lobby opaque, glow, T1 cut and return); clips in `roxy3d/three/p55/` (OBS-60s.mp4 80 MB, desktop only). Job 56
 (39ca1519): parity pass 3, 25.3 -> 23.8 (fairy lights, entrance, canopy), RunPod $0.10 (port total $2.82, balance
 $0.89). Job 57 (parity pass 4: roofs, cap $0.50) running.
+Jobs 57-58 (9a9d30be, 2d541a70): parity passes 4-5, 23.8 -> 22.6 -> 21.2 (roofs, entrance), RunPod $0 (balance $0.89).
+Astra's assessment: ~12 is uncertain with this bake method; biggest levers: rebuild exposed roof edges with their real
+casters and re-bake (1.5-3 pts), restore omitted local detail (0.5-1.2), keep HDR light and separate glossy transport
+(0.4-1). Look passes paused for the owner's eyes. Job 59 (checklist QA vs the live rooms, events clips, populated
+poll, close-up emotes; no look changes) running.
