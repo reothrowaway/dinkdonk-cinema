@@ -14,7 +14,7 @@ f_decodeMap warning), the relay delivers chat (5 walkers exist behind the card).
 2. Alt+C: the live lobby opens the control panel with Alt+C (and shows the hint); make it work in `cinema-3d.html`
    (check the game camera's key guards don't swallow it).
 3. Test exactly the owner's way: start your own server from this worktree on 18785 and a relay on 18786 the same way,
-   open the page in a **visible** Edge window (not headless) at 1920x1080 and 1024x768, confirm the reveal, real
+   open the page in Edge with a separate profile, headful but **positioned off-screen** (`--window-position=-32000,-32000`, AGENTS: never flash windows on the owner's screen; never use his own browser) at 1920x1080 and 1024x768, without headless flags (Claude saw the hang only outside headless), confirm the reveal, real
    chatters walking in, Alt+C opening the panel; then stop your processes by PID.
 Keep it lean (the owner asked to watch usage). No speed tests, live files untouched, no commit, no PROGRESS edit, stop
 at 90% Codex weekly usage. Notes `roxy3d/NOTES-76-threejs-owner-test.md`. End with the STATUS line.
