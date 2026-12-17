@@ -5737,3 +5737,4 @@ region 0.04 vs a 0.5 limit; base color kept at full resolution): one room warmed
 6.13 -> 4.51 GB, settled after the flight 6.13 -> 3.11 GB; +1.40 GB system RAM for the warm flight cache. Still likely
 too much next to OBS + a 4K decode on the 6 GB card: KTX2 compression needs the owner's OK to download the encoder
 (KTX-Software from Khronos). Waiting on the owner for that, the look verdict and promotion.
+Job 71 (same session): flight GPU texture peak 4.51 -> 3.91 GB (no pop-in in 3,200-frame captures both ways; warm cache ~3.1 GB system RAM), KTX2 converter + loader switch ready but not run (needs the encoder download, owner's OK; PNG fallback verified for 229 maps), 508 real-chat rare-trigger pairs logged, BREAKING NEWS and claw-win captions fixed; some rare triggers never fired.
