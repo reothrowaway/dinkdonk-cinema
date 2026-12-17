@@ -261,9 +261,13 @@ From the owner, 7-18 Nov 2026. They apply to every agent.
   of the lobby and the auditorium to the cap (30 by default), stepping on whole display frames. `?fps=<0|10-240>` in a
   screen link wins over the panel. **Uncapped perf legs must use `?fps=0`** (or the panel's Uncapped), or they measure
   the 30 cap.
-- The owner's OBS browser sources run at a steady 30 fps on purpose (style). Never suggest changing that. Test at 60 (the
-  stricter test), confirm at 30 in the portable QA OBS, and add an uncapped leg (no fps limit) to every perf pass.
-  Report all three.
+- The owner's OBS browser sources run at a steady 30 fps on purpose (style). Never suggest changing that.
+- **Perf tests run uncapped only, in short separate tests** (owner, 17 Dec 2026: "should just be always uncapped tests and
+  from those we can infer whether 30 or 60 fps will be affected"; "compartmentalize ... one test for 2 or 3 mins ... instead
+  of being all one continuous test where i don't know what is happening"). Each test is one room or moment, uncapped
+  (`?fps=0`), 2-3 minutes, reported before the next one starts. Judge 30 and 60 from the uncapped frame times (worst and
+  p99 frames under 33.3 ms / 16.7 ms mean no drops at that cap). No capped legs, no long multi-run series, and don't re-measure
+  the live pages as a baseline unless the owner asks.
 - Keep QA runs free of Windows private/public network access prompts. Reuse the established portable OBS and browser
   helper executable paths across runs. Keep run-specific configurations and measurements separate from the binaries.
 - During performance checks, repeatedly zoom from a wide shot to a tight close-up and back in both rooms. In the
