@@ -4613,6 +4613,7 @@
 
   // ---------- start ----------
   Cinema.onWalkIn(onMessage);
+  window.worldHall.localWalk = onMessage;
   Cinema.onPurge(onPurge);
   setInterval(() => { if (pendingSnapshot && L && seats.length) applySnapshot(pendingSnapshot); }, 500);
 

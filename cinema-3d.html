@@ -703,7 +703,61 @@
     if (Number(q.get('fly')) > 0) setTimeout(() => window.DD_FLY_PLAY(), Number(q.get('fly')) * 1000);
   }
   let loading = window.RoomLoading;
-  loading?.posters();
+  // The model signs have their own text stand-ins while remote posters load.
+  if (!modelRoom) loading?.posters();
+
+  // The hosted shim owns its keyed shortcut. A local world needs its own
+  // listener, including while the cover is up and focus is in Screen 1.
+  function panelKey(e) {
+    if (!e.altKey || e.ctrlKey || e.metaKey || e.code !== 'KeyC' || q.get('ctl') === '0') return;
+    e.preventDefault();
+    if (!e.repeat) window.open(window.DD_WEB ? '/control.html?k=' + encodeURIComponent(DD_WEB.key) : '/control.html', 'dd-control');
+  }
+  if (!window.DD_WEB) addEventListener('keydown', panelKey, true);
+  function panelHint() {
+    if (window.DD_WEB || window.obsstudio || q.get('ctl') === '0') return;
+    const link = h('a');
+    link.href = '/control.html';
+    link.target = 'dd-control';
+    link.textContent = 'Open control panel  ·  ' + (/Mac/i.test(navigator.platform) ? 'Option' : 'Alt') + '+C';
+    link.style.cssText = 'position:fixed;bottom:18px;left:50%;transform:translateX(-50%);z-index:400001;' +
+      'padding:9px 16px;border-radius:8px;background:#141329ee;color:#ffd27a;font:600 15px system-ui;pointer-events:auto';
+    document.body.append(link);
+    link.addEventListener('click', () => link.remove());
+    setTimeout(() => link.remove(), 10000);
+  }
+
+  // The GL world already has its own baked textures. The old artwork
+  // inventory also waits on changing DOM images, fonts and a paint callback.
+  // Never leave a drawable world behind that check indefinitely.
+  let revealTimer;
+  function revealed() {
+    clearTimeout(revealTimer);
+    loading = null;
+    panelHint();
+  }
+  function revealPartial() {
+    if (!loading || glFailed || threeWorld?.lost || q.has('loadingdemo')) return;
+    if (!glDraws) return fallbackWorld('no world draw before loading deadline');
+    const card = $('room-loading'), stats = loading.stats;
+    const missing = {
+      step: card?.querySelector('strong')?.textContent,
+      artworkBatch: stats.waiting ?? 'not checked', decoded: stats.decoded, fonts: document.fonts.status,
+      posters: signs.filter(s => s.plane && s.src && s.posterDone !== s.src).length,
+      crowd: glWorld.stats().ready, staff: Object.keys(staff).length,
+      hall: hall?.status(), visibility: document.visibilityState
+    };
+    console.warn('[cinema-3d] revealing partial room', JSON.stringify(missing));
+    stats.partial = missing;
+    stats.readyAt = stats.fadeAt = performance.now();
+    if (card) {
+      card.style.opacity = '0';
+      // The shared blackout watchdog still looks up its element by id.
+      if (q.get('loading') !== 'black') setTimeout(() => card.remove(), 600);
+    }
+    revealed();
+  }
+  if (loading && !q.has('loadingdemo')) revealTimer = setTimeout(revealPartial, 90000);
   let glWorld = null, glFailed = false, glStandee = true, glGust = false;
   const glSpills = [], glOverlays = [], glEffects = [];
   const dipKeys = [[0, 0.9], [0.08, 0], [0.16, 0.7], [0.24, 0], [0.46, 0.95], [0.78, 0.3], [0.88, 0], [1, 0]];
@@ -768,7 +822,9 @@
         if (pendingCut) { hall.cut(pendingCut); pendingCut = null; }
       }
       window.__threeRoom = threeWorld;
-      if (loading) preloadStreet();
+      // Only the plate renderer needs the legacy street sheets before reveal.
+      if (loading && !modelRoom) preloadStreet();
+      if (hall) hall.win.addEventListener('keydown', panelKey, true);
       window.__glLobby2 = { stats: () => ({...glWorld.stats(),draws:glDraws,flying:glFlying || !!threeWorld.flight?.direction}) };
       const flight = $('flyqa');
       if (flight) watchFlight(flight);
@@ -809,6 +865,10 @@
       const inHall = hall?.prepare(t);
       threeWorld.draw(cam,scale,t);
       glDraws++;
+      if (glDraws === 1 && loading && !q.has('loadingdemo')) {
+        clearTimeout(revealTimer);
+        revealTimer = setTimeout(revealPartial, 5000);
+      }
       if (inHall) hall.draw();
       else if (!threeWorld.aud) glWorld.draw({actors,cam,scale,t,standee:glStandee});
     }
@@ -2669,6 +2729,46 @@
   }
 
   Cinema.onWalkIn(spawn);
+
+  // A local ?relay= changes the page socket, not the server's DGG_RELAY.
+  // An empty server can still send snapshots and suppress local walk-ins.
+  // Give the shared room first refusal, including its panel admission rule.
+  if (!window.DD_WEB && Cinema.room.page && q.get('everyone') === '1' &&
+      /^(127\.0\.0\.1|localhost):\d+$/.test(q.get('relay')) && !q.get('relay').endsWith(':18765')) {
+    let roomActive = false, batch = [], timer;
+    function sharedWalk() {
+      roomActive = true;
+      clearTimeout(timer);
+      batch = [];
+    }
+    Cinema.onWalkIn(w => { if (w.room) sharedWalk(); });
+    Cinema.onRoom(ev => {
+      if (ev.t === 'snapshot' && ev.roster.length) sharedWalk();
+    });
+    function localWalk(m) {
+      const w = { ...m, emote: m.emotes?.[0] || Cinema.defaultEmote(m.nick), roomIndex: SB.hashHue(m.nick) % 5 };
+      spawn(w);
+      hall?.api.localWalk?.(w);
+    }
+    async function checkRelay() {
+      let state;
+      try {
+        const res = await fetch('/ctl/room-state', { cache:'no-store', signal:AbortSignal.timeout(3500) });
+        if (res.ok) state = await res.json();
+      } catch { /* Leave reconnects to Cinema. */ }
+      const messages = batch;
+      timer = null;
+      batch = [];
+      if (roomActive || !state || !Cinema.room.live || state.tag) return;
+      if (state.lobby.people || state.auditorium.seated || state.auditorium.waiting) return sharedWalk();
+      messages.forEach(localWalk);
+    }
+    SB.on('msg', m => {
+      if (roomActive || !Cinema.room.live || !m.nick) return;
+      if (batch.length < 50) batch.push(m);
+      timer ??= setTimeout(checkRelay, 2500);
+    });
+  }
   Cinema.onPurge((nick) => {
     const key = nick.toLowerCase();
     forgetSeatSpeaker(seatSpeakers.get(key));
@@ -8453,9 +8553,9 @@ void main() {
     if (loading && lobbyReady && (!bothRooms || hall?.reveal()) && !glFailed && !glFlying && Object.keys(staff).length &&
         (!lobbyItems || document.body.classList.contains('lobby-items-ready')) &&
         (wantWorld ? glDraws && (threeWorld.aud || hall?.active || glWorld.stats().ready > 0 &&
-          signs.every(s => !s.plane || !s.src || s.posterDone === s.src))
+          (modelRoom || signs.every(s => !s.plane || !s.src || s.posterDone === s.src)))
           : propLoops.every(l => !(l.g || l.br) || (l.bmp && l.frame >= 0)))) {
-      if (loading.drawn()) loading = null;
+      if (loading.drawn()) revealed();
     }
     if (!loading && hall?.ready() && pendingFlight) {
       window.DD_FLY_PLAY(pendingFlight);
