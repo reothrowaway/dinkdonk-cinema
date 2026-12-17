@@ -141,9 +141,27 @@ export function materialLibrary(renderer,glbUrl){
          varying vec2 albedoUV, lightUV, inkUV;
          varying vec3 local;
          void main(){
-          local=position;
+          #if defined(LINKED_LOBBY) && (defined(FINISH_ridge) || defined(FINISH_snow))
+           // Repeated snow caps share a mesh but face different practical lights.
+           local=(modelMatrix*vec4(position,1.)).xyz;
+           // Displace shared chart boundaries by the same amount on both sides.
+           // Low rolls under the crust and deeper drifts on the raised edges.
+           if(local.y>3.1 && local.z<9.){
+            float x=local.x,z=local.z;
+            float drift=sin(5.2*x+2.7*z+sin(4.3*z))+.55*sin(6.7*z-3.1*x);
+            float lip=smoothstep(3.43,3.55,local.y);
+            float fold=sin(10.*(x+z)+.92*sin(3.*x-4.*z));
+            local.y+=.01*drift+lip*(.012+.019*fold);
+           }
+          #else
+           local=position;
+          #endif
           albedoUV=uv; lightUV=uv1; inkUV=uv2;
-          gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);
+          #if defined(LINKED_LOBBY) && (defined(FINISH_ridge) || defined(FINISH_snow))
+           gl_Position=projectionMatrix*viewMatrix*vec4(local,1.);
+          #else
+           gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);
+          #endif
          }`,
         fragmentShader:`
          uniform sampler2D base,light,gloss,emit,ink;
@@ -154,6 +172,19 @@ export function materialLibrary(renderer,glbUrl){
          uniform float alpha,gain,emitGain,glossGain,fill;
          varying vec2 albedoUV, lightUV, inkUV;
          varying vec3 local;
+         #if defined(LINKED_LOBBY) && (defined(FINISH_ridge) || defined(FINISH_snow))
+          float snowHash(vec2 p){
+           vec3 a=fract(p.xyx*vec3(.1031,.103,.0973));
+           a+=dot(a,a.yzx+33.33);
+           return fract((a.x+a.y)*a.z);
+          }
+          float snowNoise(vec2 p){
+           vec2 cell=floor(p),f=fract(p);
+           f=f*f*(3.-2.*f);
+           return mix(mix(snowHash(cell),snowHash(cell+vec2(1.,0.)),f.x),
+                      mix(snowHash(cell+vec2(0.,1.)),snowHash(cell+1.),f.x),f.y);
+          }
+         #endif
          vec3 decodeMap(sampler2D t,vec2 coord){vec3 x=texture2D(t,coord).rgb;return x*x;}
          float falloff(vec3 center,vec3 scale){
           vec3 q=(local-center)*scale;
@@ -261,8 +292,53 @@ export function materialLibrary(renderer,glbUrl){
             // Same layered-snow response on the newly charted powder.
             diffuse*=vec3(1.48,1.34,1.49);
            #elif defined(FINISH_snow) || defined(FINISH_ridge)
-            // Compensate for absorption in the layered snow material.
             diffuse*=vec3(1.43,1.45,1.74);
+            if(local.y>3.1 && local.z<9.){
+             // The linked powder bake lost the colored scatter of the original
+             // snow. Soften the rail wash, keeping the baked occlusion underneath.
+             float x=local.x,z=local.z;
+             float west=1.-smoothstep(-1.3,.3,x);
+             float edge=min(abs(x+.25),abs(z+.18));
+             float rail=1.-smoothstep(.2,1.46,edge);
+             float corner=exp(-.34*((x+1.)*(x+1.)+z*z));
+             float high=smoothstep(3.55,3.73,local.y);
+             float wash=smoothstep(.04,.31,diffuse.r);
+             float cornice=smoothstep(5.,8.,z);
+             vec3 sky=mix(vec3(1.11,1.04,1.03),vec3(.56,.49,.59),west*(1.-.56*cornice));
+             diffuse*=mix(sky,vec3(.46,.31,.36),rail*wash);
+             vec3 scatter=vec3(.021,.017,.05)*(1.+6.*corner);
+             scatter+=west*vec3(.047,.031,.066)*cornice;
+             scatter+=high*vec3(.112,.067,.135);
+             // Warm spill from the skylight glass, with a tighter contact
+             // shadow along the feet of the two billboards and neon truss.
+             vec2 well=(local.xz-vec2(-3.65,6.35))*vec2(2.4,3.2);
+             float pocket=dot(well,well);
+             scatter+=vec3(.33,.145,.05)*exp(-1.2*pocket);
+             float foot=min(abs(x+.92),abs(z+.91));
+             float occlusion=1.-.44*(1.-high)*exp(-5.*foot);
+             diffuse*=occlusion;
+             scatter*=occlusion;
+             // Wind-packed ridges break up the warm points along the eaves.
+             vec2 p=local.xz;
+             float field=snowNoise(p*2.7);
+             float detail=snowNoise(9.*p+field);
+             float relief=.63*field+.26*detail+.11*snowNoise(22.*p);
+             float folds=smoothstep(.27,.75,relief);
+             float rim=max(rail,max(cornice,high));
+             float light=.48+.52*cos(6.65*(x+z)+field);
+             scatter+=rim*vec3(.145,.055,.055)*light*folds;
+             float shade=1.+(.16+.27*rim)*(folds-.5);
+             diffuse*=shade;
+             scatter*=shade;
+             // Keep the undersides of tall crests tucked in shadow.
+             float crown=smoothstep(3.43,3.61,local.y);
+             scatter+=crown*rail*vec3(.122,.062,.054);
+             if(local.y>4.42){
+              float rounded=smoothstep(.32,.68,relief);
+              scatter+=vec3(.21,.125,.186)*(.43+.57*rounded);
+             }
+             diffuse+=gain*scatter;
+            }
            #elif defined(FINISH_masonry)
             diffuse*=vec3(.72,.60,.60);
            #elif defined(FINISH_asphalt)
