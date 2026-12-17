@@ -54,7 +54,9 @@ export function lobbyLights(root,q,art){
   const windows=new Float32Array(6),posters=new Float32Array(3).fill(-1);
   const bulbs=new Float32Array(4),claw=new Float32Array(4).fill(1);
   const props=new T.Vector3(1,1,1),dips=new T.Vector2();
-  const uniforms={nightLevel:{value:levels[night]},windows:{value:windows},posters:{value:posters},
+  const rimSpill=new T.Vector2();
+  const uniforms={rimSpill:{value:rimSpill},parallelView:{value:1},
+    nightLevel:{value:levels[night]},windows:{value:windows},posters:{value:posters},
     bulbs:{value:bulbs},claw:{value:claw},props:{value:props},dips:{value:dips},raised:{value:0}};
   const sky=q.get('sky')!=='0';
   let left,right;
@@ -81,9 +83,15 @@ export function lobbyLights(root,q,art){
     return curve(1-Math.abs(1-t%2));
   }
   function update(ms,camera){
+    if(camera)uniforms.parallelView.value=camera.projectionMatrix.elements[15];
     const phase=loop?Math.floor(ms*fps/1000)%48:0;
     uniforms.raised.value=Math.floor(phase/12)%2;
     for(let i=0;i<4;i++)bulbs[i]=.675+.325*Math.cos(phase*Math.PI/24-i*Math.PI/2);
+    // The full four-phase mean never changes. Weight the nearest socket
+    // twice and each neighbor once, one return per side of the entrance.
+    const westMean=(bulbs[3]+2*bulbs[0]+bulbs[1])*.25;
+    const eastMean=(bulbs[0]+2*bulbs[1]+bulbs[2])*.25;
+    rimSpill.set(1+.56*(westMean-.675),1+.56*(eastMean-.675));
     if(!page)return;
     const a=page.lights;
     props.set(a.tube_pink??1,a.tube_teal??1,a.tv_glow??1);
@@ -110,7 +118,11 @@ export function lobbyLights(root,q,art){
 }
 
 export const nightShader=`
- uniform float nightLevel,raised,fixture;
+ uniform float nightLevel,raised,fixture,parallelView;
+ uniform vec2 rimSpill;
+ float canopyReturn(float x){
+   return mix(rimSpill.x,rimSpill.y,smoothstep(7.5,11.5,x));
+ }
  uniform sampler2D practicals;
  vec3 poolAt(vec2 texel){
    vec3 e=textureLod(practicals,texel/1024.,0.).rgb;
@@ -130,6 +142,7 @@ export const nightShader=`
    vec3 surface=base;
    if(y<.37){
      vec3 pool=poolAt(8.+60.*p.xz);
+     if(z>7.5)pool*=mix(1.,canopyReturn(x),smoothstep(7.5,9.,z)*smoothstep(7.,8.,x)*(1.-smoothstep(11.,12.,x)));
      float low=1.-smoothstep(.06,.37,y);
      float gold=exp(-.86*dot(p.xz-vec2(10.,6.08),p.xz-vec2(10.,6.08)));
      // Let the carpet dye show through. Gifts and track take a warmer bounce.
@@ -157,7 +170,8 @@ export const nightShader=`
    }
    if(z>8.85&&x>3.&&y<2.4){
      vec3 e=poolAt(vec2(568.+(x-3.)*44.,860.+y*130./2.4));
-     surface+=e*(albedo*.45+.046);
+     float width=smoothstep(7.,8.,x)*(1.-smoothstep(11.,12.,x));
+     surface+=e*(albedo*.45+.046)*mix(1.,canopyReturn(x),width);
    }
    return surface;
  }
@@ -280,21 +294,51 @@ export const nightShader=`
    // Light returned from the sign housing onto both dark brass lips.
    if(x>7.12&&x<11.93&&z>8.91&&z<10.42&&y>2.86&&y<3.12){
      float band=exp(-19.*abs(y-2.978));
-     ambient+=vec3(.39,.169,.052)*band;
+     ambient+=vec3(.39,.169,.052)*band*canopyReturn(x);
    }
-   if(x>3.&&x<13.&&y<.014&&z>9.05&&z<10.55){
-     // The wet slabs stretch each sill lamp towards the viewer. Break
-     // the streak at the grout and stagger the bright cores with the grain.
+   #ifdef WET_PAVING
+   // Only the two rows of sidewalk slabs receive mirrored light.
+   if(x>3.&&x<13.&&abs(y)<.002&&z>9.15&&z<10.5){
+     // Trace the mirrored view to the glass and to the two rim rows.
+     // The director lens is orthographic. Flights can blend to perspective.
+     vec3 axis=vec3(viewMatrix[0][2],viewMatrix[1][2],viewMatrix[2][2]);
+     vec3 eye=mix(normalize(cameraPosition-p),axis,parallelView);
+     float facing=smoothstep(.04,.44,eye.z);
+     float slope=eye.x/max(.12,eye.z);
      float dz=z-9.08;
-     float jitter=.009*sin(x*73.+z*85.)+.016*sin(x*15.+z*43.);
-     float d=fract((x-.46*dz+jitter)*5.+.3)-.5;
-     float wet=.6+.4*sin(71.*z+sin(14.*x)+cos(173.*z));
-     float streak=exp(-19.*d*d-1.75*dz)*wet;
-     float spill=exp(-3.3*dz)*(.55+.45*cos(x*3.1));
-     float grout=smoothstep(.022,.11,bounce.r);
-     float doors=smoothstep(8.54,8.85,x)*(1.-smoothstep(10.43,10.77,x));
-     ambient+=vec3(1.,.36,.063)*grout*(.41*spill+.84*streak*(1.-doors)+.22*doors*wet);
+     float water=sin(17.*z+3.*sin(8.*x))+cos(13.*x-9.*z+sin(28.*z));
+     float grain=sin(81.*z+water*2.)*cos(47.*x-51.*z);
+     float warp=.017*water+.016*grain+.012*sin(41.*z+33.*x);
+     float u=x-slope*dz+warp;
+     float glass=smoothstep(3.,3.2,u)*(1.-smoothstep(12.85,13.,u));
+     float bay=smoothstep(8.42,8.85,u)*(1.-smoothstep(10.43,10.81,u));
+     float mullion=smoothstep(.018,.12,abs(fract((u-3.)/.83+.5)-.5));
+     float pane=glass*(1.-bay)*mullion;
+     float line=fract(u*5.+.3)-.5;
+     float sill=exp(-19.*line*line-2.85*dz)*pane;
+     vec2 port=mix(x,u,.42)-vec2(9.04,10.25);
+     float doors=dot(exp(-10.*port*port),vec2(1.));
+     // Elongated rough reflection of the lower and upper marquee bulbs.
+     float socket=(x-(z-10.1685)*slope+warp-7.35)*(23./4.30);
+     float j=clamp(round(socket),0.,23.);
+     float d=socket-j;
+     float rim=exp(-27.*d*d-1.42*abs(z-10.16));
+     float level=.64*bulbs[int(mod(j+30.,4.))]+.36*bulbs[int(mod(j,4.))];
+     // Broken puddles leave a few sharply reflected cores in the soft band.
+     float fleck=smoothstep(.84,1.2,grain+.24*water)*smoothstep(-.5,.9,water);
+     float wet=clamp(.66+.14*water+.12*grain,.06,1.35);
+     float grout=smoothstep(.018,.093,bounce.r);
+     float apron=smoothstep(6.91,7.53,x)*(1.-smoothstep(11.61,12.1,x));
+     float mask=facing*grout*smoothstep(9.05,9.16,z)*(1.-smoothstep(10.15,10.55,z));
+     vec3 returnLight=vec3(1.,.308,.034)*(.14*pane+2.6*doors)*exp(-1.52*dz);
+     returnLight+=vec3(1.,.53,.152)*(.29*sill+.31*rim*level);
+     returnLight+=vec3(1.,.61,.28)*fleck*(1.28*sill+1.18*rim*level+.36*doors);
+     // Water darkens the diffuse stone underneath each reflection.
+     ambient*=1.-mask*apron*vec3(.67,.723,.63);
+     returnLight+=vec3(.39,.038,.041)*apron*exp(-7.*abs(u-7.5));
+     ambient+=mask*wet*returnLight*mix(1.,canopyReturn(x),apron);
    }
+   #endif
    if(zone>0.&&z>8.5&&z<13.){
      vec3 lamp=(p-vec3(5.07,1.,10.37))*vec3(.77,.37,.87);
      vec3 shop=(p-vec3(-3.74,.35,8.85))*vec3(.73,1.35,1.26);
@@ -302,7 +346,7 @@ export const nightShader=`
      ambient=mix(ambient,bounce,warm*zone);
      if(y<.15){
        float gate=exp(-.30*(x-9.5)*(x-9.5)-.93*(z-10.)*(z-10.));
-       ambient+=zone*vec3(.084,.033,.009)*gate;
+       ambient+=zone*vec3(.084,.033,.009)*gate*canopyReturn(x);
      }
    }
    if(z>-.18&&z<0.&&y>3.938&&y<3.98&&min(abs(x-.629),abs(x-2.4392))<.084)

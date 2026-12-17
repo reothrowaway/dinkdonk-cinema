@@ -3,7 +3,7 @@ import * as T from 'three';
 // Lamp centers measured on the Christmas mesh. Width is the full halo
 // diameter in room units, so the footprints grow with the camera.
 export async function winterDetails(root,marquee,lights,url,fade){
-  await snowRolls(root,marquee,url,fade);
+  await snowRolls(root,marquee,url,fade,lights.uniforms.rimSpill);
   const res=await fetch(url('p72/lenses.json'));
   if(!res.ok)throw Error('Missing winter lamp positions');
   const lamps=await res.json(),pixels={value:540},canopyFade={value:1};
@@ -20,10 +20,11 @@ export async function winterDetails(root,marquee,lights,url,fade){
     geo.setAttribute('lamp',new T.BufferAttribute(new Float32Array(data),3));
     const mat=new T.ShaderMaterial({
       depthWrite:false,transparent:true,blending:T.AdditiveBlending,
-      uniforms:{pixels,bulbs:lights.uniforms.bulbs,alpha:canopy?canopyFade:{value:1}},
+      uniforms:{pixels,rimSpill:lights.uniforms.rimSpill,bulbs:lights.uniforms.bulbs,alpha:canopy?canopyFade:{value:1}},
       vertexShader:`
         attribute vec3 lamp;
         uniform float pixels,bulbs[4];
+        uniform vec2 rimSpill;
         varying float gain;
         void main(){
           vec4 p=modelViewMatrix*vec4(position,1.);
@@ -32,6 +33,7 @@ export async function winterDetails(root,marquee,lights,url,fade){
           gl_PointSize=clamp(pixels*projectionMatrix[1][1]*lamp.x/gl_Position.w,1.,512.);
           gain=lamp.y*(lamp.y>1.2&&lamp.z<0.?.37:.56);
           if(lamp.z>=0.&&lamp.z<4.)gain*=bulbs[int(lamp.z)];
+          if(lamp.z>=0.)gain*=mix(rimSpill.x,rimSpill.y,smoothstep(7.5,11.5,position.x));
         }`,
       fragmentShader:`
         uniform float alpha;
@@ -55,9 +57,9 @@ export async function winterDetails(root,marquee,lights,url,fade){
 
 // Three indexed strips share one linear Cycles sheet. The first is mounted
 // on the fading marquee. The other two follow the back and return cornices.
-async function snowRolls(root,marquee,url,fade){
-  const [res,map]=await Promise.all([fetch(url('p72/rolls.bin')),
-    new T.TextureLoader().loadAsync(url('p72/wrap.png').href)]);
+async function snowRolls(root,marquee,url,fade,rimSpill){
+  const [res,map]=await Promise.all([fetch(url('p73/rolls.bin')),
+    new T.TextureLoader().loadAsync(url('p73/wrap.png').href)]);
   if(!res.ok)throw Error('Missing winter cornice mesh');
   map.flipY=false;
   const bytes=await res.arrayBuffer();
@@ -82,7 +84,7 @@ async function snowRolls(root,marquee,url,fade){
     const canopy=strip===0;
     const mat=new T.ShaderMaterial({
       transparent:canopy,side:T.DoubleSide,
-      uniforms:{wrap:{value:map},alpha:{value:1},canopy:{value:canopy}},
+      uniforms:{rimSpill,wrap:{value:map},alpha:{value:1},canopy:{value:canopy}},
       vertexShader:`
         varying vec2 st;
         varying vec3 p,n;
@@ -92,6 +94,7 @@ async function snowRolls(root,marquee,url,fade){
         }`,
       fragmentShader:`
         uniform sampler2D wrap;
+        uniform vec2 rimSpill;
         uniform float alpha;
         uniform bool canopy;
         varying vec2 st;
@@ -102,19 +105,26 @@ async function snowRolls(root,marquee,url,fade){
         }
         void main(){
           vec3 N=normalize(n);
-          vec3 key=normalize(vec3(.3,.94,-.44));
+          vec3 key=normalize(vec3(-.73,.69,-.47));
           float up=clamp(.54+.46*dot(N,key),0.,1.);
-          float edge=pow(1.-abs(dot(N,normalize(cameraPosition-p))),2.);
+          float edge=pow(max(0.,1.-abs(dot(N,normalize(cameraPosition-p)))),2.);
           // Forward scatter across the powder above the row of filaments.
           vec2 r=vec2(4./1024.,4./512.);
           vec3 spill=.44*light(st)+.14*(light(st+vec2(r.x,0.))+light(st-vec2(r.x,0.))
                        +light(st+vec2(0.,r.y))+light(st-vec2(0.,r.y)));
           float frost=.83+.05*sin(15.*p.x+sin(11.*p.z))+.045*cos(19.*p.z+sin(8.*p.x));
-          vec3 sky=mix(vec3(.053,.046,.138),vec3(.27,.29,.82),up*up);
-          float roll=clamp(.45+.8*N.z+.42*N.x,0.,1.);
-          vec3 warm=vec3(.29,.105,.065)*roll*up;
-          vec3 snow=sky*(canopy?1.22:.82)+warm+vec3(.145,.097,.083)*edge;
-          snow+=spill*vec3(1.35,1.03,1.06)/(1.+.47*spill.r);
+          // Cool lee sides, soft peach ridges catching the sign bounce.
+          float crest=smoothstep(.743,.957,up);
+          vec3 sky=mix(vec3(.084,.082,.30),vec3(.38,.39,1.14),up*up);
+          // Windward shoulders receive a longer path of warm scattered light.
+          if(canopy){
+            float shoulder=smoothstep(3.355,3.535,p.y)*smoothstep(.52,.96,N.y);
+            crest+=.52*shoulder;
+          }
+          vec3 warm=vec3(1.05,.35,.098)*crest;
+          vec3 snow=sky*(canopy?1.14:.62)+warm+vec3(.12,.08,.113)*edge;
+          if(canopy)spill*=mix(rimSpill.x,rimSpill.y,smoothstep(7.5,11.5,p.x));
+          snow+=spill*vec3(1.61,1.06,.93)*(canopy?.54+1.25*crest:1.48+.38*crest)/(1.+.5*spill.r);
           gl_FragColor=vec4(snow*(frost+.028*sin(58.*p.x+sin(28.*p.z))+.022*sin(73.*p.z+2.*sin(18.*p.x))),alpha);
         }`
     });
@@ -124,12 +134,12 @@ async function snowRolls(root,marquee,url,fade){
     if(canopy)fade.push([mat,1]);
     else{
       // Two faceted slivers per drip, attached to the front of the roll.
-      const stride=25;
+      const stride=37;
       const pos=geo.attributes.position;
-      for(let i=1;i<n/stride-1;i++){
+      for(let i=1;i<n/stride-1;i+=2){
         const seed=Math.sin(47.37*i+strip)*43758.54,k=seed-Math.floor(seed);
         if(k<.63)continue;
-        const j=i*stride+22;
+        const j=i*stride+33;
         const a=new T.Vector3().fromBufferAttribute(pos,j);
         const length=.085+.25*(k-.63)/.37;
         const base=strip===1?[.022,0,0]:[0,0,.022];
