@@ -9,7 +9,7 @@ import {gunzipSync} from 'node:zlib';
 
 const [arm, tour, fpsArg, tag, ...flags] = process.argv.slice(2);
 const cold = flags.includes('cold'), profiling = flags.includes('profile'), noTrace = flags.includes('notrace'), shots = flags.includes('shots'), short = flags.includes('short');
-if (!['A', 'B'].includes(arm) || !['lobby', 'aud', 'fly', 'diag-lobby', 'diag-aud'].includes(tour) || !['30', '60', '0'].includes(fpsArg)) throw Error('usage');
+if (!['A', 'B'].includes(arm) || !['lobby', 'aud', 'fly', 'diag-lobby', 'diag-aud', 'diag-objects'].includes(tour) || !['30', '60', '0'].includes(fpsArg)) throw Error('usage');
 const fps = +fpsArg, uncapped = fps === 0;
 const DIR = import.meta.dirname, OUT = DIR + '/out/';
 fs.mkdirSync(OUT, {recursive: true});
@@ -46,6 +46,23 @@ const GPUTIME = `(()=>{ if (window.__p82g) return; window.__p82g = []; window.__
   for (const n of ['clear', 'drawArrays', 'drawElements', 'drawArraysInstanced', 'drawElementsInstanced', 'drawRangeElements', 'texImage2D', 'texSubImage2D', 'compressedTexImage2D', 'compressedTexSubImage2D', 'blitFramebuffer', 'generateMipmap', 'texImage3D', 'texSubImage3D'])
     { const f = P[n]; if (f) P[n] = function () { try { begin(this); if (n === 'texSubImage2D' || n === 'texImage2D') { const a = arguments[arguments.length - 1]; if (a && a.byteLength) { window.__p82upB += a.byteLength; window.__p82upN++; } else if (a && a.width) { window.__p82upB += a.width * a.height * 4; window.__p82upN++; } } } catch (e) {} return f.apply(this, arguments); }; }
   window.__p82upB = 0; window.__p82upN = 0;
+})()`;
+// Per-pass GPU timer (flag 'passes'): splits each frame's GPU time at every three.js setRenderTarget call.
+const PASSTIME = `(()=>{ if (window.__p82p) return; window.__p82p = []; const pend = []; let cur = null, gl0 = null, ext = null, sched = false, idx = 0;
+  const mc = new MessageChannel();
+  const seg = (gl, label) => { if (!ext) return; if (cur) { gl.endQuery(ext.TIME_ELAPSED_EXT); pend.push(cur); cur = null; }
+    if (label) { const q = gl.createQuery(); gl.beginQuery(ext.TIME_ELAPSED_EXT, q); cur = {q, label: (idx++) + ':' + label, t: performance.now()}; if (!sched) { sched = true; mc.port2.postMessage(0); } } };
+  const poll = () => { for (let i = pend.length - 1; i >= 0; i--) { const p = pend[i]; if (!gl0.getQueryParameter(p.q, gl0.QUERY_RESULT_AVAILABLE)) { if (performance.now() - p.t > 3000) { gl0.deleteQuery(p.q); pend.splice(i, 1); } continue; }
+    const dis = gl0.getParameter(ext.GPU_DISJOINT_EXT); const ns = gl0.getQueryParameter(p.q, gl0.QUERY_RESULT); gl0.deleteQuery(p.q); pend.splice(i, 1); if (!dis) window.__p82p.push([p.t, p.label.replace(/^\\d+:/, ''), ns / 1e6, +p.label.split(':')[0]]); }
+    if (window.__p82p.length > 60000) window.__p82p.splice(0, 30000); };
+  mc.port1.onmessage = () => { sched = false; if (gl0) seg(gl0, null); idx = 0; if (gl0) poll(); };
+  window.__p82pAttach = (renderer) => { const gl = renderer.getContext(); gl0 = gl; ext = gl.getExtension('EXT_disjoint_timer_query_webgl2'); if (!ext) return false;
+    const P = WebGL2RenderingContext.prototype;
+    for (const n of ['clear', 'drawArrays', 'drawElements', 'drawArraysInstanced', 'drawElementsInstanced', 'texSubImage2D', 'texImage2D', 'blitFramebuffer', 'generateMipmap'])
+      { const f = P[n]; P[n] = function () { if (this === gl0 && !cur) { try { seg(this, 'pre'); } catch (e) {} } return f.apply(this, arguments); }; }
+    const orig = renderer.setRenderTarget.bind(renderer);
+    renderer.setRenderTarget = (rt, ...a) => { const label = !rt ? 'screen' : rt.samples > 0 ? 'scene' : rt.isWebGLCubeRenderTarget ? 'cube' : 'rt' + rt.width + 'x' + rt.height; try { seg(gl, label); } catch (e) {} return orig(rt, ...a); };
+    return true; };
 })()`;
 // ---- guards: GPU free, our ports only
 const smi = execFileSync('nvidia-smi', [], {encoding: 'utf8'});
@@ -94,7 +111,8 @@ try {
   cdp = await ctx.newCDPSession(page);
   bcdp = await browser.newBrowserCDPSession();
   await page.addInitScript(GLMARK);
-  if (!flags.includes('nogputimer')) await page.addInitScript(GPUTIME);
+  if (flags.includes('passes')) await page.addInitScript(PASSTIME);
+  else if (!flags.includes('nogputimer')) await page.addInitScript(GPUTIME);
   await cdp.send('Emulation.setDeviceMetricsOverride', {width: 2560, height: 1440, deviceScaleFactor: 1, mobile: false});
   await cdp.send('Performance.enable', {timeDomain: 'timeTicks'});
   page.on('pageerror', e => { errors.push('exception ' + e.message.slice(0, 200)); log('exception', e.message.slice(0, 200)); });
@@ -173,6 +191,7 @@ try {
   meta.size = await ev(() => [innerWidth, innerHeight, devicePixelRatio]);
   if (meta.size.join() !== '2560,1440,1') throw Error('wrong page size ' + meta.size.join());
   meta.renderer = await ev(() => { const g = document.createElement('canvas').getContext('webgl'); return g.getParameter(g.getExtension('WEBGL_debug_renderer_info').UNMASKED_RENDERER_WEBGL); });
+  if (flags.includes('passes')) meta.passAttach = await ev(() => window.__threeRoom?.renderer ? window.__p82pAttach(window.__threeRoom.renderer) : 'no renderer').catch(e => String(e));
   meta.gpuTimer = await ev(() => window.__p82gInfo).catch(() => null);
   log('gputimer', meta.gpuTimer);
   log('renderer', meta.renderer, await roomState(), await pageState());
@@ -190,6 +209,7 @@ try {
     const ts = await ev(([t0, t1]) => { const all = window.__p82; const out = []; for (let i = 1; i < all.length; i++) if (all[i] >= t0 && all[i] < t1) out.push(all[i] - all[i - 1]); if (all.length > 4000) window.__p82 = all.slice(-2); return out; }, [t0, t1]);
     const gts = await ev(([t0, t1]) => { const all = window.__p82d || []; const out = []; for (let i = 1; i < all.length; i++) if (all[i] >= t0 && all[i] < t1) out.push(all[i] - all[i - 1]); if (all.length > 6000) window.__p82d = all.slice(-2); return out; }, [t0, t1]);
     const up1 = await ev(() => [window.__p82upB || 0, window.__p82upN || 0]);
+    const passRows = flags.includes('passes') ? await ev(([t0, t1]) => (window.__p82p || []).filter(x => x[0] >= t0 && x[0] < t1), [t0, t1]) : [];
     const gst = q(gts);
     const gt = await ev(([t0, t1]) => (window.__p82g || []).filter(x => x[0] >= t0 && x[0] < t1), [t0, t1]);
     const byCtx = {}; for (const [, ms, id] of gt) (byCtx[id] ||= []).push(ms);
@@ -215,10 +235,13 @@ try {
       clkMean: g.length ? Math.round(g.reduce((s, x) => s + x.clk, 0) / g.length) : null, clkMin: g.length ? Math.min(...g.map(s => s.clk)) : null,
       memClk: g.length ? Math.round(g.reduce((s, x) => s + (x.mclk || 0), 0) / g.length) : null, pstates: [...new Set(g.map(s => s.ps))].join(' '), limitReasons: [...new Set(g.map(s => s.why))].join(' '),
       uploadMBps: r2((up1[0] - up0[0]) / 1048576 / ((t1 - t0) / 1000)), uploadsPerFrame: r2((up1[1] - up0[1]) / Math.max(1, gts.length)),
+      passes: (() => { if (!passRows.length) return null; const fr = Math.max(1, passRows.filter(x => x[3] === 0).length); const by = {}; for (const [, l, ms] of passRows) { by[l] ||= {ms: 0, n: 0}; by[l].ms += ms; by[l].n++; }
+        return {frames: fr, perFrame: Object.fromEntries(Object.entries(by).sort((a, b) => b[1].ms - a[1].ms).map(([l, v]) => [l, {ms: r2(v.ms / fr), perFrameCount: r2(v.n / fr)}])), total: r2(passRows.reduce((s, x) => s + x[2], 0) / fr)}; })(),
       gfr: gpuF.map(x => Math.round(x * 100) / 100),
       vramPeak: g.length ? Math.max(...g.map(s => s.m)) : null, heapMB: r2(b.heap / 1048576),
       ...(await roomState()), page: await pageState(), iv: ts.map(x => Math.round(x * 10) / 10)};
     rows.push(row);
+    if (row.passes) log(name, 'passes', JSON.stringify(row.passes));
     if (shots && /^(wide|close1|pollhold|filter|event|dark|film|t1|t2|t3|flight|arrive|downIn)$/.test(name)) await page.screenshot({path: OUT + tag + '-' + name + '.jpg', type: 'jpeg', quality: 70}).catch(() => {});
     log(name, `GL ${row.glFps}/s mean ${row.glMean} p99 ${row.glP99} worst ${row.glWorst} | rAF ${row.fps}/s mean ${row.mean} p95 ${row.p95} p99 ${row.p99} worst ${row.worst} GPUtimer mean ${row.gpuFrameMean} p99 ${row.gpuFrameP99} max ${row.gpuFrameMax} busy ${row.gpuTimedPct}% up ${row.uploadMBps}MB/s ${row.uploadsPerFrame}/f ${row.powerW}W ${row.clkMean}MHz | rend ${row.rendererMsPerFrame} gpuP ${row.gpuProcMsPerFrame} board ${row.boardMsPerFrame} vram ${row.vramPeak} people ${row.people} seated ${row.seated}`);
     fs.writeFileSync(OUT + tag + '.json', JSON.stringify({meta, rows, errors}, null, 1));
@@ -231,6 +254,29 @@ try {
   };
 
   if (flags.includes('loadonly')) { await take('settled', 10000); }
+  else if (tour === 'diag-objects') {
+    // Lobby wide shot; hide one big object group at a time and time the GPU passes with it gone.
+    await cmd('lobby', 'zoom', {value: 3}); await cmd('lobby', 'wide'); await sleep(3000);
+    meta.groups = await ev((drill) => { const w = window.__threeRoom; const seen = new Set(); const out = [];
+      const tris = o => { let t = 0; o.traverse(m => { if (m.isMesh && m.geometry) { const g = m.geometry; const n = g.index ? g.index.count / 3 : (g.attributes.position?.count || 0) / 3; t += n * (m.isInstancedMesh ? m.count : 1); } }); return Math.round(t); };
+      const meshes = o => { let n = 0; o.traverse(m => { if (m.isMesh || m.isPoints || m.isLine) n++; }); return n; };
+      const add = (o, path) => { if (seen.has(o) || o === w.lobbyRoot || o === w.audRoot) return; seen.add(o); out.push({path, name: o.name || o.type, tris: tris(o), meshes: meshes(o), visible: o.visible}); };
+      if (drill) { let root = null; w.scene.traverse(o => { if (!root && o.name === drill) root = o; });
+        const kids = o => o.children.filter(c => tris(c) > 0);
+        const walk = (o, path, depth) => { for (const [i, c] of kids(o).entries()) { const t = tris(c); if (depth < 3 && kids(c).length > 1 && t > tris(root) * .25) walk(c, path + '/' + i, depth + 1); else add(c, path + '/' + i); } };
+        walk(root, drill, 0);
+      } else { w.scene.children.forEach((o, i) => add(o, 's' + i)); (w.lobbyRoot?.children || []).forEach((o, i) => add(o, 'l' + i)); }
+      window.__p82groups = [...seen]; return out.map((g, i) => ({...g, i})); }, process.env.DRILL || null);
+    log('groups', JSON.stringify(meta.groups.filter(g => g.visible).map(g => [g.i, g.name, g.tris, g.meshes])));
+    await take('base', 5000);
+    const cand = meta.groups.filter(g => g.visible && g.meshes > 0).sort((a, b) => b.tris - a.tris).slice(0, +(process.env.TOP || 16));
+    for (const g of cand) {
+      await ev(i => { window.__p82groups[i].visible = false; }, g.i); await sleep(600);
+      await take('hide:' + g.i + ':' + g.name.slice(0, 24), 2500);
+      await ev(i => { window.__p82groups[i].visible = true; }, g.i); await sleep(400);
+    }
+    await take('base2', 5000);
+  }
   else if (tour.startsWith('diag')) {
     const room = tour === 'diag-aud' ? 'auditorium' : 'lobby';
     await cmd(room, 'zoom', {value: 3}); await cmd(room, 'wide'); if (room === 'auditorium') await cmd(room, 'house', {value: 'up'});
