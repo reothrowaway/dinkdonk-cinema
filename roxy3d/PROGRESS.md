@@ -5866,3 +5866,8 @@ Backups are in `backups/2026-12-17-filter-default/`. AGENTS.md and web/README.md
   `gl-emotes.js` paint, animated emote poses re-uploaded at 60-110 MB/s. Tried a pixel-unpack-buffer path (no better,
   more GPU time, reverted) and `?emoteatlas=8192` (uploads ~0, gaps -60 %, but +1.5-2 ms GPU and +400 MB VRAM; not
   promoted). Open: cut the upload volume itself.
+- Follow-up (same day): owner OK'd the 8192² emote store for ~400 MB VRAM. Re-tested 3 big vs 3 normal short uncapped
+  runs: big store = uploads ~0 but GPU-process CPU +4 ms and GPU +0.3 ms per frame, long gaps not reliably fewer (the
+  gap count swings 101-361 between runs of one build), so it stays opt-in. Kept (branch e9d5788e): a face-bank swap now
+  frees the old sheet at once (`dispose()` in gl-emotes.js, three-faces.js), so at most two sheets are alive (the big
+  store had peaked at 4.15 GB page VRAM with three). Hosted new3d copy not redeployed for this.
