@@ -94,6 +94,22 @@ export function roomPass(renderer,agx=null){
     vec3 c=textureLod(src,coord,level).rgb;
     return c*smoothstep(.04,.40,max(c.r,max(c.g,c.b)));
    }
+   // Match the footprint of the 2x resolve on subpixel ribs, pine and
+   // miniature bulbs. Work in a compressed range so a hot pixel doesn't
+   // wash out its neighbors. The glare pass still sees the original HDR.
+   vec3 compact(vec3 c){return sqrt(sqrt(max(c,vec3(0.))));}
+   vec3 wideResolve(vec3 c){
+    float wide=smoothstep(3.35,6.32,inv[1][1]);
+    if(wide<=0.)return c;
+    vec2 h=vec2(1./float(textureSize(src,0).x),0.);
+    vec2 v=vec2(0.,1./float(textureSize(src,0).y));
+    vec3 around=compact(textureLod(src,coord-h,0.).rgb)
+               +compact(textureLod(src,coord+h,0.).rgb)
+               +compact(textureLod(src,coord-v,0.).rgb)
+               +compact(textureLod(src,coord+v,0.).rgb);
+    vec3 avg=mix(compact(c),.25*around,.54*wide);
+    return avg*avg*avg*avg;
+   }
    vec3 streaks(){
     vec2 px=1./vec2(textureSize(src,0));
     vec3 sum=vec3(0.);
@@ -110,6 +126,7 @@ export function roomPass(renderer,agx=null){
    void main(){
     gl_FragDepth=texture2D(depthMap,coord).x;
     vec4 pixel=textureLod(src,coord,0.);
+    if(lobby)pixel.rgb=wideResolve(pixel.rgb);
     vec3 glow=lobby
       ? mix(texture2D(halo,coord).rgb,texture2D(core,coord).rgb,.76)+streaks()
       : .24*gather(2.)+.34*gather(3.)+.26*gather(4.)+.16*gather(5.);

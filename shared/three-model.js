@@ -359,7 +359,7 @@ export async function createThreeWorld({canvas,q,fail,art,shots,traffic,sirens,w
 
   const aud=q.get('room')==='aud',preview=!aud&&q.get('model')==='p1';
   const url=path=>new URL('roxy3d/three/'+path,document.baseURI);
-  const lobbyDir=aud?'route':'p57';
+  const lobbyDir=aud?'route':'p58';
   const lobbyUrl=url(preview?'lobby/lobby.glb':lobbyDir+'/lobby.glb'),audUrl=url('aud/aud.glb');
   const library=materialLibrary(renderer,aud?audUrl:lobbyUrl);
   const loader=new GLTFLoader().setKTX2Loader(library.ktx).setMeshoptDecoder(MeshoptDecoder);

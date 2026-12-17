@@ -130,6 +130,7 @@ export function materialLibrary(renderer,glbUrl){
       const sampler=t=>({value:t||black});
       return new T.ShaderMaterial({...flags,toneMapped:true,
         defines:{...(data.phaseZero?{LINKED_LOBBY:1}:{}),
+          ...(data.job57 && name==='doors-22-solid'?{WET_PAVING:1}:{}),
           ...(spec.sills?{CLEAR_SILLS:1}:{}),
           ...(ink?{PRINTED:1}:{}),...(spec.finish?{['FINISH_'+spec.finish]:1}:{}),...(dim||name.startsWith('B-')?{THEATER:1}:{})},
         uniforms:{...uniforms,alpha:{value:flags.opacity},base:sampler(base),light:sampler(light),gloss:sampler(gloss),
@@ -140,6 +141,9 @@ export function materialLibrary(renderer,glbUrl){
          attribute vec2 uv2;
          varying vec2 albedoUV, lightUV, inkUV;
          varying vec3 local;
+         #ifdef FINISH_softcap
+          varying vec3 crownNormal;
+         #endif
          void main(){
           #if defined(LINKED_LOBBY) && (defined(FINISH_ridge) || defined(FINISH_snow))
            // Repeated snow caps share a mesh but face different practical lights.
@@ -152,9 +156,22 @@ export function materialLibrary(renderer,glbUrl){
             float lip=smoothstep(3.43,3.55,local.y);
             float fold=sin(10.*(x+z)+.92*sin(3.*x-4.*z));
             local.y+=.01*drift+lip*(.012+.019*fold);
+            // Set the snow back from the garland mounting rails. Taper
+            // across the return, where the west sign starts a lower run.
+            float back=smoothstep(-.6,.15,x)*(1.-smoothstep(12.88,13.43,x))
+                      *(1.-smoothstep(.1,.68,abs(z)));
+            float side=smoothstep(-.38,.33,z)*(1.-smoothstep(4.05,4.52,z))
+                      *(1.-smoothstep(.1,.57,abs(x)));
+            float crust=1.-smoothstep(3.6,3.8,local.y);
+            local.z-=.105*back*crust;
+            local.x-=.056*side*crust;
+            local.y+=.054*max(back,side)*lip*crust;
            }
           #else
            local=position;
+          #endif
+          #ifdef FINISH_softcap
+           crownNormal=normal;
           #endif
           albedoUV=uv; lightUV=uv1; inkUV=uv2;
           #if defined(LINKED_LOBBY) && (defined(FINISH_ridge) || defined(FINISH_snow))
@@ -172,7 +189,16 @@ export function materialLibrary(renderer,glbUrl){
          uniform float alpha,gain,emitGain,glossGain,fill;
          varying vec2 albedoUV, lightUV, inkUV;
          varying vec3 local;
+         #ifdef FINISH_softcap
+          varying vec3 crownNormal;
+         #endif
          #if defined(LINKED_LOBBY) && (defined(FINISH_ridge) || defined(FINISH_snow))
+          // Soft contact on the powder plane. Expand the footprint in the
+          // direction away from each lamp as the caster gets taller.
+          float snowShadow(vec2 p,vec2 center,vec2 halfSize,float blur){
+           vec2 d=abs(p-center)-halfSize;
+           return 1.-smoothstep(-.4*blur,blur,length(max(d,0.))+min(max(d.x,d.y),0.));
+          }
           float snowHash(vec2 p){
            vec3 a=fract(p.xyx*vec3(.1031,.103,.0973));
            a+=dot(a,a.yzx+33.33);
@@ -259,6 +285,23 @@ export function materialLibrary(renderer,glbUrl){
           #elif defined(LINKED_LOBBY)
            // The Christmas room already includes the linked direct and indirect passes.
            diffuse=color*4.*decodeMap(illumination,lightUV)*gain;
+           #ifdef WET_PAVING
+            // Slabs 038 through 046 under the entrance. The baked R and G
+            // exceed the 4.0 map ceiling. Recover their ratio to intact B
+            // from the linear EXR, then separate door light from canopy shade.
+            if(abs(local.y)<.002 && local.z>9.16 && local.z<9.815 && local.x>7. && local.x<12.){
+             vec3 e=4.*decodeMap(illumination,lightUV);
+             e.rg=mix(e.rg,max(e.rg,e.b*vec2(2.94,1.90)),smoothstep(3.90,4.,e.rg));
+             vec2 dx=local.x-vec2(9.19,10.25);
+             float along=1.-smoothstep(9.41,9.98,local.z);
+             float doors=dot(exp(-4.3*dx*dx),vec2(1.));
+             float edge=smoothstep(7.,7.43,local.x)*(1.-smoothstep(11.57,12.,local.x));
+             float canopy=edge*(.54+.46*along);
+             vec3 transmission=vec3(.30,.205,.152)+doors*vec3(1.31,.33,.079);
+             diffuse=mix(diffuse,gain*color*e*transmission,canopy);
+             specular*=mix(vec3(1.),vec3(.56,.39,.33),canopy);
+            }
+           #endif
            // Retain the baked shading on the individual materials. Some
            // miniature bulbs are smaller than a texel on the emission sheet.
            #ifdef CLEAR_SILLS
@@ -288,6 +331,19 @@ export function materialLibrary(renderer,glbUrl){
             glow=max(glow,emitGain*vec3(.6,2.4,3.8));
            #elif defined(FINISH_festive)
             glow*=1.35;
+           #elif defined(FINISH_softcap)
+            // Individual rolls on the two signs, the neon header and vent caps.
+            // Retain the powder map. Its repeated lighting lacks the local rim.
+            vec3 n=normalize(crownNormal);
+            float top=smoothstep(-.68,.74,n.y);
+            float lamp=local.y>5.6 ? n.z : n.x;
+            float rim=max(0.,lamp-.24*n.y);
+            float hot=local.y>4.35 ? 1. : .49;
+            float arc=local.y>5.6 ? local.x : local.z;
+            float bulbs=.84+.16*cos(12.*arc);
+            diffuse*=.33+.36*top;
+            diffuse+=gain*(vec3(.043,.026,.057)+top*vec3(.31,.28,.59)
+                    +vec3(1.,.51,.28)*hot*rim*rim*bulbs);
            #elif defined(FINISH_sculpt)
             // Same layered-snow response on the newly charted powder.
             diffuse*=vec3(1.48,1.34,1.49);
@@ -314,10 +370,31 @@ export function materialLibrary(renderer,glbUrl){
              vec2 well=(local.xz-vec2(-3.65,6.35))*vec2(2.4,3.2);
              float pocket=dot(well,well);
              scatter+=vec3(.33,.145,.05)*exp(-1.2*pocket);
-             float foot=min(abs(x+.92),abs(z+.91));
-             float occlusion=1.-.44*(1.-high)*exp(-5.*foot);
+             vec2 bed=local.xz;
+             // The D7 and D8 area lamps face west and down across each board.
+             float board=max(snowShadow(bed,vec2(-1.16,5.55),vec2(.31,1.98),.32),
+                             snowShadow(bed,vec2(-.99,1.8),vec2(.29,1.39),.52));
+             float stacks=max(snowShadow(bed,vec2(-.78,3.75),vec2(.13,.095),.18),
+                              snowShadow(bed,vec2(-.7,7.88),vec2(.13,.09),.2));
+             stacks=max(stacks,snowShadow(bed,vec2(-4.46,4.59),vec2(.13,.09),.2));
+             stacks=max(stacks,snowShadow(bed,vec2(-4.02,7.62),vec2(.14,.1),.2));
+             // Light comes toward the truss from behind. Keep light between
+             // the supports. The three booths sit just behind the bottom rail.
+             float boothX=clamp(round((x-8.)/3.333),-1.,1.)*3.333+8.;
+             float booth=snowShadow(bed,vec2(boothX,-.94),vec2(.56,.51),.31);
+             float truss=snowShadow(bed,vec2(8.12,-.53),vec2(4.54,.21),.34);
+             float occlusion=1.-(1.-high)*max(max(.43*board,.74*stacks),max(.34*booth,.25*truss));
              diffuse*=occlusion;
              scatter*=occlusion;
+             // Diffuse return at the lamps, strongest between shadowed feet.
+             vec2 dz=z-vec2(4.35,6.6);
+             float signs=dot(exp(-2.*dz*dz),vec2(1.))+.84*exp(-1.4*(z-1.8)*(z-1.8));
+             scatter+=vec3(.107,.064,.043)*signs*exp(-4.*(x+.5)*(x+.5))*occlusion;
+             float lip=snowShadow(bed,vec2(8.12,-.16),vec2(4.58,.15),.41);
+             scatter+=lip*vec3(.14,.065,.044)*(.7+.3*cos(x*8.));
+             // Cool wrap on the outer face of the return.
+             diffuse*=1.-.23*west*cornice;
+             scatter+=vec3(.024,.033,.08)*snowShadow(bed,vec2(-1.98,1.7),vec2(.74,1.2),.56);
              // Wind-packed ridges break up the warm points along the eaves.
              vec2 p=local.xz;
              float field=snowNoise(p*2.7);
@@ -337,7 +414,21 @@ export function materialLibrary(renderer,glbUrl){
               float rounded=smoothstep(.32,.68,relief);
               scatter+=vec3(.21,.125,.186)*(.43+.57*rounded);
              }
+             // Skylight falls off under the overhang. Restore the warm
+             // underside between the separately lit scallops of the garland.
+             float back=smoothstep(-.5,.18,x)*(1.-smoothstep(12.92,13.3,x))
+                       *(1.-smoothstep(.23,.66,abs(z)));
+             float side=smoothstep(-.35,.2,z)*(1.-smoothstep(4.1,4.48,z))
+                       *(1.-smoothstep(.16,.56,abs(x)));
+             float run=max(back,side)*(1.-smoothstep(3.67,3.82,local.y));
+             float height=local.y+.036*(folds-.5);
+             float under=1.-smoothstep(3.315+.084*back,3.448+.072*back,height);
+             float contact=run*under;
+             float gleam=run*(1.-under)*(.56+.44*folds);
+             scatter+=gleam*vec3(.39,.226,.244);
              diffuse+=gain*scatter;
+             diffuse*=mix(vec3(1.),vec3(.23,.145,.043),contact);
+             specular*=1.-.91*contact;
             }
            #elif defined(FINISH_masonry)
             diffuse*=vec3(.72,.60,.60);
