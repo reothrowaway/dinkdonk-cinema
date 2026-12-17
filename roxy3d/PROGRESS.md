@@ -5712,3 +5712,8 @@ Codex's approval review blocked uploading the unpublished scene to RunPod, so ba
 levelled off at ~21 (from 32.9). Job 64 (dc40cb9d): Black Hole return on separate opaque marks (14/15 events passed
 the second reviewer; a natural-scatter follow-up is running). Job 65 started: the colder, darker outside (owner
 direction, after parity) with three strengths and a `?night=` switch, and the animated lights.
+Job 64 follow-up (d8a611df): Black Hole return scattered naturally (45 guests, random spots, tumbling arcs). Job 65
+(794aaf5b): the colder, darker outside per the owner (`?night=subtle|clear|strong`, clear default; inside score held
+at 14.45) and the animated lights (light-loop phases, marquee chase, searchlights, jukebox/TV, claw, poster bulbs);
+picture sent to the owner. Job 66 (checklist pass 2 vs the live rooms, behavior gaps fixed, 3D-look-only differences
+marked accepted) running.
