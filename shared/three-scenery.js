@@ -74,9 +74,10 @@ export async function createScenery(gl,state,fail,room){
       ctx.drawImage(b,0,0);
       ctx.scale(b.width/167,b.height/162);
       ctx.globalCompositeOperation='source-atop';
-      for(const [x,y,r] of [[97,51,13],[104,76,19],[109,96,23]]){
+      for(const [x,y,r] of [[96,51,15],[102,75,22],[109,96,27]]){
         const rim=ctx.createRadialGradient(x,y,0,x,y,r);
-        rim.addColorStop(0,'rgba(255,215,164,.36)');
+        rim.addColorStop(0,'rgba(255,195,115,.59)');
+        rim.addColorStop(.48,'rgba(255,211,154,.32)');
         rim.addColorStop(1,'rgba(255,215,164,0)');
         ctx.fillStyle=rim;ctx.fillRect(x-r,y-r,2*r,2*r);
       }

@@ -1,5 +1,5 @@
 import {winterDetails} from './three-winter.js';
-import {lobbyLights} from './three-lights.js';
+import {lobbyLights,driftMaterial} from './three-lights.js';
 import {flightRig} from './three-flight.js';
 import {materialLibrary,retryAsset} from './three-materials.js';
 import {snowfall} from './three-snow.js';
@@ -17,6 +17,121 @@ export function floor(x,y,stand=0,out=new V()){
   return out.set(b+a,stand/Math.sqrt(5400),b-a);
 }
 
+
+// Sample the upper envelope of the two overlapping rows at each curb.
+// A soft maximum fills sharp creases without flattening the individual tops.
+function bankGeometry(banks){
+  const step=48,positions=[],occlusion=[],indices=[];
+  for(const z0 of [9.92,13.16]){
+    const row=banks.filter(b=>b.c.z>z0&&b.c.z<z0+1);
+    if(!row.length)continue;
+    const x0=Math.floor(Math.min(...row.map(b=>b.c.x)))-1;
+    const width=(Math.ceil(Math.max(...row.map(b=>b.c.x)))+1-x0)*step+1;
+    const heights=new Float32Array(width*(step+1)).fill(-.032);
+    for(const {c,r} of row){
+      const u=(c.x-x0)*step,v=(c.z-z0)*step,a=r.x*step,b=r.z*step;
+      for(let j=Math.max(0,Math.floor(v-1.25*b));j<=Math.min(step,v+1.25*b);j++){
+        for(let i=Math.floor(u-1.25*a);i<=u+1.25*a;i++){
+          const s=1-((i-u)/a)**2-((j-v)/b)**2;
+          if(s<-.4)continue;
+          const h=c.y+r.y*(s>.16?Math.sqrt(s):.2+1.25*s);
+          const k=j*width+i,old=heights[k],blend=Math.max(0,.068-Math.abs(h-old));
+          heights[k]=Math.max(h,old)+blend*blend/(4*.068);
+        }
+      }
+    }
+    const offset=positions.length/3;
+    for(let j=0;j<=step;j++)for(let i=0;i<width;i++){
+      const k=j*width+i,h=heights[k],x=x0+i/step,z=z0+j/step;
+      const flake=.004*Math.sin(43*x+18*z)*Math.sin(34*z-19*x);
+      positions.push(x,h+flake,z);
+      // Nearby higher lobes shelter the valleys from the sky.
+      const ridge=(d)=>Math.max(0,(heights[k-d]+heights[k+d])*.5-h);
+      const shade=i>3&&i<width-4&&j>3&&j<step-3?ridge(4)+ridge(4*width):0;
+      occlusion.push(1-Math.min(.47,6*shade));
+      if(!i||!j||Math.max(h,heights[k-1],heights[k-width],heights[k-width-1])<0)continue;
+      const a=offset+k,b=a-width;
+      indices.push(b-1,a-1,b,b,a-1,a);
+    }
+  }
+  const geo=new T.BufferGeometry();
+  geo.setAttribute('position',new T.Float32BufferAttribute(positions,3));
+  geo.setAttribute('shelter',new T.Float32BufferAttribute(occlusion,1));
+  geo.setIndex(indices);
+  geo.computeVertexNormals();
+  return geo;
+}
+
+// The export split each snow ellipsoid across lightmap charts and up to
+// four materials. Weld only for identification. Never join the UVs or
+// alter the original walk surface used for actor and traffic placement.
+function roundSnow(root,lights){
+  const points=new Map(),parts=[];
+  function find(v){
+    if(v.parent!==v)v.parent=find(v.parent);
+    return v.parent;
+  }
+  root.traverse(o=>{
+    if(!o.isMesh||!/^doors-[5678]-solid$/.test(o.material.name))return;
+    if(!o.userData.walkable&&o.parent.name!=='Static')return;
+    const g=o.geometry,idx=g.index?.array,p=g.attributes.position;
+    if(!idx)return;
+    const refs=[];
+    for(let i=0;i<p.count;i++){
+      const y=p.getY(i),z=p.getZ(i);
+      if(z<9.86||z>14.1||y<-.41||y>.41)continue;
+      const x=p.getX(i);
+      if(x<-12||x>23)continue;
+      // Pack the bounded street coordinates, allowing a tenth of a
+      // millimeter for copies on opposite sides of a chart seam.
+      const key=(Math.round(x*1e4)*1e4+Math.round(y*1e4))*5e4+Math.round(z*1e4);
+      let v=points.get(key);
+      if(!v){v={x,y,z};v.parent=v;points.set(key,v);}
+      refs[i]=v;
+    }
+    if(!refs.length)return;
+    for(let i=0;i<idx.length;i+=3){
+      const a=refs[idx[i]],b=refs[idx[i+1]],c=refs[idx[i+2]];
+      if(a&&b&&c){find(b).parent=find(a);find(c).parent=find(a);}
+    }
+    parts.push({g,idx,refs});
+  });
+  const groups=[];
+  for(const v of points.values()){
+    const top=find(v);
+    if(!top.box){top.box=new T.Box3();groups.push(top);}
+    top.box.expandByPoint(v);
+  }
+  const shapes=[],banks=[];
+  for(const group of groups){
+    const box=group.box,c=box.getCenter(new V()),r=box.getSize(new V()).multiplyScalar(.5);
+    // Snow rings share a bed at .012 and an elliptical footprint. Exclude
+    // curbstones, poles, fence feet and the flat scatter on the road.
+    if(Math.abs(c.y-.012)>.0001||r.y<.02||r.x<=0||Math.abs(r.z/r.x-.5847)>.002)continue;
+    group.snow=true;
+    if(c.z<10.82||c.z>13.2)banks.push({c,r});
+    else shapes.push(new T.Matrix4().makeScale(r.x,r.y,r.z).setPosition(c));
+  }
+  if(!shapes.length||!banks.length)return;
+  for(const {g,idx,refs} of parts){
+    const keep=idx.slice();
+    let n=0;
+    for(let i=0;i<idx.length;i+=3){
+      const a=refs[idx[i]];
+      if(a&&find(a).snow&&refs[idx[i+1]]&&refs[idx[i+2]])continue;
+      keep[n++]=idx[i];keep[n++]=idx[i+1];keep[n++]=idx[i+2];
+    }
+    if(n<idx.length)g.setIndex(new T.BufferAttribute(keep.subarray(0,n),1));
+  }
+  const cap=new T.SphereGeometry(1,18,8,0,Math.PI*2,0,Math.PI*.53);
+  const mat=driftMaterial(lights);
+  const drifts=new T.Mesh(bankGeometry(banks),mat);
+  drifts.name='CurbBanks';
+  const snow=new T.InstancedMesh(cap,mat,shapes.length);
+  shapes.forEach((m,i)=>snow.setMatrixAt(i,m));
+  snow.name='StreetDrifts';
+  root.add(snow,drifts);
+}
 
 // Rasterize walkable top faces once in glTF coordinates. Keep the highest
 // sample at each cell, omitting signs, chair seats and vehicle bodies.
@@ -421,6 +536,7 @@ export async function createThreeWorld({canvas,q,fail,art,shots,traffic,sirens,w
   lights?.mount(splitDetail);
   const winter=lights?await winterDetails(lobbyRoot,marquee,lights,url,fade):null;
   const groundHeight=aud?()=>0:heightField(lobbyRoot);
+  if(lights)roundSnow(lobbyRoot,lights);
   const vehiclesModel=await extras;
   const driveTraffic=vehiclesModel?vehicles(lobbyRoot,vehiclesModel.scene,traffic,sirens,groundHeight,preview,lights):null;
   const snow=aud?null:snowfall(lobbyRoot,weather);

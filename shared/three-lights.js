@@ -375,6 +375,20 @@ export const nightShader=`
         abs(signals[i].y)*exp(-dot(q,q)*1.75);
    }
    float surface=.66;
+   #ifdef FINISH_asphalt
+     // Compacted snow survives between the dark wheel paths. The ridges
+     // follow the rows of modeled clumps, with a ragged, feathered edge.
+     float run=z+.021*sin(3.*p.x)+.014*patchy+.036*grit;
+     float center=(run-11.94)*4.42;
+     float shoulder=(run-10.96)*8.2;
+     float outer=(run-12.75)*9.1;
+     float slush=exp(-center*center)+.46*exp(-shoulder*shoulder)+.52*exp(-outer*outer);
+     float ice=.77+.14*patchy+.27*grit+.08*r;
+     float broken=smoothstep(.55,.995,ripple(floor(p.xz*vec2(29.,56.))));
+     vec3 crust=vec3(.11,.11,.119)+.36*light;
+     base+=crust*slush*max(.1,ice)*(.68+.9*broken);
+     surface*=1.-.44*slush;
+   #endif
    #ifdef FINISH_walksnow
      // Dry snow banks receive spill and shadows, without a polished reflection.
      surface=.19;
@@ -487,6 +501,14 @@ export const nightShader=`
    // Preserve the pools of warm light at the display, the street lamp
    // and the entrance. Leave the intervening pavement in blue shade.
    vec3 ambient=nightLight(bounce,zone);
+   #ifdef ROAD_FLAKES
+     if(z>10.62&&z<13.51&&y>.013&&y<.026){
+       float top=smoothstep(.013,.024,y);
+       float spark=crystals(p.xz);
+       ambient+=vec3(.24,.25,.263)*(.37+.85*top+5.*spark);
+       ambient+=frontage(x,z)*(.08+.27*top);
+     }
+   #endif
    #if defined(FINISH_asphalt) || defined(FINISH_walksnow)
      if(z>=10.59&&z<=13.51)ambient=street(p,ambient);
    #endif
@@ -548,28 +570,10 @@ export const nightShader=`
        ambient+=zone*vec3(.084,.033,.009)*gate*canopyReturn(x);
      }
    }
-   #if defined(CURB_DRIFTS) || defined(FINISH_walksnow) || defined(WET_PAVING) || defined(FINISH_asphalt)
+   #if defined(FINISH_walksnow) || defined(WET_PAVING) || defined(FINISH_asphalt)
      if(x>-8.&&x<14.&&z>8.85&&z<16.31&&y>-.025&&y<.421){
        vec3 warm=frontage(x,z);
-       #ifdef CURB_DRIFTS
-         if(z>10.13&&z<10.89&&y>.012){
-           vec3 n=normalize(cross(dFdx(p),dFdy(p)));
-           float crest=smoothstep(.005,.235,y);
-           float cover=smoothstep(.005,.068,bounce.r+bounce.b);
-           float west=1.-smoothstep(-1.,1.,x);
-           float apron=spillAt(x-9.78,2.32);
-           vec3 local=warm*mix(vec3(1.),vec3(2.35,2.04,1.67),west);
-           ambient+=powderLight(p,local,n,11.)*cover*(.054+.37*crest)*(1.-.66*apron);
-         }else if(z>13.26&&z<14.08&&y>.017){
-           float lamp=spillAt(x-4.3,1.12)+spillAt(x+2.,1.12)+spillAt(x-10.2,1.12);
-           float arc=.5+.5*cos(1.63*x);
-           vec3 fill=vec3(.158,.116,.099)*(.68+.34*arc+.55*lamp);
-           vec3 n=normalize(cross(dFdx(p),dFdy(p)));
-           ambient+=powderLight(p,fill,n,8.)*smoothstep(.005,.19,y);
-         }else if(z>10.88&&z<11.18){
-           ambient+=warm*.095*smoothstep(.012,.083,y);
-         }
-       #elif defined(FINISH_asphalt)
+       #ifdef FINISH_asphalt
          ambient+=warm*.052*(1.-smoothstep(10.6,11.05,z));
        #else
          if(z<10.52&&y<.038){
@@ -623,3 +627,68 @@ export const nightShader=`
    return ambient+glow;
  }
 `;
+
+// Reuse the same practicals and vehicle shadows as the surrounding street.
+export function driftMaterial(lights){
+  return new T.ShaderMaterial({
+    uniforms:{...lights.uniforms,fixture:{value:0}},
+    defines:{FINISH_walksnow:1},
+    vertexShader:`
+      varying vec3 site,slope;
+      varying float ao;
+      #ifndef USE_INSTANCING
+        attribute float shelter;
+      #endif
+      void main(){
+        #ifdef USE_INSTANCING
+          vec3 radii=vec3(instanceMatrix[0].x,instanceMatrix[1].y,instanceMatrix[2].z);
+          site=(instanceMatrix*vec4(position,1.)).xyz;
+          slope=normal/radii;
+          ao=1.;
+        #else
+          site=position;
+          slope=normal;
+          ao=shelter;
+        #endif
+        gl_Position=projectionMatrix*modelViewMatrix*vec4(site,1.);
+      }`,
+    fragmentShader:nightShader+`
+      varying vec3 slope;
+      varying float ao;
+      void main(){
+        vec3 p=site;
+        float x=p.x,z=p.z;
+        bool clump=z>10.82&&z<13.2;
+        bool farBank=z>=13.2;
+        vec3 n=normalize(slope);
+        float fold=sin(23.*x+7.*z+2.*sin(16.*z))+sin(31.*z+3.*sin(14.*x+p.y*8.));
+        vec2 uv=vec2(x-.53*z,p.y-.58*z);
+        float grit=ripple(floor(uv*193.))-.5;
+        float cap=smoothstep(-.12,.93,n.y+.066*fold);
+        float bed=smoothstep(.011,clump?.072:.185,p.y);
+        float dust=.97+.073*fold+.14*grit;
+        float key=smoothstep(-.39,.92,dot(n,vec3(.37,.74,-.55))+.063*fold);
+        vec3 sky=vec3(.15,.18,.239)*(.64+.54*cap);
+        vec3 warm=frontage(x,z);
+        if(farBank){
+          float lamp=spillAt(x-4.3,1.12)+spillAt(x+2.,1.12)+spillAt(x-10.2,1.12);
+          sky*=.58;
+          warm=vec3(.239,.127,.046)*(.59+.23*cos(1.63*x)+.44*lamp);
+          key=smoothstep(-.08,.97,dot(n,vec3(-.44,.85,.19))+.056*fold);
+        }else{
+          warm*=vec3(1.28,.88,.29)*mix(1.,1.32,1.-smoothstep(-1.,1.,x));
+        }
+        vec3 color=sky+warm*(.046+.93*key);
+        if(clump){
+          color=.43*sky+vec3(.084,.059,.03)*key+warm*(.024+.34*key);
+          color=street(p,color);
+        }
+        float glint=crystals(uv)*(.46+key+cap);
+        color*=dust*ao*(.24+.76*bed);
+        color+=vec3(1.,.93,.84)*glint*(1.6+3.4*warm.r)*bed;
+        gl_FragColor=vec4(color,1.);
+        #include <tonemapping_fragment>
+        #include <colorspace_fragment>
+      }`
+  });
+}

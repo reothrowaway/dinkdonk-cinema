@@ -271,7 +271,7 @@ export function materialLibrary(renderer,glbUrl){
       return new T.ShaderMaterial({...flags,toneMapped:true,
         defines:{...(data.phaseZero?{LINKED_LOBBY:1}:{}),
           ...(data.job57 && name==='doors-22-solid'?{WET_PAVING:1}:{}),
-          ...(lights&&/^doors-[678]-solid$/.test(name)?{CURB_DRIFTS:1}:{}),
+          ...(lights&&name==='doors-21-solid'?{ROAD_FLAKES:1}:{}),
           ...(data.trim63?{HOLIDAY_TRIM:1}:{}),
           ...(spec.sills?{CLEAR_SILLS:1}:{}),
           ...(ink?{PRINTED:1}:{}),...(spec.finish?{['FINISH_'+spec.finish]:1}:{}),...(dim||name.startsWith('B-')?{THEATER:1}:{})},

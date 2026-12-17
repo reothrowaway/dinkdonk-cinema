@@ -64,3 +64,40 @@ The bank faces are still more angular in 3D and the regular shot has denser fall
 Closed the isolated Edge instances and stopped the server and relay by PID (35900 and 24972). Checked all recorded PIDs, both listeners and test profiles were gone. Weekly usage was 52%. No speed tests, live file edits, PROGRESS edits or commit.
 
 STATUS: COMPLETE - Astra 77 snow follow-up applied locally and verified in off-screen Edge.
+
+## 17 Dec 2026 | Snow round 3 | Follow-up to aec8486d
+
+The three remaining issues were the faceted bank silhouettes, the lack of directional warmth and the dark road slush. I left exposure, the outside grade, falling flakes, lights on the vehicles and the original art files alone.
+
+- **Shape.** The p63 export splits each mound at lightmap seams and across several materials. The previous shader used face normals, so the warmer light picked out the individual triangles. In shared/three-model.js I recover the snow volumes by matching coincident points, bed height and footprint ratio at load. The original walking height field is sampled first. A smooth maximum blends the 929 curb mounds, retaining their positions, heights and gaps. The two banks share a mesh with interpolated normals, slight variation on the surface and local occlusion in the folds. The 394 smaller clumps on the road use one instanced rounded mesh. This depends on the p63 geometry and would need a recheck after a new export.
+- **Light.** In shared/three-lights.js the normals direct the glass, lamp, shop and marquee spill onto the crowns and lobby side. The opposite bank gets light from the string side. Cool skylight remains on the road-facing slopes. In shared/three-scenery.js the snowman has a stronger amber rim on the glass side, with the original cool shadow, silhouette and animation.
+- **Slush.** A broken layer of gray snow follows the rows of road clumps, leaving darker wet tire paths. It sits inside the road lighting calculation so moving headlights and shadows still work. In shared/three-materials.js the low scatter uses a separate shader flag for the little flat chips between clumps. The base asphalt outside these bands and the global night settings are unchanged.
+
+### Iterations and checks
+
+[Numbered progress pairs](three/p77/astra3/) 01–02 show the starting 4.2× and wide. In 03–05 the rounded mounds still had visible intersections. In 06–08 the continuous banks removed those edges, but the far bank was too bright. I reduced the far fill, added occlusion and tightened the slush beside the wheel paths for the final capture. The first probe sampled wide while the camera was still easing. The next probe and final run allow longer for it to settle.
+
+The geometry check on the decoded lobby found 155,330 grid vertices and 169,844 bank triangles. No above-ground normal tested faced down and all occlusion values were in range. The new grid adds about 6.1 MiB of position, normal, occlusion and index data before accounting for removed indices. No speed tests were run.
+
+### Final review
+
+Progress 09?11 show the final wide, entrance and 4.2? snow. Reviewed all nine [labeled pairs](three/p77/astra3/out/pairs/) covering wide, 4-entrance, 5-street-left, 9-road and 10-snow, with crops from the wide and settled camera zooms. [Raw 4K screenshots and logs](three/p77/astra3/out/) are from separate off-screen headful Edge profiles on the same local server and real relay with everyone=1. The wide samples had 13 regular and 14 3D nonstaff figures. The final 3D page reported the world active and 394 clumps. Maximum recorded camera translation difference was 0.07 CSS pixels per axis. No page or shader errors logged with the existing f_decodeMap filter. Traffic, chat and flakes move between frames.
+
+Median sRGB in the [sample patches](three/p77/astra3/samples.cjs) from 10-snow and wide. The lobby crown has a 41-level red to blue difference, matching the reference spread at this spot though brighter. The amber edge on the snowman is stronger than the regular still. The bank under the string lights remains slightly brighter. The wheel tracks stay dark, with blue in the shadows. There are fewer airborne flakes in the 3D version.
+
+| Patch | Regular | aec8486d | Round 3 |
+| --- | --- | --- | --- |
+| Lobby bank crown | 179/158/138 | 187/176/167 | 209/188/168 |
+| Road-facing shadow | 133/131/136 | 139/135/139 | 119/121/130 |
+| Snowman lit edge | 189/185/189 | 204/191/182 | 220/196/170 |
+| Snowman shadow | 149/164/185 | 149/164/184 | 149/164/184 |
+| String-light bank | 122/111/106 | 119/110/112 | 135/123/120 |
+| Slush | 79/82/90 | 33/43/56 | 73/81/94 |
+| Wheel path | 39/35/37 | 25/32/41 | 26/32/42 |
+| Road clump | 64/67/74 | 16/22/30 | 62/70/78 |
+| West roof | 107/118/173 | 25/44/83 | 25/44/83 |
+| East roof | 30/72/97 | 8/24/40 | 8/24/40 |
+
+Four JS files passed node --check. git diff --check passed. Closed all four isolated Edge sessions and stopped server PID 44876 and relay PID 46348. Verified no recorded PIDs, listeners on 18785/18786 or test profiles remained. Weekly usage was 52%. No live file edits, PROGRESS edits or commit.
+
+STATUS: COMPLETE - Astra 77 snow round 3 applied locally and verified in off-screen Edge.
