@@ -5724,3 +5724,11 @@ failed loads (Claude verified), WebGL loss restores the wrong room, missing layo
 builders and hosted auth can't run the world, the panel's hard cuts target the legacy bridge, events can run in the
 hidden room, plus outro/shot-readiness/backlog/atlas/retention issues. Promotion on hold. Job 68 fixing the code
 findings; distribution, hosted and panel/bridge changes listed for promotion (owner's call).
+Job 68 (session 01a28241-…, 57bc46ff): all ten page findings from job 67 fixed (23/23 regression checks, 8/8 panel
+checks; Claude confirmed the texture cache now evicts failed loads). Job 69 (a0be7d4e): promotion prep on the branch:
+builders include cinema-3d.html, vendor/three and a 242-file art pack (656.7 MB, manifest package/three-v1.sha256),
+zip smoke test passed (65 seats, speech), hosted build with the room key passed, panel/bridge drive in-page cuts for the
+one-source scene; `roxy3d/three/p69/PROMOTE.md` has the steps and rollback. Held for the owner (not committed): the
+art pack itself and Git LFS for `p63/lobby.glb` (114 MB, over GitHub's 100 MB file limit; LFS quota), because KTX2
+compression (needs a verified encoder download, owner's OK) would replace the PNG maps and shrink the 2.8 GB decoded
+texture memory before the final measurement round.
