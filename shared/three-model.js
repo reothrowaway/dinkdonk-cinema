@@ -272,7 +272,10 @@ function doorRig(root,art,shots){
     for(const {spec,pivot,direction} of drives){
       const shot=shots.find(s=>s.spec===spec);
       const t=shot?shot.t*(spec.fps||18)/spec.frames:0;
-      const k=clamp(Math.min(t,1-t)/.35,0,1);
+      // Infinity Foyer owns the doorway independently of playDoor shots.
+      // Its 16 poses hold both leaves open through frames 5 to 10.
+      const f=spec.incidentFrame;
+      const k=f==null?clamp(Math.min(t,1-t)/.35,0,1):clamp(Math.min(f,spec.frames-1-f)*3/(spec.frames-1),0,1);
       pivot.rotation.y=direction*1.43*k*k*(3-2*k);
     }
   };

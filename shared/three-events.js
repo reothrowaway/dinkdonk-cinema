@@ -7,7 +7,7 @@ export function eventArt(world,gl,upload){
   function drawings(el){
     let list=actorLists.get(el);
     if(!list){
-      list=el.querySelectorAll(':scope > svg, :scope > .bod > svg');
+      list=el.querySelectorAll(':scope > svg');
       actorLists.set(el,list);
     }
     return list;
@@ -17,13 +17,12 @@ export function eventArt(world,gl,upload){
     for(const change of changes){
       const el=change.target;
       actorLists.delete(el);
-      if(el.parentElement)actorLists.delete(el.parentElement);
     }
   }).observe(world,{childList:true,subtree:true});
   function record(svg){
-    const e={dirty:true,next:0,texture:{},observer:new MutationObserver(changes=>{
+    const e={dirty:true,next:0,texture:{},onFloor:!!svg.querySelector('#ev-hole-halo'),
+      doorway:svg.querySelector('[data-infinity-doorway]'),observer:new MutationObserver(()=>{
       e.dirty=true;
-      if(changes.some(c=>c.type==='childList'))e.nodes=null;
     })};
     e.observer.observe(svg,{attributes:true,childList:true,subtree:true,characterData:true});
     entries.set(svg,e);
@@ -40,9 +39,11 @@ export function eventArt(world,gl,upload){
     const now=performance.now();
     if(!e.dirty||e.image||now<e.next)return;
     e.next=now+100;
-    e.nodes??=svg.querySelectorAll('foreignObject');
+    // The shutter can replace portraits in the same tick, before the
+    // mutation callback. Pair this frame's nodes with this frame's clone.
+    const nodes=svg.querySelectorAll('foreignObject');
     e.portraits=[];
-    for(const node of e.nodes){
+    for(const node of nodes){
       const m=node.getCTM();
       if(m)e.portraits.push({node,m});
     }
@@ -85,19 +86,25 @@ export function eventArt(world,gl,upload){
       const z=guest?guest.z+1:Number(svg.style.zIndex)||0;
       const tx=guest?x+left:x,ty=guest?y+top-guest.lift:y;
       const stand=guest?.stand||0;
+      // Screen 3 is on v=0. Its echo art follows the wall rather than
+      // crossing the middle of the doorway as a camera-facing card.
+      const wall=e.doorway?.dataset.infinityDoorway==='screen_3' ? .025 : 0;
       if(e.box)queue.push({texture:e.texture.handle,uv:whole,x:e.box.x+tx,y:e.box.y+ty,w:e.box.w,h:e.box.h,
-        anchor,stand,z,alpha:svg.style.opacity===''?1:Number(svg.style.opacity)});
+        anchor,stand,z,wall,onFloor:e.onFloor,alpha:svg.style.opacity===''?1:Number(svg.style.opacity)});
       for(const {node,m} of e.portraits||[]){
         const child=node.firstElementChild;
         const actor=child&&portraits.get(child.className+'|'+child.dataset.w);
         if(!actor||!m)continue;
+        const opacity=Number(node.closest('[opacity]')?.getAttribute('opacity')??1);
+        if(!opacity)continue;
         queue.push({portrait:actor,x:node.x.baseVal.value,y:node.y.baseVal.value,w:node.width.baseVal.value,h:node.height.baseVal.value,
-          anchor,stand,z:z+1,pose:{x:tx+m.e,y:ty+m.f,sx:Math.hypot(m.a,m.b),sy:Math.hypot(m.c,m.d)}});
+          anchor,stand,z:z+1,alpha:opacity,wall:wall?wall+.001:0,pose:{x:tx+m.e,y:ty+m.f,sx:Math.hypot(m.a,m.b),sy:Math.hypot(m.c,m.d)}});
       }
     }
     for(const svg of world.querySelectorAll(':scope > svg'))if(svg===root||svg.style.overflow==='visible'&&svg.style.zIndex)put(svg);
     for(const w of actors)if(w.el&&!w.gone){
       for(const svg of drawings(w.el))put(svg,w);
+      if(w.bod&&!w.glPhoto)for(const svg of drawings(w.bod))put(svg,w);
     }
   };
 }

@@ -339,6 +339,18 @@
   #stage.route-view > :not(#three-room):not(#room-loading):not(#bubbles) { visibility:hidden!important; }
   #stage.aud-view > :not(#three-room):not(#room-loading) { display:none!important; }
   #stage.model-room #cam { visibility:hidden; pointer-events:none; }
+  /* The director still drives the original stage transform. Keep the
+     announcements, hearts and snowballs on it only while aligned. */
+  #stage.model-room:not(.route-view):not(.detached-camera) #fx { visibility:visible; }
+  /* The photo shutter reads sprite dimensions and the hand props use SVG
+     bounds. Keep only the cast laid out under the hidden simulation camera. */
+  #stage.gl-lobby2.model-room #world .w.gl-cast { display:block !important; opacity:0 !important; }
+  /* The photo sleeve owns cross-origin canvas pixels. Show the original
+     SVG at the photographer's stage position. #cam hides the body. */
+  #stage.gl-lobby2.model-room:not(.route-view):not(.detached-camera) #world .w.gl-photo { opacity:1 !important; }
+  /* The portrait clip lives under the hidden incident root. Its contents
+     already fit inside the 80 by 53 print, including the top row of bulbs. */
+  #stage.model-room .gl-photo .bod svg g[clip-path] { clip-path:none; }
   #stage.game-camera #three-room { touch-action:none; cursor:grab; pointer-events:auto; }
   #stage.free-view #cam { transform:none !important; }
   #stage.free-view #cam > :not(#three-room) { display:none !important; }
@@ -3221,11 +3233,12 @@
           set(frame) {
             frame = Math.round(frame * (spec.frames - 1) / 15);
             if (frame === last) return;
+            if (modelRoom) spec.incidentFrame = frame;
             sheetFrame(el, spec, frame);
             el.dataset.frame = String(frame);
             last = frame;
           },
-          release() { el.remove(); incidentDoorKey = null; },
+          release() { delete spec.incidentFrame; el.remove(); incidentDoorKey = null; },
         };
       },
     };
@@ -3860,6 +3873,15 @@
     // Keep an entire shrinking body (including the name) above its portal.
     if (glWorld) {
       const role = lobbyEvents?.performer(w);
+      if (modelRoom && (role === 'marquee-photo') !== !!w.glPhoto) {
+        w.glPhoto = role === 'marquee-photo';
+        w.el.classList.toggle('gl-photo', w.glPhoto);
+        w.tEl = w.tBod = null;
+      }
+      if (modelRoom && !!role !== !!w.glCast) {
+        w.glCast = !!role;
+        w.el.classList.toggle('gl-cast', w.glCast);
+      }
       const html = !modelRoom && !!(w.reeducating || w.fighting ||
         eventPose?.overRing ||
         role === 'infinity-foyer' || role === 'glyph-cascade' || role === 'marquee-photo' || role === 'quickdraw');
@@ -3870,7 +3892,7 @@
       }
     }
     const sprite = bodiesInGL() && !w.glPerformer;
-    if (sprite) {
+    if (sprite && !w.glPhoto) {
       w.shS = 1 - Math.min(lift,26) / 52;
     } else {
       // only touch the DOM when something changed (most figures stand still most of the time)

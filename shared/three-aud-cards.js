@@ -9,7 +9,7 @@ import * as T from 'three';
       gl_Position = vp * vec4(aPos,1.);
       vUv = aUv; vLocal = aLocal; vMisc = aMisc; vClip = aClip; vExtra = aExtra;
     }`;
-  // vMisc: z_index, alpha, brightness, kind
+  // vMisc: atlas texels per source pixel (faces only), alpha, brightness, kind
   const FS_SPRITE = `#version 300 es
     precision highp float; out vec4 o;
     uniform sampler2D uAtlas;
@@ -43,7 +43,17 @@ import * as T from 'three';
         c = vec4(0.0, 0.0, 0.0, 0.5 * clamp(1.0 - r, 0.0, 1.0));
       } else {
         if (vLocal.y > vClip.x + vClip.y * (vLocal.x - vClip.z)) discard;
-        c = texture(uAtlas, vUv);
+        vec2 uv=vUv, dx=dFdx(vUv), dy=dFdy(vUv);
+        if(vMisc.x>0.){
+          // As in the lobby, blend only at the source pixel boundaries.
+          // vLocal keeps its seat clip, vExtra includes horizontal facing.
+          vec2 pixel=vLocal*vExtra;
+          vec2 footprint=clamp(fwidth(pixel),.001,1.);
+          vec2 d=.5-fract(pixel);
+          vec2 shift=sign(d)*min(abs(d),(.5-abs(d))*(1./footprint-1.));
+          uv+=shift*vMisc.x/vec2(textureSize(uAtlas,0));
+        }
+        c = textureGrad(uAtlas,uv,dx,dy);
         c.rgb *= vMisc.z;
       }
       if (c.a * vMisc.y < .002) discard;
@@ -153,9 +163,9 @@ export function auditoriumCards(renderer,atlas,root) {
           data[o++] = h/unit+(ground?.012:dy);
           data[o++] = v+side.z*dx-side.x*spread;
           data[o++] = U[k][0]; data[o++] = U[k][1]; data[o++] = loc[k][0]; data[o++] = loc[k][1];
-          data[o++] = s.z; data[o++] = s.alpha ?? 1; data[o++] = (s.bright ?? 1)*light; data[o++] = s.kind || 0;
+          data[o++] = s.face ? s.face.boxH/s.face.h : 0; data[o++] = s.alpha ?? 1; data[o++] = (s.bright ?? 1)*light; data[o++] = s.kind || 0;
           data[o++] = clip[0]; data[o++] = clip[1]; data[o++] = clip[2];
-          data[o++] = s.dv || 0; data[o++] = s.house || 0;
+          data[o++] = s.pixelX ?? (s.dv || 0); data[o++] = s.pixelY ?? (s.house || 0);
         }
         n++;
       }

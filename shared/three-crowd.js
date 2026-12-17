@@ -75,14 +75,15 @@ export async function createLobbyWorld({room,art,world,lights,attach,held,grip,f
     void main(){
       if(pin){color=vec4(0.);return;}
       vec2 p=sampleAt*2.-1.;
-      // Snap to original pixel centers above 2x, not to the padded
-      // 192px atlas cell. Preserve the mip gradient at the transition.
+      // Narrow bilinear blending to a screen pixel at magnification.
+      // Use the original face grid, keeping the mip gradients continuous.
       vec2 dx=dFdx(sampleAt),dy=dFdy(sampleAt);
       vec2 faceUV=sampleAt;
       if(item.y<.5&&item.x>0.){
-        float footprint=max(length(dFdx(pixel)),length(dFdy(pixel)));
-        float snap=1.-smoothstep(.32,.5,footprint);
-        faceUV+=snap*(.5-fract(pixel))*item.x/vec2(textureSize(faces,0));
+        vec2 footprint=clamp(fwidth(pixel),.001,1.);
+        vec2 d=.5-fract(pixel);
+        vec2 shift=sign(d)*min(abs(d),(.5-abs(d))*(1./footprint-1.));
+        faceUV+=shift*item.x/vec2(textureSize(faces,0));
       }
       vec4 c=item.y<.5 ? textureGrad(faces,faceUV,dx,dy) : item.y<1.5 ?
         vec4(0.,0.,0.,.55*max(0.,1.-length(p))) : item.y<2.5 ? texture(props,sampleAt) : scenery((int(item.y)-3)%${units.length},sampleAt);
@@ -622,7 +623,7 @@ export async function createLobbyWorld({room,art,world,lights,attach,held,grip,f
       if(f.portrait){
         const w=f.portrait,inf=faceFor(w);
         if(inf?.frames)quad(f.x-inf.mx*f.w,f.y-inf.mt*f.h,f.w*(1+2*inf.mx),f.h*(1+inf.mt),
-          atlas.frameOf(inf,w.glPhase,stamp),f.z,0,1,f.pose);
+          atlas.frameOf(inf,w.glPhase,stamp),f.z,0,f.alpha,f.pose,white,false,0,1,inf);
         continue;
       }
       if(f.gnome){

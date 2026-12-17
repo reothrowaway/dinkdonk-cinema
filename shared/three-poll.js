@@ -33,8 +33,13 @@ export function pollPicture(source){
       line(empty.firstChild?.textContent||'',590,298,58,'#dacfff',1080,'center');
       line(empty.querySelector('small')?.textContent||'',590,343,26,'#c9b8ff',1080,'center','Oswald');
     }else{
-      line(text('title'),32,126,48,'white',find('clock')?835:1110);
-      if(find('clock'))line(text('clock'),1148,123,42,'#ffe294',265,'right');
+      const clock=find('clock');
+      line(text('title'),32,126,48,'white',clock?835:1110);
+      if(clock){
+        const color=clock.classList.contains('last')?'#ff4d5e':clock.classList.contains('soon')?'#ffb23f':'#7dff9a';
+        line(text('clock b'),1020,113,48,color,242,'center');
+        line(text('clock small'),1020,136,18,color,242,'center','Oswald');
+      }
       const list=find('list');
       if(list){
         const cols=Math.ceil(list.children.length/9),width=1116/cols;
@@ -57,16 +62,22 @@ export function pollPicture(source){
           const im=picture(post.style.backgroundImage.match(/url\("(.*)"\)/)?.[1]);
           const votes=card.querySelector('.pscr-pct'),bar=card.querySelector('i');
           const h=Math.min(rh-(votes?72:43),(step-16)*1.5),w=h/1.5;
-          const color=card.classList.contains('win')?'#ffd23f':card.classList.contains('fresh')?'#86ffac':'#f1e6ff';
-          c.fillStyle=color;c.fillRect(cx-w/2-2,y-2,w+4,h+4);
+          const win=card.classList.contains('win'),fresh=card.classList.contains('fresh');
+          if(win||fresh){
+            c.fillStyle=win?'#ffd23f':'#ff3d7f';c.fillRect(cx-w/2-4,y-4,w+8,h+8);
+          }
           c.fillStyle='#231538';c.fillRect(cx-w/2,y,w,h);
           if(im)c.drawImage(im,cx-w/2,y,w,h);
           const title=card.querySelector('.pscr-name').textContent;
-          if(!im)line(title,cx,y+h/2,24,color,w-6,'center');
-          line(title,cx,y+h+28,23,color,step-10,'center','Oswald');
+          if(!im)line(post.textContent||title,cx,y+h/2,Math.min(40,w*.16),'#e8dcff',w-10,'center');
+          if(win){
+            c.fillStyle='#ffd23f';c.fillRect(cx-46,y-6,92,26);
+            line('WINNER',cx,y+16,24,'#1b102c',86,'center');
+          }
+          line(title,cx,y+h+28,23,win?'#ffd23f':'white',step-10,'center','Oswald');
           if(votes){
             c.fillStyle='#82efc3';c.fillRect(cx-w/2,y+h+35,w*parseFloat(bar.style.width)/100,5);
-            line(votes.textContent,cx,y+h+61,20,color,step-12,'center','Oswald');
+            line(votes.textContent,cx,y+h+61,20,'#7dff9a',step-12,'center','Oswald');
           }
         });
         c.restore();
@@ -74,7 +85,10 @@ export function pollPicture(source){
     }
   }
   return paint=>{
-    const img=source();
+    // poll-screen.js detaches the original after installing the four
+    // mirrors. Only a mounted strip has a stride and an animated transform.
+    const img=root?.isConnected ? root :
+      document.querySelector('.poll-render-picture .pscr-img')||source();
     if(!img)return;
     if(root!==img){
       root=img;last=-Infinity;observer.disconnect();

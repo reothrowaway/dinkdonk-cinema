@@ -971,6 +971,7 @@
         const [ua, ub] = flip ? [fr.u1, fr.u0] : [fr.u0, fr.u1];
         const rb = w.rb ?? 0.5;
         out.push({ z: g.zi, alpha: w.alpha, bright: 1 - (1 - rb) * emo,
+          face: inf, pixelX: (flip ? -1 : 1) * inf.w / W, pixelY: inf.h / H,
           quad: [toStage(L, T), toStage(R, T), toStage(L, 0), toStage(R, 0)],
           uv: { u0: ua, v0: fr.v0, u1: ub, v1: fr.v1 },
           local: [[L + W / 2, T + H], [R + W / 2, T + H], [L + W / 2, H], [R + W / 2, H]],
