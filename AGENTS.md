@@ -285,7 +285,8 @@ From the owner, 7-18 Nov 2026. They apply to every agent.
   `concepts/vaporwave/index.html` and the **DinkDonk Cinema Looks QA** collection as visual references.
   Promote page looks to the QA pages and events to the QA room. Identify which events run on the timer.
 - In the live Lobby and Auditorium, each room's Cinema filters dropdown can hold any of the thirteen looks or
-  switch them off. Its filter director defaults on, changing the look every 30 seconds. Test manual selection,
+  switch them off. **Filters are off by default** (owner, 17 Dec 2026: "the filter should be turned off by default"):
+  Filter = Off and Change automatically = off. The director, when switched on, changes the look every 30 seconds. Test manual selection,
   independent room settings, and the auditorium's keyed film cutout when changing those controls.
 
 ### Design and content

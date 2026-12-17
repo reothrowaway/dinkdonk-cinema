@@ -37,7 +37,7 @@ const FILTER_OPTIONS = [['off', 'Off'], ...[
 function cinemaFilters(initial) {
   return [
     pick('cinemaFilter', 'Filter', FILTER_OPTIONS, initial, 'Cinema filters'),
-    bool('filterDirector', 'Change automatically', true, 'Cinema filters'),
+    bool('filterDirector', 'Change automatically', false, 'Cinema filters'),
     num('filterSeconds', 'Change every (seconds)', 5, 600, 1, 30, 'Cinema filters'),
   ].map(def => ({ ...def, card: 'filters' }));
 }
@@ -61,7 +61,7 @@ const SCHEMA = {
     // (owner, 28 Nov 2026: the 'look' setting, Normal or Moody lobby, is retired; the moody lobby is the only lobby. A
     // stored 'look' value is ignored by the pages.)
     TIMED_EVENTS,
-    ...cinemaFilters('12'),
+    ...cinemaFilters('off'),   // owner, 17 Dec 2026: filters off by default
     BUBSTYLE,
     BUBMODE,
     num('bubbles', 'Most chat bubbles at once', 2, 14, 1, 8, 'Look', 'when full, the oldest bubble fades out for a new one'),
@@ -86,7 +86,7 @@ const SCHEMA = {
   auditorium: [
     FPS,
     TIMED_EVENTS,
-    ...cinemaFilters('1'),
+    ...cinemaFilters('off'),
     BUBSTYLE,
     BUBMODE,
     bool('screen', 'Screen always green', false, 'Look', 'a plain green screen all the time, never the pre-show slides'),
