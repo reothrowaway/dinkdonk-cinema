@@ -202,7 +202,7 @@ line saying what it sets) with **Transitions** (fly-through, cuts, T1/T2/T3), th
 |---|---|---|
 | Scene | Lobby / Auditorium select; clears the old scene's rows at once | (added as `page` to every command) |
 | Scenes (auditorium) | Seating, Pre-show, Film, Film no zoom, Credits, After the film, Auto scenes | `phase` + `value` (`seating`, `dim`, `film`, `up`), `movie`, Credits = `house` `up` + `camera` `out`, `phaseAuto` + `on` |
-| Transitions | Fly to the auditorium, Cut to cinema (lobby); T1/T2/T3, Stop shots, Cut to lobby (auditorium) | `fly`, obs-bridge `/warm-*` + `/cut-*`, `shot` + `value` |
+| Transitions | Fly to the auditorium, Switch to auditorium (instant) (lobby); T1/T2/T3, Stop shots, Switch to lobby (instant) (auditorium) | `fly`, obs-bridge `/warm-*` + `/cut-*`, `shot` + `value` |
 | Camera | Wide shot, Follow the next arrival, Follow someone now, Zoom to the poll (lobby), Push to the screen and Ease out (auditorium), Automatic director; Every (s), Zoom | `wide`, `next`, `random`, `pollzoom`, `camera` + `value` (`screen`, `out`), `director` + `on`, `every` + `value`, `zoom` + `value` |
 | Lights (auditorium) | House lights Down / Up, in any scene; the next scene sets them again | `house` + `value` (`down`, `up`; `''` = as the scene) |
 | People (auditorium) | Everyone leaves, Yee to the front (`yeefront`: every seated Yee not in the front row walks to a free front seat) | `houseOut` + `on`, `yeefront` |

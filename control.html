@@ -378,7 +378,7 @@
             <div class="grp-l">Transitions · OBS cuts and rendered shots</div>
             <div class="btns lobby-only">
               <button id="fly" class="primary" title="Lobby: the camera flies through the street into the auditorium (about 50 s), then OBS cuts to the cinema scene (needs the OBS bridge running)">Fly to the auditorium</button>
-              <button id="cutwarm" title="Lobby: a plain cut to the cinema scene, without the fly-through. OBS quietly loads the auditorium for 5 s first, so the cut does not freeze (needs the OBS bridge running)">Cut to cinema</button>
+              <button id="cutwarm" title="Lobby: a plain cut to the cinema scene, without the fly-through. OBS quietly loads the auditorium for 5 s first, so the cut does not freeze (needs the OBS bridge running)">Switch to auditorium (instant)</button>
             </div>
             <!-- Brief 102: the three rendered screen shots; each is enabled only when it makes sense (T2 after T1, T3 after T2) -->
             <div class="btns aud-only" id="shotrow">
@@ -390,7 +390,7 @@
               <button id="shot2r" title="T2 backwards: from the hold over the heads the camera goes down into the screen (10 s), then OBS cuts to the fullscreen film, as after T1; Out of the film (T2) brings the room back. Needs the OBS bridge running">Into the film from above (T2 reversed)</button>
               <button id="shotstop" class="danger" title="Ends whatever shot is playing or held and shows the live page again (OBS stays on the scene it is on)">Stop shots</button>
               <button id="flyback" hidden>Fly back to lobby</button>
-              <button id="cutlobby" title="Cuts back to the lobby in OBS. OBS quietly loads the lobby for 5 s first, so the cut does not freeze (needs the OBS bridge running)">Cut to lobby</button>
+              <button id="cutlobby" title="Cuts back to the lobby in OBS. OBS quietly loads the lobby for 5 s first, so the cut does not freeze (needs the OBS bridge running)">Switch to lobby (instant)</button>
             </div>
             <div class="state" id="worldstate" role="status"></div>
             <div class="state aud-only" id="shotstate"></div>
@@ -719,7 +719,7 @@
       say(`Cut to cinema failed: ${e.message} (is obs-bridge.js running and OBS connected?)`);
     } finally {
       btn.disabled = other.disabled = false;
-      setTimeout(() => { btn.textContent = 'Cut to cinema'; }, 6000);
+      setTimeout(() => { btn.textContent = 'Switch to auditorium (instant)'; }, 6000);
     }
   };
   // Cut to lobby (perf 9 Nov): the same warm-up the other way, for the end of the film (needs obs-bridge.js)
@@ -741,7 +741,7 @@
       say(`Cut to lobby failed: ${e.message} (is obs-bridge.js running and OBS connected?)`);
     } finally {
       btn.disabled = other.disabled = false;
-      setTimeout(() => { btn.textContent = 'Cut to lobby'; }, 6000);
+      setTimeout(() => { btn.textContent = 'Switch to lobby (instant)'; }, 6000);
     }
   };
   async function refreshPoll() {
@@ -1191,7 +1191,8 @@
       $('cutwarm').disabled = blocked || !w.layoutReady || !w.hallReady || !worldHall || (w.room === 'aud' && !w.destination);
       $('cutlobby').disabled = blocked || (w.room === 'lobby' && !w.destination);
       $('fly').title = 'Fly to the auditorium in this 3D source';
-      $('cutwarm').title = $('cutlobby').title = 'Move the 3D camera immediately in this source';
+      $('cutwarm').title = 'Switch this 3D source to the auditorium at once, without the flight';
+      $('cutlobby').title = 'Switch this 3D source to the lobby at once, without the flight';
       $('shot2r').title = 'Return to the screen in this source. T2 brings the camera back.';
     } else for (const [id, title] of legacyTitles) $(id).title = title;
     for (const [room, render] of eventCards) {

@@ -5957,3 +5957,10 @@ Backups are in `backups/2026-12-17-filter-default/`. AGENTS.md and web/README.md
     healthy, all 15,216 files match `dist/web` by SHA-256; zip built in `Y:/dd-builds/release-20261218b/` (sha 129d56c2...),
     fresh-extract smoke on 18775 (revealed 34 s, lobby 26, seated 34, seating, no errors), now `dist/DinkDonk-Cinema.zip`
     (old zip in `release-20261218b/backup-old-zip/`).
+
+## 18 Dec 2026 - Claude: panel buttons "Switch to auditorium/lobby (instant)"
+
+- Owner: the control panel needs a way to switch to the auditorium instantly. It already had one: "Cut to cinema" / "Cut to lobby" move the 3D
+  world at once without the flight (cinema-3d.html cutRoom, three-aud.js cut). Renamed them "Switch to auditorium (instant)" and
+  "Switch to lobby (instant)", with 3D tooltips; the legacy two-scene OBS path is unchanged. docs/owner-workflow.md and
+  docs/server-and-shared.md updated. Backup: backups/2026-12-18-instant-switch/control.html. Inline scripts pass node --check.
