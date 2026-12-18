@@ -38,6 +38,7 @@ function viewOnlyRefuses(method, p) {
 }
 
 const server = http.createServer((req, res) => {
+  if (routePath(req.url) === '/ctl/room-depart') { res.writeHead(403); res.end('Local only'); return; }
   if (!CONTROL && viewOnlyRefuses(req.method, routePath(req.url))) {
     res.writeHead(403, { 'Content-Type': 'text/plain' });
     res.end('view-only proxy (start it with --control to allow the control panel)');

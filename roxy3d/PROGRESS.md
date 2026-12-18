@@ -5965,3 +5965,18 @@ Backups are in `backups/2026-12-17-filter-default/`. AGENTS.md and web/README.md
   "Switch to lobby (instant)", with 3D tooltips; the legacy two-scene OBS path is unchanged. docs/owner-workflow.md and
   docs/server-and-shared.md updated. Backup: backups/2026-12-18-instant-switch/control.html. Inline scripts pass node --check.
 - Shipped the same day: GitHub d886091b; hosted deployed (healthz ok, all 15,236 files match ../dist/web by SHA-256); zip rebuilt (2,098 MB), extracted fresh and smoke-tested on 18775/18776 with real chat: world revealed, 42 in the lobby, 111 of 135 seated. Local live: on disk (18770 was off).
+
+## 18 Dec 2026 - Claude: shared room departures (local pages only)
+
+- Owner request. The shared room can now take departures from a page on this PC: POST /ctl/room-depart (standby-server.js),
+  accepted only from 127.0.0.1, same-origin, with no forwarding headers; lan-proxy.js refuses it; web/server.js has no route.
+  shared/room.js depart(): "leave" walks a person out of their room (from the auditorium they walk into the lobby, from the
+  lobby out to the street); "out" removes them from both rooms. Both keep a short away list (state.away, newest 500, 24 h)
+  so a reload does not bring them back; their next chat message walks them in again (a panel walk-in clears it too).
+  A late "left" now carries the visit seed and can no longer remove a fresh visit. Pages: cinema-3d.html walks lobby leavers
+  out and places hall leavers at the gate; three-aud-life.js stands a seated leaver up and walks them out. Without a
+  departure nothing changes. cinema-3d.html also loads an optional local module if one is present on this PC (loopback,
+  not in OBS, not hosted; absent everywhere else).
+- Checked: node --check on all changed scripts and the page's inline scripts; two-screen real-chat tests on test ports
+  (departures shown on both screens, returns on the next chat message, no early removals). Backups:
+  backups/2026-12-18-room-depart/.

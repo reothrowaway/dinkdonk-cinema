@@ -1426,6 +1426,7 @@
     placeItem(w);
     nameStyle(w, m);
     checkAvatar(w);
+    w.visitSeed = m.seed;
     w.goldRoll = goldRoll;
     gild(w);
     return w;
@@ -1539,6 +1540,7 @@
       tokens: shortTokens(m.tokens), color: m.color, rainbow: !!m.rainbow,
       room: !!m.room, seat: m.seat ?? null, steppedOut: m.steppedOut === true, seed: m.seed, follow: !!m.follow };
     const key = nick.toLowerCase();
+    if (walkers.get(key)?.departing && m.room) removeWalker(walkers.get(key));
     const w = walkers.get(key);
     if (!w) {
       const queued = arrivals.find((a) => a.nick.toLowerCase() === key);
@@ -4114,6 +4116,16 @@
       case 'clear': resetHall(); break;
       case 'remove': {
         const w = walkers.get(key);
+        if (ev.why === 'out' || ev.why === 'depart') {
+          if (pendingSnapshot) pendingSnapshot.roster = pendingSnapshot.roster.filter(m => m.nick.toLowerCase() !== key);
+          if (ev.why === 'depart' && w?.sitting && !w.out && !w.passStage) {
+            w.departing = w.out = true;
+            doze(w, false);
+            dropBubble(w);
+            standUp(w);
+          } else removeNick(key);
+          break;
+        }
         if (w?.passStage || w?.passWanted) { removeNick(key); break; }
         // the leading screen's usher kicked them (or they went home): the same exit here, without the usher
         if ((ev.why === 'kicked' || ev.why === 'home') && w && w.sitting && !w.out) {
@@ -4186,7 +4198,7 @@
           const it = [im.style.left, im.style.top, im.style.width, im.style.height].map(parseFloat);
           if (it.every(Number.isFinite)) items.push({ src: new URL(im.litSrc, location.href).href, x: it[0], y: it[1], w: it[2], h: it[3] });
         }
-        out.push({ key: w.key, nick: w.nick, em: w.emName, emW: w.emW, emH: w.emH, grow: w.sitting ? SIT_SCALE : 1, pos: w.pos,
+        out.push({ key: w.key, nick: w.nick, seed: w.visitSeed, em: w.emName, emW: w.emW, emH: w.emH, grow: w.sitting ? SIT_SCALE : 1, pos: w.pos,
           lift: w.lift || 0, tilt: w.tilt || 0, sq: w.sq || 1, flip: w.em.dataset.flip === 'true', alpha: w.alpha ?? 1, seen: w.seen !== false,
           asleep: !!w.dozing,   // (the shots draw a dozer's emote still, eyes closed, as the page does)
           back: w.sitting && w.seat ? [w.seat.v + BACK_DV, w.seat.z + BACK_Z] : null,   // their own backrest top (the page's cut)

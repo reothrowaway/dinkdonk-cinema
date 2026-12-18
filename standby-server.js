@@ -294,6 +294,21 @@ async function controlRoute(req, res, pathname) {
     res.on('close', gone);
     return true;
   }
+  // Local room departures never enter the panel broadcast or the hosted command dispatcher.
+  if (pathname === '/ctl/room-depart' && req.method === 'POST') {
+    if (req.socket.remoteAddress !== HOST || !req.headers.origin || req.headers['sec-fetch-site'] !== 'same-origin' ||
+        req.headers.forwarded || req.headers['x-forwarded-for']) {
+      send(res, 403, 'text/plain', 'Forbidden'); return true;
+    }
+    const list = await readJson(req);
+    if (!room || !Array.isArray(list) || !list.length || list.length > 128 ||
+        list.some(x => !x || !['lobby','auditorium'].includes(x.page) || !['leave','out'].includes(x.mode) ||
+          typeof x.nick !== 'string' || !x.nick.trim() || x.nick.length > 25 || !Number.isInteger(x.seed))) {
+      send(res, 400, TYPES['.json'], '{"error":"invalid departures"}'); return true;
+    }
+    send(res, 200, TYPES['.json'], JSON.stringify({ applied: list.map(room.depart) }));
+    return true;
+  }
   if (pathname === '/ctl/cmd' && req.method === 'POST') {
     const cmd = await readJson(req);
     if (!cmd || typeof cmd.cmd !== 'string') { send(res, 400, TYPES['.json'], '{"error":"no cmd"}'); return true; }

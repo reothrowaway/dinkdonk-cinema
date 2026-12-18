@@ -863,6 +863,7 @@
         if (pendingCut) { hall.cut(pendingCut); pendingCut = null; }
       }
       window.__threeRoom = threeWorld;
+      if (hall && !window.obsstudio && !window.DD_WEB && ['127.0.0.1','localhost'].includes(location.hostname)) import('./local/fps/fps.js').then(m => m.attach?.(() => [...figures, ...Object.values(staff)], name => isYee(name))).catch(() => {});
       // Only the plate renderer needs the legacy street sheets before reveal.
       if (loading && !modelRoom) preloadStreet();
       if (hall) hall.win.addEventListener('keydown', panelKey, true);
@@ -2590,6 +2591,7 @@
     const w = makeFigure(wi.nick, GOLD_TEST && SB.hashHue(wi.nick) % 5 === 0 ? GOLD_TEST_EM : wi.emote, wi.color, false);
     if (wi.rainbow) { w.nm.textContent = ''; w.nm.append(h('span', 'rbt', wi.nick)); }   // tier 5: rainbow name, as in DGG chat
     w.key = key;
+    w.visitSeed = wi.seed;
     if (pairedDoubles.has(key)) w.el.classList.add('paired-original');
     figures.add(w);
     w.room = wi.roomIndex;
@@ -2604,10 +2606,29 @@
     gild(w);
     return [w, pick];
   }
+  let nextFromHall = 0;
   function spawn(wi) {
     if (wi.features?.includes('moderator')) return;   // mods are the jannies (see onModMessage), they don't walk in
     if (PROPS.on && wi.tokens?.some((t) => t.t === 'text' && /^breaking\b/i.test(t.v))) breakingNews();   // "BREAKING ..." in chat: the lobby TV
     const key = wi.nick.toLowerCase();
+    if (wi.fromHall) {
+      releasePairedDouble(pairedDoubles.get(key));
+      if (pendingSnapshot) pendingSnapshot.roster = pendingSnapshot.roster.filter(m => m.nick.toLowerCase() !== key);
+      for (const prev of [...figures]) if (prev.key === key) { retire(prev); removeWalker(prev); }
+      const [w, pick] = newChatter(wi, key);
+      walkers.set(key, w);
+      [w.u, w.v] = [GATE_OUT[0] + pick.dx[0], GATE_OUT[1]];
+      w.detour = null;
+      afterTicket(w);
+      // Meter the return through the narrow gate and spread out on the lobby floor.
+      const now = performance.now();
+      nextFromHall = Math.max(now, nextFromHall) + 360;
+      w.alpha = w.alphaT = 0;
+      w.plan.unshift({wait: (nextFromHall - now) / 1000, end: x => { x.alphaT = 1; }},
+        {to: G}, {to: [4.1 + pick.dx[0], 5.2]}, {to: [5.3 + pick.at * 3.45, 5.85 + pick.dx[2]]},
+        {wait: 12 + pick.at * 23});
+      return;
+    }
     const old = walkers.get(key);
     if (old && !old.entering && !old.removing) {
       if (!old.reeducating) setEmote(old, old.reeducated && PEPE_OF[wi.emote] ? PEPE_OF[wi.emote] : wi.emote);   // reeducated stays reeducated
@@ -8395,7 +8416,7 @@ void main() {
   function leftRoom(w) {
     if (!inRoom() || w.jan || w.staff || walkers.get(w.key) !== w) return;   // (a newer walker of theirs: still here)
     fetch('/ctl/cmd', { method: 'POST', headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ cmd: 'left', page: 'lobby', nick: w.nick }), signal: AbortSignal.timeout(3500) }).catch(() => {});
+      body: JSON.stringify({ cmd: 'left', page: 'lobby', nick: w.nick, seed: w.visitSeed }), signal: AbortSignal.timeout(3500) }).catch(() => {});
   }
   // someone already in the room, put straight at their place (the leading screen's last status for them)
   function placeChatter(wi, key) {
@@ -8496,7 +8517,20 @@ void main() {
       case 'clear': resetLobby(); break;
       // out of the room: fades out as with the panel's remove ('cap', 'panel'); 'left' (and the older 'home'/'kicked')
       // comes from a screen's own leftRoom(), and every screen walks them out on its own
-      case 'remove': if (ev.why !== 'left' && ev.why !== 'home' && ev.why !== 'kicked') removeNick(key); break;
+      case 'remove':
+        if (ev.why === 'out' || ev.why === 'depart') {
+          if (pendingSnapshot) pendingSnapshot.roster = pendingSnapshot.roster.filter(m => m.nick.toLowerCase() !== key);
+          releasePairedDouble(pairedDoubles.get(key));
+          for (const w of [...figures]) if (w.key === key) {
+            retire(w);
+            if (ev.why === 'out') { removeWalker(w); continue; }
+            w.hurry = true;
+            w.alphaT = 1;
+            w.plan = [...(w.v < 3 ? [{to: GATE_OUT}, {to: G}] : []),
+              {to: [9.5, 8.6]}, {to: [9.5, 9.6]}, {to: [14.5, 10.1]}, {call: x => { x.alphaT = 0; }}, {alpha: 0}, {call: removeWalker}];
+          }
+        } else if (ev.why !== 'left' && ev.why !== 'home' && ev.why !== 'kicked') removeNick(key);
+        break;
       default: break;
     }
   });
