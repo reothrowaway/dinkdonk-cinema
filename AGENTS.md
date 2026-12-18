@@ -288,6 +288,9 @@ From the owner, 7-18 Nov 2026. They apply to every agent.
   symptoms.
 - After any change to a transition (`shared/transition*.js`, the fly-through), record it in the portable QA OBS
   (`roxy3d/qa-night/obs-portable`) with real chat and give the owner the video. Never touch the owner's live OBS.
+- **Videos for the owner are small MP4s** (owner, 18 Dec 2026: "idk why you made an mkv instead of a small mp4").
+  Record MP4 in OBS (never MKV) at a low bitrate, about 1.8 Mbps at 1080p, so a 2-minute clip stays under 30 MB and
+  reaches him over Remote Control.
 - For timed lobby and auditorium events, show the owner a video of the full event. Have a second reviewer watch
   the recorded action at stream size, including where the chatters stand and whether their reactions are readable.
   The QA event screening room is `concepts/cinema-mods/events.html`. It lists automatic events and named previews.
