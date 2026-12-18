@@ -5980,3 +5980,4 @@ Backups are in `backups/2026-12-17-filter-default/`. AGENTS.md and web/README.md
 - Checked: node --check on all changed scripts and the page's inline scripts; two-screen real-chat tests on test ports
   (departures shown on both screens, returns on the next chat message, no early removals). Backups:
   backups/2026-12-18-room-depart/.
+- Shipped the same day: GitHub e7363f47; hosted deployed (healthz ok, all 15,236 files match ../dist/web by SHA-256); zip rebuilt (2,098 MB), extracted fresh and smoke-tested on 18775/18776 with real chat: world revealed, 41 in the lobby, 118 of 135 seated, no local-module requests. Local live: on disk (18770 was off); departure endpoint answers 403 to no origin, forwarded and cross-site requests.
