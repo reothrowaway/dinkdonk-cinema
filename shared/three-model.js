@@ -588,6 +588,59 @@ export async function createThreeWorld({canvas,q,fail,art,shots,traffic,sirens,w
       mesh.parent.add(part);canopyLights.push(part);
     }
   }
+  // One garland strand of the poster wall left of the glass front was built along the room camera's line of sight:
+  // from the fixed camera it lies on the wall top, from anywhere else (the flight, a free camera) it hangs from the
+  // restroom out over the street, up to 5 m high (owner, 18 Dec 2026: "it's on the default camera perspective and it
+  // breaks when you move it around"). The room camera is orthographic, so sliding each piece of the strand along the
+  // view direction keeps that view pixel-identical: put the strand's centre line on the wall top (y 2.3). It then runs
+  // along the poster wall and on over the top rail of the glass front (both at z 9), as the room view shows it.
+  if(!aud&&!preview){
+    lobbyRoot.updateMatrixWorld(true);
+    const view=new T.Vector3(-.6124,-.5,-.6124).normalize();
+    const room=lobbyRoot.getObjectByName('RoomCamera');
+    if(room?.isCamera)room.getWorldDirection(view);
+    const stray=c=>c.x>3.86&&c.x<4.14&&c.z>8.45&&c.z<13.3&&c.y>1.75&&Math.abs(c.y-2-.85*(c.z-8.7))<.7;
+    const meshes=[],seen=new Set(),c=new T.Vector3(),v=new T.Vector3();
+    lobbyRoot.traverse(o=>{
+      if(!o.isMesh||o.isInstancedMesh||seen.has(o.geometry))return;
+      if(!['Glass','HouseLights'].includes(o.parent?.name)&&o.name!=='MiniatureLenses')return;
+      seen.add(o.geometry);meshes.push(o);
+    });
+    // Centre line of the strand (y against z) from its triangles, then the slide that puts it on the wall top.
+    const hits=[];let n=0,sz=0,sy=0,szz=0,szy=0;
+    for(const o of meshes){
+      const g=o.geometry,pos=g.attributes.position,idx=g.index,count=idx?idx.count:pos.count,at=k=>idx?idx.getX(k):k;
+      const tris=[];
+      for(let t=0;t+2<count;t+=3){
+        c.set(0,0,0);
+        for(let k=0;k<3;k++)c.add(v.fromBufferAttribute(pos,at(t+k)));
+        c.multiplyScalar(1/3).applyMatrix4(o.matrixWorld);
+        if(!stray(c))continue;
+        tris.push(t);n++;sz+=c.z;sy+=c.y;szz+=c.z*c.z;szy+=c.z*c.y;
+      }
+      if(tris.length)hits.push([o,tris]);
+    }
+    if(n>50){
+      const b=(n*szy-sz*sy)/(n*szz-sz*sz),a=(sy-b*sz)/n;
+      const slide=z=>(2.3-(a+b*z))/view.y;
+      for(const [o,tris] of hits){
+        const g=o.geometry,pos=g.attributes.position,idx=g.index,at=k=>idx?idx.getX(k):k;
+        const inv=o.matrixWorld.clone().invert(),moved=new Set();
+        for(const t of tris){
+          for(let k=0;k<3;k++){
+            const i=at(t+k);
+            if(moved.has(i))continue;
+            moved.add(i);
+            v.fromBufferAttribute(pos,i).applyMatrix4(o.matrixWorld);
+            v.addScaledVector(view,slide(v.z)).applyMatrix4(inv);
+            pos.setXYZ(i,v.x,v.y,v.z);
+          }
+        }
+        pos.needsUpdate=true;
+        g.computeBoundingSphere();g.computeBoundingBox();
+      }
+    }
+  }
   lights?.mount(splitDetail);
   const winter=lights?await winterDetails(lobbyRoot,marquee,lights,url,fade,library.uniforms.treeFade):null;
   const groundHeight=aud?()=>0:heightField(lobbyRoot);
