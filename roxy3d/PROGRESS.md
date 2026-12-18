@@ -5953,3 +5953,7 @@ Backups are in `backups/2026-12-17-filter-default/`. AGENTS.md and web/README.md
     strand was built along the room camera's line of sight; `three-model.js` slides it along the orthographic view
     direction onto the wall top at load, so the room view stays pixel-identical.
   - Astra sessions: 87 (five, see `roxy3d/three/p87/`), 88/89 resumed candidate 3's session 01a28934-1575-77a3-837f-7e5a090d9968.
+  - Shipped: main 83a2fb34 (local live files fast-forwarded, backups in `backups/2026-12-18-flight3/`); hosted deploy
+    healthy, all 15,216 files match `dist/web` by SHA-256; zip built in `Y:/dd-builds/release-20261218b/` (sha 129d56c2...),
+    fresh-extract smoke on 18775 (revealed 34 s, lobby 26, seated 34, seating, no errors), now `dist/DinkDonk-Cinema.zip`
+    (old zip in `release-20261218b/backup-old-zip/`).
