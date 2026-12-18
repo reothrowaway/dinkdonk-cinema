@@ -269,6 +269,8 @@ export function materialLibrary(renderer,glbUrl){
       const sampler=t=>({value:t||black});
       return new T.ShaderMaterial({...flags,toneMapped:true,
         defines:{...(data.phaseZero?{LINKED_LOBBY:1}:{}),
+          ...(name==='doors-23-solid'?{RESTROOM_TYPE:1}:{}),
+          ...(/^doors-(20|21|7|8)-solid$/.test(name)?{ROOF_BOARDS:1}:{}),
           ...(tree?{PASS_FIR:1}:{}),
           ...(data.job57 && name==='doors-22-solid'?{WET_PAVING:1}:{}),
           ...(lights&&name==='doors-21-solid'?{ROAD_FLAKES:1}:{}),
@@ -473,6 +475,38 @@ export function materialLibrary(renderer,glbUrl){
           #elif defined(LINKED_LOBBY)
            // The Christmas room already includes the linked direct and indirect passes.
            diffuse=color*4.*decodeMap(illumination,lightUV)*gain;
+           #ifdef RESTROOM_TYPE
+            // The embossed face and edges share the solid atlas with
+            // the room. Keep the small ivory strokes clear of baked shadows.
+            if(abs(local.z-3.12)<.002 && abs(local.x-1.4)<.2 && abs(local.y-1.573)<.028){
+              glow=vec3(2.35,1.94,1.36);
+              diffuse=specular=vec3(0.);
+            }
+           #endif
+           #if defined(ROOF_BOARDS) || defined(FINISH_billboard) || defined(FINISH_goldInk)
+            // Static goosenecks above the west roof. Broaden each pool
+            // down the artwork and keep the exposed lip of the shade warm.
+            if(local.x> -1.04 && local.x<-.1 && local.y>3.23 && local.z>.39 && local.z<7.56){
+              bool cat=local.z>3.4;
+              float dx=local.x+(cat?.41:.25);
+              float dz=cat?min(abs(local.z-4.35),abs(local.z-6.60)):abs(local.z-1.80);
+              float drop=(cat?4.978:4.611)-local.y;
+              float width=(cat?.48:.6)+.40*max(0.,drop);
+              float pool=exp(-1.6*dz*dz/(width*width)-.95*(drop-.48)*(drop-.48));
+              if(dx<-.35 && drop>-.03){
+                vec3 warm=vec3(1.,.64,.34);
+                glow+=warm*(color*(cat?1.32:.78)+vec3(.049))*(.20+pool);
+                #ifdef FINISH_goldInk
+                 // Ink20/21 are the raised foil and rule over the dark print.
+                 glow+=vec3(1.,.61,.21)*(.47+.91*pool);
+                #endif
+              }else if(abs(dx)<.15 && dz<.11 && drop>-.12){
+                glow+=vec3(.23,.129,.072)*smoothstep(-.098,-.015,drop);
+                float rim=smoothstep(-.042,-.015,drop);
+                glow+=vec3(2.7,1.53,.54)*rim;
+              }
+            }
+           #endif
            #ifdef FINISH_buddy_tube
             // Preserve the filament through sub-texel islands on the bent ends.
             glow=max(glow,emitGain*vec3(4.5,2.1,.78));
@@ -540,6 +574,10 @@ export function materialLibrary(renderer,glbUrl){
             diffuse*=.33+.36*top;
             diffuse+=gain*(vec3(.043,.026,.057)+top*vec3(.31,.28,.59)
                     +vec3(1.,.51,.28)*hot*rim*rim*bulbs);
+            if(local.x<-.38 && local.x>-1.32 && local.y>4.4 && local.z>.38 && local.z<7.6){
+              float d=min(abs(local.z-1.8),min(abs(local.z-4.35),abs(local.z-6.60)));
+              glow+=vec3(.25,.136,.064)*exp(-4.*d*d)*rim*rim;
+            }
            #elif defined(FINISH_goldInk)
             diffuse=vec3(.63,.289,.085)+.16*diffuse;
            #elif defined(FINISH_sculpt)
@@ -588,6 +626,9 @@ export function materialLibrary(renderer,glbUrl){
              vec2 dz=z-vec2(4.35,6.6);
              float signs=dot(exp(-2.*dz*dz),vec2(1.))+.84*exp(-1.4*(z-1.8)*(z-1.8));
              scatter+=vec3(.107,.064,.043)*signs*exp(-4.*(x+.5)*(x+.5))*occlusion;
+             float foot=x+(z>3.4?.64:.43);
+             glow+=vec3(.44,.205,.087)*signs*exp(-5.*foot*foot)*occlusion
+                  *(1.-smoothstep(3.43,3.63,local.y));
              float lip=snowShadow(bed,vec2(8.12,-.16),vec2(4.58,.15),.41);
              scatter+=lip*vec3(.14,.065,.044)*(.7+.3*cos(x*8.));
              // Cool wrap on the outer face of the return.

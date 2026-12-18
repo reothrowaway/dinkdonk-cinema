@@ -259,6 +259,10 @@ function readJson(req, limit = 64 * 1024) {
 function fromOtherSite(req) {
   const origin = req.headers.origin;
   if (origin && origin !== `http://${HOST}:${PORT}` && origin !== `http://localhost:${PORT}`) return true;
+  // The screens open their event streams on the other loopback name (127.0.0.1 <-> localhost) so the streams do not
+  // use up the browser's six connections per host that emotes and posters need (QA round 83). Those are cross-site
+  // by name only: the Origin is still one of this server's own two.
+  if (origin) return false;
   const site = req.headers['sec-fetch-site'];
   return !!site && site !== 'same-origin' && site !== 'none';
 }
@@ -270,13 +274,15 @@ function sseWrite(res, text) {
   res.write(text);
   return true;
 }
+// the event streams answer the screen's own other loopback name (see fromOtherSite)
+const streamCors = (req) => req.headers.origin ? { 'Access-Control-Allow-Origin': req.headers.origin, Vary: 'Origin' } : {};
 async function controlRoute(req, res, pathname) {
   // only the panel and the screens themselves: other websites open in the browser must not drive the stream
   // (a JSON content type forces a CORS preflight, which this server never answers; foreign Origins are refused)
   if (fromOtherSite(req)) { send(res, 403, 'text/plain', 'Forbidden'); return true; }
   if (req.method === 'POST' && !/^application\/json\b/.test(req.headers['content-type'] || '')) { send(res, 415, 'text/plain', 'JSON only'); return true; }
   if (pathname === '/ctl/events' && req.method === 'GET') {
-    res.writeHead(200, { 'Content-Type': 'text/event-stream', 'Cache-Control': 'no-store, no-transform', Connection: 'keep-alive' });
+    res.writeHead(200, { 'Content-Type': 'text/event-stream', 'Cache-Control': 'no-store, no-transform', Connection: 'keep-alive', ...streamCors(req) });
     res.write('retry: 3000\n\n');
     const params = new URL(req.url, `http://${HOST}:${PORT}`).searchParams;
     const page = params.get('page') === 'auditorium' ? 'auditorium' : 'lobby';
@@ -327,7 +333,7 @@ async function controlRoute(req, res, pathname) {
     const params = new URL(req.url, `http://${HOST}:${PORT}`).searchParams;
     const page = params.get('page') === 'auditorium' ? 'auditorium' : 'lobby';
     const id = (params.get('id') || '').slice(0, 16) || Math.random().toString(36).slice(2, 10);
-    res.writeHead(200, { 'Content-Type': 'text/event-stream', 'Cache-Control': 'no-store, no-transform', Connection: 'keep-alive' });
+    res.writeHead(200, { 'Content-Type': 'text/event-stream', 'Cache-Control': 'no-store, no-transform', Connection: 'keep-alive', ...streamCors(req) });
     res.write('retry: 3000\n\n');
     const who = params.has('who') ? params.get('who').replace(/[^A-Za-z0-9_]/g, '').slice(0, 25) || null : undefined;
     const off = room.subscribe(page, id, (line) => sseWrite(res, `data: ${line}\n\n`), { obs: params.get('obs') === '1', who, caps: String(params.get('caps') || '').split(',').filter((c) => /^[a-z]{1,12}$/.test(c)).slice(0, 8) });

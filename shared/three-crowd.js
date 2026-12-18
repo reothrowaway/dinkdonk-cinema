@@ -336,7 +336,7 @@ export async function createLobbyWorld({room,art,world,lights,attach,held,grip,f
     const iw=ew*(1+.18*impact),ih=eh*(1-.66*impact);
     function drawBody(mirror){
       const start=n/stride;
-      quad(-iw*(.5+inf.mx)+shiver,-ih*(1+inf.mt)+(ih-eh)/2,iw*(1+2*inf.mx),ih*(1+inf.mt),uv,z,0,alpha,body,light,w.glFlip,mirror,darkness,inf);
+      quad(-iw*(.5+inf.mx)+shiver,-ih*(1+inf.mt)+(ih-eh)/2,iw*(1+2*inf.mx),ih*(1+inf.mt),uv,z,0,alpha,body,light,w.glFlip&&!inf.fallback,mirror,darkness,inf);
       if(n/stride>start&&!queries.has(w)&&(w.nm||w.bub))bodies.push({walker:w,start,end:n/stride});
       for(const slot of ['cap','carry','stub']){
         const spec=(w.glSanta&&slot!=='stub'?w.glSanta[slot]:w[slot])?.glItem;

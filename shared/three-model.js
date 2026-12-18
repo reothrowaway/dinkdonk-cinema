@@ -545,6 +545,49 @@ export async function createThreeWorld({canvas,q,fail,art,shots,traffic,sirens,w
     lights.uniforms.practicals={value:map};
   }
   const fade=await library.bind(aud?hall:model,undefined,lights);
+  // The sill bulbs hang on the marquee but their materials were never in its fade: with the front cleared for a
+  // close-up or an event they stayed as a strand of black and bright dots on the carpet (QA round 83).
+  if(marquee)for(const name of ['SillLamps0','SillLamps1','CanopyLenses'])lobbyRoot.getObjectByName(name)?.traverse(o=>{
+    for(const m of [o.material].flat())if(m&&!fade.some(([f])=>f===m)){m.transparent=true;fade.push([m,m.opacity]);}
+  });
+  // The house-light mesh is merged for the whole room, the lamps of the glass front and under the canopy included:
+  // with the front cleared (a close-up, an event) they stayed as a sagging strand of dark dots and two white posts
+  // over the carpet (QA round 83). Split those triangles off at load; they clear with the canopy. They share the
+  // room's materials, so its live light uniforms keep working.
+  const canopyLights=[];
+  const house=!aud&&marquee&&lobbyRoot.getObjectByName('HouseLights');
+  if(house){
+    lobbyRoot.updateMatrixWorld(true);
+    const inFront=c=>c.z>8.95&&c.z<12.5&&c.x>2.5&&c.x<13.5&&c.y<3.6;
+    const meshes=[];house.traverse(o=>{if(o.isMesh)meshes.push(o);});
+    for(const mesh of meshes){
+      const src=mesh.geometry.index?mesh.geometry.toNonIndexed():mesh.geometry;
+      const pos=src.attributes.position,front=[],rest=[],c=new T.Vector3(),v=new T.Vector3();
+      for(let t=0;t+2<pos.count;t+=3){
+        c.set(0,0,0);
+        for(let k=0;k<3;k++)c.add(v.fromBufferAttribute(pos,t+k));
+        c.multiplyScalar(1/3).applyMatrix4(mesh.matrixWorld);
+        (inFront(c)?front:rest).push(t);
+      }
+      if(!front.length)continue;
+      const pick=list=>{
+        const g=new T.BufferGeometry();
+        for(const [name,a] of Object.entries(src.attributes)){
+          const n=a.itemSize,arr=new (a.array.constructor)(list.length*3*n);
+          let j=0;
+          for(const t of list)for(let k=0;k<3;k++)for(let e=0;e<n;e++)arr[j++]=a.getComponent(t+k,e);
+          g.setAttribute(name,new T.BufferAttribute(arr,n,a.normalized));
+        }
+        return g;
+      };
+      const part=new T.Mesh(pick(front),mesh.material);
+      part.name=mesh.name+'-front';
+      part.position.copy(mesh.position);part.quaternion.copy(mesh.quaternion);part.scale.copy(mesh.scale);
+      part.renderOrder=mesh.renderOrder;part.frustumCulled=mesh.frustumCulled;
+      if(rest.length)mesh.geometry=pick(rest);else mesh.visible=false;
+      mesh.parent.add(part);canopyLights.push(part);
+    }
+  }
   lights?.mount(splitDetail);
   const winter=lights?await winterDetails(lobbyRoot,marquee,lights,url,fade,library.uniforms.treeFade):null;
   const groundHeight=aud?()=>0:heightField(lobbyRoot);
@@ -606,6 +649,7 @@ export async function createThreeWorld({canvas,q,fail,art,shots,traffic,sirens,w
     winter?.(h,opacity);
     stepDoors(approach);driveTraffic?.(t,approach);snow(t,h);
     if(opacity!==previousFade){
+      for(const part of canopyLights)part.visible=opacity>.35;
       for(const [m,base] of fade){
         m.opacity=base*opacity;
         if(m.uniforms?.alpha)m.uniforms.alpha.value=m.opacity;

@@ -968,7 +968,7 @@
         if (!glPhase.has(w.key)) glPhase.set(w.key, Math.random() * 60000);
         const fr = E.frameOf(inf, glPhase.get(w.key), now);
         const W = w.emW, H = w.emH, L = -W / 2 - W * inf.mx, R = W / 2 + W * inf.mx, T = -H * (1 + inf.mt);
-        const flip = sprAttrs(w.em).flip && SB.emoteFacing(w.emName) !== 'front' && !/MMMM/i.test(w.emName);
+        const flip = !inf.fallback && sprAttrs(w.em).flip && SB.emoteFacing(w.emName) !== 'front' && !/MMMM/i.test(w.emName);
         const [ua, ub] = flip ? [fr.u1, fr.u0] : [fr.u0, fr.u1];
         const rb = w.rb ?? 0.5;
         out.push({ z: g.zi, alpha: w.alpha, bright: 1 - (1 - rb) * emo,
@@ -3047,6 +3047,10 @@
     if (action) shown.push(action);
     const aisle = aisleBounds();
     if (aisle) shown.push(aisle);
+    // Follow (owner, 18 Dec 2026): the person at the centre of the shot stays easy to find. Their face is kept clear,
+    // so a neighbour's name that would cross it waits, like any other clash; their own name sits just below it.
+    const fw = director.follow?.w;
+    if (fw?.box && fw.seen) shown.push([fw.box[0] + 8, fw.box[1] + 8, fw.box[2] - 8, fw.ny]);
     const list = [];
     for (const w of walkers.values()) if (w.nameWant) list.push(w);
     list.sort((a, b) => nameRank(b) - nameRank(a));
@@ -4125,7 +4129,7 @@
   if (q.get('ctl') !== '0' && location.protocol.startsWith('http')) {
     let alive = true;
     let statePending = false;
-    const es = new EventSource(`/ctl/events?page=auditorium&id=${pageId}`);
+    const es = new EventSource(((p) => { const h = location.hostname, alt = h === '127.0.0.1' ? 'localhost' : h === 'localhost' ? '127.0.0.1' : null; return alt && location.protocol === 'http:' && new URLSearchParams(location.search).get('streamhost') !== '0' ? `http://${alt}:${location.port}${p}` : p; })(`/ctl/events?page=auditorium&id=${pageId}`))   /* streams on the other loopback name: QA 83 */;
     es.onmessage = (e) => { try { control(JSON.parse(e.data)); } catch (error) { console.error('[auditorium] control', error); } };
     const postState = () => {
       if (!alive || statePending) return;

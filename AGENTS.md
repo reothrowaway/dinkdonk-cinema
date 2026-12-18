@@ -10,7 +10,7 @@ runs) a DinkDonk movie night. People in Destiny.gg (DGG) chat become small walke
 
 | Scene | File | Art |
 |---|---|---|
-| **Both rooms, live since 17 Dec 2026**: one three.js 3D world (lobby, auditorium and the flight between them in one OBS browser source; owner, 17 Dec 2026: "promote this to the actual live thing") | `cinema-3d.html` | `roxy3d/three/` art pack v1 (`package/three-v1.sha256`, 372 files; `p63/lobby.glb` in Git LFS). OBS collection "Moobies 1440p 3D" (one source over Film screen (src)); the two pages below stay as the fallback (the original two-source collection is untouched). Christmas only so far |
+| **Both rooms, live since 17 Dec 2026**: one three.js 3D world (lobby, auditorium and the flight between them in one OBS browser source; owner, 17 Dec 2026: "promote this to the actual live thing") | `cinema-3d.html` | `roxy3d/three/` art pack v1 (`package/three-v1.sha256`, 372 files; `p63/lobby.glb` in Git LFS). OBS collection "Moobies 1440p 3D" (one source over Film screen (src)); the two pages below are retired (see "2D is retired" below; the original two-source collection is untouched). Christmas only so far |
 | Lobby (main screen): a pre-rendered isometric late-90s cinema on a rainy night | `lobby.html` | The dark magenta/cyan "moody lobby" (Brief 104, 18 Nov 2026), the only lobby since 28 Nov 2026: `roxy3d/out10t/` (base, mist maps) with its layer packs `out10tps/` (jukebox tubes, TV glow), `out10tm/` (street marquee), `out10tl/` ("Dear Leader" poster), `out10tpoll/` (the Blender poll screen and projector, 29 Nov 2026). The old normal look (`out10s` and its packs) was retired 28 Nov and removed from the repo, the zip and the hosted edition 29 Nov 2026 (git history keeps it) |
 | Auditorium: seats, lights down and up, the film pinned onto the big screen | `auditorium.html` | `roxy3d/qa11/` (draft 14 = draft 13 + the entrance corridor) |
 
@@ -301,6 +301,13 @@ From the owner, 7-18 Nov 2026. They apply to every agent.
   independent room settings, and the auditorium's keyed film cutout when changing those controls.
 
 ### Design and content
+- **2D is retired** (owner, 18 Dec 2026: "the main point of doing this 3D conversion was that we no longer use the 2D
+  part of the scene. It shouldn't even be on the actual zip on the server or anywhere anymore ... we're just going 3D
+  from now on ... just using the 2D as a reference"). The 3D world never switches to the 2D pages (only `?fallback=2d`
+  does). The 2D pages and art stay in the repo as a reference for the look, not a target to copy one to one. Review and
+  QA judge the 3D world on its own; don't critique the 2D rooms. Taking 2D out of the zip and the hosted edition needs a
+  trace of what the 3D page itself loads: it still reads `auditorium.html` (its UI template) and parts of the old lobby
+  packs.
 - Any new design starts with a Google Images search of the owner's exact wording; use the results as reference.
 - Improvements should add life (people, staff, small motion, chat reactions), not lighting or polish. The auditorium
   is "just a cinema": only what a real audience or staff would do.

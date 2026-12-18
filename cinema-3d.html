@@ -734,11 +734,18 @@
   function revealed() {
     clearTimeout(revealTimer);
     loading = null;
+    try { sessionStorage.removeItem('cinema-3d:retries:' + location.pathname + location.search); } catch {}
     panelHint();
   }
   function revealPartial() {
     if (!loading || glFailed || threeWorld?.lost || q.has('loadingdemo')) return;
-    if (!glDraws) return fallbackWorld('no world draw before loading deadline');
+    if (!glDraws) {
+      // A busy PC (OBS, a film, a second page) can take minutes to parse the
+      // world. While it is still loading keep waiting; a world that has
+      // stopped loading gets a fresh copy of this page, never the 2D rooms.
+      if (worldStarting && performance.now() < 300000) { revealTimer = setTimeout(revealPartial, 30000); return; }
+      return retryWorld('no world draw before loading deadline');
+    }
     const card = $('room-loading'), stats = loading.stats;
     const missing = {
       step: card?.querySelector('strong')?.textContent,
@@ -763,16 +770,50 @@
   const dipKeys = [[0, 0.9], [0.08, 0], [0.16, 0.7], [0.24, 0], [0.46, 0.95], [0.78, 0.3], [0.88, 0], [1, 0]];
   const glLights = {}, glMarks = [], glPropAlpha = {}, glLamps = [], glStickers = [], glWC = {};
   let glNeon = null;
+  // The 2D rooms are only for a setup that cannot run this world at all (no
+  // WebGL2, not Christmas, ?glroom=0). In the one-source OBS collection they
+  // would mean no flight and an unkeyed green film area (QA round 83, B1).
+  // Owner, 18 Dec 2026: the 3D world is the only cinema now; the 2D pages
+  // are a local reference, not shipped. ?fallback=2d keeps the old jump.
   function fallbackWorld(reason) {
     if (glFailed) return;
     glFailed = true;
-    const page = settled === 'aud' ? 'auditorium.html' : 'lobby.html';
-    console.warn('[cinema-3d] fallback to '+page, String(reason));
-    try { sessionStorage.removeItem(recoveryKey); } catch {}
-    location.replace(page + location.search + location.hash);
+    console.warn('[cinema-3d] cannot run the 3D world', String(reason));
+    if (q.get('fallback') === '2d') {
+      const page = settled === 'aud' ? 'auditorium.html' : 'lobby.html';
+      try { sessionStorage.removeItem(recoveryKey); } catch {}
+      return location.replace(page + location.search + location.hash);
+    }
+    const card = $('room-loading')?.querySelector('strong');
+    if (card) card.textContent = /WebGL2/.test(reason) ? 'This browser cannot show the 3D cinema (WebGL2 needed)' : 'The 3D cinema cannot start: ' + reason;
+  }
+  // Anything else that goes wrong while the world loads or draws (a slow
+  // start, a shader error, a lost context that did not come back) reloads
+  // this page in the same room. Repeated failures wait longer between tries.
+  const retryKey = 'cinema-3d:retries:' + location.pathname + location.search;
+  function retryWorld(reason) {
+    if (glFailed) return;
+    if (q.get('fallback') === '2d') return fallbackWorld(reason);
+    glFailed = true;
+    let tries = [];
+    try { tries = JSON.parse(sessionStorage.getItem(retryKey) || '[]').filter(t => Date.now() - t < 600000); } catch {}
+    const wait = tries.length < 2 ? 0 : Math.min(120000, 15000 * 2 ** (tries.length - 2));
+    console.warn('[cinema-3d] reloading the 3D world in ' + Math.round(wait / 1000) + ' s', String(reason));
+    const card = $('room-loading')?.querySelector('strong');
+    if (card && wait) card.textContent = 'Retrying the 3D room';
+    setTimeout(() => {
+      try {
+        sessionStorage.setItem(retryKey, JSON.stringify([...tries, Date.now()]));
+        sessionStorage.setItem(recoveryKey, settled);
+      } catch {}
+      location.reload();
+    }, wait);
   }
   if (!XMAS || !wantWorld) return fallbackWorld('Christmas GL only');
+  if (!window.WebGL2RenderingContext) return fallbackWorld('no WebGL2');
+  let worldStarting = false;
   async function startWorld() {
+    worldStarting = true;
     try {
       if (!art || !['out10t','out10x9'].includes(ART_DIR) || (!WINTER && !art.umbrella) || !art.items || q.get('bridge') === '1') {
         return fallbackWorld('no matching depth bake');
@@ -785,13 +826,13 @@
         $('three-room').getContext('webgl2',{alpha:true,premultipliedAlpha:true,antialias:true,depth:true,powerPreference:'high-performance'});
       }
       const initRoom = three.createThreeWorld({
-        canvas:$('three-room'), art, shots, traffic, sirens, weather, dir:ART, plate:artImgs[0][1], q:worldQuery, fail:fallbackWorld,
+        canvas:$('three-room'), art, shots, traffic, sirens, weather, dir:ART, plate:artImgs[0][1], q:worldQuery, fail:retryWorld,
         density:()=>Math.max(dpr(),scale*devicePixelRatio*cam.z)
       });
       const room=modelRoom?await initRoom:null;
       const modReady = room?.aud ? {
         gpuBusy:()=>false,visible:()=>false,nameWidth:()=>0,stats:()=>({ready:0,people:0})
-      } : mod.createLobbyWorld({room,art,world,camEl,lights:glLights,attach:ATTACH,held:HELD,grip:UMB_GRIP,fail:fallbackWorld,
+      } : mod.createLobbyWorld({room,art,world,camEl,lights:glLights,attach:ATTACH,held:HELD,grip:UMB_GRIP,fail:retryWorld,
         scene: { art, dir:ART, pack:ART_DIR, winter:XA, gifts:xmasLife.gifts, loops:propLoops, npcs, shots, front:FRONT, box:FRONT_BOX, frontHeight:FRONT_Z,
           depth, P, marks:glMarks, lights:glPropAlpha, neon:()=>glNeon, lamps:glLamps,
           leds, signs, poll:()=>pollScreen.img, cloud:()=>fight?.glCloud, props:PROPS, marquee:MARQ, menus:SLOP, stickers:glStickers, wc:glWC,
@@ -838,9 +879,12 @@
       }
       $('stage').classList.add('gl-lobby2');
       loading?.step(90, 'Drawing crowd');
-    } catch (error) { fallbackWorld(error); }
+    } catch (error) { retryWorld(error); }
+    finally { worldStarting = false; }
   }
   let glDraws=0, glFlying=false;
+  // Most faces on their cards before the reveal, not just the first one (an empty room counts as ready).
+  function crowdReady() { const c = glWorld.stats(); return c.ready + c.waiting === 0 ? glDraws > 90 : c.ready >= 0.85 * (c.ready + c.waiting); }
   function watchFlight(flight) {
     const sync=()=>{
       const visible=flight.style.display==='block';
@@ -867,12 +911,12 @@
       glDraws++;
       if (glDraws === 1 && loading && !q.has('loadingdemo')) {
         clearTimeout(revealTimer);
-        revealTimer = setTimeout(revealPartial, 5000);
+        revealTimer = setTimeout(revealPartial, 20000);   // a busy stream PC needs longer than 5 s for faces and posters (QA 83)
       }
       if (inHall) hall.draw();
       else if (!threeWorld.aud) glWorld.draw({actors,cam,scale,t,standee:glStandee});
     }
-    catch (error) { fallbackWorld(error); }
+    catch (error) { retryWorld(error); }
   }
   const NAME_MODES = ['always', 'recent', 'off'];
   let NAMES = NAME_MODES.includes(q.get('names')) ? q.get('names') : 'always';   // panel setting "Names" (7 Dec 2026)
@@ -4201,6 +4245,13 @@
   const nameRank = (w) => (director.follow?.w === w ? 1e6 : 0) + (w.jan || w.alwaysName ? 1e5 : 0) + w.nameT + (NAMES === 'always' && w.nameOn ? 4 : 0);
   function showNames() {
     const shown = [];
+    // Follow (owner, 18 Dec 2026): the person at the centre of the shot stays easy to find. Their face is kept clear,
+    // so a neighbour's name that would cross it waits, like any other clash; their own name sits just below it.
+    const fw = director.follow?.w;
+    if (fw && !fw.gone && fw.alpha > 0.3 && glWorld?.visible?.(fw,true) !== false) {
+      const [x,y,k] = glWorld?.project?.(fw) ?? [fw.x,fw.y,1];
+      shown.push([x - EH*k*.45, y - (EH+(fw.lift||0))*k, x + EH*k*.45, y + 4*k]);
+    }
     const list = [];
     for (const w of figures) if (w.nameWant && !w.gone && glWorld?.visible?.(w,true)!==false) list.push(w); else if (w.nameOn !== false && !w.staff) { w.nameOn = false; if (!bodiesInGL() || w.glPerformer) w.nm.style.opacity = '0'; }
     list.sort((a, b) => nameRank(b) - nameRank(a));
@@ -8168,7 +8219,21 @@ void main() {
     {
       const clearStage = kind && kind !== 'infinity-foyer';
       cam.cutaway = (cam.cutaway || 0) + ((clearStage ? 1 : 0) - (cam.cutaway || 0)) * (1-Math.exp(-dt*4));
-      const fade = Math.max(MQ_FADE * clamp((cam.z - WIDE_Z - 0.08) / 0.45, 0, 1), Math.min(1,MQ_FADE/.75) * cam.cutaway);
+      // A followed guest under the canopy or just behind it: canopy, board letters and bulbs clear
+      // completely together, so they don't cross the face and name (QA round 83; owner, 18 Dec 2026).
+      // (screen space: the roof is ~3 m up, so it covers people well behind its footprint too)
+      // (the 3D room may not load the 2D marquee pack: its canopy footprint, out10tm/marquee.json, as the fallback)
+      const fw = f?.w, ft = MARQ.foot || { u_min: 7.2, u_max: 11.8, v_min: 9, v_max: 10.2, roof_m: 3.055 };
+      if (ft && !MARQ.box) {
+        const zr = (ft.roof_m || 3.05) * 73.485, pts = [];
+        for (const u of [ft.u_min, ft.u_max]) for (const v of [ft.v_min, ft.v_max]) for (const z of [0, zr]) pts.push(P(u, v, z));
+        MARQ.box = [Math.min(...pts.map(p => p[0])) - 10, Math.min(...pts.map(p => p[1])) - 10, Math.max(...pts.map(p => p[0])) + 10, Math.max(...pts.map(p => p[1])) + 10];
+      }
+      const bx = MARQ.box, hx = fw?.x, hy = fw ? fw.y - 34 : 0;
+      const under = !!(fw && !fw.gone && bx && hx > bx[0] && hx < bx[2] && hy > bx[1] && hy < bx[3]);
+      cam.under = (cam.under || 0) + ((under ? 1 : 0) - (cam.under || 0)) * (1 - Math.exp(-dt * 3));
+      const fade = Math.max(MQ_FADE * clamp((cam.z - WIDE_Z - 0.08) / 0.45, 0, 1), Math.min(1,MQ_FADE/.75) * cam.cutaway,
+        (MQ_FADE > 0 ? 1 : 0) * cam.under * clamp((cam.z - WIDE_Z - 0.08) / 0.45, 0, 1));   // (at 6 % the stacked canopy layers still read as a slab)
       const a = Math.round((1 - fade) * 50) / 50;
       if (a !== cam.mqa) { cam.mqa = a; if (!bodiesInGL()) camEl.style.setProperty('--mqa', String(a)); }
     }
@@ -8441,7 +8506,7 @@ void main() {
   if (q.get('ctl') !== '0' && location.protocol.startsWith('http')) {
     let alive = true;
     let statePending = false;   // one post at a time, 3.5 s at most (as the auditorium): slow posts never pile up
-    const es = new EventSource(`/ctl/events?page=lobby&id=${pageId}`);
+    const es = new EventSource(((p) => { const h = location.hostname, alt = h === '127.0.0.1' ? 'localhost' : h === 'localhost' ? '127.0.0.1' : null; return alt && location.protocol === 'http:' && new URLSearchParams(location.search).get('streamhost') !== '0' ? `http://${alt}:${location.port}${p}` : p; })(`/ctl/events?page=lobby&id=${pageId}`))   /* streams on the other loopback name: QA 83 */;
     es.onmessage = (e) => { try { control(JSON.parse(e.data)); } catch (error) { console.error('[lobby] control', error); } };
     // the panel's Run event line: what is playing, the requested cue, and in plain words why a cue is still waiting
     const PHASE_NAMES = { seating: 'Seating', dim: 'Pre-show', film: 'Film', up: 'After the film' };
@@ -8554,7 +8619,7 @@ void main() {
     if (glWorld) drawWorld(t);
     if (loading && lobbyReady && (!bothRooms || hall?.reveal()) && !glFailed && !glFlying && Object.keys(staff).length &&
         (!lobbyItems || document.body.classList.contains('lobby-items-ready')) &&
-        (wantWorld ? glDraws && (threeWorld.aud || hall?.active || glWorld.stats().ready > 0 &&
+        (wantWorld ? glDraws && (threeWorld.aud || hall?.active || crowdReady() &&
           (modelRoom || signs.every(s => !s.plane || !s.src || s.posterDone === s.src)))
           : propLoops.every(l => !(l.g || l.br) || (l.bmp && l.frame >= 0)))) {
       if (loading.drawn()) revealed();
@@ -9542,9 +9607,10 @@ void main() {
       .pscr-list { columns: var(--cols); column-gap: 30px; font: 500 26px/1.35 Oswald, sans-serif; }
       .pscr-list div { break-inside: avoid; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
       .pscr-list .win { color: #ffd23f; }
-      .pscr-empty { height: 70%; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 10px;
-        font: 400 64px/1 'Bebas Neue', sans-serif; color: #c9b8ff; letter-spacing: .04em; }
-      .pscr-empty small { font: 500 26px/1.2 Oswald, sans-serif; color: #8f84b5; letter-spacing: 0; }
+      /* bigger waiting slide, both lines (owner, 18 Dec 2026: the second line went to a hairline in the wide shot) */
+      .pscr-empty { height: 70%; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 18px;
+        font: 400 86px/1 'Bebas Neue', sans-serif; color: #d2c4ff; letter-spacing: .04em; }
+      .pscr-empty small { font: 600 38px/1.2 Oswald, sans-serif; color: #b1a5dc; letter-spacing: .01em; }
       /* projected, not printed: the picture only appears once the projector is on (.lit), with film grain, a flicker,
          a vignette, a warm lamp tint and now and then a scratch */
       .pscr-img, .pscr-film { opacity: 0; transition: opacity .5s; }

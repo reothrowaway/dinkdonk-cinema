@@ -115,7 +115,31 @@ window.createAuditoriumItems = function (stage) {
         mask.style.maskType = 'alpha';
         mask.append(tile(key,0,{x,y}));
         beam.querySelector('defs').append(mask);
-        beam.append(svg('rect',{...rect,fill:'var(--aud-film,white)',mask:'url(#aud-mask-'+key+')'}));
+        const lit = svg('rect',{...rect,fill:'var(--aud-film,white)',mask:'url(#aud-mask-'+key+')'});
+        if (key !== 'beam') { beam.append(lit); continue; }
+        // The beam picture does not fade out at the edges of its rectangle. The painted 2D room hid them; over the 3D
+        // room they showed as a hard vertical and horizontal edge in the haze (QA round 83). Feather the far sides.
+        const fx = Math.min(160, width * .22), fy = Math.min(120, height * .22);
+        let parent = beam;
+        for (const [dir, f, a, b] of [['x', fx, x, x + width], ['y', fy, y, y + height]]) {
+          const id = 'aud-feather-' + dir;
+          const grad = svg('linearGradient',{id: id + '-g', gradientUnits:'userSpaceOnUse',
+            x1: dir === 'x' ? a : 0, x2: dir === 'x' ? b : 0, y1: dir === 'y' ? a : 0, y2: dir === 'y' ? b : 0});
+          const span = b - a;
+          // (the left side is where the beam leaves the projector port: kept solid)
+          const stops = dir === 'x' ? [[0, 1], [Math.max(.55, 1 - f / span), 1], [1, 0]]
+            : [[0, 0], [Math.min(.45, f / span), 1], [Math.max(.55, 1 - f / span), 1], [1, 0]];
+          for (const [o, c] of stops)
+            grad.append(svg('stop',{offset:o,'stop-color':'#fff','stop-opacity':c}));
+          const m = svg('mask',{id, maskUnits:'userSpaceOnUse', ...rect});
+          m.style.maskType = 'alpha';
+          m.append(svg('rect',{...rect, fill:'url(#' + id + '-g)'}));
+          beam.querySelector('defs').append(grad, m);
+          const g = svg('g',{mask:'url(#' + id + ')'});
+          parent.append(g);
+          parent = g;
+        }
+        parent.append(lit);
       }
       beam.querySelector('#pbeams').setAttribute('display','none');
       beam.querySelector('#pportc').setAttribute('display','none');

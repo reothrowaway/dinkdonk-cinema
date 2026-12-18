@@ -5906,3 +5906,26 @@ Backups are in `backups/2026-12-17-filter-default/`. AGENTS.md and web/README.md
   permanent name-text cards (gl-emotes.js 6 s timeout); projector haze cut by a hard rectangle with the lights down;
   early reveal at 93%. Zoom: 3D sharper on the room, 2D warmer; faces blocky in both. The overnight perf goal was
   set and then cleared by the owner; no perf work done after the QA.
+- 18 Dec 2026 (Claude): QA round 83 fixes, owner's picks (branch fix/qa83). Live 3D world only.
+  - No more silent 2D fallback: a slow start keeps waiting while the world loads (up to 5 min), real failures (no draw,
+    shader error, a lost context that does not come back) reload cinema-3d.html in the same room with back-off; only
+    no WebGL2 / ?glroom=0 show a message, ?fallback=2d keeps the old jump. Checked: forced context loss -> 3D reloads
+    and draws again. Reveal waits for 85 % of faces (empty room: 3 s) with a 20 s grace after the first frame (was 5 s).
+  - Event streams (/ctl/events, /ctl/room, both rooms) open on the other loopback name (127.0.0.1 <-> localhost) so they
+    no longer use 4 of the browser's 6 connections per host that emotes and posters need (cause of name cards and the
+    mirrorball "house phase unavailable"); standby-server.js answers them with CORS for its own two origins
+    (?streamhost=0 turns it off; hosted HTTP/2 unchanged). Needs the new standby-server.js: an old server refuses them.
+  - Name cards: a slow emote swaps its real face in when it arrives, with 4 more tries; cards are never mirrored. The
+    pinned Halloween coMMMMfy (core.js EMOTE_OVERRIDES) now loads via r2cdn (it was a permanent card).
+  - Projector haze: the pre-rendered beam picture (auditorium-items.js port) is feathered at its right/top/bottom edges
+    (it ended in a hard rectangle at x 1009 / y 515 over the 3D room).
+  - Marquee: a followed guest under or behind the canopy (screen-space box of its footprint at floor and roof height)
+    clears the canopy, letters and bulbs completely; otherwise the usual 75 % fade. The sill bulbs and the house-light
+    triangles in front of the glass/under the canopy (split off HouseLights at load) clear with it: no more strand of
+    dark dots and white posts on the carpet during events.
+  - Follow: the followed person's face is kept clear of other names (both rooms). Poll waiting slide text bigger.
+  - Astra job 85 (session 01a28241-1e8b-79d3-b27e-d81d0dd97785; brief/notes roxy3d/ASTRA-85-*, NOTES-85-*): roof
+    billboards lit by their lamps with warm snow, restroom plaque letters ivory, flight reframed (rows 2-629) so no frame
+    shows the set edge; recorded both ways in the portable QA OBS with real chat (no void).
+  - Owner: 2D retired (AGENTS.md "2D is retired"); removing it from zip/hosted needs a load trace (next step).
+  - Not changed (owner): darker seated faces with lights down, menu ornaments, poll roller vs nutcracker, X4000 warnings.

@@ -184,7 +184,7 @@
     // caps: what this page can play of the room's newer events (window.DD_ROOM_CAPS, e.g. 'peek,gag,vote'); the room only
     // sends those when a screen of the page says it can, so an older page never loses director turns to them
     const p = new URLSearchParams({ page: ROOM_PAGE, id: room.id, obs: window.obsstudio ? '1' : '0', who: TAG || '', caps: window.DD_ROOM_CAPS || '' });
-    const es = new EventSource(`/ctl/room?${p}`);
+    const es = new EventSource(((p) => { const h = location.hostname, alt = h === '127.0.0.1' ? 'localhost' : h === 'localhost' ? '127.0.0.1' : null; return alt && location.protocol === 'http:' && new URLSearchParams(location.search).get('streamhost') !== '0' ? `http://${alt}:${location.port}${p}` : p; })(`/ctl/room?${p}`))   /* streams on the other loopback name: QA 83 */;
     let fellBack = false;
     let fallback = setTimeout(() => { if (!room.live) { localWalkIns = fellBack = true; console.warn('[cinema] room unreachable: walk-ins decided here'); } }, 10000);
     // the room counts as live once its snapshot arrived, not when the stream opens: a proxy that holds the stream back

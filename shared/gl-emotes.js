@@ -30,6 +30,10 @@
       const ver = /cdn\.destiny\.gg\/([0-9.]+)\//.exec(map.values().next().value || '')?.[1];
       if (ver) return `/dgg/emote-img?u=${encodeURIComponent(`https://cdn.destiny.gg/${ver}${abs.pathname}`)}`;
     }
+    // A pinned older picture (core.js EMOTE_OVERRIDES, e.g. the Halloween coMMMMfy) is not in today's list, and DGG's
+    // list now points at r2cdn: that host still serves the old files. Without this it stayed a name card (QA 83).
+    if (/^(r2)?cdn\.destiny\.gg$/.test(abs.hostname) && /^\/emotes\/[\w-]+\.(png|gif|webp|avif)$/.test(abs.pathname))
+      return `/dgg/emote-img?u=${encodeURIComponent(`https://r2cdn.destiny.gg${abs.pathname}`)}`;
     return null;
   }
   const loadImg = (src) => new Promise((res) => { const i = new Image(); i.onload = () => res(i); i.onerror = () => res(null); i.src = src; });
@@ -352,10 +356,24 @@
       const tc = key.startsWith('tint:') ? key.indexOf(':', 5) : -1;
       const tint = tc > 0 ? TINTS[key.slice(5, tc)] || null : null, tintName = tc > 0 ? key.slice(tc + 1) : null;
       const limit = (p, ms) => Promise.race([p, new Promise((r) => setTimeout(() => r(null), ms))]);
+      const load = () => (item ? plainFrames(key.slice(4)) : emoteFrames(sleeper || posName || tintName || key, !!sleeper, pos)).catch(() => null);
       enqueue(key, sample());
       function* sample() {
-        limit((item ? plainFrames(key.slice(4)) : emoteFrames(sleeper || posName || tintName || key, !!sleeper, pos)).catch(() => null), timeout)
-          .then((job) => enqueue(key, pack(job)));
+        const first = load();
+        limit(first, timeout).then((job) => {
+          enqueue(key, pack(job));
+          // The name card is only a stand-in while the face is slow (a busy
+          // PC, several pages sharing the server). Swap the real face in when
+          // it arrives, and try again a few times before keeping the card.
+          if (!job && !item) first.then((late) => late ? enqueue(key, pack(late)) : again(1));
+        });
+      }
+      function again(n) {
+        if (n > 4 || dead) return;
+        setTimeout(() => {
+          if (dead || !infos.get(key)?.fallback) return;
+          load().then((job) => job ? enqueue(key, pack(job)) : again(n + 1));
+        }, 15000 * n);
       }
       function* pack(job) {
         const w = job?.w || 40, h = job?.h || 30;

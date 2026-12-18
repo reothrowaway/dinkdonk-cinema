@@ -128,6 +128,56 @@ function rigDoors(lobby,hall,split,treeFade){
   };
 }
 
+// Reframe the existing camera samples once. Travel, doors, exposure and
+// timing still index the same row in either direction.
+function frameStreet(frames){
+  const view=new T.Matrix4(),pose=new T.Matrix4(),angles=new T.Euler(0,0,0,'YXZ');
+  const focus=new T.Vector3(),position=new T.Vector3(),forward=new T.Vector3();
+  const ease=(row,a,b)=>T.MathUtils.smoothstep(row,a,b);
+  for(let row=2;row<630;row++){
+    const i=48*(row-1);
+    view.fromArray(frames,i+7);
+    pose.copy(view).invert();
+    position.setFromMatrixPosition(pose);
+    forward.setFromMatrixColumn(pose,2);
+    // Push into the facade instead of pulling past the west end of the road.
+    // Aim at the cafe and follow the curb down to the bus shelter.
+    if(row<351){
+      const pan=ease(row,10,290),push=ease(row,5,275);
+      const blend=ease(row,1,80)*(1-ease(row,267,351));
+      focus.set(6-10.18*pan,1.9-.33*pan,5+5.25*pan);
+      const distance=(position.y-focus.y)/forward.y;
+      const span=22.63-15.72*push;
+      // Preserve the clipping range of the near-parallel opening lens.
+      const dolly=ease(row,92,181);
+      const reach=T.MathUtils.lerp(distance,span*frames[i+23]*.5,dolly);
+      const zoom=T.MathUtils.lerp(1,2*reach/(span*frames[i+23]),blend);
+      frames[i+23]*=zoom;frames[i+28]*=zoom;
+      position.lerp(focus.addScaledVector(forward,reach),blend);
+    }
+    // Track the lit side of the street. Keep the vanishing point beyond
+    // the right edge until the existing swing through the entrance.
+    if(row>302){
+      const follow=ease(row,302,404)*(1-ease(row,548,624));
+      angles.setFromRotationMatrix(pose,'YXZ');
+      angles.y=T.MathUtils.lerp(angles.y,-.79+.17*ease(row,470,597),follow);
+      // Start turning into the doorway as the field of view opens.
+      // Otherwise the pan briefly backs up towards the far pavement.
+      angles.y+=.155*ease(row,545,591)*(1-ease(row,596,630));
+      const curb=ease(row,353,443)*(1-ease(row,526,608));
+      angles.x-=.113*curb;
+      angles.z*=1-.65*follow;
+      pose.makeRotationFromEuler(angles);
+      const zoom=1+.34*follow;
+      frames[i+23]*=zoom;frames[i+28]*=zoom;
+      position.z+=1.44*follow+.84*curb;
+      position.y+=.46*follow+.41*curb;
+    }
+    pose.setPosition(position);
+    view.copy(pose).invert().toArray(frames,i+7);
+  }
+}
+
 export function flightRig({url,library,hall,audUrl,lobbyRoot,stage,camera,controls,split}){
   const {near,far}=camera;
   const audRoot=hall.scene.getObjectByName('audRoot');
@@ -155,6 +205,7 @@ export function flightRig({url,library,hall,audUrl,lobbyRoot,stage,camera,contro
     frames=new Float64Array(cameras);
     if(frames.length!==48*end||data.approach.length!==cut||
        data.entry.length!==end-cut||data.panels.length!==12)throw Error('Incomplete flight');
+    frameStreet(frames);
     tracks=data;
     walls=lining(audRoot,tracks.panels,library.uniforms.down);
     screen=houseScreen(hall.scene,flight.layout);
