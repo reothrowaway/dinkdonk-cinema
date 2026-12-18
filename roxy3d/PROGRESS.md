@@ -5964,3 +5964,4 @@ Backups are in `backups/2026-12-17-filter-default/`. AGENTS.md and web/README.md
   world at once without the flight (cinema-3d.html cutRoom, three-aud.js cut). Renamed them "Switch to auditorium (instant)" and
   "Switch to lobby (instant)", with 3D tooltips; the legacy two-scene OBS path is unchanged. docs/owner-workflow.md and
   docs/server-and-shared.md updated. Backup: backups/2026-12-18-instant-switch/control.html. Inline scripts pass node --check.
+- Shipped the same day: GitHub d886091b; hosted deployed (healthz ok, all 15,236 files match ../dist/web by SHA-256); zip rebuilt (2,098 MB), extracted fresh and smoke-tested on 18775/18776 with real chat: world revealed, 42 in the lobby, 111 of 135 seated. Local live: on disk (18770 was off).
