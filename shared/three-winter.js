@@ -29,6 +29,8 @@ export async function winterDetails(root,marquee,lights,url,fade,treeFade){
   const res=await fetch(url('p72/lenses.json'));
   if(!res.ok)throw Error('Missing winter lamp positions');
   const lamps=await res.json(),pixels={value:540},canopyFade={value:1};
+  const tree=root.getObjectByName('Tree'),boughs=root.getObjectByName('Dressing6993');
+  const trunk=new T.Vector3(9.94,0,6.08);
   cafeLamp(root);
   // Glass-front sill bulbs belong to the same fade as the marquee.
   for(let i=0;i<53;i++){
@@ -49,19 +51,23 @@ export async function winterDetails(root,marquee,lights,url,fade,treeFade){
     geo.setAttribute('lamp',new T.BufferAttribute(new Float32Array(data),3));
     const mat=new T.ShaderMaterial({
       depthWrite:false,transparent:true,blending:T.AdditiveBlending,
-      uniforms:{pixels,treeFade,rimSpill:lights.uniforms.rimSpill,bulbs:lights.uniforms.bulbs,alpha:canopy?canopyFade:{value:1}},
+      uniforms:{pixels,treeFade,firMatrix:{value:tree.matrix},rimSpill:lights.uniforms.rimSpill,bulbs:lights.uniforms.bulbs,alpha:canopy?canopyFade:{value:1}},
       vertexShader:`
         attribute vec3 lamp;
         uniform float pixels,bulbs[4],treeFade;
+        uniform mat4 firMatrix;
         uniform vec2 rimSpill;
         varying float gain;
         void main(){
-          vec4 p=modelViewMatrix*vec4(position,1.);
+          bool fir=position.x>8.85&&position.x<10.25&&position.z>4.75&&position.z<6.87;
+          vec4 point=vec4(position,1.);
+          if(fir)point=firMatrix*point;
+          vec4 p=modelViewMatrix*point;
           p.z+=min(.085,lamp.x*.245);
           gl_Position=projectionMatrix*p;
           gl_PointSize=clamp(pixels*projectionMatrix[1][1]*lamp.x/gl_Position.w,1.,512.);
           gain=lamp.y*(lamp.y>1.2&&lamp.z<0.?.37:.56);
-          if(position.x>8.85&&position.x<10.25&&position.z>4.75&&position.z<6.87)gain*=treeFade;
+          if(fir)gain*=treeFade;
           if(lamp.z>=0.&&lamp.z<4.)gain*=bulbs[int(lamp.z)];
           if(lamp.z>=0.)gain*=mix(rimSpill.x,rimSpill.y,smoothstep(7.5,11.5,position.x));
         }`,
@@ -81,7 +87,18 @@ export async function winterDetails(root,marquee,lights,url,fade,treeFade){
     sprite.renderOrder=4;
     (canopy?marquee:root).add(sprite);
   }
-  return (height,opacity)=>{pixels.value=height*.5;canopyFade.value=opacity;};
+  return (height,opacity,row)=>{
+    pixels.value=height*.5;canopyFade.value=opacity;
+    // The export has a flat side and a separate patch of trimmed front boughs.
+    // Turn the full side toward the doors under cover of the marquee. Restore
+    // the room pose while the fir is faded out. Both directions use the same rows.
+    const yaw=row<806?-1.25*T.MathUtils.smoothstep(row,376,430):0;
+    if(tree.rotation.y!==yaw){
+      tree.rotation.y=yaw;
+      tree.position.copy(trunk).applyQuaternion(tree.quaternion).negate().add(trunk);
+      boughs.visible=yaw===0;
+    }
+  };
 }
 
 

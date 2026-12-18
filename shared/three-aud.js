@@ -194,7 +194,7 @@ export async function connectAuditorium(world,q,{recovery,onAir,worldState,settl
       renderer.autoClear=false;
       try { renderer.render(aperture,camera); } finally { renderer.autoClear=clear; }
     }
-    cards.draw(api.state,camera,Math.min(1,2**flight.stops));
+    cards.draw(api.state,camera,Math.min(1,2**flight.stops),{sort:flight.part!=='aud'});
   }
   return {api,win,prepare,draw,cut,fly,ready,room,status,
     reveal:()=>!target || (!recovery && !!(api.layoutError || flight.hallError)),get active(){return mounted;}};

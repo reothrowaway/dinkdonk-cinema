@@ -181,7 +181,7 @@ function frameStreet(frames){
 export function flightRig({url,library,hall,audUrl,lobbyRoot,stage,camera,controls,split}){
   const {near,far}=camera;
   const audRoot=hall.scene.getObjectByName('audRoot');
-  let frames,tracks,doors,walls,screen,refreshAt=0,previous=0,position=0,parked=false;
+  let frames,tracks,doors,walls,screen,refreshAt=0,previous=0,position=0,parked=false,pace=null;
   let generation=0,loading=null;
   async function warmHall(){
     try{
@@ -205,7 +205,15 @@ export function flightRig({url,library,hall,audUrl,lobbyRoot,stage,camera,contro
     frames=new Float64Array(cameras);
     if(frames.length!==48*end||data.approach.length!==cut||
        data.entry.length!==end-cut||data.panels.length!==12)throw Error('Incomplete flight');
-    frameStreet(frames);
+    // The flight path is shared/flight-paths/fly-N.js, whose framePath(frames,T,{cut,end}) rewrites the camera rows.
+    // The owner picked candidate 3, the east approach (18 Dec 2026); ?flypath=0 plays the previous frameStreet() pass.
+    const pick=new URLSearchParams(location.search).get('flypath')??'3';
+    if(pick&&/^[1-9]$/.test(pick)){
+      const path=await import(`./flight-paths/fly-${pick}.js`);
+      path.framePath(frames,T,{cut,end});
+      // A path may play some rows faster or slower (rows per authored row). Doors and fades stay on their rows.
+      pace=typeof path.pace==='function'?path.pace:null;
+    }else frameStreet(frames);
     tracks=data;
     walls=lining(audRoot,tracks.panels,library.uniforms.down);
     screen=houseScreen(hall.scene,flight.layout);
@@ -269,7 +277,7 @@ export function flightRig({url,library,hall,audUrl,lobbyRoot,stage,camera,contro
     if(!position){controls.update(cam,t);return;}
     // Advance in authored time. Keep both sides of the dark hand-off
     // even if the previous frame took longer than the fade.
-    if(previous&&flight.direction)position+=flight.direction*T.MathUtils.clamp(t-previous,0,100)*.03;
+    if(previous&&flight.direction)position+=flight.direction*T.MathUtils.clamp(t-previous,0,100)*.03*(pace?pace(position):1);
     previous=t;
     if(position<1){park(false);controls.update(cam,t);return;}
     if(position>=end&&flight.direction>0){park(true);return;}

@@ -699,7 +699,7 @@ export async function createThreeWorld({canvas,q,fail,art,shots,traffic,sirens,w
     }
     const approach=flight?.approach;
     const opacity=approach||controls.manual?1:cam.mqa??1;
-    winter?.(h,opacity);
+    winter?.(h,opacity,flight?.row);
     stepDoors(approach);driveTraffic?.(t,approach);snow(t,h);
     if(opacity!==previousFade){
       for(const part of canopyLights)part.visible=opacity>.35;

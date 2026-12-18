@@ -137,7 +137,25 @@ export function auditoriumCards(renderer,atlas,root) {
       const diff=(x-Ox)/(60*k), sum=((s.z-1000)/100+(y-Oy)/(k*div))/(1+30/div);
       return [(sum+diff)/2,(sum-diff)/2,30*sum-(y-Oy)/k,x,y];
     }
-    function draw({sprites,layout},camera,light){
+    // The page lists the cast in the room camera's paint order, and the cards blend without writing depth, so order
+    // decides overlap. From any other camera (the flight) faces from the rows behind landed on the nearer ones
+    // (owner, 18 Dec 2026). With sort on, keep each person's parts together (one depth key) and paint far to near.
+    const far = new T.Vector3();
+    function paintOrder(sprites,layout,camera){
+      far.setFromMatrixColumn(camera.matrixWorld,2).transformDirection(new T.Matrix4().copy(root.matrixWorld).invert());
+      const eye = new T.Vector3().setFromMatrixPosition(camera.matrixWorld).applyMatrix4(new T.Matrix4().copy(root.matrixWorld).invert());
+      const groups=[];
+      for(const s of sprites){
+        const last=groups.at(-1);
+        if(last&&last.z===s.z){last.list.push(s);continue;}
+        const [u,v,h]=anchorOf(s,layout);
+        groups.push({z:s.z,list:[s],d:(eye.x-u)*far.x+(eye.y-h/unit)*far.y+(eye.z-v)*far.z});
+      }
+      groups.sort((a,b)=>b.d-a.d);
+      return groups.flatMap(g=>g.list);
+    }
+    function draw({sprites,layout},camera,light,{sort=false}={}){
+      if(sort&&sprites.length>1)sprites=paintOrder(sprites,layout,camera);
       stats.draws=0;
       renderer.resetState();
       gl.viewport(0,0,gl.drawingBufferWidth,gl.drawingBufferHeight);
@@ -156,7 +174,9 @@ export function auditoriumCards(renderer,atlas,root) {
         const d = s.kind === 2 ? insetDelta : 0;
         const U = [[uv.u0 - d, uv.v0 - d], [uv.u1 + d, uv.v0 - d], [uv.u0 - d, uv.v1 + d], [uv.u1 + d, uv.v1 + d]];
         const loc = s.local || U;
-        const clip = s.clip || NOCLIP;
+        // The seat-back cut line is drawn for the room camera. From the flight it slices faces diagonally; there the
+        // real seats occlude through the depth test.
+        const clip = (!sort && s.clip) || NOCLIP;
         for (const k of [0, 1, 2, 2, 1, 3]) {
           const p = s.quad[k];
           const dx=(p[0]-x)/60, dy=(y-p[1])/(unit*layout.camera.k);

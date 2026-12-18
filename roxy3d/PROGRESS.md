@@ -5929,3 +5929,27 @@ Backups are in `backups/2026-12-17-filter-default/`. AGENTS.md and web/README.md
     shows the set edge; recorded both ways in the portable QA OBS with real chat (no void).
   - Owner: 2D retired (AGENTS.md "2D is retired"); removing it from zip/hosted needs a load trace (next step).
   - Not changed (owner): darker seated faces with lights down, menu ornaments, poll roller vs nutcracker, X4000 warnings.
+
+- 18 Dec 2026 • Astra 89, flight 3 Christmas tree only (standby-fly5, uncommitted). Turned the fir and its halos
+  toward the doors during the pass and hid the detached patch of front boughs that made the black wedge.
+  Checked both directions, the fade, a direct cut, the fixed lobby and a 2× zoom in off-screen Edge with real chat.
+  See roxy3d/NOTES-89-fly3-tree.md and three/p89/. Claude records the video.
+
+- 18 Dec 2026 • Claude: new flight (owner picked candidate 3) shipped with fixes, on all four copies.
+  - Owner rejected the job 85/86 flight reworks ("make several passes from ZERO"). Astra job 87 wrote five fresh paths
+    in parallel without checks (about 6 min); I recorded each both ways in the portable QA OBS (`?flypath=N`, files in
+    `shared/flight-paths/`). Owner picked 3 (east approach, keyframed in `fly-3.js`); it is now the default
+    (`?flypath=0` = the old `frameStreet()` pass). Candidates 1, 2, 4, 5 stay local, not committed.
+  - Astra 88 analyzed flight 3 (report only, 11 findings, `NOTES-88-analyze-fly3.md`). Owner: fix only the tree. Astra 89
+    turned the fir toward the camera during the pass and hid the stray boughs (`three-winter.js`, `NOTES-89`).
+  - Owner: play the opening (start to the tree) 75% faster. `fly-3.js` exports `pace(row)` (1.75x, eased back over
+    ±30 rows at the tree); `three-flight.js` scales playback by it. Path, door and fade rows unchanged; the flight is
+    about 9 s shorter (parks in the auditorium at ~38 s of flight).
+  - Seated faces looked see-through during the flight (owner): `three-aud-cards.js` drew the cast in the room camera's
+    paint order without depth writes, and the seat-back cut line sliced faces diagonally from other angles. With
+    `{sort:true}` (flight only: `three-crowd.js`, and `three-aud.js` when not parked) the cards paint far to near per
+    person and skip the cut line; the parked auditorium is unchanged.
+  - Garland (owner: "it's on the default camera perspective and it breaks when you move it around"): the poster-wall
+    strand was built along the room camera's line of sight; `three-model.js` slides it along the orthographic view
+    direction onto the wall top at load, so the room view stays pixel-identical.
+  - Astra sessions: 87 (five, see `roxy3d/three/p87/`), 88/89 resumed candidate 3's session 01a28934-1575-77a3-837f-7e5a090d9968.

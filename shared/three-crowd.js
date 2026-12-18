@@ -620,7 +620,7 @@ export async function createLobbyWorld({room,art,world,lights,attach,held,grip,f
     const live=room.flight?.inHall&&room.hall?.api;
     if(live){
       renderer.resetState();
-      live.cards.draw(live.read(),camera,Math.min(1,2**room.flight.stops));
+      live.cards.draw(live.read(),camera,Math.min(1,2**room.flight.stops),{sort:true});
     }
     renderer.resetState();
     gl.bindVertexArray(vao);
