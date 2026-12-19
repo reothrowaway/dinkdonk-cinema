@@ -275,6 +275,8 @@ From the owner, 7-18 Nov 2026. They apply to every agent.
   limit reason it ran at, and turns it into the share of the GPU the scene needs at 30 and 60 fps (GPU ms x fps / 1000).
   The RTX 3050 laptop GPU hits its 75 W power cap at about 1,600 MHz when it runs flat out, so that is the full-power
   reference. Store each test's profile (`profiles/`) next to its results.
+- **Test browsers are always muted** (owner, 19 Dec 2026: "mute the edgeless browser i can hear everything and its so
+  loud"). Every Edge/Chrome an agent starts for checks gets `--mute-audio`, headless or not.
 - Keep QA runs free of Windows private/public network access prompts. Reuse the established portable OBS and browser
   helper executable paths across runs. Keep run-specific configurations and measurements separate from the binaries.
 - During performance checks, repeatedly zoom from a wide shot to a tight close-up and back in both rooms. In the
