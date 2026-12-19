@@ -26,6 +26,10 @@
 //     SCENE. Each cut uses the Cut transition and restores the usual one 1.5 s later, as /cut-to-cinema does.
 //     Answer: { rid, ok, ...result | error }. Also POST /cut-to-film for a manual test.
 //   env OBS_FILM_SCENE (default "Film fullscreen").
+//
+// Film preview (19 Dec 2026): GET /film-frame?w=<160-960> answers one small JPEG of the film as it looks fullscreen
+// (OBS_PREVIEW_SOURCE, default FILM_SCENE: the same capture without the screen's corner pin), for a page that draws
+// the film itself. Only on request (nothing runs while no page asks); 204 while OBS is not ready.
 
 const crypto = require('node:crypto');
 const fs = require('node:fs');
@@ -497,6 +501,7 @@ function cutRoute(req, res, what = 'cut') {
 }
 
 const server = http.createServer((req, res) => {
+  if (req.method === 'GET' && /^\/film-frame(\?|$)/.test(req.url)) { filmFrameRoute(req, res); return; }
   if (req.method === 'POST' && req.url === '/cut-to-cinema') { cutRoute(req, res); return; }
   if (req.method === 'POST' && req.url === '/warm-cinema') { cutRoute(req, res, 'warm'); return; }
   if (req.method === 'POST' && req.url === '/warm-lobby') { cutRoute(req, res, 'warm-lobby'); return; }
@@ -674,6 +679,43 @@ let glowFails = 0;
   sampleGlow().then(() => { glowFails = 0; }, (e) => { if (++glowFails === 1 || glowFails % 120 === 0) log(`film colour: ${e.message}`); })
     .finally(() => setTimeout(glowLoop, glowFails > 3 ? 5000 : GLOW_MS));
 })();
+
+// ---------- film preview (19 Dec 2026) ----------
+// One small JPEG of the film per request, for pages that draw the screen themselves. Requests within 60 ms (several
+// pages, or a page asking again at once) share one screenshot; one screenshot runs at a time.
+const PREVIEW_SOURCE = process.env.OBS_PREVIEW_SOURCE || FILM_SCENE;
+const preview = { w: 0, at: 0, jpg: null, job: null };
+function filmFrame(w) {
+  if (preview.jpg && preview.w === w && Date.now() - preview.at < 60) return Promise.resolve(preview.jpg);
+  if (preview.job) return preview.job;
+  preview.job = request('GetSourceScreenshot', { sourceName: PREVIEW_SOURCE, imageFormat: 'jpg', imageWidth: w,
+    imageHeight: Math.round(w * 9 / 16), imageCompressionQuality: 70 })
+    .then(({ imageData }) => {
+      Object.assign(preview, { w, at: Date.now(), jpg: Buffer.from(String(imageData).replace(/^data:[^,]*,/, ''), 'base64') });
+      return preview.jpg;
+    })
+    .finally(() => { preview.job = null; });
+  return preview.job;
+}
+let previewFails = 0;
+function filmFrameRoute(req, res) {
+  const from = (req.socket.remoteAddress || '').replace(/^::ffff:/, '');
+  const origin = req.headers.origin || '';
+  const cors = LOCAL_PAGE.test(origin) ? { 'Access-Control-Allow-Origin': origin } : {};
+  // the same rule as the cut routes: the standby pages on this PC only
+  if (!ownAddresses().has(from) || (origin && !LOCAL_PAGE.test(origin))) { res.writeHead(403, cors); res.end(); return; }
+  if (!obs.ready) { res.writeHead(204, { ...cors, 'Cache-Control': 'no-store' }); res.end(); return; }
+  const w = Math.max(160, Math.min(960, Math.round(Number(new URL(req.url, 'http://x').searchParams.get('w')) || 480)));
+  filmFrame(w).then((jpg) => {
+    previewFails = 0;
+    res.writeHead(200, { ...cors, 'Content-Type': 'image/jpeg', 'Content-Length': jpg.length, 'Cache-Control': 'no-store' });
+    res.end(jpg);
+  }, (e) => {
+    if (++previewFails === 1 || previewFails % 200 === 0) log(`film preview: ${e.comment || e.message || e}`);
+    res.writeHead(503, { ...cors, 'Cache-Control': 'no-store' });
+    res.end();
+  });
+}
 
 server.listen(PORT, '0.0.0.0', () => log(`obs-bridge on :${PORT} (pages on this PC only), OBS at ${OBS_URL}`));
 obsConnect();

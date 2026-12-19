@@ -5981,3 +5981,13 @@ Backups are in `backups/2026-12-17-filter-default/`. AGENTS.md and web/README.md
   (departures shown on both screens, returns on the next chat message, no early removals). Backups:
   backups/2026-12-18-room-depart/.
 - Shipped the same day: GitHub e7363f47; hosted deployed (healthz ok, all 15,236 files match ../dist/web by SHA-256); zip rebuilt (2,098 MB), extracted fresh and smoke-tested on 18775/18776 with real chat: world revealed, 41 in the lobby, 118 of 135 seated, no local-module requests. Local live: on disk (18770 was off); departure endpoint answers 403 to no origin, forwarded and cross-site requests.
+
+## 19 Dec 2026: OBS bridge film preview (Claude)
+- obs-bridge.js: GET /film-frame?w=<160-960> answers one small JPEG of the film as it looks fullscreen (OBS_PREVIEW_SOURCE,
+  default the "Film fullscreen" scene, i.e. the capture without the screen's corner pin), for a page that draws the film
+  itself. Only on request (nothing runs while no page asks), requests within 60 ms share one screenshot, one screenshot
+  at a time; 204 while OBS is not ready; the same access rule as the cut routes (pages on this PC, 187xx origins only).
+- Checked: node --check; a test bridge (18776) against the portable QA OBS (4466, its "Film stand-in"): 200 image/jpeg
+  at 480x270, about 10 ms per frame, a page polling it got about 7.5 frames a second; a foreign Origin gets 403.
+  The first frame right after OBS starts can be black (the media source still opening).
+- Not in the hosted edition (it has no bridge). Zip: see the turn's note (not rebuilt yet).
