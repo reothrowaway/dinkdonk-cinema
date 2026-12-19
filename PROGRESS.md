@@ -15,3 +15,17 @@ bg, ch). Shared renderer `emote-text.js` uses DGG's emotes.css (sprite animation
 Text travels over `/ctl/cmd` with its own screen id (`emotetext-<ch>`), so lobby/auditorium screens never get it;
 a reloaded source asks the dock for the text again. Checked on 18771 (typing, Tab, reload, no console errors).
 Not in the hosted edition or the zip (a local OBS tool for the owner).
+
+## 19 Dec 2026: 3D poll posters, emote atlas hook (Claude)
+- Poll screen posters fell back to title cards on stream (owner). Cause: TMDB's poster CDN sends
+  Access-Control-Allow-Origin only to requests with an Origin header and does not Vary on Origin. The page shows the
+  same poster as a CSS background first (no Origin), so the cached copy has no CORS header and the poll canvas's
+  crossOrigin load is blocked. Fix: `shared/three-poll.js` loads posters with `?cors=1`, its own cache entry. Confirmed
+  in Chrome from 127.0.0.1:18770 (CSS then crossOrigin on the same URL = blocked; with `?cors=1` = loads). Backup
+  backups/2026-12-19-poll-posters/. Shipped: ddacebf9.
+- `shared/gl-emotes.js`: optional `atlas.onPaint(info, frame, rgba, rowWidth, x, y, premultiplied)` hook that sees each
+  cell's pixels as they upload. Off unless a page sets it, so the rooms are unchanged. 7d9769d1. Backup
+  backups/2026-12-19-fps-hitch-bubbles/shared/.
+- Both shipped everywhere the same day: hosted deployed twice (all 15,236 files match ../dist/web by SHA-256 each
+  time); zip rebuilt (2,098 MB) and smoke-tested on 18776 with a test relay on 18772 (the owner's services were off):
+  41-46 in the lobby, 111-118 seated, no requests for local files.
