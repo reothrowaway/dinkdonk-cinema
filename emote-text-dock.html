@@ -1,0 +1,162 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Emote text: typing dock</title>
+<!--
+  OBS custom browser dock (Docks > Custom Browser Docks): http://127.0.0.1:18770/emote-text-dock.html
+  Type here like in DGG chat: matching emotes show above the box, Tab / Shift+Tab cycles through them, a click
+  inserts one. Whatever you type shows at once in the browser source emote-text.html (same ?ch=, default "main").
+  It talks through the server's /ctl/cmd with its own screen id, so the cinema screens never see these messages.
+-->
+<style>
+  :root { color-scheme: dark; }
+  * { box-sizing: border-box; }
+  body { margin: 0; padding: 8px; background: #111; color: #ddd; font: 14px/1.4 "Segoe UI", Roboto, sans-serif; }
+  #sugg { display: flex; gap: 4px; overflow-x: auto; min-height: 44px; padding: 4px; background: #1a1a1a;
+          border: 1px solid #2a2a2a; border-bottom: 0; border-radius: 4px 4px 0 0; scrollbar-width: thin; }
+  #sugg:empty::before { content: attr(data-hint); color: #666; align-self: center; padding: 0 6px; font-size: 12px; }
+  .s { display: flex; align-items: center; gap: 5px; padding: 3px 7px; border-radius: 3px; background: #222;
+       white-space: nowrap; cursor: pointer; flex: none; border: 1px solid transparent; }
+  .s.on { background: #2d3a4f; border-color: #4a78b8; color: #fff; }
+  .s:hover { background: #2a2a2a; }
+  #box { display: flex; }
+  #in { flex: 1; padding: 10px; font: inherit; font-size: 15px; color: #fff; background: #0b0b0b;
+        border: 1px solid #2a2a2a; border-radius: 0 0 0 4px; outline: none; }
+  #in:focus { border-color: #4a78b8; }
+  button { font: inherit; color: #ddd; background: #252525; border: 1px solid #2a2a2a; padding: 0 12px; cursor: pointer; }
+  button:hover { background: #303030; }
+  #clear { border-radius: 0 0 4px 0; border-left: 0; }
+  #prev { margin-top: 8px; min-height: 40px; padding: 6px 8px; background: #000; border-radius: 4px; color: #fff;
+          font-size: 16px; white-space: pre-wrap; word-break: break-word; }
+  #stat { margin-top: 6px; font-size: 11px; color: #777; }
+  #stat.bad { color: #e07070; }
+</style>
+</head>
+<body>
+<div id="sugg" data-hint="Type an emote name, Tab to complete"></div>
+<div id="box"><input id="in" autocomplete="off" spellcheck="false" placeholder="Text for the stream…"><button id="clear" title="Clear the text on stream">Clear</button></div>
+<div id="prev"></div>
+<div id="stat">Loading emotes…</div>
+<script src="emote-text.js"></script>
+<script>
+(() => {
+  const P = new URLSearchParams(location.search);
+  const CH = (P.get('ch') || 'main').replace(/[^\w-]/g, '').slice(0, 20) || 'main';
+  const $ = (id) => document.getElementById(id);
+  const input = $('in'), sugg = $('sugg'), prev = $('prev'), stat = $('stat');
+  const recentKey = 'emotetext.recent';
+  let recent = []; try { recent = JSON.parse(localStorage.getItem(recentKey)) || []; } catch {}
+  const textKey = 'emotetext.text.' + CH;
+
+  const names = () => EmoteText.names();
+  EmoteText.onChange(() => { setStat(`${names().length} emotes · channel "${CH}"`); render(); });
+  function setStat(t, bad) { stat.textContent = t; stat.className = bad ? 'bad' : ''; }
+
+  // ---- matching, like DGG: emotes that start with what you typed; recent and exact-case first ----
+  function matches(word) {
+    if (!word) return [];
+    const lw = word.toLowerCase();
+    const score = (n) => {
+      const r = recent.indexOf(n);
+      return (n.startsWith(word) ? 0 : 1) * 1000 + (r >= 0 ? r : 100) * 5 + n.length;
+    };
+    const pre = names().filter((n) => n.toLowerCase().startsWith(lw)).sort((a, b) => score(a) - score(b) || a.localeCompare(b));
+    const mid = names().filter((n) => !n.toLowerCase().startsWith(lw) && n.toLowerCase().includes(lw)).sort((a, b) => a.length - b.length);
+    return pre.concat(mid).slice(0, 30);
+  }
+  // the word under the caret: [start, end, text]
+  function wordAt(v, caret) {
+    let s = caret; while (s > 0 && !/\s/.test(v[s - 1])) s--;
+    let e = caret; while (e < v.length && !/\s/.test(v[e])) e++;
+    return [s, e, v.slice(s, caret)];
+  }
+
+  // ---- Tab cycling state ----
+  let cyc = null;   // { start, list, i, base }
+  function showSugg(list, on) {
+    sugg.textContent = '';
+    list.forEach((n, i) => {
+      const d = document.createElement('div');
+      d.className = 's' + (i === on ? ' on' : '');
+      d.append(EmoteText.el(n, { px: 28 }), document.createTextNode(n));
+      d.onmousedown = (ev) => { ev.preventDefault(); pick(list, i); };
+      sugg.append(d);
+      if (i === on) d.scrollIntoView({ block: 'nearest', inline: 'nearest' });
+    });
+  }
+  function refreshSugg() {
+    if (cyc) return;
+    const [, , w] = wordAt(input.value, input.selectionStart);
+    showSugg(matches(w), -1);
+  }
+  // put list[i] in place of the word being completed (plus a space), keep cycling state
+  function pick(list, i) {
+    const v = input.value, caret = input.selectionStart;
+    let start, end;
+    if (cyc) { start = cyc.start; end = cyc.end; }
+    else { const w = wordAt(v, caret); start = w[0]; end = w[1]; if (v[end] === ' ') end++; }
+    const ins = list[i] + ' ';
+    input.value = v.slice(0, start) + ins + v.slice(end);
+    const pos = start + ins.length;
+    input.setSelectionRange(pos, pos);
+    cyc = { start, end: pos, list, i };
+    showSugg(list, i);
+    use(list[i]);
+    changed();
+  }
+  function use(n) {
+    recent = [n, ...recent.filter((x) => x !== n)].slice(0, 40);
+    try { localStorage.setItem(recentKey, JSON.stringify(recent)); } catch {}
+  }
+
+  input.addEventListener('keydown', (e) => {
+    if (e.key === 'Tab') {
+      e.preventDefault();
+      if (cyc) { const n = cyc.list.length; pick(cyc.list, (cyc.i + (e.shiftKey ? n - 1 : 1)) % n); return; }
+      const [, , w] = wordAt(input.value, input.selectionStart);
+      const list = matches(w);
+      if (list.length) pick(list, e.shiftKey ? list.length - 1 : 0);
+      return;
+    }
+    if (e.key === 'Escape') { cyc = null; sugg.textContent = ''; return; }
+    if (e.key === 'Enter') { e.preventDefault(); cyc = null; refreshSugg(); send(true); return; }
+    if (!['Shift', 'Control', 'Alt', 'Meta'].includes(e.key)) cyc = null;
+  });
+  input.addEventListener('input', () => { cyc = null; refreshSugg(); changed(); });
+  input.addEventListener('click', () => { cyc = null; refreshSugg(); });
+  input.addEventListener('blur', () => { cyc = null; });
+  $('clear').onclick = () => { input.value = ''; cyc = null; refreshSugg(); changed(); input.focus(); };
+
+  // ---- preview (same rendering as the stream page) ----
+  const render = () => EmoteText.render(prev, input.value, { px: 30 });
+
+  // ---- sending: live as you type, at most ~10 per second ----
+  let timer = 0, lastSent = 0;
+  function changed() {
+    render();
+    try { localStorage.setItem(textKey, input.value); } catch {}
+    const wait = Math.max(0, 100 - (Date.now() - lastSent));
+    clearTimeout(timer); timer = setTimeout(() => send(), wait);
+  }
+  async function send(force) {
+    lastSent = Date.now();
+    try {
+      const r = await fetch('/ctl/cmd', { method: 'POST', headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ cmd: 'emotetext', page: 'lobby', id: 'emotetext-' + CH, text: input.value.slice(0, 500) }) });
+      const out = await r.json();
+      if (names().length) setStat(out.screens ? `On stream · ${out.screens} source${out.screens > 1 ? 's' : ''} · channel "${CH}"`
+                                            : `No browser source listening on channel "${CH}"`, !out.screens);
+    } catch { setStat('Server on 18770 not reachable', true); }
+  }
+  // a source that (re)loads asks for the current text
+  const es = new EventSource('/ctl/events?page=lobby&id=emotetext-dock-' + CH);
+  es.onmessage = (ev) => { try { if (JSON.parse(ev.data).cmd === 'emotetext-hello') send(); } catch {} };
+
+  try { input.value = localStorage.getItem(textKey) || ''; } catch {}
+  input.focus();
+  EmoteText.ready.then(() => send());
+})();
+</script>
+</body>
+</html>
