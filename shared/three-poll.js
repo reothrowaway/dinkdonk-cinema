@@ -26,7 +26,10 @@ export function pollPicture(source){
         remember(failed,url,performance.now()+10000);
         setTimeout(()=>rev++,10000);
       };
-      im.src=url;
+      // TMDB's CDN adds CORS headers only to requests that send an Origin and does not vary on it. The page's own
+      // poll screen shows the same URL as a CSS background first, so the cached copy has no CORS header and this
+      // crossOrigin load would be blocked (19 Dec 2026). A query of its own gives this load its own cache entry.
+      im.src=/^https?:/.test(url)?url+(url.includes('?')?'&':'?')+'cors=1':url;
     }
     remember(cache,url,im);
     if(im.complete&&im.naturalWidth)return im;
