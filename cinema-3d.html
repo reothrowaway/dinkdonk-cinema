@@ -912,6 +912,7 @@
     if (mopper) actors.push(mopper);
     try {
       const inHall = hall?.prepare(t);
+      if (threeWorld.holdDraw) return;   // a full-screen overlay covers the room: keep it running, skip drawing it
       threeWorld.draw(cam,scale,t);
       glDraws++;
       if (glDraws === 1 && loading && !q.has('loadingdemo')) {
