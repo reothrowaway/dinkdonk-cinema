@@ -1,0 +1,103 @@
+<!DOCTYPE html>
+<html>
+<head>
+<meta charset="utf-8">
+<!--
+  Drawn by the DGG Emote Text source in a hidden OBS browser. The plugin injects DGG's emotes.css (obs-browser's
+  "css" setting) and sends {text, style} as the "dggEmoteText" event when something changes and once a second.
+  Emotes sit directly in the .text node, as in DGG chat, so DGG's sprite animations and combo rules apply; size
+  comes from CSS zoom, so emotes that animate `transform` keep their size.
+-->
+<style>
+  html, body { margin: 0; width: 100%; height: 100%; background: transparent !important; overflow: hidden; }
+  #t { position: absolute; left: 0; right: 0; padding: 8px 12px; white-space: pre-wrap; word-break: break-word; }
+  #t:empty { display: none; }
+  .emote.et-e { display: inline-block; position: relative; vertical-align: middle; }
+  .emote.et-e, .emote.et-e::before, .emote.et-e::after { animation-iteration-count: infinite !important; }
+</style>
+<style id="loop"></style>
+</head>
+<body>
+<div id="t" class="text"></div>
+<script>
+(() => {
+  const t = document.getElementById('t');
+  let names = new Set(), heights = new Map(), lastKey = '', last = null;
+
+  // emote names and frame heights from the injected stylesheet; DGG's hover animations become endless loops
+  function scan() {
+    const loops = [];
+    for (const sheet of document.styleSheets) {
+      let rules; try { rules = sheet.cssRules; } catch { continue; }
+      for (const r of rules) {
+        const sel = r.selectorText || '';
+        let m = /^\.emote\.([A-Za-z0-9_-]+)$/.exec(sel);
+        if (m) {
+          names.add(m[1]);
+          const h = parseFloat(r.style.height);
+          if (h && !heights.has(m[1])) heights.set(m[1], h);
+          continue;
+        }
+        m = /^\.emote\.([A-Za-z0-9_-]+):hover$/.exec(sel);
+        if (!m || !r.style.animationName || r.style.animationName === 'none') continue;
+        const counts = (r.style.animationIterationCount || '').split(',').map((c) => c.trim());
+        const iter = counts.includes('infinite') ? counts.map((c) => (c === '1' ? '1' : 'infinite')).join(', ') : 'infinite';
+        loops.push(`.emote.et-e.${m[1]} { animation: ${r.style.animation} !important; animation-iteration-count: ${iter} !important; }`);
+      }
+    }
+    document.getElementById('loop').textContent = loops.join('\n');
+  }
+
+  function render(d) {
+    const s = d.style || {};
+    const size = Math.max(6, +s.size || 48);
+    Object.assign(t.style, {
+      fontFamily: `"${String(s.font || 'Arial').replace(/"/g, '')}", "Segoe UI", Arial, sans-serif`,
+      fontSize: size + 'px', lineHeight: 1.3,
+      fontWeight: s.bold ? 800 : 400, fontStyle: s.italic ? 'italic' : 'normal',
+      color: s.color || '#fff', textAlign: s.align || 'left', background: s.bg || 'transparent',
+      top: '', bottom: '', transform: '',
+    });
+    if (s.valign === 'bottom') t.style.bottom = '0';
+    else if (s.valign === 'center') { t.style.top = '50%'; t.style.transform = 'translateY(-50%)'; }
+    else t.style.top = '0';
+    const o = +s.outline || 0;
+    t.style.webkitTextStroke = o ? `${o}px ${s.outlineColor || '#000'}` : '';
+    t.style.paintOrder = 'stroke fill';
+    t.style.filter = s.shadow ? `drop-shadow(0 ${Math.max(2, size / 16)}px ${Math.max(2, size / 12)}px rgba(0,0,0,.7))` : '';
+
+    // emote height follows the text: a 32 px DGG emote at 48 px text and 100 % shows at 76 px
+    const zoom = (size / 20) * ((+s.emotePct || 100) / 100);
+    t.textContent = '';
+    const text = String(d.text || '');
+    if (!text.trim()) return;
+    for (const part of text.split(/(\s+)/)) {
+      const name = part.split(':')[0];   // "PEPE:wide" shows the plain emote
+      if (part && names.has(name)) {
+        const e = document.createElement('span');
+        e.className = 'emote et-e ' + name;
+        e.title = part;
+        e.style.zoom = zoom;
+        t.append(e);
+      } else if (part) t.append(document.createTextNode(part));
+    }
+  }
+
+  function apply(d) {
+    if (!names.size) scan();   // the plugin's CSS is injected after the page loads
+    const key = JSON.stringify(d) + '|' + names.size;
+    if (key === lastKey) return;   // the once-a-second repeat must not restart the animations
+    lastKey = key;
+    last = d;
+    render(d);
+  }
+
+  window.addEventListener('dggEmoteText', (e) => {
+    let d = e.detail;
+    if (typeof d === 'string') { try { d = JSON.parse(d); } catch { return; } }
+    if (d && typeof d === 'object') apply(d);
+  });
+})();
+</script>
+</body>
+</html>

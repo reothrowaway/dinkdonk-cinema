@@ -29,3 +29,18 @@ Not in the hosted edition or the zip (a local OBS tool for the owner).
 - Both shipped everywhere the same day: hosted deployed twice (all 15,236 files match ../dist/web by SHA-256 each
   time); zip rebuilt (2,098 MB) and smoke-tested on 18776 with a test relay on 18772 (the owner's services were off):
   41-46 in the lobby, 111-118 seated, no requests for local files.
+
+## 19 Dec 2026: DGG Emote Text as a native OBS plugin (Claude)
+Owner wanted it built into OBS, not a browser source; picked the hybrid: a native source "DGG Emote Text" plus a
+native Qt dock with DGG-style Tab completion, drawing through a private (hidden) obs-browser source that loads
+`obs-plugin/data/emote-text.html` with DGG's emotes.css injected (exact DGG animations and combos). Text and look go
+to the page with obs-browser's `javascript_event` proc (on change and once a second). Emote list straight from
+r2cdn.destiny.gg with WinHTTP (OBS ships Qt Network without a TLS plugin). Sources in `obs-plugin/`; builds inside
+obsproject/obs-plugintemplate (see obs-plugin/README.md). VS 2022 Build Tools (C++, SDK 26100, CMake) installed on C:
+with the owner's OK. Tested in a COPY of the portable QA OBS (32.2.2, websocket 4477, CDP 18779): source draws text +
+emotes, live look change, dock registered in the window layout. Dock Tab completion not driven (no UI automation).
+Found: a relative obs_module_file() path made obs-browser load http://absolute/data/... (fixed with an absolute path).
+Open: switching scene collections in the QA OBS crashed obs-shaderfilter (graphics thread, not this plugin); the dead
+process (PID 9220) still lingers and holds the QA OBS's CEF cache (next QA OBS start logs "CEF failed to initialize.
+Exit code: 21") and a copy of dgg-emote-text.dll in obs-portable/obs-plugins/64bit (delete it after a reboot).
+I removed two stale crash markers from obs-portable/config/obs-studio/.sentinel to get past the safe-mode prompt.
