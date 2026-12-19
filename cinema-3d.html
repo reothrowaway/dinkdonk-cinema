@@ -661,6 +661,7 @@
   const wantWorld = q.get('glroom') !== '0';
   const XMAS = q.get('xmas') !== '0';
   const modelRoom = q.get('plate') !== '1';
+  let localView;
   let threeWorld = null, pendingFlight = null, hall = null;
   const bothRooms = modelRoom && q.get('model') !== 'p1';
   // A context reload is specific to this source. The shared record owns
@@ -863,7 +864,10 @@
         if (pendingCut) { hall.cut(pendingCut); pendingCut = null; }
       }
       window.__threeRoom = threeWorld;
-      if (hall && !window.obsstudio && !window.DD_WEB && ['127.0.0.1','localhost'].includes(location.hostname)) import('./local/fps/fps.js').then(m => m.attach?.(() => [...figures, ...Object.values(staff)], name => isYee(name))).catch(() => {});
+      if (hall && !window.DD_WEB && !new URLSearchParams(location.search).has('k') && ['127.0.0.1','localhost'].includes(location.hostname)) {
+        import('./local/addons.js').then(m => m.screen(() => [...figures, ...Object.values(staff)], name => isYee(name)))
+          .then(view => { localView = view; }).catch(() => {});
+      }
       // Only the plate renderer needs the legacy street sheets before reveal.
       if (loading && !modelRoom) preloadStreet();
       if (hall) hall.win.addEventListener('keydown', panelKey, true);
@@ -8329,6 +8333,7 @@ void main() {
     }
   }
   function control(c) {
+    if (c.cmd === 'local' && c.id === pageId) return localView?.command(c);
     if ((c.cmd !== 'gag' || !inRoom()) && ['follow','random','next','wide','pollzoom','peek','gag','fly','reeducate','movie','phase','zoom'].includes(c.cmd)) lobbyEvents?.interrupt('panel ' + c.cmd);
     const now = performance.now();
     const key = typeof c.nick === 'string' ? c.nick.trim().toLowerCase() : '';
@@ -8565,7 +8570,7 @@ void main() {
       const f = director.follow;
       // obs: this screen is the OBS source (the panel shows it before a bigger preview tab)
       const body = { id: pageId, page: 'lobby', ts: Date.now(), size: [innerWidth, innerHeight], obs: !!window.obsstudio,
-        world: bothRooms ? worldState() : undefined,
+        world: bothRooms ? worldState() : undefined, local: localView?.status(),
         timedShow: lobbyEvents && eventShowState(lobbyEvents.status()),
         settings: currentSettings(), urlSettings,   // the panel shows what this screen uses, and its URL's values
         director: { on: director.on, every: director.every, zoom: director.zoom, wantNext: director.wantNext,

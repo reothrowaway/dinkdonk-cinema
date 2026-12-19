@@ -622,6 +622,10 @@
 (() => {
   'use strict';
   const $ = (id) => document.getElementById(id);
+  let localPanel;
+  if (!window.DD_WEB && !new URLSearchParams(location.search).has('k') && ['127.0.0.1','localhost'].includes(location.hostname)) {
+    import('./local/addons.js').then(m => m.panel()).then(render => { localPanel = render; }).catch(() => {});
+  }
   let controlVersion = 0;
   const send = (cmd) => {
     const page = cmd.page || $('page').value;
@@ -1170,6 +1174,7 @@
     // preview tab (a 4K monitor) used to win and the panel showed its chatters and director state, not the stream's
     const preferred = list => list.sort((a, b) => (b.obs === true) - (a.obs === true) || b.size[0] * b.size[1] - a.size[0] * a.size[1])[0];
     const s = preferred(screens);
+    localPanel?.(all);
     // Each world posts two records. Camera commands go to its lobby stream,
     // even from the auditorium card. Never send them to a preview as well.
     const pair = s?.world?.id ? all.filter(x => x.world?.id === s.world.id) : [];
