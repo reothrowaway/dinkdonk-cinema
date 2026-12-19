@@ -301,6 +301,7 @@
     // Eviction costs a repaint, never a lost frame. Shots have a smaller budget.
     const maxBytes = (size ? 32 : 512) * 1024 * 1024;
     const cache = new Map();
+    let api = null;   // the returned atlas; api.onPaint (optional) sees each cell's pixels as they are uploaded
     let cachedBytes = 0;
     const infos = new Map();
     const jobs = [];
@@ -468,6 +469,7 @@
           gl.bindTexture(gl.TEXTURE_2D, tex);
           if (!dynamic) {
             const pixels = raster(pose);
+            api?.onPaint?.(info, index, pixels.data, width, 0, 0, false);
             gl.pixelStorei(gl.UNPACK_PREMULTIPLY_ALPHA_WEBGL, true);
             try { gl.texSubImage2D(gl.TEXTURE_2D, 0, slot.x, slot.y, gl.RGBA, gl.UNSIGNED_BYTE, pixels); }
             finally { gl.pixelStorei(gl.UNPACK_PREMULTIPLY_ALPHA_WEBGL, false); }
@@ -485,6 +487,7 @@
             }
           }
           if (!job.seek && !retain()) cache.set(pose, levels);
+          api?.onPaint?.(info, index, levels[0], width, pad, pad, true);
           for (let l = 0; l <= LEVELS; l++) {
             gl.texSubImage2D(gl.TEXTURE_2D, l, (slot.x - pad) >> l, (slot.y - pad) >> l,
               width >> l, heightPx >> l, gl.RGBA, gl.UNSIGNED_BYTE, levels[l]);
@@ -611,7 +614,9 @@
       dead = true; jobs.length = 0; cache.clear(); cachedBytes = 0;
       gl.deleteTexture(tex);
     }
-    return { tex, info, ensure, custom, frameOf, flushMips, cellCoverage, dispose, entries: infos, side: ATLAS,
+    // onPaint(info, frameIndex, rgba, rowWidth, x, y, premultiplied): optional, off unless a page sets it. The cell is
+    // cellW x cellH at (x, y) in rgba; copy it during the call (the buffer is reused).
+    return api = { tex, info, ensure, custom, frameOf, flushMips, cellCoverage, dispose, entries: infos, side: ATLAS, onPaint: null,
       stats: () => ({ entries: infos.size, cachedBytes, scratch: cv.width * cv.height * 4, full, used: ay + rowH }) };
   }
   function probeCheck(names, sleepers) {
