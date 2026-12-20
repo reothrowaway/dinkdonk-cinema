@@ -605,3 +605,15 @@ onto real walls; ripples read as ring outlines in a still - check they stay soft
     the curb, slush in the tyre tracks, dirty grey edges), draft, then Blender in the lobby's camera and lighting;
     check whether the clumps are in the lobby pack or drawn by the page first.
     STATUS 20 Dec 2026 (later): 100 LIVE everywhere (owner: "Build as drafted"; Astra job 93, Opus review PASS).
+109. Owner 20 Dec 2026 (queued, "after all sessions are done"; storyboarded, not started): **City view** in the lobby.
+    A toggle on the control panel's Lobby card zooms the camera out so much more of the city shows; the lobby stays in
+    the middle at about 10% of the screen. The zoom-out stays until it is toggled off ("the zoom out stays, it's like
+    a toggle on the control panel"); it is not a timed director shot. Storyboard: wide shot (lobby ~65%) -> smooth
+    pull back (3-4 s) -> City view held -> toggle off pushes back in to the wide shot. Camera: the lobby camera is
+    orthographic, so the view's `height` grows about 2.7x (`rig.flyTo` in shared/three-model.js already animates
+    it); Claude does the panel toggle, camera and director handling. City: the lobby GLB has only a thin skyline strip
+    beyond today's frame (NOTES-65: a close roof angle shows its edges), so roughly 8x more ground has to be built
+    (blocks, roofs, streets, traffic, lit windows, snow), cheap enough for a full screen of city. Visual work (Astra,
+    design workflow): labelled box blockout from the City view camera first, styled draft after the owner approves
+    the layout, then Blender. Open: what the director's follows do while City view is on; name tags and bubbles at
+    full size so chat stays readable.
