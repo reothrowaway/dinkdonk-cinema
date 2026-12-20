@@ -638,3 +638,7 @@ onto real walls; ripples read as ring outlines in a still - check they stay soft
     about 200% more of the fog/haze the storm puts on the street, and that fog everywhere outside, above the
     buildings too, "when you can barely see like 2 feet ahead of you". Panel: Weather > Snowfall gets the new choice.
     Visual work (Astra, after queue 110), lobby wide and close zooms; keep the room readable inside the glass.
+113. Owner 20 Dec 2026 (screenshot roxy3d/three/p94a/owner-tree-dark-branches.png in ../standby-astra94; not
+    started): the lobby Christmas tree, close zoom, has flat black branch shapes sticking out on its left side (no
+    texture or light, hard stair-step edges) between the lit branches. Make every branch look like the rest of the tree
+    (needles, lit like the others) at close zoom. Visual work, Astra, in the batch with 110-112.
