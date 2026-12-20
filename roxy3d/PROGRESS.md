@@ -6045,3 +6045,6 @@ No shared code edits, speed tests, commit or deployment.
   to 3 subdued bubbles (opacity .78) stay, placed with the shot camera (three-shots.js DD_AUD.shotProject); checked
   T1 -> T2 -> hold -> T3 on a test server, a bubble shows over its speaker in the hold. Queue 98 (standee) by Astra
   job 92, merged the same day. Queue 100 (living windows): Astra's stage 1 draft waits for the owner.
+- 20 Dec 2026 (Claude): the owner meant PARDNER and YEEHAW (queue 96). Both measure 100 x 32 in the page (room for the
+  gun animation): 47 % height before today, 77 % with the 2.4:1 limit. The limit is 3.2:1 now (lobby max width 160 px,
+  auditorium 144 x K): full 50 px height, like PEPE and WEOW.
