@@ -630,3 +630,11 @@ onto real walls; ripples read as ring outlines in a still - check they stay soft
     and the slush chips read as flat white cut-outs lying on it. Make the wet asphalt hold up at the director's close
     zooms (finer detail, no visible blocks or stretching) and give the chips some thickness and soft edges. Visual
     work: Astra, same session as job 94 (shared/three-lights.js street shader, shared/three-model.js slush).
+111. Owner 20 Dec 2026 (screenshot roxy3d/three/p94a/owner-roof-santa.png in ../standby-astra94; not started): the
+    rooftop Santa with his sleigh and reindeer (on the roof behind the DINK DONK sign) is drawn over the falling snow:
+    the flakes go behind him. They should fall in front. Same for the snowman on the street. Check every outdoor
+    page-drawn actor (train, icicles, roof Santa, snowman ...) against the snowfall's draw order and depth.
+112. Owner 20 Dec 2026: one more snowfall kind, "Blizzard" (or "Heavy blizzard"): the Snowstorm he likes, but with
+    about 200% more of the fog/haze the storm puts on the street, and that fog everywhere outside, above the
+    buildings too, "when you can barely see like 2 feet ahead of you". Panel: Weather > Snowfall gets the new choice.
+    Visual work (Astra, after queue 110), lobby wide and close zooms; keep the room readable inside the glass.
