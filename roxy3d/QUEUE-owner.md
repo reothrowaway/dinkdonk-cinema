@@ -545,3 +545,9 @@ onto real walls; ripples read as ring outlines in a still - check they stay soft
     zooms during the fades); then bisect against today's changes (Blender poll screen 33d80c00, lobby items db651e92,
     retired packs e6cc8643, auditorium draft 15 24ee91e6; backups in backups/2026-11-29-*) and the cinema filters.
     Fix the cause without lowering the render resolution; compare before/after at wide and close framing.
+96. Owner 20 Dec 2026 ("you don't have to do this right now"): some emotes show at about half size because they are
+    too horizontal (wide emotes fitted by width); make them read as big as the other emotes. 3D world, both rooms.
+    (Spoken; he said "the partner and emotes", meaning to be confirmed.)
+97. Owner 20 Dec 2026: zooming in on the lobby sometimes breaks the street marquee's layering and its transparency.
+    Reproduce with real chat at several zoom levels, find the cause (draw order / blending), fix without lowering the
+    render resolution, compare wide and close.
