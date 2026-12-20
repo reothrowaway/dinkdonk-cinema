@@ -335,7 +335,7 @@ export const nightShader=`
    float bulbsAt=(u-7.35)*(23./4.30);
    float gapToBulb=fract(bulbsAt+.5)-.5;
    float strand=exp(-19.*gapToBulb*gapToBulb);
-   float lamp=exp(-3.9*abs(u-5.06));
+   float lamp=exp(-3.9*abs(u-5.06))+exp(-4.3*abs(u+4.35));
    float sill=exp(-11.*abs(fract((pane-3.)/.83)-.5));
    float edge=exp(-.51*(z-10.6));
    float sky=exp(-1.8*abs(z-12.));
@@ -380,18 +380,25 @@ export const nightShader=`
    }
    float surface=.66;
    #ifdef FINISH_asphalt
-     // Compacted snow survives between the dark wheel paths. The ridges
-     // follow the rows of modeled clumps, with a ragged, feathered edge.
-     float run=z+.021*sin(3.*p.x)+.014*patchy+.036*grit;
-     float center=(run-11.94)*4.42;
-     float shoulder=(run-10.96)*8.2;
-     float outer=(run-12.75)*9.1;
+     // Polished wet tracks follow the two wheel pairs. Keep the light
+     // returns narrow in the tracks and break up the snow between them.
+     float run=z+.014*sin(3.*p.x)+.009*patchy+.014*grit;
+     float lane=min(abs(run-11.),abs(run-12.75));
+     float track=1.-smoothstep(.082,.18,abs(lane-.32));
+     float center=(run-11.96-.034*patchy)*mix(5.,10.,.5+.25*patchy);
+     float shoulder=(run-11.)*10.;
+     float outer=(run-12.75)*12.;
      float slush=exp(-center*center)+.46*exp(-shoulder*shoulder)+.52*exp(-outer*outer);
-     float ice=.77+.14*patchy+.27*grit+.08*r;
-     float broken=smoothstep(.55,.995,ripple(floor(p.xz*vec2(29.,56.))));
-     vec3 crust=vec3(.11,.11,.119)+.36*light;
-     base+=crust*slush*max(.1,ice)*(.68+.9*broken);
-     surface*=1.-.44*slush;
+     float crushed=slush*(1.-track)*smoothstep(-.94,.76,patchy+.65*grit+.18*r);
+     base*=mix(.45,.14,track);
+     base+=crushed*(vec3(.060,.061,.071)+.18*light)*(.78+.36*grit);
+     float pool=smoothstep(-.55,1.42,patchy+.22*r+.65*grit);
+     wet=mix(.63*wet,.39+.36*pool+.12*grit,track);
+     surface=mix(.46,.51+.48*pool,track)*(1.-.56*crushed);
+     light*=vec3(1.,.86,.68);
+     light+=vec3(1.,.54,.21)*(.32*lamp+.19*exp(-6.*abs(u-1.42)));
+     light*=.66+.34*pool;
+     beamLight*=.73+.63*track;
    #endif
    #ifdef FINISH_walksnow
      // Dry snow banks receive spill and shadows, without a polished reflection.
@@ -639,38 +646,41 @@ export function driftMaterial(lights){
     defines:{FINISH_walksnow:1},
     vertexShader:`
       varying vec3 site,slope;
-      varying float ao;
-      #ifndef USE_INSTANCING
-        attribute float shelter;
-      #endif
+      varying vec2 bank;
+      attribute vec2 shelter;
       void main(){
-        #ifdef USE_INSTANCING
-          vec3 radii=vec3(instanceMatrix[0].x,instanceMatrix[1].y,instanceMatrix[2].z);
-          site=(instanceMatrix*vec4(position,1.)).xyz;
-          slope=normal/radii;
-          ao=1.;
-        #else
-          site=position;
-          slope=normal;
-          ao=shelter;
-        #endif
+        site=position;
+        slope=normal;
+        bank=shelter;
         gl_Position=projectionMatrix*modelViewMatrix*vec4(site,1.);
       }`,
     fragmentShader:nightShader+`
       varying vec3 slope;
-      varying float ao;
+      varying vec2 bank;
       void main(){
         vec3 p=site;
         float x=p.x,z=p.z;
-        bool clump=z>10.82&&z<13.2;
+        float ao=bank.x;
+        bool clump=bank.y<-.5;
         bool farBank=z>=13.2;
         vec3 n=normalize(slope);
         float fold=sin(23.*x+7.*z+2.*sin(16.*z))+sin(31.*z+3.*sin(14.*x+p.y*8.));
         vec2 uv=vec2(x-.53*z,p.y-.58*z);
         float grit=ripple(floor(uv*193.))-.5;
         float cap=smoothstep(-.12,.93,n.y+.066*fold);
-        float bed=smoothstep(.011,clump?.072:.185,p.y);
-        float dust=.97+.073*fold+.14*grit;
+        float bed=smoothstep(.006,clump?.042:.21,p.y+.012*fold);
+        // Use the fine face grain on steep banks. A horizontal texel
+        // stretches into a vertical stripe down the blade cut.
+        float salt=clump?ripple(floor(p.xz*vec2(43.,61.))):.5+grit;
+        float facing=max(0.,farBank?-n.z:n.z);
+        // Spray soils the road face above the compacted lower band.
+        // Leave the cap clean, including where a lamp hits the crest.
+        float level=bank.y+.041*fold+.028*grit;
+        float crushed=1.-smoothstep(.28,.44,level);
+        float skirt=1.-smoothstep(.34,.85,level);
+        float spray=smoothstep(.04,.77,facing)*(1.-smoothstep(.69,.98,level));
+        float dirt=clump?.59*(1.-bed):clamp(.91*skirt+.62*spray+.19*(1.-cap),0.,1.);
+        float dust=1.+.069*fold+.22*grit+.18*(salt-.5);
         float key=smoothstep(-.39,.92,dot(n,vec3(.37,.74,-.55))+.063*fold);
         vec3 sky=vec3(.15,.18,.239)*(.64+.54*cap);
         vec3 warm=frontage(x,z);
@@ -684,12 +694,20 @@ export function driftMaterial(lights){
         }
         vec3 color=sky+warm*(.046+.93*key);
         if(clump){
-          color=.43*sky+vec3(.084,.059,.03)*key+warm*(.024+.34*key);
+          color=.72*sky+vec3(.155,.105,.069)*key+warm*(.024+.32*key);
           color=street(p,color);
         }
         float glint=crystals(uv)*(.46+key+cap);
-        color*=dust*ao*(.24+.76*bed);
-        color+=vec3(1.,.93,.84)*glint*(1.6+3.4*warm.r)*bed;
+        // A dirty compressed base, cooler broken faces and a clean cap.
+        color*=dust*ao*mix(vec3(1.23,1.19,1.21),vec3(.39,.29,.19),dirt);
+        if(!clump){
+          vec3 soil=vec3(.088,.064,.047)*(.96+.32*grit+.104*fold);
+          soil+=warm*vec3(.069,.052,.034)*key;
+          color=mix(color,soil*ao,.92*dirt);
+          color*=1.-.66*crushed;
+          glint*=1.-dirt;
+        }
+        color+=vec3(1.,.93,.84)*glint*(.27+.62*warm.r)*bed;
         gl_FragColor=vec4(color,1.);
         #include <tonemapping_fragment>
         #include <colorspace_fragment>

@@ -18,45 +18,158 @@ export function floor(x,y,stand=0,out=new V()){
 }
 
 
-// Sample the upper envelope of the two overlapping rows at each curb.
-// A soft maximum fills sharp creases without flattening the individual tops.
-function bankGeometry(banks){
-  const step=48,positions=[],occlusion=[],indices=[];
-  for(const z0 of [9.92,13.16]){
-    const row=banks.filter(b=>b.c.z>z0&&b.c.z<z0+1);
+// Sample the exported footprints once, preserving gaps at the stop and
+// doors. The plow leaves high fractured banks and much lower, dragged
+// strips between wheel paths. Both share the street's lighting.
+function driftGeometry(piles,road,flecks=[]){
+  const step=40,positions=[],occlusion=[],indices=[];
+  function hash(x,z){
+    let h=Math.imul(x,374761393)+Math.imul(z,668265263);
+    h=Math.imul(h^(h>>>13),1274126177);
+    return ((h^(h>>>16))>>>0)/2147483648-1;
+  }
+  // Linear interpolation leaves creases along the chopped faces.
+  function noise(x,z){
+    const i=Math.floor(x),j=Math.floor(z),u=x-i,v=z-j;
+    return (1-v)*((1-u)*hash(i,j)+u*hash(i+1,j))+
+      v*((1-u)*hash(i,j+1)+u*hash(i+1,j+1));
+  }
+  // Rounded Voronoi blocks with recessed seams. Give each block its own
+  // level so only a few large fragments break the silhouette.
+  function block(x,z){
+    let first=Infinity,second=Infinity,level=0;
+    for(let i=Math.floor(x)-1;i<=Math.floor(x)+1;i++){
+      for(let j=Math.floor(z)-1;j<=Math.floor(z)+1;j++){
+        const dx=x-i-.5-.37*hash(i,j),dz=z-j-.5-.37*hash(j+17,i);
+        const d=dx*dx+dz*dz;
+        if(d<first){
+          second=first;first=d;level=hash(i+43,j-21);
+        }else second=Math.min(second,d);
+      }
+    }
+    const edge=T.MathUtils.smoothstep(second-first,0,.24);
+    return edge*(.7+.55*level)-.48-.2*first;
+  }
+  for(const z0 of road?[10.65,11.55,12.4]:[9.86,13.08]){
+    const span=road ? .74 : 1.13;
+    const row=piles.filter(b=>b.c.z>z0&&b.c.z<z0+span);
     if(!row.length)continue;
     const x0=Math.floor(Math.min(...row.map(b=>b.c.x)))-1;
     const width=(Math.ceil(Math.max(...row.map(b=>b.c.x)))+1-x0)*step+1;
-    const heights=new Float32Array(width*(step+1)).fill(-.032);
+    const depth=Math.ceil(span*step);
+    const heights=new Float32Array(width*(depth+1)).fill(-.032);
+    const chips=new Float32Array(heights.length).fill(-.032);
     for(const {c,r} of row){
-      const u=(c.x-x0)*step,v=(c.z-z0)*step,a=r.x*step,b=r.z*step;
-      for(let j=Math.max(0,Math.floor(v-1.25*b));j<=Math.min(step,v+1.25*b);j++){
-        for(let i=Math.floor(u-1.25*a);i<=u+1.25*a;i++){
-          const s=1-((i-u)/a)**2-((j-v)/b)**2;
-          if(s<-.4)continue;
-          const h=c.y+r.y*(s>.16?Math.sqrt(s):.2+1.25*s);
-          const k=j*width+i,old=heights[k],blend=Math.max(0,.068-Math.abs(h-old));
-          heights[k]=Math.max(h,old)+blend*blend/(4*.068);
+      const chip=!road&&r.y<.115;
+      const spread=road?noise(2.7*c.x,c.z*4):0;
+      const u=(c.x-x0)*step,v=(c.z-z0+.048*noise(c.x*2.1,c.z))*step;
+      const a=r.x*step*(road?1.46+.69*spread:1.13);
+      const b=r.z*step*(road?1.05+.51*spread:chip?1.6:1.14);
+      for(let j=Math.max(0,Math.floor(v-1.4*b));j<=Math.min(depth,v+1.4*b);j++){
+        for(let i=Math.max(0,Math.floor(u-1.4*a));i<=Math.min(width-1,u+1.4*a);i++){
+          const dx=Math.abs((i-u)/a),dz=Math.abs((j-v)/b),k=j*width+i;
+          if(chip){
+            // Roll small fragments into the curb. Never run the bank
+            // displacement over a chip only two samples across.
+            const dome=Math.max(0,1-.64*(dx*dx+dz*dz));
+            const peak=Math.min(.061,.012+.49*r.y);
+            chips[k]=Math.max(chips[k],(peak+.018)*dome*dome-.018);
+            continue;
+          }
+          const s=1-Math.sqrt(dx*dx+dz*dz);
+          const h=c.y+r.y*(road ? .55 : 1.16)*Math.min(.9,1.63*s);
+          heights[k]=Math.max(h,heights[k]);
         }
       }
     }
+    // Long tilted slabs where the blade packed a solid section. Keep
+    // them on existing snow, well clear of boarding and doorway gaps.
+    // Each entry gives center, half length, crest height and tilt.
+    const slabs=z0<12
+      ? [[-3.46,.86,.35,.055],[-.96,.47,.29,-.034],[4.28,.78,.37,-.057],
+         [6.63,.37,.31,.043],[11.52,1.03,.34,.062],[15.94,.52,.33,-.04]]
+      : [[-4.5,.83,.31,-.043],[.21,.69,.36,.065],[3.14,.42,.29,-.027],
+         [5.06,1.07,.37,-.061],[8.95,.58,.33,.041],[13.2,.92,.35,-.056]];
     const offset=positions.length/3;
-    for(let j=0;j<=step;j++)for(let i=0;i<width;i++){
-      const k=j*width+i,h=heights[k],x=x0+i/step,z=z0+j/step;
-      const flake=.004*Math.sin(43*x+18*z)*Math.sin(34*z-19*x);
-      positions.push(x,h+flake,z);
+    for(let j=0;j<=depth;j++)for(let i=0;i<width;i++){
+      const k=j*width+i,base=heights[k];
+      if(base<=-.032){heights[k]=chips[k];continue;}
+      const x=x0+i/step,z=z0+j/step;
+      if(road){
+        const rut=noise(x*6,z*23);
+        const patch=noise(3.2*x,8*z);
+        heights[k]=base+.024*rut+.039*patch+.011*hash(i,j)-.018;
+      }else{
+        const slab=block(2.46*x+z*.8,3.8*z-.45*x);
+        const cut=block(6.7*x-2.2*z,8.4*z+2.7*x);
+        const broken=noise(1.34*x+z0,z0);
+        let h=base*(.68+.37*broken)+.107*slab+.046*cut+.012*hash(i,j);
+        const cross=z-z0-.55;
+        for(const [center,half,crest,tilt] of slabs){
+          const u=(x-center+.34*cross)/half;
+          if(Math.abs(u)>1.15)continue;
+          // Sheared ends, a broad top and small fractures along the lip.
+          const side=Math.abs(cross+.038*u)*3.65;
+          const edge=Math.max(Math.abs(u),side)+.084*cut;
+          const face=1-T.MathUtils.smoothstep(edge,.63,1.09);
+          const fill=face*T.MathUtils.smoothstep(base,.005,.115);
+          const top=crest+tilt*u-.095*cross+.031*cut+.018*slab;
+          h+=fill*(top-h);
+        }
+        heights[k]=Math.max(chips[k],Math.min(.38,h));
+      }
+    }
+    // Soften the top and the edges of each small chip in both axes.
+    if(!road){
+      const raw=heights.slice();
+      for(let j=1;j<depth;j++)for(let i=1;i<width-1;i++){
+        const k=j*width+i;
+        const sides=raw[k-1]+raw[k+1]+raw[k-width]+raw[k+width];
+        const corners=raw[k-width-1]+raw[k-width+1]+raw[k+width-1]+raw[k+width+1];
+        heights[k]=.4*raw[k]+.11*sides+.04*corners;
+      }
+    }
+    // Normalize the road grime against the local crest. The same lower
+    // third stays dark on both broken fragments and the tallest slabs.
+    const crest=new Float32Array(width).fill(.115);
+    if(!road)for(let k=0;k<heights.length;k++){
+      const i=k%width;
+      crest[i]=Math.max(crest[i],heights[k]);
+    }
+    for(let j=0;j<=depth;j++)for(let i=0;i<width;i++){
+      const k=j*width+i,h=heights[k];
+      const x=x0+(i+.29*hash(i,j))/step,z=z0+(j+.29*hash(j,i+31))/step;
+      positions.push(x,h,z);
       // Nearby higher lobes shelter the valleys from the sky.
-      const ridge=(d)=>Math.max(0,(heights[k-d]+heights[k+d])*.5-h);
-      const shade=i>3&&i<width-4&&j>3&&j<step-3?ridge(4)+ridge(4*width):0;
-      occlusion.push(1-Math.min(.47,6*shade));
+      const ridge=d=>Math.max(0,(heights[k-d]+heights[k+d])*.5-h);
+      const shade=i>3&&i<width-4&&j>3&&j<depth-3?ridge(4)+ridge(4*width):0;
+      const peak=i>2&&i<width-3?Math.max(crest[i],.86*crest[i-3],.86*crest[i+3]):crest[i];
+      occlusion.push(1-Math.min(.68,6.7*shade),road?-1:h/peak);
       if(!i||!j||Math.max(h,heights[k-1],heights[k-width],heights[k-width-1])<0)continue;
       const a=offset+k,b=a-width;
       indices.push(b-1,a-1,b,b,a-1,a);
     }
   }
+  // Replace the export's six-sided scatter with irregular, low remnants
+  // in the gaps. Leave four clean wheel paths at the traffic axle offsets.
+  for(const {c,r} of flecks){
+    const x=c.x,z=c.z;
+    const lane=Math.min(Math.abs(z-11),Math.abs(z-12.75));
+    const a=r.x*(.72+.35*hash(x*791,z*143)),b=r.z*.93;
+    if(Math.abs(lane-.32)<.16+b||hash(x*197,z*501)>-.34)continue;
+    const start=positions.length/3;
+    positions.push(x,.015+1.12*r.y,z);occlusion.push(.91,-1);
+    for(let i=0;i<9;i++){
+      const angle=(i+.23*hash(start,i))*2*Math.PI/9;
+      const reach=.93+.32*hash(i,start);
+      positions.push(x+a*reach*Math.cos(angle),.012,z+b*reach*Math.sin(angle));
+      occlusion.push(.63,-1);
+      indices.push(start,start+1+(i+1)%9,start+1+i);
+    }
+  }
   const geo=new T.BufferGeometry();
   geo.setAttribute('position',new T.Float32BufferAttribute(positions,3));
-  geo.setAttribute('shelter',new T.Float32BufferAttribute(occlusion,1));
+  geo.setAttribute('shelter',new T.Float32BufferAttribute(occlusion,2));
   geo.setIndex(indices);
   geo.computeVertexNormals();
   return geo;
@@ -72,7 +185,7 @@ function roundSnow(root,lights){
     return v.parent;
   }
   root.traverse(o=>{
-    if(!o.isMesh||!/^doors-[5678]-solid$/.test(o.material.name))return;
+    if(!o.isMesh||!/^doors-(?:[5678]|21)-solid$/.test(o.material.name))return;
     if(!o.userData.walkable&&o.parent.name!=='Static')return;
     const g=o.geometry,idx=g.index?.array,p=g.attributes.position;
     if(!idx)return;
@@ -102,15 +215,20 @@ function roundSnow(root,lights){
     if(!top.box){top.box=new T.Box3();groups.push(top);}
     top.box.expandByPoint(v);
   }
-  const shapes=[],banks=[];
+  const shapes=[],banks=[],flecks=[];
   for(const group of groups){
     const box=group.box,c=box.getCenter(new V()),r=box.getSize(new V()).multiplyScalar(.5);
+    if(c.z>10.62&&c.z<13.51&&Math.abs(box.min.y-.013)<.00001&&box.max.y<.026&&r.y>0&&r.x<.12&&r.z<.06){
+      group.snow=true;
+      flecks.push({c,r});
+      continue;
+    }
     // Snow rings share a bed at .012 and an elliptical footprint. Exclude
     // curbstones, poles, fence feet and the flat scatter on the road.
     if(Math.abs(c.y-.012)>.0001||r.y<.02||r.x<=0||Math.abs(r.z/r.x-.5847)>.002)continue;
     group.snow=true;
     if(c.z<10.82||c.z>13.2)banks.push({c,r});
-    else shapes.push(new T.Matrix4().makeScale(r.x,r.y,r.z).setPosition(c));
+    else shapes.push({c,r});
   }
   if(!shapes.length||!banks.length)return;
   for(const {g,idx,refs} of parts){
@@ -123,12 +241,10 @@ function roundSnow(root,lights){
     }
     if(n<idx.length)g.setIndex(new T.BufferAttribute(keep.subarray(0,n),1));
   }
-  const cap=new T.SphereGeometry(1,18,8,0,Math.PI*2,0,Math.PI*.53);
   const mat=driftMaterial(lights);
-  const drifts=new T.Mesh(bankGeometry(banks),mat);
+  const drifts=new T.Mesh(driftGeometry(banks,false),mat);
   drifts.name='CurbBanks';
-  const snow=new T.InstancedMesh(cap,mat,shapes.length);
-  shapes.forEach((m,i)=>snow.setMatrixAt(i,m));
+  const snow=new T.Mesh(driftGeometry(shapes,true,flecks),mat);
   snow.name='StreetDrifts';
   root.add(snow,drifts);
 }
