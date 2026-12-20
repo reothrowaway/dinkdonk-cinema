@@ -406,10 +406,12 @@ function rig(camera,cal,canvas,free){
     if(!manual){
       floor(cam.x,cam.y,0,shot.target);
       // Look down the stall aisle on the directed follow. Leave orbit and flights alone.
+      shot.height=height/cam.z;
       shot.position.copy(back);
       shot.position.y += (cam.stallLift || 0) * .92;
-      shot.position.setLength(distance).add(shot.target);
-      shot.height=height/cam.z;
+      // City view (queue 109): a wide orthographic view reaches ground in front of the camera's usual spot, so the
+      // camera backs off along its own axis (same framing) to keep the near streets in front of the near plane.
+      shot.position.setLength(Math.max(distance,.9*shot.height+12)).add(shot.target);
       shot.perspective=0;
     }else if(flight){
       const {from,to,ms,start}=flight;
@@ -420,6 +422,7 @@ function rig(camera,cal,canvas,free){
       if(u===1)flight=null;
     }
     const {position,target,height:h,perspective:p}=shot;
+    if(p<.01)camera.far=Math.max(cal.far,position.distanceTo(target)+.9*h+60);   // City view: reach the far blocks
     camera.position.copy(position);
     camera.lookAt(target);
     camera.updateMatrixWorld();
