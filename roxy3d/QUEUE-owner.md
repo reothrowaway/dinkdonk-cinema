@@ -565,3 +565,7 @@ onto real walls; ripples read as ring outlines in a still - check they stay soft
     light. Only lights on/off and a TV exist today. Visual work: Astra's (design workflow), Claude wires it in.
     The same review: the other old leftovers don't matter (owner): items 48, 62, 65 (the canvasser), 70 and 87 are
     dropped.
+101. Owner 20 Dec 2026: during the auditorium screen shots (T1/T2/T3, the shots where the cinema screen fills about
+    three quarters of the frame and the audience's emotes sit along the bottom), the regular chat bubbles should
+    still show, more subdued: at most two or three at a time. Today a shot turns bubbles off (`shotsActive` in
+    shared/three-aud-life.js, "no glow/beam/dust, no bubbles"). Check every shot that shows the audience.
