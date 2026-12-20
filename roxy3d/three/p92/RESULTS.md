@@ -27,3 +27,22 @@ GPU at full power throughout: about 1,600-1,680 MHz at the 75 W cap.
 4. Lobby: the hidden auditorium's simulation (`three-aud-life.js` stepCamera, style, step, tick) is ~7% of page JS
    while the viewer is in the lobby.
 5. Noise, not the page: 502s are dinkdonk.mov not answering (`dinkdonk.mov: fetch failed`), one CDN image timed out.
+
+## Follow-up the same day: keeping emote poses in the free part of the sheet (not shipped)
+
+Owner: "Fix it here". Probe (30 s, auditorium, real chat): the 4096² sheet was only ~23 % used (931 rows) while 10
+long animated emotes (630 frames) streamed ~200 poses/s (54 MB/s). Candidate in worktree `../standby-perf93`
+(branch fix/aud-uploads, uncommitted): `gl-emotes.js` keeps poses in the same sheet up to 2,900 rows
+(`?emoteretain=0` = old). Back-to-back probe: 987 -> 674 upload calls/s, 54 -> 36 MB/s (-33 %); the loops don't fit
+whole, so the rest still streams.
+
+| Tour (uncapped, aud) | texSubImage2D share | bufferData share | Frame p99 by window |
+|---|---|---|---|
+| p92-aud (old, 16:15) | 29 % | 5.6 % | 36-95 ms everywhere |
+| p93-aud-retain (17:00) | 12 % | 2.6 % | 42-77 first minute, 12-30 film/T1-T3 |
+| p93-aud-base (old, 17:06) | 10 % | 1.6 % | 33-60 first minute, 11-17 lights, 13-40 film/T1-T3 |
+
+The old code alone went from 29 % to 10 % upload time within an hour: the cost depends on which animated emotes the
+room holds at the moment, and that swing is bigger than the candidate's effect. No frame-time gain shown, so not
+promoted. GPU per frame unchanged (~7 ms). The seat-card `bufferData` cost follows the upload volume (same command
+transfer path), not a separate problem.
