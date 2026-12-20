@@ -9872,7 +9872,7 @@ void main() {
   function renderPollScreen() {
     const d = pollScreen.draft;
     const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (ch) => `&#${ch.charCodeAt(0)};`);
-    const logo = '<img class="pscr-logo" src="https://cdn.dinkdonk.mov/images/DinkDonk.png" alt="" onerror="this.remove()">';
+    const logo = '<img class="pscr-logo" src="/ext/img?u=https%3A%2F%2Fcdn.dinkdonk.mov%2Fimages%2FDinkDonk.png" alt="" onerror="this.remove()">';
     if (!d) {
       pollScreen.img.innerHTML = `<div class="pscr-top">${logo}<div class="pscr-kick">DINK DONK POLL</div></div>` +
         '<div class="pscr-empty">The next poll starts soon<small>the movies show up here as they are added on dinkdonk.mov</small></div>';

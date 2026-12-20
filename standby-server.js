@@ -8,6 +8,7 @@ const fs = require('node:fs');
 const http = require('node:http');
 const path = require('node:path');
 const dinkdonk = require('./dinkdonk');
+const { createExtImages } = require('./ext-images');
 const pollDraft = require('./poll-draft');
 const { createMovieSuggest } = require('./movie-suggest');
 const redirectCinema = require('./shared/cinema-redirect');
@@ -60,6 +61,8 @@ function servable(asked) {
 }
 
 const cache = new Map(); // key -> { at, type, body }
+// dinkdonk.mov's logo and the film posters, saved under cache/ once fetched (ext-images.js, 20 Dec 2026)
+const extImages = createExtImages(path.join(ROOT, 'cache', 'ext-img'));
 
 async function cdnAsset(key) {
   const hit = cache.get(key);
@@ -460,7 +463,7 @@ const server = http.createServer(async (req, res) => {
     }
     if (url.pathname === '/dd/draft.json' && (req.method === 'GET' || req.method === 'HEAD')) {
       checkPollResults();
-      send(res, 200, TYPES['.json'], JSON.stringify({ draft: pollDraft.get(), screen: pollDraft.getScreen() }));
+      send(res, 200, TYPES['.json'], JSON.stringify(extImages.local({ draft: pollDraft.get(), screen: pollDraft.getScreen() })));
       return;
     }
     if (req.method !== 'GET' && req.method !== 'HEAD') {
@@ -486,8 +489,15 @@ const server = http.createServer(async (req, res) => {
       return;
     }
 
+    if (url.pathname === '/ext/img') {
+      const img = await extImages.get(url.searchParams.get('u') || '');
+      if (!img) { send(res, 404, 'text/plain', 'Not available'); return; }
+      res.writeHead(200, { 'Content-Type': img.type, 'Cache-Control': 'public, max-age=31536000, immutable' });
+      res.end(req.method === 'HEAD' ? undefined : img.body);
+      return;
+    }
     if (url.pathname === '/dd/data.json') {
-      send(res, 200, TYPES['.json'], JSON.stringify(await dinkdonk.data()));
+      send(res, 200, TYPES['.json'], JSON.stringify(extImages.local(await dinkdonk.data())));
       return;
     }
     if (url.pathname === '/dd/search') {
@@ -510,9 +520,19 @@ const server = http.createServer(async (req, res) => {
       return;
     }
     if (type.startsWith('video/')) { sendVideo(req, res, file, type); return; }
-    fs.readFile(file, (error, body) => {
-      if (error) send(res, 404, 'text/plain', 'Not found');
-      else send(res, 200, type, body);
+    // Static files used to be no-store, so every load fetched all of them again. Now the browser keeps them and asks
+    // each load whether they changed (no-cache + ETag): unchanged files answer 304 with no body, edits still show at
+    // once (20 Dec 2026).
+    fs.stat(file, (statError, st) => {
+      if (statError || !st.isFile()) { send(res, 404, 'text/plain', 'Not found'); return; }
+      const etag = `"${st.size.toString(36)}-${Math.floor(st.mtimeMs).toString(36)}"`;
+      const head = { 'Content-Type': type, 'Cache-Control': 'no-cache', ETag: etag, 'Last-Modified': st.mtime.toUTCString() };
+      if (req.headers['if-none-match'] === etag) { res.writeHead(304, head); res.end(); return; }
+      fs.readFile(file, (error, body) => {
+        if (error) { send(res, 404, 'text/plain', 'Not found'); return; }
+        res.writeHead(200, head);
+        res.end(req.method === 'HEAD' ? undefined : body);
+      });
     });
   } catch (error) {
     send(res, 502, 'text/plain', error.message);

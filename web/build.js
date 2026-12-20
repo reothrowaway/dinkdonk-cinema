@@ -59,7 +59,7 @@ for (const f of fs.readdirSync(path.join(OUT, 'deploy'))) {
 if (fs.existsSync(path.join(STANDBY, 'cache', 'dinkdonk.json'))) copy(path.join(STANDBY, 'cache', 'dinkdonk.json'), path.join(OUT, 'seed', 'dinkdonk.json'));
 
 // pages (unchanged; the server injects web/shim.js into them)
-for (const f of ['cinema-3d.html', 'control.html', 'dinkdonk.js', 'poll-draft.js', 'movie-suggest.js', 'movie-test-list.js']) copy(path.join(STANDBY, f), path.join(SITE, f));
+for (const f of ['cinema-3d.html', 'control.html', 'dinkdonk.js', 'ext-images.js', 'poll-draft.js', 'movie-suggest.js', 'movie-test-list.js']) copy(path.join(STANDBY, f), path.join(SITE, f));
 for (const f of [...sharedFiles, ...eventFiles, ...extrasFiles, shaderFile, lookGuide, 'concepts/vaporwave/scene-looks.json']) copy(path.join(STANDBY, f), path.join(SITE, f));
 copyTree(path.join(STANDBY, 'vendor', 'three'), path.join(SITE, 'vendor', 'three'));
 copy(path.join(STANDBY, 'userscripts', 'dinkdonk-poll-draft.user.js'), path.join(SITE, 'userscripts', 'dinkdonk-poll-draft.user.js'));   // template for each room's poll script
