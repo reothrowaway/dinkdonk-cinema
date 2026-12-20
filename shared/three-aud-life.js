@@ -3075,7 +3075,9 @@
       // hysteresis (29 Nov 2026): a name that was hidden for a clash needs 6 px of room to come back, one that shows
       // keeps showing until it really overlaps (the probe saw names drop out for single frames)
       const m = w.nmClash ? 6 : 0;
-      const clash = shown.some((s) => !(s === aisle && w === hall.snacker) && r[0] < s[2] + 2 + m && r[2] > s[0] - 2 - m && r[1] < s[3] + m && r[3] > s[1] - m);
+      // (queue 103, owner 20 Dec 2026: the followed one's name always shows; with the 6 px come-back margin it overlapped
+      // their own face box, 5 px above it, so it never came back)
+      const clash = w !== fw && shown.some((s) => !(s === aisle && w === hall.snacker) && r[0] < s[2] + 2 + m && r[2] > s[0] - 2 - m && r[1] < s[3] + m && r[3] > s[1] - m);
       w.nmClash = clash;
       if (!clash) shown.push(r);
       style(w.nm, 'opacity', clash ? '0' : w.alpha.toFixed(3));

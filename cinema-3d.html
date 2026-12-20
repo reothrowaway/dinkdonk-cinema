@@ -4250,9 +4250,10 @@
     // Follow (owner, 18 Dec 2026): the person at the centre of the shot stays easy to find. Their face is kept clear,
     // so a neighbour's name that would cross it waits, like any other clash; their own name sits just below it.
     const fw = director.follow?.w;
+    let face = null;
     if (fw && !fw.gone && fw.alpha > 0.3 && glWorld?.visible?.(fw,true) !== false) {
       const [x,y,k] = glWorld?.project?.(fw) ?? [fw.x,fw.y,1];
-      shown.push([x - EH*k*.45, y - (EH+(fw.lift||0))*k, x + EH*k*.45, y + 4*k]);
+      shown.push(face = [x - EH*k*.45, y - (EH+(fw.lift||0))*k, x + EH*k*.45, y + 4*k]);
     }
     const list = [];
     for (const w of figures) if (w.nameWant && !w.gone && glWorld?.visible?.(w,true)!==false) list.push(w); else if (w.nameOn !== false && !w.staff) { w.nameOn = false; if (!bodiesInGL() || w.glPerformer) w.nm.style.opacity = '0'; }
@@ -4264,7 +4265,9 @@
       const r = [x-half, y+7*k, x+half, y+23*k];
       // (Names "Everyone": a hidden name comes back only with room to spare, so names at the edge of touching don't blink)
       const pad = NAMES === 'always' && !w.nameOn ? 12 * k : 0;
-      const clash = shown.some((o) => r[0] < o[2] + 2*k + pad && r[2] > o[0] - 2*k - pad && r[1] < o[3] + pad / 2 && r[3] > o[1] - pad / 2);
+      // (queue 103, owner 20 Dec 2026: the followed one's own name never waits for their own face; with Names
+      // "Everyone" the come-back margin overlapped it, so the person the director follows never showed a name)
+      const clash = shown.some((o) => o !== (w === fw ? face : null) && r[0] < o[2] + 2*k + pad && r[2] > o[0] - 2*k - pad && r[1] < o[3] + pad / 2 && r[3] > o[1] - pad / 2);
       if (!clash) shown.push(r);
       if (!clash !== w.nameOn) { w.nameOn = !clash; if (!bodiesInGL() || w.glPerformer) w.nm.style.opacity = clash ? '0' : '1'; }
     }
@@ -6500,19 +6503,9 @@ void main() {
     layer.gl.drawArrays(layer.gl.TRIANGLES, 0, 3);
   }
 
-  // ---------- extra rain + weather (on by default; ?morerain=0 off, 1|2|3|4 one fixed style, ?moreraingain=) ----------
-  // More falling rain on top of the baked rain (light loop + rain_fg): thin near-vertical streaks like the baked ones,
-  // brighter where lamps and neon light the street below (out10mist/light.png). It falls in front of the cinema's
-  // outer walls but never over the open interior (the wall-top outline). Four ingredients, mixed by weights:
-  // fine rain, long near drops, gust curtains (density sweeps across in bands), splash crowns on the lit ground.
-  // Weather: the mix drifts between light / steady / downpour / curtains / deluge, holding each 40-120 s and
-  // crossfading over ~15 s (?weather=<x> runs the clock x times faster, for testing). Fixed styles: 1 steady,
-  // 2 downpour, 3 curtains, 4 deluge (the owner's sample numbers).
-  // 5th number = the streaks' fall speed (x the first tuning): 0.20-0.40, faster as it gets heavier (owner, 05 Nov:
-  // 1.00 fell far faster than the baked rain; the speed drifts with the weather like the intensity does)
-  // Christmas (XMAS): the same pass falls as snow (SNOW2_FS) and the five states mean flurries / steady snow / heavy
-  // snow / gusts / blizzard: fine flakes, big near flakes, gust bands, (unused), fall clock. Same names, so the panel's
-  // styles 1-4 and the weather clock work unchanged.
+  // Snowfall. Keep the saved weather keys and the automatic mix. The 3D
+  // renderer reads fine and large densities, sway, storm, fall speed and
+  // (optionally) wet flake size. Only fixed presets use the new effects.
   // Owner, 5 Dec ~16:53: "150% Christmassy ... really heavy snow": the weights scale how many flakes there are (up
   // to 2), and the clock leans towards the heavy states.
   const WEATHER = XMAS ? {
@@ -6529,8 +6522,14 @@ void main() {
     deluge: [1.15, 1.1, 0, 1, 0.4],
   };
   const WEATHER_ODDS = XMAS ? { light: 1, steady: 2, downpour: 3, curtains: 2, deluge: 1.5 } : { light: 2, steady: 3, downpour: 2, curtains: 1.5, deluge: 1 };
-  // (all four can change live from the control panel: setRain2, panel settings)
-  let RAIN2 = q.has('morerain') ? clamp(Math.round(Number(q.get('morerain')) || 0), 0, 4) : 5;   // 5 = weather
+  const SNOW_KIND = [
+    [0, 0, 0, 0, 0.28, 0],       // off
+    [0.42, 0.58, 0, 0, 0.18, 0.46], // light flurries
+    [1.45, 1.25, 0, 0, 0.35, 0.28], // steady
+    [0.58, 1.96, 0.4, 0, 0.25, 1], // big wet flakes
+    [2, 2, 0.24, 1, 0.82, 0],    // snowstorm
+  ];
+  let RAIN2 = q.has('morerain') ? clamp(Math.round(Number(q.get('morerain')) || 0), 0, 5) : 5;   // 5 = weather
   let RAIN2_GAIN = clamp(Number(q.get('moreraingain')) || 1, 0.1, 4);
   let WEATHER_SPEED = clamp(Number(q.get('weather')) || 1, 0.1, 100);
   let RAIN2_FPS = q.has('rainfps') ? clamp(Number(q.get('rainfps')) || 0, 0, 120) : 24;   // 0 = every display frame
@@ -6554,10 +6553,15 @@ void main() {
     show();
   }
   let rain2 = null;
-  const weather = { from: WEATHER.steady, to: WEATHER.steady, name: 'steady', fade: 1, fadeT: 15, hold: 60 };
-  if (RAIN2 && RAIN2 < 5) weather.from = weather.to = WEATHER[['steady', 'downpour', 'curtains', 'deluge'][RAIN2 - 1]];
-  // control panel: switch the style live. The pass stays loaded once started (it also carries the foreground rain
-  // video), so "off" fades the extra rain's weights to 0 over 3 s instead of removing the layer.
+  const kindName = ['off', 'light', 'steady', 'wet', 'storm', 'steady'];
+  const initialSnow = SNOW_KIND[RAIN2] || WEATHER.steady;
+  const weather = { from: initialSnow, to: initialSnow, name: kindName[RAIN2], fade: 1, fadeT: 15, hold: 60 };
+  // Sample the current mixture even when a new choice interrupts a fade.
+  function weatherMix(w, mix = []) {
+    const f = w.fade * w.fade * (3 - 2 * w.fade);
+    for (let i = 0; i < 6; i++) mix[i] = (1 - f) * (w.from[i] || 0) + f * (w.to[i] || 0);
+    return mix;
+  }
   function setRain2(style, gain) {
     if (gain !== undefined) {
       RAIN2_GAIN = clamp(Number(gain) || 1, 0.1, 4);
@@ -6568,11 +6572,10 @@ void main() {
     if (!Number.isFinite(s) || s === RAIN2) return;
     RAIN2 = s;
     const w = weather;
-    const f = w.fade * w.fade * (3 - 2 * w.fade);
-    w.from = w.from.map((a, i) => a + (w.to[i] - a) * f);   // from what shows now
-    const name = s === 0 ? 'off' : s === 5 ? 'steady' : ['steady', 'downpour', 'curtains', 'deluge'][s - 1];
-    w.to = s === 0 ? [0, 0, 0, 0, w.from[4]] : WEATHER[name];
-    w.name = name;
+    w.from = weatherMix(w);
+    w.to = SNOW_KIND[s] || WEATHER.steady;
+    if (!s) w.to = [0, 0, 0, 0, w.from[4], 0];
+    w.name = kindName[s];
     w.fade = 0;
     w.fadeT = 3;
     w.hold = rand(40, 120);
@@ -6749,8 +6752,7 @@ void main() {
         w.hold = rand(40, 120);
       }
     }
-    const f = w.fade * w.fade * (3 - 2 * w.fade);
-    const m = w.from.map((a, i) => a + (w.to[i] - a) * f);
+    const m = weatherMix(w, w.weights);
     if (modelRoom) { weather.weights = m; weather.gain = RAIN2_GAIN; }
     else rain2.gl.uniform4f(rain2.uW, m[0], m[1], m[2], m[3]);
     rainSpeed = rainSpeedFixed ?? m[4];
@@ -7892,6 +7894,8 @@ void main() {
     if (performance.now() < director.next - director.every * 1000 * 0.6) return;
     startFollow(w);
   }
+  // test read-out (queue 103): who the director follows and whether their name shows
+  window.__followName = () => { const w = director.follow?.w; return w ? { nick: w.nick, talking: !!w.bub, nameWant: !!w.nameWant, nameOn: !!w.nameOn, label: +(w.glLabel || 0).toFixed(2), seen: glWorld?.visible?.(w), foot: glWorld?.visible?.(w,true), nmW: w.nmW, gone: !!w.gone, staff: !!w.staff } : null; };
   function followSomeone(nick) {
     const key = nick?.toLowerCase();
     const list = [...figures].filter((w) => !w.gone && !w.entering && !w.removing && w.alpha > 0.5 && (!key || w.key === key));
@@ -8632,7 +8636,7 @@ void main() {
     stepStreet2(dt);
     stepLobbyLife(dt);
     stepProps(dt, t);
-    if (modelRoom && (RAIN2 || weather.name === "off")) stepWeather(dt);
+    if (modelRoom) stepWeather(dt);
     if (glWorld) drawWorld(t);
     if (loading && lobbyReady && (!bothRooms || hall?.reveal()) && !glFailed && !glFlying && Object.keys(staff).length &&
         (!lobbyItems || document.body.classList.contains('lobby-items-ready')) &&
