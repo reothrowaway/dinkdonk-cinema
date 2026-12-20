@@ -551,3 +551,7 @@ onto real walls; ripples read as ring outlines in a still - check they stay soft
 97. Owner 20 Dec 2026: zooming in on the lobby sometimes breaks the street marquee's layering and its transparency.
     Reproduce with real chat at several zoom levels, find the cause (draw order / blending), fix without lowering the
     render resolution, compare wide and close.
+98. Owner 20 Dec 2026: remove the cardboard cutout (standee) in front of the jukebox in the lobby. He says he asked
+    for this before and it never happened (no earlier queue entry found). 3D world: check whether it is in
+    `p63/lobby.glb` or drawn by the page (cinema-3d.html `standee(...)`, `glStandee`), and take it out without
+    leaving a hole or a baked shadow.
