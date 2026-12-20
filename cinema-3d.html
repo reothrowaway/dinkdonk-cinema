@@ -4149,7 +4149,9 @@
       w.nameT = Math.max(0, (w.nameT ?? 5) - dt);
       // (a janny always wears their name; shown or not in showNames(), so neighbours' names never print on top of each other)
       // Names setting (owner, 7 Dec 2026): always = everyone (overlaps still take turns), recent = new or talking, off = none
-      w.nameWant = (NAMES === 'always' || (NAMES === 'recent' && w.nameT > 0) || w.jan || w.alwaysName || director.follow?.w === w) && !w.bub && w.alpha > 0.3;
+      // (queue 103, owner 20 Dec 2026: the chatter the director follows always shows their name, also while talking)
+      w.glFollowed = director.follow?.w === w;
+      w.nameWant = (NAMES === 'always' || (NAMES === 'recent' && w.nameT > 0) || w.jan || w.alwaysName || w.glFollowed) && (!w.bub || w.glFollowed) && w.alpha > 0.3;
     }
     // vehicles are depth-sliced along their length, so plain depth sorting is right beside them too
     const z = eventPose?.z ?? ((w.thruZ || depth(w.u, frontV(w.u, w.v)))
@@ -4203,9 +4205,10 @@
     // Follow (owner, 18 Dec 2026): the person at the centre of the shot stays easy to find. Their face is kept clear,
     // so a neighbour's name that would cross it waits, like any other clash; their own name sits just below it.
     const fw = director.follow?.w;
+    let face = null;
     if (fw && !fw.gone && fw.alpha > 0.3 && glWorld?.visible?.(fw,true) !== false) {
       const [x,y,k] = glWorld?.project?.(fw) ?? [fw.x,fw.y,1];
-      shown.push([x - EH*k*.45, y - (EH+(fw.lift||0))*k, x + EH*k*.45, y + 4*k]);
+      shown.push(face = [x - EH*k*.45, y - (EH+(fw.lift||0))*k, x + EH*k*.45, y + 4*k]);
     }
     const list = [];
     for (const w of figures) if (w.nameWant && !w.gone && glWorld?.visible?.(w,true)!==false) list.push(w); else if (w.nameOn !== false && !w.staff) { w.nameOn = false; if (!bodiesInGL() || w.glPerformer) w.nm.style.opacity = '0'; }
@@ -4217,7 +4220,9 @@
       const r = [x-half, y+7*k, x+half, y+23*k];
       // (Names "Everyone": a hidden name comes back only with room to spare, so names at the edge of touching don't blink)
       const pad = NAMES === 'always' && !w.nameOn ? 12 * k : 0;
-      const clash = shown.some((o) => r[0] < o[2] + 2*k + pad && r[2] > o[0] - 2*k - pad && r[1] < o[3] + pad / 2 && r[3] > o[1] - pad / 2);
+      // (queue 103, owner 20 Dec 2026: the followed one's own name never waits for their own face; with Names
+      // "Everyone" the come-back margin overlapped it, so the person the director follows never showed a name)
+      const clash = shown.some((o) => o !== (w === fw ? face : null) && r[0] < o[2] + 2*k + pad && r[2] > o[0] - 2*k - pad && r[1] < o[3] + pad / 2 && r[3] > o[1] - pad / 2);
       if (!clash) shown.push(r);
       if (!clash !== w.nameOn) { w.nameOn = !clash; if (!bodiesInGL() || w.glPerformer) w.nm.style.opacity = clash ? '0' : '1'; }
     }
@@ -7844,6 +7849,8 @@ void main() {
     if (performance.now() < director.next - director.every * 1000 * 0.6) return;
     startFollow(w);
   }
+  // test read-out (queue 103): who the director follows and whether their name shows
+  window.__followName = () => { const w = director.follow?.w; return w ? { nick: w.nick, talking: !!w.bub, nameWant: !!w.nameWant, nameOn: !!w.nameOn, label: +(w.glLabel || 0).toFixed(2), seen: glWorld?.visible?.(w), foot: glWorld?.visible?.(w,true), nmW: w.nmW, gone: !!w.gone, staff: !!w.staff } : null; };
   function followSomeone(nick) {
     const key = nick?.toLowerCase();
     const list = [...figures].filter((w) => !w.gone && !w.entering && !w.removing && w.alpha > 0.5 && (!key || w.key === key));
