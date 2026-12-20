@@ -5990,4 +5990,10 @@ Backups are in `backups/2026-12-17-filter-default/`. AGENTS.md and web/README.md
 - Checked: node --check; a test bridge (18776) against the portable QA OBS (4466, its "Film stand-in"): 200 image/jpeg
   at 480x270, about 10 ms per frame, a page polling it got about 7.5 frames a second; a foreign Origin gets 403.
   The first frame right after OBS starts can be black (the media source still opening).
-- Not in the hosted edition (it has no bridge). Zip: see the turn's note (not rebuilt yet).
+- Not in the hosted edition (it has no bridge).
+- Zip rebuilt 20 Dec 2026: `node package/build.js --base-package ../dist/pkg-trim/DinkDonk-Cinema` (2,098 MB, sha256
+  8f1d5f1b9fca4e18...; previous zip kept as `dist/DinkDonk-Cinema-19dec.zip`). Fresh-extract smoke on 18775-18777: the
+  zip's bridge answers /film-frame 204 without OBS and 403 to a foreign Origin; the 3D world revealed and filled from real
+  chat (9 in the lobby, 12 seated after 90 s, rising). One console 404: `/local/addons.js`, the optional local hook from
+  079a0c08, which a plain browser on 127.0.0.1 asks for (caught, harmless; absent in OBS and hosted). Test processes
+  stopped by PID, extract removed.
