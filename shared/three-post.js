@@ -165,7 +165,7 @@ export function roomPass(renderer,agx=null,lights=null){
   renderer.toneMappingExposure=1;
   renderer.setClearColor(0,0);
   const corridor=new T.Color(0x0a0d10);
-  return (scene,camera,aud,down,stops=0,part='')=>{
+  const draw=(scene,camera,aud,down,stops=0,part='')=>{
     const lobby=!!agx&&!aud;
     const house=aud;
     grade.uniforms.haze.value=1-T.MathUtils.smoothstep(camera.position.y,28,40);
@@ -191,4 +191,14 @@ export function roomPass(renderer,agx=null,lights=null){
     renderer.setRenderTarget(null);
     renderer.render(post,flat);
   };
+  // Compile a hidden part's programs as this pass draws them (into the HDR target), without drawing anything.
+  // compileAsync collects the objects synchronously, so the part is only "visible" for that call.
+  draw.warm=(scene,camera,root)=>{
+    const was=root.visible,target=renderer.getRenderTarget();
+    root.visible=true;
+    renderer.setRenderTarget(hdr);
+    try{return renderer.compileAsync(root,camera,scene);}
+    finally{renderer.setRenderTarget(target);root.visible=was;}
+  };
+  return draw;
 }
