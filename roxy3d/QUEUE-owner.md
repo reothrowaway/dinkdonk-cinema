@@ -665,3 +665,7 @@ onto real walls; ripples read as ring outlines in a still - check they stay soft
     bake), wide and close, no lower render resolution. Astra, after job 95.
     STATUS 20 Dec 2026 (Claude): 110-117 LIVE everywhere (Astra job 95, Opus review PASS, one fly-through checked).
     118 next for Astra. Joining the rooms through screen door 1 has its own session, waiting for the owner's go.
+    STATUS 20 Dec 2026 (Claude): 118 LIVE everywhere (Astra job 96, Opus review PASS).
+119. Owner 20 Dec 2026: he likes Blizzard but it is "too monotonous": the same haze over the street, the roofs and
+    everything. It should differ by terrain (street vs roofs vs the rest). Astra makes 5 drafts of how Blizzard
+    could look on the lobby scene; the owner picks one before anything is built.
