@@ -551,7 +551,7 @@
   let K = 0.7071067811875, OX = 890, OY = 370;
   const P = (u, v, z) => [OX + (u - v) * 60 * K, OY + ((u + v) * 30 - z) * K];
   let EH = 31.5;    // emote height: 90% of the lobby's 50 px, scaled with this camera
-  let MAXW = 75.6;   // 2.4 x EH: wide emotes keep the full height up to 2.4:1 (owner, 20 Dec 2026, queue 96; was 1.48:1)
+  let MAXW = 100.8;   // 3.2 x EH: wide emotes keep the full height up to 3.2:1, PARDNER/YEEHAW are 100 x 32 (owner, 20 Dec 2026, queue 96; was 1.48:1)
 
   // seat geometry from the draft reports: cushion anchor tier+36, back top tier+62 at v+0.29
   // the sitter is drawn a little back from the seat line, so the head sits centred over its own backrest
@@ -4688,7 +4688,7 @@
     if (L) {
       ({ k: K, Ox: OX, Oy: OY } = L.camera);
       EH = 45 * K;
-      MAXW = 108 * K;   // 2.4 x EH (queue 96)
+      MAXW = 144 * K;   // 3.2 x EH (queue 96)
       treads = L.stairs.treads_v0_v1_zpx_world;
       // Entrance corridor (draft 14, queue 63 A8): the layout's entrance route starts at the corridor's far end. The
       // page keeps that stretch apart (CORRIDOR) and the route itself as it was in draft 13, from the point outside

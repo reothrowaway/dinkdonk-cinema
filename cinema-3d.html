@@ -1909,8 +1909,9 @@
     w.ground.style.removeProperty('--foot-inset');
     // wide emotes (wings, banners) are fitted into a max width so they don't dwarf everyone else. Owner, 20 Dec 2026:
     // 74 px shrank every emote wider than ~1.5:1 to as little as half height; now they keep the full height up to
-    // 2.4:1 and only longer banners get smaller (queue 96).
-    const MAXW = 120;
+    // 3.2:1 and only longer banners get smaller (queue 96). PARDNER and YEEHAW measure 100 x 32 (room for the gun):
+    // they were at 47 %, the owner's "half size".
+    const MAXW = 160;
     const { w: ew, h: eh } = SB.emoteSize(name);
     const e = SB.emoteEl(name, Math.min(EH, MAXW * eh / ew) * (w.emScale || 1));   // fits both max height and max width (emScale: Aristortle is smaller)
     e.classList.add('em');
