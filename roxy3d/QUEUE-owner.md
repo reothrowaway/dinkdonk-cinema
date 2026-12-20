@@ -586,3 +586,8 @@ onto real walls; ripples read as ring outlines in a still - check they stay soft
     logic (a big dt overshooting a clamp, or a toggle that flips back and forth between frames); find the cause, not
     one symptom. Reproduce under real load (uncapped and capped), compare with 95 (flicker while zooming) and 102
     (zoom lag), which may share it.
+105. Owner 20 Dec 2026 (queued; not started): the control panel's Weather > "Extra rain" dropdown ("Follows the
+    weather") does nothing. Turn it into a snow choice with several kinds of snowfall, including a heavy snowstorm
+    (blizzard). Lead: the Christmas pack sets WINTER (cinema-3d.html ~898, "no rain-only page effects"), so the rain
+    setting likely has nothing to drive. Research real snowfall kinds first (Google Images of the owner's words);
+    the snow look is visual work (Astra), the panel wiring is Claude's. Both rooms where snow shows.
