@@ -1,10 +1,11 @@
 # Art and render pipeline
 
-How the pre-rendered art for DinkDonk Cinema is made, packed and loaded: the lobby (`lobby.html`, formerly
-`roxy.html`) and the auditorium (`auditorium.html`). State as of 5 Nov 2026.
+The 3D world in `cinema-3d.html` uses the 372 files in `package/three-v1.sha256`. Both builds
+verify those files plus the support paths listed by `package/art.js`. Keep the GLBs, texture pairs,
+sprite sheets, camera tracks and layout files byte-exact. The 2D pages were deleted on 20 Dec 2026. Git history before that change keeps the originals.
 
-All art lives in `roxy3d/`. The folder kept its old "roxy" name on purpose: briefs, scripts, manifests and page paths
-depend on it. The page side of each scene is in [lobby.md](lobby.md) and [auditorium.md](auditorium.md).
+The dated production notes below describe how the old packs were made. Their page names, build commands
+and promotion steps are historical. The owner’s art and review rules in [AGENTS.md](../AGENTS.md) still apply.
 
 ## 1. Overview
 

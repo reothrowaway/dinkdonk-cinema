@@ -1,4 +1,4 @@
-// DinkDonk Cinema, hosted edition: loaded first in lobby.html, auditorium.html and control.html (the server injects it),
+// DinkDonk Cinema, hosted edition: loaded first in cinema-3d.html and control.html (the server injects it),
 // so the pages run unchanged from the local version:
 //   - /ctl/* calls get the room key (?k=) from this page's own URL (and /dd/draft.json: the poll screen is up or down per room)
 //   - the chat socket (ws://127.0.0.1:18765/__dgg_chat_ws) goes to this server's shared relay instead
@@ -27,14 +27,12 @@
       // (the poll screen's state is per room too: /dd/draft.json)
       // (and the room's movie suggestions: /ms/state.json, /ms/cmd)
       if (url.origin === location.origin && (url.pathname.startsWith('/ctl/') || url.pathname.startsWith('/ms/') || url.pathname === '/dd/draft.json' ||
-          (PAGE === 'cinema-3d.html' && url.pathname === '/auditorium.html'))) { url.searchParams.set('k', KEY); return url.href; }
+          (PAGE === 'cinema-3d.html' && url.pathname === '/shared/three-aud-template.html'))) { url.searchParams.set('k', KEY); return url.href; }
     } catch { /* not a URL: leave it */ }
     return u;
   };
   const nativeFetch = window.fetch.bind(window);
-  // the fly-through's cut (shared/transition.js asks the local obs-bridge on :18790): here it goes to this server, which
-  // passes it to the room's control panel (it holds the streamer's OBS link) - see /ctl/cut-to-cinema in server.js
-  // (and its start: /warm-cinema, the auditorium loaded off-screen during the flight - queue 55)
+  // Compatibility for older bridge clients. The 3D flight stays in one browser source.
   const bridgeCall = (u) => { try { const x = new URL(u, location.href); return x.port === '18790' && ['/cut-to-cinema', '/warm-cinema'].includes(x.pathname) ? x.pathname : null; } catch { return null; } };
   window.fetch = (input, init) => {
     const call = (typeof input === 'string' || input instanceof URL) && bridgeCall(String(input));
@@ -403,7 +401,7 @@
       isReady: () => obs.ready, isKeyed: () => obs.ready && obs.keyed };
   }
 
-  // What auditorium.html gets back from `new WebSocket('ws://<host>:18790')`: a socket-shaped object that answers like
+  // What the auditorium controller gets back from `new WebSocket('ws://<host>:18790')`: a socket-shaped object that answers like
   // obs-bridge.js. It "opens" at once and stays open; {obs:true|false} tells the page whether the film screen is linked.
   class BridgeSocket extends EventTarget {
     constructor() {
@@ -467,15 +465,9 @@
   for (const k of ['CONNECTING', 'OPEN', 'CLOSING', 'CLOSED']) PatchedWebSocket[k] = NativeWS[k];
   window.WebSocket = PatchedWebSocket;
 
-  // Older setup links gave the lobby its own OBS credentials. Retire its old filters once, then disconnect.
-  if (PAGE === 'lobby.html' && window.obsstudio && h.has('obs') && h.get('relay') !== '1') {
-    makeBridge({ port: Number(h.get('obsport')) || 4455, password: h.get('obs') || '', migrationOnly: true,
-      deliver: () => {}, onUnreachable: () => log('The linked control panel can retire legacy OBS filters.') });
-  }
-
   // ---------- relay host: the control panel in the streamer's own browser ----------
   // Uses the OBS password setup.html saved in this browser. Shows a small status line at the top of the panel.
-  if (/^control(-qa)?\.html$/.test(PAGE)) {
+  if (PAGE === 'control.html') {
     let saved = null;
     try { saved = JSON.parse(localStorage.getItem('dd-obs') || 'null'); } catch { /* storage blocked */ }
     addEventListener('DOMContentLoaded', () => {
@@ -527,7 +519,7 @@
   // Alt+C (Option+C on a Mac) opens this room's control panel in its own tab, any time. When the page is opened in a
   // normal browser, a hint saying so shows for the first 10 seconds. Never inside OBS (window.obsstudio), so it can't
   // end up on stream.
-  if (/^(cinema-3d|lobby|auditorium)(-qa)?\.html$/.test(PAGE)) {
+  if (PAGE === 'cinema-3d.html') {
     const CTL_URL = `/control.html?k=${encodeURIComponent(KEY)}`;
     const openPanel = () => window.open(CTL_URL, 'dd-control');
     addEventListener('keydown', (e) => {

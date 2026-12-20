@@ -50,14 +50,14 @@ const names = (def) => pick('names', 'Name tags', [['always', 'Everyone (overlap
 const TIMED_EVENTS = { ...bool('timedEvents', 'Timed events', true, 'Director'), card: 'events' };
 // the page's frame rate cap (owner, 15 Dec 2026: "a default 30fps cap, just like the anything else scene", 60 and
 // uncapped on the panel; "global, on the top like the ones to empty the rooms"): one choice in the panel's top bar,
-// saved for both pages (card 'top' keeps it out of Scene settings); shared/fps-cap.js paces the page, ?fps= wins
+// saved for both rooms (card 'top' keeps it out of Scene settings); shared/fps-cap.js paces the page, ?fps= wins
 const FPS = { ...pick('fps', 'Frame rate', [[30, '30 fps (steady, the default)'], [60, '60 fps'], [0, 'Uncapped (as fast as the PC can)']], 30,
   'Performance', 'how often the room draws; OBS\'s own browser-source fps still applies on top'), card: 'top' };
 
 const SCHEMA = {
   lobby: [
     FPS,
-    // the street marquee's letterboard (lobby.html showMarquee): empty = the automatic film text, "-" = a blank line
+    // the street marquee's letterboard (cinema-3d.html showMarquee): empty = the automatic film text, "-" = a blank line
     text('marquee1', 'Marquee line 1', 40, 'Marquee', 'leave empty for tonight\'s film ("NOW SHOWING · title"); type - for a blank line'),
     text('marquee2', 'Marquee line 2', 40, 'Marquee', 'leave empty for the screen and rating; type - for a blank line'),
     // (owner, 28 Nov 2026: the 'look' setting, Normal or Moody lobby, is retired; the moody lobby is the only lobby. A
@@ -71,7 +71,7 @@ const SCHEMA = {
     WIDEZOOM,
     num('seethru', 'Front fades when zoomed in', 0, 1, 0.05, 0.75, 'Look', 'how much the street marquee and front glass fade so you see inside: 0 = not at all, 1 = fully gone'),
     bool('pollscreen', 'Poll screen on the back wall', true, 'Look', 'off hides the screen; the Poll screen buttons still lower and raise it'),
-    // owner, 15 Nov 2026: "zoom in into the poll screen a little bit more" (lobby-qa.html pollZoom; 1 = as before)
+    // owner, 15 Nov 2026: "zoom in into the poll screen a little bit more" (cinema-3d.html pollZoom; 1 = as before)
     num('pollzoomx', 'Poll screen zoom', 0.5, 2.5, 0.05, 1, 'Look', 'how close "Zoom to the poll" goes, on top of the camera Zoom: 1 = normal, 2 = twice as close'),
     names('always'),
     num('crowd', 'Crowd limit outside', 0, 60, 1, 14, 'People', 'once this many people are outside or in the ticket line, fewer new chatters walk in; 0 = no limit'),

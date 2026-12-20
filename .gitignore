@@ -15,21 +15,11 @@ __pycache__/
 /roxy3d/cloud/cloud-state*.json
 
 # roxy3d: the art working folders (drafts, QA shots, old packs, render caches; about 30 GB) stay local.
-# Kept: briefs, notes, scripts and source .blend files at the top; the live packs out10t (the moody lobby, the only lobby since 28 Nov 2026) + out10tps/out10tm/out10tl/out10tpoll + out10
-# (the auditorium's item pictures); the retired normal-lobby packs (out10s/ps/r/mist/m/l/p) left git on 29 Nov 2026; memes, tools,
-# ref, research; the cloud render helper and the Brief 57 production bundle.
-# The auditorium art in qa11 is ignored as a folder; only the files auditorium.html loads are tracked
-# (added with: node -e "..." from package/art.js, then git add -f; see README.md).
+# 3D release inputs are listed in package/art.js. Only the two required layout JSONs in qa11 are tracked.
 /roxy3d/*/
 !/roxy3d/out10/
-!/roxy3d/out10t/
-!/roxy3d/out10tps/
-!/roxy3d/out10tm/
-!/roxy3d/out10tl/
-!/roxy3d/out10tpoll/
-!/roxy3d/out10titems/
 !/roxy3d/out10taud/
-# the Christmas lobby (revision 09, 6 Dec 2026; out until January): out10x9 and its layer and items packs
+# The Christmas world still uses sprite sheets and metadata from these packs.
 !/roxy3d/out10x9/
 !/roxy3d/out10x9m/
 !/roxy3d/out10x9l/

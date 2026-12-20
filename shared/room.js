@@ -86,7 +86,7 @@ function tagMatcher(tag) {
   return (nick, text) => nick.toLowerCase() === tag.toLowerCase() || re.test(text || '');
 }
 
-// seats from the auditorium's layout JSON (auditorium.html builds the same list): id "F:main:7.25"
+// seats from the auditorium's layout JSON (three-aud-life.js builds the same list): id "F:main:7.25"
 function seatsFromLayout(file) {
   try {
     const L = JSON.parse(fs.readFileSync(file, 'utf8'));
@@ -103,7 +103,7 @@ function seatsFromLayout(file) {
 /**
  * createRoom({ file, layoutFile, emoteNames, log })
  *   file        where the state is saved (JSON), or null
- *   layoutFile  roxy3d/qa11/cinema_layout_13.json (auditorium seats)
+ *   layoutFile  roxy3d/qa11/cinema_layout_16.json (auditorium seats)
  *   emoteNames  () => Set of DGG emote names (may be empty until the emote list loaded)
  */
 function createRoom({ file = null, layoutFile = null, emoteNames = () => new Set(), log = () => {}, crowd = () => undefined } = {}) {
@@ -251,7 +251,7 @@ function createRoom({ file = null, layoutFile = null, emoteNames = () => new Set
     // head count: the room's chatters the leading screen still shows (jannies are never in the roster), else the roster
     const keys = new Set(roster.map((e) => e.key));
     const live = rep ? rep.chatters.filter((c) => keys.has(String(c.nick || '').toLowerCase())).length : roster.length;
-    // the panel's lobby crowd setting (shared/settings.js, like lobby.html ?crowd=): 0 = never thin, else 4-60
+    // the panel's lobby crowd setting (shared/settings.js, like cinema-3d.html ?crowd=): 0 = never thin, else 4-60
     const set = crowd();
     if (set === 0) return 1;
     const CROWD = Number.isFinite(set) ? clamp(set, 4, 60) : LOBBY.CROWD;
@@ -459,7 +459,7 @@ function createRoom({ file = null, layoutFile = null, emoteNames = () => new Set
       const P = state.pages[page];
       const e = find(page, key);
       // the MOPPING look (the cpMOP penguin) in the auditorium is a janny, like a mod's (owner, 16 Nov 2026): no seat,
-      // in even when the hall is full, mopping instead of sitting (auditorium.html onModMessage)
+      // in even when the hall is full, mopping instead of sitting (three-aud-life.js onModMessage)
       if (page === 'auditorium' && (own[0] === 'MOPPING' || e?.emote === 'MOPPING')) {
         if (e) removeEntry(page, key, 'panel');
         emit(page, { t: 'janny', nick, d: slim });
@@ -489,7 +489,7 @@ function createRoom({ file = null, layoutFile = null, emoteNames = () => new Set
       if (page === 'lobby') entry.place = null;
       if (page === 'auditorium') {
         const waiting = P.roster.filter((x) => !x.seat);
-        // a full queue drops whoever has been quiet longest (auditorium.html onMessage)
+        // a full queue drops whoever has been quiet longest (three-aud-life.js onMessage)
         if (waiting.length >= AUD.MAX_QUEUE) {
           const quiet = waiting.reduce((a, b) => (b.last < a.last ? b : a));
           removeEntry(page, quiet.key, 'queue full');
@@ -584,8 +584,7 @@ function createRoom({ file = null, layoutFile = null, emoteNames = () => new Set
       }
       case 'gag': if (page === 'lobby') stallGag(true); break;
       case 'reeducate': {
-        // the panel's Reeducate: a Yee wearer becomes the Pepe version for good (every screen of that scene plays the show:
-        // lobby.html, auditorium.html)
+        // the panel's Reeducate: a Yee wearer becomes the Pepe version for good (every screen of that scene plays the show)
         const e = find(page, key);   // lobby and auditorium (owner, 16 Nov 2026: the auditorium too)
         const to = e && PEPE_OF[e.emote];
         if (!to || e.steppedOut) break;
@@ -594,7 +593,7 @@ function createRoom({ file = null, layoutFile = null, emoteNames = () => new Set
         e.reeducated = true;
         e.alt = (e.alt || []).filter((a) => !PEPE_OF[a]);
         // auditorium: the new Pepe leaves the front row (Yee only) once the show is over (the screens play the walk,
-        // auditorium.html reeduMove): the nearest free seat in another row, or, in a full hall, the seat of a seated
+        // three-aud-life.js reeduMove): the nearest free seat in another row, or, in a full hall, the seat of a seated
         // non-Pepe, who is kicked out and leaves (owner, 16 Nov 2026). The room moves them at once, so a reload or a
         // late screen already shows the end result.
         let move = null;

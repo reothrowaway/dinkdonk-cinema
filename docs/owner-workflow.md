@@ -8,9 +8,8 @@ workflow, including how the AI agents are used. For code details see the other d
 | Piece | What it is |
 |---|---|
 | OBS profile | "Angelthump h264 1440p" (1440p canvas) |
-| OBS scene collection | "Moobies 1440p poll": a **copy** of the original "Moobies 1440p", which is never edited |
-| Lobby scene | a browser source with `lobby.html` (nested as "Lobby (src)"), plus "Lobby + Poll setup" (lobby next to the dinkdonk.mov poll builder) |
-| Cinema scene | "DinkDonk Cinema": a browser source with `auditorium.html`, plus "Film screen (src)", a VLC capture of the movie |
+| OBS scene collection | "Moobies 1440p 3D" |
+| Cinema scene | One `cinema-3d.html` browser source over "Film screen (src)", a VLC capture of the movie |
 | Film on the screen | `obs-bridge.js` takes the screen corners from the auditorium page and moves the VLC capture onto them with the "Corner pin (live)" filter. It needs the obs-shaderfilter plugin. |
 | Chat | a local Destiny.gg relay (the DSA OBS overlay) on port 18765, kept outside this repo |
 | Control | `control.html` in a normal browser: pick the scene, run the director, send commands |
@@ -26,16 +25,10 @@ OBS, the control panel (`http://127.0.0.1:18770/control.html`) and VLC (the movi
 
 ### Browser source URLs
 
-| Source | URL | Notes |
-|---|---|---|
-| Lobby, 16:9 | `http://127.0.0.1:18770/lobby.html` | the default |
-| Lobby, squarer | `…/lobby.html?fit=cover` | fills a squarer source (for example about 2028x1440) by cropping the sides instead of showing black bars. `fitx=<x>` sets where the wide shot is centred. |
-| Auditorium | `http://127.0.0.1:18770/auditorium.html` | |
+Use `http://127.0.0.1:18770/cinema-3d.html?everyone=1`. Append `&room=aud` to open directly in the
+auditorium. Keep browser hardware acceleration on for WebGL2. Both rooms use the same source.
 
-Old URLs with `roxy.html` still work; they redirect to `lobby.html` and keep their options. All URL options are
-listed in [lobby.md](lobby.md) and [auditorium.md](auditorium.md).
-
-Keep "hardware acceleration" on for browser sources in OBS. The lobby uses WebGL and video loops.
+The 2D pages were deleted on 20 Dec 2026. Git history before that change keeps the originals.
 
 ### Names
 
@@ -48,10 +41,10 @@ chatting. A name hides while its chatter's speech bubble shows.
 
 The Lobby and Auditorium cards in the control panel each have a filter dropdown. Pick a look to hold it, or pick
 Off for the original image. Turn on **Director chooses filters** to rotate the looks again. Each room starts with
-rotation enabled at 30 seconds per look. The interval is adjustable from 5 to 600 seconds.
+filters and rotation off. When enabled, rotation defaults to 30 seconds per look. The interval is adjustable from 5 to 600 seconds.
 
 For the same controls directly in a scene, use OBS **Interact**, then press **Shift+F**. Close the menu with Escape.
-You can also open a separate browser view of that room with `filtercontrols=1` in its URL. The room page applies the look to the art, chatters and bubbles in every browser. The auditorium preserves the green film cutout. Off restores the original picture.
+You can also open a separate browser view of that room with `filtercontrols=1` in its URL. The room page applies the look to the art, chatters and bubbles in every browser. The auditorium preserves the transparent film cutout. Off restores the original picture.
 
 The fly-through keeps its colors at the cut (7 Dec 2026). During the flight the lobby holds the look it had when the
 flight started. The auditorium shows that same look at the lobby's strength from the start of the flight until 15 to
@@ -151,16 +144,10 @@ is shown a scene (a screenshot or a link), it is always with `everyone=1` and re
 
 ## A movie night
 
-1. Run `start-all.bat`, then open OBS yourself with the "Moobies 1440p transitions" collection.
-2. While waiting, show the lobby. Chatters walk in from the street, queue at the box office and snack bar, and talk
-   in speech bubbles. The dinkdonk.mov poll goes next to the lobby ("Lobby + Poll setup"); the lobby has no green
-   screen of its own.
-3. Switch to the cinema scene: in the control panel (scene Lobby) press **Fly to the auditorium**. The lobby plays the
-   ~50 s fly-through with the chatters in it (shared/transition.js), and at the end `obs-bridge.js` cuts OBS to
-   "DinkDonk Cinema" on the matching frame. For a direct switch, use **Switch to auditorium (instant)** on the Lobby card or **Switch to lobby (instant)** on the Auditorium card (in the 3D world they move the view at once, without the flight).
-   Both warm the incoming room for five seconds. Switching by hand in OBS can show a cold room and freeze for about half a second. The auditorium source ("Browser 3") must
-   keep "Refresh browser when scene becomes active" **off**, or it reloads and shows black at the cut. Then pick
-   **Auditorium** in the panel and check that the director is on.
+1. Run `start-all.bat`, then open OBS with "Moobies 1440p 3D".
+2. Show the lobby and lower the poll screen while people vote.
+3. Pick **Lobby** in the control panel and press **Fly to the auditorium** or **Switch to auditorium (instant)**.
+   The camera moves within the same source. Choose **Auditorium** to control the show or fly or switch back.
 4. The auditorium runs its phases: people take their seats, the lights go down, the film shows on the big screen,
    and the lights come back up. The OBS bridge shows the VLC film on the screen only during the film phase.
 
@@ -168,11 +155,10 @@ is shown a scene (a screenshot or a link), it is always with `everyone=1` and re
 
 The owner builds this with Claude Code and the Codex CLI:
 
-- **One session per area.** A lobby session owns `lobby.html`; a cinema session owns the auditorium; a QA session
-  works only on the `-qa` copies; a packaging session owns `package/` and `web/`. Lobby problems found elsewhere are
-  passed to the lobby session instead of being fixed on the side.
-- **Lobby and auditorium Blender design.** GPT-6.2 Astra handles research, ImageGen concepts, editable models, renders and
-  revisions at high effort and normal speed (default service tier). Claude routes lobby and auditorium design briefs to Astra.
+- **One session per area.** Coordinate edits to `cinema-3d.html` and shared modules through `WORKING-ON.md`.
+  Use an isolated worktree for QA. Packaging owns `package/` and `web/`.
+- **Lobby and auditorium Blender design.** GPT-6.3 Astra handles research, ImageGen concepts, editable models, renders and
+  revisions at high effort with the service tier specified in AGENTS.md. Claude routes lobby and auditorium design briefs to Astra.
   A separate reviewer compares the rendered result with the selected design.
 - **Drafts:**
   - For a lobby scene draft, show one 1280x720 image for owner feedback.
@@ -189,9 +175,9 @@ The owner builds this with Claude Code and the Codex CLI:
 
 ## Sharing it with others
 
-- **Zip package.** `node package/build.js` builds `../dist/DinkDonk-Cinema/` and a zip with the two scenes, only
+- **Zip package.** `node package/build.js` builds `../dist/DinkDonk-Cinema/` and a zip with the 3D world, only
   the art they load, the server, the OBS bridge, the chat relay and ready-made OBS scene collections. Rebuild it
   after changes; don't edit the package by hand.
-- **Hosted edition** (`web/`, in progress). The same pages served from a web server with per-streamer room keys,
+- **Hosted edition** (`web/`, in progress). The same world served from a web server with per-streamer room keys,
   so other streamers need only OBS.
 - **This repo.** For collaborators. Large render folders stay on the owner's PC (see [README.md](../README.md)).

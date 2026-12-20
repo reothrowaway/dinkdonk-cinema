@@ -31,9 +31,10 @@ tickets, grab popcorn, chat in speech bubbles, and take a seat while the film pl
 
 ## 👋 What is this?
 
-DinkDonk Cinema is a set of web pages that a streamer adds to **OBS** (the streaming app) as *browser sources*. They
-are made for **DinkDonk movie nights** in the [Destiny.gg](https://www.destiny.gg) community, where chat votes on a film
-and watches it together.
+DinkDonk Cinema runs the lobby and auditorium in **one 3D OBS browser source**, [cinema-3d.html](cinema-3d.html).
+On movie nights [Destiny.gg](https://www.destiny.gg) chat votes on a film and watches it together.
+
+The 2D pages were deleted on 20 Dec 2026. Git history before that change keeps the originals. Old room links redirect to the world. The screenshots below include earlier versions.
 
 Instead of a plain "starting soon" screen, viewers see a whole cinema that reacts to them:
 
@@ -71,11 +72,11 @@ Nothing in the scenes is fake: no scripted chatters, no filler crowd. If chat is
 <td width="50%" valign="top">
 
 ### The lobby
-A pre-rendered isometric late-90s cinema on a city block at night. Chatters arrive on foot, by bus or by taxi, queue at
+An isometric late-90s cinema on a city block at night. Chatters arrive on foot, by bus or by taxi, queue at
 the box office and the snack bar, hang out by the jukebox, and head into the screens. The street
 marquee shows tonight's film, and a screen in the lobby shows the live dinkdonk.mov poll.
 
-**Page:** [`lobby.html`](lobby.html)
+**Start here** with `cinema-3d.html?everyone=1`.
 
 </td>
 <td width="50%" valign="top">
@@ -99,7 +100,7 @@ marquee shows tonight's film, and a screen in the lobby shows the live dinkdonk.
 show in phases: **seating → lights down → film → lights up**. The pre-show plays on the big screen, the house lights
 fade, and the film appears on the screen itself.
 
-**Page:** [`auditorium.html`](auditorium.html)
+**Start here** with `cinema-3d.html?everyone=1&room=aud`.
 
 </td>
 </tr>
@@ -107,15 +108,13 @@ fade, and the film appears on the screen itself.
 <td width="50%" valign="top">
 
 ### Lights down, film on
-When the film starts, the room goes dark and the screen turns pure green. OBS keys that green out and puts the
-streamer's film capture there, corner-pinned to the screen's exact shape, so the audience sits in front of the real
-movie.
+The room goes dark and the 3D screen opens a transparent window onto the film capture beneath it. The bridge follows the corners as the camera moves.
 
 </td>
 <td width="50%" valign="top">
 
 <img src="docs/images/auditorium-film-screen.jpg" alt="The auditorium in the dark during the film: a glowing green screen where OBS places the movie, and a projector beam over the seated audience.">
-<sub>The green screen is where OBS places the film.</sub>
+<sub>Historical capture of the old green screen. The 3D source uses transparency.</sub>
 
 </td>
 </tr>
@@ -155,8 +154,7 @@ flowchart LR
 
 1. **Before the film**, the stream shows the lobby. People drift in as they chat, and the dinkdonk.mov poll runs on the
    lobby screen.
-2. **Fly to the auditorium.** One button in the control panel plays a ~50-second camera flight from the lobby into the
-   auditorium, with the chatters in it, and OBS cuts to the auditorium on the matching frame.
+2. **Fly to the auditorium.** Use the control panel to fly through the building, switch instantly, or return to the lobby in the same source.
 3. **Seating, lights down, film.** The auditorium fills, the lights fade, and the film plays on the screen. Camera
    shots can push into the screen to show the film full-frame and pull back out into the room.
 4. **Lights up.** The house lights come back, the screen shows the latest rated film from the watch log, and the
@@ -177,23 +175,20 @@ flowchart LR
     DGG(["Destiny.gg chat"]) --> R["Chat relay<br/>:18765"]
     DD(["dinkdonk.mov<br/>polls · watch log"]) --> S
     R --> S["standby-server.js<br/>:18770<br/>serves pages · keeps the room"]
-    S --> L["lobby.html"]
-    S --> A["auditorium.html"]
+    S --> W["cinema-3d.html"]
     P["control.html<br/>(browser or phone)"] <--> S
-    L & A -->|browser sources| OBS(["OBS"])
-    A -->|"screen corners"| B["obs-bridge.js<br/>:18790"]
+    W -->|one browser source| OBS(["OBS"])
+    W -->|"screen corners"| B["obs-bridge.js<br/>:18790"]
     B -->|"obs-websocket:<br/>pin the film onto the screen,<br/>cut scenes"| OBS
 ```
 
-- **Plain web pages.** No framework and no build step: HTML, CSS, canvas and WebGL. The pages are 1920×1080 and
-  render at the device's pixel ratio times the camera zoom, so a director close-up stays sharp.
-- **The art is pre-rendered in Blender** (Cycles), then layered: a base still, light loops, mist maps and separate
-  packs for props like the marquee or the poll screen. Everything that moves (people, cars, rain, signs, the camera)
-  is drawn live on top.
+- **One WebGL2 world.** Three.js renders the Blender models, camera flight and live audience. The page uses a
+  1920×1080 coordinate system and keeps close-ups sharp at the device pixel ratio and camera zoom.
+- **Christmas only.** Other seasons have no 3D pack yet. Unsupported setups stay on the startup card.
 - **One shared room.** The server keeps who is in the lobby and who sits where in the auditorium, so every screen
   shows the same crowd, and a reload doesn't empty the room.
 - **The film** stays in the streamer's own player (VLC). `obs-bridge.js` reads the screen's corners from the
-  auditorium page and moves the OBS capture onto them with a corner-pin filter.
+  3D world and moves the OBS capture onto them with a corner-pin filter.
 
 ---
 
@@ -201,7 +196,7 @@ flowchart LR
 
 > **Needs:** Windows, [Node.js 22+](https://nodejs.org), [OBS Studio 30+](https://obsproject.com).
 > For the film on the screen: the [obs-shaderfilter](https://github.com/exeldro/obs-shaderfilter/releases) plugin,
-> OBS's WebSocket server turned on, and VLC. Without them everything still runs; the cinema screen just stays green.
+> OBS's WebSocket server turned on, and VLC. The rooms also run without film placement.
 
 ```bash
 node standby-server.js
@@ -211,8 +206,8 @@ Then open:
 
 | Page | URL |
 |---|---|
-| Lobby | http://127.0.0.1:18770/lobby.html?everyone=1 |
-| Auditorium | http://127.0.0.1:18770/auditorium.html?everyone=1 |
+| 3D lobby | http://127.0.0.1:18770/cinema-3d.html?everyone=1 |
+| Start in auditorium | http://127.0.0.1:18770/cinema-3d.html?everyone=1&room=aud |
 | Control panel | http://127.0.0.1:18770/control.html |
 
 Chat comes from a local Destiny.gg relay on port 18765 (not part of this repo; the zip package below includes one).
@@ -233,7 +228,7 @@ By default only chatters who mention the streamer's DGG name walk in; `?everyone
 <details>
 <summary><b>URL options</b></summary>
 
-Every page lists its options in the comment block at its top, and the docs have full tables:
+The room guides cover the URL options for each part of the 3D world.
 [lobby options](docs/lobby.md), [auditorium options](docs/auditorium.md). A few common ones:
 
 | Option | Effect |
@@ -259,14 +254,13 @@ empty.
 <details>
 <summary><b>What happens without the OBS plugin or VLC?</b></summary>
 
-Both rooms still run. The auditorium screen stays plain green, which you can key out yourself in OBS.
+Both rooms run without OBS. Automatic film placement requires the bridge and obs-shaderfilter.
 </details>
 
 <details>
 <summary><b>Why are the files called <code>roxy</code> in places?</b></summary>
 
-The lobby used to be `roxy.html`. `roxy.html` and `roxy-qa.html` are now redirect stubs, and the art folder keeps the
-name `roxy3d/` because scripts and notes depend on it.
+The servers redirect old Roxy links to the 3D world. The folder keeps its `roxy3d/` name because scripts and notes depend on it.
 </details>
 
 <details>
@@ -291,8 +285,7 @@ compares the two. Large final renders run on rented cloud GPUs. The workflow is 
 
 | Path | What |
 |---|---|
-| `lobby.html`, `auditorium.html` | The two rooms, as shown on stream |
-| `lobby-qa.html`, `auditorium-qa.html`, `control-qa.html` | QA copies for trying risky changes first |
+| `cinema-3d.html`, `shared/three-*` | Both rooms, camera flight and auditorium UI |
 | `control.html` | The control panel: scenes, camera, director, events, filters |
 | `shared/` | Code the pages share: stage and chat (`core.js`), walkers (`cinema.js`), the room (`room.js`), WebGL room, transitions, filters, settings |
 | `standby-server.js` | Local server: pages, art, video byte ranges, the shared room, control commands, DGG and dinkdonk.mov data |
@@ -301,7 +294,7 @@ compares the two. Large final renders run on rented cloud GPUs. The workflow is 
 | `lan-proxy.js` | Optional view-only proxy for phones and tablets on the local network |
 | `package/` | Builds the zip package; `package/art.js` lists exactly the art the pages load |
 | `web/` | The hosted edition ([web/README.md](web/README.md)) |
-| `roxy3d/` | The art: briefs, notes, Blender scripts and `.blend` files, the live packs (`out10t*` for the lobby, `qa11/` for the auditorium), the cloud render helper |
+| `roxy3d/` | Blender sources, briefs, notes and the 3D art pack |
 | `intro-dinkdonk/` | The DINK DONK intro video |
 | `concepts/` | Side projects and experiments: the [cinema looks shader for OBS](concepts/vaporwave/README.md), [cinema mods](concepts/cinema-mods/README.md), the cinema guide, mutoscope, projection booth and more |
 | `docs/` | Developer documentation ([index](docs/README.md)) |
@@ -327,14 +320,11 @@ compares the two. Large final renders run on rented cloud GPUs. The workflow is 
   conversion. Don't re-save or reformat art or manifests.
 - **This repo is public.** No passwords, tokens, keys or account details in code or docs.
 
-### Adding auditorium art
+### 3D art
 
-`roxy3d/qa11/` is ignored as a folder. After a new auditorium draft, add exactly the files the page loads:
-
-```bash
-node -e "const {artFiles}=require('./package/art');console.log(artFiles('.',m=>{throw m}).files.filter(f=>f.startsWith('roxy3d/qa11')).join('\n'))" > qa11-files.txt
-git add -f --pathspec-from-file=qa11-files.txt && rm qa11-files.txt
-```
+Run `git lfs pull` before starting the world. Both builds verify all 372 files in `package/three-v1.sha256`.
+`package/art.js` also lists the live sprite sheets, camera tracks and the two layouts in `roxy3d/qa11/`.
+The seating plan reads layout 14 and the world and servers read layout 16. Keep their seat IDs in sync.
 
 <div align="center">
 <br>

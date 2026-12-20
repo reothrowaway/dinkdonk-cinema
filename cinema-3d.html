@@ -1,21 +1,5 @@
 <!doctype html>
-<!--
-  DINK DONK CINEMA LOBBY (lobby.html, was roxy.html) - split-wings layout (BLOCKOUT: layout and flow first, final art later)
-
-  Street strip in front -> glass doors -> lobby with the box office (queue) and the snack
-  island -> usher gate at the back corner -> the corridor forks: left wing = screens 1-2 (+ WC),
-  right wing = screens 3-5. Each door is in an outer wall; its auditorium is behind it.
-  Screens 1-5 = the last five films on dinkdonk.mov (shared/cinema.js).
-
-  Everything lives inside the world: no HUD, no green screen, no floating signs (owner, 02 Nov).
-  No chat panel: every chatter talks in a bubble over their emote.
-  Zoom director: now and then the camera follows one arriving chatter to their door (control.html,
-  keys F/R/W/D). Options: demo=1, live=1 (auto-reload on file change), wet2x=1 (4K wet loops, heavy), crowd=<n> (people outside/in line before new chatters are skipped, 14; 0 = never), mist=1-4 (splash spray samples, off by default), morerain=0 (no extra rain/weather; 1-4 = one fixed style), weather=<x> (weather clock x times faster, testing), rainfps=<n> (extra rain steps per second, 24 like the baked loops; 0 = smooth), tag= / everyone=1 (who walks in,
-  see shared/cinema.js), director=0|<seconds>, zoom=<1.2-3>, ctl=0 (no control panel link), maxres=<height> (cap the art
-  resolution, e.g. 1080: no 4K art or loops even at 1440p; off by default), fit=cover (fill a squarer or wider source:
-  crop the sides instead of black bars; the wide shot centres on fitx=<stage x>, 1040), rainspeed=<x> / raintune=1,
-  (one lobby since 28 Nov 2026: the moody art roxy3d/out10t; the old look=moody / look=gamer links still load it; artdir= still forces a pack),
--->
+<!-- One WebGL2 world. Use ?everyone=1 for real chat and &room=aud for the auditorium. -->
 <html lang="en">
 <head>
 <meta charset="utf-8">
@@ -640,7 +624,6 @@
 <script src="shared/core.js"></script>
 <script src="shared/cinema.js"></script>
 <script src="shared/poll-screen.js"></script>
-<script src="shared/lobby-items.js"></script>
 <script src="shared/live.js"></script>
 <script>
 (() => {
@@ -657,10 +640,10 @@
   const rand = (a, b) => a + Math.random() * (b - a);
   const q = new URLSearchParams(location.search);
   // Christmas makeover (owner, 5 Dec 2026: "always on, remove later"): snowy street, decorations, Santa hats, holiday
-  // life and text. ?xmas=0 shows the normal room for comparison; in January the default flips.
+  // Only the Christmas world exists. Keep the startup card for unsupported setups.
   const wantWorld = q.get('glroom') !== '0';
   const XMAS = q.get('xmas') !== '0';
-  const modelRoom = q.get('plate') !== '1';
+  const modelRoom = true;
   let localView;
   let threeWorld = null, pendingFlight = null, hall = null;
   const bothRooms = modelRoom && q.get('model') !== 'p1';
@@ -704,8 +687,6 @@
     if (Number(q.get('fly')) > 0) setTimeout(() => window.DD_FLY_PLAY(), Number(q.get('fly')) * 1000);
   }
   let loading = window.RoomLoading;
-  // The model signs have their own text stand-ins while remote posters load.
-  if (!modelRoom) loading?.posters();
 
   // The hosted shim owns its keyed shortcut. A local world needs its own
   // listener, including while the cover is up and focus is in Screen 1.
@@ -771,20 +752,11 @@
   const dipKeys = [[0, 0.9], [0.08, 0], [0.16, 0.7], [0.24, 0], [0.46, 0.95], [0.78, 0.3], [0.88, 0], [1, 0]];
   const glLights = {}, glMarks = [], glPropAlpha = {}, glLamps = [], glStickers = [], glWC = {};
   let glNeon = null;
-  // The 2D rooms are only for a setup that cannot run this world at all (no
-  // WebGL2, not Christmas, ?glroom=0). In the one-source OBS collection they
-  // would mean no flight and an unkeyed green film area (QA round 83, B1).
-  // Owner, 18 Dec 2026: the 3D world is the only cinema now; the 2D pages
-  // are a local reference, not shipped. ?fallback=2d keeps the old jump.
+  // Unsupported setups stay on the startup card.
   function fallbackWorld(reason) {
     if (glFailed) return;
     glFailed = true;
     console.warn('[cinema-3d] cannot run the 3D world', String(reason));
-    if (q.get('fallback') === '2d') {
-      const page = settled === 'aud' ? 'auditorium.html' : 'lobby.html';
-      try { sessionStorage.removeItem(recoveryKey); } catch {}
-      return location.replace(page + location.search + location.hash);
-    }
     const card = $('room-loading')?.querySelector('strong');
     if (card) card.textContent = /WebGL2/.test(reason) ? 'This browser cannot show the 3D cinema (WebGL2 needed)' : 'The 3D cinema cannot start: ' + reason;
   }
@@ -794,7 +766,6 @@
   const retryKey = 'cinema-3d:retries:' + location.pathname + location.search;
   function retryWorld(reason) {
     if (glFailed) return;
-    if (q.get('fallback') === '2d') return fallbackWorld(reason);
     glFailed = true;
     let tries = [];
     try { tries = JSON.parse(sessionStorage.getItem(retryKey) || '[]').filter(t => Date.now() - t < 600000); } catch {}
@@ -819,7 +790,7 @@
       if (!art || !['out10t','out10x9'].includes(ART_DIR) || (!WINTER && !art.umbrella) || !art.items || q.get('bridge') === '1') {
         return fallbackWorld('no matching depth bake');
       }
-      const [mod, three] = await Promise.all([import(modelRoom?'./shared/three-crowd.js':'./shared/gl-lobby2.js'),import(modelRoom?'./shared/three-model.js':'./shared/three-world.js')]);
+      const [mod, three] = await Promise.all([import('./shared/three-crowd.js'), import('./shared/three-model.js')]);
       const worldQuery = new URLSearchParams(q);
       if (bothRooms) {
         worldQuery.delete('room'); // start the dual-root rig even on a direct auditorium link
@@ -830,7 +801,7 @@
         canvas:$('three-room'), art, shots, traffic, sirens, weather, dir:ART, plate:artImgs[0][1], q:worldQuery, fail:retryWorld,
         density:()=>Math.max(dpr(),scale*devicePixelRatio*cam.z)
       });
-      const room=modelRoom?await initRoom:null;
+      const room = await initRoom;
       const modReady = room?.aud ? {
         gpuBusy:()=>false,visible:()=>false,nameWidth:()=>0,stats:()=>({ready:0,people:0})
       } : mod.createLobbyWorld({room,art,world,camEl,lights:glLights,attach:ATTACH,held:HELD,grip:UMB_GRIP,fail:retryWorld,
@@ -865,11 +836,9 @@
       }
       window.__threeRoom = threeWorld;
       if (hall && !window.DD_WEB && !new URLSearchParams(location.search).has('k') && ['127.0.0.1','localhost'].includes(location.hostname)) {
-        import('./local/addons.js').then(m => m.screen(() => [...figures, ...Object.values(staff)], name => isYee(name)))
+        import('./local/addons.js').then(m => m.screen?.(() => [...figures, ...Object.values(staff)], name => isYee(name)))
           .then(view => { localView = view; }).catch(() => {});
       }
-      // Only the plate renderer needs the legacy street sheets before reveal.
-      if (loading && !modelRoom) preloadStreet();
       if (hall) hall.win.addEventListener('keydown', panelKey, true);
       window.__glLobby2 = { stats: () => ({...glWorld.stats(),draws:glDraws,flying:glFlying || !!threeWorld.flight?.direction}) };
       const flight = $('flyqa');
@@ -928,41 +897,10 @@
   let NAMES = NAME_MODES.includes(q.get('names')) ? q.get('names') : 'always';   // panel setting "Names" (7 Dec 2026)
   let WINTER = false;   // the snowy pack is in (manifest "weather": "snow"): no rain-only page effects (setupArt)
   if (q.get('wcontain') === '0') document.getElementById('stage')?.classList.add('no-wcontain');   // (perf 29 Nov: see .w CSS)
-  // out = pass 1 (islands), out2 = counters on the walls + light loop, out3 = out2 + vehicles + lit_bg,
-  // out4 = out3 + calmer carpet, warm light at the service points, prop loops,
-  // out5 = out4 + vehicle depth slices, brake/indicator lights, lobby cat, tyre spray,
-  // out6 = out5 + separated marquees/posters, wear, door animations, umbrella sprites, janitor, shelter drip,
-  // out7 = out6 + rendered carried items / staff caps, indicator-only lights,
-  // out8 = out7 + the city around the cinema, heavy rain (6 s loop + foreground rain), glass water, arcade play/hiscore, wet prints,
-  // out8b = out8 polished: denser rain, wetter glass, broken reflections, textured alley, no carpet outlines, dry fallback still
-  // out10 = final render of approved draft 13 (layout 3, cloud run 03 Nov 2026); ?artdir=out8b for the previous pack
-  // out10r = the Brief 95 re-render (12 Nov 2026: wet reflections on walls and roofs, the DELIVERIES gate moved to the
-  // alley, no ABSOLUTE CINEMA lettering, wall tops in the wall pictures, page-drawn bits baked); ?artdir=out10 = before
-  // out10s = Brief 96 (13 Nov 2026: the claw machine as a depth piece where the arcade cabinet stood, the cabinet gone,
-  // light linking repaired, the leftover page items as pictures; manifest brief96); ?artdir=out10r = the previous art
-  // One lobby (owner, 28 Nov 2026): the moody lobby (Brief 104, out10t: the dark magenta/cyan lobby with its own mist
-  // maps and layer packs, manifest.brief104.layer_packs: out10tps, out10tm, out10tl) is the lobby; the normal look
-  // (out10s) and the panel's "Lobby look" are retired. LOOK stays 'gamer' (the look's first name) for the code that
-  // checks it. ?artdir= still forces a pack (?artdir=out10s shows the retired art for comparison).
-  const URL_LOOK = 'gamer';
-  // (Christmas, 6 Dec 2026: the snowy pack is the lobby while XMAS is on; ?xmas=0 or ?artdir=out10t = the normal one.
-  // Revision 09 (out10x9: the full tree west with the toy train, the roof Santa, the snowman, icicles, amber inside and
-  // cold outside) since 6 Dec; ?artdir=out10x = revision 08, kept frozen as the fallback)
-  const LOOK_DIRS = { gamer: XMAS ? 'out10x9' : 'out10t' };
-  const SNOWY_PACKS = ['out10x', 'out10x9'];   // the Christmas copies of out10t (same floor plan, mist maps, props)
-  let LOOK = null, ART_DIR = '', ART = '', MIST_DIR = '';
-  let lookSettled = null;
-  const lookReady = new Promise((ok) => { lookSettled = ok; });
-  function settleLook(v) {
-    if (LOOK) return;
-    LOOK = 'gamer';
-    ART_DIR = (q.get('artdir') || LOOK_DIRS[LOOK]).replace(/[^a-z0-9_-]/gi, '');
-    ART = `roxy3d/${ART_DIR}/`;
-    // out10s, out10r and out10t carry their own mist maps
-    MIST_DIR = `roxy3d/${(q.get('mistdir') || (['out10s', 'out10r', 'out10t', ...SNOWY_PACKS].includes(ART_DIR) ? ART_DIR : 'out10mist')).replace(/[^a-z0-9_-]/gi, '')}/`;
-    lookSettled();
-  }
-  settleLook(URL_LOOK);   // one look: no wait for the panel's settings
+  // The model still reads the Christmas simulation and sprite manifests.
+  const LOOK = 'gamer', ART_DIR = 'out10x9', ART = 'roxy3d/out10x9/', MIST_DIR = ART;
+  const SNOWY_PACKS = [ART_DIR];
+  const lookReady = Promise.resolve();
   // L1 street marquee layer pack (roxy3d/out10m, mergeMarquee in the art section); ?marquee=0 leaves it out
   const MARQ_ON = q.get('marquee') !== '0';
   // auto = what the board writes by itself (screen 1's film); custom = the panel's / URL's own lines
@@ -8248,7 +8186,7 @@ void main() {
       // A followed guest under the canopy or just behind it: canopy, board letters and bulbs clear
       // completely together, so they don't cross the face and name (QA round 83; owner, 18 Dec 2026).
       // (screen space: the roof is ~3 m up, so it covers people well behind its footprint too)
-      // (the 3D room may not load the 2D marquee pack: its canopy footprint, out10tm/marquee.json, as the fallback)
+      // (the 3D room may not load the 2D marquee pack: its canopy footprint, out10x9m/marquee.json, as the fallback)
       const fw = f?.w, ft = MARQ.foot || { u_min: 7.2, u_max: 11.8, v_min: 9, v_max: 10.2, roof_m: 3.055 };
       if (ft && !MARQ.box) {
         const zr = (ft.roof_m || 3.05) * 73.485, pts = [];
@@ -8849,7 +8787,7 @@ void main() {
     try {
       // (out10tps, the moody look: the jukebox tubes and tv_glow only; the jukebox is the main pack's occluder "jukebox",
       // the TV part of "partition_right"; their bodies, light and shadow are baked)
-      const dir = (q.get('propsdir') || layerDir(m, 'props', m.claw ? 'out10ps' : 'out10p')).replace(/[^a-z0-9_-]/gi, '');
+      const dir = (layerDir(m, 'props', 'out10x9ps')).replace(/[^a-z0-9_-]/gi, '');
       const res = await fetch(`roxy3d/${dir}/props.json`, { cache: 'no-store', signal: AbortSignal.timeout(4000) });
       const f = res.ok ? await res.json() : null;
       if (!f || !Array.isArray(f.render_layers) || !f.render_layers.length) return;
@@ -9359,13 +9297,6 @@ void main() {
     wcWrap.style.transform = `translate(${x}px, ${y}px) translate(-50%, -100%)`;
     setWC(!!wcBusy);
     if (m.brief96) bakedBy96(m);   // (after the occluders and prop loops: it needs the entrance_neon pictures)
-    // (Christmas: the snowy pack names its own copy of the items pack, manifest.xmas.items_pack, e.g. out10xitems)
-    const itemsPack = ART_DIR === 'out10t' ? 'out10titems' : String(m.xmas?.items_pack || '').replace(/[^a-z0-9_-]/gi, '');
-    if (itemsPack && !worldAssets() && window.createLobbyItems) {
-      lobbyItems = window.createLobbyItems({ world, menus: SLOP, gnome, birds: street2.pigeons,
-        props: PROPS_ON, bridge: q.get('bridge') === '1', plate: () => artImgs[0][1], dir: `roxy3d/${itemsPack}/` });
-      lobbyItems.resolution(m.scale2x && dpr() > 1.3);
-    }
     if (m.layout === 3) buildFrontDoors();   // glass doors in the entrance (15 Nov 2026; the layout-3 glass front)
   }
 
@@ -9765,7 +9696,7 @@ void main() {
     if (['out10t', ...SNOWY_PACKS].includes(ART_DIR) && window.createPollLayers) {
       // (the pack names its poll layers, brief104.layer_packs.poll: revision 09 renders them with the nutcracker behind)
       pollScreen.layers = window.createPollLayers({ world, legacy: pollScreen, width: PS.W - 20,
-        height: PS.H - 34, enabled: () => POLLSCREEN, root: `roxy3d/${layerDir(art, 'poll', 'out10tpoll')}/`,
+        height: PS.H - 34, enabled: () => POLLSCREEN, root: `roxy3d/${layerDir(art, 'poll', 'out10x9poll')}/`,
         clothDepth: ART_DIR === 'out10x9' && !wantWorld ? (lowered) => {
           for (const [el, behind, original] of pollTrim) el.style.zIndex = lowered ? behind : original;
         } : null });
@@ -10231,15 +10162,14 @@ void main() {
     });
     SB.mountStage($('stage'), { cover: FIT_COVER });
     loading?.mount(() =>
-      Math.abs(cam.vz) > .001 || glFlying || window.DD_FLY_VIDEO?.style.display === 'block');
+      Math.abs(cam.vz) > .001 || glFlying);
     if (wantWorld) startWorld();
-    else if (loading) preloadStreet();
     if (!art) document.fonts?.ready.then(() => { redrawBg(); redrawProps(); });
     requestAnimationFrame(loop);
     SB.start();
   })();
 
-  // fly-through blockout (shared/transition.js): where everyone stands right now, and a way to force the wide shot
+  // 3D flight and preshow hooks: where everyone stands right now, and a way to force the wide shot
   // live (13 Nov 2026): during the flight the lobby keeps running underneath; the player asks each frame where everyone
   // is now (id = the same walker as in figures()), so the chatters keep walking, hopping and turning in the flight
   const flyIds = new WeakMap();
@@ -10323,9 +10253,6 @@ void main() {
     }).catch(error => console.error('[lobby events]', error));
   }
 })();
-</script>
-<script>
-  if (new URLSearchParams(location.search).get('plate') === '1') import('./shared/transition.js');
 </script>
 <script src="shared/scene-filter-menu.js" data-room="lobby"></script>
 </body>

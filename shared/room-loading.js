@@ -355,25 +355,10 @@
     }
   }
 
-  // First-cut assets only. Don't instantiate the other renderer, a video
-  // element, or an Image. The browser decides what the response may cache.
+  // The world already loads both rooms. Only the optional screen shots
+  // have separate camera tracks that can benefit from ?preload=1.
   function files() {
-    if (lobby) {
-      const fly = winter ? 'fly/transition-xmas/' : 'fly/transition/';
-      const shots = winter ? 'aud101/page/xmas/' : 'aud101/page/final/';
-      const draft = winter ? '16' : '15';
-      const plate = 'qa11/cinema_draft_' + draft;
-      return [fly+'transition-camera.json', fly+'transition.webm', 'qa11/cinema_layout_13.json',
-        'qa11/cinema_layout_'+draft+'.json',
-        ...['','_dim','_depth','_depth2'].map(part => plate+part+'@2x.png'),
-        ...['','_dim'].map(part => 'qa11/draft'+draft+part+'/door_entrance@2x.png'),
-        ...['T1','T2','T3'].map(shot => shots+shot+'.webm')];
-    }
-    const pack = winter ? 'out10x9' : 'out10t';
-    return [pack+'/manifest.json', pack+'/base@2x.png', pack+'/light_loop_2x.webm',
-      ...['foreground@2x.png','_depth@2x.png','_depth2@2x.png','pieces.json'].map(f => pack+'depth/'+f),
-      'out10bounds/'+pack+'-bounds.json', pack+'m/marquee.json', pack+'l/leader.json',
-      pack+'ps/props.json', pack+'poll/manifest.json', pack+'items/manifest.json'];
+    return ['T1','T2','T3'].map(name => 'aud101/page/xmas/'+name+'-camera.json');
   }
 
   let busy, holdUntil = 0;
@@ -383,12 +368,11 @@
   async function warm() {
     const queue = files();
     const paused = () => document.hidden || performance.now() < holdUntil || busy();
-    // Serialize across both sources when they share a browser storage partition.
+    // Serialize across world previews in the same browser.
     const serial = task => navigator.locks ? navigator.locks.request('dd-room-preload', task) : task();
     stats.startedAt = performance.now();
     for (const file of queue) {
       while (paused()) await sleep(350);
-      if (file.startsWith('fly/') && window.DD_FLY_VIDEO?.src) continue;
       const acquired = await serial(async () => {
         if (paused()) return false;
         const url = 'roxy3d/' + file;

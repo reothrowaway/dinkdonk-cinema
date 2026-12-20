@@ -1,6 +1,6 @@
 'use strict';
 
-// DinkDonk Cinema, hosted edition. Serves the lobby (lobby.html) and the auditorium (auditorium.html) to anyone with a
+// DinkDonk Cinema, hosted edition. Serves the 3D cinema to anyone with a
 // room key, so streamers only need OBS: no Node, no relay, no bridge on their PC.
 //   - one shared Destiny.gg chat connection, fanned out to every open screen (/__dgg_chat_ws?k=KEY)
 //   - the emote list and dinkdonk.mov data, fetched once for everyone (/dgg/*, /dd/*)
@@ -15,6 +15,7 @@ const http = require('node:http');
 const path = require('node:path');
 const { WebSocket, WebSocketServer } = require('ws');
 // shared/room.js: the build copies it next to this file
+const redirectCinema = require(fs.existsSync(path.join(__dirname, 'cinema-redirect.js')) ? './cinema-redirect' : '../shared/cinema-redirect');
 const { createRoom } = require(fs.existsSync(path.join(__dirname, 'room.js')) ? './room' : '../shared/room');
 // shared/settings.js (the panel's scene settings): copied next to this file too
 const { createSettings } = require(fs.existsSync(path.join(__dirname, 'settings.js')) ? './settings' : '../shared/settings');
@@ -59,8 +60,8 @@ const TYPES = {
   '.wasm': 'application/wasm',
 };
 // pages that need a room key; the shim goes into the ones that talk to the server
-const KEYED = new Set(['cinema-3d.html', 'lobby.html', 'roxy.html', 'auditorium.html', 'control.html', 'setup.html', 'lobby-qa.html', 'auditorium-qa.html', 'control-qa.html']);
-const SHIMMED = new Set(['cinema-3d.html', 'lobby.html', 'auditorium.html', 'control.html', 'lobby-qa.html', 'auditorium-qa.html', 'control-qa.html']);
+const KEYED = new Set(['cinema-3d.html', 'control.html', 'setup.html', 'three-aud-template.html']);
+const SHIMMED = new Set(['cinema-3d.html', 'control.html']);
 const PRIVATE = /^(dinkdonk\.js|server\.js|poll-draft\.js|movie-suggest\.js|movie-test-list\.js)$/i;
 
 // ---------- rooms ----------
@@ -101,7 +102,7 @@ async function refreshEmoteNames() {
 const roomStates = new Map();   // key -> room
 const roomFile = (k) => path.join(DATA, 'room-state', `${k}.json`);
 // The newest available production layout supplies the room's seat assignments.
-const LAYOUT_FILE = ['16', '15', '14', '13'].map((d) => path.join(SITE, 'roxy3d', 'qa11', `cinema_layout_${d}.json`)).find((f) => fs.existsSync(f)) || null;
+const LAYOUT_FILE = path.join(SITE, 'roxy3d', 'qa11', 'cinema_layout_16.json');
 function ensureRoom(k) {
   if (!roomStates.has(k)) {
     roomStates.set(k, createRoom({ file: roomFile(k), layoutFile: LAYOUT_FILE,
@@ -720,7 +721,8 @@ const server = http.createServer(async (req, res) => {
       return json(res, 200, await dinkdonk.search(q));
     }
 
-    const rel = pathname === '/' ? 'index.html' : decodeURIComponent(pathname).replace(/^\/+/, '');
+    if (redirectCinema(url, res)) return;
+    const rel = decodeURIComponent(pathname).replace(/^\/+/, '');
     const file = path.resolve(SITE, rel);
     const type = TYPES[path.extname(file).toLowerCase()];
     if (!file.startsWith(SITE + path.sep) || !type || PRIVATE.test(path.basename(file)) || /(^|[\\/])\./.test(rel)) return send(res, 404, 'text/plain', 'Not found');

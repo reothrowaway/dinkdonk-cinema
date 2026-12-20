@@ -1,0 +1,393 @@
+<!doctype html>
+<!-- Inert UI for shared/three-aud.js. Relative URLs resolve in the world document. -->
+<html lang="en"><head>
+<style>html { background:#000 }</style>
+<link href="https://fonts.googleapis.com/css2?family=Oswald:wght@400;500;600&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="shared/base.css">
+<style>
+  html, body { margin: 0; height: 100%; background: #000; overflow: hidden; }
+  #stage { background: #0b0a12; font-family: Oswald, 'Arial Narrow', Arial, sans-serif; color: #fff; }
+  /* (only in OBS, where the source is exactly 16:9: in a browser window of another shape a transparent page shows the
+     browser's white at the sides; owner, 6 Dec 2026: "white bars at the sides". OBS sets window.obsstudio, below) */
+  html.obs:has(#stage.baked-house-lights), html.obs body:has(#stage.baked-house-lights),
+  #stage.baked-house-lights { background: transparent; }
+  /* OBS composites the film through a native alpha aperture. The camera moves the room
+     plate and its hole together. Real foreground geometry keeps its usual depth order. */
+  .film-aperture, .film-aperture body, .film-aperture #stage { background: transparent; }
+  .film-aperture body::before { content: ''; position: absolute; left: 50%; top: 50%;
+    width: min(100vw, 177.777778vh); aspect-ratio: 16 / 9; transform: translate(-50%, -50%); box-shadow: 0 0 0 100vmax #000; }
+  .film-aperture #bg { background: #000; } /* Opaque outside the hole even while the room art loads. */
+  .film-aperture #screenq { visibility: hidden; }
+  .film-aperture #bg, .film-aperture #bg-dim, .film-aperture #names,
+  .film-aperture #glowspill, .film-aperture #pbeam, .film-aperture #dust-clip { clip-path: var(--film-world-clip); }
+  #dust-clip { display: contents; }
+  .film-aperture #dust-clip { display: block; position: absolute; inset: 0; z-index: 69971; mix-blend-mode: screen; }
+  #world { position: absolute; left: 0; top: 0; width: 1920px; height: 1080px; z-index: 0; }
+  /* will-change: the camera's moves and zooms are a compositor transform of one raster (kept at the zoomed scale)
+     instead of re-rastering the whole room every frame (perf 8 Nov) */
+  #cam { position: absolute; left: 0; top: 0; width: 1920px; height: 1080px; transform-origin: 0 0; will-change: transform; }
+  #names { position: absolute; left: 0; top: 0; width: 1920px; height: 1080px; z-index: 1; pointer-events: none; }
+  #bg, #bg-dim { position: absolute; left: 0; top: 0; width: 1920px; height: 1080px; }
+  /* WebGL rooms (experimental, ?glroom=1): the canvas under #cam draws the room and the chatters' bodies */
+  #stage.glroom #bg, #stage.glroom #bg-dim, #stage.glroom .w, #stage.glroom .sheet, #stage.glroom .slice,
+  #stage.glroom .litter, #stage.glroom .passing-popcorn, #stage.glroom .seat-pass, #stage.glroom .lost-glasses { visibility: hidden; }
+  /* (perf 4 Dec 2026) the hidden chatters' emotes stop animating: the canvas draws them from its own atlas and clock */
+  #stage.glroom.emote-pause .w .emote, #stage.glroom.emote-pause .w .emote * { animation-play-state: paused !important; }
+  .slice, .sheet { position: absolute; pointer-events: none; }
+  .sheet { left: 0; top: 0; }
+  #screenq { position: absolute; left: 0; top: 0; width: 1920px; height: 1080px; pointer-events: none; display: none; z-index: 70000; }
+  /* No filter at rest: an identity brightness(1) on every slice, sheet and emote made each one its own offscreen
+     pass whenever its tiles re-rasterised (QA 04 Nov: 66 -> 170 fps uncapped with ~60 chatters). The filter (and its
+     6 s fade from/to none) only applies where it does something: art without dim twins, emotes while dark. */
+  #stage:not(.has-dim-art) #bg, #stage:not(.has-dim-art) .slice, #stage:not(.has-dim-art) .sheet { transition: filter 6s ease-in-out; }
+  /* (its own class, lights-flat = lights down without dim twins: in a .lights-down rule these selectors made every
+     lights toggle restyle all ~4600 slice images, ~20 ms in one frame; perf 8 Nov) */
+  .lights-flat #bg, .lights-flat .slice, .lights-flat .sheet { filter: brightness(.45); }
+  /* One fade value for every dim twin: a piece shown mid-fade (a chatter walks behind it) picks up the room's current
+     level instead of starting at its end value, which left dark or bright blocks over the seats (owner 05 Nov).
+     The value is driven from script (stepDim) and written only to the dim pieces on screen: as an inherited CSS
+     custom property with a 6 s transition it restyled all ~9000 elements every frame of the fade
+     (perf 8 Nov: 430 ms/s style, 21-33 fps, hitches up to 0.7 s). */
+  .dim-art { opacity: 0; pointer-events: none; }
+  /* the full-frame dim picture on its own GPU layer: its fade is a compositor opacity change, not a repaint of the
+     whole room each frame */
+  #bg-dim { will-change: opacity; }
+  /* The lit art stays drawn under the dim art when it is fully up (it used to be hidden at dim-done): hidden, Chrome
+     dropped its decoded images and every lights-up decoded them again in its first frames (perf 8 Nov: 509 -> 117 ms
+     of decoding; no cost in the dark at rest). */
+  /* emotes and items at rest; the 6 s dimming between is stepped from script (stepDim): a 6 s CSS filter transition on
+     every chatter repainted each one every frame of the fade (perf 8 Nov: ~94 -> ~136 fps uncapped without it) */
+  .crowd-dark .w .em { filter: brightness(var(--rb, .5)); }   /* --rb: a seated chatter's row light (rowLight) */
+
+  /* A flat projection, clipped before its affine mapping into the matte screen. */
+  #preshow { position: absolute; left: 0; top: 0; width: 960px; height: 540px; overflow: hidden;
+    transform-origin: 0 0; display: none; pointer-events: none; color: #eadbb9; background: #282224; z-index: 70000;
+    filter: brightness(.85) sepia(.13); }
+  #preshow::after { content: ''; position: absolute; inset: 0; pointer-events: none;
+    background: radial-gradient(ellipse, transparent 25%, rgba(8,5,6,.56)); box-shadow: inset 0 0 38px #171315; }
+  .ps-slide { position: absolute; inset: 0; padding: 42px 64px; box-sizing: border-box; display: flex;
+    flex-direction: column; align-items: center; justify-content: center; text-align: center; gap: 18px;
+    opacity: 0; transition: opacity .8s; text-shadow: 0 0 3px #d8c39444; }
+  .ps-slide.active { opacity: 1; }
+  #ps-notice { position:absolute; inset:0; z-index:5 }
+  #preshow.with-notice > :not(#ps-notice) { display:none }
+  #ps-ballot { padding: 34px 48px; }
+  .ballot-card { box-sizing: border-box; width: 100%; padding: 20px 28px; background: #e8dbaf; color: #2d3026;
+    border-block: 8px dotted #544e35; text-shadow: none; }
+  .ballot-card .ps-small { margin: 0 0 12px; color: #48533d; font-weight: 700; }
+  #ps-ballot h2 { font-size: 52px; overflow-wrap: anywhere; line-height: 1.06; }
+  #ps-ballot h2.long-title { font-size: 38px; }
+  #ps-break { position:absolute;inset:18px;z-index:2;display:flex;flex-direction:column;align-items:center;justify-content:center;
+    border:7px double #884c34;background:#efe6c8;color:#3b3029;gap:8px;text-align:center }
+  #ps-break[hidden], #preshow.on-break .ps-slide, #preshow.on-break #ps-pops { display:none }
+  #ps-break h2 { margin:0;color:#803d2a;font:italic bold 80px/1 Georgia,serif;text-transform:none }
+  #ps-break-time { font:bold 136px/1 "Courier New",monospace;color:#263d37 }
+  #ps-break-caption { margin:0;font:32px/1.2 Georgia,serif }
+  #ps-ballot-score { display: block; font: bold 79px/1.1 Georgia, serif; margin: 12px 0 4px; }
+  #ps-ballot-count { font: 30px/1.2 "Courier New", monospace; }
+  .ps-small { font-size: 26px; letter-spacing: .16em; text-transform: uppercase; }
+  .ps-slide h2 { margin: 0; font-size: 72px; font-weight: 500; line-height: 1.08; }
+  .ps-slide p { margin: 0; font-size: 34px; line-height: 1.25; }
+  .ps-feature { display: flex; align-items: center; justify-content: center; gap: 30px; width: 100%; min-height: 220px; }
+  #ps-title { font-size: 54px; overflow-wrap: anywhere; display: -webkit-box; -webkit-line-clamp: 4;
+    -webkit-box-orient: vertical; overflow: hidden; }
+  #ps-poster { width: 140px; height: 210px; object-fit: contain; opacity: .85; flex-shrink: 0; }
+  /* room around the bar, and not much wider than the text: on the slanted screen a long bar flush against
+     the digits reads as striking through them */
+  #ps-progress { display: flex; flex-direction: column; align-items: center; gap: 26px; }
+  #ps-progress[hidden] { display: none; }
+  #ps-percent { font-size: 80px; line-height: 1; }
+  #ps-bar { position: relative; width: 340px; height: 12px; background: #a798752b; }
+  #ps-fill { height: 100%; width: 0; background: #c7b585; transition: width 2s linear; }
+  /* while downloading: what it is (poster, title, IMDb rating) on the left, a DGG meme (emote + caption) on the
+     right, chat's top emote riding the bar, and the emotes chat posts floating up the screen's edges.
+     The row stays within about 12-88 % of the screen so the floating emotes keep clear of it. */
+  .ps-loadrow { display: flex; align-items: center; justify-content: center; gap: 36px; }
+  .ps-loadcol { display: flex; flex-direction: column; align-items: center; gap: 14px; max-width: 340px; }
+  #ps-film { width: 130px; display: flex; flex-direction: column; align-items: center; gap: 10px; }
+  #ps-film[hidden], #ps-film-poster[hidden], #ps-ftitle[hidden], #ps-fsub[hidden] { display: none; }
+  #ps-film-poster { width: 130px; height: 195px; object-fit: cover; opacity: .88; box-shadow: 0 0 0 2px #c7b58533; }
+  .ps-slide #ps-rating { font-size: 24px; letter-spacing: .04em; white-space: nowrap; }
+  #ps-rating b { color: #f2c94c; font-weight: 500; }
+  .ps-slide #ps-ftitle { margin: 0; font-size: 42px; font-weight: 500; line-height: 1.08; display: -webkit-box;
+    -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
+  .ps-slide #ps-fsub { font-size: 22px; letter-spacing: .06em; opacity: .8; }
+  #ps-meme { width: 180px; display: flex; flex-direction: column; align-items: center; gap: 16px; }
+  #ps-meme[hidden] { display: none; }
+  #ps-meme-em { height: 112px; display: flex; align-items: flex-end; }
+  .ps-slide #ps-meme-cap { font-size: 27px; line-height: 1.2; font-style: italic; }
+  #ps-rider { position: absolute; top: 50%; left: 0; transform: translate(-50%, -50%); transition: left 2s linear; }
+  #ps-rider > * { display: block; animation: ps-hop .8s ease-in-out infinite; }
+  @keyframes ps-hop { 0%, 100% { transform: translateY(0); } 50% { transform: translateY(-7px); } }
+  #ps-pops { position: absolute; inset: 0; overflow: hidden; pointer-events: none; }
+  .ps-pop { position: absolute; bottom: -70px; animation: ps-rise 5s ease-out forwards; }
+  @keyframes ps-rise { 0% { transform: translateY(0); opacity: 0; } 12% { opacity: .9; } 70% { opacity: .9; }
+    100% { transform: translateY(-330px); opacity: 0; } }
+  #ps-eta { font-size: 28px; }
+  #ps-audience { position: relative; width: 100%; height: 280px; overflow: hidden; }
+  #ps-credits { position: absolute; top: 0; width: 100%; font-size: 38px; line-height: 1.6;
+    animation: ps-roll 24s linear infinite; }
+  @keyframes ps-roll { from { transform: translateY(280px); } to { transform: translateY(-100%); } }
+  @media (prefers-reduced-motion: reduce) { .ps-slide, #ps-fill { transition: none; } }
+
+  /* no will-change: a GPU layer per chatter forces the depth slices between them onto layers too, which thrash
+     tile memory when the director zooms in (3 fps at 1.85x with 60 chatters; ~95 fps without) */
+  .w { position: absolute; left: 0; top: 0; }
+  /* (perf 29 Nov 2026, 60 fps) Each chatter is its own layout boundary. A chatter's box is 0 x 0 (all its parts are
+     absolutely placed), so size + layout containment changes nothing on screen, but a change inside one chatter (DGG's
+     REE emote shakes by animating `left`, others step sprites; a phone, a bubble) no longer re-lays out the whole room:
+     #world holds ~4,900 positioned pieces (slices + chatters) and every such pass cost ~2.2 ms, 60 times a second
+     (portable OBS, 2560x1440, 120 seated). Now ~0.1 ms. ?wcontain=0: as before. */
+  #stage:not(.no-wcontain) .w { contain: layout size; }
+  .w .sh { position: absolute; left: -14px; top: -5px; width: 28px; height: 10px; border-radius: 50%;
+    background: radial-gradient(closest-side, rgba(0,0,0,.5), rgba(0,0,0,0)); }
+  .w.sit .sh { display: none; }
+  .w .bod { position: absolute; left: 0; top: 0; width: 0; height: 0; }
+  .festival-mic { position:absolute; z-index:4; width:7px; height:24px; background:#25262b; border:1px solid #e2d6ac;
+    border-radius:3px; transform:rotate(var(--angle,15deg)); transform-origin:50% 80%; pointer-events:none }
+  .festival-mic i { position:absolute; display:block }
+  .seat-pass { position:absolute; pointer-events:none; padding:2px 4px; border:1px solid #6d4d26; border-radius:2px; color:#392813;
+    background:#f3d899; box-shadow:0 1px 2px #1e1423; font:bold 10px/1 "Courier New",monospace; transform:translate(-50%,-100%) rotate(-8deg) }
+  .mic-grille { left:-3px; top:-6px; width:11px; height:12px; border:1px solid #21222a; border-radius:50%;
+    background:repeating-linear-gradient(25deg,#a8afad 0 1px,#495356 1px 2px) }
+  .mic-flag { left:-4px; top:5px; width:13px; height:9px; background:#f5cf6b; border:1px solid #362a23; color:#291f23; text-align:center; font:bold 8px/9px Arial,sans-serif }
+  .mic-grip { left:-3px; top:15px; width:9px; height:5px; border:1px solid #534139; border-radius:4px; background:#e9ba91 }
+  .festival-program { position:absolute; inset:0; z-index:3; display:grid; place-content:center; gap:20px; text-align:center; background:#232c30; color:#f3e6c1 }
+  .festival-program strong { font:italic bold 80px/1 Georgia,serif }
+  .festival-program span { font:34px/1.15 Georgia,serif; overflow-wrap:anywhere }
+  .festival-program small { color:#f4ca70; font:bold 20px/1.2 sans-serif; text-transform:uppercase; letter-spacing:.15em }
+  .w .em { position: absolute; bottom: 0; }
+  /* golden WEOW (queue 65, L50), as in the lobby: DGG's own gold cell of the emote's sheet, a pulsing aura with
+     sparkles behind the emote and a gold name. No filter on the emote, so the dark-room brightness rule above still
+     holds; with the lights down the aura is dimmer (--ad). Rare: 1 in 20 of the chatters wearing WEOW. */
+  .w .aura { position: absolute; border-radius: 50%; pointer-events: none;
+    background: radial-gradient(closest-side, rgba(255, 214, 90, .5), rgba(255, 190, 50, .34) 50%, rgba(255, 170, 30, 0));
+    animation: aura 1.5s ease-in-out infinite alternate; }
+  .lights-down .w .aura { --ad: .55; }
+  @keyframes aura { from { transform: scale(.84); opacity: calc(.68 * var(--ad, 1)); } to { transform: scale(1.12); opacity: var(--ad, 1); } }
+  .w .aura i { position: absolute; width: 4px; height: 4px; border-radius: 50%; background: #fffbe0;
+    box-shadow: 0 0 5px 2px rgba(255, 220, 110, .9); animation: twinkle 1.2s ease-in-out infinite; }
+  @keyframes twinkle { 0%, 100% { transform: scale(.2); opacity: 0; } 50% { transform: scale(1); opacity: 1; } }
+  #names .nm.gold { color: #ffd75a !important; text-shadow: 0 0 6px rgba(255, 200, 60, .9); }
+  /* purple Cabge (owner 11 Nov 2026), as in the lobby */
+  .w.purple .aura { background: radial-gradient(closest-side, rgba(200, 140, 255, .5), rgba(160, 90, 240, .34) 50%, rgba(140, 60, 230, 0)); }
+  .w.purple .aura i { background: #f6ecff; box-shadow: 0 0 5px 2px rgba(200, 150, 255, .9); }
+  /* DGG's WEOW and Cabge are one picture each since Dec 2026 (the old sheets' gold and purple cells are gone; glorp's
+     sheet still has its gold cell at x 166): a rare WEOW or Cabge gets its face tinted instead (data-tint on the face,
+     set by gild; the WebGL auditorium bakes the same filter into its atlas, shared/gl-emotes.js 'tint:' keys).
+     Owner, 10 Dec 2026, after the club's golden WEOW Dear Leader: "Yes, fix it". */
+  .em > [data-tint="gold"] { filter: sepia(1) saturate(3.4) hue-rotate(-12deg) brightness(1.12) contrast(1.05); }
+  .em > [data-tint="purple"] { filter: sepia(1) saturate(3) hue-rotate(228deg) brightness(1.02) contrast(1.05); }
+  #names .nm.purple { color: #d9a8ff !important; text-shadow: 0 0 6px rgba(170, 90, 255, .9); }
+  /* popcorn / soda (the lobby's rendered item sprites) and the phone some seated chatters check */
+  .w .item { position: absolute; pointer-events: none; }
+  /* (.dk: the item shows its dark picture while the room rests dark, see restPic) */
+  .crowd-dark .w .item:not(.dk) { filter: brightness(.5); }
+  /* screen glow (queue 58): the film's light around the screen (bloom) and spilling onto the floor, seats and people */
+  #glowbloom { position: absolute; left: 0; top: 0; width: 960px; height: 540px; transform-origin: 0 0; pointer-events: none;
+    z-index: 69990; mix-blend-mode: screen; opacity: 0; transition: opacity 1.5s; }
+  #glowspill { position: absolute; left: 0; top: 0; width: 1920px; height: 1080px; pointer-events: none; z-index: 69980;
+    mix-blend-mode: screen; opacity: 0; transition: opacity 1.5s; }
+  /* aisle lights (queue 61, A2): step-nosing strips, row-end lamps, the stage cove strip and exit-sign halos.
+     Depth-sorted like the walkers; they come up as the house lights go down */
+  .alamp { position: absolute; pointer-events: none; opacity: 0; }   /* the 6 s fade: stepDim */
+  .crowd-dark .alamp { opacity: 1; }
+  .alamp.nose { height: 2px; border-radius: 1px; background: #ffc061; transform-origin: 0 50%;
+    box-shadow: 0 0 3px 1px rgba(255, 170, 70, .7), 0 0 9px 3px rgba(255, 150, 50, .22); }
+  .alamp.dot { width: 4px; height: 3px; margin: -1.5px 0 0 -2px; border-radius: 2px; background: #ffd08a;
+    box-shadow: 0 0 3px 1px rgba(255, 175, 80, .9), 0 0 10px 4px rgba(255, 150, 50, .3); }
+  .alamp.cove { height: 3px; border-radius: 2px; background: #9ad8ff; transform-origin: 0 50%;
+    box-shadow: 0 0 4px 1px rgba(110, 200, 255, .9), 0 0 16px 5px rgba(90, 180, 255, .35); }
+  .alamp.halo { border-radius: 50%; mix-blend-mode: screen; }
+  /* projector beam (queue 61, A3): a soft beam from a port in the back wall to the screen, with drifting dust;
+     on while the film plays with the lights down, brightness and tint follow the film like the screen glow */
+  #pbeam { position: absolute; left: 0; top: 0; width: 1920px; height: 1080px; pointer-events: none; z-index: 69970;
+    mix-blend-mode: screen; opacity: 0; transition: opacity 1.5s; overflow: visible; }
+  #pdust { position: absolute; left: 0; top: 0; width: 1920px; height: 1080px; pointer-events: none; z-index: 69971;
+    mix-blend-mode: screen; opacity: 0; transition: opacity 1.5s; }
+  /* the drift is a Web Animation per mote (placeBeam): a CSS keyframe with var() values ran on the main thread, 48
+     style recalcs a frame, even with the dust off (perf 9 Nov); it pauses while the dust is off (stepGlow) */
+  #pdust i { position: absolute; border-radius: 50%; background: #fff6e2; opacity: .15; }
+  /* litter (queue 60): pieces on the floor, depth-sorted with the art like the walkers */
+  /* the 1.5 s CSS filter transition of up to 140 pieces repainted every one of them every frame at the start of each
+     lights change; now stepDim steps the filter with the room's fade (perf 9 Nov). Tried and dropped: baking the two
+     looks into the SVGs (swapping 140 SVG images per fade cost more than the filter). */
+  /* Filters at rest (perf 10 Nov, see restPic): a piece on its bitmap (.baked) has the lit look in the picture and no
+     filter in the lit room; in the dark it shows its dark picture (.dk), also without a filter. The third rule is the
+     dark look relative to the lit picture (.42 / .9, .8 / .9), for a baked piece whose dark picture is not there. */
+  .litter { position: absolute; pointer-events: none; transition: opacity 2s; }
+  .lost-glasses { position: absolute; width: 32px; height: 12px; pointer-events: none; color: #f1ae5c;
+    background: linear-gradient(currentColor,currentColor) center 3px / 8px 3px no-repeat; }
+  .lost-glasses::before, .lost-glasses::after { content: ''; position: absolute; top: 0; width: 10px; height: 7px;
+    border: 3px solid currentColor; border-radius: 4px 4px 7px 7px; background: #293541; }
+  .lost-glasses::before { left: 0; } .lost-glasses::after { right: 0; }
+  .lost-glasses.in-hand { left: 8px; top: -36px; transform: rotate(-8deg); animation: show-found-glasses 3s ease-in-out; }
+  .lost-tag { position: absolute; bottom: 12px; left: 10px; padding: 2px 5px; color: #302a21; background: #f1ddad;
+    font: bold 14px/1 monospace; white-space: nowrap; border-left: 2px solid #ac7950; }
+  @keyframes show-found-glasses {
+    0%, 100% { transform: rotate(-8deg); }
+    18%, 78% { transform: translateY(-18px) rotate(-4deg); }
+  }
+  @media (prefers-reduced-motion: reduce) { .lost-glasses.in-hand { animation: none; } }
+  .litter:not(.baked) { filter: brightness(.9) saturate(.9); }
+  .crowd-dark .litter:not(.baked) { filter: brightness(.42) saturate(.8); }
+  .crowd-dark .litter.baked:not(.dk) { filter: brightness(.4667) saturate(.8889); }
+  .w .phone { position: absolute; width: 5px; height: 8px; border-radius: 1px; background: #0d0f14; display: none;
+    border: 1px solid #0d0f14; box-sizing: content-box; }
+  .w .phone::after { content: ''; position: absolute; inset: 0; border-radius: 1px; background: #bfe0ff;
+    box-shadow: 0 0 5px 2px rgba(130, 190, 255, .55), 0 0 14px 5px rgba(110, 170, 255, .22); }
+  .aud-up { opacity:calc(1 - var(--aud-house,0)); }
+  .aud-down { opacity:var(--aud-house,0); mix-blend-mode:plus-lighter; }
+  .litter.aud-litter { filter:none !important; }
+  .w .em:has(> .aud-glasses) { filter:none !important; }
+  /* (perf 29 Nov 2026, 60 fps) The face parts are named (sprite, sleep still, lids, "?" text) instead of
+     `> :not(.aud-glasses)`: a rule ending in a bare :not() gives Chrome nothing to target, so every crowd-dark toggle (the
+     last frame of each lights fade) restyled the whole room, ~6,900 elements in one 15-19 ms frame. Now ~4 ms. */
+  .w .em:has(> .aud-glasses) > .emote, .w .em:has(> .aud-glasses) > .sb-still,
+  .w .em:has(> .aud-glasses) > .sb-lids, .w .em:has(> .aud-glasses) > .sb-emote-text { filter:var(--aud-face-filter,none); }
+  .crowd-dark .w .em:has(> .aud-glasses) > .emote, .crowd-dark .w .em:has(> .aud-glasses) > .sb-still,
+  .crowd-dark .w .em:has(> .aud-glasses) > .sb-lids, .crowd-dark .w .em:has(> .aud-glasses) > .sb-emote-text { filter:var(--aud-face-filter,brightness(var(--rb,.5))); }
+  .w .phone[data-aud-phone="ready"] { background:transparent; border-color:transparent; }
+  .w .phone[data-aud-phone="ready"]::after { display:none; }
+  .w .phone > svg { position:absolute; left:-12px; top:-12px; }
+  .w .phone.on { display: block; }
+  .w .phone.check-phone::after { display:none; }
+  .w .phone.check-phone::before { content:''; position:absolute; left:-18px; top:-17px; width:42px; height:42px;
+    background:url('concepts/cinema-mods/preshow/phone-check-glow.png') center / contain; z-index:1; }
+  .w .phone.check-phone > svg { visibility:hidden; }
+  #names .fl { position: absolute; left: 0; top: 0; white-space: nowrap; font: 600 16px/1 Oswald, sans-serif; letter-spacing: .04em;
+    text-shadow: 0 0 6px rgba(255, 140, 200, .8), 0 1px 2px #000; }
+  /* dozing chatters: little z's drifting up from the head */
+  #names .zz { position: absolute; left: 0; top: 0; width: 0; height: 0; }
+  #names .zz span { position: absolute; left: 0; bottom: 0; font: 600 12px/1 Oswald, sans-serif; color: #d8e6ff; opacity: 0;
+    text-shadow: 0 0 4px rgba(120, 160, 255, .8), 0 1px 2px #000; animation: zz 3.6s linear infinite; }
+  #names .zz span:nth-child(2) { font-size: 15px; animation-delay: 1.2s; }
+  #names .zz span:nth-child(3) { font-size: 18px; animation-delay: 2.4s; }
+  @keyframes zz { 0% { transform: translate(0, 0); opacity: 0; } 15% { opacity: .95; } 100% { transform: translate(16px, -32px); opacity: 0; } }
+  /* the usher's flashlight (lights down only) */
+  #names .beam { position: absolute; left: 0; top: 0; width: 1920px; height: 1080px; overflow: visible; display: none; }
+  #names .nm { position: absolute; left: 0; top: 5px; transform: translateX(-50%); white-space: nowrap;
+    font: 500 12px/1 Oswald, 'Arial Narrow', sans-serif; letter-spacing: .02em; padding: 0 4px 1px; border-radius: 2px;
+    background: rgba(8, 6, 18, .5); text-shadow: 0 1px 2px #000, 0 0 4px #000; transition: opacity .6s; }
+
+  /* DGG tier 5 subs: the moving rainbow name of DGG chat (same gradient as the DSA script) */
+  .rbt { background: linear-gradient(90deg, #ff6b6b, #ffd93d, #6bff95, #67d8ff, #b28dff, #ff78c6, #ff6b6b);
+    background-size: 220% 100%; -webkit-background-clip: text; background-clip: text; color: transparent;
+    -webkit-text-fill-color: transparent; animation: rbt 4s linear infinite; text-shadow: none; }
+  /* (15 Nov: the letters are see-through, so an inherited text-shadow - #names .nm's black outline, .gold/.purple glow,
+     bubble style 5's hard 2px shadow - was painted over the rainbow and cut it dark; as in the lobby since 11 Nov the
+     outline is a drop-shadow, drawn behind the letters) */
+  #names .nm .rbt { filter: drop-shadow(0 1px 1px rgba(0, 0, 0, .95)) drop-shadow(0 0 1.5px rgba(0, 0, 0, .8)); }
+  @keyframes rbt { to { background-position: -220% 0; } }
+  #names > #bubbles { transform-origin: 0 0; will-change: transform; }
+  #bubbles { position: absolute; left: 0; top: 0; width: 1920px; height: 1080px; z-index: 86000; pointer-events: none; }
+  /* the lobby's dialog box: square, plain 90s game style */
+  .bub { position: absolute; left: 0; top: 0; max-width: 300px; padding: 5px 10px 6px; border-radius: 3px;
+    background: rgba(10, 9, 22, .9); border: 1px solid rgba(200, 220, 255, .6); color: #f4f4ff;
+    font: 700 16px/1.28 Verdana, Tahoma, 'Segoe UI', sans-serif; white-space: normal; overflow-wrap: anywhere;
+    box-shadow: 2px 2px 0 rgba(0, 0, 0, .55); }
+  .bub .bn { font: 700 12px/1.2 Verdana, Tahoma, sans-serif; margin-bottom: 1px; letter-spacing: .02em; }
+  .bub .bt { display: -webkit-box; -webkit-line-clamp: 3; -webkit-box-orient: vertical; overflow: hidden; }
+  .bub::after { content: ''; position: absolute; left: calc(50% + var(--tail, 0px)); bottom: -8px; margin-left: -7px;
+    border: 7px solid transparent; border-top-color: rgba(200, 220, 255, .6); border-bottom: 0; }
+  .bub.below::after { bottom: auto; top: -8px; border-top-color: transparent; border-bottom: 7px solid rgba(200, 220, 255, .6); border-top: 0; }
+  .bub .sb-emote { vertical-align: middle; margin: 0 2px; }
+  /* ---- bubble look drafts (07 Nov 2026), ?bubstyle=1..5; none = the current dialog box ----
+     every look keeps the same box model (padding, max-width, 3-line clamp), so placement and stacking are unchanged */
+  :is(.bs1, .bs2, .bs3, .bs4, .bs5) .bub::after { border-top-color: var(--tc); }
+  :is(.bs1, .bs2, .bs3, .bs4, .bs5) .bub.below::after { border-top-color: transparent; border-bottom-color: var(--tc); }
+  /* light looks: the name sits on a dark chip so pale flair colors stay readable */
+  .bs1 .bub .bn, .bs2 .bub .bn, .bs4 .bub .bn { display: inline-block; padding: 1px 6px; margin-bottom: 3px; border-radius: 3px; background: #1c1524; }
+
+  /* 1 MARQUEE: warm cream marquee panel with a row of bulbs along the top */
+  .bs1 .bub { --tc: #3a2410; background: linear-gradient(#fff4d2, #f0d99c); color: #1f1408; border: 2px solid #3a2410;
+    border-radius: 4px; padding-top: 11px; box-shadow: 0 0 10px rgba(255, 196, 90, .45), 2px 3px 0 rgba(0, 0, 0, .6);
+    font: 800 18px/1.25 'Trebuchet MS', Verdana, sans-serif; }
+  .bs1 .bub::before { content: ''; position: absolute; left: 6px; right: 6px; top: 3px; height: 5px;
+    background: radial-gradient(circle, #fff7c0 0 1.6px, #ffb43a 2.2px, transparent 2.8px) 0 0 / 10px 5px repeat-x; }
+
+  /* 2 TICKET STUB: off-white admit-one stub, notched sides, typewriter text, red stamped name */
+  .bs2 .bub { --tc: #efe4cc; color: #2a2017; border: 0; border-radius: 2px; padding: 6px 16px 7px;
+    background: radial-gradient(circle at 0 50%, transparent 7px, #efe4cc 7.5px) left / 51% 100% no-repeat,
+                radial-gradient(circle at 100% 50%, transparent 7px, #efe4cc 7.5px) right / 51% 100% no-repeat;
+    box-shadow: none; filter: drop-shadow(2px 3px 0 rgba(0, 0, 0, .55)); font: 700 17px/1.28 'Courier New', Courier, monospace; }
+  .bs2 .bub::before { content: ''; position: absolute; left: 9px; top: 4px; bottom: 4px; border-left: 2px dashed rgba(120, 30, 30, .35); }
+  .bs2 .bub .bn { background: #8e1d1d; color: #fff3e0 !important; text-transform: uppercase; letter-spacing: .08em; font-size: 11px; }
+  .bs2 .bub .bn .rbt { -webkit-text-fill-color: #fff3e0; }
+
+  /* 3 NEON: dark glass with a rounded outline and a soft glow in the speaker's own name color */
+  .bs3 .bub { --tc: var(--nc, #9fd0ff); background: rgba(8, 6, 20, .86); border: 2px solid var(--nc, #9fd0ff); border-radius: 12px;
+    color: #fbf8ff; box-shadow: 0 0 8px color-mix(in srgb, var(--nc, #9fd0ff) 70%, transparent), inset 0 0 6px color-mix(in srgb, var(--nc, #9fd0ff) 35%, transparent);
+    font: 700 18px/1.28 Verdana, Tahoma, sans-serif; padding: 5px 12px 7px; }
+  .bs3 .bub .bn { text-shadow: 0 0 6px currentColor; }
+
+  /* 4 COMIC: white rounded speech balloon with a thick black outline */
+  .bs4 .bub { --tc: #111; background: #fff; color: #111; border: 3px solid #111; border-radius: 16px; padding: 5px 12px 7px;
+    box-shadow: 3px 3px 0 rgba(0, 0, 0, .55); font: 700 18px/1.25 'Comic Sans MS', 'Trebuchet MS', sans-serif; }
+  .bs4 .bub::after { border-width: 9px; margin-left: -9px; bottom: -11px; }
+  .bs4 .bub.below::after { top: -11px; bottom: auto; }
+
+  /* 5 RPG WINDOW: blue gradient game window, white double frame, drop-shadowed text, name over a rule */
+  .bs5 .bub { --tc: #e8ecff; background: linear-gradient(#3248b0, #121c5c 70%, #0b1240); color: #fff; border: 2px solid #e8ecff;
+    border-radius: 6px; outline: 2px solid #0a0d22; box-shadow: inset 0 0 0 2px #0a0d22, inset 0 0 0 3px rgba(232, 236, 255, .35), 3px 4px 0 rgba(0, 0, 0, .5);
+    text-shadow: 2px 2px 0 #000; padding: 6px 12px 8px; font: 700 18px/1.28 Verdana, Tahoma, sans-serif; }
+  .bs5 .bub .bn { padding-bottom: 2px; margin-bottom: 3px; border-bottom: 1px solid rgba(232, 236, 255, .35); }
+  .bs5 .bub .bn .rbt { filter: drop-shadow(2px 2px 0 #000); }
+
+  /* bubble modes (18 Nov 2026, ?bubmode=leash|static|stack): in leash mode an older bubble that is crowded out near
+     its speaker shrinks to a one-line chip (name + start of the message) on its speaker's head (after the looks: wins) */
+  html .bub.chip { display: flex; align-items: baseline; gap: 6px; max-width: 220px; padding: 2px 8px 3px; white-space: nowrap; font-size: 15px; }
+  html .bub.chip::before { display: none; }
+  html .bub.chip .bn { flex: none; margin: 0; }
+  html .bub.chip .bt { display: block; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  #tethers { position: absolute; left: 0; top: 0; width: 1920px; height: 1080px; overflow: visible; }
+</style>
+<link rel="stylesheet" href="shared/house-notice.css">
+</head>
+<body>
+<div id="stage">
+  <!-- everything in the world zooms together; speech stays screen-sized -->
+  <div id="cam">
+  <div id="world">
+    <img id="bg" alt="">
+    <svg id="screenq" viewBox="0 0 1920 1080"><polygon id="screenpoly"/></svg>
+    <svg id="glowspill" viewBox="0 0 1920 1080"><defs><radialGradient id="spillg"><stop offset="0" stop-color="#fff" stop-opacity=".9"/>
+      <stop offset=".45" stop-color="#fff" stop-opacity=".35"/><stop offset="1" stop-color="#fff" stop-opacity="0"/></radialGradient></defs>
+      <ellipse id="spill" fill="url(#spillg)"/></svg>
+    <div id="glowbloom"></div>
+    <svg id="pbeam" viewBox="0 0 1920 1080"><defs><linearGradient id="pbg" gradientUnits="userSpaceOnUse">
+      <stop offset="0" stop-color="#fff" stop-opacity=".65"/><stop offset=".3" stop-color="#fff" stop-opacity=".26"/>
+      <stop offset="1" stop-color="#fff" stop-opacity=".08"/></linearGradient>
+      <radialGradient id="pport"><stop offset="0" stop-color="#fff" stop-opacity="1"/><stop offset=".35" stop-color="#fff" stop-opacity=".5"/>
+      <stop offset="1" stop-color="#fff" stop-opacity="0"/></radialGradient></defs>
+      <g id="pbeams"></g><circle id="pportc" r="16" fill="url(#pport)"/></svg>
+    <div id="dust-clip"><div id="pdust"></div></div>
+    <div id="preshow">
+      <div class="ps-slide active"><div class="ps-small" id="ps-kicker">DINK DONK cinema</div>
+        <div class="ps-feature"><img id="ps-poster" alt="" hidden><h2 id="ps-title">Next movie coming up</h2></div>
+        <p>Moobies starting soon, take a seat...</p></div>
+      <div class="ps-slide"><div class="ps-loadrow">
+          <div id="ps-film" hidden><img id="ps-film-poster" alt="" hidden><p id="ps-rating" hidden></p></div>
+          <div class="ps-loadcol"><p id="ps-loading">The feature will begin shortly</p>
+            <h2 id="ps-ftitle" hidden></h2><p id="ps-fsub" class="ps-small" hidden></p>
+            <div id="ps-progress" hidden><div id="ps-percent"></div><div id="ps-bar"><div id="ps-fill"></div><div id="ps-rider"></div></div><p id="ps-eta"></p></div></div>
+          <div id="ps-meme" hidden><div id="ps-meme-em"></div><p id="ps-meme-cap"></p></div>
+        </div>
+        <div class="ps-small">Thank you for your patience</div></div>
+      <div class="ps-slide"><div class="ps-small">In the audience</div><div id="ps-audience"><div id="ps-credits"></div></div></div>
+      <div class="ps-slide" id="ps-ballot"><div class="ballot-card">
+        <div class="ps-small">Last rated film</div><h2 id="ps-ballot-title"></h2>
+        <strong id="ps-ballot-score"></strong><span id="ps-ballot-count"></span>
+      </div></div>
+      <section id="ps-break" hidden><h2>Intermission</h2><strong id="ps-break-time"></strong>
+        <p id="ps-break-caption">Time remaining</p></section>
+      <div id="ps-pops"></div>
+      <section class="lantern-slide" id="ps-notice" hidden><div class="lantern-words">
+        <small id="ps-notice-label">Announcement</small><strong id="ps-notice-text"></strong></div></section>
+    </div>
+  </div>
+  <div id="names"></div>
+  </div>
+  <div id="bubbles"></div>
+</div>
+</body></html>

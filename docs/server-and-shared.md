@@ -1,5 +1,7 @@
 # Server, bridge and shared code
 
+The 2D pages were deleted on 20 Dec 2026. Git history before that change keeps the originals.
+
 Everything the scenes need that isn't the scenes themselves: the local server, the OBS film bridge, the
 dinkdonk.mov reader, the LAN proxy, the control panel, and the shared scripts in `shared/`. Line numbers are from
 the 5 Nov 2026 versions; function names are the stable way to find things.
@@ -10,12 +12,12 @@ the 5 Nov 2026 versions; function names are the stable way to find things.
 | `dinkdonk.js` | reads dinkdonk.mov's public pages into one JSON feed (module used by the server) |
 | `obs-bridge.js` | pins the film capture onto the auditorium screen through obs-websocket |
 | `lan-proxy.js` | optional proxy so phones/tablets on the LAN can watch the scenes |
-| `control.html` | control panel (`control-qa.html` is its QA copy) |
+| `control.html` | controls for both rooms in `cinema-3d.html` |
 | `start-all.bat`, `start-standby.bat`, `start-obs-bridge.bat` | Windows start-up |
 | `shared/core.js` | `window.SB`: stage, chat, emotes, flair colors, tokens, stats, commands |
 | `shared/cinema.js` | `window.Cinema`: who walks in, which emote, the dinkdonk.mov "rooms" |
 | `shared/live.js` | `?live=1` auto-reload |
-| `shared/poll-screen.js` | `window.createPollLayers`: the lobby's Blender poll screen and projector (`roxy3d/out10tpoll/`, 29 Nov 2026; see [lobby.md](lobby.md) "Poll screen") |
+| `shared/poll-screen.js` | `window.createPollLayers`: the lobby's Blender poll screen and projector (`roxy3d/out10x9poll/`, 29 Nov 2026; see [lobby.md](lobby.md) "Poll screen") |
 | `shared/base.css` | base page, emote and chat-panel styles |
 | `shared/emote-facing.json` | which way each emote looks |
 
@@ -33,8 +35,7 @@ Needs Node.js. `standby-server.js` and `lan-proxy.js` run on Node 18+. `obs-brid
 
 Then open:
 
-- `http://127.0.0.1:18770/lobby.html?everyone=1`
-- `http://127.0.0.1:18770/auditorium.html?everyone=1`
+- `http://127.0.0.1:18770/cinema-3d.html?everyone=1` (add `&room=aud` to start in the auditorium)
 - `http://127.0.0.1:18770/control.html`
 
 Don't stop the server on 18770 while the owner may be streaming. For tests, run a second one with
@@ -96,7 +97,7 @@ Listens on `127.0.0.1:STANDBY_PORT` (line 275). Every response has `Cache-Contro
 | GET | `/dgg/emote-img?u=<url>` | one emote image, same-origin, so a page can read its pixels (`cinema.js` spots square "picture" emotes). Only URLs matching `https://cdn.destiny.gg/<version>/emotes/<name>.(png\|gif\|webp\|avif)`, else 400. Kept in memory once fetched. | `emoteImage()` line 63 |
 | GET | `/dd/data.json` | the dinkdonk.mov feed (`dinkdonk.data()`) | line 237 |
 | GET | `/dd/search?q=<title>` | watch-log search for `!watched` (2-60 chars, else 400) | line 241 |
-| GET, HEAD | `/` | `index.html` (the gallery) | line 248 |
+| GET, HEAD | `/`, `/index.html`, old lobby, Roxy and auditorium links | Redirect to `/cinema-3d.html` with the query intact. Auditorium sets `room=aud`. The QA panel redirects to `/control.html`. | `shared/cinema-redirect.js` |
 | GET, HEAD | `/<file>` | static files under the folder, see below | line 248 |
 | GET, HEAD | `/<file>.webm`, `.mp4` | video with byte ranges | `sendVideo()` line 123 |
 | other | anything | 405 (except the POST routes above) | line 214 |
@@ -144,8 +145,7 @@ file's real name on disk (`fs.realpathSync.native`), so other letter case and Wi
 
 **Byte ranges** (`sendVideo()`). `Range: bytes=a-b`, `a-` and `-n` give 206 with `Content-Range`; an impossible
 range gives 416; no range gives 200 with `Accept-Ranges: bytes`. HEAD sends headers only. The file stream closes
-with the response, because players cancel requests all the time when seeking or looping. Needed for the lobby's
-`.webm` loops.
+with the response when a viewer seeks or stops a video.
 
 ## Control protocol
 
@@ -188,7 +188,9 @@ lobby's `marquee1` / `marquee2` (the street marquee's two lines) are the first t
 
 ## Control panel (`control.html`)
 
-One page for both scenes. It polls `GET /ctl/state` every second and sends commands with `POST /ctl/cmd` (3.5 s
+One panel for both rooms. The world posts two screen records with the same `world.id`.
+The panel prefers an OBS source and pairs its lobby and auditorium connections. Selecting a room changes
+the controls. The flight and instant switch buttons move that world's camera. It polls `GET /ctl/state` every second and sends commands with `POST /ctl/cmd` (3.5 s
 timeout).
 
 Layout (redesign, live since 16 Nov 2026; built in control-qa.html, screenshots in `concepts/control-panel/`): a top bar
@@ -202,7 +204,7 @@ line saying what it sets) with **Transitions** (fly-through, cuts, T1/T2/T3), th
 |---|---|---|
 | Scene | Lobby / Auditorium select; clears the old scene's rows at once | (added as `page` to every command) |
 | Scenes (auditorium) | Seating, Pre-show, Film, Film no zoom, Credits, After the film, Auto scenes | `phase` + `value` (`seating`, `dim`, `film`, `up`), `movie`, Credits = `house` `up` + `camera` `out`, `phaseAuto` + `on` |
-| Transitions | Fly to the auditorium, Switch to auditorium (instant) (lobby); T1/T2/T3, Stop shots, Switch to lobby (instant) (auditorium) | `fly`, obs-bridge `/warm-*` + `/cut-*`, `shot` + `value` |
+| Transitions | Fly forward or back, switch instantly, run or stop film shots | `fly`, `flyback`, `cut-to-cinema`, `cut-to-lobby` via the lobby connection, `shot` via the auditorium |
 | Camera | Wide shot, Follow the next arrival, Follow someone now, Zoom to the poll (lobby), Push to the screen and Ease out (auditorium), Automatic director; Every (s), Zoom | `wide`, `next`, `random`, `pollzoom`, `camera` + `value` (`screen`, `out`), `director` + `on`, `every` + `value`, `zoom` + `value` |
 | Lights (auditorium) | House lights Down / Up, in any scene; the next scene sets them again | `house` + `value` (`down`, `up`; `''` = as the scene) |
 | People (auditorium) | Everyone leaves, Yee to the front (`yeefront`: every seated Yee not in the front row walks to a free front seat) | `houseOut` + `on`, `yeefront` |
@@ -246,10 +248,8 @@ password". Never put the password in a file in this repo.
    `Film screen (src)` item in `DinkDonk Cinema`. Corners always go first, so the film never flashes at the
    previous shot's corners.
 
-The bridge identifies the auditorium browser by its page URL or local file. When the scene contains a single auditorium item with
-an enabled color or chroma key, the bridge puts the film below it. Unkeyed or ambiguous scenes keep their existing
-order. If key detection fails at startup, corner pinning still starts in unkeyed mode. The bridge rechecks at setup,
-on page connections and on filter changes.
+The bridge recognizes the 3D source by its URL. Keep Film screen (src) under the world.
+The WebGL renderer opens the film aperture with alpha. Older source names can still appear in saved OBS collections.
 If an update fails (item or filter renamed, another collection), it looks again at most every 2 s. "not ready" in
 the log usually means the expected collection isn't loaded.
 
@@ -272,17 +272,9 @@ the log usually means the expected collection isn't loaded.
   `http://127.0.0.1:187xx` or `localhost`, the rule the HTTP routes already had): any other website open on this PC
   could connect, become the driver and cut the stream's scene. No `Origin` (OBS, scripts) still passes. Any plain
   HTTP request gets a one-line status (`OBS ready/not ready, n page(s), film on/off`).
-- **Hard cuts** to the cinema, fullscreen film or lobby switch with Cut and restore the previous transition 1.5 s later.
-  The local panel pairs `/warm-lobby` with `/cut-to-lobby` for the return to `DinkDonk Lobby` (`OBS_LOBBY_SCENE` overrides the name). A second cut inside that
-  window used to read the bridge's own "Cut" as the transition to restore and leave OBS on Cut for good; the real one
-  is now kept until it is restored, also when the switch fails. Two warm-up requests at once (a double Fly) share one
-  set-up, so the auditorium is added off-canvas only once. Every OBS request fails after 10 s without an answer, and a
-  non-JSON message from OBS is ignored.
-- The lobby's fly-through calls `http://127.0.0.1:18790/warm-cinema` and `/cut-to-cinema`; `?flybridge=<host:port>`
-  on the lobby moves that (not `bridge=`, which is the street board there). The hosted edition's shim answers the
-  default address.
-- The page only connects when it runs inside OBS (`window.obsstudio`). A keyed room opens a transparent screen in its own render.
-  An unkeyed room paints black behind the film. A disconnected page uses green for manual keying.
+- The bridge handles the cut to the fullscreen film and the return to the cinema. Its older warm and cut
+  routes remain for existing clients. Lobby and auditorium travel now runs within the world.
+- The auditorium opens the bridge socket only inside OBS. In the hosted edition `web/shim.js` handles it.
 
 ## `dinkdonk.js` (dinkdonk.mov data)
 
@@ -375,7 +367,7 @@ routes on (`new URL(...).pathname`, so `/./ctl/room` or `/x/../ctl/room-state` n
 chat WebSocket passes (a plain GET sent as a WebSocket upgrade used to skip the check). `--control` passes everything,
 for the control panel on your own phone (e.g. over Tailscale); see "Looked wrong" for a likely problem with that.
 
-Phone URL (printed at start): `http://<lan>:18780/auditorium.html?everyone=1&relay=<lan>:18780`. The `relay=` makes
+Phone URL (printed at start): `http://<lan>:18780/cinema-3d.html?room=aud&everyone=1&relay=<lan>:18780`. The `relay=` makes
 the page's chat WebSocket go through the proxy. Each new device's first connection is logged.
 
 ## `shared/core.js` (`window.SB`)

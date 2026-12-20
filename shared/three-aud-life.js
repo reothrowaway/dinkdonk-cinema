@@ -1588,7 +1588,7 @@
   }
 
   // ---------- jannies: DGG mods mop the front of the hall ----------
-  // Same as the lobby (lobby.html "jannies"): no janitor at the start; any chat message from a DGG moderator (tagged
+  // Same as the lobby (cinema-3d.html "jannies"): no janitor at the start; any chat message from a DGG moderator (tagged
   // or not) brings a cpMOP penguin wearing their name in through the entrance. Owner (04 Nov): here they mop the
   // front part (the floor between the screen and row B) and never sit down. One janny per spot, 10-18 s per spot,
   // their messages are said as bubbles, and 10 min without a message they clock off the way they came.
@@ -3888,7 +3888,7 @@
     const now = performance.now();
     const key = typeof c.nick === 'string' ? c.nick.trim().toLowerCase() : '';
     switch (c.cmd) {
-      // the lobby's fly-through lends its cinema look for the cut (shared/transition.js, page-look.js; 7 Dec 2026)
+      // Compatibility with the flylook command introduced on 7 Dec 2026.
       case 'flylook': window.RoomLoading?.hold(c.ms + 2000); CinemaPageLook.borrow(c.look, c.ms); break;
       case 'runEvent':
         if (typeof c.event === 'string' && typeof c.requestId === 'string' && c.requestId.length <= 80)
