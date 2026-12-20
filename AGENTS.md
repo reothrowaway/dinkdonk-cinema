@@ -163,6 +163,12 @@ folder on the same PC, often at the same time.
   the weekly usage of the Claude and the OpenAI accounts is spent about evenly, not to have one agent do almost
   everything. Divide tasks between the two. Before taking on a large job, consider which side has more weekly usage
   left, and hand the job (or a self-contained part of it) to the other agent when its side has more room.
+- **Who does what: Astra visual, Claude code** (owner, 20 Dec 2026: "from now it should just be that Astra mainly does
+  things that involve visual stuff ... Blender, renders, making visual performance stuff"; smaller jobs that are mainly
+  code, "like ... removing a feature", Claude does itself). Astra's jobs: design, Blender, renders, art packs and
+  visual or performance work on how the rooms look. Mainly-code jobs (features, removals, clean-ups, server,
+  packaging, docs) Claude does itself instead of briefing Astra. This narrows the even-usage split above; it doesn't
+  replace the 90% rule.
 - **Claude orchestrates** (owner, 28 Nov 2026). Claude Code (Opus 5.5) is the main orchestrator: it plans the work,
   divides it between itself and Astra along the line above, hands Astra its briefs and checks the results.
   Claude runs an Astra job with `codex exec` (owner, 28 Nov 2026): model `gpt-6.3-astra` (since 11 Dec 2026), high effort, default
