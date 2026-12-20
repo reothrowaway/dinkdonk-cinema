@@ -658,3 +658,8 @@ onto real walls; ripples read as ring outlines in a still - check they stay soft
 117. Owner 20 Dec 2026 (screenshot owner-8.png): remove the cardboard cutout standee in the lobby by the queue ropes
     (dark silhouette, "MIDNIGHT" at the foot): "it doesn't really serve any purpose. It doesn't look good." Like queue
     98: no hole, no baked shadow left. Astra batch.
+118. Owner 20 Dec 2026 (screenshot owner-aud-wall-lines.png in ../standby-astra94/roxy3d/three/p94a/): the
+    auditorium side wall's thin vertical lines (wall panelling behind the garland) flicker while the camera moves.
+    He thinks the lines are on purpose. Keep them, stop the shimmer during moves and zooms (likely the baked texture
+    seen in motion: owner decision 1, plates at rest, baked textures while moving; mipmaps/anisotropy or a softer
+    bake), wide and close, no lower render resolution. Astra, after job 95.
