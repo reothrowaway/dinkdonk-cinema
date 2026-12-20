@@ -630,3 +630,31 @@ onto real walls; ripples read as ring outlines in a still - check they stay soft
     and the slush chips read as flat white cut-outs lying on it. Make the wet asphalt hold up at the director's close
     zooms (finer detail, no visible blocks or stretching) and give the chips some thickness and soft edges. Visual
     work: Astra, same session as job 94 (shared/three-lights.js street shader, shared/three-model.js slush).
+111. Owner 20 Dec 2026 (screenshot roxy3d/three/p94a/owner-roof-santa.png in ../standby-astra94; not started): the
+    rooftop Santa with his sleigh and reindeer (on the roof behind the DINK DONK sign) is drawn over the falling snow:
+    the flakes go behind him. They should fall in front. Same for the snowman on the street. Check every outdoor
+    page-drawn actor (train, icicles, roof Santa, snowman ...) against the snowfall's draw order and depth.
+    Owner, later the same day: the same with the lobby cat and with every walker/emote: "everything is on top of the
+    snow". Snow that is nearer the camera must cover whatever is behind it (sprites, emotes, the cat, names stay
+    readable); snow never shows indoors.
+112. Owner 20 Dec 2026: one more snowfall kind, "Blizzard" (or "Heavy blizzard"): the Snowstorm he likes, but with
+    about 200% more of the fog/haze the storm puts on the street, and that fog everywhere outside, above the
+    buildings too, "when you can barely see like 2 feet ahead of you". Panel: Weather > Snowfall gets the new choice.
+    Visual work (Astra, after queue 110), lobby wide and close zooms; keep the room readable inside the glass.
+113. Owner 20 Dec 2026 (screenshot roxy3d/three/p94a/owner-tree-dark-branches.png in ../standby-astra94; not
+    started): the lobby Christmas tree, close zoom, has flat black branch shapes sticking out on its left side (no
+    texture or light, hard stair-step edges) between the lit branches. Make every branch look like the rest of the tree
+    (needles, lit like the others) at close zoom. Visual work, Astra, in the batch with 110-112.
+114. Owner 20 Dec 2026 (screenshot roxy3d/three/p94a/owner-stall-graffiti.png in ../standby-astra94): the restroom
+    stall graffiti ("YEE NEVA LOSE" crossed out, "PEPE WINS") stays floating in the air when the stall door opens. It
+    must be painted on the door and swing with it. Astra batch.
+115. Owner 20 Dec 2026 (screenshot roxy3d/three/p94a/owner-hall-door-dots.png): the screen-hall doors' decorative
+    light dots stay floating when a door opens; only the leftmost door's dots move with it. Every door's decoration
+    must swing with its door. Astra batch.
+116. Owner 20 Dec 2026 (screenshots owner-6.png, owner-7.png in ../standby-astra94/roxy3d/three/p94a/): the rooftop
+    billboards have stray vertical lines: "IT'S JUST BUSINESS" several, "NOTHING BURGERS" one. Remove them (seams,
+    texture edges or lamp arms, whatever they are) without changing the billboards' look. Astra batch.
+117. Owner 20 Dec 2026 (screenshot owner-8.png): remove the cardboard cutout standee in the lobby by the queue ropes
+    (dark silhouette, "MIDNIGHT" at the foot): "it doesn't really serve any purpose. It doesn't look good." Like queue
+    98: no hole, no baked shadow left. Note: the same screenshot shows snowflakes over the indoor carpet; check that
+    with 111 (no snow indoors). Astra batch.
