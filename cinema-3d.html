@@ -3869,7 +3869,47 @@
       const rv = o.v - w.v;
       const along = ru * eu + rv * ev;
       if (along <= 0.05 || along >= d) continue;   // behind, or beyond where this one is going
-      if (Math.abs((ru - rv) * 60) < 34 && Math.abs((ru + rv) * 30) < 30) return true;   // overlapping on screen
+      // (queue 106: with walkfix, in the way = inside a walking lane 0.56 tile wide; before, anyone whose sprite would
+      // overlap on screen, up to 0.57 tile to the side, so no step round could ever clear them)
+      if (WALKFIX ? Math.abs(ru * ev - rv * eu) < 0.28 : Math.abs((ru - rv) * 60) < 34 && Math.abs((ru + rv) * 30) < 30) return o;
+    }
+    return null;
+  }
+  // Stepping round (queue 106, owner 20 Dec 2026: "smarter, they don't get so stuck", same pace). Someone in the way
+  // used to mean a full stop, then after 1.5 s walking straight through them (head-on pairs both froze). Now the walker
+  // keeps its pace and veers to the free side (head-on: both keep right), on open floor only, never more than half a
+  // tile off its line and only where the straight walk on to its target stays clear of every fixture. A queue still
+  // waits its turn. ?walkfix=0: the old stop-and-wait, for comparisons. window.__walkStats: seconds spent held.
+  const WALKFIX = q.get('walkfix') !== '0';
+  const walkStats = window.__walkStats = { held: 0, dodged: 0, passes: 0, walking: 0, longest: 0, why: {} };
+  function dodge(w, o, du, dv, d, sp, dt, target) {
+    const no = (why) => { walkStats.why[why] = (walkStats.why[why] || 0) + dt; return false; };
+    if (!WALKFIX || !publicWalk || L !== LAYOUTS[3]) return false;
+    if (w.inQueue) return no('queue');
+    if (w.thruZ) return no('door');
+    if ((w.dodgeOff || 0) > 0.5) return no('far');
+    const anchors = routeObstacles ? { layout: 3, obstacles: routeObstacles } : { layout: 3 };
+    const eu = du / d, ev = dv / d;
+    const cross = eu * (o.v - w.v) - ev * (o.u - w.u);   // > 0: they are on the left of the line
+    for (const side of Math.abs(cross) < 0.02 ? [1, -1] : cross > 0 ? [1, -1] : [-1, 1]) {
+      const pu = ev * side, pv = -eu * side;   // side 1: to the right of the walking direction
+      let mu = eu * 0.55 + pu * 0.85, mv = ev * 0.55 + pv * 0.85;
+      const m = Math.hypot(mu, mv); mu /= m; mv /= m;
+      const nu = w.u + mu * sp, nv = w.v + mv * sp;
+      if (!publicWalk.walkableAt([nu, nv], anchors)) { walkStats.why.floor = (walkStats.why.floor || 0) + dt / 2; continue; }
+      if (!publicWalk.clearWalk([nu, nv], target, anchors)) { walkStats.why.line = (walkStats.why.line || 0) + dt / 2; continue; }
+      let close = false;
+      for (const f of figures) {
+        if (f === w || f.gone || f.alpha < 0.5 || f.entering) continue;
+        const dn = Math.hypot(f.u - nu, f.v - nv);
+        if (dn < 0.22 && dn < Math.hypot(f.u - w.u, f.v - w.v)) { close = true; break; }
+      }
+      if (close) { walkStats.why.crowd = (walkStats.why.crowd || 0) + dt / 2; continue; }
+      w.u = nu; w.v = nv;
+      w.dodgeOff = (w.dodgeOff || 0) + Math.abs(pu * mu + pv * mv) * sp;
+      walkStats.dodged += dt;
+      SB.faceEmote(w.em, w.emName, mu - mv);
+      return true;
     }
     return false;
   }
@@ -3893,13 +3933,18 @@
         const du = tu - w.u;
         const dv = tv - w.v;
         const d = Math.hypot(du, dv);
-        if (d > 0.001 && !s.slow && blockedAhead(w, du, dv, d)) {
+        const sp = (w.hurry ? 3.0 : (s.slow ? 0.9 : 2.0) * pace * (w.gait?.speed || 1)) * dt;
+        const blocker = d > 0.001 && !s.slow ? blockedAhead(w, du, dv, d) : null;
+        if (blocker) {
+          if (dodge(w, blocker, du, dv, d, sp, dt, s.to)) { w.holdT = 0; moving = true; break; }
           w.holdT = (w.holdT || 0) + dt;
-          if (w.holdT > 1.5) { w.holdT = 0; w.passT = 1.2; }
+          walkStats.held += dt; walkStats.longest = Math.max(walkStats.longest, w.holdT);
+          if (w.holdT > 1.5) { w.holdT = 0; w.passT = 1.2; walkStats.passes++; }
           break;
         }
         w.holdT = 0;
-        const sp = (w.hurry ? 3.0 : (s.slow ? 0.9 : 2.0) * pace * (w.gait?.speed || 1)) * dt;
+        if (w.passT <= 0) w.dodgeOff = 0;
+        walkStats.walking += dt;
         if (d <= sp) { w.u = tu; w.v = tv; w.plan.shift(); moving = d > 0.001; } else { w.u += (du / d) * sp; w.v += (dv / d) * sp; moving = true; }
         if (moving) SB.faceEmote(w.em, w.emName, du - dv);   // looks the way it walks (screen x = u - v)
         break;
@@ -7206,8 +7251,8 @@ void main() {
   // during their visit. The timed-event director casts two free guests; a connected room mirrors its leading screen's pair.
   const GAG_LEN = 30000;
   let gag = null;
-  let publicGuestRoute;
-  import('./concepts/cinema-mods/guest-routes.js').then(m => { publicGuestRoute = m.guestRoute; rerouteNpcSpots(); }).catch(err => console.error('[lobby guest routes]', err));
+  let publicGuestRoute, publicWalk;
+  import('./concepts/cinema-mods/guest-routes.js').then(m => { publicGuestRoute = m.guestRoute; publicWalk = m; rerouteNpcSpots(); }).catch(err => console.error('[lobby guest routes]', err));
   // routeObstacles: extra floor boxes [u0, v0, u1, v1] the guest routes go round (the Christmas tree's crown footprint,
   // xmas.tree.obstacles from the pack's clearance report; setXmasTree)
   let routeObstacles = null;
