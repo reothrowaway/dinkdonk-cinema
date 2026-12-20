@@ -178,6 +178,12 @@ folder on the same PC, often at the same time.
   Claude at 90% used, at 95% used and when the job ends). As soon as less than 10% remains (90% or more used), Claude tells the owner so the owner can act.
   Every Codex job stops at a clean point once 90% or more is used (owner, 10 Dec 2026; it was a pause at 95%).
   The owner has Codex usage resets: a low reading is a reason to tell the owner, not to move work away from Astra.
+  **Log every reset and tell the owner** (owner, 20 Dec 2026: "log and tell me"; the weekly limit has reset 2-5 days
+  before its stated date every week since 5 Dec). `codex-usage.sh` notices a reset (the stated reset date jumps
+  forward), writes it to `cache/codex-resets.log` (local) and prints a `CODEX_RESET` line on every call until an agent
+  has told the owner (when it happened, how early, the new stated date) and run `codex-usage.sh --told`. The usage
+  watchers and `mrmouton/tools/astra-job.sh` pass that line on. Plan with the stated reset date as the latest, not the
+  expected one.
 - **Hand-offs.** Leave work so the other agent can continue it without asking: a `PROGRESS.md` entry with what
   changed, what was checked, and what is open or unverified. Notes from art jobs go in `roxy3d/NOTES-NN.md` as before.
 - **Second opinions.** A read-only critique or review by the other agent is welcome (drafts, risky changes to shared
