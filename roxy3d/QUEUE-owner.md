@@ -591,3 +591,8 @@ onto real walls; ripples read as ring outlines in a still - check they stay soft
     (blizzard). Lead: the Christmas pack sets WINTER (cinema-3d.html ~898, "no rain-only page effects"), so the rain
     setting likely has nothing to drive. Research real snowfall kinds first (Google Images of the owner's words);
     the snow look is visual work (Astra), the panel wiring is Claude's. Both rooms where snow shows.
+106. Owner 20 Dec 2026 (queued; not started): rework the walkers' (emotes') pathing so it is smarter and they don't get
+    stuck so much. Keep the same pace, timing and behaviour as now; only the routing gets better (getting around each
+    other and props, not freezing in crowds or at doors, gates and seats). 3D world, both rooms. Start by catching
+    real stuck cases with real chat (room record: /ctl/room-state, /ctl/room-roster) and finding why each one sticks;
+    fix causes. Code work (Claude); check the room record and a screenshot before/after.
