@@ -6007,3 +6007,6 @@ Backups are in `backups/2026-12-17-filter-default/`. AGENTS.md and web/README.md
   See NOTES-91-retire-2d.md for the trace, baseline warnings, local files left alone and scope. Stills in three/p91/.
   Codex session 01a293d4-524f-7003-8888-199f156974db. Claude reviewed it (diff, notes, stills, redirects on 18771)
   and shipped it the same day; AGENTS.md merged with the 20 Dec Astra-visual / Claude-code rule.
+  Shipped 20 Dec: main 0e454c81 pushed; hosted deployed, all 1,544 server files match ../dist/web by SHA-256,
+  /lobby.html redirects to /cinema-3d.html; zip rebuilt from main (578 MB, sha256 3f1d1f99b98d8060…), smoke-tested
+  on 18773/18774 from a fresh extraction: 23 in the lobby, 21 seated, 135 plan seats, no HTTP errors.
