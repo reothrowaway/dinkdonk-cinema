@@ -6087,3 +6087,17 @@ No shared code edits, speed tests, commit or deployment.
   and road-facing sides of the banks. Mixed tilted slabs into the smaller chunks. [Wide and 4× stills
   and checks](NOTES-94-snow.md#fix-2--20-dec-2026). Muted headless Edge with 55 real chatters, no
   console errors. JS checks and package build passed. Both QA ports clear. No commits or shipping.
+
+- 20 Dec 2026 (Claude, queue 102-108, owner "go ahead"). Shipped: 103 the director's followed chatter always shows
+  their name (lobby + auditorium; with Names "Everyone" the come-back margin overlapped their own face box, so it never
+  came back; checked with the test read-out `window.__followName()`: label 1 while talking and after). 107 animated
+  PNG emotes play in the 3D atlas (66 emotes with animated files, catJAM, DinkDonk, COPIUM...; 0 left broken in a probe
+  of all 349 DGG emotes; hover-only CSS effects stay still as in chat). 104 bubble/name flicker under lag: the crowd's
+  visibility probe replaced a pending GPU query every frame, so under lag none was read (both versions side by side,
+  ~9 fps: wrongly hidden 13% -> 2%, flips 2.9 -> 0.7/s). 105/108 by Astra job 94 (session 01a294fc-4f3d-7a42-a823-
+  cf31141f3e44, two fix rounds, Opus review PASS; optional: brighten bank tops a little at 4x).
+  Not shipped: 106 pathing. Step-round + auditorium "standing still doesn't block" on branch wip/owner-106-pathing
+  (window.__walkStats, ?walkfix=0); first A/B held 42% -> 35%, the clean rerun 43% vs 41% with more walk-throughs, so
+  no proven gain yet. 102 zoom lag: after these are final (measure the finished version).
+  The owner's 18770/18765/18790 went down during the work (his choice); tests used a scratch copy of the package relay
+  on 18773 with real chat.

@@ -620,3 +620,5 @@ onto real walls; ripples read as ring outlines in a still - check they stay soft
     the layout, then Blender. Director (owner 20 Dec 2026, "Pause follows"): while City view is on, automatic and
     queued follow shots pause; they resume after the toggle goes off. Keep name tags and bubbles at full size so chat
     stays readable.
+    STATUS 20 Dec 2026 (Claude): 103, 104, 105, 107 and 108 LIVE everywhere; 106 built but not proven (branch
+    wip/owner-106-pathing); 102 waits until the others are final.
