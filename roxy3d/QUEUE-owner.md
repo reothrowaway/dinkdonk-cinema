@@ -651,3 +651,10 @@ onto real walls; ripples read as ring outlines in a still - check they stay soft
 115. Owner 20 Dec 2026 (screenshot roxy3d/three/p94a/owner-hall-door-dots.png): the screen-hall doors' decorative
     light dots stay floating when a door opens; only the leftmost door's dots move with it. Every door's decoration
     must swing with its door. Astra batch.
+116. Owner 20 Dec 2026 (screenshots owner-6.png, owner-7.png in ../standby-astra94/roxy3d/three/p94a/): the rooftop
+    billboards have stray vertical lines: "IT'S JUST BUSINESS" several, "NOTHING BURGERS" one. Remove them (seams,
+    texture edges or lamp arms, whatever they are) without changing the billboards' look. Astra batch.
+117. Owner 20 Dec 2026 (screenshot owner-8.png): remove the cardboard cutout standee in the lobby by the queue ropes
+    (dark silhouette, "MIDNIGHT" at the foot): "it doesn't really serve any purpose. It doesn't look good." Like queue
+    98: no hole, no baked shadow left. Note: the same screenshot shows snowflakes over the indoor carpet; check that
+    with 111 (no snow indoors). Astra batch.
