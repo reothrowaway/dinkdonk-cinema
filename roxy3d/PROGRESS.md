@@ -6048,3 +6048,22 @@ No shared code edits, speed tests, commit or deployment.
 - 20 Dec 2026 (Claude): the owner meant PARDNER and YEEHAW (queue 96). Both measure 100 x 32 in the page (room for the
   gun animation): 47 % height before today, 77 % with the 2.4:1 limit. The limit is 3.2:1 now (lobby max width 160 px,
   auditorium 144 x K): full 50 px height, like PEPE and WEOW.
+
+- 20 Dec 2026 (Astra 93, queue 100, owner approved “Build as drafted”). Built living windows in
+  `standby-astra92` on `astra/job92` at `0aea3924`. One depth-tested batch and a Blender atlas cover
+  24 panes, including apartments, shops and skyline. Room time drives staggered lamps, TV and one moving
+  scene at a time. Preserved the sign dips, binoculars and `life=0`. Force-add `roxy3d/three/p93a/panes.png`.
+  [Notes and five pictures](NOTES-93-living-windows.md). JS checks, schedule and reconnect checks, local web
+  and ZIP builds passed. Extracted ZIP with real chat had no browser errors, 38 in the lobby after ten minutes
+  and 117 seated after departure and a cut. Cached public film data and images used during a refresh outage.
+  QA processes stopped. Opus CLI signed out, independent review pending with Claude. No commit or shipping.
+
+- 20 Dec 2026 (Astra 93 fix1, queue 100). Opus passed the first build with fixes. Applied points 1–4 in
+  `shared/three-windows.js` and `shared/three-lights.js`. Warmer west panes, softer brown walker, stronger
+  TV color, brighter ember and faster party colors one bay higher. Removed four flat lampshades at load.
+  Kept the glass fit and visit timing. [Revised stills, two pixel-matched 1× crops and checks](NOTES-93-living-windows.md).
+  Local web and ZIP builds passed. Real chat in the extracted ZIP reached 32 in the ten-minute lobby still
+  and 117 seated after a cut. No browser errors. Cached film data used. QA stopped, ready for Claude's
+  follow-up review. No commits or deployment.
+  Codex session 01a2949b-5680-72d2-8d58-229795f48757 (resumed). Independent Opus review: PASS WITH FIXES, then PASS after fix1
+  (REVIEW-93-opus.md). Claude merged and shipped 20 Dec 2026.

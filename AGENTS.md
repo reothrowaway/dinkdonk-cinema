@@ -9,7 +9,7 @@ DinkDonk Cinema runs as one 3D OBS browser source. Destiny.gg (DGG) chatters bec
 
 | Scene | File | Art |
 |---|---|---|
-| Lobby, flight and auditorium (live since 17 Dec 2026) | `cinema-3d.html` | `roxy3d/three/` v1, 372 files in `package/three-v1.sha256`, lobby GLB in Git LFS. Christmas only. |
+| Lobby, flight and auditorium (live since 17 Dec 2026) | `cinema-3d.html` | `roxy3d/three/` v1, 373 files in `package/three-v1.sha256` (living-windows atlas `p93a/panes.png` since 20 Dec 2026), lobby GLB in Git LFS. Christmas only. |
 
 Use the owner's "Moobies 1440p 3D" collection with one source above Film screen (src).
 The servers redirect old links. Keep the `roxy3d/` name because scripts and paths depend on it.
