@@ -1,11 +1,314 @@
 // The same exterior volume for the weather cycle and panel presets.
 // The second half of the draw range only runs during a storm.
 import * as T from 'three';
-export function snowfall(weather){
-  // Composite the whiteout behind the cards. Physical flakes follow
+import {nightShader} from './three-lights.js';
+
+// Shared by the linked roof, sign snow and the separate winter rolls.
+export const snowRelief=`
+  float snowHash(vec2 p){
+   vec3 a=fract(p.xyx*vec3(.1031,.103,.0973));
+   a+=dot(a,a.yzx+33.33);
+   return fract((a.x+a.y)*a.z);
+  }
+  float snowNoise(vec2 p){
+   vec2 cell=floor(p),f=fract(p);
+   f=f*f*(3.-2.*f);
+   return mix(mix(snowHash(cell),snowHash(cell+vec2(1.,0.)),f.x),
+              mix(snowHash(cell+vec2(0.,1.)),snowHash(cell+1.),f.x),f.y);
+  }
+  // Along and across the prevailing (+X, -Z) wind. This is the same
+  // bed in the vertex and fragment shaders, including at atlas seams.
+  vec2 combSpace(vec2 q){
+    float u=.75*q.x-.66*q.y, v=.82*q.x+.57*q.y;
+    float bend=snowNoise(vec2(.31*u,.94*v))-.5;
+    float path=v+.49*bend+.116*sin(.84*u+1.94*v)+.052*sin(2.06*u-.8*v);
+    return vec2(u,path);
+  }
+  // Noise at two lengths breaks and rejoins the drifts. Use a
+  // continuous height field so the snow does not repeat in rows.
+  float channels(vec2 uv){
+    float slope=snowNoise(uv*vec2(.34,2.1));
+    float bed=snowNoise(uv*vec2(.53,4.7)+vec2(4.6,3.8));
+    return .57*slope+.43*bed;
+  }
+  float relief(vec2 q){
+    vec2 uv=combSpace(q);
+    return .011+.061*(channels(uv)-.45);
+  }
+`;
+export const windCarving=`${snowRelief}
+  uniform float blizzard;
+  // Bare oval at the footing. The split wind deposits a tapering
+  // tongue of snow on the lee side of each existing stack.
+  vec3 wake(vec2 q){
+   vec2 d=vec2(.75*q.x-.66*q.y,.66*q.x+.75*q.y);
+   float scour=snowNoise(d*vec2(4.,15.))-.5;
+   vec2 pit=(d+vec2(.105,0.))*vec2(2.12,2.93);
+   float bare=1.-smoothstep(.43,1.1,length(pit)+.36*scour);
+   float run=max(.0,d.x);
+   float w=mix(.275,.037,smoothstep(.23,2.5,run));
+   float tail=smoothstep(.12,.52,run)*(1.-smoothstep(1.03,2.36,run));
+   float crosswind=(d.y+.04*sin(4.*run)+.018*scour)/w;
+   float secondary=crosswind-.9;
+   float ridge=exp(-3.7*crosswind*crosswind)+.41*exp(-15.*secondary*secondary);
+   ridge*=.44+.91*snowNoise(d*vec2(2.5,35.));
+   float lee=crosswind-.55;
+   float shadow=tail*exp(-3.4*lee*lee);
+   return vec3(bare,tail*ridge,shadow);
+  }
+  vec3 carved(vec3 rgb,vec3 p,float roll){
+    vec2 q=p.xz;
+    vec2 uv=combSpace(q);
+    float chips=snowNoise(uv*vec2(4.,22.))-.5;
+    float dust=snowNoise(uv*vec2(18.,76.))-.5;
+    float grain=snowNoise(q*119.)-.5;
+    uv.y+=.067*chips+.017*dust;
+    float bed=channels(uv);
+    float flutes=snowNoise(uv*vec2(.67,9.));
+    float lines=snowNoise(uv*vec2(1.47,28.));
+    // A lip catches the light on the windward slope and casts a
+    // short blue shadow below. Small grooves split off on that slope.
+    float slope=bed-channels(uv-vec2(0.,.111));
+    float ridge=.59*bed+.225*flutes+.105*lines+.08*chips+.03*dust;
+    float height=ridge+.46*slope;
+    float crest=smoothstep(.48,.71,height);
+    float cut=1.-smoothstep(.31,.625,height);
+    float lit=.225+.46*ridge+.21*flutes+.27*chips+.18*dust;
+    vec3 powder=vec3(.82,1.,1.47)*(lit+1.66*crest);
+    vec3 blue=vec3(.031,.075,.174)*(.83+.57*lines+.29*chips);
+    vec3 snow=mix(powder,blue,cut);
+    snow*=1.+.38*grain+.36*dust;
+    vec3 vent=vec3(0.);
+    if(q.x<0.&&q.y<9.&&p.y<3.56){
+      vent=max(wake(q-vec2(-4.38,4.65)),wake(q-vec2(-3.91,7.65)));
+      vent=max(vent,max(wake(q-vec2(-.66,3.75)),wake(q-vec2(-.60,7.9))));
+      vent=max(vent,wake(q-vec2(-3.,0.)));
+    }else if(q.x>19.&&q.y<4.&&p.y<3.){
+      vent=wake(q-vec2(20.75,3.35));
+    }else if(q.y>17.&&p.y<1.78){
+      vent=wake(q-vec2(6.4,19.35));
+    }
+    // A little scooped shadow below the windrows makes the lee tail
+    // readable even where it crosses a light patch of the roof.
+    snow=mix(snow,blue,.96*smoothstep(.0,.68,vent.z));
+    snow+=vec3(3.2,3.8,4.52)*vent.y*(.74+.86*chips);
+    snow=mix(snow,vec3(.015,.031,.064)*(.9+.49*grain),vent.x);
+    vec3 rim=vec3(.81,1.,1.38)*(.68+.33*lines+.27*chips+.17*grain);
+    // On the rolled edge the horizontal map would stretch vertically.
+    // Fade into a finer, side-facing dusting as the slope turns down.
+    vec3 n=normalize(cross(dFdx(p),dFdy(p)));
+    float top=smoothstep(.22,.91,n.y);
+    if(top<1.){
+      vec2 side=vec2(q.x-q.y,p.y);
+      float frost=snowNoise(side*vec2(23.,12.));
+      float speck=snowNoise(side*79.);
+      vec3 face=mix(vec3(.091,.161,.31),vec3(.68,.89,1.34),.41+.34*n.y);
+      snow=mix(face*(.37+.65*frost+.57*speck),snow,top);
+    }
+    return mix(rgb,mix(snow,rim,.61*roll),blizzard);
+  }
+  // The original cap consists of overlapping round shells. Shade across
+  // their joins by height, independent of each shell's reflective rim.
+  vec3 matteCap(vec3 rgb,vec3 p){
+    bool neon=p.y>5.6;
+    float base=neon?5.89:(p.z>3.32?4.92:4.42);
+    float arc=neon?p.x:p.z;
+    float h=p.y-base;
+    float sweep=arc+.66*h+.043*sin(6.7*arc)+.009*snowNoise(vec2(arc*11.,h*29.));
+    float flutes=snowNoise(vec2(sweep*12.,h*3.1));
+    float fine=snowNoise(vec2(sweep*43.,h*12.));
+    float dust=snowNoise(vec2(arc*117.,h*143.));
+    float up=smoothstep(-.023,.278,h+.091*flutes+.036*fine);
+    vec3 gray=mix(vec3(.07,.119,.23),vec3(1.08,1.24,1.68),up);
+    return mix(rgb,gray*(.49+.44*flutes+.32*fine+.23*dust),blizzard);
+  }
+`;
+
+
+// A shallow displaced sheet above the wet road. Only the Blizzard pass
+// draws it. The walking surface, lane positions and parked set stay put.
+function packedSnow(lights,wind){
+  const grid=new T.PlaneGeometry(35,4.9,840,148);
+  grid.rotateX(-Math.PI/2);
+  grid.translate(5.5,0,11.61);
+  const road=new T.Mesh(grid,new T.ShaderMaterial({
+    uniforms:{...lights.uniforms,wind,fixture:{value:0}},
+    defines:{FINISH_walksnow:1},transparent:true,depthWrite:true,
+    vertexShader:`
+      uniform float blizzard;
+      uniform vec4 motorists[8];
+      uniform int motorCount;
+      varying vec3 site,slope;
+      varying float rut,bank,cover,pushed;
+      // The wind meets the left post first and fans out across the walk.
+      float wedge(vec2 p){
+        float along=.76*(p.x-p.y),crosswind=.71*(p.x+p.y);
+        float radius=.16+.39*max(-along,0.);
+        return exp(-abs(along)*(along>0.?8.:2.6)-crosswind*crosswind/(radius*radius));
+      }
+      float drift(vec2 p,out float rut,out float bank){
+        float x=p.x,z=p.y;
+        float wave=sin(x*4.1+.63*sin(z*6.+x*2.))+sin(x*2.7+z*2.);
+        float fold=sin(10.*(z+.83*x)+1.2*wave)+.34*sin(22.*(z+.9*x)+wave);
+        float run=z+.014*sin(3.*x)+.008*wave;
+        float lane=min(abs(run-11.),abs(run-12.75));
+        float wheel=abs(lane-.32);
+        float fillAmount=.77+.13*wave+.08*fold;
+        rut=(1.-smoothstep(.049,.139,wheel))*clamp(fillAmount,.28,1.);
+        float lip=1.-smoothstep(.0,.076,abs(wheel-.134));
+        float base=.101+.007*wave+.005*fold-.041*rut+.023*lip;
+        float edge=min(z-10.50,13.63-z);
+        float border=abs(edge-.03-.053*wave);
+        float width=.67+.13*wave;
+        bank=(.24+.046*wave+.04*fold)*pow(max(0.,1.-border/width),1.6);
+        // Keep a powder apron on the paving, including the boarding bay.
+        float walk=.056+.007*wave+.004*fold;
+        float stop=max(wedge(p-vec2(-.08,10.1)),wedge(p-vec2(2.8,10.1)));
+        stop=max(stop,.76*max(wedge(p-vec2(-.08,9.23)),wedge(p-vec2(2.8,9.23))));
+        // Round the peaks right against the supports.
+        bank+=stop*(1.68-.79*stop)*(.45+.038*fold);
+        float apron=mix(walk,base,smoothstep(-.36,.05,edge));
+        return (apron+bank)*smoothstep(9.16,9.34,z)*(1.-smoothstep(13.92,14.06,z));
+      }
+      void main(){
+        vec2 p=position.xz;
+        float a,b;
+        vec2 dx=vec2(.044,0.);
+        float h=drift(p,rut,bank);
+        slope=vec3(drift(p-dx,a,b)-drift(p+dx,a,b),.088,drift(p-dx.yx,a,b)-drift(p+dx.yx,a,b));
+        pushed=0.;
+        for(int i=0;i<8;i++){
+          if(i>=motorCount)break;
+          vec4 car=motorists[i];
+          vec2 q=p-car.xy;
+          float span=abs(car.z),side=span>1.?.418:.354;
+          if(abs(q.x)>span+1.5||abs(q.y)>1.3)continue;
+          // Overlap smooth footprints by maximum, so the two ridges
+          // meet in a rounded shoulder without a spike at the corner.
+          vec2 corner=vec2(q.x+span+.09,q.y-side-.025);
+          vec2 curl=vec2(1.65*(corner.x-corner.y),3.7*(corner.x+corner.y));
+          vec2 skirt=vec2(3.*max(0.,abs(q.x)-span),5.*(q.y-side-.035));
+          vec2 end=vec2(4.*corner.x,4.*max(0.,abs(q.y)-side));
+          pushed=max(pushed,max(exp(-dot(curl,curl)),max(.53*exp(-dot(skirt,skirt)),.65*exp(-dot(end,end)))));
+        }
+        float lift=.09*pushed;
+        bank+=lift;
+        // Build from the street up. The depth seen by feet and flakes
+        // follows the fade continuously, including interrupted fades.
+        cover=smoothstep(.011,.04,h+lift);
+        site=vec3(p.x,mix(.01332,h+lift,blizzard),p.y);
+        gl_Position=projectionMatrix*modelViewMatrix*vec4(site,1.);
+      }`,
+    fragmentShader:nightShader+`
+      uniform float wind,blizzard;
+      varying vec3 slope;
+      varying float rut,bank,cover,pushed;
+      void main(){
+        vec2 p=site.xz;
+        vec3 n=normalize(slope);
+        vec2 comb=vec2(p.x-p.y,.85*p.x+p.y);
+        float coarse=aggregate(comb*vec2(2.,11.));
+        float fine=aggregate(comb*vec2(16.,62.));
+        float grain=aggregate(p*137.);
+        float key=smoothstep(.03,1.,dot(n,vec3(-.25,.78,-.57))+.21*coarse+.09*fine);
+        float track=clamp(rut+.32*coarse+.24*fine,0.,1.);
+        float tread=aggregate(p*vec2(18.,71.))+.16*sin(94.*p.x+33.*p.y);
+        float clods=aggregate(p*vec2(29.,34.))+.55*grain;
+        float ridge=smoothstep(.03,.24,bank);
+        float crust=smoothstep(.025,.15,abs(track-.3));
+        float rutEdge=(1.-crust)*max(0.,.39+.99*clods);
+        // Keep a broken white lip on each wheel groove, and a deep
+        // blue bottom interrupted by clumps of newly deposited snow.
+        vec3 ice=mix(vec3(.045,.088,.19),vec3(.31,.53,.98),key*key);
+        ice+=vec3(2.96,3.53,4.76)*(ridge*key*key+rutEdge);
+        ice*=max(.2,1.+.47*coarse+.42*fine+.42*grain);
+        float compact=smoothstep(.18,.65,track-.2*tread);
+        ice=mix(ice,vec3(.036,.073,.154)*(1.+.54*tread+.57*fine),compact);
+        ice+=vec3(.86,1.,1.31)*smoothstep(.15,.55,clods)*smoothstep(.12,.34,rut);
+        // Keep the headlight footprints and contact shadows but scatter
+        // light off the powder diffusely, without an amber road reflection.
+        vec3 lit=street(site,ice);
+        float bounce=dot(lit,vec3(.27,.59,.14));
+        vec3 color=mix(lit,vec3(.63,.86,1.39)*bounce,.93);
+        // Keep raised curb faces lit above the projected car shadow.
+        color=max(color,ice*ridge*.77);
+        color+=frontage(p.x,p.y)*(.055+.18*key)*(1.-smoothstep(9.44,10.64,p.y));
+        vec3 powder=vec3(.92,1.03,1.25)*(.22+.68*pushed+.18*bounce+.15*fine);
+        color=mix(color,powder,.62*smoothstep(.02,.66,pushed)*(1.-.84*ridge));
+        // Long, intermittent ribbons of powder skim across the grooves.
+        vec2 flow=vec2(p.x-.84*wind,p.y+.065*sin(2.6*p.x+.38*wind));
+        float veil=aggregate(flow*vec2(.81,9.))+.39*aggregate(flow*vec2(3.,43.));
+        color+=vec3(1.05,1.19,1.56)*smoothstep(.21,.56,veil);
+        if(cover<=0.)discard;
+        gl_FragColor=vec4(color,blizzard*cover);
+      }`
+  }));
+  road.name='BlizzardRoad';
+  road.renderOrder=-2;
+  road.add(wheelPowder(road.material.uniforms));
+  return road;
+}
+
+// Loose powder over the compacted base. Two small soft plumes per vehicle,
+// anchored to the upwind bumper and the exposed wheels. No depth writes.
+function wheelPowder(uniforms){
+  const patches=new T.InstancedBufferGeometry().copy(new T.PlaneGeometry(1,1));
+  patches.instanceCount=16;
+  const plume=new T.Mesh(patches,new T.ShaderMaterial({
+    uniforms,transparent:true,depthWrite:false,
+    vertexShader:`
+      uniform vec4 motorists[8];
+      uniform int motorCount;
+      varying vec2 st;
+      varying float seed;
+      void main(){
+        int i=gl_InstanceID/2;
+        if(i>=motorCount){
+          gl_Position=vec4(2.,2.,2.,1.);return;
+        }
+        vec4 car=motorists[i];
+        float span=abs(car.z),side=span>1.?.418:.354;
+        bool corner=gl_InstanceID%2==0;
+        vec2 center=car.xy+(corner?vec2(-span-.21,side+.06):vec2(-.22,side+.16));
+        vec3 p=vec3(center.x,corner?.16:.116,center.y);
+        vec4 view=modelViewMatrix*vec4(p,1.);
+        st=2.*uv-1.;
+        seed=float(gl_InstanceID)*7.13;
+        view.xy+=position.xy*(corner?vec2(1.23,.32):vec2(1.32,.22));
+        view.y-=st.x*(corner?.035:.167);
+        // Tilt the bottom of the spray toward the viewer so its soft
+        // falloff clears the snow below the tires.
+        view.z+=.12-.25*st.y;
+        gl_Position=projectionMatrix*view;
+      }`,
+    fragmentShader:`
+      uniform float wind;
+      varying vec2 st;
+      varying float seed;
+      ${windCarving}
+      void main(){
+        vec2 p=st;
+        p.y-=.14*sin(3.*p.x+seed+.8*wind);
+        vec2 q=vec2(p.x-1.6*wind+seed,p.y);
+        float fine=snowNoise(q*vec2(6.,19.));
+        float mist=snowNoise(q*vec2(2.,5.))+.57*(fine-.5);
+        float grain=snowNoise(q*vec2(19.,61.));
+        float density=(1.-smoothstep(.0,.88,dot(p,p)))*smoothstep(.22,.91,mist+.20*grain);
+        gl_FragColor=vec4(vec3(1.65,1.87,2.1)*(.73+.47*fine),blizzard*.15*density);
+      }`
+  }));
+  plume.name='Wheel powder';
+  plume.renderOrder=-1;
+  plume.frustumCulled=false;
+  return plume;
+}
+
+
+export function snowfall(weather,root,lights){
+  // Composite the outdoor air behind the cards. Physical flakes follow
   // the cards and test their depth. DOM speech is above both passes.
   const scene=new T.Scene(),fogScene=new T.Scene();
-  const count=16500,xyz=new Float32Array(count*2*3);
+  const count=16500,westSeeds=1152,xyz=new Float32Array((count*2+westSeeds)*3);
   // Local seed keeps the distribution stable without changing the room RNG.
   let state=94;
   function sample(){
@@ -18,11 +321,11 @@ export function snowfall(weather){
     xyz[i+2]=sample()*26-9;
   }
   const geo=new T.BufferGeometry();
-  geo.setAttribute('position',new T.BufferAttribute(xyz,3));
+  geo.setAttribute('position',new T.BufferAttribute(xyz.subarray(0,count*2*3),3));
   const uniforms={time:{value:0},weights:{value:new T.Vector4()},gain:{value:1},pixels:{value:540},
-    wind:{value:0},gust:{value:0},wet:{value:0},blizzard:{value:0},
+    wind:{value:0},gust:{value:0},wet:{value:0},blizzard:lights?.uniforms.blizzard??{value:0},
     roomView:{value:1},roomDepth:{value:null},worldFromClip:{value:new T.Matrix4()}};
-  // Only the haze needs the resolved room surface. Flakes live in world
+  // Only the exterior composite needs the resolved room surface. Flakes live in world
   // space, including the air in front of the glass when it fades away.
   const exterior=`
     uniform highp sampler2D roomDepth;
@@ -45,7 +348,7 @@ export function snowfall(weather){
   const flakes=new T.Points(geo,new T.ShaderMaterial({
     uniforms,transparent:true,depthWrite:false,
     vertexShader:`
-      uniform float time,pixels,gain,wind,gust,wet;
+      uniform float time,pixels,gain,wind,gust,wet,blizzard;
       uniform vec4 weights;
       varying float alpha,light,stretch;
       varying vec2 direction;
@@ -68,6 +371,7 @@ export function snowfall(weather){
         float amount=smoothstep(seed*.96,seed*.96+.04,density*.5);
         if(gl_VertexID>=${count})amount*=storm;
         alpha=outside?amount*min(.92,gain*(.38+size*.5)):0.;
+        alpha*=1.-blizzard;
         if(alpha<.005){gl_Position=vec4(2.,2.,2.,1.);gl_PointSize=1.;return;}
         float lamp=min(abs(p.x+4.35),abs(p.x-5.07));
         vec2 delta=vec2(lamp,p.z-10.11);
@@ -100,6 +404,91 @@ export function snowfall(weather){
   flakes.frustumCulled=false;
   scene.add(flakes);
 
+  // Narrow instanced quads keep the streaks thin even when a zoom
+  // would exceed the point-size limit. Share the seeded flake volume.
+  const strips=new T.InstancedBufferGeometry().copy(new T.PlaneGeometry(1,1));
+  // Use the entire volume over the roofs. Individual streaks vary in
+  // brightness, with a bright leading grain and a fine straight trail.
+  strips.instanceCount=xyz.length/3*2;
+  strips.setAttribute('origin',new T.InstancedBufferAttribute(xyz,3,false,2));
+  const streaks=new T.Mesh(strips,new T.ShaderMaterial({
+    uniforms,transparent:true,depthWrite:false,
+    vertexShader:`
+      attribute vec3 origin;
+      uniform float time,wind,gust,blizzard,gain,pixels;
+      varying vec2 st;
+      varying float strength,warm;
+      void main(){
+        float size=fract(origin.y*9.15);
+        float speed=.78+.64*fract(origin.z*9.31+origin.y*31.87);
+        float slope=.89+.11*fract(origin.x*37.81+origin.y*18.23);
+        // Extend the shared particle volume to cover both near roofs,
+        // including the air above them on the wide camera sightline.
+        vec3 p=origin+float(gl_InstanceID%2)*vec3(13.71,4.24,8.35);
+        // A little more blowing snow over the exposed west roof. The
+        // extra seeds travel at the same speed and taper off at its edge.
+        bool west=gl_InstanceID>=${count*4};
+        vec2 span=west?vec2(20.,22.):vec2(42.,40.);
+        p.xz=mod((p.xz+vec2(10.,9.))*span/vec2(30.,26.)+
+                 1.48*wind*speed*vec2(1.,-slope),span)-vec2(10.,9.);
+        p.y=mod(1.51*p.y-time*(.76+size*.45),10.57);
+        float outside=max(max(-p.x-.2,p.x-13.2),max(-p.z-.2,p.z-9.14));
+        if(outside<=0.){
+          gl_Position=vec4(2.,2.,2.,1.);return;
+        }
+        float lengthwise=.095+.324*size*speed+.055*gust;
+        vec3 velocity=vec3(1.,-(.253+.087*size)/speed,-slope);
+        vec2 dir=normalize((mat3(modelViewMatrix)*velocity).xy);
+        vec4 v=modelViewMatrix*vec4(p,1.);
+        float res=pixels*projectionMatrix[1][1];
+        // Cover about one pixel at half strength in the wide shot.
+        // At 4x let physical width take over. Length scales with zoom.
+        float w=.013+.014*size;
+        float width=max(w,2.24/res);
+        st=uv*2.-1.;
+        v.xy+=dir*position.x*lengthwise+vec2(-dir.y,dir.x)*position.y*width;
+        gl_Position=projectionMatrix*v;
+        float sheet=sin(2.1*p.y+1.6*(p.x+p.z)+.37*wind+sin(p.z+wind));
+        // Thin the foreground above the front walk so the cutaway
+        // remains clear. Do not mask flakes by the floor behind them.
+        float front=smoothstep(-5.,-.2,p.x)*smoothstep(8.9,9.3,p.z);
+        // Keep the high right-hand swath above the missing side wall.
+        // On this sightline, height rises .8165 per unit of X or Z.
+        // Work from the particle center, never a depth-buffer sample.
+        float side=smoothstep(13.,13.2,p.x)*(1.-smoothstep(12.45,13.3,p.x-p.z));
+        float below=smoothstep(-.35,.42,p.y-.8165*(p.x-13.2));
+        float above=1.-smoothstep(3.12,3.57,p.y-.8165*min(p.x,p.z));
+        // Leave the foreground at the walk and glazing as light as
+        // before. This band follows the particles, never a face texture.
+        vec2 ground=p.xz-1.224745*p.y;
+        float walk=ground.y;
+        float street=smoothstep(9.1,10.8,walk);
+        float nearRoof=max(street,smoothstep(13.1,14.1,ground.x));
+        float frontage=front*smoothstep(7.7,8.85,walk)*(1.-smoothstep(10.51,11.44,walk));
+        float nearGate=front*(1.-smoothstep(9.14,12.,p.z));
+        strength=gain*blizzard*(.37+.448*size)*(.81+.19*sheet)*sqrt(w/width);
+        if(west)strength*=smoothstep(4.4,6.6,-ground.x)*smoothstep(-2.,.6,ground.y)
+                         *(1.-smoothstep(5.,7.5,ground.y));
+        strength*=smoothstep(0.,.26,outside)*(1.-.4*nearGate)*(1.-.58*frontage);
+        strength*=1.-above*(1.-nearRoof)*max(front*smoothstep(2.58,3.91,p.y),side*below);
+        warm=max(0.,1.-.34*length(vec3(min(abs(p.x+4.35),abs(p.x-5.07)),p.y-1.6,p.z-10.11)));
+      }`,
+    fragmentShader:`
+      varying vec2 st;
+      varying float strength,warm;
+      void main(){
+        float line=1.-smoothstep(.06,1.,abs(st.y));
+        float trail=smoothstep(-1.,.51,st.x)*(1.-smoothstep(.49,1.,st.x));
+        float head=1.-smoothstep(.0,.245,abs(st.x-.48));
+        float a=strength*line*(.31*(1.-st.x*st.x)+.69*trail+.24*head);
+        gl_FragColor=vec4(mix(vec3(.92,.958,1.),vec3(1.,.91,.79),warm),a);
+      }`
+  }));
+  streaks.name='BlizzardStreaks';
+  streaks.frustumCulled=false;
+  scene.add(streaks);
+
+
   // A single depth-tested strip over the street. Feather both ends and
   // let the gusts wash out the distant blocks more than the entrance.
   const haze=new T.Mesh(new T.PlaneGeometry(30,7),new T.ShaderMaterial({
@@ -128,14 +517,39 @@ export function snowfall(weather){
   haze.visible=flakes.visible=false;
   haze.renderOrder=-1;
   scene.add(haze);
-  // Three times the storm's peak street haze across the whole exterior.
-  // Advect softer bands through it, including over distant roofs and sky.
-  const whiteout=new T.Mesh(new T.PlaneGeometry(2,2),new T.ShaderMaterial({
+  // A light steel-blue falloff and a broken frost line on the exposed
+  // frame edges. Rime is in world units, outside the printed panel UVs.
+  const air=new T.Mesh(new T.PlaneGeometry(2,2),new T.ShaderMaterial({
     uniforms,transparent:true,depthWrite:false,
     vertexShader:`
       void main(){gl_Position=vec4(position.xy,-.999,1.);}`,
     fragmentShader:exterior+`
-      uniform float gust,wind,blizzard,roomView;
+      uniform float roomView,wind;
+      ${windCarving}
+      float rime(vec3 p){
+        float x=p.x,y=p.y,z=p.z;
+        float d=1.,top=1.;
+        if(y>3.58&&y<5.91&&abs(z+.81)<.27)d=abs(x-3.59)*.72;
+        if(y>3.57&&y<4.96&&abs(x+.99)<.21)d=length(vec2(z-7.535,.52*(x+1.024)));
+        if(y>3.47&&y<4.46&&abs(x+.74)<.14)d=min(d,abs(z-3.16));
+        if(z>8.59&&z<8.88&&y>0.&&y<3.33)d=min(d,min(abs(x+5.),abs(x+.075))*.68);
+        if(y<1.38&&abs(z-10.12)<.074)d=min(d,min(abs(x+.12),abs(x-2.76)));
+        // The narrow exposed lips below the overhangs. Stop above
+        // the lettering and exclude the rounded top of each cap.
+        if(x>3.56&&x<12.69&&abs(z+.64)<.08&&y<5.874)top=1.67*abs(y-5.856);
+        if(z>3.56&&z<7.54&&abs(x+.91)<.06&&y>4.8585&&y<4.995)top=1.44*abs(y-4.89);
+        if(z>.41&&z<3.19&&abs(x+.733)<.079&&y>4.342&&y<4.491)top=1.44*abs(y-4.383);
+        if(z>8.54&&z<8.93&&x<.02&&x>-5.1)top=.46*abs(y-3.18);
+        if(abs(x)<.14&&z>4.35&&z<8.8)top=.62*abs(y-3.195);
+        if(z>10.1&&z<10.28&&x>-.17&&x<2.9)top=min(top,abs(y-1.336));
+        if(min(d,top)>.164)return 0.;
+        vec2 st=vec2(x-z,y);
+        float frost=snowNoise(st*13.);
+        float flake=snowNoise(st*47.);
+        float rim=1.-smoothstep(.016,.076+.069*frost+.022*flake,d);
+        float fringe=1.-smoothstep(.0,.034+.112*frost,top);
+        return max(rim*(.86+.13*flake),fringe*(.51+.48*flake));
+      }
       void main(){
         vec3 p=surface();
         // Distance to the cutaway's projected wall, roof and glass edges.
@@ -148,18 +562,49 @@ export function snowfall(weather){
         float front=max(q.x-13.1,q.y-9.08);
         float border=max(max(back,sides),front);
         float cover=mix(exposureAt(p),smoothstep(-.44,.55,border),roomView);
-        if(cover<=0.)discard;
-        float high=1.-smoothstep(-5.,5.,q.y);
-        float band=sin(.71*q.x+.46*q.y-.56*wind+.53*sin(q.y-.29*wind));
-        float curl=sin(1.4*q.y-.13*wind+.66*band);
-        float fog=.585+.14*gust+.07*band+.035*curl+.08*high;
-        gl_FragColor=vec4(.71,.78,.87,blizzard*fog*cover);
+        float ice=rime(p);
+        if(cover<=0.&&ice<=0.)discard;
+        float farRoof=1.-smoothstep(-14.,3.,min(q.x,q.y));
+        // The blue air is composited before the crowd and behind
+        // the airborne ice. Keep the warm room and the signs legible.
+        float deposit=max(smoothstep(.7,1.4,p.y),smoothstep(9.2,10.48,p.z));
+        // The sign lights and eave are on the near parapet. Give
+        // them less intervening air than the roofs behind them.
+        float rail=min(abs(p.x),abs(p.z));
+        float frame=smoothstep(3.47,3.8,p.y)*(1.-smoothstep(.41,1.52,rail));
+        float eave=smoothstep(3.14,3.42,p.y)*(1.-smoothstep(.12,.75,rail));
+        float fog=cover*mix(.405+.235*farRoof,.351+.127*farRoof,deposit);
+        fog*=1.-.66*max(frame,eave);
+        // A little windblown ice scatters sky light in front of the
+        // distant walls. Long, soft gusts leave gaps between streaks.
+        vec2 stream=vec2(.71*(q.x-q.y)-1.9*wind,.23*q.x+.47*q.y);
+        float layer=snowNoise(stream*vec2(.85,17.));
+        float mist=snowNoise(stream*vec2(.36,2.7));
+        float spray=smoothstep(.46,.93,.62*layer+.38*mist);
+        // Dispersed grains break up the spray between the long streaks.
+        float salt=snowNoise(stream*vec2(8.,65.));
+        float scatter=smoothstep(.71,.95,salt)*smoothstep(.27,.75,layer);
+        float airLight=cover*(.027+.063*spray+.135*scatter)*(.71+.53*farRoof);
+        // Increase the contribution of the underlying scene by about
+        // a tenth, then return cold skylight through the remaining air.
+        // Behind the neon truss the distant roofs get less red bounce.
+        float north=(1.-smoothstep(-7.6,-3.9,q.y))*smoothstep(-1.6,2.,q.x);
+        float openAir=cover*(1.-max(frame,eave));
+        // The open east side catches more scattered blue light.
+        float east=smoothstep(12.8,14.6,q.x);
+        fog-=openAir*mix(.182-.094*east,.006,north)*(1.-fog-airLight);
+        vec3 bounce=mix(vec3(.003,.166,.459),vec3(.066,.265,.571),east);
+        vec3 blue=mix(bounce,vec3(0.,.113,.313),north);
+        vec3 sky=mix(vec3(.68,.84,1.),vec3(.25,.65,.95),north);
+        vec3 tint=mix(blue,sky,airLight/(fog+airLight+.001));
+        float amount=mix(fog+airLight,1.,ice);
+        gl_FragColor=vec4(mix(tint,vec3(.94,.97,1.),ice/max(amount,.001)),blizzard*amount);
       }`
   }));
-  whiteout.name='Blizzard';
-  whiteout.frustumCulled=false;
-  fogScene.add(whiteout);
-  let last=0;
+  air.name='Blizzard';
+  air.frustumCulled=false;
+  fogScene.add(air);
+  let last=0,road;
   function update(t,h,approachZ){
     const w=weather.weights,dt=last?Math.min(.1,(t-last)*.001):0;
     last=t;
@@ -168,10 +613,16 @@ export function snowfall(weather){
     flakes.visible=outside>0&&!!w&&(w[0]>0||w[1]>0);
     const blizzard=(w?.[6]||0)*outside;
     uniforms.blizzard.value=blizzard;
-    whiteout.visible=blizzard>0;
+    if(blizzard>0&&lights&&!road){
+      road=packedSnow(lights,uniforms.wind);
+      root.add(road);
+    }
+    if(road)road.visible=blizzard>0;
+    air.visible=streaks.visible=blizzard>0;
     haze.visible=flakes.visible&&w[3]*outside>blizzard;
     if(!flakes.visible)return;
     const gust=.5+.32*Math.sin(t*.0017)+.18*Math.sin(t*.0039);
+    flakes.visible=blizzard<1;
     geo.setDrawRange(0,w[3]>0?count*2:count);
     uniforms.weights.value.fromArray(w);
     uniforms.weights.value.w*=outside;
@@ -188,13 +639,13 @@ export function snowfall(weather){
     try{renderer.render(layer,camera);}
     finally{renderer.autoClear=clear;}
   }
-  return {update,get visible(){return flakes.visible;},
+  return {update,get visible(){return flakes.visible||streaks.visible;},
     get blizzard(){return uniforms.blizzard.value;},
     prepare(renderer,camera,depth){
-      if(!flakes.visible||(!haze.visible&&!whiteout.visible))return;
+      if(!haze.visible&&!air.visible)return;
       uniforms.roomDepth.value=depth;
       uniforms.worldFromClip.value.multiplyMatrices(camera.matrixWorld,camera.projectionMatrixInverse);
-      if(!whiteout.visible)return;
+      if(!air.visible)return;
       const m=camera.matrixWorld.elements;
       const aligned=.612372*(m[8]+m[10])+.5*m[9];
       uniforms.roomView.value=camera.projectionMatrix.elements[15]*T.MathUtils.smoothstep(aligned,.995,.9999);

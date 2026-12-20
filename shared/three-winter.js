@@ -1,4 +1,5 @@
 import * as T from 'three';
+import {windCarving} from './three-snow.js';
 
 // Only the foot and lower shaft of the cafe streetlight survived in
 // HouseLights. Continue that shaft to the original square lantern.
@@ -25,7 +26,7 @@ function cafeLamp(root){
 // Lamp centers measured on the Christmas mesh. Width is the full halo
 // diameter in room units, so the footprints grow with the camera.
 export async function winterDetails(root,marquee,lights,url,fade,treeFade){
-  await snowRolls(root,marquee,url,fade,lights.uniforms.rimSpill);
+  await snowRolls(root,marquee,url,fade,lights.uniforms);
   const res=await fetch(url('p72/lenses.json'));
   if(!res.ok)throw Error('Missing winter lamp positions');
   const lamps=await res.json(),pixels={value:540},canopyFade={value:1};
@@ -112,7 +113,7 @@ export async function winterDetails(root,marquee,lights,url,fade,treeFade){
 
 // Three indexed strips share one linear Cycles sheet. The first is mounted
 // on the fading marquee. The other two follow the back and return cornices.
-async function snowRolls(root,marquee,url,fade,rimSpill){
+async function snowRolls(root,marquee,url,fade,{rimSpill,blizzard}){
   const [res,map]=await Promise.all([fetch(url('p73/rolls.bin')),
     new T.TextureLoader().loadAsync(url('p73/wrap.png').href)]);
   if(!res.ok)throw Error('Missing winter cornice mesh');
@@ -139,15 +140,43 @@ async function snowRolls(root,marquee,url,fade,rimSpill){
     const canopy=strip===0;
     const mat=new T.ShaderMaterial({
       transparent:canopy,side:T.DoubleSide,
-      uniforms:{rimSpill,wrap:{value:map},alpha:{value:1},canopy:{value:canopy}},
+      uniforms:{rimSpill,blizzard,strip:{value:strip},wrap:{value:map},alpha:{value:1},canopy:{value:canopy}},
       vertexShader:`
+        uniform float blizzard;
+        uniform int strip;
+        varying vec3 curl;
         varying vec2 st;
         varying vec3 p,n;
         void main(){
           p=position;n=normal;st=uv;
+          curl=vec3(0.);
+          if(blizzard>0.){
+            // The two wall strips have 37 points per section. Sweep a
+            // solid rolled lip up from the roof and tuck it under at the
+            // original rail, never extending into the cutaway.
+            float arc=strip==2?p.z:p.x;
+            float t=strip==0?clamp((p.z-8.92)/1.52,0.,1.):float(gl_VertexID%37)/36.;
+            float phase=5.72*arc+1.23*sin(2.37*arc)+.32*sin(4.7*arc)+.91*t*t;
+            float lobe=sqrt(max(.0,.5+.5*cos(phase)));
+            float wave=.019*sin(11.*arc)+.029*cos(3.1*arc);
+            curl=vec3(arc,t,lobe);
+            if(strip==0){
+              p.y+=blizzard*(.074+.092*lobe+wave)*smoothstep(-.25,.84,n.y);
+            }else{
+              float front=smoothstep(.33,1.,t);
+              float over=-.81+1.018*sin(1.97*t)+(.129+wave)*lobe*front;
+              float top=3.305+(.456+.074*lobe+wave)*sin(3.13*pow(t,1.31));
+              top+=.099*front*(1.-lobe)-.041*lobe*front;
+              float along=arc+(.028*sin(phase)+.064)*front;
+              vec3 swept=strip==1?vec3(along,top,over):vec3(over,top,along);
+              p=mix(p,swept,blizzard);
+            }
+          }
           gl_Position=projectionMatrix*modelViewMatrix*vec4(p,1.);
         }`,
       fragmentShader:`
+        ${windCarving}
+        varying vec3 curl;
         uniform sampler2D wrap;
         uniform vec2 rimSpill;
         uniform float alpha;
@@ -185,6 +214,23 @@ async function snowRolls(root,marquee,url,fade,rimSpill){
             float bulb=fract((p.x-7.35)*23./4.30+.5)-.5;
             float glow=exp(-6.*d)*(.36+.64*exp(-16.*bulb*bulb));
             snow+=vec3(1.,.45,.19)*glow*mix(rimSpill.x,rimSpill.y,smoothstep(7.5,11.5,p.x));
+          }
+          if(blizzard>0.){
+            float arc=curl.x,t=curl.y,lobe=curl.z;
+            // Each bright comb line crosses the top then bends under
+            // the lip. Occlusion deepens in the clefts between lobes.
+            float sweep=arc+.69*t*t+.073*sin(5.8*arc+3.1*t);
+            float fiber=snowNoise(vec2(29.*sweep,3.8*t));
+            float flute=snowNoise(vec2(9.*sweep,1.94*t));
+            float filament=snowNoise(vec2(77.*sweep,7.3*t));
+            float lit=smoothstep(.19,.97,lobe+.13*flute);
+            float rim=smoothstep(.22,.69,t)*(1.-smoothstep(.76,1.,t));
+            float tucked=smoothstep(.79,.984,t);
+            float reflectance=.048+.47*flute+.45*fiber+.38*filament;
+            float level=(.16+1.45*rim)*(.42+1.03*lit)*reflectance;
+            vec3 fresh=vec3(.06,.099,.19)+level*vec3(.89,1.12,1.63);
+            fresh=mix(fresh,vec3(.05,.037,.064)+.26*spill,tucked);
+            snow=mix(snow,fresh,blizzard);
           }
           gl_FragColor=vec4(snow*(frost+.028*sin(58.*p.x+sin(28.*p.z))+.022*sin(73.*p.z+2.*sin(18.*p.x))),alpha);
         }`
