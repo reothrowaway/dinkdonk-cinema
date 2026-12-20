@@ -581,3 +581,8 @@ onto real walls; ripples read as ring outlines in a still - check they stay soft
     already includes `director.follow?.w === w`, but `!w.bub` and `w.alpha > 0.3` still hide it (while they talk the
     name only heads the bubble), and showNames() ranks the followed one first (~4213). Check the auditorium's follow
     and name code too; keep neighbours' names from printing on top of it.
+104. Owner 20 Dec 2026 (queued; not started): a general bug makes things flicker when the fps drops or the page lags;
+    example: chat messages (bubbles) flicker. 3D world, both rooms. Likely frame-time dependent show/hide or fade
+    logic (a big dt overshooting a clamp, or a toggle that flips back and forth between frames); find the cause, not
+    one symptom. Reproduce under real load (uncapped and capped), compare with 95 (flicker while zooming) and 102
+    (zoom lag), which may share it.
