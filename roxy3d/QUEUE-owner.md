@@ -615,5 +615,6 @@ onto real walls; ripples read as ring outlines in a still - check they stay soft
     beyond today's frame (NOTES-65: a close roof angle shows its edges), so roughly 8x more ground has to be built
     (blocks, roofs, streets, traffic, lit windows, snow), cheap enough for a full screen of city. Visual work (Astra,
     design workflow): labelled box blockout from the City view camera first, styled draft after the owner approves
-    the layout, then Blender. Open: what the director's follows do while City view is on; name tags and bubbles at
-    full size so chat stays readable.
+    the layout, then Blender. Director (owner 20 Dec 2026, "Pause follows"): while City view is on, automatic and
+    queued follow shots pause; they resume after the toggle goes off. Keep name tags and bubbles at full size so chat
+    stays readable.
