@@ -1,6 +1,9 @@
 # City view layout · 20 Dec 2026 · queue 109
 
-**Round 2 for approval** — [0.14 labeled districts](city109/10-districts-labelled.png) ·
+**Round 3 for approval** — [0.14 labeled neighborhood](city109/13-neighborhood-labelled.png) ·
+[0.08 slider limit](city109/12-neighborhood-far.png) · [wide pixel comparison](city109/14-wide-pixel-diff.png).
+
+**Round 2, approved above the foreground** — [0.14 labeled districts](city109/10-districts-labelled.png) ·
 [0.08 slider limit](city109/09-districts-far.png) · [wide pixel comparison](city109/11-wide-pixel-diff.png).
 
 **Round 1, superseded** — [0.14 labeled view](city109/06-blockout-labelled.png) ·
@@ -135,3 +138,43 @@ looks unchanged within repeat-render variation. Exact byte equality was not achi
 The retained district and wide checks logged no browser errors. `node --check shared/three-city.js` and
 `git diff --check` passed. Muted Edge and both scratch services on 18783/18784 stopped. Local only for
 Claude's review and the owner's layout decision.
+
+## Round 3 · One neighborhood in the lower left
+
+[Unlabeled 0.14](city109/12-neighborhood.png) · [Labeled 0.14](city109/13-neighborhood-labelled.png) ·
+[0.08](city109/12-neighborhood-far.png). The owner clarified that the housing should occupy part of
+the foreground. The lower center and right now continue the middle district's shops, parking, parks
+and mid-rises. The tall buildings stay to the sides. The center below the lobby stays at three floors
+or less. The existing camera, quiet bus-stop street, main avenue and lobby frontage are unchanged.
+
+- In `shared/three-city.js`, the neighborhood has a seeded, irregular boundary. The 16 rolled blocks
+  include eight detached, two row, three mixed, one walk-up and two parks. Five have a corner shop.
+  The placement check found no adjacent repeats of a non-house type, even diagonally. Two builds
+  produced identical transforms and colors.
+- I took all six review points. The school and field sit below the lobby, the steeple and walk-ups
+  to the left, and the grocery and gas station in the mixed city to the right. One U-shaped apartment
+  court spans two parcels and replaces their dividing street. A second grid break wasn't needed.
+  Ranch houses, duplexes, garages, rotated corner gables, variable setbacks, yards and trees share
+  the original three meshes. The labels live on the still only.
+- Layout references include the [USGS school aerial](https://www.usgs.gov/media/images/aerial-view-inspire-elementary-school),
+  [Chicago courtyard housing](https://npgallery.nps.gov/GetAsset/d77d5810-f34c-4aa7-afce-fd6bb94a9ed3#page=101),
+  [Philadelphia neighborhood shopping centers](https://www.phila.gov/media/20201021073950/PCPC.ShoppingCenters_Final.pdf#page=32)
+  and [Maryland's fuel canopy and store plan](https://mdta.maryland.gov/sites/default/files/Files/MD_I-95_Travel_Plazas/Lease_and_Concession_Agreement_2012%20Part3.pdf#page=26).
+- Compared the two generators with the old foreground omitted in both. All 2,032 retained instance
+  transforms and colors matched `604eddea` exactly. The complete layout has 3,886 boxes, 134 gables and
+  195 trees, or **4,215 instances and 53,286 triangles in three draws** per visible lobby color pass.
+  All transforms had positive volume. Muted Edge showed 56 people from real chat at both zooms,
+  covered every edge and returned to wide with the blockout hidden. No console errors in that run.
+
+### Round 3 wide check
+
+[Comparison](city109/14-wide-pixel-diff.png) · [reference](city109/qa97/r3/wide-reference.png) ·
+[mounted](city109/qa97/r3/wide-mounted.png) · [restored](city109/qa97/r3/wide-restored.png) ·
+[mask](city109/qa97/r3/wide-delta.png) · [counts](city109/qa97/r3/wide-result.json).
+
+The first attempt rejected its reference. The retry waited for wide and captured at zoom 1 using
+the Round 2 same-frame WebGL method above. With 57 people and 206 messages, all 452 ordered room
+submissions matched. Of 2,073,600 pixels, 98 changed on mount and 85 after returning, with a maximum
+channel change of 1/255. A second baseline draw changed 66 RGB pixels. No visible difference, though
+the frames differ at the byte level. The retained run logged no browser errors. Syntax and diff checks
+passed. QA processes stopped. This is a local layout draft for review, with no speed tests or commits.

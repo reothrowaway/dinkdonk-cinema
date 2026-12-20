@@ -131,3 +131,43 @@ not so transited one."
   the lobby's area and downtown, or along the residential edge. Wider, with a centre line, labelled MAIN AVENUE.
 - Residential stays below the lobby's area at the bottom of the frame (it was "below the avenue's lower band"; read it as
   "toward the bottom of the frame"). The rest of Round 2 is unchanged.
+
+## Round 3: the bottom half (owner, 20 Dec 2026, after 10-districts-labelled.png)
+
+Owner: "Approved except for the bottom half, it's too monotonous, have some variation some buildings, variety instead
+of just houses." Everything above the bottom half (downtown, the lobby's area, the quiet lobby street, the main avenue,
+the low shops) is **approved: don't change it**. Still a plain-box blockout with labels.
+
+Independent review (Opus 5.5), all points taken:
+1. `homes()` picks the type by distance band and every block is 28x22, so the picture shows straight bands and the
+   same block repeated at 0.08. Pick each block's type with a **seeded roll** instead, roughly: 40% detached houses,
+   15% row houses, 12% mixed (corner store plus houses), 10% three-floor walk-up apartments, 8% park or ballfield,
+   15% special buildings (point 3). Jitter any band edges by about a block; no two equal non-house blocks touching.
+2. **Corner stores**: on about one block in three, the end lot at a crossing is a flat 1-2 floor shop box flush with
+   the sidewalk (bodega, laundromat, diner), in the shop colours.
+3. **Special buildings**, once or twice each: a school (low L-shape plus a pale playing field), a church (long gable
+   plus a thin steeple box), a grocery store with its parking lot, a gas station canopy, and garden apartments (a U
+   around a parking court on a double block).
+4. **Variety inside blocks**: mix wide low ranch houses, duplexes and detached garages; turn the corner houses' gables
+   90 degrees (instance matrix, no extra draws); vary setbacks, tree density and yard colour per block.
+5. **Heights and the camera**: nothing above three floors directly below the lobby on screen; put the steeple and the
+   walk-ups toward the left and right edges.
+6. **Break the grid**: merge two blocks into one superblock somewhere (drop the street between them), and/or run one
+   strip through the area (a rail line or a creek with a little green), so 0.08 doesn't read as a plain grid.
+
+Stay cheap: at most one or two extra instanced meshes. Deliverables: the next numbered pictures in `roxy3d/city109/`
+(12 onward): the labelled blockout at 0.14 with the new labels, one at 0.08, and the wide pixel-diff check again.
+Update the notes and PROGRESS. No commits. End with the STATUS line.
+
+### Round 3 correction: residential is one area, not the whole bottom half (owner, 20 Dec 2026)
+
+Owner: "I didn't mean that literally the bottom half of the screen needs to be residential, more just that somewhere
+over that general area."
+
+- The residential neighbourhood is **one area somewhere toward the bottom of the frame** (for example a few blocks
+  toward one bottom corner), not a band across the whole bottom.
+- The rest of the bottom half becomes the **ordinary mixed city you planned for the middle** (low shops, mid-rise,
+  parking, small parks), so the residential area sits inside the city rather than replacing it.
+- Inside the residential area, all the Round 3 variety still applies (seeded block types, corner stores, the special
+  buildings, mixed house kinds, a broken grid). Special buildings such as the school, church, grocery and gas station
+  can sit at its edges or in the mixed blocks around it. Nothing above three floors directly below the lobby on screen.
