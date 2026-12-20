@@ -6115,3 +6115,20 @@ No shared code edits, speed tests, commit or deployment.
   Film refresh failed, cached data available. Both JS syntax checks, geometry check, package build and ZIP hashes passed.
   Added 24,498 street triangles and extra close shading. No speed tests. QA processes stopped. Local, uncommitted,
   ready for Claude's review. No deployment.
+
+- 20 Dec 2026 (Astra, job 95, queue 111–117, astra/job94) — Snow now depth-tests against the outdoor cards and
+  excludes the room. Blizzard (Snowfall 6) covers the street and skyline. Matched the front tree fans to the lit
+  needles, attached stall marks and screen buttons to the moving leaves, cleaned up both roof signs and removed
+  MIDNIGHT and its baked footprint. [Notes, eleven labeled pairs and Blizzard wide](NOTES-95-owner-batch.md).
+  Real chat, one muted headless Edge at a time, ports 18781/18782. No browser errors in the retained runs. The film
+  refresh failed and cached data was available. All seven JS syntax checks, inline script parsing, GLB selections,
+  package build and eight ZIP hashes passed. Extra depth work while snow falls, no speed tests. Cat and icicle paths
+  checked in code. No separate event wait, flight or OBS run. All QA processes stopped. Uncommitted for Claude's review.
+
+- 20 Dec 2026 (Astra, job 95 fix 1, queue 110–113, astra/job94 at 90de9334) — Corrected 111 per owner.
+  Snow checks each drifting flake's world position. Outdoor flakes can cross the carpet view through the glass.
+  Feathered Blizzard at the walls and glass and capped sidewalk chatter haze at 21%. Matched left bough shading
+  and added six lights. Added gray-brown slush rims, dark wet contact and less orange, glossier asphalt.
+  [Notes and eight labeled comparisons](NOTES-95-owner-batch.md#fix-1--20-dec-2026). Real chat, one muted
+  headless Edge at a time, no browser errors. Film refresh failed. Nine JS checks, road geometry, package build
+  and all ten ZIP hashes passed. No speed tests, OBS or flight. QA processes stopped. Uncommitted for Claude.
