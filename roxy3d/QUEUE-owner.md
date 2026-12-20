@@ -625,3 +625,8 @@ onto real walls; ripples read as ring outlines in a still - check they stay soft
     STATUS 20 Dec 2026 later (Claude): 106 shipped as built on the owner's word ("just ship it ... I'll check how it
     works when I test it myself"): lobby walkers step round people at the same pace, auditorium guests standing still
     don't hold the line. ?walkfix=0 = old behaviour. A/B was not conclusive (held 42%->35% once, 43% vs 41% once).
+110. Owner 20 Dec 2026 (screenshot, close zoom on the street by the sidewalk; not started): the new road surface from
+    Astra job 94 looks blocky and smeared up close, like a stretched low-res texture (brown/grey mosaic streaks),
+    and the slush chips read as flat white cut-outs lying on it. Make the wet asphalt hold up at the director's close
+    zooms (finer detail, no visible blocks or stretching) and give the chips some thickness and soft edges. Visual
+    work: Astra, same session as job 94 (shared/three-lights.js street shader, shared/three-model.js slush).
