@@ -125,6 +125,17 @@ export function walkableMark(targetUV, anchors) {
   return null;
 }
 
+// (queue 106, 20 Dec 2026) a walker stepping round someone: is this spot open floor, and is the straight walk from it
+// to the step's target clear of every fixture?
+export function walkableAt(p, anchors) {
+  const floor = floorFor(anchors);
+  return !!floor && point(p) && safe(p, floor.boxes);
+}
+export function clearWalk(a, b, anchors) {
+  const floor = floorFor(anchors);
+  return !!floor && point(a) && point(b) && visible(a, b, floor.boxes);
+}
+
 export function guestRoute(fromUV, toUV, anchors) {
   if (!point(fromUV) || !point(toUV)) return null;
   const floor = floorFor(anchors);

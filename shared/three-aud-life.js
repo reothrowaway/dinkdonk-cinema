@@ -22,6 +22,11 @@
   // ?walk=ref: the step as before and the emotes animating; ?walkcheck=1: after every step, compare each cached style
   // value with what the old step would have written and count mismatches; DD_WALK.stats() = the walker loop's time.
   const WALK_REF = q.get('walk') === 'ref', WALKCHECK = q.get('walkcheck') === '1';
+  // (queue 106, owner 20 Dec 2026: walkers got stuck behind someone standing in the aisle: a janny at work, a guest
+  // waiting at a door. Someone who has stood still of their own accord for over a second no longer holds the line;
+  // a queue that is moving still keeps its gaps. ?walkfix=0 = before. window.__walkStats: seconds spent held.)
+  const WALKFIX = q.get('walkfix') !== '0';
+  const walkStats = window.__audWalkStats = { held: 0, walking: 0, longest: 0 };
   if (!WALK_REF) document.getElementById('stage')?.classList.add('emote-pause');
   let walkNow = 0;   // performance.now() once per frame for every chatter's step
   const walkT = { n: 0, ms: 0, max: 0, checked: 0, bad: 0, firstBad: null };
@@ -3090,6 +3095,7 @@
       const len = Math.hypot(du, dv, dz);
       if (len < .00001) continue;
       for (const o of ahead) {
+        if (WALKFIX && (o.stillT || 0) > 1) continue;   // standing about of their own accord: go round them
         const ru = o.pos[0] - a[0], rv = o.pos[1] - a[1], rz = (o.pos[2] - a[2]) / 60;
         const t = (ru * du + rv * dv + rz * dz) / (len * len);
         if (t < 0 || t > 1) continue;
@@ -3133,7 +3139,11 @@
       } else {
         const len = Math.hypot(b[0] - a[0], b[1] - a[1], (b[2] - a[2]) / 60) || 0.01;
         const climbing = Math.abs(b[2] - a[2]) > 0.5;
-        const travel = blockedAhead(w, dt * (climbing ? STAIR_SPEED : SPEED) * (w.pace || 1), ahead);
+        const want = dt * (climbing ? STAIR_SPEED : SPEED) * (w.pace || 1);
+        const travel = blockedAhead(w, want, ahead);
+        w.heldNow = travel < want * 0.25;
+        if (w.heldNow) { w.heldT = (w.heldT || 0) + dt; walkStats.held += dt; walkStats.longest = Math.max(walkStats.longest, w.heldT); } else w.heldT = 0;
+        walkStats.walking += dt;
         w.t += travel / len;
         if (w.t >= 1) { w.seg += 1; w.t = 0; w.pos = [...b]; if (w.doorAt != null && w.seg >= w.doorAt) { w.doorAt = null; if (door) { playDoor(); w.wait = DOOR_WAIT; } } if (w.late && !w.sorry && w.seg === w.path.length - 2) { w.sorry = true; floatAt(w, 'sorry... sorry...', '#cfd6e6'); } } else w.pos = a.map((c, i) => c + (b[i] - c) * w.t);
         SB.faceEmote(w.em, w.emName, (b[0] - a[0]) - (b[1] - a[1]));   // looks the way it walks (screen x = u - v)
@@ -3159,6 +3169,10 @@
         }
       }
     }
+    // how long they have stood still of their own accord (not held up by someone ahead): see blockedAhead
+    if (w.sitting || w.heldNow) w.stillT = 0;
+    else { const p = w.pos, o = w.stillAt ||= [NaN, NaN, NaN]; w.stillT = p[0] === o[0] && p[1] === o[1] && p[2] === o[2] ? (w.stillT || 0) + dt : 0; o[0] = p[0]; o[1] = p[1]; o[2] = p[2]; }
+    w.heldNow = false;
     if (w.reeducating) w.bounce = 0;
     if (w.sitting && w.bounce > 0) {
       // seated: a small bounce in the seat when they say something
@@ -3327,12 +3341,12 @@
       if (wm) { wm.nEl = w.nm; wm.nx = x; wm.ny = y; wm.nl = lift; }
       style(w.nm, 'transform', `translate(${x.toFixed(1)}px, ${(y - lift).toFixed(1)}px) translateX(-50%)`);
     }
-    style(w.nm, 'visibility', w.seen && !w.bub ? '' : 'hidden');
+    style(w.nm, 'visibility', w.seen && (!w.bub || director.follow?.w === w) ? '' : 'hidden');
     // shown (or not) in tick(), after every walker has moved: names that would land on each other show one at a time
     // Names setting (owner, 7 Dec 2026): recent = new or talking (default), always = everyone (overlaps take turns), off
-    w.nameWant = (NAMES === 'always' || (NAMES === 'recent' && (w.nameT > 0 || (hall.snacker === w && preshowEvents?.playing()))) || w.jan || director.follow?.w === w) && !w.bub && w.seen && !w.usher;   // (the usher has none)
+    w.nameWant = (NAMES === 'always' || (NAMES === 'recent' && (w.nameT > 0 || (hall.snacker === w && preshowEvents?.playing()))) || w.jan || director.follow?.w === w) && (!w.bub || director.follow?.w === w) && w.seen && !w.usher;   // (the usher has none; queue 103: the followed one keeps their name while talking)
     w.nx = x; w.ny = y - lift;
-    if (preshowEvents?.playing()) w.nameWant = false;
+    if (preshowEvents?.playing() && director.follow?.w !== w) w.nameWant = false;
     style(w.nm,'transition',preshowEvents?.playing()?'none':'');
     if (!w.nameWant) style(w.nm, 'opacity', '0');
   }
