@@ -676,6 +676,32 @@ export async function createThreeWorld({canvas,q,fail,art,shots,traffic,sirens,w
   const gl=renderer.getContext();
   if(gl.getError()!==gl.NO_ERROR)throw Error('room warm-up failed');
   const flight=aud||preview?null:flightRig({url,library,hall,audUrl,lobbyRoot,stage,camera,controls,split:splitDetail});
+  // Warm the auditorium before the first flight (perf run 92, 20 Dec 2026): it stays hidden until the flight enters
+  // it, so its shaders and textures were prepared in that one frame, a ~1.1 s freeze. Once it is bound, compile its
+  // programs in the background and upload its textures one per frame while the lobby is on screen. ?hallwarm=0 = off.
+  if(flight&&pass.warm&&q.get('hallwarm')!=='0')(async()=>{
+    const later=ms=>new Promise(r=>setTimeout(r,ms));
+    while(!flight.hallReady&&!lost)await later(500);
+    await later(3000);
+    try{
+      if(lost)return;
+      await pass.warm(scene,camera,audRoot);
+      const textures=new Set();
+      audRoot.traverse(o=>{
+        for(const m of [o.material].flat()){
+          if(!m)continue;
+          for(const v of Object.values(m))if(v?.isTexture)textures.add(v);
+          for(const u of Object.values(m.uniforms||{}))if(u?.value?.isTexture)textures.add(u.value);
+        }
+      });
+      for(const t of textures){
+        if(lost)return;
+        renderer.initTexture(t);
+        await new Promise(r=>requestAnimationFrame(r));
+      }
+      console.info('[three-model] auditorium warmed:',textures.size,'textures');
+    }catch(error){console.warn('[three-model] auditorium warm-up failed',error);}
+  })();
   const hallScale=audRoot.getObjectByName('RoomCamera')?.projectionMatrix.elements[5];
   let previousFade;
   function draw(cam,scale,t){
