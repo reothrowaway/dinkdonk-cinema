@@ -6107,3 +6107,11 @@ No shared code edits, speed tests, commit or deployment.
   (head-on: both keep right), open floor only (guest-routes walkableAt/clearWalk), at most half a tile off its line;
   queues still wait. Auditorium: a guest standing still of their own accord for over 1 s no longer holds the line.
   ?walkfix=0 = before; window.__walkStats / __audWalkStats count held seconds. Not proven by the A/B (see QUEUE 106).
+
+- 20 Dec 2026 (Astra, job 94 fix 3, queue 110, astra/job94) — Replaced blocky close-zoom road reflections
+  with fine ground-space grain in `shared/three-lights.js`. Raised the slush in `shared/three-model.js` and shaded
+  the softened, dirty edges. The 1× road treatment and curb banks stay in place. See [notes and stills](NOTES-94-snow.md#fix-3--20-dec-2026--queue-110).
+  One muted headless Edge run with real chat checked the wide, 4× bus stop and owner's crop. No browser errors.
+  Film refresh failed, cached data available. Both JS syntax checks, geometry check, package build and ZIP hashes passed.
+  Added 24,498 street triangles and extra close shading. No speed tests. QA processes stopped. Local, uncommitted,
+  ready for Claude's review. No deployment.

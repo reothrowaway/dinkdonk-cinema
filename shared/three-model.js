@@ -98,7 +98,9 @@ function driftGeometry(piles,road,flecks=[]){
       if(road){
         const rut=noise(x*6,z*23);
         const patch=noise(3.2*x,8*z);
-        heights[k]=base+.024*rut+.039*patch+.011*hash(i,j)-.018;
+        // Lift the slush above the asphalt without spreading into the ruts.
+        const h=base+.024*rut+.039*patch+.011*hash(i,j)-.018;
+        heights[k]=h+.014*T.MathUtils.smoothstep(h,.01332,.041);
       }else{
         const slab=block(2.46*x+z*.8,3.8*z-.45*x);
         const cut=block(6.7*x-2.2*z,8.4*z+2.7*x);
@@ -152,20 +154,27 @@ function driftGeometry(piles,road,flecks=[]){
   }
   // Replace the export's six-sided scatter with irregular, low remnants
   // in the gaps. Leave four clean wheel paths at the traffic axle offsets.
+  // Keep the old ten-vertex scatter seed as each fleck gains a shoulder.
+  let seed=positions.length/3;
   for(const {c,r} of flecks){
     const x=c.x,z=c.z;
     const lane=Math.min(Math.abs(z-11),Math.abs(z-12.75));
     const a=r.x*(.72+.35*hash(x*791,z*143)),b=r.z*.93;
     if(Math.abs(lane-.32)<.16+b||hash(x*197,z*501)>-.34)continue;
     const start=positions.length/3;
-    positions.push(x,.015+1.12*r.y,z);occlusion.push(.91,-1);
+    const rise=.007+1.25*r.y;
+    positions.push(x,.01332+rise,z);occlusion.push(.96,-2);
     for(let i=0;i<9;i++){
-      const angle=(i+.23*hash(start,i))*2*Math.PI/9;
-      const reach=.93+.32*hash(i,start);
-      positions.push(x+a*reach*Math.cos(angle),.012,z+b*reach*Math.sin(angle));
-      occlusion.push(.63,-1);
-      indices.push(start,start+1+(i+1)%9,start+1+i);
+      const angle=(i+.23*hash(seed,i))*2*Math.PI/9;
+      const reach=.93+.32*hash(i,seed);
+      const dx=a*reach*Math.cos(angle),dz=b*reach*Math.sin(angle);
+      const shoulder=.01332+rise*(.68+.12*hash(seed+1,i));
+      positions.push(x+.66*dx,shoulder,z+.66*dz,x+dx,.012,z+dz);
+      occlusion.push(.9,-2,.59,-2);
+      const u=start+1+2*i,v=start+1+2*((i+1)%9);
+      indices.push(start,v,u,u,v,v+1,u,v+1,u+1);
     }
+    seed+=10;
   }
   const geo=new T.BufferGeometry();
   geo.setAttribute('position',new T.Float32BufferAttribute(positions,3));

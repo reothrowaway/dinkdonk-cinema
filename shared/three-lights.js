@@ -315,6 +315,15 @@ export const nightShader=`
    a+=dot(a,a.yzx+33.33);
    return fract((a.x+a.y)*a.z);
  }
+ // Interpolate in ground space so individual stones never turn into
+ // rectangular steps in the reflected lights.
+ uniform mat4 projectionMatrix;
+ float aggregate(vec2 p){
+   vec2 i=floor(p),f=fract(p);
+   f=f*f*(3.-2.*f);
+   return mix(mix(ripple(i),ripple(i+vec2(1.,0.)),f.x),
+              mix(ripple(i+vec2(0.,1.)),ripple(i+1.),f.x),f.y)-.5;
+ }
  vec3 street(vec3 p,vec3 base){
    // Mirror the eye ray in the wet wheel tracks. Project light from
    // shop fronts, sill bulbs and canopy onto patches of broken water.
@@ -324,7 +333,18 @@ export const nightShader=`
    float z=p.z;
    vec2 st=vec2(p.x-z,p.x+z);
    float patchy=sin(5.*st.x+sin(7.*z))+sin(16.*z+2.*sin(4.*p.x));
+   // The lobby's vertical projection scale is .157 at 1x. Keep the
+   // original distant shimmer and resolve the pebbles as we zoom in.
+   float detail=smoothstep(.18,.36,projectionMatrix[1][1]);
    float grit=ripple(floor(p.xz*vec2(16.,122.)))-.5;
+   float stone=0.;
+   if(detail>0.){
+     vec2 q=mat2(.8,.6,-.6,.8)*p.xz;
+     float coarse=aggregate(q*47.);
+     float fine=aggregate(p.xz*137.);
+     stone=detail*(.62*coarse+.91*fine+.59*aggregate(q*239.));
+     grit=mix(grit,.86*coarse+.67*fine,detail);
+   }
    float r=sin(91.*z+3.*patchy)+sin(57.*p.x+sin(39.*z));
    float wet=max(.08,.59+.07*patchy+.062*r+.32*grit);
    float u=p.x-slope*(z-10.17)+.023*r+.067*grit+.035*patchy;
@@ -398,6 +418,9 @@ export const nightShader=`
      light*=vec3(1.,.86,.68);
      light+=vec3(1.,.54,.21)*(.32*lamp+.19*exp(-6.*abs(u-1.42)));
      light*=.66+.34*pool;
+     // Fine dark pits and isolated wet highlights inside the same pools.
+     base*=1.+.64*stone;
+     surface*=1.+.51*stone+.63*smoothstep(.27,.58,stone);
      beamLight*=.73+.63*track;
    #endif
    #ifdef FINISH_walksnow
@@ -668,10 +691,13 @@ export function driftMaterial(lights){
         vec2 uv=vec2(x-.53*z,p.y-.58*z);
         float grit=ripple(floor(uv*193.))-.5;
         float cap=smoothstep(-.12,.93,n.y+.066*fold);
-        float bed=smoothstep(.006,clump?.042:.21,p.y+.012*fold);
+        // StreetDrifts marks small flecks with -2, larger ridges with -1.
+        // Measure the wet rim from the actual asphalt surface.
+        float bed=clump?smoothstep(.01332,bank.y<-1.5?.028:.041,p.y)
+                       :smoothstep(.006,.21,p.y+.012*fold);
         // Use the fine face grain on steep banks. A horizontal texel
         // stretches into a vertical stripe down the blade cut.
-        float salt=clump?ripple(floor(p.xz*vec2(43.,61.))):.5+grit;
+        float salt=clump?.5+aggregate(p.xz*108.):.5+grit;
         float facing=max(0.,farBank?-n.z:n.z);
         // Spray soils the road face above the compacted lower band.
         // Leave the cap clean, including where a lamp hits the crest.
@@ -679,7 +705,7 @@ export function driftMaterial(lights){
         float crushed=1.-smoothstep(.28,.44,level);
         float skirt=1.-smoothstep(.34,.85,level);
         float spray=smoothstep(.04,.77,facing)*(1.-smoothstep(.69,.98,level));
-        float dirt=clump?.59*(1.-bed):clamp(.91*skirt+.62*spray+.19*(1.-cap),0.,1.);
+        float dirt=clump?.91*(1.-bed):clamp(.91*skirt+.62*spray+.19*(1.-cap),0.,1.);
         float dust=1.+.069*fold+.22*grit+.18*(salt-.5);
         float key=smoothstep(-.39,.92,dot(n,vec3(.37,.74,-.55))+.063*fold);
         vec3 sky=vec3(.15,.18,.239)*(.64+.54*cap);
@@ -695,6 +721,7 @@ export function driftMaterial(lights){
         vec3 color=sky+warm*(.046+.93*key);
         if(clump){
           color=.72*sky+vec3(.155,.105,.069)*key+warm*(.024+.32*key);
+          color*=mix(.42,1.,bed)*(.69+.31*cap);
           color=street(p,color);
         }
         float glint=crystals(uv)*(.46+key+cap);
