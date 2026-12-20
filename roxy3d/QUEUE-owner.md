@@ -596,3 +596,7 @@ onto real walls; ripples read as ring outlines in a still - check they stay soft
     other and props, not freezing in crowds or at doors, gates and seats). 3D world, both rooms. Start by catching
     real stuck cases with real chat (room record: /ctl/room-state, /ctl/room-roster) and finding why each one sticks;
     fix causes. Code work (Claude); check the room record and a screenshot before/after.
+107. Owner 20 Dec 2026 (queued; not started): some animated emotes don't animate in the 3D world, e.g. DINKDONK and
+    catJAM. Check those two, then go through every animated DGG emote (the emote list's animated ones) and list
+    which ones play and which don't, in both rooms (walkers, bubbles, T1/T2/T3 shots). Note: sleeping walkers are
+    still on purpose (emote-sleep.json, closed eyes, no animation). Find the cause, fix all failing ones at once.
