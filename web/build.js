@@ -1,14 +1,13 @@
 'use strict';
 
-// Builds the hosted edition into ..\..\dist\web\ (next to the zip package): server.js + ws, and site\ with the lobby
-// and auditorium pages, only the art they load (package/art.js), the shim, setup/admin pages and the corner-pin shader.
+// Builds the hosted edition into ..\..\dist\web\ (next to the zip package): server.js + ws, and site\ with the 3D world, only the art they load (package/art.js), the shim, setup/admin pages and the corner-pin shader.
 // The live files are only read. Deploy with web/deploy/deploy.sh.
 // Usage: node web/build.js [--out <folder>]
 
 const fs = require('node:fs');
 const path = require('node:path');
 const { artFiles } = require('../package/art');
-const { eventFiles, extrasFiles, shaderFile, lookGuide } = require('../package/cinema-release');
+const { sharedFiles, eventFiles, extrasFiles, shaderFile, lookGuide } = require('../package/cinema-release');
 
 const WEB = __dirname;
 const STANDBY = path.resolve(WEB, '..');
@@ -44,6 +43,7 @@ if (fs.existsSync(OUT)) {
 }
 
 // server
+copy(path.join(STANDBY, 'shared', 'cinema-redirect.js'), path.join(OUT, 'cinema-redirect.js'));
 for (const f of ['server.js', 'package.json']) copy(path.join(WEB, f), path.join(OUT, f));
 copy(path.join(STANDBY, 'shared', 'room.js'), path.join(OUT, 'room.js'));   // shared room state (web/PLAN-shared-rooms.md)
 copy(path.join(STANDBY, 'shared', 'house-notice.js'), path.join(OUT, 'house-notice.js'));
@@ -59,16 +59,12 @@ for (const f of fs.readdirSync(path.join(OUT, 'deploy'))) {
 if (fs.existsSync(path.join(STANDBY, 'cache', 'dinkdonk.json'))) copy(path.join(STANDBY, 'cache', 'dinkdonk.json'), path.join(OUT, 'seed', 'dinkdonk.json'));
 
 // pages (unchanged; the server injects web/shim.js into them)
-// roxy.html is the redirect stub left by the lobby's rename to lobby.html (05 Nov), for old URLs
-for (const f of ['cinema-3d.html', 'lobby.html', 'roxy.html', 'auditorium.html', 'control.html', 'dinkdonk.js', 'poll-draft.js', 'movie-suggest.js', 'movie-test-list.js']) copy(path.join(STANDBY, f), path.join(SITE, f));
-// QA copies, for testing changes on the hosted server before they go live (same room key)
-for (const f of ['lobby-qa.html', 'auditorium-qa.html', 'control-qa.html']) copy(path.join(STANDBY, f), path.join(SITE, f));
-for (const f of [...eventFiles, ...extrasFiles, shaderFile, lookGuide, 'concepts/vaporwave/scene-looks.json']) copy(path.join(STANDBY, f), path.join(SITE, f));
+for (const f of ['cinema-3d.html', 'control.html', 'dinkdonk.js', 'poll-draft.js', 'movie-suggest.js', 'movie-test-list.js']) copy(path.join(STANDBY, f), path.join(SITE, f));
+for (const f of [...sharedFiles, ...eventFiles, ...extrasFiles, shaderFile, lookGuide, 'concepts/vaporwave/scene-looks.json']) copy(path.join(STANDBY, f), path.join(SITE, f));
 copyTree(path.join(STANDBY, 'vendor', 'three'), path.join(SITE, 'vendor', 'three'));
-copyTree(path.join(STANDBY, 'shared'), path.join(SITE, 'shared'));
 copy(path.join(STANDBY, 'userscripts', 'dinkdonk-poll-draft.user.js'), path.join(SITE, 'userscripts', 'dinkdonk-poll-draft.user.js'));   // template for each room's poll script
 copyTree(path.join(STANDBY, 'assets'), path.join(SITE, 'assets'));
-for (const f of ['index.html', 'setup.html', 'admin.html']) copy(path.join(WEB, f), path.join(SITE, f));
+for (const f of ['setup.html', 'admin.html']) copy(path.join(WEB, f), path.join(SITE, f));
 copy(path.join(WEB, 'shim.js'), path.join(SITE, 'web', 'shim.js'));
 copy(path.join(WEB, 'room-looks.js'), path.join(SITE, 'web', 'room-looks.js'));
 copy(path.join(WEB, 'testfilm.html'), path.join(SITE, 'web', 'testfilm.html'));
@@ -83,6 +79,5 @@ patch(path.join(SITE, 'control.html'), 'The standby server is not reachable (sta
 // art
 const art = artFiles(STANDBY, fail);
 for (const rel of art.files) copy(path.join(STANDBY, rel), path.join(SITE, rel));
-console.log(`auditorium draft ${art.draft}: ${art.audCount} files from ${art.audArt}`);
 console.log(`3D world: ${art.worldCount} files, ${art.worldBytes} bytes`);
 console.log(`web build: ${OUT} (${(bytes / 1048576).toFixed(0)} MB)`);

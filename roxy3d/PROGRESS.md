@@ -5998,3 +5998,12 @@ Backups are in `backups/2026-12-17-filter-default/`. AGENTS.md and web/README.md
   079a0c08, which a plain browser on 127.0.0.1 asks for (caught, harmless; absent in OBS and hosted). Test processes
   stopped by PID, extract removed.
 - 20 Dec 2026 (Claude): owner: Codex "usually resets days sooner than what it's supposed to" -> "log and tell me". The old usage-watch readings show every weekly reset since 5 Dec came 2-5 days before its stated date (latest 20 Dec ~12:15, stated 22 Dec 20:06). `roxy3d/tools/codex-usage.sh` now keeps its last reading in `cache/codex-usage-last.txt`; when the stated reset date jumps forward by more than a day it writes the reset to `cache/codex-resets.log` (local; backfilled with the five past resets) and prints a `CODEX_RESET` line first on every call until `codex-usage.sh --told` (the usage line stays last, so `tail -1` callers are unchanged). `codex-usage-watch.sh` wakes Claude on a new reset; the club's `tools/astra-job.sh` logs it and prints it at the job's end. AGENTS.md rule added. Checked in a scratch copy: a simulated reset is logged once and printed until told; a stale reading is ignored.
+- 20 Dec 2026 (Astra 91, astra/job91, base 39830a75, uncommitted for Claude review): owner chose to delete 2D.
+  Traced the real-chat round trip, extracted the auditorium UI to shared/three-aud-template.html and switched links,
+  redirects, panel, both servers and builds to one 3D world. Removed 34,074 tracked files (2,871,120,629 bytes).
+  All 372 world files verified intact. Panel flights and instant switches both ways, plan, old links and startup
+  cards checked. 119 seated after the flight. Fresh zip reached 5 seats (605,737,532 bytes, down 72.5%).
+  Hosted tests 6/6 and local build diff only. No OBS, performance runs or deployment. Test processes stopped.
+  See NOTES-91-retire-2d.md for the trace, baseline warnings, local files left alone and scope. Stills in three/p91/.
+  Codex session 01a293d4-524f-7003-8888-199f156974db. Claude reviewed it (diff, notes, stills, redirects on 18771)
+  and shipped it the same day; AGENTS.md merged with the 20 Dec Astra-visual / Claude-code rule.

@@ -1,8 +1,8 @@
 DINKDONK CINEMA FOR OBS
 
-Two animated screens for DinkDonk movie nights, filled live from Destiny.gg chat:
+One 3D browser source for DinkDonk movie nights, filled live from Destiny.gg chat:
 
-  The lobby       a rainy late-90s cinema on a city block. Chatters walk in off the street (or arrive by
+  The lobby       a snowy late-90s cinema on a city block. Chatters walk in off the street (or arrive by
                   bus or taxi), queue at the box office and snack bar, and go into the screens.
   The auditorium  Screen 1. Chatters come in through the tunnel, climb the stairs and take a seat. The
                   lights go down and the film plays on the cinema screen itself.
@@ -17,31 +17,25 @@ WHAT YOU NEED (once)
    - OBS > Tools > WebSocket Server Settings > Enable WebSocket server (keep port 4455; the password is
      read from OBS's own settings on this PC, you don't have to type it anywhere).
    - VLC to play the film.
-   Without these the auditorium still works; its screen just stays green (handy for your own chroma key).
+   Keep Browser Source Hardware Acceleration on. The Christmas world requires WebGL2.
 
 FIRST TIME IN OBS
 1. Unzip this folder somewhere permanent (e.g. Documents\DinkDonk-Cinema). Don't run it from inside the zip.
 2. Double-click START.bat. Three windows open (chat relay, screens server, OBS bridge) plus the control
    panel in your browser. Windows may ask about network access: Node only listens on this PC (127.0.0.1).
 3. OBS > Scene Collection > Import > pick the file in obs\ that matches your canvas
-   (Settings > Video > Base Resolution): DinkDonk Cinema 1080p / 1440p / 2160p.json. Then switch to it under
+   (Settings > Video > Base Resolution): DinkDonk Cinema 3D 1080p / 1440p / 2160p.json. Then switch to it under
    Scene Collection. Your own collections are not touched.
-4. You get these scenes:
-     DinkDonk Cinema       the auditorium, with the film pinned onto the cinema screen
-     Lobby + Poll setup    the lobby (the main screen while people arrive and vote)
-     Film fullscreen       the film filling the screen: the control panel's "Into the film (T1)" ends here, and
-                           "Out of the film (T2)" brings the auditorium back. The auditorium's browser source has a
-                           colour key (#00ff00) for these shots; leave it on.
-     Lobby (src), Film screen (src)   building blocks, used by the scenes above
-   Add your own scenes (camera, the movie itself, ...) to this collection, or copy these into yours.
+4. DinkDonk Cinema shows both rooms. Leave the 3D source above Film screen (src).
+   The page makes the movie screen transparent during the film. Leave color keying off.
+   Fly or switch instantly between rooms in the control panel. T1 cuts to Film fullscreen.
+   T2 brings the auditorium back and T3 returns to the seats.
 5. Open the film in VLC. If the cinema screen stays black: right-click "Film screen (src)" > Game Capture >
    Properties and pick the VLC window, or replace it with a Window Capture of VLC.
 
 CINEMA LOOKS
-The browser pages apply their own looks. The lobby and auditorium each pick a new look every 30 seconds by default. In the control
-panel, select the room and its cinema filter to hold a particular look or turn the look off. Enable
-automatic changes again or adjust the interval from 5 to 600 seconds. Normal and Moody share the lobby
-setting. Leave the auditorium color key enabled for the film.
+Filters and automatic changes start off in both rooms. Choose a filter on either room's card
+or enable automatic changes at intervals of 5 to 600 seconds.
 To open the same filter controls inside a scene, open the browser source's Interact window in OBS
 and press Shift+F, or add filtercontrols=1 to an operator view's URL.
 
@@ -64,24 +58,22 @@ By default everyone who chats walks in (the OBS URLs end in ?everyone=1). To let
 tag you, edit the Browser source URL in OBS: replace everyone=1 with tag=YourNick.
 
 USEFUL URL OPTIONS (Browser source URL, joined with &)
-  demo=1          fake chat, for trying it out off-stream
   everyone=1      every chatter walks in            tag=Nick   only chatters who mention Nick
   director=0      no automatic camera moves         zoom=1.5   closer camera
-  maxres=1080     smaller art (for slower PCs)      green=off  no green screen on the lobby billboard
-Auditorium only: phase=seating|dim|film|up (start in that phase), screen=green (always a green film
-screen, for keying the film yourself), bridge=0 (don't move the film screen in OBS).
+  room=aud        start in the auditorium          bridge=0   disable film pinning
+  http://127.0.0.1:18770/cinema-3d.html?everyone=1 opens both rooms in one source.
 The auditorium's pre-show slide shows download progress if qBittorrent's Web UI runs on port 8080.
 
 IF SOMETHING'S OFF
   No one walks in             Is the "Chat relay" window open and saying it is connected?
-  Screen stays green          Is the "OBS bridge" window saying OBS is connected? Is obs-shaderfilter installed?
+  Film is missing             Is the "OBS bridge" window saying OBS is connected? Is obs-shaderfilter installed?
   Film is in the wrong place  Leave the auditorium on screen for a second; the bridge follows every camera move.
   Old film titles             dinkdonk.mov was unreachable; the last good copy is shown until it's back.
-  Slow / dropped frames       Settings > Advanced: keep "Browser Source Hardware Acceleration" on; try maxres=1080.
+  Slow / dropped frames       Settings > Advanced: keep "Browser Source Hardware Acceleration" on.
   Port already in use         Something else uses 18765, 18770 or 18790. Close it, or the old window of this.
 
 WHAT'S INSIDE
   START.bat     starts everything below
-  screens\      the lobby and auditorium pages, their art, the screens server and the OBS bridge
+  screens\      cinema-3d.html, its art, the screens server and the OBS bridge
   chat-relay\   the Destiny.gg chat relay with the DSA script (see chat-relay\README.txt)
   obs\          scene collections to import, and the corner-pin shader (obs-shaderfilter, GPL-2.0, SkeletonBow)

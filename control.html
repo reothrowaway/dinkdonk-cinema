@@ -1,6 +1,6 @@
 <!doctype html>
 <!--
-  CONTROL PANEL for the d.gg cinema standby screens (lobby.html / auditorium.html). Open http://127.0.0.1:18770/control.html in
+  CONTROL PANEL for the d.gg cinema standby screens (cinema-3d.html). Open http://127.0.0.1:18770/control.html in
   any browser on the stream PC; it talks to every open screen (OBS source included) through the standby
   server. Follow a chatter with the camera, go back to the wide shot, switch the automatic director on/off,
   add or remove chatters, make someone say something.
@@ -13,7 +13,8 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Cinema control</title>
+<title>3D Cinema control</title>
+<link rel="icon" href="data:,">
 <link rel="stylesheet" href="./concepts/seating-plan/plan.css">
 <link rel="stylesheet" href="./shared/house-notice.css">
 <script src="./shared/house-notice.js"></script>
@@ -319,10 +320,10 @@
   <div class="top-in">
     <div class="brand"><h1>Cinema control</h1></div>
     <!-- two buttons (owner, 15 Nov 2026); the hidden select keeps the choice for the rest of the panel -->
-    <div class="scene" role="group" aria-label="Scene"><span class="scene-l">Scene</span><div class="seg"><button id="pg-lobby" class="on" title="lobby.html">Lobby</button><button id="pg-auditorium" title="auditorium.html">Auditorium</button></div><select id="page" hidden><option value="lobby">Lobby (lobby.html)</option><option value="auditorium">Auditorium (auditorium.html)</option></select></div>
+    <div class="scene" role="group" aria-label="3D room"><span class="scene-l">3D room</span><div class="seg"><button id="pg-lobby" class="on" title="Lobby controls">Lobby</button><button id="pg-auditorium" title="Auditorium controls">Auditorium</button></div><select id="page" hidden><option value="lobby">Lobby</option><option value="auditorium">Auditorium</option></select></div>
     <div class="conn" id="screens">looking for open screens…</div>
     <!-- one frame rate for both rooms (owner, 15 Dec 2026: "global ... on the top like the ones to empty the rooms");
-         saved as the fps scene setting of both pages (shared/settings.js, shared/fps-cap.js) -->
+         saved as the fps scene setting of both rooms (shared/settings.js, shared/fps-cap.js) -->
     <div class="scene top-fps" role="group" aria-label="Frame rate for both rooms"><span class="scene-l">Frame rate</span><div class="seg" id="fpsseg">
       <button data-fps="30" title="Both rooms draw at a steady 30 fps (the default)">30</button><button data-fps="60" title="Both rooms draw at up to 60 fps">60</button><button data-fps="0" title="Both rooms draw as fast as the PC can (OBS's own source fps still applies)">Uncapped</button></div></div>
     <!-- used a lot (owner, 28 Nov 2026): top right. Everyone leaves; chat fills the rooms again. Each one asks first. -->
@@ -358,7 +359,7 @@
   <div class="cols">
     <div class="col col-main">
       <!-- Panel regroup (owner, 29 Nov 2026): every control does one kind of thing. Scenes are the only buttons that set
-           several things at once (lights, screen, camera), and each says what it sets; Transitions are the OBS cuts and
+           several things at once (lights, screen, camera), and each says what it sets; Transitions include camera moves and
            rendered shots; then Camera, Lights, Screen, People, Events and Look each change only their own thing. -->
       <section class="card scene-card" id="scenecard">
         <div class="card-h"><h2>Scenes</h2><button id="phaseauto" class="tog aud-only" title="When on, the scenes change by themselves: Pre-show once the film is 90% downloaded, Film 10 s after the download finishes. Pressing any scene button turns this off">Auto scenes: on</button></div>
@@ -375,10 +376,10 @@
             </div>
           </div>
           <div class="grp">
-            <div class="grp-l">Transitions · OBS cuts and rendered shots</div>
+            <div class="grp-l">3D camera and film transitions</div>
             <div class="btns lobby-only">
-              <button id="fly" class="primary" title="Lobby: the camera flies through the street into the auditorium (about 50 s), then OBS cuts to the cinema scene (needs the OBS bridge running)">Fly to the auditorium</button>
-              <button id="cutwarm" title="Lobby: a plain cut to the cinema scene, without the fly-through. OBS quietly loads the auditorium for 5 s first, so the cut does not freeze (needs the OBS bridge running)">Switch to auditorium (instant)</button>
+              <button id="fly" class="primary" title="Fly to the auditorium in this 3D source">Fly to the auditorium</button>
+              <button id="cutwarm" title="Switch this 3D source to the auditorium at once, without the flight">Switch to auditorium (instant)</button>
             </div>
             <!-- Brief 102: the three rendered screen shots; each is enabled only when it makes sense (T2 after T1, T3 after T2) -->
             <div class="btns aud-only" id="shotrow">
@@ -387,10 +388,10 @@
               <button id="shot3" title="From the hold back to the default view of the room (11 s); the page carries on live, lights still down, film on the screen">Back to the room (T3)</button>
               <!-- owner, 12 Dec 2026: the reverses of the two zoom-outs, T3 and T2 played backwards -->
               <button id="shot3r" title="T3 backwards: from the wide view the camera rises over the heads (11 s), then holds there with everyone live. Needs the Film scene with the house lights down">Over the heads (T3 reversed)</button>
-              <button id="shot2r" title="T2 backwards: from the hold over the heads the camera goes down into the screen (10 s), then OBS cuts to the fullscreen film, as after T1; Out of the film (T2) brings the room back. Needs the OBS bridge running">Into the film from above (T2 reversed)</button>
+              <button id="shot2r" title="Return to the screen in this source. T2 brings the camera back.">Into the film from above (T2 reversed)</button>
               <button id="shotstop" class="danger" title="Ends whatever shot is playing or held and shows the live page again (OBS stays on the scene it is on)">Stop shots</button>
               <button id="flyback" hidden>Fly back to lobby</button>
-              <button id="cutlobby" title="Cuts back to the lobby in OBS. OBS quietly loads the lobby for 5 s first, so the cut does not freeze (needs the OBS bridge running)">Switch to lobby (instant)</button>
+              <button id="cutlobby" title="Switch this 3D source to the lobby at once, without the flight">Switch to lobby (instant)</button>
             </div>
             <div class="state" id="worldstate" role="status"></div>
             <div class="state aud-only" id="shotstate"></div>
@@ -624,7 +625,7 @@
   const $ = (id) => document.getElementById(id);
   let localPanel;
   if (!window.DD_WEB && !new URLSearchParams(location.search).has('k') && ['127.0.0.1','localhost'].includes(location.hostname)) {
-    import('./local/addons.js').then(m => m.panel()).then(render => { localPanel = render; }).catch(() => {});
+    import('./local/addons.js').then(m => m.panel?.()).then(render => { localPanel = render; }).catch(() => {});
   }
   let controlVersion = 0;
   const send = (cmd) => {
@@ -688,7 +689,7 @@
   $('shot2r').onclick = () => send({ cmd: 'shot', value: 't2r', page: 'auditorium', id: worldHall?.id });
   $('shotstop').onclick = () => send({ cmd: 'shot', value: 'stop', page: 'auditorium', id: worldHall?.id });
   let shotInfo = null;   // the shown screen's shot player state (Brief 102)
-  // the lobby's roll-up poll screen (lobby.html "POLL SCREEN"; the server remembers up/down for every screen)
+  // the lobby's roll-up poll screen (cinema-3d.html "POLL SCREEN"; the server remembers up/down for every screen)
   $('pollopen').onclick = () => send({ cmd: 'pollscreen', on: true, page: 'lobby' }).then(refreshPoll);
   // this room's own poll script (hosted: the room key goes along, and only this room's poll is changed by it)
   { const k = new URLSearchParams(location.search).get('k'); if (k) $('pollscript').href = `/dd/poll-script.user.js?k=${encodeURIComponent(k)}`; }
@@ -696,58 +697,12 @@
   $('pollzoom').onclick = () => send({ cmd: 'pollzoom', page: 'lobby' });
   // one Fly per 3 s: a double click started two fly-throughs (audit 15 Nov 2026, F1; the lobby ignores a second one too)
   let world = null, worldHall = null;
-  const travel = cmd => send({ cmd, page: 'lobby', id: world?.id });
+  const travel = cmd => world && send({ cmd, page: 'lobby', id: world?.id });
   $('flyback').onclick = () => { if (world) travel('flyback'); };
-  const legacyTitles = new Map(['fly','cutwarm','cutlobby','shot2r'].map(id => [id, $(id).title]));
   let flyAt = 0;
   $('fly').onclick = () => { if (Date.now() - flyAt < 3000) return; flyAt = Date.now(); travel('fly'); };
-  // Cut to cinema (perf 9 Nov): a hidden OBS browser source is paused and drops its rendered picture, so a plain cut
-  // to it froze ~0.45 s with a full house; shown off-canvas for a few seconds first (the bridge's warm-up, as the
-  // fly-through does) the cut is clean (~50 ms). Both requests go to obs-bridge.js on this PC.
-  $('cutwarm').onclick = async () => {
-    if (world) return travel('cut-to-cinema');
-    // (feedback on the button itself: the screens line is rewritten by the status refresh every few seconds)
-    const btn = $('cutwarm'), say = (t) => { btn.textContent = t.replace(/^Cut to cinema: /, ''); };
-    const bridge = (what) => fetch(`http://127.0.0.1:18790/${what}`, { method: 'POST', body: '{}', signal: AbortSignal.timeout(5000) })
-      .then(async (r) => { const j = await r.json().catch(() => ({})); if (!r.ok) throw new Error(j.error || r.status); return j; });
-    const other = $('cutlobby');
-    if (btn.disabled || other.disabled) return;
-    btn.disabled = other.disabled = true;
-    try {
-      say('Cut to cinema: warming the auditorium (5 s)…');
-      await bridge('warm-cinema');
-      await new Promise((r) => setTimeout(r, 5000));
-      await bridge('cut-to-cinema');
-      say('Cut to cinema: done.');
-    } catch (e) {
-      say(`Cut to cinema failed: ${e.message} (is obs-bridge.js running and OBS connected?)`);
-    } finally {
-      btn.disabled = other.disabled = false;
-      setTimeout(() => { btn.textContent = 'Switch to auditorium (instant)'; }, 6000);
-    }
-  };
-  // Cut to lobby (perf 9 Nov): the same warm-up the other way, for the end of the film (needs obs-bridge.js)
-  $('cutlobby').onclick = async () => {
-    if (world) return travel('cut-to-lobby');
-    const btn = $('cutlobby'), say = (t) => { btn.textContent = t; };
-    const bridge = (what) => fetch(`http://127.0.0.1:18790/${what}`, { method: 'POST', body: '{}', signal: AbortSignal.timeout(5000) })
-      .then(async (r) => { const j = await r.json().catch(() => ({})); if (!r.ok) throw new Error(j.error || r.status); return j; });
-    const other = $('cutwarm');
-    if (btn.disabled || other.disabled) return;
-    btn.disabled = other.disabled = true;
-    try {
-      say('warming the lobby (5 s)…');
-      await bridge('warm-lobby');
-      await new Promise((r) => setTimeout(r, 5000));
-      await bridge('cut-to-lobby');
-      say('done.');
-    } catch (e) {
-      say(`Cut to lobby failed: ${e.message} (is obs-bridge.js running and OBS connected?)`);
-    } finally {
-      btn.disabled = other.disabled = false;
-      setTimeout(() => { btn.textContent = 'Switch to lobby (instant)'; }, 6000);
-    }
-  };
+  $('cutwarm').onclick = () => { if (world) travel('cut-to-cinema'); };
+  $('cutlobby').onclick = () => { if (world) travel('cut-to-lobby'); };
   async function refreshPoll() {
     let j;
     try { j = await (await fetch('/dd/draft.json', { cache: 'no-store', signal: AbortSignal.timeout(3500) })).json(); } catch { $('pollstate').textContent = 'No poll data (an older standby-server.js?).'; return; }
@@ -886,8 +841,8 @@
     auditorium: { 'aisle-vendor': 'Aisle vendor', 'popcorn-run': 'Popcorn run', 'popcorn-pass': 'Pass the popcorn', 'beach-ball': 'Festival beach ball', 'interval-ices': 'Interval ice creams', 'phone-check': 'Phone Check' }
   };
   // What each timed event does and needs, under its dropdown (7 Dec 2026, from a chatter's suggestion). Keep in step with
-  // the events' own checks: lobby.html nativeIncidents / lobbyLifeIncidents, concepts/cinema-mods/ (lobby-events.js,
-  // incidents/, preshow/house-events.js) and auditorium.html's preshow conditions.
+  // the events' own checks: cinema-3d.html nativeIncidents / lobbyLifeIncidents, concepts/cinema-mods/ (lobby-events.js,
+  // incidents/, preshow/house-events.js) and three-aud-life.js's preshow conditions.
   const eventInfo = {
     lobby: {
       rule: 'Lobby events run while the auditorium is in Seating or Lights up, and wait while the director follows, zooms or the poll is open. Run event works with Auto off and waits up to 90 s.',
@@ -1150,9 +1105,8 @@
     $('pollcard').hidden = page !== 'lobby';
     $('pollzoom').hidden = page !== 'lobby';   // (the poll screen is in the lobby only)
     $('fly').hidden = page !== 'lobby';        // (the fly-through starts in the lobby)
-    // (hosted rooms, ?k=: no obs-bridge.js on the streamer's PC, so no warm-up cut there)
-    $('cutwarm').hidden = page !== 'lobby' || (!world && new URLSearchParams(location.search).has('k'));
-    $('cutlobby').hidden = page !== 'auditorium' || (!world && new URLSearchParams(location.search).has('k'));
+    $('cutwarm').hidden = page !== 'lobby';
+    $('cutlobby').hidden = page !== 'auditorium';
   }
   async function refreshState() {
     let data;
@@ -1195,11 +1149,9 @@
       $('flyback').disabled = blocked || !canFly || w.room !== 'aud';
       $('cutwarm').disabled = blocked || !w.layoutReady || !w.hallReady || !worldHall || (w.room === 'aud' && !w.destination);
       $('cutlobby').disabled = blocked || (w.room === 'lobby' && !w.destination);
-      $('fly').title = 'Fly to the auditorium in this 3D source';
-      $('cutwarm').title = 'Switch this 3D source to the auditorium at once, without the flight';
-      $('cutlobby').title = 'Switch this 3D source to the lobby at once, without the flight';
-      $('shot2r').title = 'Return to the screen in this source. T2 brings the camera back.';
-    } else for (const [id, title] of legacyTitles) $(id).title = title;
+    } else {
+      for (const id of ['fly','flyback','cutwarm','cutlobby']) $(id).disabled = true;
+    }
     for (const [room, render] of eventCards) {
       const target=room===page?s:preferred(all.filter(screen=>(screen.page||'lobby')===room));
       render(target);cueDesk?.update(room,target,controlVersion);
@@ -1310,7 +1262,7 @@
         where.append(pill);
         const act = document.createElement('td');
         act.style.textAlign = 'right';
-        // Reeducate (owner, 16 Nov 2026): chatters wearing a Yee emote burst into its Pepe version (lobby.html, auditorium.html reeducate)
+        // Reeducate (owner, 16 Nov 2026): chatters wearing a Yee emote burst into its Pepe version (both rooms reeducate)
         const reedu = btn('Reeducate', { cmd: 'reeducate', nick: c.nick });
         reedu.title = 'The camera moves in, the emote shakes, "oh no", it bursts into its Pepe version: PEPE WINS';
         reedu.style.cssText = 'border-color:#2f8f3e;color:#8dff94';

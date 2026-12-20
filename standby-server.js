@@ -10,6 +10,7 @@ const path = require('node:path');
 const dinkdonk = require('./dinkdonk');
 const pollDraft = require('./poll-draft');
 const { createMovieSuggest } = require('./movie-suggest');
+const redirectCinema = require('./shared/cinema-redirect');
 const { createRoom } = require('./shared/room');
 const { createSettings } = require('./shared/settings');
 
@@ -199,7 +200,7 @@ const settings = createSettings({
 const room = ROOM_ON ? createRoom({
   file: path.join(ROOT, 'cache', PORT === 18770 ? 'room-state.json' : `room-state-${PORT}.json`),
   // Resolve the newest available production layout for seat assignment.
-  layoutFile: ['16', '15', '14', '13'].map((d) => path.join(ROOT, 'roxy3d', 'qa11', `cinema_layout_${d}.json`)).find((f) => fs.existsSync(f)) || null,
+  layoutFile: path.join(ROOT, 'roxy3d', 'qa11', 'cinema_layout_16.json'),
   emoteNames: () => emoteNameSet,
   crowd: () => settings.get('lobby').crowd,   // the panel's lobby crowd setting (undefined: the room's own 14)
   log: (m) => console.log(m),
@@ -497,10 +498,13 @@ const server = http.createServer(async (req, res) => {
       return;
     }
 
-    const rel = url.pathname === '/' ? 'index.html' : decodeURIComponent(url.pathname).replace(/^\/+/, '');
+    if (redirectCinema(url, res)) return;
+    const rel = decodeURIComponent(url.pathname).replace(/^\/+/, '');
     const asked = path.resolve(ROOT, rel);
     const file = asked.startsWith(ROOT + path.sep) ? servable(asked) : null;
     const type = file && TYPES[path.extname(file).toLowerCase()];
+    // Optional loopback extension. An empty module is valid in a clean checkout and in the zip.
+    if (!file && rel === 'local/addons.js' && !fs.existsSync(asked)) return send(res, 200, TYPES['.js'], '');
     if (!file || !type) {
       send(res, 404, 'text/plain', 'Not found');
       return;
@@ -524,7 +528,7 @@ server.on('error', (error) => {
 
 server.listen(PORT, HOST, () => {
   console.log('Standby screens are running.');
-  console.log(`Gallery:        http://${HOST}:${PORT}/`);
-  console.log(`Browser Source: http://${HOST}:${PORT}/dinkdonk.html  (drafts: 01..05)`);
+  console.log(`Cinema:        http://${HOST}:${PORT}/`);
+  console.log(`Browser Source: http://${HOST}:${PORT}/cinema-3d.html?everyone=1`);
   console.log('Chat comes from the DSA overlay relay - keep that window open too.');
 });

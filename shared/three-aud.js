@@ -5,7 +5,7 @@ import {auditoriumCards} from './three-aud-cards.js';
 // embedded document owns only the live UI and simulation. The same canvas,
 // depth buffer, renderer and GLBs travel between both stages.
 async function controller(api) {
-  const response = await fetch('auditorium.html');
+  const response = await fetch('shared/three-aud-template.html');
   if (!response.ok) throw Error('Missing auditorium UI');
   const source = new DOMParser().parseFromString(await response.text(), 'text/html');
   source.querySelectorAll('script').forEach(el => el.remove());

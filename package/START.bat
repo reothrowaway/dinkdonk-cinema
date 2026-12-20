@@ -1,5 +1,5 @@
 @echo off
-rem Starts what the DinkDonk Cinema screens need, each in its own window: the chat relay, the screens server and the
+rem Starts what the DinkDonk Cinema 3D world needs, each in its own window: the chat relay, the screens server and the
 rem OBS film-screen bridge. Anything already running is left alone, so running this twice is harmless.
 title DinkDonk Cinema start-up
 cd /d "%~dp0"
@@ -26,7 +26,7 @@ call :listening 18790 && (echo OBS bridge       already running) || (
 timeout /t 3 /nobreak >nul
 start "" "http://127.0.0.1:18770/control.html"
 echo.
-echo Control panel opened in your browser. Leave the three windows open while you stream.
+echo 3D control panel opened in your browser. Leave the three windows open while you stream.
 echo First time? See README.txt for the OBS part.
 timeout /t 10 >nul
 exit /b 0

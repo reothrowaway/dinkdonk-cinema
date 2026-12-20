@@ -1,5 +1,7 @@
 # Movie suggestions from chat: plan
 
+The stamp strip now runs in the lobby of `cinema-3d.html`. The original 2D pages were deleted on 20 Dec 2026. Git history before the change keeps the QA implementation described below.
+
 Status: **live** since 15 Nov 2026 (local 18770, repo, hosted pages, zip). Since 17 Nov 2026 the hosted edition has them too (queue 85): one suggestions state per room key (DATA/movie-suggest/<key>.json), fed by the shared chat connection; every room takes !rqmovie while its streamer has suggestions open, the tag trigger uses the name the streamer types in the panel ("Your DGG name", empty by default), no test feed. The room's poll script (0.6, Install your poll script) does the lookups and adds. Decisions are the owner's, from the brainstorm the same day; later changes (defaults, !rqmovie, test feed, 6 posters scrolling, poll zoom) are in roxy3d/PROGRESS.md.
 
 ## What it does

@@ -2,6 +2,21 @@
 
 // Both editions keep the module paths used by the scenes. The event drawings
 // are created by the modules from the live room geometry and guest sprites.
+// Shared dependencies of the world, panel and servers. Keep local QA copies out of both builds.
+const sharedFiles = [
+  'auditorium-items.js', 'base.css', 'cinema-redirect.js', 'cinema.js',
+  'core.js', 'discussion.js', 'emote-facing.json', 'emote-sleep.json',
+  'flight-paths/fly-3.js', 'fps-cap.js', 'gl-emotes.js', 'gl-lobby-emotes.js',
+  'house-notice.css', 'house-notice.js', 'live.js', 'obs-look-director.js',
+  'page-look.js', 'poll-screen.js', 'room-loading.js', 'room.js',
+  'scene-filter-menu.js', 'settings.js', 'three-aud-cards.js', 'three-aud-life.js',
+  'three-aud-light.js', 'three-aud-template.html', 'three-aud.js', 'three-crowd.js',
+  'three-events.js', 'three-faces.js', 'three-flight.js', 'three-lights.js',
+  'three-materials.js', 'three-model.js', 'three-poll.js', 'three-post.js',
+  'three-preshow.js', 'three-scenery.js', 'three-shots.js', 'three-snow.js',
+  'three-traffic.js', 'three-winter.js',
+].map(file => 'shared/' + file);
+
 const base = 'concepts/cinema-mods/';
 const eventFiles = [
   'lobby-props/payphone.webp', 'lobby-props/gumball.webp',
@@ -46,4 +61,4 @@ const looksDir = 'concepts/vaporwave/';
 const shaderFile = looksDir + 'cinema-looks.shader';
 const lookGuide = looksDir + 'obs-looks.html';
 
-module.exports = { eventFiles, extrasFiles, shaderFile, lookGuide };
+module.exports = { sharedFiles, eventFiles, extrasFiles, shaderFile, lookGuide };

@@ -1,431 +1,54 @@
-# Lobby (`lobby.html`)
+# Lobby in the 3D cinema
 
-Developer documentation for the lobby scene of DinkDonk Cinema. Written from the code as of 5 Nov 2026.
+Open `cinema-3d.html?everyone=1` with the local server. The same browser source includes the
+[auditorium](auditorium.md). The 2D pages were deleted on 20 Dec 2026. Git history before that change keeps the originals.
 
-- `lobby.html` was renamed from `roxy.html` on 5 Nov 2026. `roxy.html` is now a redirect stub that keeps the
-  query string (`location.replace('lobby.html' + location.search + location.hash)`). Don't put code in it.
-- `lobby-qa.html` is the QA copy. Try risky changes there first. It can lag behind or run ahead of `lobby.html`.
-- Line numbers like `lobby.html:1600` point at the 5 Nov 2026 file and drift as it changes. Search for the
-  function or constant name next to them.
+## The scene and its files
 
-Related: [server-and-shared.md](server-and-shared.md) (server, `SB`, `Cinema`), [art-pipeline.md](art-pipeline.md)
-(how the art packs are made), [auditorium.md](auditorium.md).
-
----
-
-## 1. The scene and how the page is built
-
-A pre-rendered isometric late-90s cinema on a rainy night, inside a city block. The street is in front, with
-traffic, a bus stop and taxis. Glass doors lead into the lobby, which has the box office (rope queue lane, two
-windows), the snack bar (three registers), an arcade cabinet, a bench and the usher's podium at the back corner.
-Behind the usher, a corridor leads to the screen doors. With the current art (layout 3), the right wing has
-screens 1-3 and the left wing is the restroom. DGG chatters walk in as small figures wearing their emote. They
-buy a ticket, sometimes get popcorn, talk in speech bubbles, and go through their screen's door.
-
-The art is a Blender render (`roxy3d/out10r/` since 12 Nov 2026, Brief 95, with its own mist maps; before it `roxy3d/out10/` with the rain/mist passes in `roxy3d/out10mist/` and the street marquee's
-layers in `roxy3d/out10m/`; `?marquee=0` leaves the marquee out; the "Dear Leader" poster by the box office is a
-second small layer pack, `roxy3d/out10l/`, `?leader=0`; the claw machine, the jukebox and the TV are a third,
-`roxy3d/out10p/`, `?props=0`). Everything that
-moves or changes (people, vehicles, signs, rain extras, camera) is a live DOM/canvas/WebGL layer on top.
-
-### DOM (`lobby.html:160-176`)
-
-```
-#stage                      mounted and scaled by SB.mountStage (shared/core.js)
-  #cam                      camera: one CSS transform (translate + scale) for the whole world
-    canvas#bg               flat fallback background (only without art)
-    img#bgimg               background still (base.png when the light loop runs, else a lit still)
-    #world                  every depth-sorted thing: occluders, walkers, vehicles, signs, NPCs, sprite sheets
-    img#glow                old static glow layer (only for art without a light loop)
-    video#loop              6 s light loop (plus-lighter)
-    canvas#mist             WebGL splash mist (off by default)
-    canvas#rain             procedural 2D rain (only while the video rain isn't running)
-    video#rainfg            baked foreground rain video (hidden and fed into #rain2 when that runs)
-    canvas#rain2            WebGL extra rain + weather (+ the rain_fg video frames)
-    #hang                   flat-fallback hanging signs, restroom sign
-    #fx                     floating texts, flying tickets
-  #bubbles                  speech bubbles (screen space, outside the camera, never zoomed)
-```
-
-### Script sections, in file order
-
-| Lines (approx.) | Section | Key names |
-|---|---|---|
-| 1-17 | Header comment (partial list of URL options) | |
-| 181-273 | Setup: helpers, `q`, `ART` folder, iso projection, floor plan, layouts | `P`, `depth`, `DOORS`, `LAYOUTS`, `useLayout`, `CAP`, `HARD_CAP`, `JAYWALK` |
-| 275-467 | Flat fallback drawing (sky, street, building, doors) | `drawSky`, `drawStreet`, `drawBuilding`, `redrawBg`, `dpr` |
-| 469-596 | Flat fallback props, cut into depth-sorted chunks | `addProp`, `redrawProps`, `buildProps` |
-| 598-653 | Door signs, posters, hanging signs | `signs`, `hangSign`, `flatSigns`, `wcSign`, `signMeta` |
-| 655-767 | LED dot-matrix door signs | `FONT`, `textCols`, `makeLed`, `stepLeds` |
-| 769-788 | Restroom light, poster bulb chase | `makeWcLights`, `chaseUntil`, `bulbKind` |
-| 790-816 | Rooms (films) from dinkdonk.mov | `applyRooms`, `Cinema.onRooms` |
-| 818-1088 | Walkers: figures, emotes, items, staff, floats, bubbles | `makeFigure`, `setEmote`, `checkEmote`, `placeStaff`, `itemEl`, `placeItem`, `say`, `dropBubble` |
-| 1090-1420 | Routes: doors, snack bar, gate, restroom, bench, queue, quitting, bus, umbrellas | `doorSteps`, `serveSnacks`, `afterTicket`, `serveGate`, `tryWC`, `tryBench`, `joinQueue`, `giveUp`, `serveQueue` |
-| 1421-1586 | Arrivals, crowd control, removal | `spawn`, `crowdSkip`, `retire`, `enforceCap`, `removeWalker` |
-| 1588-1877 | Traffic | `setImg`, `vehSprites`, `addVehicle`, `pickRide`, `stepTraffic`, `vehRain`, `runOver`, `place` |
-| 1879-1945 | Sprite sheets, door animations, umbrella grip | `validSheet`, `sheetStyle`, `sheetShot`, `playDoor`, `stepShots` |
-| 1947-2208 | NPCs: cat, cpMOP penguin, jannies, 3D janitor | `makeNpc`, `stepCat`, `stepMopper`, `onModMessage`, `addJanny`, `janNext`, `janLeave`, `stepJanitor` |
-| 2210-2501 | Per-frame walker update, names, bubble layout | `blockedAhead`, `stepPace`, `stepPlan`, `frontV`, `drawFigure`, `showNames`, `placeBubble`, `layoutBubbles` |
-| 2503-2537 | Procedural 2D rain | `drawRain`, `setRain` |
-| 2539-2712 | Splash mist (WebGL) and the shared WebGL helper | `MIST_FS`, `glLayer`, `drawGL` |
-| 2714-2994 | Extra rain + weather (WebGL) | `WEATHER`, `stepWeather`, `fgToRain2`, `uploadFg`, `RAIN2_FS` |
-| 2996-3018 | Door glow, arcade flash | `doorGlow`, `arcadeFlash` |
-| 3020-3144 | Talk groups and solo speech | `SPOTS`, `HANG_P`, `queueLine`, `soloSpeech`, `hangOut`, `stepGroups` |
-| 3146-3215 | Layout 3 (pass 10) and the restroom | `setupLayout3`, `tryRestroom` |
-| 3217-3314 | Camera and zoom director, keys | `cam`, `director`, `toScreen`, `stepCamera`, `startFollow` |
-| 3316-3384 | Control panel link | `statusOf`, `control`, SSE + `postState` |
-| 3386-3455 | Main loop | `frame`, `loop`, 40 ms fallback timer |
-| 3457-3714 | Art loading | `loadArt`, `playLoop`, `setupArt`, `stepPropLoops`, `applyArtRes` |
-| 3716-3734 | Boot | async IIFE |
-
-### Setup order
-
-1. **Module scope** (top to bottom): constants and `useLayout(1)`; door signs and posters are created for five
-   doors; handlers are registered (`SB.on('emotes', placeStaff)`, `Cinema.onRooms`, `Cinema.onWalkIn(spawn)`,
-   `Cinema.onPurge`, `Cinema.onCombo`, `SB.on('msg', onModMessage)`); the mist and extra-rain passes start
-   loading (async); the `raintune` slider is added; key handler; control SSE; the 40 ms fallback timer.
-2. **Boot IIFE** (`lobby.html:3716`):
-   1. `loadArt()` fetches `ART/manifest.json` (5 s timeout).
-   2. `useLayout(?layout || manifest.layout || 1)`.
-   3. `setupArt(m)` with art, else `buildProps()` (flat fallback).
-   4. `SB.on('resize', ...)`: re-picks @2x art, swaps the light loop, refreshes sprites. In flat mode it redraws
-      the canvases.
-   5. `SB.mountStage($('stage'), { cover: FIT_COVER })`, which fires the first `resize`.
-   6. `requestAnimationFrame(loop)`, then `SB.start()`. That loads emotes, flairs and `emote-facing.json`, then
-      connects to the chat relay (or demo traffic with `?demo=1`, which is not allowed for showing or QA; see
-      `AGENTS.md`).
-
-### Main loop (`frame(t)`, `lobby.html:3389`)
-
-`dt` is clamped to 0.1 s. Order: `stepCamera` → `serveQueue` → `serveSnacks` → `serveGate` → `stepGroups` →
-`stepTraffic` → `stepPropLoops` → `stepLeds` → `stepShots` → `stepCat` → `stepJanitor` → `stepPace` → for each
-figure: `stepPlan`, `drawFigure`, pending/solo speech, `placeBubble` → staff (`drawFigure` + `placeBubble`) →
-`showNames` → `layoutBubbles` → door-sign pulse → `drawRain` (if on) → mist → extra rain (`stepWeather`, then
-draw at the rain step rate).
-
-`loop(t)` wraps `frame` in try/catch, so an exception never stops the screen. A `setInterval` (40 ms) drives
-`frame` when rAF stalls for more than 150 ms (throttled or background tabs, headless screenshots).
-
-### Walker plans
-
-Each walker has `w.plan`, a list of steps that `stepPlan` runs one per frame (up to 8 instant steps per frame):
-
-| Step | Meaning |
+| File | What to look for |
 |---|---|
-| `{ to: [u, v], slow? }` | walk in a straight line (no pathfinding; routes are hand-placed waypoints) |
-| `{ wait: s, start?, end? }` | wait, with optional callbacks |
-| `{ until: () => bool }` | hold until true |
-| `{ alpha: a }` | wait until the fade (`w.alphaT`) reaches `a` |
-| `{ call: fn }` | run `fn(w)`; it may replace or prepend to `w.plan` |
+| `cinema-3d.html` | `loadArtPack`, `setupArt`, `startWorld`, people, traffic, poll, control commands and room events |
+| `shared/three-model.js` | GLBs, camera, lights, postprocessing, scene roots and flight rig |
+| `shared/three-crowd.js`, `three-faces.js`, `gl-lobby-emotes.js` | People, emote frames and carried items |
+| `shared/three-scenery.js`, `three-poll.js` | Moving props, lit surfaces, snow actors and poll cloth |
+| `shared/three-traffic.js`, `three-snow.js`, `three-winter.js` | Street traffic, weather and holiday details |
+| `shared/three-flight.js`, `flight-paths/fly-3.js` | Continuous camera travel between the lobby and auditorium |
+| `shared/room.js`, `shared/cinema.js` | Shared arrivals, roster and chat behavior |
 
-Speed: 2.0 tiles/s × `pace`, 0.9 for `slow`, 3.0 when `hurry`. `pace` eases between 0.75 and 1.0 as the live
-count goes from 70% to 85% of `CAP` (`stepPace`). `blockedAhead` makes a walker wait behind someone on screen
-for up to 1.5 s, then they pass anyway.
+The stage uses 1920×1080 coordinates. `SB.mountStage` fits it to the browser. The simulation still
+uses local floor coordinates and a projected stage for bubbles and signs. The depth buffer hides walkers
+behind physical objects. Preserve device pixel ratio and zoom when changing the camera.
 
----
+## URL options
 
-## 2. URL options
-
-The header comment lists only some of these. This table is from the actual `q.get` / `q.has` calls in
-`lobby.html`, `shared/core.js`, `shared/cinema.js` and `shared/live.js`.
-
-### lobby.html
-
-| Option | Default | Effect | Where |
-|---|---|---|---|
-| `artdir=<name>` | `out10t` | Art pack folder under `roxy3d/` (non `[a-z0-9_-]` stripped), e.g. `out10` (the pack before Brief 95). With `manifest.brief95` the page hides what that pack bakes (`bakedBy95`) | `ART`, `bakedBy95` |
-| (no `look=`) | moody | One lobby since 28 Nov 2026 (owner): the moody lobby (Brief 104; first called "gamer", so the code's `LOOK` stays `'gamer'`): the dark magenta/cyan pack `roxy3d/out10t/` with its own layer packs (`manifest.brief104.layer_packs`: `out10tps`, `out10tm`, `out10tl`), mist maps and an indoor chatter tint from `manifest.scene_light`. The normal look (`out10s`), the panel's "Lobby look" and the `look` setting are retired; old `look=moody` / `look=gamer` links still load the lobby. `artdir=` still forces a pack | `settleLook`, `loadSceneLight`, `sceneLook` |
-| `art=flat` | off | Skip the art; flat canvas blockout | `loadArt`, :3461 |
-| `marquee=0` | on | Leave out the street marquee (layer pack `roxy3d/out10m/`, 10 Nov 2026) | `MARQ_ON`, `mergeMarquee` |
-| `mqbody=0` | on | The marquee body as its 24 depth slices only. Default: the whole body picture (`out10m/body.png`) lies under the slices, so no thin lines show across the canopy roof where two slices meet at a fractional zoom (11 Nov 2026) | `mergeMarquee` |
-| `addgl=0` | on | Light pieces as blended (`plus-lighter`) elements again. Default: every light picture and light-loop sheet is converted once (WebGL) to "colour x alpha, alpha 0" and shown in a bitmap canvas; drawn the normal way that is the same sum, without a blending pass per piece (about a third less CPU, 11 Nov 2026). |
-| `wcontain=0` | on | Chatters are not their own layout boundary. Default (30 Nov 2026): `.w { contain: layout size }`, so a change inside one chatter (an emote that animates its position, a name) no longer re-lays out the stage (layout passes 21-61 -> 12-14 a second) | `.w` CSS |
-| `emoteprobe=0` | on | The fly-through (`shared/transition.js`) samples emotes in the lobby again. Default (30 Nov 2026): in a small hidden iframe with the page's stylesheets (the lobby when it is not ready); same values, without restyling the lobby for each emote | `PROBE`, `probeReady` |
-| `widezoom=<1-1.6>` | 1 | The wide shot's own zoom: 1 = the whole scene. Also a panel setting ("Wide shot zoom") | `WIDE_Z`, `stepCamera` |
-| `mqmerge=1` / `mqmerge=0` | lightest set | Which of the marquee's shadow and light layer sets is drawn. Default: `out10m/merged2.json` (one shadow and one light piece per sprite, 89 blended pieces; built by `roxy3d/marquee/merge_light2.mjs`, 11 Nov 2026). `1`: `out10m/merged.json` (one piece per depth slice and sprite, 451 blended pieces; the page could not hold 60 fps with them). `0`: the original 135 light slices (held frames in OBS at 30) | `mergeMarquee` |
-| `mqfold=0` | on | The marquee's shadow and light pieces all drawn as separate layers again. Default (24 Nov 2026): 87 of the 186 pieces that lie on a plain wall picture are baked into that picture offline (`out10m/fold3/` + `fold3.json`, built by `roxy3d/marquee/fold_light3.mjs`; within 2/255 of the layered result), so the page shows 87 fewer layers. Only with the default set (`merged2`) and the base pack named in `fold3.json` (`out10s`); a missing or mismatching file leaves the pieces as before | `mergeMarquee` |
-| `loopmin=<0-255>` | `9` | Light loops whose brightest pixel ever stays under this value (of 255) are not built: with 9, 73 of the 127 loops of `out10s` + `out10m` (48 wet-ground reflections, 25 chase lights; each adds at most 8/255). `0` = every loop, as before. The peaks come from `roxy3d/loop-peaks.json` (built by `roxy3d/marquee/loop_peaks.mjs`; rerun it when a pack's loops change). No file = every loop. Together with `mqfold`: about 14% less CPU at 30 fps in OBS (24 Nov 2026) | `LOOPMIN`, `loadLoopPeaks`, `loopTooFaint` |
-| `marquee1=<text>`, `marquee2=<text>` | empty | The marquee board's two lines (40 characters each). Empty = automatic (screen 1's film, `NOW SHOWING · title` / `SCREEN 1 · ★ rating`); `-` = a blank line. Also in the panel ("Marquee line 1/2") | `MARQ.custom`, `showMarquee` |
-| `mqhouse=0` | on | From second 20 through 34 each minute, automatic line 2 shows Screen 1's unassigned seats or its standby count. It can also announce lights down, a feature in progress, or a clearing house. A custom line or deliberate blank takes priority. An unavailable or sleeping shared room leaves the film information on the board. Seat counts include any seats reserved for specific guests. | `houseStatus`, `marqueeHouseLine` |
-| `mqdry=0` | on | Drop the dry patch under the marquee's roof (a still of the loop's base over the baked rain rings there). The extra rain's splash crowns leave that sidewalk and land on the roof either way | `buildMarqueeDry`, `startRain2` |
-| `mqlines=0` | on | No marquee one-liners. While line 2 is on automatic, the last 12 s of every minute it shows a stock line (IT'S OVER. / MANY SUCH CASES! / WAOW (BASED BASED BASED) ...), picked by the wall clock so every screen agrees; a line set in the panel wins | `MQ_LINES`, `mqOneLiner` |
-| `gold=<0..1>` | 0.05 | Odds that a chatter wearing WEOW (or glorp) walks in as the golden WEOW (DGG's own gold cell of the WEOW sheet, with an aura and sparkles). One roll per visit from the room's seed (`w.goldRoll`), so every screen agrees | `GOLD_P`, `gild` |
-| `goldbus=0` | on | The golden one arrives like everyone else. By default it always comes by bus (the bus on its way or still unloading, else it calls one; it waits out of sight while none can be had) and the director always follows it in, starting with the ride, whatever the director was looking at | `GOLD_BUS`, `goldRide`, `spawn` |
-| `goldtest=1` | off | Test only: one arrival in five is dressed in WEOW, to look at the golden one when nobody wears it (use with `gold=1`) | `GOLD_TEST` |
-| `life=0` | on | No neighborhood life layer (`#lifefx`): steam from the roof vents and the noodle shop, apartment windows switching over minutes, the TV flicker in the blue window, neon dips. Windows and dips follow the wall clock | the "neighborhood life (L9)" script block |
-| `lifetest=1` | off | Test only: every apartment-window overlay shown at once and a neon dip every 6 s (to check they sit on the render) | same block |
-| `light=0` | on | No lighting looks on chatters. Each walker takes one of nine looks from where they stand (neon pink / teal / amber, street, puddle glow, marquee, hall), an SVG colour matrix chosen by `data-lt`; replaces the old flat street dimming | `LIGHT`, `lookAt`, `stepLight` |
-| `refl=0` | on | Disables the mirrored emote on wet pavement. It follows the actual sprite and meets its feet at rest. | `.figure-ground.wet` |
-| `beams=0` | on | No headlight beams from passing cars in the extra rain (`uHL` in `RAIN2_FS`) | `setHeadlights` |
-| `snark=0` | on | No snarky one-liners from the staff | `.snark` |
-| `bridge=1` | off | The "BRIDGE OUT" road-works board's dot text and beacons on the street (owner, 28 Nov 2026: removed by default; its body is still baked into `out10t` until the next lobby render) | `.rwboard` |
-| `leader=0` | on | No "Dear Leader" poster by the box office at all | `LEADER_ON` |
-| `leaderart=0` | on | Use the page-drawn placeholder instead of the rendered poster pack `roxy3d/out10l/` (`leader.json`, loaded after the marquee pack) | `mergeLeader` |
-| `posters=0` | on | No extra lobby posters (the J6 video, the "Dogtober 7th" documentary) | `.pst` |
-| `slop=0` | on | Plain snack-bar menu boards, without the slop menu text (POLITICS SLOP $2.75 ...) | `buildSlop` |
-| `gnome=0` | on | No garden gnome that turns up in a different spot now and then | `GNOME_SPOTS`, `stepGnome` |
-| `chatfx=0` | on | No chat-triggered effects: the box-office bell, a passing siren, petting the cat (`window.__chatfx` for tests) | `ringBell`, `callSiren`, `petCat` |
-| `street2=0` | on | No second street batch: puddle splashes from cars, pigeons, the dog in a window, umbrellas turning in gusts, blown paper (`window.__street2`) | `stepStreet2` |
-| `gaits=0` | on | Everyone walks the same way (no special gaits per emote) | `GAITS` |
-| `props=0` | on | No lobby props: the "WIN A BUDDY" claw machine behind the front glass (about 1 arrival in 14 has a go, about 1 in 9 wins and carries a Buddy plush), the "JAMS" jukebox (chatters wearing a dance emote dance at its four spots, the tubes pulse) and the TV on the back bar (BREAKING NEWS on "BREAKING ..." in chat, a DinkDonk combo and every fifth minute). Art: layer pack `roxy3d/out10p/` (`props.json`, loaded after the poster pack); pieces with `anim` are lights the page dims and flashes | `mergeProps`, `stepProps`, `clawTurn`, `goDance`, `breakingNews` |
-| `clawtest=win` / `clawtest=lose` | off | Test only: every arrival without another errand plays the claw machine, with that result | `CLAW_TEST` |
-| `dancetest=1` | off | Test only: everyone who would hang out in the lobby dances at the jukebox | `DANCE_TEST` |
-| `propsdir=<folder>` | `out10ps` | Props layer pack (default `out10ps`, jukebox and TV, over art whose manifest has `claw`; else `out10p`) | `mergeProps` |
-| `mqfade=<0..1>` / `mqfade=0` | 0.75 | Panel: "See-through when zoomed in". How see-through the street marquee's canopy, board text and bulbs and the front glass panes with their rain sheets get while the camera is zoomed in (0.75 = 25% left; they fade with the zoom and come back at the wide shot; their light and shadow on the street stay); `0` = off | `MQ_FADE`, `.mqfade` |
-| `fight=0` | on | Disables the PEPE vs. YEE fight. When the director selects the fight, a free chatter wearing a Yee emote and one wearing a Pepe emote meet on the open lobby floor, square off and trade insults, then disappear into a Sims-style dust ball (fists, feet, stars and swear symbols fly out; bystanders watch and cheer) with the director zoomed in; the winner flexes, the loser lies flat seeing stars and gets up humiliated; "YEE WINS!" or "PEPE WINS!" stays 5.5 s (`window.__fight.start()`, `.start(true)`, `.free()` for tests) | `stepFight`, `startFight` |
-| `lobbylife=0` | on | No lobby-interior batch: the turtle crossing, the nothing burger, quickdraw between two chatters, the wet-floor sign (`window.__lobbyLife`) | `stepLobbyLife` |
-| `layout=<n>` | manifest `layout`, else 1 | Force a queue/staff layout (1, 2, 3). Layout 3 setup (`setupLayout3`) still only runs when the manifest says `layout: 3` | :3718 |
-| `loop=0` | on | No light loop: a lit still (`lit_bg_dry` > `lit_bg` > `full`) + procedural rain | `setupArt` |
-| `loop2x=0` | on | Keep the 1080p light loop even over 4K art | `setupArt` |
-| `wet2x=1` | off | Load @2x `wet_*` prop-loop sheets too (heavy, see section 8) | `applyArtRes` |
-| `maxres=<height>` | off (no cap) | Cap art sharpness to this output height (e.g. 1080: never @2x art or the 4K loop). Clamped 540-4320 | `MAXK`, :321 |
-| `fit=cover` | off (letterbox) | Fill a non-16:9 source to its larger side and crop; the camera and bubbles stay inside the visible part | `FIT_COVER`, :315 |
-| `fitx=<stage x>` | 960, or 1040 with `fit=cover` | Wide-shot centre x | `WIDE_X`, :316 |
-| `director=0` / `director=<s>` | on, 150 s | Off, or seconds between automatic follow shots (30-1800) | `DIRECTOR_ON`, `director.every` |
-| `zoom=<x>` | 1.85 | Follow-shot zoom (1.2-3). Also sets how much art headroom `dpr()` asks for | `ZOOM`, :312 |
-| `bubbles=<n>` | 8 | Max speech bubbles on screen (2-14); the oldest fades for a new one | `MAX_BUB`, :1056 |
-| `crowd=<n>` | 14 | People outside/in line before new chatters are thinned out (4-60); `crowd=0` = never | `CROWD`, :1497 |
-| `quit=<p>` | 0.06 | Chance someone in the ticket line gives up and goes home (0-1; `quit=1` for testing) | `QUIT_P`, :1289 |
-| `janitor=always` / `janitor=3d` | none | Old unnamed cpMOP penguin always present / the rendered 3D janitor. Default: only mods' jannies | `setupArt`, :3635 |
-| `janidle=<s>` | 600 | Seconds without a message before a janny clocks off (20-3600) | `JAN_IDLE`, :2124 |
-| `mist=1-4` | 0 (off) | Splash-mist sample style: 1 sparkle, 2 edge spray, 3 lamp-lit mist, 4 wind sheets | `MIST`, :2546 |
-| `mistgain=<x>` | 1 | Mist brightness (0.1-4) | `MIST_GAIN` |
-| `mistdir=<name>` | `out10mist` | Folder with the surface passes (`catch`, `rim`, `light`, `height` .png). Also used by the extra rain | `MIST_DIR`, :2548 |
-| `morerain=0-4` | weather (internal 5) | 0 = no extra rain; 1 steady, 2 downpour, 3 curtains, 4 deluge (fixed) | `RAIN2`, :2732 |
-| `moreraingain=<x>` | 1 | Extra-rain brightness (0.1-4) | `RAIN2_GAIN` |
-| `weather=<x>` | 1 | Weather clock speed-up (0.1-100), for testing | `WEATHER_SPEED` |
-| `rainfps=<n>` | 24 | Extra-rain steps per second (0-120); 0 = every display frame | `RAIN2_FPS` |
-| `rainspeed=<x>` | follows weather | Fix the streak fall speed (0.1-2) | `rainSpeedFixed`, :2739 |
-| `raintune=1` | off | On-screen slider for the rain speed (debug) | :2741 |
-| `ctl=0` | on | Don't connect to the control panel | :3365 |
-
-### shared scripts (used by the lobby)
-
-| Option | Default | Effect | Where |
-|---|---|---|---|
-| `everyone=1` | off | Every chatter walks in | `shared/cinema.js:35` |
-| `tag=<nick>` | the host's nick (default in `cinema.js:36`) | Only messages mentioning this nick (or from it) walk in | `cinema.js:36-38` |
-| `demo=1` | off | Fake chat traffic. Not allowed for showing or QA (`AGENTS.md`) | `core.js:20` |
-| `relay=<host:port>` | local relay, port 18765 | Chat relay WebSocket | `core.js:22` |
-| `live=1` | off | Reload when the page or a shared file changes | `shared/live.js` |
-| `cmds=off` | on | Ignore `!commands` (the lobby registers none) | `core.js:31` |
-| `green=off\|<hex>` | `#00ff00` | Parsed into `Cinema.green`, **not used by the lobby** | `cinema.js:180` |
-
-`f`, `chat`, `chatbar`, `chatcrop`, `title`, `sub` and `until` are read by `core.js` but have no effect in the
-lobby (it mounts no chat panel and shows no timer).
-
----
-
-## 3. Coordinates and compositing
-
-### Stage
-
-The stage is a fixed 1920×1080 px world. `SB.mountStage` (`core.js:50`) scales `#stage` to the window: letterbox
-(`Math.min`) or `cover` (`Math.max`, sides cropped). `SB.view` is the visible part in stage px
-`[x0, y0, x1, y1]`. `lobby.html` reads it through `view()`.
-
-### Iso projection (`lobby.html:204-211`)
-
-```js
-const P = (u, v, z = 0) => [900 + (u - v) * 60, 350 + (u + v) * 30 - z];
-const depth = (u, v) => 1000 + Math.round((u + v) * 100);
-```
-
-- `u` runs down-right, `v` runs down-left (1 tile = 60 px across, 30 px down), `z` is height in px.
-- Screen x grows with `u - v`. That is why facing uses `du - dv`.
-- Floor plan (tiles): building `u 0-13, v 0-9`. Glass front at `v ≈ 9`, sidewalk `v 9.15-10.5`, curb `10.5-10.6`,
-  road `10.6-13.5` (centre line `v 12`). Near lane `v 11`, far lane `v 12.75` (`LANES`).
-- Named points: `G = [3.7, 3.7]` (usher gate), `J = [1.4, 1.4]` (corridor junction), `GATE_OUT = [3.75, 2.45]`
-  (the way round the restroom corner), `HUB = [8.6, 6.6]` (NPC routing hub), `ARCADE = [12.95, 7.85]`.
-- `DOORS` (`:219`): wall `u` (left wing, `at` = v) or wall `v` (right wing, `at` = u). Layout 3 removes the
-  left-wing ones (`setupLayout3`).
-
-### Depth sorting
-
-`#cam` has a transform, so it is the stacking context for everything in the world. `#world` has no z-index of its
-own, so its children's `z-index` values compete directly with the `#cam` layers.
-
-| z-index | What |
+| Option | Effect |
 |---|---|
-| (none) | `#bg`, `#bgimg` (DOM order, bottom) |
-| 1 | `#glow` |
-| 2 | `#loop` (light loop, plus-lighter) |
-| 3 | `.doorglow`, arcade flash; prop loops without their own `z_index` |
-| 4 | vehicle wake |
-| 500 / 600+ | flat posters / door title signs |
-| 900 / 901 / 902 | door animations (default) / LED signs / restroom light |
-| ~1000-4500 | `depth(u, v)`: occluders (manifest `z_index`), walkers, vehicle slices, NPCs; wet prints `depth-2`, splashes `depth-1` |
-| 69990 / 70000 / 70001 / 70002 | `#mist` / `#rain` / `#rainfg` / `#rain2` |
-| 80000 / 85000 | `#hang` / `#fx` |
-| 86000 | `#bubbles` (outside `#cam`, screen space) |
+| `everyone=1` or `tag=Nick` | Admit everyone or use mentions of a specific nick |
+| `relay=host:port` | Select the browser chat connection. The server uses `DGG_RELAY` separately. |
+| `room=lobby` or `room=aud` | Request the initial view. Without an explicit room the shared phase can open the auditorium. |
+| `fps=0` or `fps=10` through `fps=240` | Override the panel cap. The default is 30. |
+| `fit=cover`, `fitx=` | Crop the sides and choose the horizontal center |
+| `director=0`, `zoom=` | Disable automatic camera moves or set the follow zoom |
+| `ctl=0`, `live=1` | Disable panel commands or enable file watching |
+| `preload=1` | Warm the film camera tracks after reveal |
 
-- **Occluders** (manifest `occluders`): each is an `<img>` at its `x, y, w, h` with its `z_index`. With
-  `depth_slices`, every slice is its own `<img>` with its own z-index. The whole unsliced file goes underneath at
-  the lowest slice depth to fill the antialiased seams between slices (`setupArt`, `:3554-3576`). There is one
-  special-case clip for `occ_restroom_side_wall_01.png` (`:3572`).
-- **Walkers** use `depth(u, frontV(u, v))`. `frontV` (`:2282`) cheats near the glass front (u 2.9-13.1): outside
-  always in front of the glass slices, inside always behind them.
-- **Vehicles** are drawn as depth slices along their length (`slices[].du`), each with its own z-index (`place`,
-  `:1854`). Roof-rain loops sit just above their slice; tyre spray goes above the whole body; the wake goes at z 4.
-- **Flat fallback**: `addProp` cuts every prop into ≤1×1 tile chunks, each a clipped canvas with its own depth.
+Only Christmas has a 3D model. WebGL2 is required. `xmas=0` and `glroom=0` leave the startup
+message visible. Old plate and fallback options cannot switch renderers.
 
-### Camera
+## Art loading
 
-`#cam` gets `translate(960 - x·z, 540 - y·z) scale(z)` (`stepCamera`). `toScreen(x, y)` converts world px to
-screen px; bubbles and on-screen checks use it.
+Run `git lfs pull` for the lobby model. `package/three-v1.sha256` covers the model pack and paired
+PNG/KTX2 textures. `package/art.js` separately selects support files at their original paths.
+`out10x9/manifest.json` supplies layout, routes and animation data. The marquee, poster and prop
+JSONs extend it. Keep the 1x and 2x sprites for zoom changes, traffic variants, doors and occasional events.
+The loading card waits for the world and auditorium. A context recovery reloads the same URL with the last
+settled room stored in session storage.
 
-### Art resolution (`dpr()`, `:322`)
+## Chatters
 
-`dpr() = min(MAXK, stageScale × devicePixelRatio × (director on ? ZOOM : 1))`. @2x art is used when
-`dpr() > 1.3` and the manifest has `scale2x`. Canvases (flat bg/props) are sized to `dpr()` too.
-
----
-
-## 4. Art loading
-
-### manifest.json, as the page uses it
-
-`loadArt` accepts a manifest when it has `bg` or `base` **and** an `occluders` array. Otherwise the page falls back
-to the flat canvas art. Optional subsystems switch on only when their entries are complete (`validSheet` checks
-`file`, `anchor[2]`, `frames`, `columns`, `frame_width`, `frame_height`).
-
-| Field | Used for |
-|---|---|
-| `layout` | `useLayout`; `3` also runs `setupLayout3` |
-| `scale2x` | allows @2x files (`name.png` → `name@2x.png`, or `file_2x` fields) |
-| `bg`, `base`, `full`, `lit_bg`, `lit_bg_dry`, `glow` | background still: `base`/`bg` under the light loop, else `lit_bg_dry` > `lit_bg` > `full` |
-| `light_loop`, `light_loop_2x` | `#loop` video (1080p / 4K) |
-| `rain_fg` (`file`, `fps`) | foreground rain video |
-| `occluders[]` (`file`, `x,y,w,h`, `z_index`, `depth_slices[]`) | depth-sorted scenery |
-| `led_signs[]` (`door`, `wall` u0/v0, `along`, `z_px`, `offset`, `cols`, `rows_px`, `dot_pitch_px`) | LED door signs |
-| `poster_frames[]` (`screen`, `wall`, `along`, `z_px`, `offset`) | poster placement on the wall plane |
-| `marquees[]` (`screen`, `bottom_center`, `inner_size`) | older art: title boxes |
-| `wc_indicator` (`vacant`, `occupied`) | restroom light |
-| `prop_loops[]` (`name`, `file`, `x,y,w,h`, `frames`, `columns`, `fps`, `z_index`, `blend`) | popcorn, menu boards, arcade screens, poster bulbs, `wet_*` highlights, water on the glass |
-| `door_anims[]` (`door`, `x`, `y`, sheet fields) | screen doors (keys `1`, `2`, ...) |
-| `restroom` (`door`, `outside`, `inside`, `stalls[].spot/route_points/door_anim`, `sinks`, `dryer`, `door_anim`) | layout 3 restroom |
-| `vehicles.{bus,taxi,sedan_a,sedan_b}.{+u,-u}` | traffic sprites, slices, lights, `roof_rain`, `spray`, `wake`, `length_tiles`, `width_tiles`, `door_open` |
-| `lanes`, `arrival_stops` | lanes and bus/taxi stop points (far lane forced to 12.75 when ≤ 12.05) |
-| `tyre_spray` | one-shot spray when a vehicle has no rendered spray loop |
-| `cat`, `janitor` | NPC sprite sheets |
-| `umbrella` (`colors`, `open`, `fold`, `wet`) | umbrellas |
-| `items` (`popcorn`, `soda`, `stub`, `ticket`, `cap_cashier`, `cap_usher`, `wet_print`) | carried items and caps |
-
-Fields in `out10/manifest.json` that the page does **not** read: `staff_positions`, `customer_positions`,
-`queue`, `doors`, `bus_shelter`, `ad_surfaces`, `baked_signs`, `render_layers`, `projection` and the various
-`*_contract` notes. Staff, queue and door positions are hard-coded in `LAYOUTS` / `DOORS` and must be kept in
-step with the art by hand.
-
-### @2x selection
-
-- `applyArtRes` (`:3696`): background and occluders swap `.png` for `@2x.png` when `scale2x && dpr() > 1.3`, and
-  fall back to 1x on error. Prop loops use `file_2x`, except `wet_*` sheets unless `wet2x=1`.
-- `setImg(im, file, file_2x, two, fail)` (`:1600`): the same @2x→1x fallback for items, vehicles, umbrellas and
-  lights. `fail` runs when even 1x fails (a vehicle that can't load is removed).
-- `sheetStyle` probes a @2x sheet and falls back to 1x.
-- It is re-applied on every `resize` (OBS source size change).
-
-### Video loops (`playLoop`, `:3472`)
-
-- First frame within 6 s, or the loop is dropped. A stall while visible is nudged every 3rd check (2 s interval)
-  and dropped after 9 stuck checks (~18 s). A dropped video is detached (`removeAttribute('src')`, `load()`).
-- The light loop is 4K when the window-derived scale × DPR × zoom is > 1.3 (the 4K base needs the 4K loop as its
-  exact complement). `loopSwap` switches it on resize.
-- Light loop dead → background becomes the lit still, `rain_fg` is dropped, procedural rain turns on.
-- `rain_fg` dead → procedural rain over the still-running light loop.
-- `setRain(!(baseOk && (fgOk || !hasFg)))`: the 2D `#rain` canvas only draws when the video rain isn't fully
-  running. It also draws during loading and in flat mode.
-
-### Rain and mist layers
-
-| Layer | Default | Source | Notes |
-|---|---|---|---|
-| Baked rain in `light_loop` | on | Blender | downpour, splashes, gutters, reflections |
-| `rain_fg` video | on | Blender | in front of people and cars; fed into `#rain2` as a texture when that runs |
-| `#rain` 2D canvas | only as fallback | `drawRain` | 520 drops at 960×540, clipped to outside the building |
-| `#rain2` extra rain | on (weather) | `RAIN2_FS` + `out10mist/light,catch,height.png` | streaks lit by the light pass; a mask keeps it off the roof area and the dry strip at u 13-15.6 |
-| `#mist` splash mist | off | `MIST_FS` + `out10mist/catch,rim,light,height.png` | samples only (`mist=1-4`) |
-
-The extra-rain mask is built once on load (`:2760-2826`): red = extra rain may fall, green = baked `rain_fg` shows.
-"Air" light is filled in under the glass and walls from a blurred light pass divided by blurred coverage.
-
-### Weather (`WEATHER`, `stepWeather`, `:2724-2909`)
-
-| State | fine | near drops | gust curtains | crowns | streak speed | odds |
-|---|---|---|---|---|---|---|
-| light | 0.35 | 0 | 0 | 0 | 0.20 | 2 |
-| steady | 1 | 0 | 0 | 0 | 0.26 | 3 |
-| downpour | 1 | 1 | 0 | 0 | 0.34 | 2 |
-| curtains | 1 | 0.7 | 1 | 0 | 0.30 | 1.5 |
-| deluge | 1.15 | 1.1 | 0 | 1 | 0.40 | 1 |
-
-- Starts at `steady`. Each state holds 40-120 s, then a weighted pick of another state crossfades in over 12-20 s
-  (smoothstep). `weather=<x>` scales both clocks.
-- The first four numbers go to the shader as `uW` (intensity mix). The fifth is the streak fall speed:
-  `rainClock += dt × rainSpeed`, sent as `uS`. `rainspeed=` or the `raintune` slider override it.
-- `morerain=1-4` pins steady/downpour/curtains/deluge with no drift.
-- The extra rain is redrawn at `rainfps` steps per second (24 by default, like the baked loops). When `rain_fg` is
-  in the pass, new video frames (via `requestVideoFrameCallback` when available) are the steps. If the video
-  stalls for >120 ms, the page clock takes over.
-- WebGL context lost → `#rain2` is hidden and `rain_fg` shows on its own again.
-
-### Fallback art
-
-With `art=flat`, no or invalid manifest, or a fetch over 5 s: `buildProps()` + `redrawBg()` draw the
-pass-1 blockout (sky, street, building, five doors, flat signs), with the procedural rain. Layout 1 is used.
-
----
-
-## 5. Chatters
-
-### Who walks in
-
-`shared/cinema.js` decides (`SB.on('msg')`, `:144`):
-
-- Default: only messages that mention the host nick (with or without `@`), plus the host's own messages.
-- `tag=<nick>` changes the nick. `everyone=1` lets everyone in. `demo=1` also lets everyone in unless `tag=` is
-  set.
-- Moderators (`features` has `moderator`) never walk in as customers. They become jannies (see below)
-  (`spawn`, `:1422`).
-- Crowd control (`crowdSkip`, `:1494`): with `CROWD` (14) or more people outside or in line, only every 2nd new
-  chatter walks in; every 3rd from 1.5× `CROWD`; every 5th from 2× `CROWD` or at `CAP`. The tag nick always walks
-  in. Chatters already on screen are never skipped.
-- Someone already on screen who talks again keeps walking: their emote updates and the line is queued. Their room
-  can still change until the door is locked at the usher. Someone already going through a door gets a new walker.
-- MUTE/BAN → `Cinema.onPurge` removes that nick at once.
-
-Caps: `CAP` 40 (above it, someone is hurried past the line), `HARD_CAP` 55 (above it, someone fades out), and at
-most 80 figures in the DOM (the oldest go).
-
-### Emote choice and size
-
-- `cinema.js`: the first emote in the message that works as a body, else their last used one, else
-  `Cinema.defaultEmote(nick)` (stable hash into a pool). Square "picture" emotes (border-pixel check through
-  `/dgg/emote-img`) and `JARVIS` are kept off bodies.
-- `setEmote` (`:909`): height `EH` 50 px, width capped at 74 px. Contact shadow sized to the footprint.
-- `checkEmote` (`:889`): if the emote image fails, show `?` and retry after 5/15/30/60/120/300 s. Chrome
-  otherwise keeps a failed CSS background broken.
-- **Facing**: `shared/emote-facing.json` maps emote → `left` / `right` / `front`. `SB.faceEmote(el, name, dirX)`
-  mirrors with `scaleX(-1)` so the emote looks the way it walks (`dirX = du - dv`). `front` and unknown emotes are
-  never mirrored. Staff face their customers (`faceStaff`).
-- Tier-5 subs get the moving rainbow name (`.rbt`). Name colors come from `core.js` `flairColor`.
-- Combos: everyone wearing the combo emote jumps for 2.6 s (`Cinema.onCombo`).
-
-### Arrival (`spawn`, `:1421`)
-
-| Way | Chance | Details |
-|---|---|---|
-| Bus | 65% while a bus is coming or stopped with time left, max 6 riders | Hidden until the bus stops, step out at `STOPS.bus.door_ground` 0.3 + 0.9 × n s apart. 40% chance of "thanks driver!" |
-| Taxi | 10% of the rest, if no taxi is already coming | Spawns a `+u` taxi that stops at `STOPS.taxi.vehicle_centre` |
-| On foot | otherwise | From the left (u −6) or right (u 16.5), staggered by 1.1 tiles per arrival within 1.5 s |
-| Jaywalk | 6% of walkers (`JAYWALK`), only with vehicle art | Walk along the road lane; traffic doesn't stop (`runOver` → "BONK", fade out) |
-
-Everyone gets an umbrella outside (rendered sprite, a wet 24 fps loop when available, else a CSS shape). It folds
-with a one-shot when they step under the roof (`drawFigure`). Coming in from the rain leaves 4 wet footprints that
-dry in 7 s (max 30).
-
-Then: a sidewalk lane `v 9.78-10.05` → maybe a talk group outside (`hangOutside`) → the entrance (`u ≈ 9.5`,
-`v 9.45` → `8.6`) → `joinQueue`.
+Each browser reports two room records. The server assigns visits and seats. Lobby walkers can
+arrive on foot, on a bus or in a taxi. The shared record keeps a reload from starting a second visit.
+Moderators can appear as jannies. See [the control protocol](server-and-shared.md#control-protocol).
 
 ### Route through the lobby (layout 3)
 
@@ -439,8 +62,8 @@ Then: a sidewalk lane `v 9.78-10.05` → maybe a talk group outside (`hangOutsid
    end, wait at the bus stop, and board the next bus (one is called early if none is due). Without bus art they
    walk off along the sidewalk.
 4. **Detour** (`afterTicket`): `popcorn` (12% from `cinema.js`) → the shortest snack line (max 3 per register,
-   2.2 s, "+1 POPCORN", popcorn or soda in hand). `arcade` (~7%, if free) → 3-6 s on the cabinet; 15% "NEW HIGH
-   SCORE" (hi-score screen for 3.5 s), 35% "GAME OVER". `bathroom`: ~16% with the layout-3 restroom (`cinema.js`
+   2.2 s, "+1 POPCORN", popcorn or soda in hand). Around one in seven arrivals tries the Buddy claw machine.
+   `bathroom`: ~16% with the layout-3 restroom (`cinema.js`
    sends another ~5%).
 5. **Lobby talk group** (`hangOut`).
 6. **Usher gate** (`joinGate`, `serveGate`): the head of the line steps up to `G`, the others hold at
@@ -455,14 +78,11 @@ Then: a sidewalk lane `v 9.78-10.05` → maybe a talk group outside (`hangOutsid
    plays (held open while more people arrive), fade out at `0.1`. The sign's count goes up by 1 and flashes, a
    warm glow spills out, and the poster bulbs chase for 4 s. Then the walker is removed.
 
-Room choice: `cinema.js` picks a room index 0-4 (regulars keep theirs 70% of the time). The lobby maps it to a door
-with `room % DOORS.length`.
-
 ### Talk spots and speech
 
 Speech only happens in talk groups or, outside a group, on its own after a delay (owner, 02 Nov).
 
-`SPOTS` (`:3030`, replaced in `setupLayout3`, `:3181-3186`):
+`SPOTS` (`:3030`, replaced in `setupLayout3`):
 
 | Kind | Centers (u, v) | Radius | Stop chance (has lines / quiet) |
 |---|---|---|---|
@@ -483,20 +103,6 @@ Speech only happens in talk groups or, outside a group, on its own after a delay
 - `say`: a bubble only for someone on screen (else it waits in `w.pending`). Bubbles last 5.5 s and fade in over
   0.25 s; the name heads the bubble. At most `MAX_BUB`.
 
-### Bubble placement (`placeBubble`, `layoutBubbles`, `:2396-2501`)
-
-- Anchor: 13 px above the head at standing height (hops don't bob it). Kept inside `SB.view` (the cropped area
-  with `fit=cover`).
-- Overlaps stack upwards (the lower one stays next to its speaker). If that leaves the view or hits a protected
-  rect, try beside the speaker; if nothing fits, it waits hidden and its time doesn't run.
-- `HARD_RECTS` (never cover) is empty. `softRects` (avoid if possible): door-title boxes from `marquees`, plus a
-  gate-sign rect `[812, 328, 988, 370]`.
-- Moves glide on a critically damped spring (~0.2 s). Upward pushes are capped at 900 px/s. The tail points at
-  the speaker.
-- Floor names (`showNames`): shown while `nameT > 0` (5 s for new arrivals, 7 after a ride, 8 for jannies),
-  always for the followed chatter and jannies, never while they have a bubble. Names that would overlap show one
-  at a time (followed > jannies > newest).
-
 ### Staff
 
 | Role | Layout 2/3 spot | Notes |
@@ -509,23 +115,9 @@ Speech only happens in talk groups or, outside a group, on its own after a delay
 - Counter staff stand 18 px higher (`STAFF_STEP`), plus `STAFF_CHAIR` extras (BINGQILIN +14).
 - Rendered caps (`cap_cashier`, `cap_usher`) or CSS hats. Staff names are hidden. Staff "talk" with hops and arrows.
 
-### Jannies, janitor, cat
+## Camera and screens
 
-- **Jannies** (default, `:2119-2190`): a DGG moderator's message (any, tagged or not) brings in a cpMOP penguin
-  (`assets/cpMOP.webp`) wearing their name. It enters at `J`, says their messages, mops a free spot from
-  `JAN_SPOTS` (4 spots; layout 3 moves spot 3 to [6.7, 8.35]) for 10-18 s, then moves on. After `janidle` (600 s)
-  without a message it clocks off back past the usher. Max 4 (one per spot).
-- `janitor=always`: one unnamed cpMOP penguin, always mopping (`initMopper`). `janitor=3d`: the rendered janitor
-  sheets (sweep / idle / walk).
-- **Cat** (`stepCat`, `:2017`): sleeps (20-50 s, later 30-80 s) at one of 4 `CAT_SPOTS` → stretch → walks via
-  `HUB` → sits 8-20 s → sleeps. A walker moving within 0.7 tiles can wake it (it sits for 6-12 s). It needs
-  `cat.sleep`, `cat.sit` and all four walk sheets.
-
----
-
-## 6. Camera, vehicles, doors, screens
-
-### Director (`:3217-3314`)
+### Director
 
 - Wide shot (zoom 1, centred on `WIDE_X`, 540) most of the time.
 - Every `director.every` s (150, × 0.85-1.2; the first one after 45-75 s), the next arrival is followed
@@ -536,46 +128,20 @@ Speech only happens in talk groups or, outside a group, on its own after a delay
 - Smoothing: critically damped `damp()`; zoom 1.5 s, position 0.75 s while following, 1.4 s back to wide.
 - Clamping: the centre is clamped so the view never leaves the stage, using the visible size from `SB.view`
   (`fit=cover` crops). A non-finite camera resets to the wide shot.
-- Keys (page focused; OBS: Interact): `F` follow the next arrival, `R` follow someone now, `W`/`Esc` wide, `D`
-  director on/off.
-
-### Vehicles (`:1588-1877`)
-
-- Types `sedan_a`, `sedan_b`, `taxi`, `bus`; directions `+u` (near lane, from u −9) and `-u` (far lane, from
-  u 21). Removed past u 22 / −10.
-- A passing car every 6-16 s (first after 2.5 s). A bus every 50-100 s (first after 8-20 s, `+u`, stops at the
-  shelter, dwell 4.5 s). Taxis also come by from `pickRide`.
-- A stopped vehicle waits for riders to clear the door (dwell + up to 10 s) and for boarders and waiting people
-  (dwell + up to 12 s). Riders still inside when it has to go get off at the shelter (`releaseRiders`).
-- Spacing: never inside the vehicle ahead in the same lane; enters only when the spawn area is clear
-  (`laneClear`).
-- Lights: brake while decelerating (held 0.3 s) or stopped. Bus and taxi blink the indicator (400 ms) within
-  7 tiles of their stop, while stopped (`light_indicator_only` art), and for 1.8 s after leaving. All light variants
-  are preloaded.
-- Rain: roof loops always run; spray and wake fade in with speed (full at ~half of `full_speed`).
-- The `door_open` sprite set is used while stopped. New sprite sets are decoded before the old ones are removed.
-
-### Doors and animations
-
-`playDoor(key)` plays a door sprite sheet once (open ≈ first 35% → hold → close). Re-triggering while it plays
-winds it back to the start of the hold, so nobody walks through a closing door. Keys: screen numbers from
-`door_anims`, `wc` and `stall<n>` from `restroom`.
 
 ### Screens and dinkdonk.mov films
 
 - `Cinema.onRooms` (`cinema.js`): `/dd/data.json` is fetched at start and every 120 s. Rooms are the last five
   distinct films (TV only if there aren't enough), with title, year, DinkDonk rating and poster. Placeholders
   until data arrives.
-- `applyRooms` (`:792`): title, a second line `★ <rating>` (else the year) + `<n> in`, and the poster. A new film
+- `applyRooms`: title, a second line `★ <rating>` (else the year) + `<n> in`, and the poster. A new film
   on a screen resets its count. A failed poster is retried on the next refresh.
 - Layout 3: only the right-wing doors remain, renumbered SCREEN 1-3 and showing rooms 0-2 (the three newest).
 - LED signs (`makeLed`, `stepLeds`): a 5×7 dot font (accents stripped, unknown characters → `?`, `*` → `★`). Line 1
-  in amber, line 2 in red. A row that doesn't fit scrolls one column per 75 ms with an 18-column pause. Each
+  in amber and line 2 in red. A row that doesn't fit scrolls one column per 75 ms with an 18-column pause. Each
   canvas is redrawn only when its text or offset changes. When LED signs exist, the DOM title boxes are hidden.
 - Poster bulbs: `poster_bulbs_<n>_idle` / `_chase` prop loops. They chase for 4 s when someone enters, and one
   random screen chases for 3.5 s every 20-45 s.
-- Arcade screen prop loops: `attract`, `play` while someone stands at `ARCADE`, `hiscore` for 3.5 s after a high
-  score.
 
 ### Poll screen (7 Nov 2026; earlier: no poll billboard)
 
@@ -585,34 +151,21 @@ always there; the panel's **Lower the poll screen** / **Roll it up** unroll it (
 (read every 2 s): the DinkDonk poll being built (movies pop in as they're added), then "VOTE NOW" with the countdown
 and voter count when dinkdonk.mov shows them, then the results (best first, winner in gold). Up to about 10 movies show
 as posters, more as a numbered list. **Zoom to the poll** (Camera card, `pollzoom`) sets `director.spot`: the camera holds on
-the screen (up to 4x) and automatic follows wait; Wide shot, a follow or rolling the screen up ends it.
+the screen and automatic follows wait; Wide shot, a follow or rolling the screen up ends it.
 `?pollscreen=0` leaves it out (and the NEXT SHOWING overlay).
-A projector on a bracket on the corridor's left wall (`PJ`, u 0.1-0.55, v 2.08-2.42) switches on once the cloth is down: lens glow and a light beam (SVG, convex hull of lens + cloth corners); only then the picture fades in, with film grain, a flicker, vignette, warm tint, scratches and dust. While it is down, chatters on their way to a door stop in front of it for 6-14 s (75%, `WATCH_SPOTS`, `pollWatchSteps` at the start of `doorSteps`), and speech bubbles keep off it (a soft rect).
 
-**Blender poll screen (29 Nov 2026, Astra job 03, live everywhere, merge 33d80c00):** in the moody lobby
-(`ART_DIR === 'out10t'`) the case, cloth, slat, pull and the projector are rendered art from `roxy3d/out10tpoll/`
-(`manifest.json`, schema `dinkdonk.pollscreen.layers.v1`, SHA-256 in `checksums.json`), drawn by `shared/poll-screen.js`
-(`window.createPollLayers`, built at the end of `buildPollScreen`):
-- the unroll is a 16-pose sheet (4x4, 252x288 cells at stage (870, 200)), split into 4 depth bands (z 1107, 1202,
-  1297, 1392) so walkers pass in front of or behind the cloth correctly; the page maps the 2.6 s cue onto the poses
-  (`move`), and rolling up runs them backwards;
-- once down, the lit hold layers replace the last pose and the projector's light layers (beam in three pieces, lens,
-  pilot, vents; `plus-lighter`) come on after the unroll (`setProjector` -> `lamp`); the live poll picture is mirrored
-  (MutationObserver) into four clipped panes, one per depth band, mapped onto the cloth's quad (`picture.quad_px`);
-- 1x/2x follow the other art (`applyArtRes` -> `resolution`); the old CSS/SVG hardware is removed only once the pack has
-  loaded, so a missing or invalid pack leaves today's drawing; `?pollscreen=0` and the panel switch hide all of it.
-Source: `roxy3d/lobby-items/lobby_items03.blend`, notes `roxy3d/NOTES-A03-lobby-items.md` (Production 01, Wiring 01).
+The page builds the poll from the draft and results. `shared/three-poll.js` paints its picture,
+and `shared/three-scenery.js` uses the `out10x9poll` projector and cloth layers. The panel's
+poll zoom setting can increase the close-up. The director waits until the operator releases it.
 
 **Next up (7 Nov 2026):** the newest finished film poll (ours from `/dd/draft.json`, or dinkdonk.mov's latest, whichever ended later) puts its winner on screen 1: LED sign `TITLE / NEXT UP`, door poster, and a `NEXT SHOWING: TITLE · CHAT'S PICK` overlay on the board (`buildNextBoard`). It goes back to the last watched film once the winner shows up in the watch history, or after 12 h.
  Server side: [server-and-shared.md](server-and-shared.md) ("Poll being built / open").
 
-## 7. Control panel and live reload
+## Control panel and live reload
 
-The page opens `EventSource('/ctl/events')` (no `page` or `id` query; the server treats it as a lobby screen) and
-posts its state to `/ctl/state` every 1.5 s (one post at a time, 3.5 s timeout). A 404 means an older server, so
-the link shuts down. Off with `ctl=0` or when not served over http.
-
-`control(c)` (`:3331`):
+Select **Lobby** to access its commands. Travel targets the lobby connection of the chosen world,
+including the reverse flight from the auditorium. `fly`, `flyback`, `cut-to-cinema` and `cut-to-lobby`
+move the camera in the source. Room selection alone changes the controls.
 
 | `cmd` | Fields | Effect |
 |---|---|---|
@@ -630,108 +183,6 @@ the link shuts down. Off with `ctl=0` or when not served over http.
 `control.html` sends `say` for its form (there's no separate `add` button). The auditorium-only commands
 (`phase`, `movie`, `outro`, `lights`, `houseOut`, `reset`, `phaseAuto`) are ignored by the lobby.
 
-State posted: `id`, `size`, `obs` (running inside OBS), director state (`on`, `every`, `zoom`, `wantNext`,
-`following`, `nextIn`), and `chatters[]` with `nick`, `emote`, `status` (`statusOf`: going in, on the bus, in a
-taxi, street, ticket line, buying a ticket, snack bar, usher gate, restroom, arcade, bench, talking to the janitor,
-chatting, corridor, lobby) and `followed`.
-
 **Live reload** (`?live=1`, `shared/live.js`): every 1.5 s it fetches the page itself, `shared/core.js`,
 `shared/cinema.js` and `shared/base.css`. It reloads when a file's new content is seen twice in a row (not
 half-written). Error responses are ignored. It does not watch `emote-facing.json` or the art manifest.
-
----
-
-## 8. Performance notes and debugging
-
-From comments in the code:
-
-| Topic | Note | Where |
-|---|---|---|
-| Wet highlight sheets | The 58 `wet_*` sheets stay 1x: at @2x they decode to ~590 MB, more than Chrome's image cache, so it re-decoded every frame (~10 fps vs ~53 fps). `wet2x=1` restores @2x | `applyArtRes` |
-| Foreground rain | `rain_fg` is drawn inside the `#rain2` WebGL pass, not as a blended `<video>`: the blended video held Edge at ~52 fps (QA 04 Nov: 105 fps headless without it) | `fgToRain2` |
-| Rain step rate | Extra rain redraws at 24 steps per second like the baked loops (`rainfps`) | `frame` |
-| DOM writes | Figures, camera, LEDs, names and bubble tails write styles only when the value changes | `drawFigure`, `stepCamera`, `stepLeds` |
-| Throttled sources | Door-sign flash is driven by the frame loop, not CSS animations; a 40 ms timer runs `frame` when rAF stalls | `frame`, `:3452` |
-| Never freeze | Every frame is wrapped in try/catch; a NaN camera resets to wide | `loop`, `stepCamera` |
-| Bounded counts | ≤80 figures, ≤30 wet prints, ≤16 sprite shots, ≤256 emote checks, ≤8 bubbles | various |
-| Loop resolution | The 4K light loop must match the 4K base (exact complement); chosen from the window size before the stage scale is known | `setupArt` |
-| Memory/decode | `maxres=1080` keeps 1080p art and loops even at 1440p/zoom | `MAXK` |
-| Vehicle swaps | A new sprite set is decoded before the old one goes (no blank frame); light variants are preloaded | `vehSprites` |
-| Control posts | One state post at a time with a 3.5 s timeout | `postState` |
-
-Note `AGENTS.md`: performance fixes must not lower the full render resolution.
-
-**Debug helpers**
-
-| Helper | Use |
-|---|---|
-| `raintune=1` | slider for the extra-rain fall speed (shows "(weather)" while following the weather) |
-| `weather=<x>` | run the weather clock faster |
-| `morerain=1-4`, `rainspeed=`, `rainfps=0` | fix the rain style, speed, step rate |
-| `mist=1-4`, `mistgain=` | splash-mist samples |
-| `quit=1` | everyone in line gives up (tests the bus-home path) |
-| `janidle=<s>` | shorter janny idle time |
-| `layout=<n>`, `art=flat`, `artdir=`, `loop=0`, `loop2x=0` | art and layout fallbacks |
-| `director=0`, keys F/R/W/D | camera |
-| Console messages | `[lobby] frame`, `[lobby] control`, `[lobby] mist passes missing`, `[lobby] extra rain: passes missing`, `[lobby] <canvas>: no WebGL`; `[cinema] N square emotes kept off chatters` |
-| `SB.say(nick, text, features)` | injects a fake chat message from the console (`core.js:576`). Synthetic chat is not allowed for showing or QA (`AGENTS.md`); use real chat with `everyone=1` |
-
----
-
-## 9. How to change common things
-
-Make the change in `lobby-qa.html` first, check it with real chat (`?everyone=1`), then bring it to
-`lobby.html` (back that up first).
-
-### Add or move a talk spot
-
-1. Edit `SPOTS` in `setupLayout3` (`lobby.html:3181-3186`) for layout 3, or `HANGOUTS` (`:3025`) for the base
-   lobby spots. Each entry is `{ c: [u, v], r }`.
-2. Walkers walk in **straight lines** from wherever they are to `c + RING × r` and back. Nothing avoids props.
-   Keep the spot and the lines to it clear of counters, the rope lane (`L.lane = [5.2, 7.15, 9.25, 7.65]`), the
-   bench, the arcade and the snack partition.
-3. Corridor spots must stay in front of the walking line (`v < ~1.6`). Behind it, the snack bar's back wall hides
-   the floor and people look like they stand on the wall (owner, 05 Nov).
-4. The stop chance per kind is `HANG_P`. A new *kind* also needs a `hangOut(w, '<kind>')` call in a route.
-5. If a janny spot is affected, check `JAN_SPOTS` (routes go via `HUB [8.6, 6.6]`).
-
-### Add a URL option
-
-1. Read it once near the code it controls, clamped:
-   `const FOO = clamp(Number(q.get('foo')) || DEFAULT, MIN, MAX);` (`q` is the page's `URLSearchParams`).
-   For on/off flags use `q.get('foo') === '1'` or `q.has('foo')`, as the existing ones do.
-2. Add it to the header comment at the top of the page and to the table in section 2 of this doc.
-3. Options read in `shared/*.js` affect every page that loads them. Check with whoever is working on the
-   auditorium before adding one there.
-
-### Swap the art pack (`artdir`)
-
-For changes to an individual prop, start with the [Blender and ImageGen prop redesign workflow](art-pipeline.md#lobby-and-auditorium-prop-redesigns).
-
-- Try a pack with `?artdir=<folder>` (under `roxy3d/`). It needs `manifest.json` with `bg` or `base` and an
-  `occluders` array. Missing optional parts just switch features off.
-- The manifest's `layout` picks `LAYOUTS[n]`. Staff, queue, door and talk-spot positions are in the page, not the
-  manifest, so a pack with a different floor plan needs matching `LAYOUTS` / `DOORS` / `SPOTS` edits.
-- Mist and extra-rain passes come from `mistdir` (default: the pack's own maps for `out10t`; `out10mist` for another `artdir`), separately from `artdir`. The retired packs (`out10s`, `out10ps`, `out10r`, `out10mist`, `out10m`, `out10l`, `out10p`) left the repo on 29 Nov 2026; restore one from git history to compare.
-- To make a new pack the default, change the `'out10'` fallback in `ART` (`:202`) and update the file list in
-  `package/art.js`. The promote steps (stage, verify, back up) are in [art-pipeline.md](art-pipeline.md). Art files
-  are byte-exact; don't re-save them.
-
-### Adjust the rain
-
-| Want | Change |
-|---|---|
-| Heavier/lighter overall | `moreraingain=` (URL), or `RAIN2_GAIN` default |
-| A state's mix or speed | the `WEATHER` table (`:2724`): `[fine, near, curtains, crowns, speed]` |
-| How often states come up | `WEATHER_ODDS` |
-| Hold / crossfade times | `w.hold = rand(40, 120)`, `w.fadeT = rand(12, 20)` in `stepWeather` |
-| Streak look (width, length, density, base speed) | `streaks(...)` calls in `RAIN2_FS` `main()` |
-| Where the extra rain may fall | the mask build in the `RAIN2` loader (`:2760-2793`): roof polygon, dry strip u 13-15.6 |
-| The baked rain itself | it's in `light_loop` / `rain_fg`; that needs a re-render (see art-pipeline.md) |
-| The fallback 2D rain | `drops` and `drawRain` (`:2507-2537`) |
-
-### Move staff, counters or the queue
-
-Edit `LAYOUTS[3]` (it extends `LAYOUTS[2]`, `:240-261`): `windows`, `slot(i)`, `queueEntry`, `lane`, `qmax`,
-`snack`, `staff`, `toSnack`, `fromSnack`, `toGate`, `gateIn`, `gateSlots`, `bench`. Keep them in step with the
-render, since the manifest's `staff_positions` / `queue` are not read.

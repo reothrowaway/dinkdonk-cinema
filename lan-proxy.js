@@ -8,7 +8,7 @@
 // remove, reset). Now only GET/HEAD pass, and of /ctl/ only the command stream to watching screens (GET /ctl/events);
 // the check uses the path the server routes on, and only the chat WebSocket passes (audit 15 Nov 2026).
 // --control passes everything, as before (e.g. control.html on your own phone over Tailscale).
-// Then open  http://<lan>:18780/auditorium.html?everyone=1&relay=<lan>:18780  on the phone.
+// Then open  http://<lan>:18780/cinema-3d.html?everyone=1&room=aud&relay=<lan>:18780  on the phone.
 'use strict';
 const http = require('node:http');
 const net = require('node:net');
@@ -86,5 +86,5 @@ server.on('request', (req) => { if (req.socket.remoteAddress !== lan) console.lo
 
 server.listen(PORT, lan, () => {
   console.log(`LAN proxy on http://${lan}:${PORT}/`);
-  console.log(`Phone: http://${lan}:${PORT}/auditorium.html?everyone=1&relay=${lan}:${PORT}`);
+  console.log(`Phone: http://${lan}:${PORT}/cinema-3d.html?everyone=1&room=aud&relay=${lan}:${PORT}`);
 });

@@ -5,17 +5,14 @@ here. Read this file first, then the doc in `docs/` for the area you're touching
 
 ## What this is
 
-DinkDonk Cinema is a set of browser pages that run as **OBS browser sources** while the streamer waits for (and
-runs) a DinkDonk movie night. People in Destiny.gg (DGG) chat become small walkers wearing their emote.
+DinkDonk Cinema runs as one 3D OBS browser source. Destiny.gg (DGG) chatters become walkers wearing their emotes.
 
 | Scene | File | Art |
 |---|---|---|
-| **Both rooms, live since 17 Dec 2026**: one three.js 3D world (lobby, auditorium and the flight between them in one OBS browser source; owner, 17 Dec 2026: "promote this to the actual live thing") | `cinema-3d.html` | `roxy3d/three/` art pack v1 (`package/three-v1.sha256`, 372 files; `p63/lobby.glb` in Git LFS). OBS collection "Moobies 1440p 3D" (one source over Film screen (src)); the two pages below are retired (see "2D is retired" below; the original two-source collection is untouched). Christmas only so far |
-| Lobby (main screen): a pre-rendered isometric late-90s cinema on a rainy night | `lobby.html` | The dark magenta/cyan "moody lobby" (Brief 104, 18 Nov 2026), the only lobby since 28 Nov 2026: `roxy3d/out10t/` (base, mist maps) with its layer packs `out10tps/` (jukebox tubes, TV glow), `out10tm/` (street marquee), `out10tl/` ("Dear Leader" poster), `out10tpoll/` (the Blender poll screen and projector, 29 Nov 2026). The old normal look (`out10s` and its packs) was retired 28 Nov and removed from the repo, the zip and the hosted edition 29 Nov 2026 (git history keeps it) |
-| Auditorium: seats, lights down and up, the film pinned onto the big screen | `auditorium.html` | `roxy3d/qa11/` (draft 14 = draft 13 + the entrance corridor) |
+| Lobby, flight and auditorium (live since 17 Dec 2026) | `cinema-3d.html` | `roxy3d/three/` v1, 372 files in `package/three-v1.sha256`, lobby GLB in Git LFS. Christmas only. |
 
-`roxy.html` and `roxy-qa.html` are **redirect stubs** left over from the old name. Never edit them, and never put
-code in them. The `roxy3d/` folder keeps its old name on purpose: briefs, scripts and paths depend on it.
+Use the owner's "Moobies 1440p 3D" collection with one source above Film screen (src).
+The servers redirect old links. Keep the `roxy3d/` name because scripts and paths depend on it.
 
 Docs: [docs/README.md](docs/README.md) (index), [docs/owner-workflow.md](docs/owner-workflow.md) (how the owner
 uses it), [docs/lobby.md](docs/lobby.md), [docs/auditorium.md](docs/auditorium.md),
@@ -27,8 +24,8 @@ uses it), [docs/lobby.md](docs/lobby.md), [docs/auditorium.md](docs/auditorium.m
 node standby-server.js            # serves this folder on http://127.0.0.1:18770 (start-all.bat starts the services; it never opens OBS or the control panel)
 ```
 
-- Lobby: `http://127.0.0.1:18770/lobby.html?everyone=1`
-- Auditorium: `http://127.0.0.1:18770/auditorium.html?everyone=1`
+- Lobby: `http://127.0.0.1:18770/cinema-3d.html?everyone=1`
+- Auditorium: `http://127.0.0.1:18770/cinema-3d.html?everyone=1&room=aud`
 - Control panel: `http://127.0.0.1:18770/control.html`
 
 Chat comes from a local DGG relay on `ws://127.0.0.1:18765`, which is not part of this repo. If the relay is
@@ -39,8 +36,8 @@ to fill it, and look at it (screenshot) and at the browser console (it should sh
 
 ## Hard rules
 
-1. **Live vs QA copies.** `lobby.html` and `auditorium.html` are what OBS shows on stream. Try risky or
-   experimental work in `lobby-qa.html` or `auditorium-qa.html` first. Back up a live file before replacing it.
+1. **Live vs QA copies.** OBS shows `cinema-3d.html`. Try risky or experimental changes in an isolated
+   QA copy or worktree on your assigned ports. Back up live files before replacing them.
 2. **Real chat only.** Show and test scenes with `?everyone=1`. Never use `?demo=1` (scripted fake chatters) or
    synthetic chat floods. That applies to screenshots, QA and performance runs.
 3. **Keep the full render resolution.** The 1920x1080 layout, the 2x art and the canvases sized to
@@ -78,9 +75,8 @@ to fill it, and look at it (screenshot) and at the browser console (it should sh
    Open or copy one of those files only when the owner asks for that exact file. Keep it out of this public repo
    unless the owner explicitly asks to commit that file and it meets the requirements above.
 11. **Git.** Owner, 13 Nov 2026: a finished, checked change goes everywhere in the same turn (see "Shipping"
-    below); half-done work is not committed. Auditorium art in `roxy3d/qa11/` is ignored as a folder;
-    add exactly the files the page loads with the recipe in [README.md](README.md). Draft, QA and old pack folders
-    stay local.
+    below). Half-done work is not committed. Keep drafts, QA and old packs local. Only the two layout JSON
+    files listed by `package/art.js` are tracked in the ignored `roxy3d/qa11/` folder.
 
 ## How the owner likes to work
 
@@ -294,7 +290,7 @@ From the owner, 7-18 Nov 2026. They apply to every agent.
 - Check the baseline against what a normal scene should look like (people outside, chatting, at the jukebox), using
   a page that has been open a while and the room record (`/ctl/room-state`, `/ctl/room-roster`). Fix causes, not
   symptoms.
-- After any change to a transition (`shared/transition*.js`, the fly-through), record it in the portable QA OBS
+- After any change to a transition (`shared/three-flight.js`, the fly-through), record it in the portable QA OBS
   (`roxy3d/qa-night/obs-portable`) with real chat and give the owner the video. Never touch the owner's live OBS.
 - **No videos for the owner anymore** (owner, 19 Dec 2026: "no need for videos anymore btw"). Show results as
   screenshots instead; record a video only if he asks for one. When he does:
@@ -307,20 +303,17 @@ From the owner, 7-18 Nov 2026. They apply to every agent.
 - Each room’s control-panel card has a default-on automatic event switch, a dropdown of its released performances and a **Run event** button. The director can run one selected show with Auto off and respects the route and room phase. Automatic matchups require the matching emotes. For a manually requested PEPE vs. YEE or Quickdraw, fill missing roles using distinct active chatters’ names, with temporary costumes or performers. Keep PEPE vs. YEE and other standalone timed skits in the room director’s rotation. Black Hole cries, Infinity Foyer and poster remarks use the lobby’s normal incoming chatter-message path and speech queue.
 - The lobby and auditorium render their cinema filters in the page. Use the original OBS shader captures in
   `concepts/vaporwave/index.html` and the **DinkDonk Cinema Looks QA** collection as visual references.
-  Promote page looks to the QA pages and events to the QA room. Identify which events run on the timer.
+  Promote page looks to an isolated QA copy and events to the QA room. Identify which events run on the timer.
 - In the live Lobby and Auditorium, each room's Cinema filters dropdown can hold any of the thirteen looks or
   switch them off. **Filters are off by default** (owner, 17 Dec 2026: "the filter should be turned off by default"):
   Filter = Off and Change automatically = off. The director, when switched on, changes the look every 30 seconds. Test manual selection,
-  independent room settings, and the auditorium's keyed film cutout when changing those controls.
+  independent room settings, and the auditorium's transparent film cutout when changing those controls.
 
 ### Design and content
-- **2D is retired** (owner, 18 Dec 2026: "the main point of doing this 3D conversion was that we no longer use the 2D
-  part of the scene. It shouldn't even be on the actual zip on the server or anywhere anymore ... we're just going 3D
-  from now on ... just using the 2D as a reference"). The 3D world never switches to the 2D pages (only `?fallback=2d`
-  does). The 2D pages and art stay in the repo as a reference for the look, not a target to copy one to one. Review and
-  QA judge the 3D world on its own; don't critique the 2D rooms. Taking 2D out of the zip and the hosted edition needs a
-  trace of what the 3D page itself loads: it still reads `auditorium.html` (its UI template) and parts of the old lobby
-  packs.
+- **3D only** (owner, 18 Dec 2026, superseded 20 Dec 2026: "3d version should be the only one").
+  The 2D pages were deleted on 20 Dec 2026. Git history before the change keeps them. Review both rooms
+  in the 3D world. Never restore a 2D fallback or include retired pages and plates in either build.
+  Preserve the sprite sheets, seat data and camera tracks still used by 3D under their original names.
 - Any new design starts with a Google Images search of the owner's exact wording; use the results as reference.
 - Improvements should add life (people, staff, small motion, chat reactions), not lighting or polish. The auditorium
   is "just a cinema": only what a real audience or staff would do.
@@ -340,8 +333,8 @@ that made the art up to Brief 88; read "Codex" there as "the render agent".
 
 | Path | What |
 |---|---|
-| `lobby.html`, `auditorium.html` | live scenes |
-| `lobby-qa.html`, `auditorium-qa.html`, `control-qa.html` | QA copies |
+| `cinema-3d.html` | One live 3D world, lobby and auditorium |
+| `shared/three-*.js`, `shared/three-aud-template.html` | Renderer, flight, auditorium UI and simulation |
 | `control.html` | control panel (scene, director, commands) |
 | `shared/` | `core.js` (SB: stage, chat, emotes, chat tokens), `cinema.js` (walkers), `live.js`, `emote-facing.json` |
 | `standby-server.js` | local server (static files, video byte ranges, control events, DGG/dinkdonk data) |
@@ -352,4 +345,4 @@ that made the art up to Brief 88; read "Codex" there as "the render agent".
 | `web/` | hosted edition, live at https://2-29-56-208.sslip.io (see web/README.md) |
 | `roxy3d/` | art: briefs, notes, Blender scripts and `.blend` files, packs, cloud render helper |
 | `intro-dinkdonk/` | the DINK DONK intro video |
-| `hall-*.html`, `cinema-*.html`, `0*-*.html`, `concepts/` | earlier concepts (not live) |
+| `hall-*.html`, other `cinema-*.html`, `0*-*.html`, `concepts/` | earlier concepts (not live) |

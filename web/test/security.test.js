@@ -208,7 +208,25 @@ async function httpStatus(pathname, k) {
   await r.arrayBuffer();
   return r.status;
 }
-const PROTECTED_HTTP = ['/api/room', '/ctl/settings', '/ctl/room-state', '/ms/state.json', '/dd/poll-script.user.js', '/control.html', '/control-qa.html', '/auditorium.html', '/cinema-3d.html'];
+const PROTECTED_HTTP = ['/api/room', '/ctl/settings', '/ctl/room-state', '/ms/state.json', '/dd/poll-script.user.js', '/control.html', '/shared/three-aud-template.html', '/control-qa.html', '/auditorium.html', '/cinema-3d.html'];
+
+test('old room links keep the room key and viewer options on the way to the 3D world', async () => {
+  for (const path of ['/', '/index.html', '/lobby.html', '/lobby-qa.html', '/roxy.html', '/roxy-qa.html',
+    '/auditorium.html', '/auditorium-qa.html', '/control-qa.html']) {
+    const response = await fetch(base + path + '?k=' + ROOM_A + '&everyone=1&tag=a%2Bb', { redirect: 'manual' });
+    assert.equal(response.status, 302);
+    const target = new URL(response.headers.get('location'), base);
+    assert.equal(target.origin, base);
+    assert.equal(target.pathname, path === '/control-qa.html' ? '/control.html' : '/cinema-3d.html');
+    assert.equal(target.searchParams.get('room'), path.startsWith('/auditorium') ? 'aud' : null);
+    assert.equal(target.searchParams.get('k'), ROOM_A);
+    assert.equal(target.searchParams.get('everyone'), '1');
+    assert.equal(target.searchParams.get('tag'), 'a+b');
+  }
+  const template = await (await fetch(base + '/shared/three-aud-template.html?k=' + ROOM_A)).text();
+  assert.match(template, /id="stage"/);
+  assert.doesNotMatch(template, /<script/i);
+});
 
 test('issued room keys open the protected HTTP and WebSocket paths', async () => {
   for (const p of PROTECTED_HTTP) assert.equal(await httpStatus(p, ROOM_A), 200, `${p} with an issued key`);
