@@ -7867,7 +7867,7 @@ void main() {
     return [target + (ch + tmp) * e, (v - o * tmp) * e];
   }
   function startFollow(w) {
-    if (threeWorld?.flight?.row) return;
+    if (threeWorld?.flight?.row || CITY) return;   // City view: follows pause until it is switched off
     if (!w || w.gone || w.removing) return;
     director.spot = null;
     director.follow = { w, since: performance.now(), lx: null, ly: null, ax: 0, ay: 0, tx: null, ty: null, endAt: 0 };
@@ -8110,6 +8110,16 @@ void main() {
   // The wide shot's own zoom (owner, 11 Nov 2026): 1 = the whole scene, more = the wide shot sits that much closer,
   // on the same centre. ?widezoom=<1-1.6>, live from the panel ("Wide shot zoom").
   let WIDE_Z = clamp(Number(q.get('widezoom')) || 1, 1, 1.6);
+  // City view (owner, 20 Dec 2026, queue 109): a lasting toggle on the Lobby card. The camera pulls back until the
+  // lobby fills about 5% of the screen (height x3.6 from the wide shot) and stays there; follows pause until it is
+  // switched off. ?city=1 starts with it on, ?cityz=<0.15-1> sets the zoom (default 1/3.6).
+  let CITY = q.get('city') === '1';
+  const CITY_Z = clamp(Number(q.get('cityz')) || 1 / 3.6, 0.15, 1);
+  function setCity(v) {
+    CITY = v === true || v === 1 || v === '1' || v === 'true';
+    if (CITY) { endFollow(); director.spot = null; }
+  }
+  window.__cityView = () => ({ on: CITY, z: +cam.z.toFixed(3), target: CITY_Z });
   let MQ_FADE = q.get('mqfade') === '0' ? 0 : q.has('mqfade') ? clamp(Number(q.get('mqfade')) || 0.75, 0, 1) : 0.75;
   const reducedMotion = matchMedia('(prefers-reduced-motion: reduce)');
   function stepCamera(dt) {
@@ -8197,20 +8207,22 @@ void main() {
         }
       }
     }
-    const stallShot = !away && f && f === gag?.shot && gag.arrived === 2;
+    if (CITY && !away) { tx = 960; ty = 540; tz = CITY_Z; }   // City view holds over shows and follows
+    const stallShot = !CITY && !away && f && f === gag?.shot && gag.arrived === 2;
     cam.stallLift = (cam.stallLift || 0) + ((stallShot ? 1 : 0) - (cam.stallLift || 0)) * (1-Math.exp(-dt*3));
     if (stallShot) {
       const [ax,ay]=screenOf(gag.a), [bx,by]=screenOf(gag.b);
       tx=(ax+bx)/2; ty=(ay+by)/2-55; tz=Math.max(tz,2.38);
     }
     // the view never leaves the stage (with fit=cover only the cropped middle is on screen: its half size)
-    const fit = (c, half, size) => clamp(c, half, size - half);
+    const fit = (c, half, size) => half * 2 >= size ? size / 2 : clamp(c, half, size - half);   // (wider than the stage: centred)
     const [vx0, vy0, vx1, vy1] = view();
     const hw = (vx1 - vx0) / 2;
     const hh = (vy1 - vy0) / 2;
     tx = fit(tx, hw / tz, 1920);
     ty = fit(ty, hh / tz, 1080);
-    [cam.z, cam.vz] = damp(cam.z, cam.vz, tz, kind ? .78 : 1.5, dt);
+    // the pull back to City view and the push back in take about 3-4 s (owner's storyboard)
+    [cam.z, cam.vz] = damp(cam.z, cam.vz, tz, CITY || cam.z < 0.97 ? 1.6 : kind ? .78 : 1.5, dt);
     [cam.x, cam.vx] = damp(cam.x, cam.vx, tx, f || kind ? 0.75 : 1.4, dt);
     [cam.y, cam.vy] = damp(cam.y, cam.vy, ty, f || kind ? 0.75 : 1.4, dt);
     cam.x = fit(cam.x, hw / cam.z, 1920);
@@ -8297,6 +8309,7 @@ void main() {
     mist: { get: () => MIST, set: (v) => setMist(v) },
     mistgain: { get: () => MIST_GAIN, set: (v) => setMist(undefined, v) },
     widezoom: { get: () => WIDE_Z, set: (v) => { WIDE_Z = clamp(Number(v) || 1, 1, 1.6); } },
+    cityview: { get: () => CITY, set: (v) => setCity(v) },
     names: { get: () => NAMES, set: (v) => { NAMES = NAME_MODES.includes(v) ? v : 'always'; } },
     seethru: { get: () => MQ_FADE, set: (v) => { MQ_FADE = clamp(Number(v), 0, 1); if (!Number.isFinite(MQ_FADE)) MQ_FADE = 0.75; } },
     marquee1: { get: () => MARQ.custom[0], set: (v) => { MARQ.custom[0] = mqClean(v); showMarquee(); } },
