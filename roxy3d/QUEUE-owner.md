@@ -689,3 +689,5 @@ onto real walls; ripples read as ring outlines in a still - check they stay soft
     rest should be removed". Weather > Snowfall offers exactly Snow (today's Steady snow), Snowstorm and Blizzard;
     Light flurries, Big wet flakes, Follows the weather and Off go. Saved panels holding a removed value fall back
     to Snow. Claude, after job 99 is merged.
+    STATUS 20 Dec 2026 (Claude): 119 (Blizzard = draft 03 Wind-carved, measured within 3 RGB levels of the draft) and
+    120 (Snowfall: Snow, Snowstorm, Blizzard only) LIVE everywhere.
