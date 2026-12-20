@@ -681,3 +681,9 @@ onto real walls; ripples read as ring outlines in a still - check they stay soft
     everything. It should differ by terrain (street vs roofs vs the rest). Astra makes 5 drafts of how Blizzard
     could look on the lobby scene; the owner picks one before anything is built.
     Owner picked draft 03 "Wind-carved" ("I like 3"); Astra job 99 builds it.
+    Owner 20 Dec 2026 (going afk): "only pass when it looks almost exactly like the imagegen and ship it". Review bar
+    for job 99: the built Blizzard must look almost exactly like draft 03 (scene geometry and signs stay as live).
+120. Owner 20 Dec 2026: "you will only leave 3 weather effects, the normal snow, the snowstorm and the blizzard, the
+    rest should be removed". Weather > Snowfall offers exactly Snow (today's Steady snow), Snowstorm and Blizzard;
+    Light flurries, Big wet flakes, Follows the weather and Off go. Saved panels holding a removed value fall back
+    to Snow. Claude, after job 99 is merged.
