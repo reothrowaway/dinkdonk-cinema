@@ -551,7 +551,7 @@
   let K = 0.7071067811875, OX = 890, OY = 370;
   const P = (u, v, z) => [OX + (u - v) * 60 * K, OY + ((u + v) * 30 - z) * K];
   let EH = 31.5;    // emote height: 90% of the lobby's 50 px, scaled with this camera
-  let MAXW = 47;
+  let MAXW = 75.6;   // 2.4 x EH: wide emotes keep the full height up to 2.4:1 (owner, 20 Dec 2026, queue 96; was 1.48:1)
 
   // seat geometry from the draft reports: cushion anchor tier+36, back top tier+62 at v+0.29
   // the sitter is drawn a little back from the seat line, so the head sits centred over its own backrest
@@ -620,7 +620,7 @@
     document.documentElement.classList.toggle('film-aperture', aperture);
     CinemaPageLook.setFilmAperture(aperture);
     syncScreenKey();
-    const parent = aperture ? nameLayer : $('stage');
+    const parent = aperture && !shotsActive ? nameLayer : $('stage');   // (a shot hides the names layer; bubbles stay)
     if (bubLayer.parentNode !== parent) {
       parent.appendChild(bubLayer);
       bubbleCamera = null;
@@ -1363,7 +1363,8 @@
   const GOLD_TEST = q.has('goldtest') && q.get('goldtest') !== '0';   // =1: WEOW, =cabge: Cabge (the purple one)
   // 'tint': no rare cell, the face is tinted (DGG's WEOW is one 36x35 picture since Dec 2026, its gold cell at x 166
   // gone; glorp's sheet keeps it): data-tint on the face, CSS above, and the WebGL atlas key 'tint:<kind>:<emote>'
-  const GOLD_X = { WEOW: 'tint', glorp: 166 };
+  // (owner, 20 Dec 2026, queue 99: the sheet's own gold glorp at x 166 is pale next to the tinted WEOW; both tinted now)
+  const GOLD_X = { WEOW: 'tint', glorp: 'tint' };
   // Purple Cabge (owner, 11 Nov 2026), as in the lobby: DGG's purple cabbage (x 42 of the Cabge sheet), 1 in 20.
   const PURPLE_X = { Cabge: 'tint' };   // (was x 42 of the old 84x30 sheet; Cabge is one 36x30 picture since Dec 2026)
   function gild(w) {
@@ -1401,7 +1402,7 @@
     };
   }
   function makeWalker(m) {
-    if (GOLD_TEST && SB.hashHue(m.nick) % 5 === 0) m = { ...m, emote: q.get('goldtest') === 'cabge' ? 'Cabge' : 'WEOW' };
+    if (GOLD_TEST && SB.hashHue(m.nick) % 5 === 0) m = { ...m, emote: { cabge: 'Cabge', glorp: 'glorp' }[q.get('goldtest')] || 'WEOW' };
     const key = m.nick.toLowerCase();
     const rr = seeded(m.seed);
     const el = h('div', 'w');
@@ -2834,7 +2835,8 @@
   function capBubbles() {
     const shown = bubOrder.filter((o) => o.seen);
     // off-view ones (zoomed in, hidden) go first, so the bubble on screen is not dropped for them
-    while (shown.length > 4) { const i = Math.max(0, shown.findIndex((o) => o.bub?.style.visibility === 'hidden')); dropBubble(shown.splice(i, 1)[0]); }
+    // (a screen shot keeps at most 3, subdued: owner, 20 Dec 2026, queue 101)
+    while (shown.length > (shotsActive ? 3 : 4)) { const i = Math.max(0, shown.findIndex((o) => o.bub?.style.visibility === 'hidden')); dropBubble(shown.splice(i, 1)[0]); }
   }
   function dropBubble(w) {
     if (!w.bub) return;
@@ -2875,14 +2877,20 @@
   }
   function placeBubble(w, placed, dt, guests) {
     const b = w.bub;
-    const [x, y] = toScreen(w.bx, w.by);
-    const head = toScreen(w.bx, w.by - w.emH - 13 * K)[1];   // + a walking hop, so the head never pokes into it
+    // During a screen shot (T1/T2/T3) the room is drawn by the shot camera (three-shots.js sets DD_AUD.shotProject):
+    // place the bubble over the speaker in that view (owner, 20 Dec 2026, queue 101).
+    const shot = shotsActive && window.DD_AUD?.shotProject;
+    const seated = (w.emH || 0) * (w.sitting ? SIT_SCALE : 1);
+    const foot = shot ? shot(w.pos, w.lift || 0) : null, top0 = shot ? shot(w.pos, (w.lift || 0) + seated + 13 * K) : null;
+    if (shot && (!foot || !top0)) return;   // (behind the shot camera this frame: leave it where it was)
+    const [x, y] = shot ? foot : toScreen(w.bx, w.by);
+    const head = shot ? top0[1] : toScreen(w.bx, w.by - w.emH - 13 * K)[1];   // + a walking hop, so the head never pokes into it
     const bw = w.bw;
     const bh = w.bh;
     const left = clamp(x - bw / 2, 8, 1912 - bw);
     const coversScreen = (t) => [[left, t], [left + bw, t], [left, t + bh], [left + bw, t + bh], [left + bw / 2, t]].some(([px, py]) => inScreen(px, py));
     const natural = head - bh - 14;
-    const wantBelow = coversScreen(natural);
+    const wantBelow = !shot && coversScreen(natural);
     if (w.bubFresh) { w.below = wantBelow; w.flipT = 0; } else if (wantBelow !== w.below) {
       w.flipT += dt;
       if (w.flipT >= BUB_HOLD) { w.below = wantBelow; w.flipT = 0; }
@@ -3297,7 +3305,8 @@
       // a bubble waits (hidden, clock stopped) while its speaker walks through the tunnel; outside the zoomed-in view
       // it is hidden but its clock runs (the camera can hold on the screen for a whole film): off-view bubbles were
       // clamped into the screen's corner and piled up there (QA 04 Nov)
-      const [vx, vy] = toScreen(x, y - lift);
+      const shot = shotsActive && window.DD_AUD?.shotProject;   // (a screen shot: on screen in the shot's view, queue 101)
+      const [vx, vy] = (shot && shot(w.pos, lift)) || (shot ? [-1, -1] : toScreen(x, y - lift));
       style(w.bub, 'visibility', w.seen && vx > 10 && vx < 1910 && vy > 10 && vy < 1075 ? '' : 'hidden');  // QA perf: cached write
       if (w.seen) w.bubT -= dt;
       if (w.bubT <= 0) dropBubble(w); else { w.bx = x; w.by = y; }   // standing height: hops and the seat bounce no longer bob the bubble
@@ -4233,7 +4242,8 @@
       shotsActive = !!on;
       syncScreenKey();
       bubLayer.style.transition = 'opacity .5s';
-      bubLayer.style.opacity = on ? '0' : '';
+      bubLayer.style.opacity = on ? '.78' : '';   // subdued during the shots (owner, 20 Dec 2026, queue 101; was hidden)
+      screenFill();
       for (const a of shotFades) a.cancel();
       const els = [...document.querySelectorAll('.alamp, #names .beam')];
       shotFades = on ? els.map((el) => el.animate([{ opacity: getComputedStyle(el).opacity }, { opacity: 0 }], { duration: 1500, fill: 'forwards' }))
@@ -4678,7 +4688,7 @@
     if (L) {
       ({ k: K, Ox: OX, Oy: OY } = L.camera);
       EH = 45 * K;
-      MAXW = 66.6 * K;
+      MAXW = 108 * K;   // 2.4 x EH (queue 96)
       treads = L.stairs.treads_v0_v1_zpx_world;
       // Entrance corridor (draft 14, queue 63 A8): the layout's entrance route starts at the corridor's far end. The
       // page keeps that stretch apart (CORRIDOR) and the route itself as it was in draft 13, from the point outside

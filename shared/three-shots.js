@@ -104,8 +104,19 @@ export function connectShots(world,hall,clock=()=>performance.now()) {
     ref.projectionMatrixInverse.copy(frame.projection).invert();
     ref.near=frame.near; ref.far=frame.far;
   }
+  // The page places its chat bubbles with this while a shot plays (queue 101): page units (u, v, zpx) and a rise in
+  // stage px to stage px in this view, or null when behind the camera.
+  const projected=new T.Vector3();
+  let current=null,currentK=1;
+  page.shotProject=(pos,rise=0)=>{
+    if(!current||!shot)return null;
+    const [u,v,h]=pos;
+    projected.set(u,h/Math.sqrt(5400)+rise/(Math.sqrt(5400)*currentK),v).applyMatrix4(current.vp);
+    if(!Number.isFinite(projected.x)||Math.abs(projected.z)>1)return null;
+    return [960*(1+projected.x),540*(1-projected.y)];
+  };
   function finish(wide=false,message='') {
-    gen++;
+    gen++;current=null;
     for (const done of pending.values()) done({ok:false,error:'stopped'});
     state='idle'; note=message; shot=null; index=0; pose=null;
     setCamera(home);
@@ -186,6 +197,7 @@ export function connectShots(world,hall,clock=()=>performance.now()) {
     index=Math.min(track.length-1,Math.round((now-start)*.03));
     const i=shot.endsWith('r')?track.length-1-index:index;
     setCamera(track[i]);
+    current=track[i];currentK=live.layout?.camera?.k||1;
     live.cam={x:960,y:540,z:1};
     const progress=track===paths.T3?(i+1)/track.length:track===paths.T2?0:1;
     pose(live,track[i],paths.T2.at(-1),progress,now);
