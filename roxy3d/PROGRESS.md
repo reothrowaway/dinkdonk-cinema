@@ -6132,3 +6132,19 @@ No shared code edits, speed tests, commit or deployment.
   [Notes and eight labeled comparisons](NOTES-95-owner-batch.md#fix-1--20-dec-2026). Real chat, one muted
   headless Edge at a time, no browser errors. Film refresh failed. Nine JS checks, road geometry, package build
   and all ten ZIP hashes passed. No speed tests, OBS or flight. QA processes stopped. Uncommitted for Claude.
+
+- 20 Dec 2026 (Astra, job 96, queue 118, astra/job94 at 8c5260c1) — Stabilized the auditorium side wall in
+  `shared/three-post.js`. The 210 beveled cloth panels and depth-derived shadows were aliasing across pixels.
+  During camera moves and zooms, sample the lit panel centers and shade grooves according to their projected
+  width. Guard the trim, fire door and decorations. The correction fades out at rest. Same render resolution.
+  [Notes and eleven before/after pairs](NOTES-96-aud-wall.md). Aligned one-pixel pans at 1.055×, 1.92× and
+  3.84× showed less brightness variation. Checked wide and 4× at rest with the house lights up. Real chat,
+  one muted headless Edge at a time. No browser errors. Film refresh failed. JS syntax, package build and ZIP
+  source hash passed. No speed tests, flight, film shots or OBS. QA stopped. Local only, ready for Claude.
+
+- 20 Dec 2026 (Astra, job 96 fix 1, queue 118, astra/job94) — Took both Opus fixes in `shared/three-post.js`.
+  Deepened the moving grooves and eased back to stationary shading over one second with fixed shadow samples.
+  [Numbered frames, pan and zoom stops](NOTES-96-aud-wall.md#fix-1--20-dec-2026). Peak groove edges retained
+  42% and 52% of settled contrast. No observed pop in 26 samples per stop. Repeated the wide-to-close alignment
+  checks. One muted headless Edge, real chat, lights up. No browser errors. Film refresh failed. JS syntax, diff,
+  package build and ZIP source hash passed. No speed tests, OBS or flight. QA stopped. Uncommitted for review.

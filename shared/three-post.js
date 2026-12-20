@@ -88,7 +88,8 @@ export function roomPass(renderer,agx=null,lights=null){
   const grade=new T.ShaderMaterial({
    depthFunc:T.AlwaysDepth,depthWrite:true,
    uniforms:{house:{value:false},agx:{value:agx},lobby:{value:false},core:{value:core.texture},halo:{value:pong.texture},src:{value:hdr.texture},bg:{value:new T.Color()},strength:{value:.26},
-    depthMap:{value:hdr.depthTexture},inv:{value:new T.Matrix4()},occlusion:{value:1},haze:{value:1}},
+    depthMap:{value:hdr.depthTexture},inv:{value:new T.Matrix4()},occlusion:{value:1},haze:{value:1},
+    wallMotion:{value:0},viewToHall:{value:new T.Matrix4()}},
    vertexShader:`varying vec2 coord;
    void main(){coord=uv;gl_Position=vec4(position.xy,0.,1.);}`,
    fragmentShader:`varying vec2 coord;
@@ -96,21 +97,72 @@ export function roomPass(renderer,agx=null,lights=null){
    uniform bool lobby,house;
    uniform vec3 bg;
    uniform float strength;
-   uniform float occlusion,haze;
+   uniform float occlusion,haze,wallMotion;
+   uniform mat4 viewToHall;
    uniform sampler2D depthMap;
    uniform mat4 inv;
    vec3 pointAt(vec2 xy){
     vec4 p=inv*vec4(vec3(xy,textureLod(depthMap,xy,0.).x)*2.-1.,1.);
     return p.xyz/p.w;
    }
-   float contact(){
-    vec3 p=pointAt(coord);
-    vec3 dx=dFdx(p),dy=dFdy(p);
-    vec3 n=cross(dx,dy);
-    float radius=clamp(.38/max(.0001,length(dx)),3.,48.);
+   // The side wall is 210 narrow beveled panels.
+   // Resolve the grooves in panel space, where even a subpixel bevel
+   // has continuous coverage. Never sample through the garland or lamps.
+   bool panel(vec3 p){
+    // The stepped backing is at x=0. The fire door is flush with
+    // the front bevels, so exclude its opening and top rail by height.
+    float bottom=abs(p.z-1.65)<.48?2.10:1.85;
+    return p.x>.011 && p.x<.043 && p.y>bottom && p.y<6.709 && p.z>0. && p.z<14.9;
+   }
+   bool clearPanel(vec2 uv){
+    // Cover the bilinear footprint and a one-pixel guard. A bulb can
+    // share an MSAA edge pixel without owning its resolved depth.
+    vec2 size=vec2(textureSize(src,0));
+    vec2 center=floor(uv*size-.5)+1.;
+    for(int i=0;i<4;i++){
+     vec2 offset=3.*(vec2(i%2,i/2)-.5);
+     vec3 q=pointAt((center+offset)/size);
+     if(!panel((viewToHall*vec4(q,1.)).xyz))return false;
+    }
+    vec2 pixel=(floor(uv*size)+.5)/size;
+    return panel((viewToHall*vec4(pointAt(pixel),1.)).xyz);
+   }
+   float resolvePanels(vec3 p,inout vec3 color){
+    if(wallMotion<=0.)return 0.;
+    vec3 local=(viewToHall*vec4(p,1.)).xyz;
+    // Intersect the ray with the cloth fronts. Unlike the depth of a
+    // resolved MSAA sample, this coordinate is smooth across each seam.
+    vec3 ray=mat3(viewToHall)*(inv[2][3]==0.?vec3(0.,0.,-1.):p);
+    float pitch=14.9/210.;
+    vec2 front=local.zy+(.032-local.x)*ray.zy/min(-.001,ray.x);
+    float u=front.x/pitch;
+    vec2 grad=vec2(dFdx(u),dFdy(u));
+    // Stay at the same height on the wall across the stepped lower trim.
+    vec2 tangent=vec2(dFdy(front.y),-dFdx(front.y));
+    float rate=dot(grad,tangent);
+    if(ray.x>=-.001||abs(rate)<1.e-7||!panel(local))return 0.;
+    float width=length(grad);
+    vec2 stepUV=tangent/(rate*vec2(textureSize(src,0)));
+    float f=fract(u+.5);
+    vec2 left=coord-f*stepUV,right=left+stepUV;
+    if(!clearPanel(left)||!clearPanel(right))return 0.;
+    vec3 a=textureLod(src,left,0.).rgb,b=textureLod(src,right,0.).rgb;
+    // The dark side of the roundover lies just past the joint.
+    float d=abs(fract(u+.44)-.5);
+    float r=sqrt(.0036+.39*width*width);
+    // At 5 to 6 pixels per panel the footprint dilutes the dark edge
+    // most visibly. Deepen it without reintroducing sampled bevels.
+    float depth=mix(.058,.067,smoothstep(.08,.18,width));
+    float groove=exp(-.5*d*d/(r*r))*depth/r;
+    // Retain the bevel shadow lost by sampling the centers at close zoom.
+    float shade=mix(.932,1.,smoothstep(.15,.32,width));
+    // Restore the light removed by the deeper shadow across one pitch.
+    shade*=1.+4.*(depth-.055);
+    color=mix(a,b,f)*(1.-groove)*shade;
+    return wallMotion;
+   }
+   float contact(vec3 p,vec3 n,float radius){
     float sum=0.;
-    if(dot(n,n)<1.e-14||length(p)>200.)return 1.;
-    n=normalize(n);
     vec2 dir=vec2(1.,0.);
     for(int i=0;i<32;++i){
      dir=mat2(-.73737,.67549,-.67549,-.73737)*dir;
@@ -119,6 +171,25 @@ export function roomPass(renderer,agx=null,lights=null){
      sum+=max(0.,dot(n,v)/len-.09)*(1.-smoothstep(.2,.8,len));
     }
     return max(.33,1.-occlusion*sum/11.);
+   }
+   vec3 shadedSurface(vec3 p,vec3 color){
+    vec3 dx=dFdx(p),dy=dFdy(p);
+    vec3 n=cross(dx,dy);
+    vec3 moving=color;
+    float wall=resolvePanels(p,moving);
+    if(dot(n,n)<1.e-14||length(p)>200.)return color;
+    float radius=clamp(.38/max(.0001,length(dx)),3.,48.);
+    if(wall<=0.)return color*contact(p,normalize(n),radius);
+    // Keep a constant shadow footprint on the plane while moving.
+    vec3 face=vec3(viewToHall[0].x,viewToHall[1].x,viewToHall[2].x);
+    float px=2.*inv[0][0]*(inv[2][3]==0.?1.:-p.z)/float(textureSize(src,0).x);
+    moving*=contact(p,face,clamp(.38*abs(face.z)/px,3.,48.));
+    if(wall>=1.)return moving;
+    // Only the settling wall needs both endpoints. Interpolating the
+    // sample radius or normal would move shadows after the camera stops.
+    vec3 still=color*contact(p,normalize(n),radius);
+    vec3 blend=mix(sqrt(max(still,vec3(0.))),sqrt(max(moving,vec3(0.))),wall);
+    return blend*blend;
    }
    vec3 gather(float level){
     vec3 c=textureLod(src,coord,level).rgb;
@@ -157,7 +228,8 @@ export function roomPass(renderer,agx=null,lights=null){
    void main(){
     gl_FragDepth=texture2D(depthMap,coord).x;
     vec4 pixel=textureLod(src,coord,0.);
-    if(lobby)pixel.rgb=wideResolve(pixel.rgb);
+    vec3 p=pointAt(coord);
+    pixel.rgb=lobby?wideResolve(pixel.rgb):shadedSurface(p,pixel.rgb);
     vec3 glow=lobby
       ? texture2D(halo,coord).rgb*.19+texture2D(core,coord).rgb*.47+streaks()
       : .24*gather(2.)+.34*gather(3.)+.26*gather(4.)+.16*gather(5.);
@@ -166,7 +238,7 @@ export function roomPass(renderer,agx=null,lights=null){
       // of the old broad fill for bounce on the fabrics.
       glow=.36*glow+texture2D(core,coord).rgb*2.35+texture2D(halo,coord).rgb*.53;
     }
-    gl_FragColor=vec4(pixel.rgb*(lobby?1.:contact())+glow*strength,1.);
+    gl_FragColor=vec4(pixel.rgb+glow*strength,1.);
     if(lobby){
      // Blender 5.2.3 display transform sampled on a 64^3 RGB lattice.
      // Each blue slice occupies 64 rows. Interpolate between adjacent slices.
@@ -178,7 +250,7 @@ export function roomPass(renderer,agx=null,lights=null){
     }else{
      #include <tonemapping_fragment>
     }
-    gl_FragColor.rgb+=bg*(lobby?max(1.-pixel.a,smoothstep(64.,95.,-pointAt(coord).z)*haze):max(0.,1.-pixel.a));
+    gl_FragColor.rgb+=bg*(lobby?max(1.-pixel.a,smoothstep(64.,95.,-p.z)*haze):max(0.,1.-pixel.a));
     #include <colorspace_fragment>
    }`
   });
@@ -188,6 +260,28 @@ export function roomPass(renderer,agx=null,lights=null){
   renderer.toneMappingExposure=1;
   renderer.setClearColor(0,0);
   const corridor=new T.Color(0x0a0d10);
+  const lastView=new T.Matrix4(),lastProjection=new T.Matrix4();
+  let hall,tracking=false,lastMove=0;
+  function wallMotion(scene,camera,aud){
+    const u=grade.uniforms;
+    u.wallMotion.value=0;
+    if(!aud){
+      tracking=false;
+      return;
+    }
+    hall??=scene.getObjectByName('audRoot');
+    if(!hall)return;
+    const now=performance.now();
+    if(!tracking)lastMove=-Infinity;
+    else if(!lastView.equals(camera.matrixWorld)||!lastProjection.equals(camera.projectionMatrix))lastMove=now;
+    lastView.copy(camera.matrixWorld);
+    lastProjection.copy(camera.projectionMatrix);
+    tracking=true;
+    // A one-second ease with zero velocity and acceleration at both ends.
+    const t=T.MathUtils.clamp((now-lastMove)/1000,0,1);
+    u.wallMotion.value=1-t*t*t*(10+t*(6*t-15));
+    if(u.wallMotion.value)u.viewToHall.value.copy(hall.matrixWorld).invert().multiply(camera.matrixWorld);
+  }
   const draw=(scene,camera,aud,down,stops=0,part='',ghost=null)=>{
     const lobby=!!agx&&!aud;
     const house=aud;
@@ -225,6 +319,7 @@ export function roomPass(renderer,agx=null,lights=null){
       source=comb.texture;
       draw.ghost={depth:ghostRT.depthTexture,opacity:ghost.opacity};
     }
+    wallMotion(scene,camera,aud);
     grade.uniforms.src.value=source;
     if(lobby||house)blur();
     renderer.setRenderTarget(null);
