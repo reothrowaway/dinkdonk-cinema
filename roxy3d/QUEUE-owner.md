@@ -636,7 +636,8 @@ onto real walls; ripples read as ring outlines in a still - check they stay soft
     page-drawn actor (train, icicles, roof Santa, snowman ...) against the snowfall's draw order and depth.
     Owner, later the same day: the same with the lobby cat and with every walker/emote: "everything is on top of the
     snow". Snow that is nearer the camera must cover whatever is behind it (sprites, emotes, the cat, names stay
-    readable); snow never shows indoors.
+    readable). (The flakes over the lobby carpet in the standee screenshot are fine, owner: that snow falls outside,
+    in front of the entrance glass.)
 112. Owner 20 Dec 2026: one more snowfall kind, "Blizzard" (or "Heavy blizzard"): the Snowstorm he likes, but with
     about 200% more of the fog/haze the storm puts on the street, and that fog everywhere outside, above the
     buildings too, "when you can barely see like 2 feet ahead of you". Panel: Weather > Snowfall gets the new choice.
@@ -656,5 +657,4 @@ onto real walls; ripples read as ring outlines in a still - check they stay soft
     texture edges or lamp arms, whatever they are) without changing the billboards' look. Astra batch.
 117. Owner 20 Dec 2026 (screenshot owner-8.png): remove the cardboard cutout standee in the lobby by the queue ropes
     (dark silhouette, "MIDNIGHT" at the foot): "it doesn't really serve any purpose. It doesn't look good." Like queue
-    98: no hole, no baked shadow left. Note: the same screenshot shows snowflakes over the indoor carpet; check that
-    with 111 (no snow indoors). Astra batch.
+    98: no hole, no baked shadow left. Astra batch.
