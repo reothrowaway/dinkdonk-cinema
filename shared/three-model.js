@@ -704,6 +704,30 @@ export async function createThreeWorld({canvas,q,fail,art,shots,traffic,sirens,w
   })();
   const hallScale=audRoot.getObjectByName('RoomCamera')?.projectionMatrix.elements[5];
   let previousFade;
+  // The fading street marquee renders on its own (three-post.js, queue 97). isolate() hides everything else for that
+  // render (lights stay), solid() gives its own materials their full opacity and depth for it.
+  let ghost=null;
+  const marqueeGhost=(()=>{
+    if(aud||preview||!marquee||q.get('mqghost')==='0')return null;
+    const mats=new Set();
+    marquee.traverse(o=>{for(const m of [o.material].flat())if(m)mats.add(m);});
+    const own=fade.filter(([m])=>mats.has(m));
+    const hidden=[];
+    return {root:marquee,opacity:1,
+      isolate(on){
+        if(!on){for(const o of hidden)o.visible=true;hidden.length=0;return;}
+        for(let node=marquee;node.parent;node=node.parent)
+          for(const o of node.parent.children)if(o!==node&&o.visible&&!o.isLight){o.visible=false;hidden.push(o);}
+      },
+      solid(on){
+        for(const [m,base] of own){
+          const value=on?base:base*this.opacity;
+          m.opacity=value;
+          if(m.uniforms?.alpha)m.uniforms.alpha.value=value;
+          m.depthWrite=on||value>=1;
+        }
+      }};
+  })();
   function draw(cam,scale,t){
     if(lost)return;
     if(flight){
@@ -736,8 +760,14 @@ export async function createThreeWorld({canvas,q,fail,art,shots,traffic,sirens,w
       }
       previousFade=opacity;
     }
-    pass(scene,camera,false,0,flight?.stops,approach?'A':'');
+    ghost=null;
+    if(marqueeGhost){
+      marquee.visible=opacity>0;
+      if(opacity>0&&opacity<1){marqueeGhost.opacity=opacity;ghost=marqueeGhost;}
+    }
+    pass(scene,camera,false,0,flight?.stops,approach?'A':'',ghost);
   }
   return {groundHeight,lights,scene,lobbyRoot,audRoot,aud,housing,uniforms,setLights,flight,get textureBytes(){return library.textureBytes;},
+    get ghost(){return ghost?pass.ghost:null;},
     camera,renderer,controls,draw,update:flight?.update??controls?.update,get lost(){return lost;}};
 }

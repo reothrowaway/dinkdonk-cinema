@@ -1801,10 +1801,11 @@
   // one arrival in five is dressed in WEOW.
   const GOLD_P = q.has('gold') ? clamp(Number(q.get('gold')) || 0, 0, 1) : 1 / 20;
   const GOLD_TEST = q.has('goldtest') && q.get('goldtest') !== '0';
-  const GOLD_TEST_EM = q.get('goldtest') === 'cabge' ? 'Cabge' : 'WEOW';   // ?goldtest=cabge: dressed in Cabge (the purple one)
+  const GOLD_TEST_EM = { cabge: 'Cabge', glorp: 'glorp' }[q.get('goldtest')] || 'WEOW';   // ?goldtest=cabge: dressed in Cabge (the purple one), =glorp: glorp
   // the gold cell in each sheet (glorp: queue 64, L27, same odds as WEOW); 'tint': no rare cell, the face is tinted
   // (DGG's WEOW is one 36x35 picture since Dec 2026, its gold cell at x 166 gone: data-tint, CSS above)
-  const GOLD_X = { WEOW: 'tint', glorp: 166 };
+  // (owner, 20 Dec 2026, queue 99: the sheet's own gold glorp at x 166 is pale next to the tinted WEOW; both tinted now)
+  const GOLD_X = { WEOW: 'tint', glorp: 'tint' };
   // Purple Cabge (owner, 11 Nov 2026: "just like the golden weow, there should be a similar purple cabge"): DGG's
   // Cabge sheet (84x30) holds the green cabbage at 0 and the purple one at x 42. A chatter wearing Cabge is the purple
   // one when the roll is under GOLD_P (1 in 20, as the golden WEOW). Everything the golden one gets (aura, name, the
@@ -1906,8 +1907,10 @@
     w.em?.remove();
     w.footSprite = null;
     w.ground.style.removeProperty('--foot-inset');
-    // wide emotes (wings, banners) are fitted into a max width so they don't dwarf everyone else
-    const MAXW = 74;
+    // wide emotes (wings, banners) are fitted into a max width so they don't dwarf everyone else. Owner, 20 Dec 2026:
+    // 74 px shrank every emote wider than ~1.5:1 to as little as half height; now they keep the full height up to
+    // 2.4:1 and only longer banners get smaller (queue 96).
+    const MAXW = 120;
     const { w: ew, h: eh } = SB.emoteSize(name);
     const e = SB.emoteEl(name, Math.min(EH, MAXW * eh / ew) * (w.emScale || 1));   // fits both max height and max width (emScale: Aristortle is smaller)
     e.classList.add('em');

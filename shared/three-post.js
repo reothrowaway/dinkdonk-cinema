@@ -19,6 +19,29 @@ export function roomPass(renderer,agx=null,lights=null){
   const query=new URLSearchParams(location.search);
   const halfGlow=query.get('halfglow')!=='0', lobbyMips=query.get('lobbymips')==='1';
   const ping=buffer(),pongF=buffer(),pingH=buffer(),pong=buffer(),core=buffer(),glare=new T.Scene();
+  // The street marquee while it fades for a zoom (queue 97, owner 20 Dec 2026: "the layering and also the transparency"
+  // broke). Drawn as one transparent sheet it blended its own inner layers and the walkers, drawn after the room, sat on
+  // top of it. Now it renders solid into its own target, is mixed over the room at its fade level here, and its depth
+  // goes to the crowd, which dims walkers behind it by the same amount (draw.ghost).
+  const ghostRT=new T.WebGLRenderTarget(1920,1080,{type:T.HalfFloatType,samples:4,depthTexture:new T.DepthTexture(1920,1080)});
+  const comb=buffer();
+  const ghostMix=new T.ShaderMaterial({depthTest:false,depthWrite:false,toneMapped:false,
+   uniforms:{scene:{value:hdr.texture},sceneDepth:{value:hdr.depthTexture},ghost:{value:ghostRT.texture},ghostDepth:{value:ghostRT.depthTexture},amount:{value:0}},
+   vertexShader:`varying vec2 coord;
+    void main(){coord=uv;gl_Position=vec4(position.xy,0.,1.);}`,
+   fragmentShader:`varying vec2 coord;
+    uniform sampler2D scene,sceneDepth,ghost,ghostDepth;
+    uniform float amount;
+    void main(){
+     vec4 s=textureLod(scene,coord,0.),g=textureLod(ghost,coord,0.);
+     // only where the marquee is in front of the room (things in front of it keep covering it)
+     float front=step(textureLod(ghostDepth,coord,0.).x,textureLod(sceneDepth,coord,0.).x+1e-6)*amount;
+     float k=clamp(g.a,0.,1.)*front;
+     gl_FragColor=vec4(s.rgb*(1.-k)+g.rgb*front,s.a*(1.-k)+g.a*front);
+    }`});
+  const ghostScene=new T.Scene();
+  ghostScene.add(new T.Mesh(new T.PlaneGeometry(2,2),ghostMix));
+  let source=hdr.texture;
   const blurMaterial=new T.ShaderMaterial({
    depthTest:false,depthWrite:false,toneMapped:false,
    uniforms:{image:{value:null},stepUV:{value:new T.Vector2()},threshold:{value:false}},
@@ -52,7 +75,7 @@ export function roomPass(renderer,agx=null,lights=null){
     for(const radius of [1,2,4,8,16,32]){
       // (stepUV is in texture coordinates, so the tap spacing on screen is the same at either size)
       const across=radius<4?ping:pingH;
-      u.image.value=radius===1?hdr.texture:radius===2?pongF.texture:radius===4?core.texture:pong.texture;
+      u.image.value=radius===1?source:radius===2?pongF.texture:radius===4?core.texture:pong.texture;
       u.threshold.value=radius===1;
       u.stepUV.value.set(radius/w,0);
       renderer.setRenderTarget(across);renderer.render(glare,flat);
@@ -165,7 +188,7 @@ export function roomPass(renderer,agx=null,lights=null){
   renderer.toneMappingExposure=1;
   renderer.setClearColor(0,0);
   const corridor=new T.Color(0x0a0d10);
-  const draw=(scene,camera,aud,down,stops=0,part='')=>{
+  const draw=(scene,camera,aud,down,stops=0,part='',ghost=null)=>{
     const lobby=!!agx&&!aud;
     const house=aud;
     grade.uniforms.haze.value=1-T.MathUtils.smoothstep(camera.position.y,28,40);
@@ -180,6 +203,8 @@ export function roomPass(renderer,agx=null,lights=null){
     bg.multiplyScalar(Math.min(1,renderer.toneMappingExposure));
     grade.uniforms.strength.value=aud ? .26 : lobby ? 1 : .15;
     grade.uniforms.inv.value.copy(camera.projectionMatrixInverse);
+    // ghost: {root, opacity, isolate(on), solid(on)} while the street marquee is partly faded (three-model.js)
+    if(ghost)ghost.root.visible=false;
     renderer.setRenderTarget(hdr);
     // Only the auditorium's gather() reads the HDR mip chain: skip building it for lobby frames (~0.8 ms, Claude,
     // 17 Dec 2026; ?lobbymips=1). Toggled around the draw only, so the target is still allocated with its mips.
@@ -187,6 +212,20 @@ export function roomPass(renderer,agx=null,lights=null){
     if(skipMips)hdr.texture.generateMipmaps=false;
     renderer.render(scene,camera);
     if(skipMips)hdr.texture.generateMipmaps=true;
+    source=hdr.texture;
+    draw.ghost=null;
+    if(ghost){
+      ghostRT.setSize(hdr.width,hdr.height);comb.setSize(hdr.width,hdr.height);
+      ghost.root.visible=true;ghost.isolate(true);ghost.solid(true);
+      renderer.setRenderTarget(ghostRT);renderer.clear();
+      try{renderer.render(scene,camera);}
+      finally{ghost.solid(false);ghost.isolate(false);}
+      ghostMix.uniforms.amount.value=ghost.opacity;
+      renderer.setRenderTarget(comb);renderer.render(ghostScene,flat);
+      source=comb.texture;
+      draw.ghost={depth:ghostRT.depthTexture,opacity:ghost.opacity};
+    }
+    grade.uniforms.src.value=source;
     if(lobby||house)blur();
     renderer.setRenderTarget(null);
     renderer.render(post,flat);

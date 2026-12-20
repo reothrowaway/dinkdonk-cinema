@@ -69,6 +69,9 @@ export async function createLobbyWorld({room,art,world,lights,attach,held,grip,f
     in vec2 sampleAt,pixel,corner;
     uniform bool probe,pin;
     uniform float exposure;
+    // the fading street marquee's own depth and fade level (three-post.js ghost, queue 97): dim what is behind it
+    uniform highp sampler2D ghostDepth;
+    uniform float ghostAmount;
     flat in vec4 item;
     flat in vec3 gain, offsetRGB;
     out vec4 color;
@@ -97,6 +100,7 @@ export async function createLobbyWorld({room,art,world,lights,attach,held,grip,f
       if(item.y>${units.length+2.5})c.a=0.;
       color=c*item.z;
       color.rgb*=exposure;
+      if(ghostAmount>0.&&gl_FragCoord.z>texelFetch(ghostDepth,ivec2(gl_FragCoord.xy),0).x+1e-5)color*=1.-ghostAmount;
     }`);
   gl.linkProgram(program);
   if(!gl.getProgramParameter(program,gl.LINK_STATUS))throw Error(gl.getProgramInfoLog(program));
@@ -106,6 +110,8 @@ export async function createLobbyWorld({room,art,world,lights,attach,held,grip,f
   gl.uniform1i(loc('faces'),0);gl.uniform1i(loc('props'),1);
   gl.uniform1iv(loc('moving[0]'),units);
   const travelling=loc('travelling'),exposure=loc('exposure');
+  const ghostAmount=loc('ghostAmount'),GHOST_UNIT=10;
+  gl.uniform1i(loc('ghostDepth'),GHOST_UNIT);
   let seatAtlas;
   const probe=loc('probe'),pin=loc('pin');
   const stride=21, buffer=gl.createBuffer(), vertices=new Float32Array(4096*4*stride);
@@ -833,6 +839,10 @@ export async function createLobbyWorld({room,art,world,lights,attach,held,grip,f
     gl.uniform3f(right,side.x,side.y,side.z);
 
     gl.uniform1f(lens,away?route.lens:controls.perspective);
+    const ghost=room.ghost,ghostTex=ghost&&renderer.properties.get(ghost.depth).__webglTexture;
+    gl.uniform1f(ghostAmount,ghostTex?ghost.opacity:0);
+    gl.activeTexture(gl.TEXTURE0+GHOST_UNIT);gl.bindTexture(gl.TEXTURE_2D,ghostTex||null);
+    gl.activeTexture(gl.TEXTURE0);
     gl.enable(gl.DEPTH_TEST);gl.depthFunc(gl.LEQUAL);gl.depthMask(false);
     gl.disable(gl.CULL_FACE);
     gl.enable(gl.BLEND);gl.blendFunc(gl.ONE,gl.ONE_MINUS_SRC_ALPHA);
