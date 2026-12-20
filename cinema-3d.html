@@ -787,6 +787,7 @@
         density:()=>Math.max(dpr(),scale*devicePixelRatio*cam.z)
       });
       const room = await initRoom;
+      if (q.get('cityblock') === '1' && room && !room.aud) (await import('./shared/three-city.js')).mountCity(room);
       const modReady = room?.aud ? {
         gpuBusy:()=>false,visible:()=>false,nameWidth:()=>0,stats:()=>({ready:0,people:0})
       } : mod.createLobbyWorld({room,art,world,camEl,lights:glLights,attach:ATTACH,held:HELD,grip:UMB_GRIP,fail:retryWorld,
@@ -8638,7 +8639,10 @@ void main() {
     if (seatSpeakers.size) seatSpeech(dt);
     // Keep the entire speech layer, including fading tails, inside the dark cut.
     const stops = threeWorld?.flight?.stops || 0;
-    if (stops < 0 || bubLayer.style.opacity) bubLayer.style.opacity = stops < 0 ? String(2 ** stops) : '';
+    // City view (owner, 20 Dec 2026: "the chat bubbles need to be hidden"): they fade out on the way out, back in on the way in
+    const cityFade = cam.z < 0.8 ? clamp((cam.z - 0.35) / 0.45, 0, 1) : 1;
+    const bubOp = Math.min(stops < 0 ? 2 ** stops : 1, cityFade);
+    if (bubOp < 1 || bubLayer.style.opacity) bubLayer.style.opacity = bubOp < 1 ? bubOp.toFixed(3) : '';
     showNames();
     layoutBubbles(dt);
     // door sign flash when someone goes in (driven here, not by CSS animations: they stall in throttled sources)
