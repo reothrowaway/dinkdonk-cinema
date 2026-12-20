@@ -1,4 +1,5 @@
 import * as T from 'three';
+import {livingWindows} from './three-windows.js';
 
 // Only the linked winter lobby has these fixtures. Keep the simulation's
 // original clocks and switches, including spontaneous dips and dance beats.
@@ -152,18 +153,25 @@ export function lobbyLights(root,q,art){
     const rigs=new T.Group();
     rigs.name='RoofLamps';rigs.position.y=1.38;
     root.getObjectByName('HouseLights')?.traverse(o=>{
-      if(o.isMesh)split(o,rigs,'LampPart',(x,h,z)=>
+      if(!o.isMesh)return;
+      // D3's flat lampshades sat in front of the glass, covering the
+      // right-hand west column and the smoker. Leave the mullions intact.
+      split(o,null,null,(x,h,z)=>
+        (Math.abs(x+2)<.071&&Math.abs(z-8.768)<.0001&&h>1.11&&h<2.73)||
+        (Math.abs(z-5.9)<.071&&Math.abs(x-22.068)<.0001&&h>2.25&&h<2.37));
+      split(o,rigs,'LampPart',(x,h,z)=>
         Math.min(Math.abs(x-.62),Math.abs(x-2.45))<.108&&h>2.335&&h<2.61&&z>-.222&&z<.012);
     });
     root.add(rigs);
     left=sky&&searchlight(rigs,.629,2.5804,-.0955,360);
     right=sky&&searchlight(rigs,2.4392,2.5802,-.0956,390);
   }
-  let page,curve,loops=[],switches=[];
+  let page,curve,neighborhood,loops=[],switches=[];
   function connect(state,ease){
     page=state;curve=ease;
+    if(state.lifeOn)neighborhood=livingWindows(root,q,state,windows);
     loops=state.loops.filter(l=>/^poster_bulbs_\d+_chase$/.test(l.p.name));
-    switches=state.overlays.filter(o=>o.dip||o.layers[0]?.kind==='window');
+    switches=state.overlays.filter(o=>o.dip);
   }
   function sweep(t){
     return curve(1-Math.abs(1-t%2));
@@ -185,15 +193,11 @@ export function lobbyLights(root,q,art){
     for(const l of loops)posters[Number(l.p.name.split('_')[2])-1]=l.off?-1:l.frame;
     for(const o of switches){
       const dt=Math.max(0,ms-o.at),layer=o.layers[0];
-      if(o.dip){
-        o.alpha=page.dipKeys.findLast(k=>k[0]<=dt/950)?.[1]||0;
-        if(layer.name==='neon_pink_off')dips.x=o.alpha;
-        else dips.y=o.alpha;
-      }else{
-        o.alpha=o.from+(o.to-o.from)*curve(Math.min(1,dt/o.ms));
-        windows[layer.window-1]=o.alpha;
-      }
+      o.alpha=page.dipKeys.findLast(k=>k[0]<=dt/950)?.[1]||0;
+      if(layer.name==='neon_pink_off')dips.x=o.alpha;
+      else dips.y=o.alpha;
     }
+    neighborhood?.(camera);
     if(sky){
       left(-58+36*sweep(ms/13000),camera);
       right(19+36*sweep((ms+5000)/16000),camera);

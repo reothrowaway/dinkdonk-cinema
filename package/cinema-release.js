@@ -11,7 +11,7 @@ const sharedFiles = [
   'page-look.js', 'poll-screen.js', 'room-loading.js', 'room.js',
   'scene-filter-menu.js', 'settings.js', 'three-aud-cards.js', 'three-aud-life.js',
   'three-aud-light.js', 'three-aud-template.html', 'three-aud.js', 'three-crowd.js',
-  'three-events.js', 'three-faces.js', 'three-flight.js', 'three-lights.js',
+  'three-events.js', 'three-faces.js', 'three-flight.js', 'three-lights.js', 'three-windows.js',
   'three-materials.js', 'three-model.js', 'three-poll.js', 'three-post.js',
   'three-preshow.js', 'three-scenery.js', 'three-shots.js', 'three-snow.js',
   'three-traffic.js', 'three-winter.js',
