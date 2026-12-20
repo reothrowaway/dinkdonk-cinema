@@ -555,3 +555,6 @@ onto real walls; ripples read as ring outlines in a still - check they stay soft
     for this before and it never happened (no earlier queue entry found). 3D world: check whether it is in
     `p63/lobby.glb` or drawn by the page (cinema-3d.html `standee(...)`, `glStandee`), and take it out without
     leaving a hole or a baked shadow.
+99. Owner 20 Dec 2026: the golden glorp doesn't glow as much as the golden WEOW; compare the two in the 3D world
+    (both rooms) and make glorp's glow as prominent. Golden looks: `GOLD_X` in cinema-3d.html and
+    three-aud-life.js (WEOW = tint, glorp = its sheet's gold cell at x 166), aura in three-aud-cards.js.
