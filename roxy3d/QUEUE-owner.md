@@ -605,7 +605,8 @@ onto real walls; ripples read as ring outlines in a still - check they stay soft
     the curb, slush in the tyre tracks, dirty grey edges), draft, then Blender in the lobby's camera and lighting;
     check whether the clumps are in the lobby pack or drawn by the page first.
     STATUS 20 Dec 2026 (later): 100 LIVE everywhere (owner: "Build as drafted"; Astra job 93, Opus review PASS).
-109. Owner 20 Dec 2026 (queued, "after all sessions are done"; storyboarded, not started): **City view** in the lobby.
+109. Owner 20 Dec 2026 (queued; storyboard approved, roxy3d/storyboard-109/ local; WAIT: the owner says when to start;
+    Astra builds it, owner: "of course astra will do this"): **City view** in the lobby.
     A toggle on the control panel's Lobby card zooms the camera out so much more of the city shows; the lobby stays in
     the middle at about 5% of the screen (owner, later the same day: "maybe a bit more, like 5%";
     first said about 10%). The zoom-out stays until it is toggled off ("the zoom out stays, it's like
