@@ -85,3 +85,49 @@ At zoom 0.28 the owner said the lobby "looks way too big, like it takes one whol
 - The blockout must fill the frame at 0.14 and still at the slider's furthest 0.08 (fading into fog or haze at the far
   edge is fine). Take every progress picture at **0.14**, plus one at 0.08.
 - Also report: at 0.14 the full-size chat bubbles cover the whole lobby. Note it, don't change it.
+
+## Round 2: districts (owner, 20 Dec 2026, after seeing 06-blockout-labelled.png)
+
+Owner: "to make it less plain, the city ... should have some diverse buildings, like the top right should be like half
+of downtown with tall buildings and such, maybe the bottom more residential, and the rest just like astra was planning
+it to be so that should stay the same."
+
+Still a plain-box blockout (flat colours by kind, labels). Change only this:
+
+1. **Downtown, top right of the frame** (about half of the frame's top-right quarter at 0.14). Group the violet towers
+   here instead of scattering them, and raise the heights gradually toward the top-right corner along the screen
+   diagonal through the lobby, so it reads at 0.14 and at 0.08. Start about one block behind the cross street. Use
+   merged half-block or whole-block lots, a wide low base with a tower on it, and one small plaza.
+2. **Residential, the bottom of the frame**, below the avenue's lower band. Mid-rise apartments along the avenue, then
+   row houses, then detached houses with yards toward the bottom edge (small footprints, 1-2 floors). You may add one
+   instanced pitched-roof shape and one instanced tree shape. Streets may be a little wider here so the district still
+   reads at 0.08.
+3. **Everything else stays as you planned it**, the lobby's block and the avenue included.
+4. **Independent review (Opus 5.5), points taken:**
+   - Keep the lobby readable: nothing taller than the low shops within about 1.5 blocks in front of or beside the lobby
+     on screen (camera side, below and left/right of it). Tall buildings only behind it. The long blue row left of the
+     pocket park is already the tallest thing in front; don't raise it.
+   - Fix the seams around the lobby: the pale raised rear-shell slab behind the lobby (reads as an empty platform), the
+     hard ends of the wet street left and right of the bus stop, and the navy service boxes at the lower right that
+     don't match.
+   - Break the sameness with per-district seeded rules (lot size, height range, colour set, fill), not hand placement.
+     Stay cheap: about 5-7k instances, at most three instanced meshes.
+   - Prove the wide shot is unchanged with a pixel diff against a capture without `cityblock=1`, not by eye.
+   - Not taken: wider streets everywhere (the owner wants the rest to stay as planned); only residential gets wider
+     streets.
+
+Deliverables: next numbered pictures in `roxy3d/city109/` (08 onward): the labelled blockout at 0.14 with the new
+district labels (DOWNTOWN, RESIDENTIAL), one at 0.08, and the wide pixel-diff result. Update the notes and PROGRESS. No
+commits. End with the STATUS line.
+
+### Round 2 correction: the lobby's street (owner, 20 Dec 2026)
+
+Owner: "the lobby street is not a main Ave or something like that, the city can have that but this street is a simple
+not so transited one."
+
+- The lobby's street (bus stop, the GLB's road) continues into the grid as an **ordinary quiet side street**: the same
+  width and look as the other side streets, no centre line or avenue treatment. Remove the MAIN AVENUE label from it.
+- The city still gets a **main avenue**, but somewhere else: a block or more away from the lobby, for example between
+  the lobby's area and downtown, or along the residential edge. Wider, with a centre line, labelled MAIN AVENUE.
+- Residential stays below the lobby's area at the bottom of the frame (it was "below the avenue's lower band"; read it as
+  "toward the bottom of the frame"). The rest of Round 2 is unchanged.

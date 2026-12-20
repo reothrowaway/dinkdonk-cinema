@@ -1,6 +1,9 @@
 # City view layout · 20 Dec 2026 · queue 109
 
-**For layout approval** — [0.14 labeled view](city109/06-blockout-labelled.png) ·
+**Round 2 for approval** — [0.14 labeled districts](city109/10-districts-labelled.png) ·
+[0.08 slider limit](city109/09-districts-far.png) · [wide pixel comparison](city109/11-wide-pixel-diff.png).
+
+**Round 1, superseded** — [0.14 labeled view](city109/06-blockout-labelled.png) ·
 [0.08 slider limit](city109/05-furthest.png) · [normal wide after switching off](city109/07-blockout-wide.png).
 These 1920×1080 stills are local to the `standby-city` worktree. No styled draft, Blender work or promotion.
 
@@ -76,3 +79,59 @@ The owner services were left alone. All test processes stopped. No speed, OBS or
    `node --check shared/three-city.js`, all five classic inline scripts and the seven PNG dimensions passed.
 
 Await owner layout approval before a styled draft. Claude handles review and any commit.
+
+## Round 2 · districts and quiet cinema street · 20 Dec 2026
+
+The owner moved the main avenue away from the theater. In `shared/three-city.js` the two bus-stop street
+extensions now use the same unmarked asphalt and 2.5-unit opening as the side streets beyond the intersections.
+The wet tracks fade into that color over 4.55 units at each GLB end. The only dashed center line is on the
+4.8-unit avenue at Z −38.25, two blocks behind the lobby. The original bus stop and traffic remain in place.
+
+I took the Opus review points about sightlines, the three joins, seeded lots and the pixel check. I kept
+the long blue row across from the cinema at its previous height and lowered nearby apartment buildings.
+I split the slab behind the lobby into stepped shops, broke up the rear strip and matched the east service
+roofs to their neighbors. The real shop windows still show. Only the residential blocks get extra street
+space around them. The lobby art, camera, speech and one-line hook are unchanged from 1685f0e9.
+
+- Downtown uses the projected horizontal position (X − Z) and depth (X + Z). Violet towers occupy merged
+  lots beyond the new avenue with a plaza at the near end. Broad bases, narrow shafts, stepped shoulders
+  and different crowns rise toward the upper right. The base and setback pattern follows
+  [Toronto's tall-building guidelines](https://www.toronto.ca/city-government/planning-development/official-plan-guidelines/design-guidelines/tall-buildings/).
+  The plaza draws on [New York's Seagram Building](https://www.architecturaldigest.com/gallery/what-makes-nycs-skyline-so-iconic).
+- Toward the bottom, apartment courts give way to attached gables, then detached homes with paths,
+  yards and trees. See the [Philadelphia Rowhouse Manual](https://www.phila.gov/documents/philadelphia-rowhouse-manual-a-practical-guide-for-homeowners/)
+  and [Drexel's aerial housing reference](https://drexel.edu/news/archive/2023/May/machine-learning-urban-planning-energy-use).
+  The owner's wording went to Google Images first. Direct access failed, so image search and the planning
+  references supplied the examples.
+- [First pass](city109/08-districts.png) and [its far view](city109/08-districts-far.png) exposed repeated
+  lot widths and obscured trees. [Final unlabelled frame](city109/09-districts.png) varies the setbacks,
+  lot widths, tree sizes and yard colors. Both final camera distances filled the frame with 55 people
+  reported by the lobby renderer. No new traffic, lights, snow or window treatment. The material contrast
+  between the real frontage and plain boxes remains visible.
+- Three instanced meshes share one unlit material. The 3,759 boxes, 757 gables and 650 trees total
+  **5,166 instances and 69,150 triangles** in three draws per visible lobby color pass. All transforms
+  had positive volume. No speed tests. The original wide view submits none of the three.
+
+### Wide pixel check
+
+[Comparison](city109/11-wide-pixel-diff.png) · [reference](city109/qa97/wide-reference.png) ·
+[mounted](city109/qa97/wide-mounted.png) · [restored](city109/qa97/wide-restored.png) ·
+[difference mask](city109/qa97/wide-delta.png) · [counts](city109/qa97/wide-result.json).
+
+I discarded an intercepted HTML test that blocked local chat and a nested test page that timed out.
+The retained QA harness (`city109/qa97/wide5.cjs`) loaded the real page without the flag. In muted headless
+Edge, a temporary in-memory callback at the end of the crowd draw held the timestamp and real actors fixed.
+I captured the reference twice, added the query in the same document, called the real mount function and
+redrew. I also switched the geometry to City and back at the fixed camera to check index restoration.
+The separate real slider run checked the camera's return. The pixel test covers the 1920×1080 WebGL
+canvas including people and snow. DOM overlays such as chat bubbles are outside that canvas.
+
+With 56 people and 132 received messages, **97 of 2,073,600 pixels changed after mounting and 94 after
+restoring**, by at most one 8-bit channel level. A repeat with no flag changed 106 RGB pixels. Variation was
+already present before the crowd pass. All 432 ordered room submissions matched in each comparison,
+including geometry, index references, draw ranges, materials, transforms and projection. The wide shot
+looks unchanged within repeat-render variation. Exact byte equality was not achieved.
+
+The retained district and wide checks logged no browser errors. `node --check shared/three-city.js` and
+`git diff --check` passed. Muted Edge and both scratch services on 18783/18784 stopped. Local only for
+Claude's review and the owner's layout decision.
