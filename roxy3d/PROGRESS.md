@@ -6010,3 +6010,9 @@ Backups are in `backups/2026-12-17-filter-default/`. AGENTS.md and web/README.md
   Shipped 20 Dec: main 0e454c81 pushed; hosted deployed, all 1,544 server files match ../dist/web by SHA-256,
   /lobby.html redirects to /cinema-3d.html; zip rebuilt from main (578 MB, sha256 3f1d1f99b98d8060…), smoke-tested
   on 18773/18774 from a fresh extraction: 23 in the lobby, 21 seated, 135 plan seats, no HTTP errors.
+
+## 20 Dec 2026: short perf run of the live 3D world (Claude)
+Owner asked for a short profiling and perf run. Three uncapped tests on 18776/18778, real chat, results in
+`three/p92/RESULTS.md`: lobby GPU 11-13 ms/frame (~36% at 30, ~72% at 60), clean at 30; auditorium GPU only 6-7 ms but
+frame p99 36-95 ms (drops at 30), cause: emote atlas re-uploads (`gl-emotes.js` paint, 29% of main thread) plus
+per-frame `bufferData` in `three-aud-cards.js`; flight in has a ~1.1 s freeze. Nothing changed; fixes wait for the owner.
