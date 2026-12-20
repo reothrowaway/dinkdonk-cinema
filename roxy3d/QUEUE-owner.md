@@ -629,6 +629,8 @@ onto real walls; ripples read as ring outlines in a still - check they stay soft
     downtown with tall buildings and such, maybe the bottom more residential, and the rest just like astra was planning
     it"; "the lobby street is not a main Ave ... the city can have that but this street is a simple not so transited one"
     (the main avenue goes elsewhere in the grid).
+    Round 2 blockout (city109/10-districts-labelled.png): owner "Approved except for the bottom half, it's too
+    monotonous, have some variation some buildings, variety instead of just houses" (round 3 = bottom half only).
     STATUS 20 Dec 2026 (Claude): 103, 104, 105, 107 and 108 LIVE everywhere; 106 built but not proven (branch
     wip/owner-106-pathing); 102 waits until the others are final.
     STATUS 20 Dec 2026 later (Claude): 106 shipped as built on the owner's word ("just ship it ... I'll check how it
