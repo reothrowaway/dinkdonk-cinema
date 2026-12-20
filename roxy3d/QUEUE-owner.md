@@ -622,3 +622,6 @@ onto real walls; ripples read as ring outlines in a still - check they stay soft
     stays readable.
     STATUS 20 Dec 2026 (Claude): 103, 104, 105, 107 and 108 LIVE everywhere; 106 built but not proven (branch
     wip/owner-106-pathing); 102 waits until the others are final.
+    STATUS 20 Dec 2026 later (Claude): 106 shipped as built on the owner's word ("just ship it ... I'll check how it
+    works when I test it myself"): lobby walkers step round people at the same pace, auditorium guests standing still
+    don't hold the line. ?walkfix=0 = old behaviour. A/B was not conclusive (held 42%->35% once, 43% vs 41% once).

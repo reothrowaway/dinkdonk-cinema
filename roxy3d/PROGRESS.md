@@ -6101,3 +6101,9 @@ No shared code edits, speed tests, commit or deployment.
   no proven gain yet. 102 zoom lag: after these are final (measure the finished version).
   The owner's 18770/18765/18790 went down during the work (his choice); tests used a scratch copy of the package relay
   on 18773 with real chat.
+
+- 20 Dec 2026 (Claude): queue 106 pathing shipped on the owner's word (he tests it himself). Lobby: someone in the
+  walking lane (0.56 tile) no longer means stop-then-walk-through; the walker veers to the free side at the same pace
+  (head-on: both keep right), open floor only (guest-routes walkableAt/clearWalk), at most half a tile off its line;
+  queues still wait. Auditorium: a guest standing still of their own accord for over 1 s no longer holds the line.
+  ?walkfix=0 = before; window.__walkStats / __audWalkStats count held seconds. Not proven by the A/B (see QUEUE 106).
