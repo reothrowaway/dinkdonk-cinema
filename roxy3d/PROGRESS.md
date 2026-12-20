@@ -6036,3 +6036,12 @@ verified all 372 files and reached 56 seated. Same external artwork and film-dat
 Window research, one labeled ImageGen draft and plan only. Owner selection pending. Pictures in three/p92a/.
 No shared code edits, speed tests, commit or deployment.
   Codex session 01a2949b-5680-72d2-8d58-229795f48757; reviewed by Claude (before/after stills, notes) and shipped 20 Dec 2026.
+- 20 Dec 2026 (Claude, owner: "go ahead and start with all of this"): queue 96, 97, 99, 101 live (commit 98b91a88).
+  96: wide emotes keep the full height up to 2.4:1 (lobby max width 74 -> 120 px, auditorium 1.48:1 -> 2.4:1);
+  AngelThump (73x32) was ~65 % height. 97: the street marquee, while faded for a zoom, renders solid into its own
+  target and is mixed over the room at its fade level (three-post.js ghost, ?mqghost=0 = old); the crowd dims walkers
+  behind it by the same amount through its depth (three-crowd.js); checked with zoom-out bursts, before/after.
+  99: golden glorp uses the same gold tint as golden WEOW (?goldtest=glorp shows it). 101: during the screen shots up
+  to 3 subdued bubbles (opacity .78) stay, placed with the shot camera (three-shots.js DD_AUD.shotProject); checked
+  T1 -> T2 -> hold -> T3 on a test server, a bubble shows over its speaker in the hold. Queue 98 (standee) by Astra
+  job 92, merged the same day. Queue 100 (living windows): Astra's stage 1 draft waits for the owner.

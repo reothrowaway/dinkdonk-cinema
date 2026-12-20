@@ -569,3 +569,5 @@ onto real walls; ripples read as ring outlines in a still - check they stay soft
     three quarters of the frame and the audience's emotes sit along the bottom), the regular chat bubbles should
     still show, more subdued: at most two or three at a time. Today a shot turns bubbles off (`shotsActive` in
     shared/three-aud-life.js, "no glow/beam/dust, no bubbles"). Check every shot that shows the audience.
+    STATUS 20 Dec 2026: 96, 97, 98, 99 and 101 LIVE everywhere; 100 stage 1 draft delivered
+    (roxy3d/three/p92a/08-living-windows.png, local), waits for the owner's pick.
