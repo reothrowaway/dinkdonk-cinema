@@ -3070,7 +3070,9 @@
       // hysteresis (29 Nov 2026): a name that was hidden for a clash needs 6 px of room to come back, one that shows
       // keeps showing until it really overlaps (the probe saw names drop out for single frames)
       const m = w.nmClash ? 6 : 0;
-      const clash = shown.some((s) => !(s === aisle && w === hall.snacker) && r[0] < s[2] + 2 + m && r[2] > s[0] - 2 - m && r[1] < s[3] + m && r[3] > s[1] - m);
+      // (queue 103, owner 20 Dec 2026: the followed one's name always shows; with the 6 px come-back margin it overlapped
+      // their own face box, 5 px above it, so it never came back)
+      const clash = w !== fw && shown.some((s) => !(s === aisle && w === hall.snacker) && r[0] < s[2] + 2 + m && r[2] > s[0] - 2 - m && r[1] < s[3] + m && r[3] > s[1] - m);
       w.nmClash = clash;
       if (!clash) shown.push(r);
       style(w.nm, 'opacity', clash ? '0' : w.alpha.toFixed(3));
@@ -3327,12 +3329,12 @@
       if (wm) { wm.nEl = w.nm; wm.nx = x; wm.ny = y; wm.nl = lift; }
       style(w.nm, 'transform', `translate(${x.toFixed(1)}px, ${(y - lift).toFixed(1)}px) translateX(-50%)`);
     }
-    style(w.nm, 'visibility', w.seen && !w.bub ? '' : 'hidden');
+    style(w.nm, 'visibility', w.seen && (!w.bub || director.follow?.w === w) ? '' : 'hidden');
     // shown (or not) in tick(), after every walker has moved: names that would land on each other show one at a time
     // Names setting (owner, 7 Dec 2026): recent = new or talking (default), always = everyone (overlaps take turns), off
-    w.nameWant = (NAMES === 'always' || (NAMES === 'recent' && (w.nameT > 0 || (hall.snacker === w && preshowEvents?.playing()))) || w.jan || director.follow?.w === w) && !w.bub && w.seen && !w.usher;   // (the usher has none)
+    w.nameWant = (NAMES === 'always' || (NAMES === 'recent' && (w.nameT > 0 || (hall.snacker === w && preshowEvents?.playing()))) || w.jan || director.follow?.w === w) && (!w.bub || director.follow?.w === w) && w.seen && !w.usher;   // (the usher has none; queue 103: the followed one keeps their name while talking)
     w.nx = x; w.ny = y - lift;
-    if (preshowEvents?.playing()) w.nameWant = false;
+    if (preshowEvents?.playing() && director.follow?.w !== w) w.nameWant = false;
     style(w.nm,'transition',preshowEvents?.playing()?'none':'');
     if (!w.nameWant) style(w.nm, 'opacity', '0');
   }

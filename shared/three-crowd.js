@@ -365,7 +365,7 @@ export async function createLobbyWorld({room,art,world,lights,attach,held,grip,f
     }
 
     drawBody(0);
-    if(!w.staff && w.glLabel>0 && visible(w,true) && (!directed || w.glRole==='aristortle')){
+    if(!w.staff && w.glLabel>0 && visible(w,true) && (!directed || w.glRole==='aristortle' || w.glFollowed)){
       // Only a performance needs the smaller cast label. Ordinary
       // follows use the same projected scale as showNames' collision box.
       const k=sx*project(w)[2];
@@ -525,8 +525,11 @@ export async function createLobbyWorld({room,art,world,lights,attach,held,grip,f
     if(!!w.seatAt!==!!room.flight?.inHall)return false;
     const hit=seen.get(w);
     if(!hit||(needFoot&&!hit.foot))return false;
-    const [x,y]=project(w);
-    return Math.abs(x-hit.x)<55&&Math.abs(y-hit.y)<55;
+    const [x,y,k]=project(w);
+    // (queue 104, 20 Dec 2026: results arrive frames late under lag, and a zoom moves everyone on screen; the
+    // allowance grows with the zoom so a late result isn't mistaken for a camera cut, which made speech and names blink)
+    const near=55*Math.max(1,k||1);
+    return Math.abs(x-hit.x)<near&&Math.abs(y-hit.y)<near;
   }
   function collectVisibility(){
     for(const [w,hit] of queries){
@@ -547,19 +550,25 @@ export async function createLobbyWorld({room,art,world,lights,attach,held,grip,f
     gl.depthMask(false);
     gl.colorMask(false,false,false,false);
     gl.uniform1i(probe,1);
+    // (queue 104, 20 Dec 2026: while a walker's last probe is still on the GPU, it isn't replaced. Replacing it every
+    // frame meant that under lag (results a few frames behind) no result was ever read, the speaker counted as
+    // hidden once they had moved on, and their bubble and name flickered; the dropped queries also leaked.)
+    const fresh=[];
     for(const body of bodies){
+      if(queries.has(body.walker))continue;
       const q=pool.pop()||gl.createQuery();
       gl.beginQuery(gl.ANY_SAMPLES_PASSED,q);
       drawRange(body.start,body.end);
       gl.endQuery(gl.ANY_SAMPLES_PASSED);
       const [x,y]=project(body.walker);
       queries.set(body.walker,{query:q,x,y});
+      fresh.push(body);
     }
     gl.uniform1i(probe,0);
     // The torso can clear a desk or branch while the label would land on
     // top of it. Require a second depth hit at the label's anchor.
     gl.uniform1i(pin,1);
-    for(const body of bodies){
+    for(const body of fresh){
       if(body.walker.seatAt)continue;
       const hit=queries.get(body.walker);
       hit.anchor=pool.pop()||gl.createQuery();

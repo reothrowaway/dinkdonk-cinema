@@ -228,8 +228,13 @@
     if (!still && name === 'MOPPING' && /\.gif(?:\?|$)/i.test(s.url)) return plainFrames(src, 'image/gif');
     const frame = still && window.SB?.sleepInfo?.(name, s.url)?.frame;
     const selected = frame && await window.SB?.sleepFrame?.(src, frame);
-    const type = /\.(gif|webp|avif)(?:\?|$)/i.exec(s.url)?.[1];
-    const gif = !still && type && !s.tick && s.samples.length === 1 ? await decodeFrames(src, 'image/' + type) : null;
+    // (queue 107, 20 Dec 2026: DGG serves most animated emotes as animated PNGs now (catJAM, DinkDonk, COPIUM, ...);
+    // only GIF/WebP/AVIF were decoded, so they stood still on frame zero. A still PNG decodes to one frame and falls
+    // back to the plain picture below. A file animation under a CSS track that leaves the picture's position alone
+    // (SHROOMSTINY's colour cycle) keeps both: each file frame takes the CSS sample for its moment.)
+    const type = /\.(gif|webp|avif|png)(?:\?|$)/i.exec(s.url)?.[1]?.toLowerCase();
+    const flat = s.samples.length > 1 && !s.intro && !s.once && s.samples.every((p) => p.pos === s.samples[0].pos && p.bs === s.samples[0].bs);
+    const gif = !still && type && !s.tick && (s.samples.length === 1 || flat) ? await decodeFrames(src, 'image/' + type) : null;
     // Canvas drawImage freezes animated images on frame zero unless a different still was selected.
     const base = gif ? null : selected || await loadImg(src);
     if (!gif && !base) return null;
@@ -262,9 +267,24 @@
     };
     const cssFrame = smp => ({ src: base, ...rect(base, smp), repeat: smp.repeat, hue: smp.hue, tf: smp.tf, op: smp.op, ms: smp.ms });
     const seek = s.tick ? time => cssFrame(sampleEmote(name, false, pos, time) || s.samples[0]) : null;
-    const frames = gif
-      ? gif.map((g) => ({ src: g.src, ...rect(g.src, s.samples[0]), hue: s.samples[0].hue, tf: s.samples[0].tf, op: s.samples[0].op, ms: g.ms }))
-      : s.samples.map(cssFrame);
+    const gifFrames = () => {
+      if (s.samples.length === 1) return gif.map((g) => ({ src: g.src, ...rect(g.src, s.samples[0]), hue: s.samples[0].hue, tf: s.samples[0].tf, op: s.samples[0].op, ms: g.ms }));
+      // whole file loops until the CSS loop is covered too (or ~12 s), each frame with the CSS sample of its moment
+      const loop = s.samples.reduce((a, p) => a + p.ms, 0), fileLen = gif.reduce((a, g) => a + g.ms, 0);
+      const out = [];
+      for (let t = 0; t < loop || (out.length % gif.length); ) {
+        const g = gif[out.length % gif.length];
+        let at = (t + g.ms / 2) % loop, k = 0;
+        while (k < s.samples.length - 1 && at >= s.samples[k].ms) { at -= s.samples[k].ms; k++; }
+        const smp = s.samples[k];
+        out.push({ src: g.src, ...rect(g.src, smp), hue: smp.hue, tf: smp.tf, op: smp.op, ms: g.ms });
+        t += g.ms;
+        if (t > 12000 && !(out.length % gif.length)) break;
+        if (out.length > 2000) break;
+      }
+      return fileLen > 0 ? out : [];
+    };
+    const frames = gif ? gifFrames() : s.samples.map(cssFrame);
     return { w: s.w, h: s.h, origin: s.origin, frames, seek, tick: s.tick, intro: s.intro, offset: s.offset, once: s.once, sync: !!gif, url: s.url, skipLids: frame && !selected };
   }
 
