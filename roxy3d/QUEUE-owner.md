@@ -558,3 +558,10 @@ onto real walls; ripples read as ring outlines in a still - check they stay soft
 99. Owner 20 Dec 2026: the golden glorp doesn't glow as much as the golden WEOW; compare the two in the 3D world
     (both rooms) and make glorp's glow as prominent. Golden looks: `GOLD_X` in cinema-3d.html and
     three-aud-life.js (WEOW = tint, glorp = its sheet's gold cell at x 166), aura in three-aud-cards.js.
+100. Owner 20 Dec 2026, from the review of the old list: bring item 24 (living windows) to the 3D world. Every
+    neighbour building's windows get occasional life, never all at once and never on a short loop: lights switching
+    on/off and staying changed, a flickering bulb, TV glow changing colour, a silhouette walking past behind the
+    curtain, a curtain moving, a cat on a sill, someone smoking at a window (ember), a party window with coloured
+    light. Only lights on/off and a TV exist today. Visual work: Astra's (design workflow), Claude wires it in.
+    The same review: the other old leftovers don't matter (owner): items 48, 62, 65 (the canvasser), 70 and 87 are
+    dropped.
