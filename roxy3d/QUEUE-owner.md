@@ -678,3 +678,4 @@ onto real walls; ripples read as ring outlines in a still - check they stay soft
 119. Owner 20 Dec 2026: he likes Blizzard but it is "too monotonous": the same haze over the street, the roofs and
     everything. It should differ by terrain (street vs roofs vs the rest). Astra makes 5 drafts of how Blizzard
     could look on the lobby scene; the owner picks one before anything is built.
+    Owner picked draft 03 "Wind-carved" ("I like 3"); Astra job 99 builds it.
