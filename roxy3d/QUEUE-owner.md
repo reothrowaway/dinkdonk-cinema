@@ -571,3 +571,8 @@ onto real walls; ripples read as ring outlines in a still - check they stay soft
     shared/three-aud-life.js, "no glow/beam/dust, no bubbles"). Check every shot that shows the audience.
     STATUS 20 Dec 2026: 96, 97, 98, 99 and 101 LIVE everywhere; 100 stage 1 draft delivered
     (roxy3d/three/p92a/08-living-windows.png, local), waits for the owner's pick.
+102. Owner 20 Dec 2026 ("fix that, not yet tho"): the director's zooms in the lobby lag (3D world). Not started; wait
+    for the owner's go. When it starts: short uncapped tour (`?fps=0`, real chat, 2-3 min) with repeated director
+    zooms wide <-> close, GPU ms per frame from `roxy3d/three/p82/tour.mjs`, profile what spikes during the moves
+    (texture uploads, canvas resizes to devicePixelRatio x zoom, sprite/emote redraws), fix the cause without
+    lowering the render resolution, compare wide and close before/after. Visual perf work: Astra's job (20 Dec rule).
