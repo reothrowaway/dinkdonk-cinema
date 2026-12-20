@@ -576,3 +576,8 @@ onto real walls; ripples read as ring outlines in a still - check they stay soft
     zooms wide <-> close, GPU ms per frame from `roxy3d/three/p82/tour.mjs`, profile what spikes during the moves
     (texture uploads, canvas resizes to devicePixelRatio x zoom, sprite/emote redraws), fix the cause without
     lowering the render resolution, compare wide and close before/after. Visual perf work: Astra's job (20 Dec rule).
+103. Owner 20 Dec 2026 (queued, "add all of this to a queue"; not started): the chatter the director zooms in on and
+    follows should always have their name showing. Both rooms. Lead (lobby, cinema-3d.html ~4165): `nameWant`
+    already includes `director.follow?.w === w`, but `!w.bub` and `w.alpha > 0.3` still hide it (while they talk the
+    name only heads the bubble), and showNames() ranks the followed one first (~4213). Check the auditorium's follow
+    and name code too; keep neighbours' names from printing on top of it.
