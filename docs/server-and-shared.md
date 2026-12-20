@@ -81,8 +81,10 @@ If the relay is offline:
 
 ## `standby-server.js` routes
 
-Listens on `127.0.0.1:STANDBY_PORT` (line 275). Every response has `Cache-Control: no-store` except video
-(`no-cache`). An exception in a route answers `502` with the error message.
+Listens on `127.0.0.1:STANDBY_PORT` (line 275). Data and control responses have `Cache-Control: no-store`. Static
+files have `no-cache` with an `ETag` and `Last-Modified` (since 20 Dec 2026): the browser keeps them and asks on each
+load, unchanged files answer `304` with no body, edits show at once. Video is `no-cache`. An exception in a route
+answers `502` with the error message.
 
 | Method | Path | Purpose | Code |
 |---|---|---|---|
@@ -96,6 +98,7 @@ Listens on `127.0.0.1:STANDBY_PORT` (line 275). Every response has `Cache-Contro
 | GET | `/dgg/flairs.json` | DGG flair list (name colours) | `cdnAsset()` |
 | GET | `/dgg/emote-img?u=<url>` | one emote image, same-origin, so a page can read its pixels (`cinema.js` spots square "picture" emotes). Only URLs matching `https://cdn.destiny.gg/<version>/emotes/<name>.(png\|gif\|webp\|avif)`, else 400. Kept in memory once fetched. | `emoteImage()` line 63 |
 | GET | `/dd/data.json` | the dinkdonk.mov feed (`dinkdonk.data()`) | line 237 |
+| GET, HEAD | `/ext/img?u=<url>` | an outside picture (cdn.dinkdonk.mov, image.tmdb.org, images.metahub.space) from the server's disk copy in `cache/ext-img/`, fetched once (4 s limit, 60 s back-off after a failure, else 404). `/dd/data.json` and `/dd/draft.json` hand out their posters as these links. Same in the hosted server (its data folder). | `ext-images.js` |
 | GET | `/dd/search?q=<title>` | watch-log search for `!watched` (2-60 chars, else 400) | line 241 |
 | GET, HEAD | `/`, `/index.html`, old lobby, Roxy and auditorium links | Redirect to `/cinema-3d.html` with the query intact. Auditorium sets `room=aud`. The QA panel redirects to `/control.html`. | `shared/cinema-redirect.js` |
 | GET, HEAD | `/<file>` | static files under the folder, see below | line 248 |

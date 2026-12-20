@@ -308,7 +308,7 @@
       const meta = (await cinemeta(`meta/${type}/${pick.id}.json`)).meta || pick;
       return { type, name: meta.name || pick.name, year: meta.releaseInfo || meta.year || pick.releaseInfo || '',
         rating: Number(meta.imdbRating) > 0 ? Number(meta.imdbRating).toFixed(1) : '',
-        genres: (meta.genres || []).slice(0, 2), poster: `https://images.metahub.space/poster/medium/${pick.id}/img` };
+        genres: (meta.genres || []).slice(0, 2), poster: '/ext/img?u=' + encodeURIComponent(`https://images.metahub.space/poster/medium/${pick.id}/img`) };   // the server keeps a copy (ext-images.js)
     }
     return null;
   }

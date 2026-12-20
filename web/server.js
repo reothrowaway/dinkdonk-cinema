@@ -34,6 +34,8 @@ if (!fs.existsSync(process.env.DINKDONK_CACHE) && fs.existsSync(SEED)) {
   fs.copyFileSync(SEED, process.env.DINKDONK_CACHE);
 }
 const dinkdonk = require(path.join(SITE, 'dinkdonk.js'));
+// dinkdonk.mov's logo and the film posters, saved in the data folder once fetched (ext-images.js, 20 Dec 2026)
+const extImages = require(path.join(SITE, 'ext-images.js')).createExtImages(path.join(DATA, 'ext-img'));
 // each room's DinkDonk poll (being built / open, sent by that streamer's own poll script, /dd/poll-script.user.js)
 // and its roll-up poll screen; the same module as the local server's (poll-draft.js)
 process.env.POLL_DRAFT_FILE = process.env.POLL_DRAFT_FILE || path.join(DATA, 'poll-draft.json');
@@ -62,7 +64,7 @@ const TYPES = {
 // pages that need a room key; the shim goes into the ones that talk to the server
 const KEYED = new Set(['cinema-3d.html', 'control.html', 'setup.html', 'three-aud-template.html']);
 const SHIMMED = new Set(['cinema-3d.html', 'control.html']);
-const PRIVATE = /^(dinkdonk\.js|server\.js|poll-draft\.js|movie-suggest\.js|movie-test-list\.js)$/i;
+const PRIVATE = /^(dinkdonk\.js|ext-images\.js|server\.js|poll-draft\.js|movie-suggest\.js|movie-test-list\.js)$/i;
 
 // ---------- rooms ----------
 const ROOMS_FILE = path.join(DATA, 'rooms.json');
@@ -699,12 +701,17 @@ const server = http.createServer(async (req, res) => {
       const a = await cdnAsset(path.basename(pathname));
       return send(res, 200, a.type, a.body);
     }
-    if (pathname === '/dd/data.json') return json(res, 200, await dinkdonk.data());
+    if (pathname === '/ext/img') {
+      const img = await extImages.get(url.searchParams.get('u') || '');
+      if (!img) return send(res, 404, 'text/plain', 'Not available');
+      return send(res, 200, img.type, img.body, { 'Cache-Control': 'public, max-age=31536000, immutable' });
+    }
+    if (pathname === '/dd/data.json') return json(res, 200, extImages.local(await dinkdonk.data()));
     // this room's poll and its screen up/down (?k=, added by the shim)
     if (pathname === '/dd/draft.json') {
       if (!validKey(key)) return json(res, 200, { draft: null, screen: { open: false, at: 0 } });
       checkPollResults(key);
-      return json(res, 200, { draft: pollDraft.get(key), screen: pollDraft.getScreen(key) });
+      return json(res, 200, extImages.local({ draft: pollDraft.get(key), screen: pollDraft.getScreen(key) }));
     }
     if (pathname === '/ms/state.json') {
       if (!validKey(key)) return json(res, 403, { error: 'unknown or revoked key' });
