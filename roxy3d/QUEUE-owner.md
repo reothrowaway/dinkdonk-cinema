@@ -634,6 +634,9 @@ onto real walls; ripples read as ring outlines in a still - check they stay soft
     rooftop Santa with his sleigh and reindeer (on the roof behind the DINK DONK sign) is drawn over the falling snow:
     the flakes go behind him. They should fall in front. Same for the snowman on the street. Check every outdoor
     page-drawn actor (train, icicles, roof Santa, snowman ...) against the snowfall's draw order and depth.
+    Owner, later the same day: the same with the lobby cat and with every walker/emote: "everything is on top of the
+    snow". Snow that is nearer the camera must cover whatever is behind it (sprites, emotes, the cat, names stay
+    readable); snow never shows indoors.
 112. Owner 20 Dec 2026: one more snowfall kind, "Blizzard" (or "Heavy blizzard"): the Snowstorm he likes, but with
     about 200% more of the fog/haze the storm puts on the street, and that fog everywhere outside, above the
     buildings too, "when you can barely see like 2 feet ahead of you". Panel: Weather > Snowfall gets the new choice.
@@ -642,3 +645,9 @@ onto real walls; ripples read as ring outlines in a still - check they stay soft
     started): the lobby Christmas tree, close zoom, has flat black branch shapes sticking out on its left side (no
     texture or light, hard stair-step edges) between the lit branches. Make every branch look like the rest of the tree
     (needles, lit like the others) at close zoom. Visual work, Astra, in the batch with 110-112.
+114. Owner 20 Dec 2026 (screenshot roxy3d/three/p94a/owner-stall-graffiti.png in ../standby-astra94): the restroom
+    stall graffiti ("YEE NEVA LOSE" crossed out, "PEPE WINS") stays floating in the air when the stall door opens. It
+    must be painted on the door and swing with it. Astra batch.
+115. Owner 20 Dec 2026 (screenshot roxy3d/three/p94a/owner-hall-door-dots.png): the screen-hall doors' decorative
+    light dots stay floating when a door opens; only the leftmost door's dots move with it. Every door's decoration
+    must swing with its door. Astra batch.
