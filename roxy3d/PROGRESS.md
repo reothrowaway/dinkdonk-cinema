@@ -6025,3 +6025,14 @@ per-frame `bufferData` in `three-aud-cards.js`; flight in has a ~1.1 s freeze. N
   local copies in `cache/ext-img/`). With dinkdonk.mov's CDN down, "Checking artwork" went from ~18 s to under 0.5 s;
   repeat load revealed at 24-26 s. The 3D build step (11-20 s, unpacking models and textures) is unchanged; a texture
   cache was offered as the next step. Hosted security tests 6/6.
+
+## 20 Dec 2026 · Astra 92 · Jukebox standee and window draft
+
+Local standby-astra92 on astra/job92 from fefd6980, uncommitted for Claude. Removed VOYAGER from the Job 51
+Blender source copy and the two p63 draw lists. Rebaked the affected carpet light and gloss only. Kept MIDNIGHT.
+Updated both manifests. Include the four ignored replacement maps listed in NOTES-92-standee-and-windows.md.
+Real chat on 18781/18782, wide and 4×, clear floor, solo and four dancers. The four overlap at 4×. Fresh zip
+verified all 372 files and reached 56 seated. Same external artwork and film-data failures before and after.
+Window research, one labeled ImageGen draft and plan only. Owner selection pending. Pictures in three/p92a/.
+No shared code edits, speed tests, commit or deployment.
+  Codex session 01a2949b-5680-72d2-8d58-229795f48757; reviewed by Claude (before/after stills, notes) and shipped 20 Dec 2026.

@@ -601,15 +601,15 @@
       "sourceSha256": "1fb37ab318dd6bf78210e5192345cb6fec200159d55377d00bc74e96d7984464",
       "sha256": "8ed64d789dbf7670f7fd60ecf596cc97e3e106e8df0878c53801b8f419c7c659"
     },
-    "p51/maps/doors-24-up-ad25a976b7-gloss.png": {
-      "file": "p51/maps/doors-24-up-ad25a976b7-gloss.ktx2",
+    "p51/maps/doors-24-up-2e61048594-gloss.png": {
+      "file": "p51/maps/doors-24-up-2e61048594-gloss.ktx2",
       "tf": "linear",
       "width": 2048,
       "height": 2048,
       "levels": 1,
       "codec": "uastc",
-      "sourceSha256": "ad25a976b79152ed3e177780b08ee3bdc873d29a28c90e640c524f7ac97700d7",
-      "sha256": "466f59fabe999dd6fae798ad0e199be9ff144818f8d56a8edf06502d6d068b4f"
+      "sourceSha256": "2e6104859496a25901effff18678a24359759f818536282987bb3936977b83dd",
+      "sha256": "6d85e34afdc53abce40bf2ab73688718c2c9865b0ebea6bdd3b66ee89189edda"
     },
     "p51/maps/doors-24-up-de4770c122-base.png": {
       "file": "p51/maps/doors-24-up-de4770c122-base.ktx2",
@@ -621,15 +621,15 @@
       "sourceSha256": "de4770c1222c43c7843c92e1bba4eef5cc4b83cb03e7b68641855e3ada6662ea",
       "sha256": "b357fa6cf4957ecfd233abec7d68078ce8421337f5ac4d60668eeb629df221b8"
     },
-    "p51/maps/doors-24-up-e53651d419-light.png": {
-      "file": "p51/maps/doors-24-up-e53651d419-light.ktx2",
+    "p51/maps/doors-24-up-f09bd05682-light.png": {
+      "file": "p51/maps/doors-24-up-f09bd05682-light.ktx2",
       "tf": "linear",
       "width": 2048,
       "height": 2048,
       "levels": 1,
       "codec": "uastc",
-      "sourceSha256": "e53651d419aa9e9b2595827bbe61659e2854a573a469498ab6102a2082e31880",
-      "sha256": "0f30adcb570d08079ebe48880af9aa43cdc2f31d6c72a7b0a501fbba708c2e73"
+      "sourceSha256": "f09bd0568277740e4ce063400fdf57703839e54831e123f656405dff354f6055",
+      "sha256": "e295afa530950e2011cf4d01aa44766982019f48c363fe855f377215d45b07e0"
     },
     "p51/maps/doors-25-up-15a048938a-emit.png": {
       "file": "p51/maps/doors-25-up-15a048938a-emit.ktx2",
