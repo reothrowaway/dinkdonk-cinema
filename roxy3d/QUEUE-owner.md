@@ -663,3 +663,5 @@ onto real walls; ripples read as ring outlines in a still - check they stay soft
     He thinks the lines are on purpose. Keep them, stop the shimmer during moves and zooms (likely the baked texture
     seen in motion: owner decision 1, plates at rest, baked textures while moving; mipmaps/anisotropy or a softer
     bake), wide and close, no lower render resolution. Astra, after job 95.
+    STATUS 20 Dec 2026 (Claude): 110-117 LIVE everywhere (Astra job 95, Opus review PASS, one fly-through checked).
+    118 next for Astra. Joining the rooms through screen door 1 has its own session, waiting for the owner's go.
