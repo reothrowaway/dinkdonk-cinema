@@ -69,12 +69,9 @@ export async function createLobbyWorld({room,art,world,lights,attach,held,grip,f
       if(blizzard>0.&&layer.y>=0.&&layer.w!=2.){
         float edge=max(max(-anchor.x,anchor.x-13.1),max(-anchor.z,anchor.z-9.));
         float outside=max(smoothstep(-.08,.54,edge),smoothstep(3.35,3.55,anchor.y));
-        float density=.68;
-        if(layer.y<2.5&&layer.w==0.){
-          float sidewalk=smoothstep(8.76,9.,anchor.z)*(1.-smoothstep(10.44,11.02,anchor.z));
-          density=mix(density,.21,sidewalk);
-        }
-        fog=blizzard*outside*density;
+        // Keep the original emote colors and cutout alpha, just as in
+        // Snowstorm. The depth-tested streaks can still pass in front.
+        if(layer.y>=2.5||layer.w!=0.)fog=blizzard*outside*.24;
       }
     }`);
   const units=[2,3,4,5,6,7,8,9];
@@ -116,7 +113,7 @@ export async function createLobbyWorld({room,art,world,lights,attach,held,grip,f
       if(probe&&(c.a*item.z<.4||abs(corner.x-.5)>.15||abs(corner.y-.68)>.16))discard;
       if(item.y>${units.length+2.5})c.a=0.;
       color=c*item.z;
-      color.rgb=mix(color.rgb*exposure,vec3(.71,.78,.87)*color.a,fog);
+      color.rgb=mix(color.rgb*exposure,vec3(.23,.32,.46)*color.a,fog);
       if(ghostAmount>0.&&gl_FragCoord.z>texelFetch(ghostDepth,ivec2(gl_FragCoord.xy),0).x+1e-5)color*=1.-ghostAmount;
     }`);
   gl.linkProgram(program);

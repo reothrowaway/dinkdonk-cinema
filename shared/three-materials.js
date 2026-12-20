@@ -1,4 +1,5 @@
 import {auditoriumLight} from './three-aud-light.js';
+import {snowRelief,windCarving} from './three-snow.js';
 import {nightShader,circuit} from './three-lights.js';
 import * as T from 'three';
 import {KTX2Loader} from 'three/addons/loaders/KTX2Loader.js';
@@ -283,6 +284,10 @@ export function materialLibrary(renderer,glbUrl){
           emit:sampler(emit),ink:sampler(ink),dimBase:sampler(dimBase),dimLight:sampler(dimLight),
           dimGloss:sampler(dimGloss),dimEmit:sampler(dimEmit)},
         vertexShader:`
+         uniform float blizzard;
+         #if defined(LINKED_LOBBY) && (defined(FINISH_ridge) || defined(FINISH_snow) || defined(FINISH_sculpt))
+          ${snowRelief}
+         #endif
          attribute vec2 uv1;
          attribute vec2 uv2;
          varying vec2 albedoUV, lightUV, inkUV;
@@ -295,6 +300,25 @@ export function materialLibrary(renderer,glbUrl){
           #if defined(LINKED_LOBBY) && (defined(FINISH_ridge) || defined(FINISH_snow))
            // Repeated snow caps share a mesh but face different practical lights.
            local=(modelMatrix*vec4(position,1.)).xyz;
+           if(blizzard>0.){
+            // Roll the leading lip down in irregular scallops, extending
+            // only free eaves. Never grow the rim into the cutaway.
+            float x=local.x,z=local.z;
+            if(local.y>1.1)local.y+=blizzard*smoothstep(1.1,1.52,local.y)*relief(local.xz);
+            float wave=.5+.31*sin(6.7*(x+z)+sin(4.31*z))+.19*sin(11.*x+13.5*z);
+            float roll=blizzard*(.052+.129*wave);
+            if(x<0.&&z>8.38&&z<9.&&local.y>3.12)
+             local.y+=roll*smoothstep(8.38,8.75,z);
+            if(x>-.37&&x<3.1&&z>9.2&&z<10.3&&local.y>1.3){
+             float end=smoothstep(2.37,2.89,x);
+             local.x+=roll*end;
+             local.y+=roll*(.41+end);
+            }
+            if(z<.3&&z>-.8&&x>12.48&&x<13.36&&local.y<3.6)
+             local.x+=roll*smoothstep(12.48,13.04,x);
+            if(local.y>3.1&&local.y<3.69&&z<9.)
+             local.y+=blizzard*.013*sin(7.*x+8.*z+.8*sin(2.*x-1.6*z));
+           }
            // Displace shared chart boundaries by the same amount on both sides.
            // Low rolls under the crust and deeper drifts on the raised edges.
            if(local.y>3.1 && local.z<9.){
@@ -321,9 +345,15 @@ export function materialLibrary(renderer,glbUrl){
            crownNormal=normal;
           #endif
           ${lights?'site=(modelMatrix*vec4(position,1.)).xyz;':''}
+          #if defined(LINKED_LOBBY) && defined(FINISH_sculpt)
+           if(blizzard>0.&&site.z>5.9)site.y+=blizzard*relief(site.xz);
+          #endif
           albedoUV=uv; lightUV=uv1; inkUV=uv2;
           #if defined(LINKED_LOBBY) && (defined(FINISH_ridge) || defined(FINISH_snow))
            gl_Position=projectionMatrix*viewMatrix*vec4(local,1.);
+          #elif defined(LINKED_LOBBY) && defined(FINISH_sculpt)
+           if(blizzard>0.&&site.z>5.9)gl_Position=projectionMatrix*viewMatrix*vec4(site,1.);
+           else gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);
           #else
            vec3 point=position;
            ${house&&spec.finish==='ornaments'?`
@@ -355,17 +385,9 @@ export function materialLibrary(renderer,glbUrl){
            vec2 d=abs(p-center)-halfSize;
            return 1.-smoothstep(-.4*blur,blur,length(max(d,0.))+min(max(d.x,d.y),0.));
           }
-          float snowHash(vec2 p){
-           vec3 a=fract(p.xyx*vec3(.1031,.103,.0973));
-           a+=dot(a,a.yzx+33.33);
-           return fract((a.x+a.y)*a.z);
-          }
-          float snowNoise(vec2 p){
-           vec2 cell=floor(p),f=fract(p);
-           f=f*f*(3.-2.*f);
-           return mix(mix(snowHash(cell),snowHash(cell+vec2(1.,0.)),f.x),
-                      mix(snowHash(cell+vec2(0.,1.)),snowHash(cell+1.),f.x),f.y);
-          }
+         #endif
+         #if defined(LINKED_LOBBY) && (defined(FINISH_ridge) || defined(FINISH_snow) || defined(FINISH_softcap) || defined(FINISH_sculpt))
+          ${windCarving}
          #endif
          vec3 decodeMap(sampler2D t,vec2 coord){
           ivec2 size=textureSize(t,0);
@@ -916,6 +938,22 @@ export function materialLibrary(renderer,glbUrl){
           #ifdef THEATER
            // Interpolate complete linear radiance, including the practicals.
            rgb=mix(rgb,shade(1.,dimBase,dimLight,dimGloss,dimEmit),down);
+          #endif
+          #if defined(LINKED_LOBBY) && (defined(FINISH_ridge) || defined(FINISH_snow))
+           if(blizzard>0.){
+            float lip=1.-smoothstep(.06,.43,min(abs(local.z),abs(local.x)));
+            float roll=local.y>3.1&&local.y<3.69?lip:0.;
+            if(local.x<0.&&local.z>8.15&&local.z<9.)roll=max(roll,smoothstep(8.15,8.69,local.z));
+            if(local.z>9.2&&local.z<10.35&&local.y>1.3)roll=.86;
+            rgb=carved(rgb,local,roll);
+           }
+          #elif defined(LINKED_LOBBY) && defined(FINISH_softcap)
+           if(blizzard>0.){
+            if(local.y>4.32)rgb=matteCap(rgb,local);
+            else rgb=carved(rgb,local,.6);
+           }
+          #elif defined(LINKED_LOBBY) && defined(FINISH_sculpt)
+           if(blizzard>0.&&site.z>5.9)rgb=carved(rgb,site,.095);
           #endif
           gl_FragColor=vec4(rgb,alpha);
           // Pack an emission mask in the unused HDR range of opaque samples.
