@@ -270,8 +270,10 @@ export function materialLibrary(renderer,glbUrl){
       return new T.ShaderMaterial({...flags,toneMapped:true,
         defines:{...(data.phaseZero?{LINKED_LOBBY:1}:{}),
           ...(name==='doors-23-solid'?{RESTROOM_TYPE:1}:{}),
+          ...(name==='doors-24-solid'?{LOBBY_CARPET:1}:{}),
           ...(/^doors-(20|21|7|8)-solid$/.test(name)?{ROOF_BOARDS:1}:{}),
           ...(tree?{PASS_FIR:1}:{}),
+          ...(o.parent?.name==='Dressing6993'?{TRIMMED_FIR:1}:{}),
           ...(data.job57 && name==='doors-22-solid'?{WET_PAVING:1}:{}),
           ...(lights&&name==='doors-21-solid'?{ROAD_FLAKES:1}:{}),
           ...(data.trim63?{HOLIDAY_TRIM:1}:{}),
@@ -409,6 +411,9 @@ export function materialLibrary(renderer,glbUrl){
           #endif
           vec3 color=decodeMap(albedo,albedoUV);
           #ifdef PRINTED
+            #ifdef FINISH_billboard
+             if(min(inkUV.x,1.-inkUV.x)<.009)discard;
+            #endif
             vec4 printColor=texture2D(ink,inkUV);
             if(printColor.a<.1)discard;
             color=mix(color,printColor.rgb,printColor.a);
@@ -475,6 +480,35 @@ export function materialLibrary(renderer,glbUrl){
           #elif defined(LINKED_LOBBY)
            // The Christmas room already includes the linked direct and indirect passes.
            diffuse=color*4.*decodeMap(illumination,lightUV)*gain;
+           #ifdef LOBBY_CARPET
+            // MIDNIGHT left black light and gloss texels on the intact rug.
+            // Interpolate across its foot at the same distance from the
+            // glass, retaining the original pile color and live lamp spill.
+            vec2 d=abs(local.xz-vec2(7.41,8.53));
+            if(abs(local.y)<.0001&&d.x<.42&&d.y<.24){
+              float blend=(1.-smoothstep(.30,.42,d.x))*(1.-smoothstep(.15,.24,d.y));
+              float t=(local.x-6.99)/.84;
+              vec2 left=lightUV+vec2(.024105*(6.99-local.x),0.);
+              vec2 right=left+vec2(.024105*.84,0.);
+              vec3 lit=mix(decodeMap(illumination,left),decodeMap(illumination,right),t);
+              vec3 shine=mix(decodeMap(sheen,left),decodeMap(sheen,right),t);
+              diffuse=mix(diffuse,4.*color*lit*gain,blend);
+              specular=mix(specular,4.*glossGain*shine,blend);
+            }
+           #endif
+           #ifdef ROOF_BOARDS
+            // The wire shadows are also present in the bake. Average one
+            // pitch along the dark backing's UV axis, clear of the ink.
+            if(abs(local.x+.900)<.0001&&local.z>3.64&&local.z<7.46&&local.y>3.65&&local.y<4.94){
+              vec2 stepUV=vec2(.00148,-.00018);
+              vec3 lightSum=vec3(0.);
+              for(int i=-1;i<=1;i++){
+                vec2 at=lightUV+float(i)*stepUV;
+                lightSum+=decodeMap(albedo,at)*decodeMap(illumination,at);
+              }
+              diffuse=lightSum*(4./3.)*gain;
+            }
+           #endif
            #ifdef RESTROOM_TYPE
             // The embossed face and edges share the solid atlas with
             // the room. Keep the small ivory strokes clear of baked shadows.
@@ -551,6 +585,15 @@ export function materialLibrary(renderer,glbUrl){
             diffuse*=vec3(18.,3.2,.35);
            #elif defined(FINISH_needle)
             diffuse=diffuse*vec3(1.84,1.83,1.12)+vec3(.024,.084,.013);
+            // The added fans lack the original fir's baked lamp spill.
+            // Shade their individual needle faces under the same warm bulbs.
+            #ifdef TRIMMED_FIR
+             vec3 n=normalize(cross(dFdx(local),dFdy(local)));
+             float key=.5+.5*dot(n,vec3(.35,.87,.34));
+             float tip=.5+.5*sin(36.*local.y+9.*local.x);
+             float shadow=smoothstep(.37,.95,key+.19*tip);
+             diffuse=diffuse*(.29+.65*shadow)+vec3(.060,.023,.009)*(.23+.91*shadow+.35*tip);
+            #endif
            #elif defined(FINISH_lamp) || defined(FINISH_fairy)
             glow=max(glow,emitGain*vec3(3.2,1.34,.38));
            #elif defined(FINISH_skylight)
@@ -890,6 +933,13 @@ export function materialLibrary(renderer,glbUrl){
       if(!o.isMesh)return;
       const source=o.material,name=source.name,attrs=o.geometry.attributes;
       const spec={...data.materials?.[name],...source.userData};
+      // The trimmed front fans were exported as ordinary dark solids.
+      // Give them the needle finish and the tree's flight fade.
+      const boughs=o.parent?.name==='Dressing6993';
+      if(boughs)spec.finish='needle';
+      // Each billboard carries a single cutout. Repeating it smears the
+      // opaque edge of the artwork onto the opposite transparent margin.
+      if(spec.finish==='billboard')spec.wrap='CLAMP';
       let fades=spec.fade===true;
       for(let node=o;node&&node!==model;node=node.parent){
         if(node.userData.fade||preview&&p1Fade.has(refs.get(node)?.nodes))fades=true;
@@ -916,7 +966,7 @@ export function materialLibrary(renderer,glbUrl){
         }
       }
       const fixture=lights?circuit(o):0;
-      const tree=!!lights&&o.parent?.name==='Tree';
+      const tree=!!lights&&(o.parent?.name==='Tree'||boughs);
       const id=[source.uuid,fixture,tree,fades,!!attrs.normal,!!attrs.uv2].join(':');
       if(!variants.has(id)){
         variants.set(id,build(source,spec,o,flags,fixture,tree).then(mat=>{

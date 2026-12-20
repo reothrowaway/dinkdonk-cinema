@@ -35,6 +35,8 @@ export async function createLobbyWorld({room,art,world,lights,attach,held,grip,f
 
     uniform float lens;
     uniform bool pin,travelling;
+    uniform float blizzard;
+    out float fog;
     flat out vec3 gain, offsetRGB;
     out vec2 sampleAt;
     flat out vec4 item;
@@ -61,13 +63,27 @@ export async function createLobbyWorld({room,art,world,lights,attach,held,grip,f
         if(pin)gl_Position=foot+vec4((corner-.5)*vec2(.003,.005)*foot.w,0.,0.);
         gl_Position.z=(foot.z/foot.w-mix(.00016,.000008,lens))*gl_Position.w;
       }
+      // Fog the card from its own location, independent of the scene
+      // showing behind it. Names and announcements stay clear.
+      fog=0.;
+      if(blizzard>0.&&layer.y>=0.&&layer.w!=2.){
+        float edge=max(max(-anchor.x,anchor.x-13.1),max(-anchor.z,anchor.z-9.));
+        float outside=max(smoothstep(-.08,.54,edge),smoothstep(3.35,3.55,anchor.y));
+        float density=.68;
+        if(layer.y<2.5&&layer.w==0.){
+          float sidewalk=smoothstep(8.76,9.,anchor.z)*(1.-smoothstep(10.44,11.02,anchor.z));
+          density=mix(density,.21,sidewalk);
+        }
+        fog=blizzard*outside*density;
+      }
     }`);
   const units=[2,3,4,5,6,7,8,9];
   shader(gl.FRAGMENT_SHADER,`#version 300 es
     precision highp float;
     uniform sampler2D faces, props, moving[${units.length}];
     in vec2 sampleAt,pixel,corner;
-    uniform bool probe,pin;
+    in float fog;
+    uniform bool probe,pin,weatherDepth;
     uniform float exposure;
     // the fading street marquee's own depth and fade level (three-post.js ghost, queue 97): dim what is behind it
     uniform highp sampler2D ghostDepth;
@@ -96,10 +112,11 @@ export async function createLobbyWorld({room,art,world,lights,attach,held,grip,f
         vec4(0.,0.,0.,.55*max(0.,1.-length(p))) : item.y<2.5 ? texture(props,sampleAt) : scenery((int(item.y)-3)%${units.length},sampleAt);
       c.rgb=clamp(c.rgb*gain+offsetRGB*c.a,vec3(0.),vec3(c.a));
       if(c.a*item.z<.002)discard;
+      if(weatherDepth&&(item.y>${units.length+2.5}||c.a*item.z<.36))discard;
       if(probe&&(c.a*item.z<.4||abs(corner.x-.5)>.15||abs(corner.y-.68)>.16))discard;
       if(item.y>${units.length+2.5})c.a=0.;
       color=c*item.z;
-      color.rgb*=exposure;
+      color.rgb=mix(color.rgb*exposure,vec3(.71,.78,.87)*color.a,fog);
       if(ghostAmount>0.&&gl_FragCoord.z>texelFetch(ghostDepth,ivec2(gl_FragCoord.xy),0).x+1e-5)color*=1.-ghostAmount;
     }`);
   gl.linkProgram(program);
@@ -109,11 +126,11 @@ export async function createLobbyWorld({room,art,world,lights,attach,held,grip,f
   const up=loc('up'),lens=loc('lens'),vp=loc('viewProjection'),right=loc('right');
   gl.uniform1i(loc('faces'),0);gl.uniform1i(loc('props'),1);
   gl.uniform1iv(loc('moving[0]'),units);
-  const travelling=loc('travelling'),exposure=loc('exposure');
+  const travelling=loc('travelling'),exposure=loc('exposure'),blizzard=loc('blizzard');
   const ghostAmount=loc('ghostAmount'),GHOST_UNIT=10;
   gl.uniform1i(loc('ghostDepth'),GHOST_UNIT);
   let seatAtlas;
-  const probe=loc('probe'),pin=loc('pin');
+  const probe=loc('probe'),pin=loc('pin'),weatherDepth=loc('weatherDepth');
   const stride=21, buffer=gl.createBuffer(), vertices=new Float32Array(4096*4*stride);
   const indices=new Uint16Array(4096*6);
   for(let i=0;i<4096;i++){
@@ -647,6 +664,7 @@ export async function createLobbyWorld({room,art,world,lights,attach,held,grip,f
     directed=!away && !!cam.show;
     stubScale=away||controls.manual ? 1 : 1-.22*T.MathUtils.smoothstep(cam.z,1.35,2.4);
     gl.uniform1i(travelling,away);
+    gl.uniform1f(blizzard,hall?0:room.blizzard);
     gl.uniform1f(exposure,away?Math.min(1,2**route.stops):1);
     if(!hall)repack(actors,cam);
     if(away&&!room.hall){
@@ -856,24 +874,39 @@ export async function createLobbyWorld({room,art,world,lights,attach,held,grip,f
     gl.disable(gl.CULL_FACE);
     gl.enable(gl.BLEND);gl.blendFunc(gl.ONE,gl.ONE_MINUS_SRC_ALPHA);
     gl.bindBuffer(gl.ARRAY_BUFFER,buffer);
+    const snow=room.snowVisible;
     if(n){
       gl.bufferSubData(gl.ARRAY_BUFFER,0,vertices,0,n);
       if(!runs.length)runs.push({tex:[],start:0});
-      for(let i=0;i<runs.length;i++){
-        const start=i?runs[i].start:0,end=runs[i+1]?.start??n/stride;
-        const textures=runs[i].tex;
-        for(let j=0;j<units.length;j++){
-          gl.activeTexture(gl.TEXTURE0+units[j]);
-          gl.bindTexture(gl.TEXTURE_2D,textures[j]||scenery.blank);
+      const cards=depthOnly=>{
+        for(let i=0;i<runs.length;i++){
+          if(depthOnly&&runs[i].solid)continue;
+          const start=i?runs[i].start:0,end=runs[i+1]?.start??n/stride;
+          const textures=runs[i].tex;
+          for(let j=0;j<units.length;j++){
+            gl.activeTexture(gl.TEXTURE0+units[j]);
+            gl.bindTexture(gl.TEXTURE_2D,textures[j]||scenery.blank);
+          }
+          gl.depthMask(depthOnly||!!runs[i].solid);
+          if(!live)drawRange(start,end);
         }
-        gl.depthMask(!!runs[i].solid);
-        if(!live)drawRange(start,end);
-      }
+      };
+      cards(false);
       probeLabels();
+      // Replay coverage only after the label queries. Writing depth during
+      // the sorted alpha pass would let one actor hide the next one's name.
+      if(snow){
+        gl.colorMask(false,false,false,false);
+        gl.uniform1i(weatherDepth,1);
+        cards(true);
+        gl.uniform1i(weatherDepth,0);
+        gl.colorMask(true,true,true,true);
+      }
       gl.activeTexture(gl.TEXTURE0);
     }
     gl.bindVertexArray(null);
     renderer.resetState();
+    if(snow)room.drawSnow();
     const fence=gl.fenceSync(gl.SYNC_GPU_COMMANDS_COMPLETE,0);
     if(!fence)throw Error('creating room fence');
     // A forced repaint on return from a flight can bypass the frame loop.

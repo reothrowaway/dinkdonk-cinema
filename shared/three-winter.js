@@ -30,6 +30,12 @@ export async function winterDetails(root,marquee,lights,url,fade,treeFade){
   if(!res.ok)throw Error('Missing winter lamp positions');
   const lamps=await res.json(),pixels={value:540},canopyFade={value:1};
   const tree=root.getObjectByName('Tree'),boughs=root.getObjectByName('Dressing6993');
+  // Match the existing fairy-light lenses on the three trimmed fans.
+  // These fans disappear separately when the tree turns for the flight.
+  const fans={value:1};
+  lamps.push([10.091,1.721,6.958,.119,1.30,-2],[10.091,1.739,6.821,.129,1.30,-2],
+    [9.998,1.365,6.984,.125,1.30,-2],[10.091,1.451,6.946,.115,1.30,-2],
+    [9.908,1.127,6.996,.122,1.30,-2],[10.051,1.231,6.958,.126,1.30,-2]);
   const trunk=new T.Vector3(9.94,0,6.08);
   cafeLamp(root);
   // Glass-front sill bulbs belong to the same fade as the marquee.
@@ -51,15 +57,15 @@ export async function winterDetails(root,marquee,lights,url,fade,treeFade){
     geo.setAttribute('lamp',new T.BufferAttribute(new Float32Array(data),3));
     const mat=new T.ShaderMaterial({
       depthWrite:false,transparent:true,blending:T.AdditiveBlending,
-      uniforms:{pixels,treeFade,firMatrix:{value:tree.matrix},rimSpill:lights.uniforms.rimSpill,bulbs:lights.uniforms.bulbs,alpha:canopy?canopyFade:{value:1}},
+      uniforms:{pixels,treeFade,fans,firMatrix:{value:tree.matrix},rimSpill:lights.uniforms.rimSpill,bulbs:lights.uniforms.bulbs,alpha:canopy?canopyFade:{value:1}},
       vertexShader:`
         attribute vec3 lamp;
-        uniform float pixels,bulbs[4],treeFade;
+        uniform float pixels,bulbs[4],treeFade,fans;
         uniform mat4 firMatrix;
         uniform vec2 rimSpill;
         varying float gain;
         void main(){
-          bool fir=position.x>8.85&&position.x<10.25&&position.z>4.75&&position.z<6.87;
+          bool fir=lamp.z!=-2.&&position.x>8.85&&position.x<10.25&&position.z>4.75&&position.z<6.87;
           vec4 point=vec4(position,1.);
           if(fir)point=firMatrix*point;
           vec4 p=modelViewMatrix*point;
@@ -68,6 +74,7 @@ export async function winterDetails(root,marquee,lights,url,fade,treeFade){
           gl_PointSize=clamp(pixels*projectionMatrix[1][1]*lamp.x/gl_Position.w,1.,512.);
           gain=lamp.y*(lamp.y>1.2&&lamp.z<0.?.37:.56);
           if(fir)gain*=treeFade;
+          if(lamp.z==-2.)gain*=fans*treeFade;
           if(lamp.z>=0.&&lamp.z<4.)gain*=bulbs[int(lamp.z)];
           if(lamp.z>=0.)gain*=mix(rimSpill.x,rimSpill.y,smoothstep(7.5,11.5,position.x));
         }`,
@@ -97,6 +104,7 @@ export async function winterDetails(root,marquee,lights,url,fade,treeFade){
       tree.rotation.y=yaw;
       tree.position.copy(trunk).applyQuaternion(tree.quaternion).negate().add(trunk);
       boughs.visible=yaw===0;
+      fans.value=boughs.visible?1:0;
     }
   };
 }

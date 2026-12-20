@@ -99,14 +99,6 @@ function rigDoors(lobby,hall,split,treeFade){
       split(o,shell,'Sky',(x,y,z)=>x*x+y*y+z*z>140*140);
   });
   lobby.add(shell);
-  // In the baked room the tiny leather buttons share a draw with lamps.
-  const leaves=['Screen1L','Screen1R'].map(name=>lobby.getObjectByName(name));
-  lobby.getObjectByName('HouseLights').traverse(o=>{
-    if(!o.isMesh)return;
-    for(const [i,leaf] of leaves.entries()){
-      split(o,leaf,'Tufts',(x,y,z)=>x>4.35+i*.47&&x<4.78+i*.47&&y>.22&&y<1.44&&z>.03&&z<.055);
-    }
-  });
   const tree=lobby.getObjectByName('Tree');
   const winter=[];
   lobby.traverse(o=>{

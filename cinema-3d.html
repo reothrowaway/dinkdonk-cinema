@@ -6528,8 +6528,10 @@ void main() {
     [1.45, 1.25, 0, 0, 0.35, 0.28], // steady
     [0.58, 1.96, 0.4, 0, 0.25, 1], // big wet flakes
     [2, 2, 0.24, 1, 0.82, 0],    // snowstorm
+    null,                         // 5 keeps the existing automatic weather
+    [2, 2, 0.24, 1, 0.82, 0, 1], // blizzard, same storm with exterior whiteout
   ];
-  let RAIN2 = q.has('morerain') ? clamp(Math.round(Number(q.get('morerain')) || 0), 0, 5) : 5;   // 5 = weather
+  let RAIN2 = q.has('morerain') ? clamp(Math.round(Number(q.get('morerain')) || 0), 0, 6) : 5;   // 5 = weather
   let RAIN2_GAIN = clamp(Number(q.get('moreraingain')) || 1, 0.1, 4);
   let WEATHER_SPEED = clamp(Number(q.get('weather')) || 1, 0.1, 100);
   let RAIN2_FPS = q.has('rainfps') ? clamp(Number(q.get('rainfps')) || 0, 0, 120) : 24;   // 0 = every display frame
@@ -6553,13 +6555,13 @@ void main() {
     show();
   }
   let rain2 = null;
-  const kindName = ['off', 'light', 'steady', 'wet', 'storm', 'steady'];
+  const kindName = ['off', 'light', 'steady', 'wet', 'storm', 'steady', 'blizzard'];
   const initialSnow = SNOW_KIND[RAIN2] || WEATHER.steady;
   const weather = { from: initialSnow, to: initialSnow, name: kindName[RAIN2], fade: 1, fadeT: 15, hold: 60 };
   // Sample the current mixture even when a new choice interrupts a fade.
   function weatherMix(w, mix = []) {
     const f = w.fade * w.fade * (3 - 2 * w.fade);
-    for (let i = 0; i < 6; i++) mix[i] = (1 - f) * (w.from[i] || 0) + f * (w.to[i] || 0);
+    for (let i = 0; i < 7; i++) mix[i] = (1 - f) * (w.from[i] || 0) + f * (w.to[i] || 0);
     return mix;
   }
   function setRain2(style, gain) {
@@ -6568,7 +6570,7 @@ void main() {
       if (rain2) rain2.gl.uniform1f(rain2.gl.getUniformLocation(rain2.pr, 'uGain'), RAIN2_GAIN);
     }
     if (style === undefined) return;
-    const s = clamp(Math.round(Number(style)), 0, 5);
+    const s = clamp(Math.round(Number(style)), 0, 6);
     if (!Number.isFinite(s) || s === RAIN2) return;
     RAIN2 = s;
     const w = weather;
