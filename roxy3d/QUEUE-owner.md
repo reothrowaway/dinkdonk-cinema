@@ -600,3 +600,7 @@ onto real walls; ripples read as ring outlines in a still - check they stay soft
     catJAM. Check those two, then go through every animated DGG emote (the emote list's animated ones) and list
     which ones play and which don't, in both rooms (walkers, bubbles, T1/T2/T3 shots). Note: sleeping walkers are
     still on purpose (emote-sleep.json, closed eyes, no animation). Find the cause, fix all failing ones at once.
+108. Owner 20 Dec 2026 (queued; not started): the snow clumps on the road (lobby street) look a bit fake; make them
+    look more natural. Visual work (Astra, design workflow): research photos of real snow on a city street (piles at
+    the curb, slush in the tyre tracks, dirty grey edges), draft, then Blender in the lobby's camera and lighting;
+    check whether the clumps are in the lobby pack or drawn by the page first.
