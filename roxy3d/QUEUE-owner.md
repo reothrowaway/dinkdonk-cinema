@@ -631,6 +631,8 @@ onto real walls; ripples read as ring outlines in a still - check they stay soft
     (the main avenue goes elsewhere in the grid).
     Round 2 blockout (city109/10-districts-labelled.png): owner "Approved except for the bottom half, it's too
     monotonous, have some variation some buildings, variety instead of just houses" (round 3 = bottom half only).
+    Round 3 (city109/13-neighborhood-labelled.png, one residential neighbourhood lower left): owner "Layout approved,
+    now astra should make 5 image gen drafts of how the final version would look and I pick one."
     STATUS 20 Dec 2026 (Claude): 103, 104, 105, 107 and 108 LIVE everywhere; 106 built but not proven (branch
     wip/owner-106-pathing); 102 waits until the others are final.
     STATUS 20 Dec 2026 later (Claude): 106 shipped as built on the owner's word ("just ship it ... I'll check how it
