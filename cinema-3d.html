@@ -6531,7 +6531,9 @@ void main() {
     null,                         // 5 keeps the existing automatic weather
     [2, 2, 0.24, 1, 0.82, 0, 1], // blizzard, same storm with exterior whiteout
   ];
-  let RAIN2 = q.has('morerain') ? clamp(Math.round(Number(q.get('morerain')) || 0), 0, 6) : 5;   // 5 = weather
+  // Snowfall (owner, 20 Dec 2026, queue 120): only 2 Snow, 4 Snowstorm, 6 Blizzard; anything else is Snow
+  const SNOWFALLS = [2, 4, 6], snowfallOf = (v) => (SNOWFALLS.includes(Math.round(Number(v))) ? Math.round(Number(v)) : 2);
+  let RAIN2 = snowfallOf(q.get('morerain'));
   let RAIN2_GAIN = clamp(Number(q.get('moreraingain')) || 1, 0.1, 4);
   let WEATHER_SPEED = clamp(Number(q.get('weather')) || 1, 0.1, 100);
   let RAIN2_FPS = q.has('rainfps') ? clamp(Number(q.get('rainfps')) || 0, 0, 120) : 24;   // 0 = every display frame
@@ -6570,8 +6572,8 @@ void main() {
       if (rain2) rain2.gl.uniform1f(rain2.gl.getUniformLocation(rain2.pr, 'uGain'), RAIN2_GAIN);
     }
     if (style === undefined) return;
-    const s = clamp(Math.round(Number(style)), 0, 6);
-    if (!Number.isFinite(s) || s === RAIN2) return;
+    const s = snowfallOf(style);
+    if (s === RAIN2) return;
     RAIN2 = s;
     const w = weather;
     w.from = weatherMix(w);

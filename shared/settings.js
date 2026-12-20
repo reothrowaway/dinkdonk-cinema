@@ -78,7 +78,9 @@ const SCHEMA = {
     num('quit', 'Chance to give up in the ticket line', 0, 1, 0.01, 0.06, 'People', '0 = nobody, 1 = everyone; 0.06 = about 6 in 100 who join the line walk off'),
     pick('janitor', 'Who mops the lobby', [['none', 'Only mods (jannies)'], ['always', 'Always the cpMOP penguin'], ['3d', 'The 3D janitor']], 'none', 'People'),
     JANIDLE,
-    pick('morerain', 'Snowfall', [[5, 'Follows the weather'], [0, 'Off'], [1, 'Light flurries'], [2, 'Steady snow'], [3, 'Big wet flakes'], [4, 'Snowstorm'], [6, 'Blizzard']], 5, 'Weather'),
+    // owner, 20 Dec 2026: only three weather effects: the normal snow, the snowstorm and the blizzard (queue 120);
+    // a saved panel holding a removed choice falls back to Snow
+    pick('morerain', 'Snowfall', [[2, 'Snow'], [4, 'Snowstorm'], [6, 'Blizzard']], 2, 'Weather'),
     num('moreraingain', 'Snow brightness', 0.1, 4, 0.1, 1, 'Weather'),
     num('rainspeed', 'Snow fall speed', 0, 2, 0.02, 0, 'Weather', '0 = set by the weather'),
     num('rainfps', 'Extra-rain animation rate', 0, 120, 1, 24, 'Weather', 'steps per second; lower is lighter on the PC; 0 = every frame'),
