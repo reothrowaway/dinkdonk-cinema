@@ -46,3 +46,19 @@ The old code alone went from 29 % to 10 % upload time within an hour: the cost d
 room holds at the moment, and that swing is bigger than the candidate's effect. No frame-time gain shown, so not
 promoted. GPU per frame unchanged (~7 ms). The seat-card `bufferData` cost follows the upload volume (same command
 transfer path), not a separate problem.
+
+## Flight freeze fixed (20 Dec 2026)
+
+Cause: the auditorium stays hidden until the flight enters it (`three-flight.js` `select`), so three.js compiled its
+shader programs and uploaded its textures in that first visible frame. With a warm browser shader cache it hardly
+shows; on a cold cache (first flight after an update, a fresh OBS cache) it froze the flight. Fix: `three-model.js`
+warms the hall in the background once it is bound (compile its programs off screen into the HDR target through
+`roomPass(...).warm`, then upload its 32 textures one per frame); `?hallwarm=0` turns it off.
+
+| Flight tour (uncapped, fresh browser profile) | Flight in: worst frame | GPU max | Flight back: worst |
+|---|---|---|---|
+| p94-flycold-base (`hallwarm=0`) | **4,042 ms** | 107 ms | 162 ms |
+| p94-flycold-warm | **231 ms** | 234 ms | 186 ms |
+
+With a warm cache both were alike (worst 142-176 ms). The warm-up finished before the page revealed, so it costs
+nothing on screen. Lobby still checked by eye afterwards.

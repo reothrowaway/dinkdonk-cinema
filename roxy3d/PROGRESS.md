@@ -6016,3 +6016,6 @@ Owner asked for a short profiling and perf run. Three uncapped tests on 18776/18
 `three/p92/RESULTS.md`: lobby GPU 11-13 ms/frame (~36% at 30, ~72% at 60), clean at 30; auditorium GPU only 6-7 ms but
 frame p99 36-95 ms (drops at 30), cause: emote atlas re-uploads (`gl-emotes.js` paint, 29% of main thread) plus
 per-frame `bufferData` in `three-aud-cards.js`; flight in has a ~1.1 s freeze. Nothing changed; fixes wait for the owner.
+- 20 Dec 2026 (Claude, owner: "Flight freeze"): the auditorium is now warmed in the background before the first
+  flight (`three-model.js`, `roomPass(...).warm` in `three-post.js`; `?hallwarm=0` = off). Cold-cache flight: worst
+  frame 4,042 ms -> 231 ms (three/p92/RESULTS.md). The emote-retention candidate was dropped (no frame gain shown).
