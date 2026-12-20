@@ -6067,3 +6067,23 @@ No shared code edits, speed tests, commit or deployment.
   follow-up review. No commits or deployment.
   Codex session 01a2949b-5680-72d2-8d58-229795f48757 (resumed). Independent Opus review: PASS WITH FIXES, then PASS after fix1
   (REVIEW-93-opus.md). Claude merged and shipped 20 Dec 2026.
+
+- 20 Dec 2026 (Astra 94, queue 105 and 108). Local standby-astra94 on astra/job94 from 48c52f0c.
+  Kept morerain and the weather cycle. Added four fixed snowfall choices, including wind, streaks and
+  street haze for Snowstorm. Replaced 394 caps with broken slush and reshaped both plowed banks.
+  [Notes, references and pictures](NOTES-94-snow.md). All 36 setting pairs, two settings listeners,
+  JS checks and ZIP build passed. Muted Edge with real chat, wide and 4x, 117 seated after the final cut.
+  Used cached public film data and artwork after cold-load errors. QA stopped. No speed tests or commits.
+  Claude to check the panel, obtain independent Opus review, merge and ship.
+
+- 20 Dec 2026 (Astra 94 fix1, queue 105 and 108). Applied all five Opus points. Dark wet tracks, 69.4%
+  fewer flecks, broken slush strips, cellular banks with dirty bases, rounded curb chips, stronger flurries
+  and varied storm streaks. [Five revised stills and checks](NOTES-94-snow.md#fix-1--20-dec-2026).
+  Muted Edge with real chat, no console errors on the completed run, 117 seated after the cut. JS checks,
+  36 setting pairs and the local package build passed. ZIP files matched. QA stopped. No speed tests,
+  commits or shipping. Ready for Claude's review on astra/job94.
+
+- 20 Dec 2026 (Astra 94 fix2, queue 108). Applied both Opus re-review points. Darkened the lower third
+  and road-facing sides of the banks. Mixed tilted slabs into the smaller chunks. [Wide and 4× stills
+  and checks](NOTES-94-snow.md#fix-2--20-dec-2026). Muted headless Edge with 55 real chatters, no
+  console errors. JS checks and package build passed. Both QA ports clear. No commits or shipping.
