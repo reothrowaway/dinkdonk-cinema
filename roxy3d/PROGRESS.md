@@ -6019,3 +6019,9 @@ per-frame `bufferData` in `three-aud-cards.js`; flight in has a ~1.1 s freeze. N
 - 20 Dec 2026 (Claude, owner: "Flight freeze"): the auditorium is now warmed in the background before the first
   flight (`three-model.js`, `roomPass(...).warm` in `three-post.js`; `?hallwarm=0` = off). Cold-cache flight: worst
   frame 4,042 ms -> 231 ms (three/p92/RESULTS.md). The emote-retention candidate was dropped (no frame gain shown).
+- 20 Dec 2026 (Claude, owner: "Do both", after asking what can be cached to avoid reloading): the local server now
+  lets the browser keep static files (no-cache + ETag, 304s; repeat load 32 -> 5 MB transferred), and dinkdonk.mov's
+  logo and the TMDB/Cinemeta posters come from a disk copy on the server (`ext-images.js`, `/ext/img`, both servers;
+  local copies in `cache/ext-img/`). With dinkdonk.mov's CDN down, "Checking artwork" went from ~18 s to under 0.5 s;
+  repeat load revealed at 24-26 s. The 3D build step (11-20 s, unpacking models and textures) is unchanged; a texture
+  cache was offered as the next step. Hosted security tests 6/6.
