@@ -604,3 +604,4 @@ onto real walls; ripples read as ring outlines in a still - check they stay soft
     look more natural. Visual work (Astra, design workflow): research photos of real snow on a city street (piles at
     the curb, slush in the tyre tracks, dirty grey edges), draft, then Blender in the lobby's camera and lighting;
     check whether the clumps are in the lobby pack or drawn by the page first.
+    STATUS 20 Dec 2026 (later): 100 LIVE everywhere (owner: "Build as drafted"; Astra job 93, Opus review PASS).
