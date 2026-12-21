@@ -693,6 +693,7 @@ export function driftMaterial(lights){
         gl_Position=projectionMatrix*modelViewMatrix*vec4(point,1.);
       }`,
     fragmentShader:nightShader+`
+      uniform float blizzard;
       varying vec3 slope;
       varying vec2 bank;
       void main(){
@@ -760,6 +761,11 @@ export function driftMaterial(lights){
           glint*=1.-dirt;
         }
         color+=vec3(1.,.93,.84)*glint*(.27+.62*warm.r)*bed;
+        // Fresh powder also buries the exposed faces of the plow banks.
+        if(blizzard>0.){
+          vec3 fresh=mix(vec3(.098,.18,.38),vec3(1.66,1.98,2.65),key*cap);
+          color=mix(color,ao*dust*fresh+.04*color,blizzard);
+        }
         gl_FragColor=vec4(color,1.);
         #include <tonemapping_fragment>
         #include <colorspace_fragment>

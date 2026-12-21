@@ -699,6 +699,7 @@ export async function createThreeWorld({canvas,q,fail,art,shots,traffic,sirens,w
   }
   const lights=!aud&&!preview?lobbyLights(lobbyRoot,q,art):null;
   if(lights){
+    lights.uniforms.blizzard={value:0};
     const map=await retryAsset(()=>new T.TextureLoader().loadAsync(url('p72/practicals.png').href));
     map.flipY=false;
     lights.uniforms.practicals={value:map};
@@ -810,7 +811,7 @@ export async function createThreeWorld({canvas,q,fail,art,shots,traffic,sirens,w
   if(lights)roundSnow(lobbyRoot,lights);
   const vehiclesModel=await extras;
   const driveTraffic=vehiclesModel?vehicles(lobbyRoot,vehiclesModel.scene,traffic,sirens,groundHeight,preview,lights):null;
-  const snow=aud?null:snowfall(weather);
+  const snow=aud?null:snowfall(weather,lobbyRoot,lights);
   const stepDoors=aud?null:doorRig(lobbyRoot,art,shots);
   if(preview){
     const key=new T.DirectionalLight(0xffe6d6,2.1);

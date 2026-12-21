@@ -6133,6 +6133,73 @@ No shared code edits, speed tests, commit or deployment.
   headless Edge at a time, no browser errors. Film refresh failed. Nine JS checks, road geometry, package build
   and all ten ZIP hashes passed. No speed tests, OBS or flight. QA processes stopped. Uncommitted for Claude.
 
+- 20 Dec 2026 (Astra, job 96, queue 118, astra/job94 at 8c5260c1) — Stabilized the auditorium side wall in
+  `shared/three-post.js`. The 210 beveled cloth panels and depth-derived shadows were aliasing across pixels.
+  During camera moves and zooms, sample the lit panel centers and shade grooves according to their projected
+  width. Guard the trim, fire door and decorations. The correction fades out at rest. Same render resolution.
+  [Notes and eleven before/after pairs](NOTES-96-aud-wall.md). Aligned one-pixel pans at 1.055×, 1.92× and
+  3.84× showed less brightness variation. Checked wide and 4× at rest with the house lights up. Real chat,
+  one muted headless Edge at a time. No browser errors. Film refresh failed. JS syntax, package build and ZIP
+  source hash passed. No speed tests, flight, film shots or OBS. QA stopped. Local only, ready for Claude.
+
+- 20 Dec 2026 (Astra, job 96 fix 1, queue 118, astra/job94) — Took both Opus fixes in `shared/three-post.js`.
+  Deepened the moving grooves and eased back to stationary shading over one second with fixed shadow samples.
+  [Numbered frames, pan and zoom stops](NOTES-96-aud-wall.md#fix-1--20-dec-2026). Peak groove edges retained
+  42% and 52% of settled contrast. No observed pop in 26 samples per stop. Repeated the wide-to-close alignment
+  checks. One muted headless Edge, real chat, lights up. No browser errors. Film refresh failed. JS syntax, diff,
+  package build and ZIP source hash passed. No speed tests, OBS or flight. QA stopped. Uncommitted for review.
+
+- 20 Dec 2026 (Astra, job 98, queue 119, astra/job94 at e860ffb6) — [Five Blizzard drafts beside the live still](three/p98a/index.html).
+  Ground blizzard, distant whiteout, wind-carved drifts, neon night and a passing gust front all use the same wide
+  reference. [Photos, prompts and possible implementation approaches](NOTES-98-blizzard-drafts.md).
+  All six PNGs opened. Checked hashes and gallery links. No test browser, local render, scene change or commit.
+  Waiting for the owner's choice.
+
+- 20 Dec 2026 (Astra, job 99, queue 119, astra/job94 at e860ffb6) — [Wind-carved Blizzard build](three/p99a/index.html).
+  Built the owner's draft 03 with outdoor streaks, steel-blue air, roof furrows, scalloped snow, rime, tire tracks,
+  shelter and vehicle drifts and moving powder. Kept the existing set, lettering and foreground snow at the glass.
+  [Notes and checks](NOTES-99-blizzard-wind-carved.md). Wide and 4× real-chat checks, weather fade and six
+  other preset states passed. No browser errors. All six JS syntax checks, diff, build and ZIP hashes passed.
+  QA stopped. No speed tests or flight. Uncommitted for Claude's review.
+
+- 20 Dec 2026 (Astra, job 99 fix 1, queue 119, astra/job94) — [Revised Wind-carved Blizzard](three/p99a/index-fix1.html).
+  Took all four Opus fixes in `shared/three-snow.js`. Rounded the car drifts, added translucent wheel spray,
+  sharpened the roof furrows and vent tails, thinned the streaks by about 31% overall and softened the billboard frost.
+  [Notes and checks](NOTES-99-blizzard-wind-carved.md#fix-1--20-dec-2026). Real-chat wide and 4× checks and
+  the Snowstorm fade passed. No browser errors. All six JS syntax checks, diff, package build and ZIP hashes passed.
+  QA stopped. No speed tests or flight. Uncommitted for re-review.
+
+- 20 Dec 2026 (Astra, job 99 fix 2, queue 119, astra/job94) — [Wind-carved draft and build](three/p99a/side-by-side-fix2.png) · [Stills](three/p99a/index-fix2.html).
+  Took all five Opus points in the snow, winter, materials and lights modules. Brighter deposits, long blue grooves,
+  vent tails, solid rolled cornices, frame frost, longer and 40% fewer streaks, low translucent white wheel spray.
+  [Stream-size comparison and checks](NOTES-99-blizzard-wind-carved.md#stream-size-judgment). Close match with
+  more distinct roof flutes and finer frame frost. Real chat, wide and 4× views and the Snowstorm fade checked.
+  No browser errors. Six syntax checks, diff, package build and ZIP hashes passed. QA stopped. No speed tests,
+  commits or deployment. Ready for Claude’s independent re-review.
+
+- 20 Dec 2026 (Astra, job 99 fix 3, queue 119, astra/job94) — [Draft and build](three/p99a/side-by-side-fix3.png) · [Stills](three/p99a/index-fix3.html).
+  Took the four Opus points and Claude’s sidewalk correction in the snow, materials, winter and crowd modules.
+  Brightened every roof, displaced the snow into wind-aligned furrows, shaded the vent tails and matte cornices,
+  thinned the airborne streaks and removed the Blizzard tint from emote faces and accessories.
+  [Stream-size judgment and checks](NOTES-99-blizzard-wind-carved.md#fix-3-visual-judgment). The far roofs read
+  brighter than the draft. Real chat, wide and 4× views and the Snowstorm fade checked. No browser errors.
+  Six syntax checks, diff, build and ZIP hashes passed. QA stopped. No speed tests, commits or deployment.
+
+- 20 Dec 2026 (Astra, job 99 fix 4, queue 119, astra/job94) — [Draft and build](three/p99a/side-by-side-fix4.png) · [Stills](three/p99a/index-fix4.html).
+  Took both air fixes in `shared/three-snow.js`. Dense straight streaks span the exterior, including both near roofs.
+  The steel-blue veil increases toward the far roofs. Fix 3 surfaces and emote rendering are unchanged.
+  [Stream-size comparison and checks](NOTES-99-blizzard-wind-carved.md#fix-4-comparison). Five snow samples
+  averaged 16.4% darker than fix 3. Both room controls changed by less than 1%. Real chat, wide and 4× views
+  and Snowstorm fade checked. No browser errors. Six syntax checks, diff, package build and ZIP hashes passed.
+  QA stopped. No speed tests, commits or deployment. Ready for independent re-review.
+
+- 20 Dec 2026 (Astra, job 99 fix 5, queue 119, astra/job94) — [Draft and build](three/p99a/side-by-side-fix5.png) · [Stills](three/p99a/index-fix5.html).
+  Adjusted Blizzard air in `shared/three-snow.js`, added a few more west-roof streaks and frosted the exposed top sign rails.
+  Surfaces, cornices, room and emote rendering unchanged. [Reconstructed regions and checks](NOTES-99-blizzard-wind-carved.md#fix-5-measurements)
+  reproduce all 24 supplied reference readings. Fix 5 is within 2.44 RGB levels of each target. Average luma contrast rose 7.5%.
+  Real chat, wide and two 4× stills, weather fade, six syntax checks, diff, package build and ZIP hashes passed. QA stopped.
+  No speed tests, commits or deployment. Ready for Claude's review.
+
 - 20 Dec 2026 (Astra 97, queue 109, city/view) — [City layout and seven local stills](NOTES-97-city-view.md).
   Added the opt-in three-city.js blockout and one import. Claude's eb3d585a picked up the import with the bubble
   fade. The module remains local for Claude to include. One instanced draw, 53,736 added triangles. Real chat

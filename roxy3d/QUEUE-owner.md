@@ -618,8 +618,23 @@ onto real walls; ripples read as ring outlines in a still - check they stay soft
     (blocks, roofs, streets, traffic, lit windows, snow), cheap enough for a full screen of city. Visual work (Astra,
     design workflow): labelled box blockout from the City view camera first, styled draft after the owner approves
     the layout, then Blender. Director (owner 20 Dec 2026, "Pause follows"): while City view is on, automatic and
-    queued follow shots pause; they resume after the toggle goes off. Keep name tags and bubbles at full size so chat
-    stays readable.
+    queued follow shots pause; they resume after the toggle goes off.
+    STARTED 20 Dec 2026 (owner: "Start"), branch city/view (worktree ../standby-city). Zoom changed after the first
+    check: at 0.28 of the wide shot the lobby "looks way too big, like it takes one whole block"; now 0.14 by default
+    ("that size looks fine") with a "City view zoom" slider on the Lobby card (0.08-0.5). The lobby is one building in
+    a real-size city block. Chat bubbles are hidden in City view (owner: "the chat bubbles need to be hidden"); they
+    fade back in when it goes off. Camera, slider and bubbles done by Claude; Astra job 97 builds the labelled box
+    blockout.
+    Layout (owner, after the first labelled blockout): "diverse buildings, like the top right should be like half of
+    downtown with tall buildings and such, maybe the bottom more residential, and the rest just like astra was planning
+    it"; "the lobby street is not a main Ave ... the city can have that but this street is a simple not so transited one"
+    (the main avenue goes elsewhere in the grid).
+    Round 2 blockout (city109/10-districts-labelled.png): owner "Approved except for the bottom half, it's too
+    monotonous, have some variation some buildings, variety instead of just houses" (round 3 = bottom half only).
+    Round 3 (city109/13-neighborhood-labelled.png, one residential neighbourhood lower left): owner "Layout approved,
+    now astra should make 5 image gen drafts of how the final version would look and I pick one."
+    Round 4 (city109/20-24 drafts, 25-drafts-sheet.png): owner 21 Dec 2026 "I like 2" = draft 2 Blue Hour (moonlit
+    blue snow, sparse traffic, warm porches). Round 5: Astra builds Blue Hour in the page (shared/three-city.js).
     STATUS 20 Dec 2026 (Claude): 103, 104, 105, 107 and 108 LIVE everywhere; 106 built but not proven (branch
     wip/owner-106-pathing); 102 waits until the others are final.
     STATUS 20 Dec 2026 later (Claude): 106 shipped as built on the owner's word ("just ship it ... I'll check how it
@@ -665,3 +680,16 @@ onto real walls; ripples read as ring outlines in a still - check they stay soft
     bake), wide and close, no lower render resolution. Astra, after job 95.
     STATUS 20 Dec 2026 (Claude): 110-117 LIVE everywhere (Astra job 95, Opus review PASS, one fly-through checked).
     118 next for Astra. Joining the rooms through screen door 1 has its own session, waiting for the owner's go.
+    STATUS 20 Dec 2026 (Claude): 118 LIVE everywhere (Astra job 96, Opus review PASS).
+119. Owner 20 Dec 2026: he likes Blizzard but it is "too monotonous": the same haze over the street, the roofs and
+    everything. It should differ by terrain (street vs roofs vs the rest). Astra makes 5 drafts of how Blizzard
+    could look on the lobby scene; the owner picks one before anything is built.
+    Owner picked draft 03 "Wind-carved" ("I like 3"); Astra job 99 builds it.
+    Owner 20 Dec 2026 (going afk): "only pass when it looks almost exactly like the imagegen and ship it". Review bar
+    for job 99: the built Blizzard must look almost exactly like draft 03 (scene geometry and signs stay as live).
+120. Owner 20 Dec 2026: "you will only leave 3 weather effects, the normal snow, the snowstorm and the blizzard, the
+    rest should be removed". Weather > Snowfall offers exactly Snow (today's Steady snow), Snowstorm and Blizzard;
+    Light flurries, Big wet flakes, Follows the weather and Off go. Saved panels holding a removed value fall back
+    to Snow. Claude, after job 99 is merged.
+    STATUS 20 Dec 2026 (Claude): 119 (Blizzard = draft 03 Wind-carved, measured within 3 RGB levels of the draft) and
+    120 (Snowfall: Snow, Snowstorm, Blizzard only) LIVE everywhere.
