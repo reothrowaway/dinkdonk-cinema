@@ -2,12 +2,19 @@
 // Each room camera pans and zooms along one fixed direction. Of the lobby's 5 million still, opaque triangles most lie
 // behind something else from there and were still transformed, and often shaded, every frame. roxy3d/tools/room-cut.mjs
 // finds the ones that can show and writes shared/room-cut.bin. Each mesh gets a second index over the same vertices. The
-// full one comes back whenever the camera turns (flight, free camera) and in City view. Every mesh of a room must still
-// match the file, or that room is drawn in full.
+// full one comes back whenever the camera turns (flight, free camera). City view beyond 0.6 has a map of its own, made with the
+// backdrop taken off and without triangles far below a pixel. Every mesh of a room must still match the file, or that
+// room is drawn in full.
 import * as T from 'three';
 
 // Parts that open, move, fade or come and go. They neither get cut nor hide anything.
 const LOOSE=/^(DoorL|DoorR|Screen$|Corridor trim|Marquee|Screen\d|WC|Stall|Curtains?|Projector|Poll|LivingWindows|Bus|Car|CafeLamp|RoomCamera|BlizzardRoad|Cloud shell|Corridor|CanopySnow|CanopyDrift|WinterCanopy|SillLamps|CanopyLenses|DoorTrim|Doors$|City |Snowfall)/;
+
+// The triangles a view starts from: City view has taken the backdrop off (three-city.js).
+export const indexOf=(o,room)=>{
+  const g=o.userData.fullGeometry||o.geometry;
+  return room==='city'&&g.userData.cityIndex||g.index;
+};
 
 export function candidates(root,room){
   const kind=room==='aud'?'THEATER':'LINKED_LOBBY';
@@ -26,7 +33,7 @@ export function candidates(root,room){
 export function signature(o,root){
   const path=[];
   for(let n=o;n&&n!==root;n=n.parent)path.push(n.name||n.type);
-  const {index,attributes:{position:p}}=o.geometry,ix=index.array;
+  const {index,attributes:{position:p}}=o.userData.fullGeometry||o.geometry,ix=index.array;
   let h=2166136261;
   const mix=v=>{h=Math.imul(h^v,16777619);};
   mix(ix.length);mix(p.count);
@@ -49,14 +56,14 @@ export function roomCut(root,room,url,lost,prime){
     if(version!==2)throw Error('version '+version);
     root.updateMatrixWorld(true);
     const list=candidates(root,room),byKey=new Map(meshes.map(m=>[m.key,m]));
-    const pairs=list.map(o=>[o,byKey.get(signature(o,root)),o.geometry]);
-    const strange=pairs.filter(([o,m])=>!m||m.n*3!==o.geometry.index.count);
+    const pairs=list.map(o=>[o,byKey.get(signature(o,root)),o.userData.fullGeometry||o.geometry]);
+    const strange=pairs.filter(([o,m])=>!m||m.n*3!==indexOf(o,room).count);
     if(strange.length||list.length!==meshes.length)
       throw Error(`${strange.length} of ${list.length} meshes differ from the file (${meshes.length}), run roxy3d/tools/room-cut.mjs`);
     // One mesh a frame, uploaded in a 1x1 draw (prime), so neither the loop nor the first switch shows.
     for(const [o,m,full] of pairs){
       if(m.keep===m.n)continue;
-      const ix=full.index.array,Type=ix.constructor,keep=new Type(m.keep*3);
+      const ix=indexOf(o,room).array,Type=ix.constructor,keep=new Type(m.keep*3);
       let n=0;
       for(let t=0;t<m.n;t++){
         const at=m.at+t;

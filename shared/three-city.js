@@ -43,8 +43,13 @@ function* backdrop(root) {
       yield;
       cut(i, Math.min(i + chunk, indices.length));
     }
-    if (keep) swaps.push({g, original, city: new T.BufferAttribute(keep.subarray(0,n), 1)});
+    if (keep) {
+      const city = new T.BufferAttribute(keep.subarray(0,n), 1);
+      g.userData.cityIndex = city;   // three-cut.js trims it further for the far zooms
+      swaps.push({g, original, city});
+    }
   }
+  root.userData.cityCut = true;
   return on => {
     for (const {g, original, city} of swaps) g.setIndex(on ? city : original);
   };

@@ -974,6 +974,9 @@ export async function createThreeWorld({canvas,q,fail,art,shots,traffic,sirens,w
     audRoot.updateMatrixWorld(true);
     axes.aud=room.matrixWorld.clone();
     cuts.aud=roomCut(audRoot,'aud',url,()=>lost,prime);
+    // City view's module builds its index in the background once it is mounted.
+    while(!lost&&!lobbyRoot.userData.cityCut)await later();
+    if(!lost)cuts.city=roomCut(lobbyRoot,'city',url,()=>lost,prime);
   })();
   const hallScale=audRoot.getObjectByName('RoomCamera')?.projectionMatrix.elements[5];
   let previousFade;
@@ -1018,7 +1021,10 @@ export async function createThreeWorld({canvas,q,fail,art,shots,traffic,sirens,w
     lights?.update(t,camera);
     // Both every frame: around the doorway a flight draws both rooms, from a camera that turns.
     const still=!!flight&&!flight.direction&&!flight.approach;
-    cuts.lobby?.set(still&&flight.part==='lobby'&&cam.z>=.995&&along(camera,axes.lobby));
+    const front=still&&flight.part==='lobby'&&along(camera,axes.lobby),near=front&&cam.z>=.995,far=front&&cam.z<.6;
+    if(!near)cuts.lobby?.set(false);
+    cuts.city?.set(far);
+    if(near)cuts.lobby?.set(true);
     cuts.aud?.set(still&&flight.part==='aud'&&along(camera,axes.aud));
     if(flight?.inHall){
       pass(scene,camera,true,uniforms.down.value,flight.stops,flight.part);

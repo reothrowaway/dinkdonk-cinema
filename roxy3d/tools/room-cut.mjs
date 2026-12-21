@@ -4,7 +4,8 @@
 // Loads the real page (real chat) with ?cut=0, waits for the finished model, and renders every still, opaque mesh with
 // its own vertex and pixel code at 16x the wide shot, for five Blizzard strengths and both drawing orders. Kept: every
 // triangle some sample shows, every triangle with a corner at or in front of the nearest surface there (tiny ones slip
-// between samples), and everything reaching outside the wide frame. Run it again after any change to a room's model, its
+// between samples), and everything reaching outside the wide frame. City view (used beyond zoom 0.6) starts from its own index
+// without the backdrop, over 2.5 times the frame's width, and keeps what a sample shows and its neighbours. Run it again after any change to a room's model, its
 // materials' vertex code or the load-time splits: shared/three-cut.js checks every mesh and draws a room in full if one differs.
 import fs from 'node:fs';
 import {spawn} from 'node:child_process';
@@ -22,11 +23,11 @@ try{
   await cdp.send('Emulation.setDeviceMetricsOverride',{width:2560,height:1440,deviceScaleFactor:1,mobile:false});
   page.on('console',m=>{if(m.type()==='error')console.log('page:',m.text().slice(0,300))});
   await page.goto(`http://127.0.0.1:${PORT}/cinema-3d.html?everyone=1&room=0&relay=${RELAY}&bridge=0&ctl=0&director=0&cut=0`,{waitUntil:'domcontentloaded',timeout:90000});
-  await page.waitForFunction(()=>window.RoomLoading?.stats.readyAt&&!document.querySelector('#room-loading')&&window.__threeRoom?.lobbyRoot.getObjectByName('Cloud shell'),null,{timeout:180000,polling:200});
+  await page.waitForFunction(()=>window.RoomLoading?.stats.readyAt&&!document.querySelector('#room-loading')&&window.__threeRoom?.lobbyRoot.getObjectByName('Cloud shell')&&__threeRoom.lobbyRoot.userData.cityCut,null,{timeout:180000,polling:200});
   await page.evaluate(()=>__threeRoom.hallWarm);await sleep(4000);
   const rooms={};
-  for(const name of ['lobby','aud'])rooms[name]=await page.evaluate(async({name,SS,S,STATES,EPS})=>{
-    const T=await import('three'),{candidates,signature}=await import(new URL('shared/three-cut.js',document.baseURI));
+  for(const name of ['lobby','aud','city'])rooms[name]=await page.evaluate(async({name,SS,S,STATES,EPS,CORNERS,FRAME})=>{
+    const T=await import('three'),{candidates,signature,indexOf}=await import(new URL('shared/three-cut.js',document.baseURI));
     const room=__threeRoom,R=room.renderer,gl=R.getContext(),started=performance.now();
     const hall=name==='aud',root=hall?room.audRoot:room.lobbyRoot;
     // (a shared room with the film on opens in the auditorium, whose camera would be wrong here: hence room=0)
@@ -34,7 +35,7 @@ try{
     if(!hall)room.controls.update({x:960,y:540,z:1},0);
     root.updateMatrixWorld(true);
     const eye=hall?root.getObjectByName('RoomCamera'):room.camera;eye.updateWorldMatrix(true,false);
-    const list=candidates(root,name).map(o=>({o,n:o.geometry.index.count/3}));
+    const list=candidates(root,name).map(o=>({o,n:indexOf(o,name).count/3}));
     let total=1;for(const e of list){e.base=total;total+=e.n;}
     const W=4096,H=Math.ceil(total/W);
     const target=(w,h,type)=>new T.WebGLRenderTarget(w,h,{type,generateMipmaps:false,minFilter:T.NearestFilter,magFilter:T.NearestFilter});
@@ -64,7 +65,7 @@ try{
     const solids=new T.Scene(),corners=new T.Scene();
     for(const e of list){
       const d=e.o.material.defines,holes=!!(d.PRINTED||d.CLEAR_SILLS||d.PASS_FIR||d.FINISH_walksnow||d.FINISH_billboard||d.FINISH_bulbs||d.FINISH_pine);
-      const g=new T.BufferGeometry(),ix=e.o.geometry.index.array;
+      const g=new T.BufferGeometry(),ix=indexOf(e.o,name).array;
       for(const [name,a] of Object.entries(e.o.geometry.attributes)){
         if(name!=='position'&&name!=='normal'&&!holes)continue;
         const s=a.itemSize,plain=!a.isInterleavedBufferAttribute,out=new (plain?a.array.constructor:Float32Array)(ix.length*s);
@@ -82,13 +83,13 @@ try{
     const hits=new T.Scene();hits.add(Object.assign(new T.Points(dots,new T.ShaderMaterial({depthTest:false,depthWrite:false,toneMapped:false,blending:T.NoBlending,uniforms:{near},
       vertexShader:'uniform highp sampler2D near;\n'+place+`void main(){float id=texelFetch(near,ivec2(gl_VertexID%${S},gl_VertexID/${S}),0).r;gl_PointSize=1.;gl_Position=id>0.?slot(uint(id)):vec4(2.,2.,2.,1.);}`,
       fragmentShader:'void main(){gl_FragColor=vec4(1.);}'})),{frustumCulled:false}));
-    const cam=new T.OrthographicCamera(),P=eye.projectionMatrix.clone(),crop=new T.Matrix4(),blizzard=room.lights.uniforms.blizzard;
+    const cam=new T.OrthographicCamera(),P=new T.Matrix4().makeScale(1/FRAME,1/FRAME,1).multiply(eye.projectionMatrix),crop=new T.Matrix4(),blizzard=room.lights.uniforms.blizzard;
     cam.matrixAutoUpdate=false;cam.matrixWorldAutoUpdate=false;cam.matrixWorld.copy(eye.matrixWorld);cam.matrixWorldInverse.copy(eye.matrixWorld).invert();if(P.elements[15]!==1)throw Error('not an orthographic view');
     const old={target:R.getRenderTarget(),auto:R.autoClear,tone:R.toneMapping,alpha:R.getClearAlpha(),color:R.getClearColor(new T.Color()),snow:blizzard.value};
     R.toneMapping=T.NoToneMapping;R.setClearColor(0,0);
     R.setRenderTarget(map);R.clear();
     const draw=(scene,to,clear)=>{R.autoClear=clear;R.setRenderTarget(to);R.render(scene,cam);};
-    const nx=Math.ceil(2560*SS/S),ny=Math.ceil(1440*SS/S),progress=[],sample=new Float32Array(64*64*4);let covered=0,sampled=0;
+    const nx=Math.ceil(2560*SS*FRAME/S),ny=Math.ceil(1440*SS*FRAME/S),progress=[],sample=new Float32Array(64*64*4);let covered=0,sampled=0;
     const read=()=>{const px=new Uint8Array(W*H*4);R.readRenderTargetPixels(map,0,0,W,H,px);let n=0;for(let i=0;i<total;i++)if(px[i*4])n++;return [n,px];};
     for(const state of STATES){
       blizzard.value=state;
@@ -102,25 +103,37 @@ try{
           if(order>0){R.readRenderTargetPixels(ids,S/2-32,S/2-32,64,64,sample);let n=0;for(let i=0;i<sample.length;i+=4)if(sample[i])n++;covered+=n/4096;sampled++;}
           draw(hits,map,false);
         }
-        draw(corners,map,false);
+        if(CORNERS)draw(corners,map,false);
         gl.finish();
       }
       progress.push([state,read()[0]]);
     }
-    const [kept,px]=read();
+    const [,px]=read();
     blizzard.value=old.snow;R.setRenderTarget(old.target);R.autoClear=old.auto;R.toneMapping=old.tone;R.setClearColor(old.color,old.alpha);
+    // City view hides and shows a few lobby parts by zoom: small meshes stay whole. For the rest, a triangle too small for the
+    // samples is kept when it shares a corner position with one that was seen.
+    if(!CORNERS)for(const e of list){
+      const p=e.o.geometry.attributes.position,ix=indexOf(e.o,name).array,seen=t=>px[(e.base+t)*4],add=[];
+      if(e.n<15000){for(let t=0;t<e.n;t++)px[(e.base+t)*4]=255;continue;}
+      const weld=new Int32Array(p.count),ids=new Map(),hot=new Uint8Array(p.count);
+      for(let i=0;i<p.count;i++){const k=p.getX(i)+','+p.getY(i)+','+p.getZ(i);let id=ids.get(k);if(id===undefined)ids.set(k,id=i);weld[i]=id;}
+      for(let t=0;t<e.n;t++)if(seen(t))for(let c=0;c<3;c++)hot[weld[ix[3*t+c]]]=1;
+      for(let t=0;t<e.n;t++)if(!seen(t)&&(hot[weld[ix[3*t]]]||hot[weld[ix[3*t+1]]]||hot[weld[ix[3*t+2]]]))add.push(t);
+      for(const t of add)px[(e.base+t)*4]=255;
+    }
     const bits=new Uint8Array(Math.ceil(total/8)),meshes=[];
     for(const e of list){
       let n=0;for(let i=0;i<e.n;i++)if(px[(e.base+i)*4]){bits[(e.base+i)>>3]|=1<<((e.base+i)&7);n++;}
       meshes.push({key:signature(e.o,root),at:e.base,n:e.n,keep:n});
     }
     let text='';for(let i=0;i<bits.length;i+=8192)text+=String.fromCharCode(...bits.subarray(i,i+8192));
-    return {meshes,bits:btoa(text),total:total-1,kept,progress,tiles:nx*ny,covered:+(covered/sampled).toFixed(3),seconds:(performance.now()-started)/1000,glError:gl.getError()};
-  },{name,SS:+(process.env.SS||16),S:4096,STATES:name==='aud'?[0]:[0,.25,.5,.75,1],EPS:process.env.EPS||'4e-6'});
+    return {meshes,bits:btoa(text),total:total-1,kept:meshes.reduce((n,m)=>n+m.keep,0),progress,tiles:nx*ny,covered:+(covered/sampled).toFixed(3),seconds:(performance.now()-started)/1000,glError:gl.getError()};
+  },{name,SS:16,S:4096,STATES:name==='aud'?[0]:name==='city'?[0,.5,1]:[0,.25,.5,.75,1],EPS:'4e-6',
+    CORNERS:name!=='city',FRAME:name==='city'?2.5:1});
   const head={version:2},parts=[];let bytes=0;
   for(const [name,{bits,meshes,...info}] of Object.entries(rooms)){
     console.log(name,meshes.length,'meshes',JSON.stringify(info));
-    if(info.glError||info.kept<1e4||info.covered<(name==='lobby'?.9:.4))throw Error('unusable result: the model did not draw');
+    if(info.glError||info.kept<1e4||info.covered<({lobby:.9,aud:.4,city:.2})[name])throw Error('unusable result: the model did not draw');
     const part=Buffer.from(bits,'base64');
     head[name]=meshes.map(m=>({...m,at:m.at+8*bytes}));parts.push(part);bytes+=part.length;
   }
