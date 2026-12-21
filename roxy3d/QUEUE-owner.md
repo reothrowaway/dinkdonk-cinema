@@ -743,3 +743,5 @@ onto real walls; ripples read as ring outlines in a still - check they stay soft
     STATUS 21 Dec 2026 (Claude): 124 + 126 LIVE everywhere (bb5c4206): Camera card "City view" group (on/off, Zoom,
     Move time 2-20 s, default 8 s, measured 8.4 s out; 3 s setting = 2.9 s back). 125: Astra job 102 running.
     122 + 123: Astra job 101 done on branch blizzard/101 (3efa4901), waits for the owner's look.
+    STATUS 21 Dec 2026 later (Claude): owner "Ship both" -> 122, 123 (job 101) and 125 (job 102) LIVE everywhere
+    (main b885b91b).

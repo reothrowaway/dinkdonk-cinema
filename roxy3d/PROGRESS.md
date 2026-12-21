@@ -6532,3 +6532,18 @@ screen door 1. He saw a drawing first, then said "You can start", and picked opt
 - Muted headless Edge, 44 people from real chat, no final page or console errors. Wide and 2.5× had 216 and 689 one-level pixel differences, versus 179 and 664 repeating the original. Snow had one. No visible difference, exact equality unverified. Checked the pull at 0.60 and 0.45. QA PIDs and ports 18785–18787 cleared.
 - Look only. One local depth-sampling draw and more existing flakes visible over the roof. Check density with job 101 before shipping. No timing, commit, merge or deployment.
 
+## 21 Dec 2026 - Claude: Blizzard snow and cinema shipped (Astra jobs 101, 102; queue 122, 123, 125)
+
+- Owner "Ship both". blizzard/101 and blizzard/125 merged onto main (only PROGRESS conflicted). Combined check with
+  real chat on 18778 (Blizzard via morerain=6): look right in the lobby wide shot and City view; no page errors.
+- Found and fixed a regression of the combination: the first Blizzard pull-out compiled the city weather layer's
+  programs (job 102's cinema air only draws when z < 0.6 and it snows), 75-85 ms worst frame vs 29.9 ms on main.
+  shared/three-city.js now builds the city weather layer behind the loading card and compiles its hidden parts for the
+  screen and the room's HDR target (room.warmCitySnow, called from mountCityView); no programs compile at the first pull.
+- Final uncapped test (bliz-combined3): Blizzard wide 17.25 ms GPU/frame, pull worst 20.7 ms, City view 11.85 ms,
+  back 16.0 ms, no errors. Board VRAM read 4.1 GB in City view vs 3.5 GB on main in the same tour (board-wide reading,
+  other apps included; not attributed yet).
+- Shipped: main b885b91b (backups/blizzard-101-102-21dec2026/), hosted deployed and all 1,568 files match by SHA-256,
+  zip rebuilt (sha256 9ce9a24cb04adb3c...) and smoke-tested fresh (Camera card City view out 8.4 s / back 2.9 s, auditorium 107
+  seated, no errors; one run came back in 0.5 s, likely a director or event cut, not repeated).
+
