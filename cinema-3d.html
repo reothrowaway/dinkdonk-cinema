@@ -8152,7 +8152,7 @@ void main() {
     let ty = 540;
     let tz = WIDE_Z;
     if (away) {
-      Object.assign(cam, { x: 960, y: 540, z: 1, vx: 0, vy: 0, vz: 0 });
+      Object.assign(cam, { x: 960, y: 540, z: 1, vx: 0, vy: 0, vz: 0, vlz: 0 });
       tx = 960; tz = 1;
     } else if (f) {
       const w = f.w;
@@ -8241,14 +8241,24 @@ void main() {
     const hh = (vy1 - vy0) / 2;
     tx = fit(tx, hw / tz, 1920);
     ty = fit(ty, hh / tz, 1080);
-    // the pull back to City view and the push back in take about 3-4 s (owner's storyboard)
-    [cam.z, cam.vz] = damp(cam.z, cam.vz, tz, CITY || cam.z < 0.97 ? CITY_T / 3.2 : kind ? .78 : 1.5, dt);
+    // City view moves (pull-out and push back in, CITY_T seconds) ease in log zoom, so every second shows the same amount
+    // of zoom (owner, 21 Dec 2026: the push in from the city was "way too fast": in plain zoom units the first second
+    // already scales the picture 3x). Other camera moves keep the plain damping.
+    if (CITY || cam.z < 0.97) {
+      let lz = Math.log(cam.z);
+      [lz, cam.vlz] = damp(lz, cam.vlz || 0, Math.log(Math.max(tz, 0.01)), CITY_T / 3.2, dt);
+      cam.z = Math.exp(lz);
+      cam.vz = cam.z * cam.vlz;   // hand the speed on when the push in reaches the room's own zooms
+    } else {
+      cam.vlz = cam.vz / cam.z;
+      [cam.z, cam.vz] = damp(cam.z, cam.vz, tz, kind ? .78 : 1.5, dt);
+    }
     [cam.x, cam.vx] = damp(cam.x, cam.vx, tx, f || kind ? 0.75 : 1.4, dt);
     [cam.y, cam.vy] = damp(cam.y, cam.vy, ty, f || kind ? 0.75 : 1.4, dt);
     cam.x = fit(cam.x, hw / cam.z, 1920);
     cam.y = fit(cam.y, hh / cam.z, 1080);
     // a bad target must never freeze the camera (and with it every bubble): back to the wide shot
-    if (![cam.x, cam.y, cam.z].every(Number.isFinite)) { Object.assign(cam, { x: 960, y: 540, z: 1, vx: 0, vy: 0, vz: 0 }); endFollow(); }
+    if (![cam.x, cam.y, cam.z].every(Number.isFinite)) { Object.assign(cam, { x: 960, y: 540, z: 1, vx: 0, vy: 0, vz: 0, vlz: 0 }); endFollow(); }
     const key = `translate(${(960 - cam.x * cam.z).toFixed(2)}px, ${(540 - cam.y * cam.z).toFixed(2)}px) scale(${cam.z.toFixed(4)})`;
     if (key !== cam.key) { cam.key = key; camEl.style.transform = key; }
     // The street marquee and the front glass go see-through while zoomed in (owner, 13 Nov 2026: "around 75%
