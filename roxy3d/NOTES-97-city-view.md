@@ -724,3 +724,56 @@ all 423 ordered room draws with 28 people. Of 2,073,600 pixels, 72 changed on mo
 At 4× both the repeat and return differed by one pixel at 1/255. Exact pixel equality was
 not established. Syntax and diff checks passed. QA processes stopped and relay scratch
 removed. No commits or deployment.
+
+## Round 8 fix – 21 Dec 2026
+
+[Street study](city109/110-streets.png) · [Snow 0.14](city109/111-snow.png) ·
+[Cinema 0.35](city109/112-cinema.png) · [Pull-out strip](city109/113-pull-out.png) ·
+[Blocks at native size](city109/114-blocks.png) · [Blizzard](city109/115-blizzard.png) ·
+[Wide check](city109/116-wide-pixel-diff.png).
+
+Took all five review points in `shared/three-city.js` on top of `a7b35952`.
+
+- At 1920×1080 and 0.14 a bay spans about 12 pixels. Paired light sills, frames and
+  floor bands with dark reveals, alternating two- and three-bay piers with shaded
+  returns. Strengthened the ambient shadow up from the base, shaded vertical corners,
+  sharpened the snow lip against its gutter, added shadows under raised roof sections
+  and varied the wall and roof tone together by up to 8%. The three crops use the
+  same 664×417 pixels of frames 90, 101 and 111 without rescaling.
+- Covered the rear wing with a snow deck, coping and three twin-fan units. The first
+  cap was below the winter model's snow in places. Set the deck just above the 3.54
+  high drifts and trimmed the remaining strip over the parking lot in the city index.
+  The original sign, sleigh, spotlights and marquee stay in place.
+- Replaced the luminous slats with red-brown brick, two rows of windows using the
+  shared living-room atlas and a warm street band. The darker main roof carries a
+  projection booth with twin ports and a vented return beside the skylight.
+  In matching 0.35 regions of 104 and 112, mean linearized screenshot luminance fell
+  about 33% on the side wall and 20% on exposed snow. The marquee sample changed by
+  less than 2%. These are display samples with moving snow, not material measurements.
+- The whole assembly now cross-fades from transparent at 0.48 to opaque at 0.38.
+  Front fittings write depth before the decks. During the first 14% of opacity,
+  a fine screen-space pattern eases in depth coverage for the later crowd pass.
+  The pattern is visible at pixel scale in [early samples](city109/qa97/f8/early.png).
+  Checked a normal pull-out and a QA pass that held each requested zoom for a frame,
+  including 0.478 and 0.474. No sudden roof switch in the samples. Checked the return
+  through 0.43 and the fully open 0.5 stop. No page or GLB edits.
+
+| City submissions at 0.14 | Draws | Instances | Triangles |
+| --- | ---: | ---: | ---: |
+| Round 8 district | 8 | 22,346 | 231,354 |
+| Fixed district | 8 | 22,788 | 232,348 |
+| Round 8 with city snow | 9 | 58,348 | 303,358 |
+| Fixed with city snow | 9 | 58,790 | 304,352 |
+
+Added 431 contact quads and 11 box instances, 994 triangles and no draws over round 8.
+The total district increase from round 7 is 13.6% and two draws. The reported 10.5 ms
+GPU time was Claude's measurement of `a7b35952`. The fix has not been timed.
+
+Muted headless Edge, real chat on 18783/18784, 16 people in the 0.14 Snow frame.
+Checked both atlas handles at preload and after the toggle, all three snow settings,
+0.08 and return to wide. No console or request errors. [Same-frame comparison](city109/qa97/f8/wide-result.json)
+matched all 449 room draws. At 1920×1080, 51 pixels differed on mount, 82 on return
+from 0.08 and 70 in an unchanged repeat. At 4× the repeat matched and two pixels
+differed after return. Largest channel delta was 1/255. Exact pixel parity remains
+unproven. Syntax, instance and diff checks passed. QA stopped and relay scratch removed.
+No commits or deployment.

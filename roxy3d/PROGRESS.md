@@ -6328,3 +6328,14 @@ No shared code edits, speed tests, commit or deployment.
   errors. [Wide check](city109/108-wide-pixel-diff.png) matched 423 room draws with at most
   1/255 difference at 72 pixels on mount and 100 on return vs 78 on repeat. Syntax and diff
   checks passed. QA stopped. No commits or deployment.
+
+- 21 Dec 2026 (Astra 97 round 8 fix, queue 109, city/view at 0711f07d over a7b35952) —
+  [Blocks](city109/114-blocks.png) · [Snow](city109/111-snow.png) ·
+  [Cinema](city109/112-cinema.png) · [Pull-out](city109/113-pull-out.png) ·
+  [Notes](NOTES-97-city-view.md#round-8-fix--21-dec-2026).
+  Addressed all five review points in `shared/three-city.js`. Strengthened wall shadows,
+  frames, floor bands and roof edges at 0.14. Added the snowy rear cap and projection booth,
+  brick and living panes, and a 0.48–0.38 dissolve. Added 994 triangles and no draws over
+  round 8. GPU time for this fix unmeasured. Real-chat checks covered all three snow settings,
+  the transition, 0.08, wide and 4×. All 449 room draws matched. Peak pixel difference 1/255.
+  No console errors. Syntax and diff checks passed. QA stopped. No commits or deployment.
