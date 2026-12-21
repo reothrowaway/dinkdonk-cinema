@@ -641,6 +641,10 @@ onto real walls; ripples read as ring outlines in a still - check they stay soft
     Round 6 result (city109/62-72; built when the page loads, City view 10.0 ms GPU/frame vs wide 12.6): owner 21 Dec 2026
     "more variety to the high rises on the top right, more street signs, more advert boards, all of this with the idea
     of it not looking to monotonous". Round 7: Astra.
+    Round 7 result (city109/90-94; City view 10.1 ms GPU/frame): owner 21 Dec 2026 "the city still looks kinda blocky and
+    low poly, research ways to make it look better without increasing the polygon count that much, also on this view
+    the ceiling of the whole dinkdonk cinema needs to be covered so i'ts not a single cutout that stands out so much".
+    Round 8: Astra (research + build; roof over the cinema only in City view).
     STATUS 20 Dec 2026 (Claude): 103, 104, 105, 107 and 108 LIVE everywhere; 106 built but not proven (branch
     wip/owner-106-pathing); 102 waits until the others are final.
     STATUS 20 Dec 2026 later (Claude): 106 shipped as built on the owner's word ("just ship it ... I'll check how it
