@@ -6476,3 +6476,16 @@ screen door 1. He saw a drawing first, then said "You can start", and picked opt
 - Reindexed the repeated drift using exact positions and baked UVs in shared/three-model.js, skipped empty streak samples in shared/three-post.js and bounded the vent wake in shared/three-snow.js. Kept all triangles, 4× MSAA and full resolution. Made p82/tour.mjs ports configurable and muted Edge.
 - Sixteen uncapped real-chat traces on the RTX 3050. Two Snow tours averaged 11.53 → 11.01 ms GPU, Blizzard wide 18.57 → 17.49 ms. Snow attribute data −5.65 MiB, peak board use 3646 → 3798 MiB across Snow tours with different crowds. Same-frame checks at wide, 4× and poll zoom. Tiny black X artifacts disappeared on a roof in Blizzard.
 - Remaining concerns include Snow stalls up to 51.8 ms, Blizzard wide GL p99 20.8 → 36.6 ms despite lower GPU time and variable loading. Alternating Blizzard probes had better p99. Zero logged console errors. Two canceled vehicle asset URLs rechecked byte-exact. QA PIDs and ports cleared. No commits or deployment. City view awaits Part 2.
+
+## 21 Dec 2026 - Claude: lobby perf wins shipped (Astra job 100 part 1)
+
+- Astra job 100 (Codex session 01a298e3-0cc0-7b50-aabd-26102fb7dffe, brief roxy3d/ASTRA-100-perf-lobby-city.md, branch
+  perf/lobby-city): three lobby changes, look identical in labelled stills (wide, 4x drift, poll zoom, Blizzard):
+  roof drifts share exactly identical vertices (indexPowder, three-model.js), lobby glow streaks only where the core
+  is lit (three-post.js), wind-carving early out (three-snow.js). GPU/frame: Snow tour 11.53 -> 11.01 ms, Snow wide
+  12.53 -> 12.23, Blizzard wide 18.57 -> 17.49 (results: roxy3d/three/p82/RESULTS-100-lobby.md, local). Open: Blizzard
+  frame pacing (p99 36.6 ms in one hold) and occasional Snow stalls up to 52 ms.
+- Shipped: main fast-forwarded (b4e8c46a, backups/lobby-perf100-21dec2026/), hosted deployed and all 1,568 files match
+  by SHA-256, zip rebuilt (sha256 b556a0fb1cb2f30f...) and smoke-tested fresh on 18771/18774 (City view on/off, auditorium 44
+  seated, no errors). Part 2 (City view) next.
+
