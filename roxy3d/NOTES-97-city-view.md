@@ -497,3 +497,38 @@ Wide looks unchanged, though exact pixel equality was not established. At 4× th
 matched exactly and the control repeat differed at one pixel. No console or page errors.
 Syntax and diff checks passed. QA Edge, relay and server stopped. No performance tests,
 commits or deployment.
+
+## Round 6 — polish — 21 Dec 2026
+
+[Snow at 0.14](city109/70-snow.png) · [Snow at 0.08](city109/71-far.png) ·
+[Wide proof](city109/72-wide-pixel-diff.png)
+
+Applied all three review points to `shared/three-city.js` on `city/view` at `12e5c843`
+over `9d2799b7`. Claude's first-toggle loader in `cinema-3d.html` is unchanged.
+
+- At 0.14, shops, apartments and houses with up to four window rows have a stable mix
+  of occupied and dark panes. The selection uses the building seed, wall and pane coordinates,
+  so it holds through camera motion. The existing slow changes continue in the remaining
+  rooms. A CPU check of the mask on the two camera-facing walls selected 5,823 of 22,964
+  eligible cells (25.4%) to stay dark. The others vary by ±15% with a mean multiplier of
+  1.002. These are mask counts before occlusion and existing room schedules.
+- Below 0.10 the lamp halo opacity and lit head intensity ease to half and window glow
+  falls to 0.656 of the regular level, 20% below the previous 0.82. The soft halo falloff
+  stays in place. Street pools, lamps and traffic keep their original settings at 0.14.
+- The same curve fades moving vehicles and their reflections. Parked cars in the opaque
+  batch lose projected area around their bases. The first check caught a residual value
+  as the camera approached its target. The fade now finishes at 0.0805, when the displayed
+  zoom rounds to 0.080. No camera edits or extra draws.
+
+[Geometry and mask check](city109/qa97/r6polish/check.cjs) matched all instance matrices
+and geometry attributes to `9d2799b7`. City totals including snowfall remain 6 draws,
+49,928 instances and 257,828 triangles, with zero city draws at wide.
+
+Real chat on 18783/18784 in muted headless Edge. The first-toggle run had 22 people at
+0.14 and 23 at 0.08. Across 132 samples the fade decreased from 1 to 0 without reversing.
+The city was hidden on return to wide. [Same-frame comparison](city109/qa97/r6polish/wide-result.json)
+on a fresh page with 24 people matched all 449 ordered room draws. At 1920×1080, 50 pixels
+changed on mount and 67 on return from 0.08. An unchanged repeat varied at 51 pixels.
+At 4× both the repeat and return differed by three pixels. Peak difference was 1/255 per
+channel, so exact pixel equality was not established. No browser errors. Syntax and diff checks
+passed. QA browser, server and relay stopped. No performance tests, commits or deployment.

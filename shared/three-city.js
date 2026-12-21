@@ -109,12 +109,13 @@ function bareTree(){
 function blueHour(lights) {
   return new T.ShaderMaterial({
     uniforms:{
-      clock:{value:0}, reveal:{value:0}, storm:{value:0}, zoom:{value:1},
+      clock:{value:0}, reveal:{value:0}, storm:{value:0}, zoom:{value:1}, streetDetail:{value:1},
       panes:{value:null}, hasPanes:{value:false},
       blizzard:lights.uniforms.blizzard, nightLevel:lights.uniforms.nightLevel
     },
     vertexShader:`
       attribute vec2 finish;
+      uniform float streetDetail;
       varying vec3 site,face,local,span;
       varying vec2 surface;
       varying float elevation;
@@ -126,7 +127,14 @@ function blueHour(lights) {
           vertex.y+=sway*position.x*.28;
         }
         if(finish.x==22.)vertex.xz*=.52-.93*position.y;
-        if(finish.x>=16. && finish.x<=18. && position.y>0.)vertex.xz*=.86;
+        if(finish.x==16. || finish.x==18.){
+          if(position.y>0.)vertex.xz*=.86;
+          // Parked cars share the opaque block draw. Fade their projected
+          // area to zero around the base, keeping the tires on the road.
+          float scale=sqrt(streetDetail);
+          vertex.xz*=scale;
+          vertex.y=(vertex.y+.5)*scale-.5;
+        }
         vec4 p=instanceMatrix*vec4(vertex,1.);
         surface=finish;
         site=p.xyz;
@@ -140,14 +148,14 @@ function blueHour(lights) {
       varying vec3 site,face,local,span;
       varying vec2 surface;
       varying float elevation;
-      uniform float blizzard,storm,nightLevel,reveal,zoom,clock;
+      uniform float blizzard,storm,nightLevel,reveal,zoom,clock,streetDetail;
       uniform sampler2D panes;
       uniform bool hasPanes;
       const vec3 moon=vec3(.051,.089,.256);
       const vec3 frost=vec3(.083,.136,.282);
       const vec3 lamp=vec3(1.,.51,.19);
       const vec3 amber=vec3(1.,.54,.21);
-      float windowGain(){return .82+.18*smoothstep(.08,.10,zoom);}
+      float windowGain(){return mix(.82*.8,1.,streetDetail);}
       float rim(float d,float w,float aa){return 1.-smoothstep(w-aa,w+aa,d);}
       float pool(vec2 p){return exp2(-.46*dot(p,p));}
       vec3 spill(vec2 d){
@@ -228,6 +236,11 @@ function blueHour(lights) {
           light=mix(light,1.-light,off);
         }
         light*=mix(.09,1.,smoothstep(.06,.17,interior));
+        // Anchor occupancy to each pane so it stays put through a zoom.
+        if(!office && !chapel && rows<=4.){
+          float room=snowHash(cell+seed*117.+face.x*29.);
+          light*=step(.25,room)*(.85+.4*(room-.25));
+        }
         float bar=rim(d.x,.026,a)*.57+rim(abs(f.y-.63),.028,a)*.35;
         vec3 glass=vec3(.002,.005,.012)+moon*(.018+.12*interior);
         glass+=light*glow*(1.-bar)*(.65+.35*f.y);
@@ -335,7 +348,7 @@ function blueHour(lights) {
           float snow=smoothstep(.39,.66,.28*local.y+.45*snowNoise(p*6.)+.44*fract(local.y*5.));
           c=mix(vec3(.003,.012,.021),frost*1.65,snow)*(.79+.35*face.y);
         }else if(k==12)c=vec3(.004,.009,.018);
-        else if(k==13)c=lamp*(face.y>.5?.34:4.7);
+        else if(k==13)c=lamp*(face.y>.5?.34:4.7)*mix(.5,1.,streetDetail);
         else if(k==14){
           c=face.y>.5?frost*(.62+.31*seed+.49*blizzard):vec3(.011,.016,.034);
           if(face.y>.5 && span.x>2.){
@@ -535,10 +548,10 @@ function streetLife(boxes,surface) {
     uniforms:surface.uniforms,transparent:true,
     vertexShader:`
       attribute vec4 paint,travel;
-      uniform float clock;
+      uniform float clock,streetDetail;
       varying vec4 tint;
       varying vec3 uvw,side;
-      varying float age;
+      varying float age,opacity;
       // Integral of a linear speed ramp, with 1.6 s to brake or pull away.
       float ramp(float t){
         float a=clamp(t,0.,1.6);
@@ -549,11 +562,13 @@ function streetLife(boxes,surface) {
         side=normal;
         uvw=position+.5;
         age=0.;
+        opacity=paint.a==11.?mix(.5,1.,streetDetail):1.;
         vec3 v=position;
         if(paint.a==2. && v.y>0.)v.xz*=.79;
         vec4 p=instanceMatrix*vec4(v,1.);
         float t=clock-travel.y;
         if(travel.x==1. || travel.x==2.){
+          opacity=streetDetail;
           t=mod(t+72.,144.)-72.;
           float d=travel.x==1.?travel.z*t:travel.z*(ramp(t)-ramp(-5.-t))-3.8;
           p.xyz+=normalize(instanceMatrix[0].xyz)*d;
@@ -579,7 +594,7 @@ function streetLife(boxes,surface) {
       uniform float reveal,blizzard;
       varying vec4 tint;
       varying vec3 uvw,side;
-      varying float age;
+      varying float age,opacity;
       void main(){
         int part=int(tint.a+.5);
         vec3 c=tint.rgb;
@@ -600,6 +615,7 @@ function streetLife(boxes,surface) {
         }else if(part==0 || part==6 || part==7){
           c*=side.y>.5?1.:.56;
         }
+        alpha*=opacity;
         if(alpha<.005)discard;
         gl_FragColor=vec4(c*mix(.025,1.,reveal),alpha);
       }`
@@ -1193,6 +1209,8 @@ export function mountCity(room) {
     city.userData.zoom=cam.z;
     u.clock.value=t*.001;
     u.zoom.value=cam.z;
+    // The camera eases toward .08. Finish the fade as it rounds to .080.
+    u.streetDetail.value=T.MathUtils.smoothstep(cam.z,.0805,.10);
     u.reveal.value=T.MathUtils.smoothstep(1-cam.z,0,.26);
     // The flight rig extracts the sky sphere asynchronously. At the far
     // slider stop the camera is outside it. Let the rig split the original

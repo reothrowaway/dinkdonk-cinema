@@ -6271,3 +6271,12 @@ No shared code edits, speed tests, commit or deployment.
   ordered draws. Up to 1/255 variation at 69 pixels on mount and 67 on return vs 62 on repeat.
   4× return matched exactly. No browser errors. Syntax and diff checks passed. QA processes
   stopped. No performance tests, commits or deployment.
+
+- 21 Dec 2026 (Astra 97 round 6 polish, queue 109, city/view at 12e5c843 over 9d2799b7) —
+  [Snow](city109/70-snow.png) · [Far](city109/71-far.png) · [Wide proof](city109/72-wide-pixel-diff.png) ·
+  [Notes](NOTES-97-city-view.md#round-6--polish--21-dec-2026). Only runtime edit in
+  `shared/three-city.js`. Kept 25.4% of eligible low-rise panes dark, varied the rest by ±15%,
+  halved lamp glow and reduced window glow another 20% at 0.08. Cars fade out below 0.10.
+  Checked first toggle, fade and return with real chat. Geometry unchanged. All 449 wide draws
+  matched. Peak 1/255 variation at 50 pixels on mount and 67 on return vs 51 on repeat.
+  No console errors. Syntax and diff checks passed. QA stopped. No commits or deployment.
