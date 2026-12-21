@@ -6463,4 +6463,9 @@ screen door 1. He saw a drawing first, then said "You can start", and picked opt
   conflicted), checked on 18775 with real chat (lobby wide unchanged, City view on 0.14, bubbles hidden, back 0.998,
   no page errors besides the owner's 18765 relay being off), then main fast-forwarded to city/view (ce41b9c5).
   Live-file backups: backups/city-view-ship-21dec2026/. Perf results: roxy3d/three/p82/RESULTS-city109.md (local).
+- Hosted: `package/cinema-release.js` now lists `shared/three-city.js` (e3d635ad; without it the builds had no city),
+  `web/deploy/deploy.sh` ran, all 1,568 server files match the local build by SHA-256. Zip: `node package/build.js
+  --base-package ../dist/pkg-trim/DinkDonk-Cinema` (578 MB, sha256 2df1eb68f1262732...), smoke-tested from a fresh extraction on
+  18771/18774 with real chat: City view on 0.14 / back 0.998 with the city mounted, auditorium revealed in 34 s with 71
+  seated, no page errors. Local live: on disk (18770 was off). Next: perf passes for the lobby and City view (owner).
 
