@@ -645,6 +645,9 @@ onto real walls; ripples read as ring outlines in a still - check they stay soft
     low poly, research ways to make it look better without increasing the polygon count that much, also on this view
     the ceiling of the whole dinkdonk cinema needs to be covered so i'ts not a single cutout that stands out so much".
     Round 8: Astra (research + build; roof over the cinema only in City view).
+    Round 8 result (city109/120-123; 10.6 ms GPU/frame): owner 21 Dec 2026 (screenshot of the roofed cinema) "the street
+    from the lobby does not match the rest, the rest should accomodate so it matches what the lobby has, atleast that
+    nearby section of street". Round 9: Astra, city streets near the lobby continue the lobby street's look.
     STATUS 20 Dec 2026 (Claude): 103, 104, 105, 107 and 108 LIVE everywhere; 106 built but not proven (branch
     wip/owner-106-pathing); 102 waits until the others are final.
     STATUS 20 Dec 2026 later (Claude): 106 shipped as built on the owner's word ("just ship it ... I'll check how it
