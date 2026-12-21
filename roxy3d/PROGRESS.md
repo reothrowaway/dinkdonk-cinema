@@ -6228,3 +6228,8 @@ screen door 1. He saw a drawing first, then said "You can start", and picked opt
   stay compatible: a `left` without `door` lets the chatter in. The owner's 18770 server picks up `room.js` at its
   next start.
 - Backups: `backups/2026-12-21-join-rooms/`.
+- Shipped 21 Dec 2026: main fde749ce pushed; hosted deployed (healthz ok), all 1,567 server files match ../dist/web by
+  SHA-256; zip rebuilt with `--base-package ../dist/pkg-trim/DinkDonk-Cinema` (578 MB, sha256 bcfdc98c89e151de…; the
+  plain build looks for the chat relay in a Desktop folder that is gone), smoke-tested from a fresh extraction on
+  18771/18774 with real chat: 9 seated, 5 of them already through door 1, 4 incoming, no page errors. Local live: on
+  disk (18770 was off).
