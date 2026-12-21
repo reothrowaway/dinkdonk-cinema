@@ -447,3 +447,17 @@ Review of `101-109`: the roof removes the single cut-out and its edges are clean
 
 Pictures from 110: Snow at 0.14, the cinema at 0.35, a pull-out strip (0.6, 0.48, 0.43, 0.38), the blocks crop
 (round 7 | round 8 | now), Blizzard, the wide pixel-diff. Notes and PROGRESS. No commits. End with the STATUS line.
+
+### Round 8 polish: re-review PASS, three small points (21 Dec 2026)
+
+1. **Cross-fade looks like an x-ray at 0.43**: the ghosted skylight and HVAC units float over the red interior.
+   Narrow the fade to about 0.42-0.39 so it lasts a few frames, fade the rooftop props out before the slab, or use a
+   dithered dissolve instead of alpha blending. Check the pull-out strip again.
+2. **Lobby prominence at 0.14**: with the interior hidden it is found by the sign and street front only. Raise the
+   roof parapet string lights and the facade street band about 20%, or dim city windows about 10% in a one-block ring
+   around the cinema, so it stays the hero.
+3. **More de-blocking (cheap)**: a thin dark floor line or ledge every two or three floors on the mid-rises, and
+   parapet height varied per building, as shader or instance attributes only.
+
+Pictures from 120: Snow at 0.14, the cinema at 0.35, the pull-out strip (0.48, 0.42, 0.40, 0.38), the wide
+pixel-diff. Notes and PROGRESS. No commits. End with the STATUS line.
