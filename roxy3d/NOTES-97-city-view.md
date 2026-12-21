@@ -532,3 +532,85 @@ changed on mount and 67 on return from 0.08. An unchanged repeat varied at 51 pi
 At 4× both the repeat and return differed by three pixels. Peak difference was 1/255 per
 channel, so exact pixel equality was not established. No browser errors. Syntax and diff checks
 passed. QA browser, server and relay stopped. No performance tests, commits or deployment.
+
+## Round 7 — skyline and signs — 21 Dec 2026
+
+[Round 6 and Round 7](city109/89-compare.png) · [Snow 0.14](city109/82-snow.png) ·
+[Towers at native size](city109/83-towers.png) · [0.08](city109/84-far.png) ·
+[0.50](city109/85-mid.png) · [Snowstorm](city109/86-snowstorm.png) ·
+[Blizzard](city109/87-blizzard.png) · [Wide proof](city109/88-wide-pixel-diff.png)
+
+### Photo references
+
+I tried the [owner's wording in Google Images](https://www.google.com/search?tbm=isch&q=more%20variety%20to%20the%20high%20rises%20on%20the%20top%20right%2C%20more%20street%20signs%2C%20more%20advert%20boards%2C%20all%20of%20this%20with%20the%20idea%20of%20it%20not%20looking%20to%20monotonous). The search page was
+inaccessible and image search was rate limited. I used separate web searches and inspected
+the photos below before building. All art in the page is local.
+
+- [Midtown from above](https://www.pexels.com/photo/aerial-view-of-new-york-city-skyscrapers-at-night-29349609/)
+  and [the Empire State Building at twilight](https://www.pexels.com/photo/empire-state-building-towering-over-skyscrapers-in-new-york-city-usa-4451511/)
+  for dark and occupied floors, glowing setbacks and spires.
+  [Rooftop tank](https://www.pexels.com/photo/new-york-rooftop-water-tower-in-black-and-white-29367056/)
+  for the frame and tank proportions.
+- [Street blades and one-way arrows](https://www.pexels.com/photo/street-names-boards-and-traffic-lights-20323932/),
+  [stop sign](https://www.pexels.com/photo/a-stop-sign-in-the-street-13942479/),
+  [shop neon](https://www.pexels.com/photo/window-of-shop-with-glowing-neon-signboards-6188078/)
+  and [Chinatown shop fascias](https://www.pexels.com/photo/night-view-of-chinatown-street-in-new-york-city-30213798/)
+  for scale, stacked signs, contrast and colors.
+- [Rooftop billboard frames](https://billboardinsider.com/andy-goodman-on-rooftop-billboards/),
+  [wall panels](https://www.pexels.com/photo/billboards-on-building-in-city-downtown-11252987/),
+  [nighttime digital screens](https://www.pexels.com/photo/digital-billboards-on-buildings-and-traffic-on-the-street-at-night-in-new-york-city-ny-usa-24589196/)
+  and [New York shelter panels](https://www.jcdecauxna.com/nyc-bus-shelter-advertising)
+  for mounting, placement and illumination.
+
+### Changes
+
+Only runtime edit in `shared/three-city.js`, on `city/view` at `2b28a609`. Kept the
+`mountCity(room)` entry point and Claude's page-load and shader warm-up path from `6a84e975`.
+
+- [80](city109/80-skyline.png) replaces the repeated glass towers on the original 72 podiums.
+  Seven profiles vary the width, depth, height, setbacks, materials and office grids of adjacent
+  sites. Look for the pyramidal lantern, stepped crown, thin radio mast, water tank, glowing edge
+  bands and the wide dark slab. Some offices go dark or light up across a floor. The street-level
+  lobbies stay warm. Snow coverage, glazing bars, skylights and masonry piers vary the lower roofs
+  and façades without changing their window schedules.
+- [81](city109/81-signs.png) is the first sign pass. Sharpened the lettering afterwards, varied
+  the artwork, and corrected the choice of intersection signs, which initially favored stop signs.
+  There are 296 street-name blades, 239 traffic and parking panels, 79 projecting shop signs,
+  72 lit shop fascias, 47 roof and wall ads and four shelter ads across the district. The largest
+  two boards are by the avenue. At 0.14 the street signs read mainly by silhouette and color.
+  At 0.5 the nearby blades have legible names. Small lettering disappears at the far stop.
+- One local 1024×768 sRGB canvas atlas with mipmaps, approximately 4 MiB of GPU texture storage.
+  It is drawn once with 48 tiles, including cinema lettering and original illustrations. The lobby's
+  rotating poster feed can include cast portraits and real branding, so the city ads use fictional
+  artwork. No new asset requests, lights, shadow maps or per-frame canvas updates.
+
+| City geometry | Round 6 polish e49bb41b | Round 7 |
+| --- | ---: | ---: |
+| District draws | 5 | 6 |
+| District instances | 13,926 | 15,486 |
+| District triangles | 185,824 | 204,544 |
+| Draws including city snow | 6 | 7 |
+| Instances including city snow | 49,928 | 51,488 |
+| Triangles including city snow | 257,828 | 276,548 |
+| City draws at wide | 0 | 0 |
+
+[Geometry check](city109/qa97/r7/check.cjs) counted 823 extra block details and 737 sign
+instances. Positive determinants, original parcel positions, and matching matrices and attributes
+for gables, trees and street life. Vehicle movements and the cinema's quiet side street are unchanged.
+
+### Checks
+
+Muted headless Edge with real chat on 18783/18784. On the normal URL the city was already built
+and hidden at wide. It showed on toggle and was hidden again after the return. The three
+snow settings at 0.14 had 26–29 people. Also checked 0.08 and 0.5. Inspected frames at
+0.994, 0.898, 0.757, 0.604, 0.499, 0.336 and 0.229 through the pull-out. No visible jump
+or black band in the samples. No timing or load tests.
+
+[Wide data](city109/qa97/r7/wide-result.json) from a separate same-frame check with 28
+people. Used `citypre=0` to capture a baseline before mounting, called `mountCity(room)`
+on that frame, checked wide again, visited 0.08 and restored wide. All 432 ordered room
+draws matched. Of 2,073,600 pixels, 67 changed after mount and 71 after return, versus
+70 on an unchanged repeat. The peak difference was 1/255 per channel, so wide was visually
+unchanged but exact equality was not established. Both 4× comparisons were pixel-identical.
+No browser errors. Syntax and diff checks passed. QA Edge, relay and server stopped. No
+commits or deployment.

@@ -127,6 +127,7 @@ function blueHour(lights) {
           vertex.y+=sway*position.x*.28;
         }
         if(finish.x==22.)vertex.xz*=.52-.93*position.y;
+        if(finish.x==38.)vertex.xz*=.55-.9*position.y;
         if(finish.x==16. || finish.x==18.){
           if(position.y>0.)vertex.xz*=.86;
           // Parked cars share the opaque block draw. Fade their projected
@@ -186,8 +187,13 @@ function blueHour(lights) {
       // 1 shops, 2 apartments, 3 offices, 4 houses, 5 church.
       vec3 facade(int kind,vec2 size,vec2 uv,float seed,float px){
         bool office=kind==3, house=kind==4, chapel=kind==5;
+        int style=int(surface.x+.5);
+        bool stone=style==30 || style==33 || style==34;
+        bool banded=style==32 || style==35;
+        bool lobby=style==42;
         float rows=chapel?1.:max(1.,floor(size.y/(office?1.07:1.28)+.45));
-        float columns=max(1.,floor(size.x/(office?.91:chapel?2.45:1.39)+seed));
+        float bay=stone?1.18:banded?1.47:office?.81:chapel?2.45:1.39;
+        float columns=max(1.,floor(size.x/bay+seed));
         vec2 n=vec2(columns,rows), q=uv*n;
         vec2 cell=floor(q), f=fract(q), d=abs(f-.5);
         float a=clamp(px*n.x/size.x*.52,.012,.245);
@@ -199,6 +205,8 @@ function blueHour(lights) {
         float suite=snowHash(vec2(floor(cell.x/(office?4.:2.)),cell.y)+seed*79.+face.x*7.);
         float open=shop?.70:office?.44:house?.69:chapel?.87:.51;
         vec2 halfPane=shop?vec2(.397,.319):office?vec2(.316,.33):vec2(.232,.267);
+        if(office)halfPane=stone?vec2(.24,.31):banded?vec2(.474,.245):vec2(.42,.398);
+        if(lobby)halfPane=vec2(.435,.39);
         if(chapel)halfPane=vec2(.169,.315);
         if(door){halfPane.y=.409; d.y=abs(f.y-.41);}
         vec2 edge=d-halfPane;
@@ -207,6 +215,11 @@ function blueHour(lights) {
         float pane=rim(dist,0.,a);
         float score=mix(suite,row,office?.71:.55);
         float light=smoothstep(.98-open,1.02-open,score);
+        if(office){
+          float floorLight=snowHash(vec2(cell.y+8.,seed*59.));
+          light=floorLight<.21?0.:floorLight>.88?1.:smoothstep(.42,.59,suite*.7+row*.3);
+        }
+        if(lobby && cell.y<.5)light=.94;
         vec3 wall=mix(vec3(.012,.008,.013),vec3(.038,.018,.017),seed);
         if(office)wall=vec3(.008,.015,.037);
         if(chapel)wall=vec3(.056,.071,.104);
@@ -225,7 +238,18 @@ function blueHour(lights) {
           float brick=snowHash(floor(vec2(q.x*4.+.5*mod(floor(q.y*11.),2.),q.y*11.)));
           wall*=1.+(.5-brick)*.24*(1.-smoothstep(.055,.175,px));
         }
-        if(office)wall+=vec3(.012,.017,.027)*rim(.5-d.x,.061,a);
+        if(office){
+          if(stone){
+            vec3 masonry=style==33?vec3(.105,.041,.028):vec3(.092,.099,.139);
+            wall+=masonry*(.66+.22*face.z+.14*interior);
+            wall*=.64+.36*rim(d.y,.42,a);
+            wall+=moon*.27*rim(.5-d.x,.08,a);
+          }else if(banded){
+            wall+=moon*(style==32?.25:.065)*rim(.5-d.y,.123,a);
+          }else{
+            wall+=vec3(.041,.058,.081)*rim(.5-d.x,.062,a);
+          }
+        }
         wall+=moon*.22*rim((1.-uv.y)*size.y,.11,px*.52);
         vec3 glow=roomLight((f-.5)/(2.*halfPane)+.5,interior,clock,px);
         glow*=windowGain()*(.16+.40*suite*suite+.52*interior*interior)*(office?.48:shop?.64:1.);
@@ -243,10 +267,21 @@ function blueHour(lights) {
         }
         float bar=rim(d.x,.026,a)*.57+rim(abs(f.y-.63),.028,a)*.35;
         vec3 glass=vec3(.002,.005,.012)+moon*(.018+.12*interior);
+        if(office && !stone){
+          float reflect=sin(uv.x*9.+uv.y*3.+seed*21.);
+          glass+=vec3(.008,.025,.052)*(.64+.46*reflect+.27*face.z);
+          if(style==31 || style==36)glow=mix(glow,vec3(.48,.81,1.)*glow.r,.57);
+        }
         glass+=light*glow*(1.-bar)*(.65+.35*f.y);
         wall+=glow*light*.038*rim(dist,.095,a);
         if(door)wall+=amber*.073*rim(d.x,.23,a)*rim(abs(f.y-.835),.077,a);
         vec3 c=mix(wall,glass,pane);
+        if(kind==2 && seed>.65){
+          // Pale vertical piers on some of the brick apartment rows.
+          c+=vec3(.041,.032,.029)*rim(.5-d.x,.077,a);
+          c+=moon*.18*rim(.5-d.y,.05,a);
+        }
+        if(style==31)c+=vec3(.044,.109,.16)*rim(.5-d.x,.067,a);
         if(chapel)c+=moon*.17*rim(.5-d.x,.052,a);
         if(door && cell.y<.5)c+=amber*.07*pool((f-vec2(.5,.18))*3.);
         if(shop){
@@ -289,7 +324,7 @@ function blueHour(lights) {
       void main(){
         int style=int(surface.x+.5);
         // Distinct parcels sharing the same physical surface.
-        int k=style==24?1:style==25?6:style==26||style==27?7:style==28?8:style;
+        int k=style>=30 && style<=36?3:style==24 || style==42?1:style==25?6:style==26||style==27?7:style==28?8:style;
         float seed=surface.y;
         vec2 p=site.xz;
         float px=max(length(dFdx(site)),length(dFdy(site)));
@@ -383,11 +418,30 @@ function blueHour(lights) {
             c*=1.-.86*rim(abs(along-.5),.29,.04)*step(.56,local.y);
             if(local.y<.34 && abs(abs(along-.5)-.31)<.09)c=vec3(.002);
           }
+        }else if(k==37)c=face.y>.5?frost*.86:moon*(.28+.3*face.z);
+        else if(k==38){
+          float rib=abs(fract((local.x+local.z)*8.)-.5);
+          c=mix(vec3(.016,.052,.082),frost,.45*face.z+.32*local.y+.36*step(.41,rib));
+          c+=amber*.23*rim(abs(local.y-.09),.043,.045);
+        }else if(k==39 || k==40){
+          c=(k==39?amber:vec3(.33,.66,.92))*windowGain()*(.56+.27*face.z);
+        }else if(k==41){
+          c=vec3(.112,.051,.029)*(.55+.35*face.z+.24*fract((local.x+local.z)*12.));
+          c*=1.-.83*step(.77,fract(local.y*4.));
+        }else if(k==43){
+          // Raised clerestories with snow caught along the glazing bars.
+          float pane=min(edge,abs(fract(local.x*5.)-.5)*span.x*.2);
+          c=face.y>.5?mix(frost,vec3(.021,.055,.092),smoothstep(.028,.102,pane)):moon*.29;
+          c=mix(c,frost,.56*blizzard);
         }else if(face.y>.03){
           // Original flat roofs and sloped gables receive the same blue light.
           float drift=snowNoise(p*.8)+.31*snowNoise(p*3.8);
           c=frost*(.44+.36*seed+.25*drift);
           vec2 co=(local.xz-.5)*span.xz;
+          if(k==1 || k==2){
+            co*=vec2(seed<.5?-1.:1.,fract(seed*7.)<.5?-1.:1.);
+            c*=.81+.28*fract(seed*13.)+.12*smoothstep(-1.,1.,co.y);
+          }
           // Snow scours away from the parapet and along conduits.
           float line=abs(co.x-span.x*(seed-.5)*.62);
           vec2 drain=abs(co-vec2(span.x*.24,-span.z*.33));
@@ -397,6 +451,7 @@ function blueHour(lights) {
           c*=.77+.23*smoothstep(.19,.62,edge);
           c*=.98-.48*rim(edge,.26,px*.44)+.86*rim(edge,.114,px*.41);
           if(k==4)c*=.52+.58*face.y+.32*face.x;
+          if(k==3 || style==42)c*=.58+.52*seed;
           if(blizzard>0.){
             float bed=channels(combSpace(p));
             c=mix(c,vec3(.146,.246,.487)*(.13+2.2*bed),blizzard);
@@ -634,6 +689,356 @@ function streetLife(boxes,surface) {
   return mesh;
 }
 
+// 48 small tiles on one mipmapped sheet. Draw once at preload. The room's
+// live film posters change with the schedule and may contain cast photos.
+function signAtlas(){
+  const sheet=document.createElement('canvas');
+  sheet.width=1024;sheet.height=768;
+  const g=sheet.getContext('2d');
+  const ink='#0b1628', paper='#fff1d2';
+  function rect(color,x,y,w,h){g.fillStyle=color;g.fillRect(x,y,w,h);}
+  function disc(color,x,y,r){
+    g.fillStyle=color;g.beginPath();g.arc(x,y,r,0,Math.PI*2);g.fill();
+  }
+  function poly(color,...p){
+    g.fillStyle=color;g.beginPath();g.moveTo(p[0],p[1]);
+    for(let i=2;i<p.length;i+=2)g.lineTo(p[i],p[i+1]);
+    g.closePath();g.fill();
+  }
+  function label(text,x,y,w,h,color=paper){
+    g.fillStyle=color;g.font='900 60px Arial';
+    g.textBaseline='middle';g.textAlign='center';
+    g.save();g.translate(x,y);g.scale(w/g.measureText(text).width,h/44);
+    g.fillText(text,0,2);g.restore();
+  }
+  function tile(id,bg,draw){
+    g.save();g.translate((id%8)*128,Math.floor(id/8)*128);
+    g.beginPath();g.rect(0,0,128,128);g.clip();
+    rect(bg,0,0,128,128);draw();g.restore();
+  }
+  const streets=['Frost St','Pine St','7 Ave','Park Av','Lake St','Oak St','11 St','West Av'];
+  streets.forEach((s,i)=>tile(i,'#087454',()=>{
+    rect('#7ac9a3',3,6,122,116);rect('#006842',5,10,118,108);
+    label(s,64,61,92,53,'#bfecd6');
+  }));
+  tile(8,'#f21813',()=>{
+    g.strokeStyle=paper;g.lineWidth=5;g.beginPath();
+    for(let i=0;i<8;i++){
+      const a=i*Math.PI/4+Math.PI/8;
+      g.lineTo(64+61*Math.sin(a),64+61*Math.cos(a));
+    }
+    g.closePath();g.stroke();label('STOP',64,63,94,34);
+  });
+  tile(9,ink,()=>{
+    poly(paper,5,30,95,30,95,6,125,64,95,122,95,98,5,98);
+    label('ONE WAY',52,61,84,38,ink);
+  });
+  tile(10,paper,()=>{
+    rect('#13569b',8,8,112,81);label('P',64,48,55,59);label('2 HR',64,107,93,15,ink);
+  });
+  tile(11,'#ffb334',()=>{
+    disc(ink,68,31,9);rect(ink,57,45,19,37);
+    poly(ink,58,66,79,76,87,101,77,101,66,83,49,102,39,98);
+    poly(ink,41,57,60,44,74,45,94,69,85,72,65,56,40,68);
+  });
+  const colors=['#ff7041','#60e4cb','#ffbc48','#ff79bb','#ff443c','#85caff','#ffdca1','#91e383'];
+  ['CAFE','ICE','INN','BOWL','EAT','SKI','BAR','TEA'].forEach((word,i)=>{
+    const color=colors[i];
+    tile(12+i,ink,()=>{
+      rect(color,4,3,120,122);rect(ink,11,6,106,116);
+      const h=107/word.length;
+      [...word].forEach((c,j)=>label(c,64,9+h*(j+.5),57,h*.65,color));
+    });
+    tile(20+i,ink,()=>{
+      rect(color,4,6,120,6);rect(color,4,116,120,6);
+      label(['DINER','ARCADE','BAKERY','VINYL','PIZZA','SKATES','OPEN','MARKET'][i],64,62,104,60,color);
+    });
+  });
+  // Bold, two-tone illustrations that survive a 40-pixel billboard.
+  const ads=[
+    ['NORTH','SKI CLUB','#164471','#5aded6'],['SUNUP','ORANGE','#b82736','#ffbc35'],
+    ['DINK','DONK','#213962','#62caff'],['MIDWAY','LANES','#722751','#ff8eb2'],
+    ['AURORA','NIGHTS','#075261','#5af2b8'],['EMBER','COFFEE','#78271b','#ff9745'],
+    ['FILM','FEST','#372862','#f99064'],['MOON','RADIO','#25416b','#f4bd63'],
+    ['ALPINE','RAIL','#344273','#f8927e'],['FRESH','CITRUS','#126258','#ffd54d'],
+    ['LATE','SHOW','#982844','#ffd489'],['ORBIT','SOUND','#162c40','#6dcad9']
+  ];
+  ads.forEach(([title,sub,bg,color],i)=>{
+    tile(28+i,bg,()=>{
+      if(i===5){
+        poly('#ae492d',0,0,113,0,41,128,0,128);
+        disc(color,94,64,26);disc(bg,94,64,17);
+        rect(paper,67,36,32,63);rect(color,63,102,47,5);
+        for(const x of [72,82,92])rect(color,x,9,3,18);
+        label(title,33,49,53,35);label(sub,33,84,48,18,color);
+        return;
+      }
+      if(i===7 || i===10){
+        disc(color,117,6,41);disc(bg,125,-14,36);
+        poly(color,0,94,34,128,0,128);
+        label(title,56,48,89,47);label(sub,76,93,66,21,color);
+        return;
+      }
+      if(i===11){
+        for(let x=0;x<128;x+=6){
+          const h=12+26*Math.abs(Math.sin(x*.14));
+          rect('#206979',x,64-h,3,2*h);
+        }
+        label(title,64,49,99,51);label(sub,64,97,71,20,color);
+        return;
+      }
+      rect(color,0,114,128,14);
+      g.save();g.translate(32,61);g.scale(1,1.8);
+      disc(color,0,0,26);
+      if(i%4===0){
+        poly(ink,-34,23,-7,-13,0,-6,9,-18,33,23);
+        poly(paper,-3,-2,9,-18,19,-2,9,-7);
+      }else if(i%4===1){
+        disc(paper,0,0,20);disc(color,0,0,17);
+        for(let j=0;j<4;j++){rect(paper,-19,-1,38,2);g.rotate(Math.PI/4);}
+        poly('#68aa57',2,-22,13,-31,27,-29,18,-22);
+      }else if(i%4===2){
+        rect(ink,-21,-14,42,28);poly(paper,-6,-10,11,0,-6,10);
+        for(let x=-19;x<20;x+=7)for(const y of [-12,9])rect(color,x,y,4,3);
+      }else{
+        disc(ink,0,0,19);disc(color,0,0,8);disc(paper,0,0,3);
+        rect(paper,9,-12,4,15);disc(paper,7,3,4);
+      }
+      g.restore();
+      label(title,92,44,61,35);label(sub,92,84,59,22,color);
+    });
+    if(i<8)tile(40+i,bg,()=>{
+      disc(color,64,48,40);poly(ink,0,85,49,32,83,69,107,48,128,85);
+      label(title,64,105,107,22);
+    });
+  });
+  const map=new T.CanvasTexture(sheet);
+  map.colorSpace=T.SRGBColorSpace;
+  map.anisotropy=4;
+  return map;
+}
+
+// Single instanced draw for street blades, shop neon and outdoor advertising.
+// Centre signs on the visible +Z or +X face and keep the backs unlit.
+function signage(boxes,extras,surface){
+  const plates=[];
+  const solid=(x,z,y,w,d,h,k=12)=>extras.push([x-w/2,z-d/2,x+w/2,z+d/2,y+h,0,y,false,k]);
+  function plate(x,z,y,w,h,side,id,gain,depth=.084){
+    const matrix=new T.Matrix4();
+    if(side)matrix.set(0,0,depth,0, 0,h,0,0, -w,0,0,0, 0,0,0,1);
+    else matrix.makeScale(w,h,depth);
+    plates.push([matrix.setPosition(x,y+h/2,z),id,gain]);
+  }
+  function corner(x,z,i,j,sign){
+    solid(x,z,.12,.093,.093,2.77);
+    plate(x,z+.075,2.39,2.19,.53,false,i,.77);
+    plate(x+.075,z,1.84,2.03,.5,true,j,.74);
+    const small=sign===9;
+    plate(x+.08,z+.08,small?1.24:.84,small?1.45:.95,small?.49:.95,i%2===0,sign,.73);
+  }
+  function shelter(x,z,id){
+    solid(x,z,.14,3.54,.12,1.95,37);
+    solid(x,z+.59,2.09,3.96,1.56,.19,14);
+    solid(x-.53,z+.33,.52,1.96,.6,.16);
+    solid(x-1.69,z+1,.12,.089,.089,2);
+    solid(x+1.69,z+.58,.12,.14,1.19,2);
+    plate(x+1.79,z+.58,.27,1.02,1.69,true,40+id,.79);
+    solid(x-.45,z+.98,2,2.22,.13,.09,39);
+  }
+  function rooftop(x,z,y,w,side,id,digital=false){
+    const h=w*(digital?.53:.43);
+    for(const s of [-1,1]){
+      const u=x+(side?0:s*w*.37), v=z+(side?s*w*.37:0);
+      solid(u,v,y,.16,.16,1.37);
+      solid(u+(side?.19:0),v+(side?0:.19),y+.86,side?.53:.51,side?.51:.53,.19);
+      solid(u+(side?.35:0),v+(side?0:.35),y+1.05,.26,.26,.085,39);
+    }
+    plate(x,z,y+1.04,w,h,side,28+id,digital?.94:.61,.22);
+    solid(x,z,y+1.04+h,side?.27:w+.09,side?w+.09:.27,.083,14);
+  }
+  // Individually placed boards along the two approaches and the avenue.
+  const sites=[[-82,6,0],[-51,-22,4],[-39,-44,1],[-22,-45,2],[-50,28,5],
+    [-32,50,8],[5,50,7],[61,-21,10],[77,-21,9],[-22,-67,6],[61,-31,3]];
+  const hash=(x,z)=>{
+    const n=Math.imul(Math.round(x*101),73856093)^Math.imul(Math.round(z*71),19349663);
+    return (n^(n>>>16))>>>0;
+  };
+  for(const [x,z,r,b,h,,base,,k] of boxes){
+    const u=(x+r)/2, v=(z+b)/2, w=r-x, d=b-z;
+    if(Math.abs(u-v)>210 || Math.abs(u+v)>237)continue;
+    const seed=hash(x,z);
+    if(k===25){
+      const cross=Math.round((r+17.5)/28), row=Math.round((b+17.5)/22);
+      corner(r-.5,b-.52,(row+12)%4,4+(cross+12)%4,[8,9,8,11][seed%4]);
+      if(seed%3!==0){
+        solid(x+w*.29,b-.41,.12,.082,.082,1.92);
+        plate(x+w*.29,b-.34,1.12,.62,.92,false,10,.52);
+      }
+    }
+    if(k===42 && b>-42 && b<-41 && x<2 && r>2)
+      rooftop(1.4,b-.6,h,7.3,false,11,true);
+    if(base!==0 || w<3.6 || d<3.1)continue;
+    if(k===2 && h>3.5){
+      const ad=sites.find(([a,f])=>a>x && a<r && f>z && f<b);
+      if(ad){
+        const id=ad[2],side=id===4 || id===3 || id===5;
+        const digital=id===2;
+        rooftop(side?r-.49:u,side?v:b-.49,h,(side?d:w)*(digital?1.02:.84),side,id,digital);
+      }else if(seed%5===1 && h>4.1){
+        plate(u,b+.055,h*.27,w*.8,Math.min(h*.56,w*.43),false,28+seed%12,.36,.065);
+      }
+    }
+    if((k===1 || k===2) && seed%4===2 && w>4.5 && d>4.5){
+      solid(u,z+d*.68,h,w*.55,1.32,.37,43);
+    }
+    if(k!==1 || h<1.38 || (Math.abs(u-5)<18 && Math.abs(v-5)<18))continue;
+    const brand=(seed>>>4)%8;
+    if(seed%4===0){
+      const y=Math.min(1.34,h*.6);
+      plate(u,b+.092,y,Math.min(w*.8,4.1),Math.min(.78,h-y),false,20+brand,.83,.16);
+    }else if(seed%4===1){
+      const tall=Math.min(2.42,h*.87);
+      solid(r-.41,b+.42,h-.14,.13,.95,.1);
+      plate(r-.41,b+.61,h-tall+.42,.94,tall,true,12+brand,.93,.21);
+    }
+  }
+  // Street corners visible even in the middle of the pullback.
+  solid(-14.55,10.06,.12,.08,.08,2.1);
+  plate(-14.55,10.13,1.16,.71,1.02,false,10,.63);
+  corner(24.47,10.08,1,6,9);
+  corner(24.52,32.47,2,6,11);
+  corner(24.52,-14.5,3,6,8);
+  shelter(-10.7,-18.54,1);
+  shelter(13.45,-41.65,4);
+  shelter(42,9.82,3);
+  shelter(-37.45,9.82,7);
+
+  plate(18.9,-41.53,.39,7.4,1.92,false,33,.82,.16);
+  plate(-18.38,-9.6,.69,3.56,1.5,true,34,.64,.18);
+
+  const g=new T.BoxGeometry();
+  const mat=new T.ShaderMaterial({
+    uniforms:{sheet:{value:signAtlas()},reveal:surface.uniforms.reveal,streetDetail:surface.uniforms.streetDetail},
+    vertexShader:`
+      attribute vec2 printInfo;
+      varying vec2 art;
+      varying vec3 panel,side;
+      void main(){
+        art=printInfo;
+        panel=position+.5;
+        side=normal;
+        gl_Position=projectionMatrix*modelViewMatrix*instanceMatrix*vec4(position,1.);
+      }`,
+    fragmentShader:`
+      uniform sampler2D sheet;
+      uniform float reveal,streetDetail;
+      varying vec2 art;
+      varying vec3 panel,side;
+      void main(){
+        float id=art.x;
+        vec2 st=panel.xy;
+        vec2 q=abs(st-.5);
+        if(id==8. && q.x+q.y>.71)discard;
+        if(id==11. && q.x+q.y>.5)discard;
+        vec3 c=side.y>.5?vec3(.09,.145,.258):vec3(.008,.015,.029);
+        if(side.z>.5){
+          vec2 cell=vec2(mod(id,8.),5.-floor(id/8.));
+          vec3 poster=texture2D(sheet,(cell+.024+.952*st)/vec2(8.,6.),-.62).rgb;
+          c=poster*art.y;
+          if(id>=28. && id<40.){
+            // Edge rails, the two uplights and a faint raster on LED boards.
+            if(art.y>.9)c*=.91+.09*cos(st.y*101.);
+            else{
+              vec2 beam=vec2((q.x-.37)*3.,st.y);
+              c*=.64+.92*exp2(-3.1*dot(beam,beam));
+            }
+            if(q.x>.481 || q.y>.456)c=vec3(.011,.018,.036);
+          }
+          c*=mix(.48,1.,streetDetail);
+        }
+        gl_FragColor=vec4(c*mix(.025,1.,reveal),1.);
+      }`
+  });
+  const mesh=new T.InstancedMesh(g,mat,plates.length);
+  const info=new Float32Array(2*plates.length);
+  plates.forEach(([m,id,gain],i)=>{
+    mesh.setMatrixAt(i,m);
+    info[i*2]=id;info[i*2+1]=gain;
+  });
+  g.setAttribute('printInfo',new T.InstancedBufferAttribute(info,2));
+  mesh.name='Street signs';
+  return mesh;
+}
+
+// Refit the approved downtown envelopes after the seeded lot and equipment
+// pass. Keep each podium, its street setbacks and the other blocks' seeds.
+function skyline(plans,extras){
+  for(const {type,podium,levels,vents,beacons} of plans){
+    const [left,back,right,front,base]=podium;
+    const [x,z,r,b]=levels[0];
+    const height=base+(levels.at(-1)[4]-base)*[.86,1.22,1.08,.76,.82,.96,1.07][type];
+    const w=Math.min(right-left-.7,(r-x)*[.94,.76,1.35,1.14,1.13,.91,.93][type]);
+    const d=Math.min(front-back-.7,(b-z)*[.9,.68,.66,1.05,1,.95,1.15][type]);
+    const cx=T.MathUtils.clamp((x+r)/2,left+w/2+.3,right-w/2-.3);
+    const cz=T.MathUtils.clamp((z+b)/2,back+d/2+.3,front-d/2-.3);
+    function block(a,f,y,width,depth,top,kind,target){
+      const shape=[a-width/2,f-depth/2,a+width/2,f+depth/2,top,0,y,false,kind];
+      if(target)Object.assign(target,shape);
+      else extras.push(shape);
+    }
+    const cap=(y,width,depth,h,k)=>block(cx,cz,y,width,depth,y+h,k);
+    podium[8]=42;
+    const shoulder=base+(height-base)*[.73,.35,.87,.82,.58,.9,.68][type];
+    const taper=[.73,.87,.95,.77,.71,.93,.84][type];
+    const stepped=levels.length>1;
+    block(cx,cz,base,w,d,stepped?shoulder:height,30+type,levels[0]);
+    let a=w,f=d;
+    if(stepped){
+      a*=taper; f*=taper;
+      block(cx,cz,shoulder,a,f,height,30+type,levels[1]);
+      if(type===4 || type===0)cap(shoulder-.19,w+.11,d+.11,.18,37);
+    }
+    let top=height;
+    if(type===0){ // copper hip roof and a lantern
+      cap(top,a+.2,f+.2,.19,39);
+      cap(top+.19,a,f,2.85,38);
+      top+=3.04;
+      cap(top,.68,.68,.7,39); top+=.7;
+    }else if(type===1 || type===4){ // radio mast or terraced stone crown
+      cap(top,a*.76,f*.76,1.14,37);
+      cap(top+1.14,a*.76,f*.76,.25,type===1?40:39);
+      cap(top+1.39,a*.51,f*.51,.92,37);
+      top+=2.31;
+    }else if(type===3){ // timber tank on a raised steel frame
+      for(const i of [-1,1])for(const j of [-1,1])
+        block(cx+i*.69,cz+j*.69,top,.16,.16,top+1.32,12);
+      cap(top+1.26,2.1,2.1,1.94,41);
+      cap(top+3.2,2.36,2.36,.74,38);
+      top+=3.94;
+    }else{
+      cap(top-.23,a+.08,f+.08,.22,type===5?39:40);
+      cap(top,a*.44,f*.52,type===2?.62:1.04,14);
+      top+=type===2?.62:1.04;
+    }
+    if(type===0 || type===1 || type===6){
+      const mast=type===1?4.6:1.8;
+      cap(top,.18,.18,mast,12); top+=mast;
+    }
+    // Move the original housings to the service ledge or up to the penthouse.
+    vents.forEach((v,i)=>{
+      const high=type===0 || a<4.2 || f<4.2;
+      const y=high?base:height;
+      const u=high?left+.52:cx-a*.37;
+      const q=high?back+1.2+i*1.1:cz+f*(.36-.18*i);
+      block(u,q,y,.64,.67,y+.29+.19*(i%2),14,v);
+    });
+    beacons.forEach((v,i)=>{
+      if(i===0)block(cx,cz,top,.22,.22,top+.28,20,v);
+      else block(cx+w*.44,cz+d*.44,shoulder,.18,.18,shoulder+.22,20,v);
+    });
+  }
+}
+
 function district(lights) {
   const boxes = [], roofs = [], trees = [], branches = [];
   const road = 0x292f40, curb = 0x596378, lot = 0x926f58, stripe = 0xc3a17b;
@@ -711,7 +1116,8 @@ function district(lights) {
   box(-5.8,24,3,32,2.1,shops[0]);
   box(18,23,24,32,3.4,mids[1]);
 
-  function downtown(x,z,r,b,random,plaza) {
+  const plans=[], towerByLevel=new Map();
+  function downtown(x,z,r,b,random,plaza,i,j) {
     // The projected climb to the upper right is primarily along -Z.
     const rise = Math.min(1,(-z-35)/95);
     const count = plaza || r-x>30 || random()<.7 ? 2 : 1;
@@ -730,6 +1136,7 @@ function district(lights) {
       const width=Math.min(c-a-1.6,6+random()*4.6), depth=6+random()*5;
       const u=a+.8+random()*(c-a-width-1.6), v=z+1+random()*(b-z-depth-2);
       box(a,z,c,b,base,0x655e87);
+      const start=boxes.length;
       const style=random();
       if (style<.35) {
         const shoulder=base+(h-base)*.6;
@@ -739,6 +1146,10 @@ function district(lights) {
         box(u,v,u+width,v+depth,h,tint,base);
         if (style<.68) box(u+.8,v+.8,u+width-.8,v+depth-.8,h+1.55,tint,h);
       }
+      const plan={type:(70+i*2+k+(-j-2)*4)%7,podium:boxes[start-1],
+        levels:boxes.slice(start),vents:[],beacons:[]};
+      plans.push(plan);
+      for(const level of plan.levels)towerByLevel.set(level,plan);
     }
   }
 
@@ -902,7 +1313,7 @@ function district(lights) {
     box(left,back,right,front,.12,curb,.06);
     const x = left+1, r = right-1, z = back+1, b = front-1;
     if (j<=-2 && (x+r-z-b)/2>47 && distance<5)
-      return downtown(x,z,r,b,random,i===1 && j===-2);
+      return downtown(x,z,r,b,random,i===1 && j===-2,i,j);
     const low = (Math.abs(i)<=1 && Math.abs(j)<=1) || (distance>57 && Math.abs(side)<54);
     if (kind!=='city') return homes(x,z,r,b,random,kind);
     const lane = z+(b-z)*(.42+.15*random());
@@ -980,10 +1391,10 @@ function district(lights) {
   function detail(x,z,w,d,y,h,k) {
     boxes.push([x-w/2,z-d/2,x+w/2,z+d/2,y+h,0,y,false,k]);
   }
-  const arms=[];
+  const extras=[];
   function post(x,z,arm=0) {
     detail(x,z,.11,.11,.12,2.34,12);
-    if(arm)arms.push([x-.06,Math.min(z,z+arm),x+.06,Math.max(z,z+arm),2.46,0,2.36,false,12]);
+    if(arm)extras.push([x-.06,Math.min(z,z+arm),x+.06,Math.max(z,z+arm),2.46,0,2.36,false,12]);
     detail(x,z+arm,.33,.41,2.18,.25,13);
     detail(x,z+arm,.41,.5,2.43,.1,14);
   }
@@ -998,6 +1409,7 @@ function district(lights) {
         const a=x+.7+sample()*(w-1.4), f=z+.8+sample()*(d-1.6);
         const side=j===0?.78+sample()*.52:.22+sample()*.35;
         detail(a,f,side,side*.87,h,.18+sample()*.39,14);
+        if(k===3)towerByLevel.get(entry).vents.push(boxes.at(-1));
       }
     }
     if(color===curb && w>14 && d>10 && (x<-15 || x>25 || z>33 || z<-15)){
@@ -1027,7 +1439,10 @@ function district(lights) {
       detail(x+w*.5,b+.14,1.23,.57,h*.57,.135,14);
       detail(r-.69,z+.95,.39,.45,h,.95,23);
     }
-    if(k===3 && h>10)detail(x+.26,b-.24,.18,.18,h,.26,20);
+    if(k===3 && h>10){
+      detail(x+.26,b-.24,.18,.18,h,.26,20);
+      towerByLevel.get(entry).beacons.push(boxes.at(-1));
+    }
     if(color===lot && w>4 && d>4){
       for(let a=x+1.12;a<r-.7;a+=1.15)
         if(sample()<.22) detail(a,sample()<.5?z+1.21:b-1.21,.812,1.78,h,.48,18);
@@ -1040,9 +1455,11 @@ function district(lights) {
   }
   // Preserve the approved seeds for the original parcels and tree batches.
   const originalCount=boxes.length;
-  boxes.push(...arms);
-
+  skyline(plans,extras);
   const city = new T.Group(), material = blueHour(lights);
+  const signs=signage(boxes,extras,material);
+  boxes.push(...extras);
+
   const matrix = new T.Matrix4();
   for (const [name,g,instances] of [['Blocks',new T.BoxGeometry(),boxes],['Gables',gable(),roofs],['Firs',fir(),trees],['Bare trees',bareTree(),branches]]) {
     const mesh = new T.InstancedMesh(g,material,instances.length);
@@ -1060,6 +1477,7 @@ function district(lights) {
     city.add(mesh);
   }
   city.add(streetLife(boxes,material));
+  city.add(signs);
   city.name = 'City blocks';
   return city;
 }

@@ -6293,3 +6293,15 @@ No shared code edits, speed tests, commit or deployment.
   City view held 10.0 ms (30 % of the GPU at 30 fps, 60 % at 60), switch-on hitch 857 ms -> 57 ms after the preload,
   back 14.5 ms worst. Open: the 57 ms frame is `backdrop()`'s first cut of the lobby GLB (one dropped frame at 30).
 - Not shipped yet: waits for the owner's go.
+
+- 21 Dec 2026 (Astra 97 round 7, queue 109, city/view at 2b28a609) —
+  [Comparison](city109/89-compare.png) · [Towers](city109/83-towers.png) ·
+  [Notes and references](NOTES-97-city-view.md#round-7--skyline-and-signs--21-dec-2026).
+  Varied the towers on their existing podiums and added street signs, shop neon,
+  roof and wall boards, shelter ads and roof details in `shared/three-city.js`.
+  One 1024×768 sign atlas. City including snow went from 6 to 7 draws and 49,928 to
+  51,488 instances. Tested preload, pull-out, three snow settings and far and mid-zoom
+  with real chat. [Wide proof](city109/88-wide-pixel-diff.png) matched all 432 draws.
+  Peak 1/255 variation at 67 pixels on mount and 71 on return vs 70 on repeat. 4× matched
+  exactly. No browser errors. Syntax and diff checks passed. QA processes stopped.
+  No performance tests, commits or deployment.
