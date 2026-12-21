@@ -2545,7 +2545,7 @@ function extendSnow(layer,city,live){
 // material inputs and the same scene, with no second settings listener.
 function bindWeather(room,city){
   const snow=room.drawSnow, renderer=room.renderer;
-  let sync,layer;
+  let sync,layer,snowScene;
   room.drawSnow=()=>{
     if(!city.visible)return snow();
     if(sync)return sync(room.camera,snow);
@@ -2555,11 +2555,30 @@ function bindWeather(room,city){
       if(!live)return render.call(this,scene,camera);
       sync=extendSnow(scene,city,live);
       layer=scene.getObjectByName('City snowfall');
+      snowScene=scene;
       return sync(camera,()=>render.call(this,scene,camera));
     };
     try{snow();}finally{renderer.render=render;}
   };
-  return () => {if(layer)layer.visible=city.visible;};
+  const step=() => {if(layer)layer.visible=city.visible;};
+  // Build and draw the city snowfall once behind the loading card, so the first pull-out doesn't compile it
+  // (Blizzard switch-on went to 85 ms with job 101's flakes and job 102's cinema air, 21 Dec 2026).
+  step.warm=() => {
+    if(sync)return;
+    const was=city.visible;
+    city.visible=true;
+    try{room.drawSnow();}finally{city.visible=was;step();}
+    // Parts such as the cinema air only draw when the camera is out and it snows: compile them hidden too.
+    if(!layer||!snowScene)return;
+    const hidden=[];
+    layer.traverse(o=>{if(!o.visible){hidden.push(o);o.visible=true;}});
+    // Compile for the screen and for the room's HDR target (room.warm), since the post pass may draw it into either.
+    let warmHdr;
+    try{renderer.compile(snowScene,room.camera);warmHdr=room.warm?.(snowScene,room.camera,layer);}
+    finally{for(const o of hidden)o.visible=false;step();}
+    return warmHdr;
+  };
+  return step;
 }
 
 // Count time in City view only. If a visit comes due in a close shot,
@@ -2619,6 +2638,7 @@ export function mountCity(room) {
   room.lobbyRoot.addEventListener('childadded',windowsAdded);
   windowsAdded({child:room.lobbyRoot.getObjectByName('LivingWindows')});
   const draw = room.draw, sync=bindWeather(room,city);
+  room.warmCitySnow=sync.warm;
   // The flight rig adds Cloud shell after splitting the static indices.
   // Build our separate cut over successive frames from those final buffers.
   // An early pull can still finish immediately, even before the split.

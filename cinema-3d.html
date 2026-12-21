@@ -640,7 +640,7 @@
     cityMount = import('./shared/three-city.js').then(m => {
       m.mountCity(room);
       const city = room.lobbyRoot?.getObjectByName('City blocks');
-      return city && room.warm?.(room.scene, room.camera, city);
+      return Promise.resolve(city && room.warm?.(room.scene, room.camera, city)).then(() => room.warmCitySnow?.());
     }).catch(e => { cityMount = null; console.warn('[cinema-3d] City view city failed to load', e); });
     return cityMount;
   }
