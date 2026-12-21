@@ -268,3 +268,17 @@ Not taken: the Snowstorm flake size, because that is the live lobby snow (`three
 
 Same deliverables as Round 5, numbered from 40 (Snow, Snowstorm, Blizzard at 0.14, 0.08, 0.5, wide pixel-diff,
 `4x-compare.png` blockout | draft | page). Update notes and PROGRESS. No commits. End with the STATUS line.
+
+### Round 5 polish: re-review PASS, three small points (21 Dec 2026)
+
+The re-review passed `42-blue-hour.png`. Fix these before the owner sees the final:
+1. **Blizzard dark band** (`44-blizzard.png`): a dark diagonal band runs from the lobby to the right edge (about
+   x 1100-1900, y 450-800). Find its source (lobby shadow or light reaching the city ground, the fog, or the veil's
+   extent) and remove it on the city side; then lift the city ground snow in Blizzard about 10% so the lobby lot's
+   edge blends in. If the cause is in a live file, write it in the notes instead of changing it.
+2. **Roof caps**: about 8-10% lighter and a touch less saturated (pale blue-white); walls and streets unchanged.
+3. **Far zoom**: scale the city window glow down about 15-20% as zoom drops below about 0.1, so the lobby stays the
+   standout at 0.08.
+
+Pictures from 50: Snow, Snowstorm, Blizzard at 0.14, 0.08, the wide pixel-diff, `5x-compare.png`. Notes and PROGRESS.
+No commits. End with the STATUS line.
