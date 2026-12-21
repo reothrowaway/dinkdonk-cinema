@@ -241,3 +241,30 @@ the city's snow and night colours to the live lobby in each of the three Snowfal
 in Snow, Snowstorm and Blizzard, and the lobby's falling snow and post effects still cover the city at 0.14 the way
 they cover the lobby. Don't change those live files; if the city needs a hook in them, write it in the notes and I'll
 add it. Read their notes (`NOTES-98-*`, `NOTES-99-*`) and the newest PROGRESS entries first.
+
+### Round 5 fix: independent review (Opus 5.5, 21 Dec 2026), verdict FIX
+
+Compare `33-blue-hour.png` with `21-draft-2-blue-hour.png` at full stream size. Take these points, all in
+`shared/three-city.js` and cheap:
+1. **Streets separate the blocks**: darken streets and sidewalks about 40%; lift the roof caps toward a paler, less
+   saturated snow blue-white, so the grid reads as in the draft.
+2. **Brick walls**: low-rise and mid-rise walls warm red-brown at low value; towers stay blue-grey.
+3. **Windows**: 2-3x more lit windows, aligned in floor rows (towers too, so 0.08 isn't window noise), warmer amber.
+4. **Roof vents**: no black polka dots; snow-capped tops or half as many.
+5. **Street lamps**: cool-white lamp heads with small additive light pools on the snow at lamp spacing along the
+   streets, instanced, no real lights. The lobby's quiet street stays quiet.
+6. **Ground snow**: yards, parks and sidewalk edges whiter than the roads; lamp pools on the park and rink paths.
+7. **Trees**: larger bare trees in parks and along some streets, snowy conifers near the church, as long as it stays
+   instanced (moderate, keep the count reasonable).
+8. **Supermarket**: a warm lit glass strip; a slight darker haze toward the top of the frame.
+9. **Blizzard**: raise the city ground's snow whiteness in Blizzard so the lobby's white lot doesn't sit as a hard
+   seam on blue ground; keep about 30% of the gas station glow.
+10. **Next to the lobby** (mid-zoom 0.5): darken city ground and roofs in a ring around the lobby so its dark rear
+    roofs and wet asphalt don't meet a brighter city at a seam.
+
+Keep what the review liked: the city calmer and dimmer than the lobby (after points 1-3 its peak brightness still
+stays below the lobby's), the approved layout, the church and gas station as landmarks, the clean grid at 0.14.
+Not taken: the Snowstorm flake size, because that is the live lobby snow (`three-snow.js`), not the city.
+
+Same deliverables as Round 5, numbered from 40 (Snow, Snowstorm, Blizzard at 0.14, 0.08, 0.5, wide pixel-diff,
+`4x-compare.png` blockout | draft | page). Update notes and PROGRESS. No commits. End with the STATUS line.
