@@ -6339,3 +6339,14 @@ No shared code edits, speed tests, commit or deployment.
   round 8. GPU time for this fix unmeasured. Real-chat checks covered all three snow settings,
   the transition, 0.08, wide and 4×. All 449 room draws matched. Peak pixel difference 1/255.
   No console errors. Syntax and diff checks passed. QA stopped. No commits or deployment.
+
+- 21 Dec 2026 (Astra 97 round 8 polish, queue 109, city/view at 4442aae5 over 8f62ee2e) —
+  [Snow](city109/120-snow.png) · [Cinema](city109/121-cinema.png) ·
+  [Pull-out](city109/122-pull-out.png) · [Wide check](city109/123-wide-pixel-diff.png) ·
+  [Notes](NOTES-97-city-view.md#round-8-polish--21-dec-2026).
+  In `shared/three-city.js` the slab now fades in at 0.42–0.40, followed by roof fittings
+  at 0.40–0.39. Raised the cinema trim lighting by 20%, added thin mid-rise floor shadows
+  and varied parapet heights. No extra geometry or draws. No new GPU timing.
+  Real-chat QA covered all three snow settings and both camera directions. All 423 room
+  draws matched, wide differed by at most 1/255 and 4× matched exactly. No browser errors.
+  Syntax and diff checks passed. QA stopped. No commits or deployment.

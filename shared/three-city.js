@@ -333,6 +333,12 @@ function blueHour(lights) {
         float ambient=.16+.84*smoothstep(0.,min(size.y*.84,1.9),height);
         c*=mix(ambient,1.,pane*(.4+.6*light));
         c*=.29+.71*smoothstep(.045,.42,corner);
+        if(kind==2 && rows>=3.){
+          // A continuous shadow under every second or third floor ledge.
+          float pitch=rows>3. && seed>.5?3.:2.;
+          float ledge=abs(mod(q.y+.5,pitch)-.5);
+          c*=1.-.84*rim(ledge,.083,a)*step(.5,min(q.y,rows-q.y));
+        }
         return c;
       }
       vec3 road(vec2 p,float px){
@@ -1117,12 +1123,16 @@ function skyline(plans,extras){
   }
 }
 
-// One transparent draw. Submit fittings before the decks so the depth
-// test blends only the nearest surface over each part of the open room.
+// One transparent draw. Draw the shell first so the fittings can fade
+// against solid snow without showing through into the lobby.
 function cinemaRoof(surface){
   const parts=[];
   function part(id,x,z,y,w,d,h){parts.push([id,x,z,y,w,d,h]);}
-  const deck=3.45;
+  const deck=3.45, rear=3.565;
+  part(0,6.32,4.24,3.13,13.8,9.64,.32);
+  part(1,13.07,4.24,.015,.15,9.55,3.13); // exposed east return
+  part(7,6.56,8.96,1.58,13.06,.12,1.56); // transoms above the existing doors
+  part(8,5.5,-4.97,.12,19.1,9.36,rear-.12);
   part(2,6.5,1.75,deck+1.07,3.37,1.79,.115);
   part(9,6.5,1.75,deck,3.17,1.59,1.07); // booth and twin projection ports
   part(3,6.87,4.7,deck,4.24,1.94,.27); // lantern
@@ -1135,21 +1145,16 @@ function cinemaRoof(surface){
   }
   for(const z of [8.94,-.42])part(2,6.32,z,deck,13.8,.24,.17);
   for(const x of [13.1,-.46])part(2,x,4.26,deck,.24,9.12,.17);
-  part(0,6.32,4.24,3.13,13.8,9.64,.32);
-  part(1,13.07,4.24,.015,.15,9.55,3.13); // exposed east return
-  part(7,6.56,8.96,1.58,13.06,.12,1.56); // transoms above the existing doors
   // Match the clipped multiplex behind the sign, leaving the original
   // spotlights, sign feet and sleigh clear of the mechanical plant.
   // The retained windrows reach 3.54. Stop the near coping at the
   // cutaway corners so the original neon lettering clears the snow.
-  const rear=3.565;
   for(const x of [-1.76,1.33])part(4,x,-6.8,rear,2.48,1.3,.65);
   part(4,12.76,-4.65,rear,2.48,1.3,.65);
   part(2,5.5,-9.55,rear,19.1,.2,.13);
   part(2,-2.315,-.39,rear,3.47,.2,.13);
   part(2,14.135,-.39,rear,1.83,.2,.13);
   for(const x of [-3.95,14.95])part(2,x,-4.97,rear,.2,8.96,.13);
-  part(8,5.5,-4.97,.12,19.1,9.36,rear-.12);
   const geo=new T.BoxGeometry(), mat=new T.ShaderMaterial({
     uniforms:surface.uniforms,transparent:true,depthWrite:true,
     vertexShader:`
@@ -1169,6 +1174,7 @@ function cinemaRoof(surface){
       varying vec3 site,face,st;
       varying float kind;
       uniform float zoom,clock;
+      const float trimGain=1.2;
       float line(float d,float w){return 1.-smoothstep(w-.035,w+.035,abs(d));}
       float falloff(vec2 p,vec2 span){
         vec2 delta=max(abs(p)-span,0.);
@@ -1195,11 +1201,13 @@ function cinemaRoof(surface){
         room*=glow*(.59+.69*seed)*(1.-.84*frame)*(1.-.5*blizzard);
         vec3 c=mix(wall,room,opening*step(y,2.86));
         c*=smoothstep(0.,.45,end)*(.37+.63*smoothstep(0.,.58,y));
-        c+=amber*(.59*line(y-1.446,.053)+.098*line(y-.22,.13))*(1.-.56*blizzard);
+        c+=amber*(trimGain*.59*line(y-1.446,.053)+.098*line(y-.22,.13))*(1.-.56*blizzard);
         return c;
       }
       void main(){
-        float opacity=1.-smoothstep(.38,.48,zoom);
+        float fittings=1.-smoothstep(.39,.40,zoom);
+        bool shell=kind==0. || kind==1. || kind==7. || kind==8.;
+        float opacity=shell?1.-smoothstep(.40,.42,zoom):fittings;
         // Walkers are depth-tested after this draw. Ease in depth coverage
         // during the faint leading part of the dissolve so they don't blink
         // out behind a nearly invisible roof. Preserve mean blended color.
@@ -1231,26 +1239,30 @@ function cinemaRoof(surface){
           vec2 sides=vec2(9.35,4.48)-abs(p-vec2(5.5,-4.97));
           float d=min(sides.x,sides.y);
           c=snow*(.43+.58*smoothstep(.03,.54,d)+.25*line(d-.57,.21));
+          vec3 bare=c;
           c*=1.-.73*falloff(vec2(abs(p.x+.215)-1.545,p.y+6.8),vec2(1.23,.64));
           c*=1.-.73*falloff(p-vec2(12.76,-4.65),vec2(1.23,.64));
           c*=1.-.54*line(p.y+6.8,.054)*step(p.x,12.76);
+          c=mix(bare,c,fittings);
         }else if(kind<.5){
           if(face.y>.5){
             vec2 sides=vec2(6.65,4.58)-abs(p-vec2(6.32,4.24));
             float d=min(sides.x,sides.y);
             float drift=snowNoise(p*1.6);
             c=snow*(.49+.51*smoothstep(.0,.47,d)+.47*line(d-.36-.26*drift,.2));
+            vec3 bare=c;
             c*=1.-.83*falloff(p-vec2(1.88,2.73),vec2(1.21,1.36));
             c*=1.-.65*falloff(p-vec2(2.24,6.43),vec2(.73,.58));
             c*=1.-.77*falloff(p-vec2(6.5,1.75),vec2(1.59,.8));
             c*=1.-.65*line(p.x-11.31,.064)*step(2.25,p.y)*step(p.y,6.86);
             c*=1.-.51*line(p.y-1.96,.052)*step(1.8,p.x)*step(p.x,11.31);
             c+=warm*.15*falloff((p-vec2(6.87,4.7))*.55,vec2(1.04,.4));
+            c=mix(bare,c,fittings);
             c+=warm*.069*exp2(-2.*abs(p.y-8.92));
             c+=vec3(.035,.14,.181)*falloff((p-vec2(8.,-.44))*.68,vec2(2.78,0.));
           }else{
             float along=face.x>.5?p.y:p.x;
-            c=brass+warm*(.12+.78*line(st.y-.64,.12)+1.32*line(fract(along*4.)-.5,.19));
+            c=brass+warm*trimGain*(.12+.78*line(st.y-.64,.12)+1.32*line(fract(along*4.)-.5,.19));
           }
         }else if(kind<1.5 || kind>6.5){
           float along=face.x>.5?site.z+(kind==8.?9.67:.47):site.x;
@@ -1769,7 +1781,10 @@ function district(lights) {
     const w=r-x,d=b-z,u=(x+r)/2;
     const pattern=Math.abs(Math.round(x*37+z*13));
     const lip=pattern%3===0?.085:.155;
-    extras.push([x-lip,z-lip,r+lip,b+lip,h-.035,0,h-.23,false,45]);
+    // Vary the exposed parapet face without moving its snow line or
+    // changing the attachment height of the roof equipment and signs.
+    const parapet=.11+.05*(pattern%5);
+    extras.push([x-lip,z-lip,r+lip,b+lip,h-.035,0,h-.035-parapet,false,45]);
     if(k===1 && pattern%3===1 && h>1.8){
       extras.push([u-w*.33,b-.02,u+w*.33,b+.54,1.12,0,.94,false,47]);
     }
@@ -1969,7 +1984,7 @@ export function mountCity(room) {
     const on = cam.z < .995 && !room.controls.manual && (!room.flight ||
       (room.flight.part === 'lobby' && !room.flight.direction));
     city.visible = on;
-    roof.visible = on && cam.z<.48;
+    roof.visible = on && cam.z<.42;
     sync();
     if(!on)return draw(cam,scale,t);
     city.userData.zoom=cam.z;

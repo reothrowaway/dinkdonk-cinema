@@ -777,3 +777,34 @@ from 0.08 and 70 in an unchanged repeat. At 4× the repeat matched and two pixel
 differed after return. Largest channel delta was 1/255. Exact pixel parity remains
 unproven. Syntax, instance and diff checks passed. QA stopped and relay scratch removed.
 No commits or deployment.
+
+## Round 8 polish – 21 Dec 2026
+
+[Snow 0.14](city109/120-snow.png) · [Cinema 0.35](city109/121-cinema.png) ·
+[Pull-out strip](city109/122-pull-out.png) · [Wide check](city109/123-wide-pixel-diff.png).
+
+Took all three re-review points in `shared/three-city.js` over `8f62ee2e`.
+
+1. The shell draws first and fades in from 0.42 to 0.40. The skylight, HVAC, booth,
+   parapets, equipment shadows and skylight spill follow from 0.40 to 0.39 against opaque
+   snow. The lobby is fully open at 0.43. Checked [intermediate frames](city109/qa97/p8/in-between.png)
+   with one frame held at each sample zoom and [the return](city109/qa97/p8/return.png)
+   at the normal camera easing. No floating equipment over the interior.
+2. Raised the cinema parapet lights and horizontal street band by 20% in the shader.
+   Kept the surrounding windows and marquee brightness settings unchanged.
+3. [Mid-rise detail](city109/qa97/p8/blocks.png) uses a thin dark ledge every two floors
+   on 264 buildings and every three on 148. The 925 existing parapets use five exposed
+   heights from 0.11 to 0.31. Their top edges, roof fixtures, signs and building footprints
+   stay in place. Verified transforms and seed values against the committed version.
+
+Counts held at 8 district draws, 22,788 instances and 232,348 triangles, or 9 draws,
+58,790 instances and 304,352 triangles with city snow. The 10.56 ms GPU result was
+Claude's measurement before polish. No new performance run.
+
+Real chat in muted headless Edge on 18783/18784, 19 people in Snow at 0.14.
+Checked the preloaded textures, all three snow settings, 0.08, the pull-out and
+return to wide. No console or request errors. [Same-frame comparison](city109/qa97/p8/wide-result.json)
+matched all 423 ordered room draws with 17 people. Of 2,073,600 wide pixels, 61
+changed on mount, 96 after returning from 0.08 and 65 on an unchanged repeat.
+The peak channel difference was 1/255. Both 4× comparisons were pixel-identical.
+Syntax and diff checks passed. QA stopped, relay scratch removed. No commits or deployment.
