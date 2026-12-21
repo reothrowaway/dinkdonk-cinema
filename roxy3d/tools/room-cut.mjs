@@ -21,7 +21,7 @@ try{
   const page=await browser.contexts()[0].newPage(),cdp=await browser.contexts()[0].newCDPSession(page);
   await cdp.send('Emulation.setDeviceMetricsOverride',{width:2560,height:1440,deviceScaleFactor:1,mobile:false});
   page.on('console',m=>{if(m.type()==='error')console.log('page:',m.text().slice(0,300))});
-  await page.goto(`http://127.0.0.1:${PORT}/cinema-3d.html?everyone=1&relay=${RELAY}&bridge=0&ctl=0&director=0&cut=0`,{waitUntil:'domcontentloaded',timeout:90000});
+  await page.goto(`http://127.0.0.1:${PORT}/cinema-3d.html?everyone=1&room=0&relay=${RELAY}&bridge=0&ctl=0&director=0&cut=0`,{waitUntil:'domcontentloaded',timeout:90000});
   await page.waitForFunction(()=>window.RoomLoading?.stats.readyAt&&!document.querySelector('#room-loading')&&window.__threeRoom?.lobbyRoot.getObjectByName('Cloud shell'),null,{timeout:180000,polling:200});
   await page.evaluate(()=>__threeRoom.hallWarm);await sleep(4000);
   const rooms={};
@@ -29,6 +29,8 @@ try{
     const T=await import('three'),{candidates,signature}=await import(new URL('shared/three-cut.js',document.baseURI));
     const room=__threeRoom,R=room.renderer,gl=R.getContext(),started=performance.now();
     const hall=name==='aud',root=hall?room.audRoot:room.lobbyRoot;
+    // (a shared room with the film on opens in the auditorium, whose camera would be wrong here: hence room=0)
+    if(room.flight.part!=='lobby')throw Error('the page is not in the lobby');
     if(!hall)room.controls.update({x:960,y:540,z:1},0);
     root.updateMatrixWorld(true);
     const eye=hall?root.getObjectByName('RoomCamera'):room.camera;eye.updateWorldMatrix(true,false);
@@ -86,7 +88,7 @@ try{
     R.toneMapping=T.NoToneMapping;R.setClearColor(0,0);
     R.setRenderTarget(map);R.clear();
     const draw=(scene,to,clear)=>{R.autoClear=clear;R.setRenderTarget(to);R.render(scene,cam);};
-    const nx=Math.ceil(2560*SS/S),ny=Math.ceil(1440*SS/S),progress=[];
+    const nx=Math.ceil(2560*SS/S),ny=Math.ceil(1440*SS/S),progress=[],sample=new Float32Array(64*64*4);let covered=0,sampled=0;
     const read=()=>{const px=new Uint8Array(W*H*4);R.readRenderTargetPixels(map,0,0,W,H,px);let n=0;for(let i=0;i<total;i++)if(px[i*4])n++;return [n,px];};
     for(const state of STATES){
       blizzard.value=state;
@@ -96,7 +98,9 @@ try{
         cam.projectionMatrix.multiplyMatrices(crop,P);cam.projectionMatrixInverse.copy(cam.projectionMatrix).invert();
         for(const order of [1,-1]){
           solids.children.forEach((o,i)=>{o.renderOrder=order*i;});
-          draw(solids,ids,true);draw(hits,map,false);
+          draw(solids,ids,true);
+          if(order>0){R.readRenderTargetPixels(ids,S/2-32,S/2-32,64,64,sample);let n=0;for(let i=0;i<sample.length;i+=4)if(sample[i])n++;covered+=n/4096;sampled++;}
+          draw(hits,map,false);
         }
         draw(corners,map,false);
         gl.finish();
@@ -111,12 +115,12 @@ try{
       meshes.push({key:signature(e.o,root),at:e.base,n:e.n,keep:n});
     }
     let text='';for(let i=0;i<bits.length;i+=8192)text+=String.fromCharCode(...bits.subarray(i,i+8192));
-    return {meshes,bits:btoa(text),total:total-1,kept,progress,tiles:nx*ny,seconds:(performance.now()-started)/1000,glError:gl.getError()};
-  },{name,SS:+(process.env.SS||16),S:4096,STATES:name==='aud'?[0]:[0,.25,.5,.75,1],EPS:'4e-6'});
+    return {meshes,bits:btoa(text),total:total-1,kept,progress,tiles:nx*ny,covered:+(covered/sampled).toFixed(3),seconds:(performance.now()-started)/1000,glError:gl.getError()};
+  },{name,SS:+(process.env.SS||16),S:4096,STATES:name==='aud'?[0]:[0,.25,.5,.75,1],EPS:process.env.EPS||'4e-6'});
   const head={version:2},parts=[];let bytes=0;
   for(const [name,{bits,meshes,...info}] of Object.entries(rooms)){
     console.log(name,meshes.length,'meshes',JSON.stringify(info));
-    if(info.glError||info.kept<1e4)throw Error('unusable result');
+    if(info.glError||info.kept<1e4||info.covered<(name==='lobby'?.9:.4))throw Error('unusable result: the model did not draw');
     const part=Buffer.from(bits,'base64');
     head[name]=meshes.map(m=>({...m,at:m.at+8*bytes}));parts.push(part);bytes+=part.length;
   }
