@@ -377,3 +377,50 @@ End with the STATUS line.
 6. **Switch-on frame**: Claude's uncapped test of round 7 (City view held 10.15 ms GPU/frame, fine) shows the first
    frame out at 66 ms worst (round 6: 57 ms), most likely the sign atlas uploading on first use. Upload the city's
    textures inside `mountCity` (`room.renderer.initTexture(tex)` for each atlas) so the first visible frame doesn't.
+
+## Round 8: less blocky city, roof over the cinema (owner, 21 Dec 2026)
+
+Owner on `90-94`: "the city still looks kinda blocky and low poly, research ways to make it look better without
+increasing the polygon count that much, also on this view the ceiling of the whole dinkdonk cinema needs to be covered
+so i'ts not a single cutout that stands out so much". Everything else stays approved (layout, Blue Hour, windows,
+lamps, traffic, towers, signs, billboards).
+
+### A. Research first, then build the best cheap techniques
+
+Search online (and GitHub, three.js forum/examples, game-art write-ups) for ways to make low-poly, instanced city
+buildings read as detailed from a high isometric camera without many more triangles. Start with a Google Images search
+of the owner's words. Candidates to judge, not a fixed list: facade detail in the shader or an atlas (window frames,
+sills, lintels, cornice and floor bands, brick courses, storefront awnings); normal or bump detail from the atlas;
+interior mapping (fake rooms behind the windows); edge/bevel highlights and rounded-edge shading on box corners in the
+shader; baked or analytic ambient occlusion (darker wall bases, roof-edge parapets, corners, ground contact shadows
+around footprints); roof clutter as instanced decals (vents, skylights, AC units, roof hatches, snow drifts against
+parapets) instead of geometry; parapets and cornices as a few extra triangles per box; height fog / aerial perspective
+toward the top of the frame; subtle colour variation per facade and per floor; and how city builders and isometric
+games (for example SimCity-style or Townscaper-like renders) get the "detailed" read cheaply. Link the sources in the
+notes, with one line each on cost and what it would add here, then build the ones that give the most at 0.14 for the
+least cost. Budget: at most about +30% city triangles and a couple of extra draw calls; GPU time in City view should
+stay well under the wide shot's 12.8 ms (today 10.1 ms).
+
+### B. Roof over the cinema in City view
+
+The lobby building is a cutaway: from far out its open interior reads as one bright cut-out in the middle of the city.
+In City view it gets a **roof**, so it reads as a building like its neighbours:
+- Cover the whole cinema building (the cutaway part), shaped to its walls: a snowy flat roof matching the
+  neighbouring roofs, with roof clutter (HVAC units, vents, a hatch), parapet edges and soft snow, in the Blue Hour look.
+- Keep what makes it the cinema from above: the DINK DONK marquee and sign stay visible and lit, the street front
+  with its lights stays, and it should still be the first thing the eye finds (the sign and warm street glow do that
+  job now, not the open interior). Some warm light leaking from a skylight or roof edge is welcome.
+- It appears only while the camera is out: fade or slide it in during the pull-out (fully on by about zoom 0.35, gone
+  above about 0.6 so mid-zoom shots still look inside). The wide shot and every zoom-in stay pixel-identical.
+- Build it on the city side (`shared/three-city.js`, its own mesh); don't edit the lobby GLB or live files. If it
+  needs a hook in them, write it in the notes for Claude.
+
+### Rules (as before)
+
+Instanced and cheap, lobby and wide shot unchanged (pixel-diff), all three Snowfall settings, clean pull-out and
+return, `mountCity(room)` stays the entry point and the city is built at page load (keep it fast). Real chat, ports
+18783-18789, muted headless browsers. Note triangles, draw calls and instances before and after.
+
+Pictures from 100 as you go, then: Snow at 0.14, a close crop of a few blocks at 0.14 (before/after), the cinema with
+its roof at 0.14 and at 0.35, mid-zoom 0.5, 0.08, Blizzard, the wide pixel-diff, and `10x-compare.png` (round 7
+`90-snow.png` | round 8). Notes (with the research table) and PROGRESS. No commits. End with the STATUS line.
