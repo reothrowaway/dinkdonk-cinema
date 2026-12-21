@@ -733,3 +733,10 @@ onto real walls; ripples read as ring outlines in a still - check they stay soft
     section" = move the City view switch and the City view zoom slider out of the folded Scene settings (Look) onto the
     Camera card, next to the zoom controls (Shot / Director, "Follow zoom"), Lobby only. Code: Claude (control.html,
     shared/settings.js `card` like the other card settings); same setting keys, so screens and saved values keep working.
+125. Owner 21 Dec 2026 (screenshot of City view in Blizzard, roxy3d/city109/owner/blizzard-cinema-out-of-place.webp in
+    the city worktree): "on the blizzard mode the cinema still looks way out of place" = in Blizzard the city whitens
+    under the snow and veil, but the cinema block (its City view roof, brick facade, the lobby's dark neighbouring roofs
+    and the street) stays dark and warm, so it reads as a pasted patch. Astra, after job 101.
+126. Owner 21 Dec 2026: "the zoom in and zoom out from and to the city should be slower, also give me a setting on the
+    control panel to control this speed" = City view move time setting (seconds), slower default, on the Camera card
+    with 124. Claude.
