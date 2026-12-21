@@ -110,6 +110,7 @@ function blueHour(lights) {
   return new T.ShaderMaterial({
     uniforms:{
       clock:{value:0}, reveal:{value:0}, storm:{value:0}, zoom:{value:1},
+      panes:{value:null}, hasPanes:{value:false},
       blizzard:lights.uniforms.blizzard, nightLevel:lights.uniforms.nightLevel
     },
     vertexShader:`
@@ -117,7 +118,6 @@ function blueHour(lights) {
       varying vec3 site,face,local,span;
       varying vec2 surface;
       varying float elevation;
-      uniform float clock;
       void main(){
         vec3 vertex=position;
         if(finish.x==21.){
@@ -129,10 +129,6 @@ function blueHour(lights) {
         if(finish.x>=16. && finish.x<=18. && position.y>0.)vertex.xz*=.86;
         vec4 p=instanceMatrix*vec4(vertex,1.);
         surface=finish;
-        if(finish.x==16. || finish.x==17.){
-          float dir=finish.x==16.?1.:-1.;
-          p.x+=mod(instanceMatrix[3].x+dir*clock*3.1+160.,320.)-160.-instanceMatrix[3].x;
-        }
         site=p.xyz;
         local=position+.5;
         span=vec3(length(instanceMatrix[0].xyz),length(instanceMatrix[1].xyz),length(instanceMatrix[2].xyz));
@@ -144,17 +140,40 @@ function blueHour(lights) {
       varying vec3 site,face,local,span;
       varying vec2 surface;
       varying float elevation;
-      uniform float blizzard,storm,nightLevel,reveal,zoom;
+      uniform float blizzard,storm,nightLevel,reveal,zoom,clock;
+      uniform sampler2D panes;
+      uniform bool hasPanes;
       const vec3 moon=vec3(.051,.089,.256);
       const vec3 frost=vec3(.083,.136,.282);
-      const vec3 lamp=vec3(.58,.78,1.);
-      const vec3 amber=vec3(1.,.61,.274);
+      const vec3 lamp=vec3(1.,.51,.19);
+      const vec3 amber=vec3(1.,.54,.21);
       float windowGain(){return .82+.18*smoothstep(.08,.10,zoom);}
       float rim(float d,float w,float aa){return 1.-smoothstep(w-aa,w+aa,d);}
       float pool(vec2 p){return exp2(-.46*dot(p,p));}
       vec3 spill(vec2 d){
         float a=pool(d);
-        return lamp*(.12*a+.39*a*a*a);
+        return lamp*(.135*a+.48*a*a*a);
+      }
+      // The lobby's warm room and curtain are cells 0 and 6 of p93a.
+      // Clamp inside each cell and use broad blinds at the distant scale.
+      vec3 roomLight(vec2 uv,float seed,float time,float px){
+        vec3 light=amber;
+        if(hasPanes){
+          vec2 st=.016+.968*clamp(uv,0.,1.);
+          light=mix(amber,texture2D(panes,st/3.).rgb*vec3(1.95,1.35,.93),.67);
+          if(seed>.62){
+            float width=.14+.16*sin(time*.13+seed*37.)*.5;
+            vec2 cloth=vec2(min(uv.x,1.-uv.x)/width,uv.y);
+            vec4 panel=texture2D(panes,(vec2(0.,2.)+.016+.968*clamp(cloth,0.,1.))/3.);
+            light=mix(light,panel.rgb,.8*panel.a);
+          }
+        }
+        if(seed<.34){
+          float closed=smoothstep(.32+seed,.4+seed,uv.y);
+          float slat=.16*cos(uv.y*46.)*(1.-smoothstep(.025,.105,px));
+          light*=1.-closed*(.68+slat);
+        }
+        return light;
       }
       // 1 shops, 2 apartments, 3 offices, 4 houses, 5 church.
       vec3 facade(int kind,vec2 size,vec2 uv,float seed,float px){
@@ -200,8 +219,14 @@ function blueHour(lights) {
         }
         if(office)wall+=vec3(.012,.017,.027)*rim(.5-d.x,.061,a);
         wall+=moon*.22*rim((1.-uv.y)*size.y,.11,px*.52);
-        vec3 glow=mix(vec3(1.,.51,.166),amber,suite);
-        glow*=windowGain()*(.09+.22*suite*suite+.25*interior*interior)*(office?.61:shop?.75:1.);
+        vec3 glow=roomLight((f-.5)/(2.*halfPane)+.5,interior,clock,px);
+        glow*=windowGain()*(.16+.40*suite*suite+.52*interior*interior)*(office?.48:shop?.64:1.);
+        // A few apartments change over two seconds at staggered intervals.
+        if(!office && !shop && interior>.85){
+          float phase=fract(clock/240.+suite*7.+interior)*240.;
+          float off=smoothstep(0.,2.,phase)*(1.-smoothstep(76.,78.,phase));
+          light=mix(light,1.-light,off);
+        }
         light*=mix(.09,1.,smoothstep(.06,.17,interior));
         float bar=rim(d.x,.026,a)*.57+rim(abs(f.y-.63),.028,a)*.35;
         vec3 glass=vec3(.002,.005,.012)+moon*(.018+.12*interior);
@@ -211,8 +236,16 @@ function blueHour(lights) {
         vec3 c=mix(wall,glass,pane);
         if(chapel)c+=moon*.17*rim(.5-d.x,.052,a);
         if(door && cell.y<.5)c+=amber*.07*pool((f-vec2(.5,.18))*3.);
-        if(shop)c+=vec3(.052,.026,.015)*rim(abs(f.y-.892),.042,a);
-        if(house)c+=amber*.32*rim(1.-f.y,.064,a)*rim(abs(fract(q.x*4.)-.5),.18,a);
+        if(shop){
+          float sign=rim(abs(f.y-.894),.061,a);
+          c+=mix(vec3(.067,.029,.013),seed<.18?vec3(.75,.085,.025):vec3(.025,.39,.33),
+            step(.65,fract(seed*6.)))*sign;
+        }
+        if((house || (kind==1 && seed<.12)) && cell.y==rows-1.){
+          float bulb=fract(q.x*3.5);
+          vec3 gel=mix(amber,mod(floor(q.x*3.5),4.)<2.?vec3(.02,.66,.29):vec3(1.,.04,.02),.72);
+          c+=gel*1.52*rim(1.-f.y,.071,a)*rim(abs(bulb-.5),.17,a);
+        }
         return c;
       }
       vec3 road(vec2 p,float px){
@@ -302,7 +335,7 @@ function blueHour(lights) {
           float snow=smoothstep(.39,.66,.28*local.y+.45*snowNoise(p*6.)+.44*fract(local.y*5.));
           c=mix(vec3(.003,.012,.021),frost*1.65,snow)*(.79+.35*face.y);
         }else if(k==12)c=vec3(.004,.009,.018);
-        else if(k==13)c=vec3(.68,.92,1.)*3.25;
+        else if(k==13)c=lamp*(face.y>.5?.34:4.7);
         else if(k==14){
           c=face.y>.5?frost*(.62+.31*seed+.49*blizzard):vec3(.011,.016,.034);
           if(face.y>.5 && span.x>2.){
@@ -317,7 +350,7 @@ function blueHour(lights) {
           if(span.x<1.38 && span.y<.8)c+=frost*.72*smoothstep(.49,.94,local.y);
         }
         else if(k==15)c=face.y>.5?moon*.71:mix(vec3(.24,.023,.012),amber*.8,step(.66,local.y));
-        else if(k==20)c=vec3(.78,.027,.014);
+        else if(k==20)c=vec3(1.,.014,.005)*(.24+3.4*smoothstep(.64,.99,cos(clock*2.7+seed*6.28)));
         else if(k==21)c=mix(vec3(.002,.003,.008),moon*.16,local.y*local.y);
         else if(k==22)c=moon*(.21+.53*face.y);
         else if(k==23)c=face.y>.5?moon*.7:vec3(.058,.034,.031);
@@ -325,19 +358,18 @@ function blueHour(lights) {
           float strip=rim(abs(local.y-.72),.16,.065);
           c=vec3(.048,.038,.028)+amber*(.38+1.4*strip)*(1.-.7*blizzard);
         }
-        else if(k>=16){
-          bool moving=k<18;
-          float nose=k==17?1.-local.x:local.x;
-          c=mix(vec3(.004,.009,.019),vec3(.045,.054,.074),seed);
-          float along=moving?local.x:local.z;
-          float across=moving?local.z:local.x;
+        else if(k==16 || k==18){
+          float along=k==16?local.x:local.z;
+          float across=k==16?local.z:local.x;
+          c=mix(vec3(.008,.015,.037),vec3(.081,.096,.137),seed);
           if(face.y>.5){
-            c+=moon*(.29+seed)*rim(abs(across-.5),.42,.09)*rim(abs(along-.5),.29,.06);
+            c+=frost*(.25+.86*seed+.43*blizzard)*rim(abs(across-.5),.48,.06);
             c*=1.-.71*rim(abs(abs(along-.5)-.235),.072,.035);
-          }else c*=.31+.46*local.y;
-          if(moving)c+=mix(vec3(.98,.024,.004),vec3(1.3,1.01,.71),step(.5,nose))*
-            smoothstep(.39,.48,abs(nose-.5))*rim(abs(abs(local.z-.5)-.28),.125,.09)*
-            smoothstep(.34,.66,local.y);
+          }else{
+            c*=.31+.46*local.y;
+            c*=1.-.86*rim(abs(along-.5),.29,.04)*step(.56,local.y);
+            if(local.y<.34 && abs(abs(along-.5)-.31)<.09)c=vec3(.002);
+          }
         }else if(face.y>.03){
           // Original flat roofs and sloped gables receive the same blue light.
           float drift=snowNoise(p*.8)+.31*snowNoise(p*3.8);
@@ -389,6 +421,201 @@ function blueHour(lights) {
         gl_FragColor=vec4(c,1.);
       }`
   });
+}
+
+// One batch. Each part's local X axis is the direction of travel. All parts
+// of a vehicle share a timetable, including its reflections on the road.
+function streetLife(boxes,surface) {
+  const solids=[], soft=[];
+  function place(x,z,dx,dz,travel){
+    return (along,y,side,w,h,d,color,part=0)=>{
+      const matrix=new T.Matrix4().set(
+        dx*w,0,-dz*d,x+dx*along-dz*side,
+        0,h,0,y,
+        dz*w,0,dx*d,z+dz*along+dx*side,
+        0,0,0,1);
+      (part>=8?soft:solids).push([matrix,[...color,part],travel]);
+    };
+  }
+  const dark=[.003,.006,.014], snow=[.16,.22,.35], amber=[1,.43,.075];
+  const paints=[[.17,.026,.02],[.025,.063,.135],[.28,.14,.035],[.015,.026,.056],
+    [.15,.18,.24],[.021,.096,.091],[.057,.069,.086]];
+  const junction=-16.25, avenue=-38.25;
+  function vehicle(x,z,dx,dz,start,stop,speed,type,index){
+    const add=place(x,z,dx,dz,[stop?2:1,start,speed,0]);
+    const bus=type==='bus', plow=type==='plow', truck=type==='truck';
+    const end=bus?2.16:truck?1.66:plow?1.37:1.02;
+    const paint=bus?[.048,.15,.25]:plow?[.59,.105,.009]:paints[index%paints.length];
+    add(0,.41,0,end*2,.4,.89,paint);
+    for(const s of [-1,1]){
+      add(s*(end-.41),.24,0,.33,.32,.94,dark);
+      add(end,.48,s*.29,.16,.17,.22,[3.2,2.52,1.52]);
+      add(-end,.5,s*.3,.16,.18,.21,[2.1,.028,.004]);
+    }
+    if(bus){
+      add(0,.88,0,4.27,.55,.88,[.61,.32,.105],1);
+      add(0,1.21,0,4.31,.14,.92,snow);
+      add(-.37,1.34,0,1.08,.14,.56,paint);
+      add(2.15,1.1,0,.08,.15,.68,amber);
+    }else{
+      const cab=truck||plow?end-.77:-.09;
+      add(cab,.76,0,1.13,.37,.79,dark,2);
+      add(cab,.95,0,.88,.08,.75,paint);
+      if(truck){
+        add(-.65,.96,0,2,.98,1.01,[.095,.13,.21]);
+        add(-.65,1.47,0,2.01,.07,1.03,snow);
+      }else if(plow){
+        add(-.73,.79,0,1.21,.52,.9,[.16,.05,.01]);
+        add(cab,1.1,0,.27,.25,.49,amber,3);
+        for(let i=-1;i<=1;i++)add(end+.24+i*.1,.28,i*.39,.18,.38,.43,paint);
+      }
+    }
+    add(end+1.24,.099,0,2.6,.01,1.56,[1,.79,.51],8);
+    add(-end-.67,.099,0,1.49,.01,1.18,[.83,.012,.003],9);
+  }
+  // 24 seconds per signal cycle. A queued car at the line, followed by
+  // through traffic on green. Six cycles put the wrap beyond the far shot.
+  const fleet=['bus','truck','plow'];
+  for(let i=0;i<6;i++)for(const dir of [-1,1]){
+    const t=i*24, n=i*11+dir+1, lag=dir<0?.45:0;
+    for(const offset of [0,5.8,10.2]){
+      const special=offset===5.8?fleet[(i+(dir<0?1:0))%3]:null;
+      const delay=special && dir<0?1.83:lag;
+      vehicle(junction,avenue+.9*dir,dir,0,t+offset+delay,!offset,4.2,special,n+Math.floor(offset));
+    }
+    for(const offset of [14,19.5])
+      vehicle(junction-.6*dir,avenue,0,dir,t+offset+lag,offset===14,4.2,null,n+Math.floor(offset));
+    // Cross the north/south route in the gaps between its platoons.
+    for(const [z,offset] of [[-16.25,8.4],[-16.25,16.8],[34.25,5.5],[34.25,14.3]]){
+      const delay=dir<0 && offset<10?1.42:lag;
+      if(offset>10 && (i+dir)%3===0)continue;
+      vehicle(junction,z+.61*dir,dir,0,t+offset+delay,false,3.45,null,n+Math.floor(offset));
+    }
+  }
+  for(const s of [-1,1]){
+    const corner=place(junction+s*1.65,avenue+s*2.88,1,0,[0,0,0,0]);
+    corner(0,1.29,0,.12,2.37,.12,dark);
+    corner(0,2.43,0,.51,.75,.51,dark);
+    corner(0,2.47,-s*.27,.33,.42,.13,amber,4);
+    corner(-s*.27,2.47,0,.13,.42,.33,amber,5);
+    for(let i=-5;i<=5;i++)corner(s*1.96,.084,i*.397,.66,.01,.19,snow);
+  }
+  function walker(x,z,i){
+    const add=place(x,z,1,0,[3,i*2.38,.19+.013*(i%5),3.37]);
+    const coat=paints[i%paints.length];
+    for(const s of [-1,1])add(0,.34,.075*s,.125,.33,.115,dark,s<0?6:7);
+    add(0,.65,0,.32,.46,.36,coat.map(c=>c*1.8));
+    add(0,.97,0,.226,.255,.24,[.23,.12,.064]);
+    add(0,1.1,0,.28,.11,.26,i%2?snow:dark);
+  }
+  let people=0,stacks=0;
+  for(const [x,z,r,b,h,,,,kind] of boxes){
+    if(kind===13){
+      const glow=place((x+r)/2+.12,(z+b)/2+.12,Math.SQRT1_2,-Math.SQRT1_2,[0,0,0,0]);
+      glow(0,h-.08,0,1.94,2.24,.01,[1,.51,.19],11);
+    }
+    if(kind===25 && Math.abs(x)<105 && Math.abs(b)<87){
+      const offset=people%3===0?6:r-x-6;
+      walker(x+offset,b-.6,++people);
+      if(people%4===0)walker(x+offset,b-.23,++people);
+    }
+    if(kind===23 && ++stacks%3===0){
+      for(let i=0;i<3;i++){
+        const add=place((x+r)/2,(z+b)/2,Math.SQRT1_2,-Math.SQRT1_2,[4,stacks+i*1.9,0,0]);
+        add(0,h,0,1.8,2.24,.01,[.29,.35,.46],10);
+      }
+    }
+  }
+  walker(18.5,89.05,++people);
+  walker(19,89.52,++people);
+
+  const parts=solids.concat(soft);
+  const geometry=new T.BoxGeometry();
+  const material=new T.ShaderMaterial({
+    uniforms:surface.uniforms,transparent:true,
+    vertexShader:`
+      attribute vec4 paint,travel;
+      uniform float clock;
+      varying vec4 tint;
+      varying vec3 uvw,side;
+      varying float age;
+      // Integral of a linear speed ramp, with 1.6 s to brake or pull away.
+      float ramp(float t){
+        float a=clamp(t,0.,1.6);
+        return a*a/3.2+max(0.,t-1.6);
+      }
+      void main(){
+        tint=paint;
+        side=normal;
+        uvw=position+.5;
+        age=0.;
+        vec3 v=position;
+        if(paint.a==2. && v.y>0.)v.xz*=.79;
+        vec4 p=instanceMatrix*vec4(v,1.);
+        float t=clock-travel.y;
+        if(travel.x==1. || travel.x==2.){
+          t=mod(t+72.,144.)-72.;
+          float d=travel.x==1.?travel.z*t:travel.z*(ramp(t)-ramp(-5.-t))-3.8;
+          p.xyz+=normalize(instanceMatrix[0].xyz)*d;
+          if(paint.a==3.)tint.rgb*=1.1+3.1*pow(max(0.,cos(t*6.)),4.);
+        }else if(travel.x==3.){
+          float stride=sin(t*8.);
+          p.x+=sin(t*travel.z)*travel.w;
+          p.y+=.036*abs(stride);
+          if(paint.a==6. || paint.a==7.)p.x+=stride*(paint.a==6.?.16:-.16)*(1.-uvw.y);
+        }else if(travel.x==4.){
+          age=fract(t/5.7);
+          p.xyz+=vec3(-1.9*age+.24*sin(t*1.3),3.2*age,.46*age);
+          p.xyz=mix(instanceMatrix[3].xyz,p.xyz,.36+.86*age);
+        }else if(paint.a==4. || paint.a==5.){
+          bool crossStreet=paint.a==5.;
+          float phase=mod(clock+(crossStreet?10.:0.),24.)-(crossStreet?8.:12.);
+          tint.rgb=phase<0.?vec3(.008,2.2,.72):phase<1.?vec3(3.,1.3,.02):vec3(3.,.018,.003);
+          p.y+=phase<0.?-.15:phase<1.?0.:.15;
+        }
+        gl_Position=projectionMatrix*modelViewMatrix*p;
+      }`,
+    fragmentShader:`
+      uniform float reveal,blizzard;
+      varying vec4 tint;
+      varying vec3 uvw,side;
+      varying float age;
+      void main(){
+        int part=int(tint.a+.5);
+        vec3 c=tint.rgb;
+        float alpha=1.;
+        if(part==10 || part==11){
+          if(side.z<.5)discard;
+          vec2 uv=uvw.xy*2.-1.;
+          float r=dot(uv,uv);
+          alpha=part==10?.26*(1.-smoothstep(.05,1.,r))*(1.-age):.51*exp2(-7.*r);
+        }else if(part>=8){
+          if(side.y<.5)discard;
+          float d=part==8?uvw.x:1.-uvw.x;
+          float across=abs(uvw.z-.5)*2.;
+          float cone=1.-smoothstep(.18,.67+d*.38,across);
+          alpha=(part==8?.59:.41)*cone*(1.-d)*(1.-d)*(1.-blizzard*.54);
+        }else if(part==1){
+          if(abs(side.x)>.5 || fract(uvw.x*9.)<.19)c*=.067;
+        }else if(part==0 || part==6 || part==7){
+          c*=side.y>.5?1.:.56;
+        }
+        if(alpha<.005)discard;
+        gl_FragColor=vec4(c*mix(.025,1.,reveal),alpha);
+      }`
+  });
+  const mesh=new T.InstancedMesh(geometry,material,parts.length);
+  const paint=[],travel=[];
+  parts.forEach(([matrix,color,motion],i)=>{
+    mesh.setMatrixAt(i,matrix);
+    paint.push(...color);
+    travel.push(...motion);
+  });
+  geometry.setAttribute('paint',new T.InstancedBufferAttribute(new Float32Array(paint),4));
+  geometry.setAttribute('travel',new T.InstancedBufferAttribute(new Float32Array(travel),4));
+  mesh.frustumCulled=false;
+  mesh.name='Street life';
+  return mesh;
 }
 
 function district(lights) {
@@ -737,10 +964,12 @@ function district(lights) {
   function detail(x,z,w,d,y,h,k) {
     boxes.push([x-w/2,z-d/2,x+w/2,z+d/2,y+h,0,y,false,k]);
   }
-  function post(x,z) {
-    detail(x,z,.10,.10,.12,1.65,12);
-    detail(x,z,.26,.26,1.77,.31,13);
-    detail(x,z,.32,.32,2.08,.074,14);
+  const arms=[];
+  function post(x,z,arm=0) {
+    detail(x,z,.11,.11,.12,2.34,12);
+    if(arm)arms.push([x-.06,Math.min(z,z+arm),x+.06,Math.max(z,z+arm),2.46,0,2.36,false,12]);
+    detail(x,z+arm,.33,.41,2.18,.25,13);
+    detail(x,z+arm,.41,.5,2.43,.1,14);
   }
   for(const entry of boxes.slice()) {
     const [x,z,r,b,h,color,base]=entry;
@@ -757,10 +986,10 @@ function district(lights) {
     }
     if(color===curb && w>14 && d>10 && (x<-15 || x>25 || z>33 || z<-15)){
       entry[8]=25;
-      post(x+.57,b-.57);
-      post(r-.57,z+.57);
-      post(x+w*.5,z+.55);
-      post(x+w*.5,b-.55);
+      post(x+.57,b-.57,.94);
+      post(r-.57,z+.57,-.94);
+      post(x+w*.5,z+.55,-.94);
+      post(x+w*.5,b-.55,.94);
       if(sample()<.56)branches.push([x+w*.36-1.8,b-2.44,x+w*.36+1.8,b+1.16,3.8+sample(),0,.12,false,21]);
     }
     if(k===26){
@@ -782,16 +1011,20 @@ function district(lights) {
       detail(x+w*.5,b+.14,1.23,.57,h*.57,.135,14);
       detail(r-.69,z+.95,.39,.45,h,.95,23);
     }
-    if(k===3 && h>10)detail(x+.26,b-.24,.11,.11,h,.24,20);
+    if(k===3 && h>10)detail(x+.26,b-.24,.18,.18,h,.26,20);
     if(color===lot && w>4 && d>4){
       for(let a=x+1.12;a<r-.7;a+=1.15)
         if(sample()<.22) detail(a,sample()<.5?z+1.21:b-1.21,.812,1.78,h,.48,18);
     }
   }
-  for(let i=0;i<16;i++){
-    const dir=i%2;
-    detail(-154+Math.floor(i/2)*40+sample()*19,-38.25+(dir?-.99:.99),1.82,.82,.07,.53,16+dir);
+  // Park in the two snow banks, keeping clear of the junctions.
+  const parked=[-99,-86,-84,-65,-59,-36,-34,-27,-7,7,9,17,38,47,63,76];
+  for(const [i,x] of parked.entries()){
+    detail(x,-38.25+(i%3?-1.92:1.92),1.7+.25*sample(),.77,.07,.59,16);
   }
+  // Preserve the approved seeds for the original parcels and tree batches.
+  const originalCount=boxes.length;
+  boxes.push(...arms);
 
   const city = new T.Group(), material = blueHour(lights);
   const matrix = new T.Matrix4();
@@ -804,12 +1037,13 @@ function district(lights) {
       else matrix.makeScale(r-x,top-base,b-z);
       mesh.setMatrixAt(i,matrix.setPosition((x+r)/2,(top+base)/2,(z+b)/2));
       styles[i*2]=kind??(instances===trees?11:4);
-      styles[i*2+1]=sample();
+      styles[i*2+1]=(instances===boxes && i>=originalCount) ? .5 : sample();
     });
     g.setAttribute('finish',new T.InstancedBufferAttribute(styles,2));
     mesh.name = name;
     city.add(mesh);
   }
+  city.add(streetLife(boxes,material));
   city.name = 'City blocks';
   return city;
 }
@@ -952,6 +1186,10 @@ export function mountCity(room) {
     sync();
     if(!on)return draw(cam,scale,t);
     const u=city.children[0].material.uniforms;
+    if(!u.hasPanes.value){
+      const atlas=room.lobbyRoot.getObjectByName('LivingWindows')?.material.uniforms.atlas.value;
+      if(atlas?.image){u.panes.value=atlas;u.hasPanes.value=true;}
+    }
     city.userData.zoom=cam.z;
     u.clock.value=t*.001;
     u.zoom.value=cam.z;

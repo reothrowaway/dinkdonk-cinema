@@ -423,3 +423,77 @@ channel change was 1/255. An unmodified repeat varied at 107 pixels. Wide remain
 variation, though exact equality was not established. The 4× check matched exactly. No browser
 errors. Syntax and diff checks passed. QA Edge, relay and server stopped. Local only, no commits,
 performance tests or deployment.
+
+## Round 6 — Blue Hour street life — 21 Dec 2026
+
+[Draft 2, Round 5 and Round 6](city109/68-compare.png) · [Avenue at one-second intervals](city109/69-traffic.png)
+
+[Window pass](city109/60-windows.png) · [First traffic pass](city109/61-traffic.png) ·
+[Snow](city109/62-city.png) · [Snowstorm](city109/63-snowstorm.png) · [Blizzard](city109/64-blizzard.png) ·
+[0.08](city109/65-far.png) · [0.50](city109/66-mid.png) · [Wide proof](city109/67-wide-pixel-diff.png)
+
+### References
+
+The exact Google Images query was unavailable and the image search was rate limited.
+I searched for each component and inspected the reference photos before building.
+No external assets ship with the page.
+
+- [Curtains in brick apartments](https://www.pexels.com/photo/cozy-apartment-windows-at-night-in-urban-setting-28776213/)
+  and [uneven room lighting](https://www.pexels.com/photo/illuminated-apartments-in-residential-building-at-night-6178102/)
+  informed the drawn blinds, interior variety and scattered dark windows.
+- [Winter Manhattan](https://www.pexels.com/photo/snowy-night-in-manhattan-urban-winter-scene-30640275/),
+  [overhead light pools](https://www.pexels.com/photo/aerial-night-view-of-urban-street-intersection-37481991/)
+  and [snowy curb parking](https://www.pexels.com/photo/cars-parked-beside-a-snow-covered-road-during-night-time-11161956/)
+  informed the poles, projecting arms and slushy reflections.
+- [New York traffic from above](https://www.pexels.com/photo/traffic-on-avenue-in-new-york-city-usa-19712201/),
+  [plow blade and beacon](https://www.pexels.com/photo/snowplow-clearing-snow-from-urban-street-29210013/)
+  and [truck in snow](https://www.pexels.com/photo/truck-on-a-street-in-winter-19781481/) informed the
+  lane spacing, bus roof and vehicle silhouettes.
+
+### Implementation
+
+Only `shared/three-city.js` changed at runtime. Checked on `city/view` at `42bad6f1`, including
+Claude's first-toggle loader. No wiring changes needed. The city reads the loaded LivingWindows
+atlas (warm room and curtain cells 0 and 6) and uses the lobby's linear lamp and amber colors.
+Blinds, slow curtain motion, staggered two-second room changes, holiday bulbs, shop signs and
+tower beacons share the district shader. Arms extend over the curb and soft halos surround the
+lit heads. Light pools are shaded into sidewalks and wet streets. No light objects or shadows.
+
+One additional instanced mesh carries signal heads, crosswalks, vehicle parts and road glows,
+72 small anonymous pedestrians and smoke from 44 chimneys. Motion runs in the vertex shader.
+The 144-second loop has 100 vehicle passes across four two-way roads, including buses, delivery
+trucks and orange plows. Cars brake, wait and accelerate at the avenue signal. The quiet lobby
+street gets no added through traffic. There are 16 curb cars and 141 parked in lots.
+The traffic strip samples the page clock at 58.5421, 59.5440 and 60.5489 seconds.
+
+| City geometry | Round 5 polish 3ada617b | Round 6 |
+| --- | ---: | ---: |
+| District draws | 4 | 5 |
+| District instances | 10,512 | 13,926 |
+| District triangles | 144,856 | 185,824 |
+| Draws including city snow | 5 | 6 |
+| Instances including city snow | 46,514 | 49,928 |
+| Triangles including city snow | 216,860 | 257,828 |
+| City draws at wide | 0 | 0 |
+
+Counts are from geometry, including the unchanged single draw of 36,002 snow quads.
+The extra 3,414 instances comprise 852 arms and 2,562 street details. Checked positive
+determinants, preserved lot and building placement, tree and gable matrices and style seeds.
+Sampling vehicle footprints at 1/30-second intervals over the loop caught a side-street
+conflict. Moving the 34.25 street's second crossing 1.1 seconds earlier cleared all sampled
+overlaps. [Local geometry check](city109/qa97/r6/geometry.cjs).
+
+The page keeps the approved lots, more regular roof shapes and warmer lamps than draft 2.
+Small walkers, smoke and blind slats are subtle at 0.14, especially in Blizzard. The lobby is
+still the brightest landmark. The first-toggle check began with the city unloaded, used real
+chat on 18783/18784 in muted headless Edge and reached all three snowfall presets at 0.14.
+Inspected the pull-out at 0.992, 0.889, 0.752, 0.603, 0.500, 0.337 and 0.227. No black band
+or visible jump in the sampled frames. City hidden again on return to 1.
+
+[Wide results](city109/qa97/r6/wide-result.json) from a fresh page with 22 real chatters.
+All 406 ordered room draws matched. Of 2,073,600 pixels at wide, 69 changed on mount and
+67 on return from 0.08, by at most 1/255 per channel. An unchanged repeat varied at 62 pixels.
+Wide looks unchanged, though exact pixel equality was not established. At 4× the return
+matched exactly and the control repeat differed at one pixel. No console or page errors.
+Syntax and diff checks passed. QA Edge, relay and server stopped. No performance tests,
+commits or deployment.

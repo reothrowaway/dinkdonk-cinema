@@ -6258,3 +6258,16 @@ No shared code edits, speed tests, commit or deployment.
   far and mid-zoom. [Wide check](city109/54-wide-pixel-diff.png) matched 407 ordered draws, with
   up to 1/255 variation at 106 pixels on mount and 96 on return vs 107 on repeat. 4× matched exactly.
   No browser errors. Syntax and diff checks passed. QA processes stopped. No commits or deployment.
+
+- 21 Dec 2026 (Astra 97 round 6, queue 109, city/view at 42bad6f1 over 3ada617b) —
+  [Comparison](city109/68-compare.png) · [Traffic](city109/69-traffic.png) ·
+  [Notes](NOTES-97-city-view.md#round-6--blue-hour-street-life--21-dec-2026).
+  Matched Blue Hour to the lobby's pane atlas and lamp colors in `shared/three-city.js`.
+  Added warm streetlights, timed traffic and signals, parked cars, walkers, chimney smoke,
+  tower beacons, holiday lights and signs. Kept through traffic off the cinema's street.
+  City including snow went from 5 to 6 draws and 46,514 to 49,928 instances, zero draws at wide.
+  Checked the full traffic loop for overlaps, first toggle, pull-out, all three snow presets,
+  far and mid-zoom with real chat. [Wide proof](city109/67-wide-pixel-diff.png) matched 406
+  ordered draws. Up to 1/255 variation at 69 pixels on mount and 67 on return vs 62 on repeat.
+  4× return matched exactly. No browser errors. Syntax and diff checks passed. QA processes
+  stopped. No performance tests, commits or deployment.
