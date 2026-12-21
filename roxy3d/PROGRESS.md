@@ -6508,3 +6508,14 @@ screen door 1. He saw a drawing first, then said "You can start", and picked opt
   rebuilt (sha256 0ad302d2b54c3456...) and smoke-tested fresh (City view on/off, auditorium 86 seated, no errors).
 - Next: Astra job 101 (queue 122, 123: Blizzard falling snow back and ~50% stronger, softer wind-carved ripples).
 
+## 21 Dec 2026 - Claude: City view on the Camera card, move time setting (queue 124, 126)
+
+- control.html: Camera card "City view" group (Lobby only): on/off button, Zoom slider, Move time slider; settings
+  cityview / cityz (now card: 'camera') and new citytime (2-20 s, default 8) in shared/settings.js; cinema-3d.html
+  damps City view moves with citytime/3.2 (?citytime=). Was ~3.5 s.
+- Checked on 18775 and from the fresh zip on 18771 with real chat: panel button on/off, out 8.4 s at 8, back 2.9 s at
+  3, no errors; auditorium seated. Hosted deployed, all 1,568 files match by SHA-256; zip sha256 476de2b52a5a1998...
+- In parallel: Astra job 101 (queue 122/123) done on blizzard/101 (3efa4901, Codex session in cache/job101/astra.log),
+  waits for the owner; Astra job 102 (queue 125, cinema in Blizzard City view) running in ../standby-b125, look checks
+  only.
+

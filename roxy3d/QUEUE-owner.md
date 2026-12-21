@@ -740,3 +740,6 @@ onto real walls; ripples read as ring outlines in a still - check they stay soft
 126. Owner 21 Dec 2026: "the zoom in and zoom out from and to the city should be slower, also give me a setting on the
     control panel to control this speed" = City view move time setting (seconds), slower default, on the Camera card
     with 124. Claude.
+    STATUS 21 Dec 2026 (Claude): 124 + 126 LIVE everywhere (bb5c4206): Camera card "City view" group (on/off, Zoom,
+    Move time 2-20 s, default 8 s, measured 8.4 s out; 3 s setting = 2.9 s back). 125: Astra job 102 running.
+    122 + 123: Astra job 101 done on branch blizzard/101 (3efa4901), waits for the owner's look.
