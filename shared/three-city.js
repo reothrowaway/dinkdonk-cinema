@@ -8,7 +8,9 @@ import {snowRelief} from './three-snow.js';
 function* backdrop(root) {
   const swaps = [], meshes = [];
   root.getObjectByName('Static')?.traverse(o => {
-    if (o.isMesh && o.geometry.index) meshes.push(o.geometry);
+    // (three-cut.js may have its shorter copy mounted: City view always draws from the full one)
+    const g = o.userData.fullGeometry || o.geometry;
+    if (o.isMesh && g.index) meshes.push(g);
   });
   for (const g of meshes) {
     const original = g.index;

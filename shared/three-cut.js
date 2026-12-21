@@ -68,6 +68,7 @@ export function roomCut(root,room,url,lost){
       for(const [name,a] of Object.entries(full.attributes))cut.setAttribute(name,a);
       cut.setIndex(new T.BufferAttribute(keep,1));
       cut.boundingBox=full.boundingBox;cut.boundingSphere=full.boundingSphere;
+      o.userData.fullGeometry=full;
       swaps.push({o,full,cut});
       if(on&&o.geometry===full)o.geometry=cut;
     }
