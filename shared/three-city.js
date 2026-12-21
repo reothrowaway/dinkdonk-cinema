@@ -566,7 +566,7 @@ function blueHour(lights) {
           if(span.x<1.38 && span.y<.8)c+=frost*.72*smoothstep(.49,.94,local.y);
         }
         else if(k==15)c=face.y>.5?moon*.71:mix(vec3(.24,.023,.012),amber*.8,step(.66,local.y));
-        else if(k==20)c=vec3(1.,.014,.005)*(.24+3.4*smoothstep(.64,.99,cos(clock*2.7+seed*6.28)));
+        else if(k==20)c=vec3(1.,.018,.006)*(.16+6.*smoothstep(.41,.94,cos(clock*3.1+seed*6.28)));
         else if(k==21)c=mix(vec3(.002,.003,.008),moon*.16,local.y*local.y);
         else if(k==22)c=moon*(.21+.53*face.y);
         else if(k==23)c=face.y>.5?moon*.7:vec3(.058,.034,.031);
@@ -721,62 +721,75 @@ function streetLife(boxes,surface) {
         0,h,0,y,
         dz*w,0,dx*d,z+dz*along+dx*side,
         0,0,0,1);
-      (part>=8?soft:solids).push([matrix,[...color,part],travel]);
+      (part>=8 && part<=11?soft:solids).push([matrix,[...color,part],travel]);
     };
   }
   const dark=[.003,.006,.014], snow=[.16,.22,.35], amber=[1,.43,.075];
-  const paints=[[.17,.026,.02],[.025,.063,.135],[.28,.14,.035],[.015,.026,.056],
-    [.15,.18,.24],[.021,.096,.091],[.057,.069,.086]];
+  const paints=[[.42,.034,.021],[.045,.14,.34],[.39,.18,.054],[.023,.038,.071],
+    [.41,.46,.54],[.029,.19,.16],[.14,.095,.17]];
   const junction=-16.25, avenue=-38.25;
   function vehicle(x,z,dx,dz,start,stop,speed,type,index){
     const add=place(x,z,dx,dz,[stop?2:1,start,speed,0]);
     const bus=type==='bus', plow=type==='plow', truck=type==='truck';
-    const end=bus?2.16:truck?1.66:plow?1.37:1.02;
-    const paint=bus?[.048,.15,.25]:plow?[.59,.105,.009]:paints[index%paints.length];
-    add(0,.41,0,end*2,.4,.89,paint);
+    const taxi=type==='taxi', police=type==='police', wagon=!type && index%3===0;
+    const end=bus?2.53:truck?1.76:plow?1.37:wagon?1.22:1.09;
+    const paint=bus?[.032,.22,.33]:plow?[.7,.14,.009]:taxi?[.98,.49,.012]:
+      police?[.025,.041,.08]:paints[index%paints.length];
+    const roof=police || (!type && index%4===0)?[.47,.53,.63]:paint.map(v=>.025+v*1.12);
+    // Keep wheels, body, glass and roof in separate value bands at stream size.
+    add(0,.41,0,end*2,.47,.97,paint,12);
     for(const s of [-1,1]){
-      add(s*(end-.41),.24,0,.33,.32,.94,dark);
-      add(end,.48,s*.29,.16,.17,.22,[3.2,2.52,1.52]);
-      add(-end,.5,s*.3,.16,.18,.21,[2.1,.028,.004]);
+      add(s*(end-.44),.255,0,.39,.35,1.01,dark,13);
+      add(end-.036,.524,s*.326,.2,.205,.226,[5.7,4.52,2.89]);
+      add(.033-end,.53,s*.331,.17,.218,.221,[4.1,.036,.006]);
     }
     if(bus){
-      add(0,.88,0,4.27,.55,.88,[.61,.32,.105],1);
-      add(0,1.21,0,4.31,.14,.92,snow);
-      add(-.37,1.34,0,1.08,.14,.56,paint);
-      add(2.15,1.1,0,.08,.15,.68,amber);
+      add(0,.953,0,5.02,.64,.96,[.94,.53,.207],1);
+      add(0,1.32,0,5.04,.115,1.01,[.32,.42,.49]);
+      add(-.55,1.42,0,1.14,.11,.63,paint);
+      add(2.52,1.16,0,.08,.156,.71,amber);
     }else{
-      const cab=truck||plow?end-.77:-.09;
-      add(cab,.76,0,1.13,.37,.79,dark,2);
-      add(cab,.95,0,.88,.08,.75,paint);
+      const cab=truck||plow?end-.67:wagon?-.29:-.095;
+      const length=truck||plow?1.03:wagon?1.67:1.38;
+      const rise=truck||plow?.53:wagon?.455:.383;
+      add(cab,.641+rise*.5,0,length,rise,.89,[.023,.063,.102],2);
+      add(cab-.06,.66+rise,0,length*.68,.09,.75,roof);
+      if(taxi)add(cab,1.178,0,.31,.181,.52,[2.7,1.65,.45]);
+      if(police){
+        add(0,.419,0,1.04,.39,.99,[.62,.65,.71]);
+        for(const s of [-1,1])add(cab,1.18,s*.203,.32,.22,.385,
+          s<0?[1,.01,.002]:[.008,.16,1],s<0?14:15);
+      }
       if(truck){
-        add(-.65,.96,0,2,.98,1.01,[.095,.13,.21]);
-        add(-.65,1.47,0,2.01,.07,1.03,snow);
+        add(-.625,1.06,0,2.23,1.16,1.04,[.22,.31,.43],16);
+        add(-.625,1.66,0,2.26,.084,1.07,[.39,.44,.53]);
       }else if(plow){
         add(-.73,.79,0,1.21,.52,.9,[.16,.05,.01]);
-        add(cab,1.1,0,.27,.25,.49,amber,3);
+        add(cab,1.36,0,.29,.26,.54,amber,3);
         for(let i=-1;i<=1;i++)add(end+.24+i*.1,.28,i*.39,.18,.38,.43,paint);
       }
     }
-    add(end+1.24,.099,0,2.6,.01,1.56,[1,.79,.51],8);
-    add(-end-.67,.099,0,1.49,.01,1.18,[.83,.012,.003],9);
+    add(end+1.36,.097,0,2.85,.01,1.69,[1,.79,.51],8);
+    add(-end-.71,.097,0,1.55,.01,1.31,[.97,.018,.004],9);
   }
   // 24 seconds per signal cycle. A queued car at the line, followed by
   // through traffic on green. Six cycles put the wrap beyond the far shot.
-  const fleet=['bus','truck','plow'];
+  const fleet=['bus','truck','taxi','plow','bus','truck'];
   for(let i=0;i<6;i++)for(const dir of [-1,1]){
     const t=i*24, n=i*11+dir+1, lag=dir<0?.45:0;
-    for(const offset of [0,5.8,10.2]){
-      const special=offset===5.8?fleet[(i+(dir<0?1:0))%3]:null;
-      const delay=special && dir<0?1.83:lag;
-      vehicle(junction,avenue+.9*dir,dir,0,t+offset+delay,!offset,4.2,special,n+Math.floor(offset));
+    for(const offset of [0,3.55,5.8,8.52,10.2]){
+      if(offset===8.52 && i%2)continue;
+      const special=offset===5.8?fleet[(i+(dir<0?1:0))%6]:
+        offset===3.55 && i===2 && dir===1?'police':offset===3.55 && i%2?'taxi':null;
+      vehicle(junction,avenue+.9*dir,dir,0,t+offset+lag,!offset,4.2,special,n+Math.floor(offset));
     }
-    for(const offset of [14,19.5])
-      vehicle(junction-.6*dir,avenue,0,dir,t+offset+lag,offset===14,4.2,null,n+Math.floor(offset));
+    for(const offset of [14,17.42,19.5])
+      vehicle(junction-.6*dir,avenue,0,dir,t+offset+lag,offset===14,4.2,offset===17.42?'taxi':null,n+Math.floor(offset));
     // Cross the north/south route in the gaps between its platoons.
-    for(const [z,offset] of [[-16.25,8.4],[-16.25,16.8],[34.25,5.5],[34.25,14.3]]){
+    for(const [z,offset] of [[-60.25,6],[-16.25,8.4],[-16.25,16.8],[34.25,5.5],[34.25,14.3],[78.25,3.8]]){
       const delay=dir<0 && offset<10?1.42:lag;
       if(offset>10 && (i+dir)%3===0)continue;
-      vehicle(junction,z+.61*dir,dir,0,t+offset+delay,false,3.45,null,n+Math.floor(offset));
+      vehicle(junction,z+.61*dir,dir,0,t+offset+delay,false,3.45,i%3===1 && offset<8?'taxi':null,n+Math.floor(offset));
     }
   }
   for(const s of [-1,1]){
@@ -787,15 +800,23 @@ function streetLife(boxes,surface) {
     corner(-s*.27,2.47,0,.13,.42,.33,amber,5);
     for(let i=-5;i<=5;i++)corner(s*1.96,.084,i*.397,.66,.01,.19,snow);
   }
-  function walker(x,z,i){
-    const add=place(x,z,1,0,[3,i*2.38,.19+.013*(i%5),3.37]);
+  let people=0,stacks=0;
+  function walker(x,z,reach=3.37,skate=false){
+    const i=++people;
+    const add=place(x,z,1,0,[skate?5:3,i*2.38,skate?.64:.23+.013*(i%5),reach]);
     const coat=paints[i%paints.length];
     for(const s of [-1,1])add(0,.34,.075*s,.125,.33,.115,dark,s<0?6:7);
     add(0,.65,0,.32,.46,.36,coat.map(c=>c*1.8));
-    add(0,.97,0,.226,.255,.24,[.23,.12,.064]);
-    add(0,1.1,0,.28,.11,.26,i%2?snow:dark);
+    add(0,.97,0,.25,.255,.26,[.39,.21,.115]);
+    add(0,1.1,0,.3,.135,.28,i%2?snow:amber);
+    if(!skate && i%5===1)add(0,1.39,0,.93,.21,.93,i%2?[.85,.13,.06]:[.048,.39,.61],17);
   }
-  let people=0,stacks=0;
+  function steam(x,z,h,scale){
+    for(let i=0;i<4;i++){
+      const add=place(x,z,Math.SQRT1_2,-Math.SQRT1_2,[4,x+z+i*1.425,scale,0]);
+      add(0,h,0,1.89*scale,2.44*scale,.01,[.42,.51,.65],10);
+    }
+  }
   for(const [x,z,r,b,h,,,,kind] of boxes){
     if(kind===13){
       const glow=place((x+r)/2+.12,(z+b)/2+.12,Math.SQRT1_2,-Math.SQRT1_2,[0,0,0,0]);
@@ -804,18 +825,25 @@ function streetLife(boxes,surface) {
     }
     if(kind===25 && Math.abs(x)<105 && Math.abs(b)<87){
       const offset=people%3===0?6:r-x-6;
-      walker(x+offset,b-.6,++people);
-      if(people%4===0)walker(x+offset,b-.23,++people);
-    }
-    if(kind===23 && ++stacks%3===0){
-      for(let i=0;i<3;i++){
-        const add=place((x+r)/2,(z+b)/2,Math.SQRT1_2,-Math.SQRT1_2,[4,stacks+i*1.9,0,0]);
-        add(0,h,0,1.8,2.24,.01,[.29,.35,.46],10);
+      walker(x+offset,b-.61);
+      if(Math.abs(x)<74 && Math.abs(z)<60){
+        walker(r-offset,z+.61);
+        walker(x+offset-1.6,z+.59,1.46);
+        if(people%3===0)steam(x+3,b-.76,.13,.64);
       }
     }
+    if(kind===27 && Math.abs(x)<100 && b<110){
+      for(const s of [-1,1])walker((x+r)/2+s*(r-x)*.24,(z+b)/2+.24*s,(r-x)*.16);
+    }
+    if(kind===26)for(let i=0;i<5;i++)walker((x+r)/2,(z+b)/2,3.8-.31*i,true);
+    if(kind===23 && ++stacks%2===0)steam((x+r)/2,(z+b)/2,h,1.);
+    if(kind===14 && h>3 && h<8 && r-x<.58 && Math.abs(x)<65 && Math.abs(z)<60 && ++stacks%6===0)
+      steam((x+r)/2,(z+b)/2,h,1.2);
   }
-  walker(18.5,89.05,++people);
-  walker(19,89.52,++people);
+  walker(18.5,89.05);
+  walker(19,89.52);
+  walker(5,93.86,5);
+  walker(11,94.21,3.8);
 
   const parts=solids.concat(soft);
   const geometry=new T.BoxGeometry();
@@ -839,7 +867,9 @@ function streetLife(boxes,surface) {
         age=0.;
         opacity=paint.a==11.?mix(.5,1.,streetDetail):1.;
         vec3 v=position;
-        if(paint.a==2. && v.y>0.)v.xz*=.79;
+        if(paint.a==2. && v.y>0.)v.xz=v.xz*vec2(.69,.84)-vec2(.046,0.);
+        if(paint.a==12. && v.y<0.)v.xz*=.92;
+        if(paint.a==17. && v.y>0.)v.xz*=.35;
         vec4 p=instanceMatrix*vec4(v,1.);
         float t=clock-travel.y;
         if(travel.x==1. || travel.x==2.){
@@ -848,15 +878,24 @@ function streetLife(boxes,surface) {
           float d=travel.x==1.?travel.z*t:travel.z*(ramp(t)-ramp(-5.-t))-3.8;
           p.xyz+=normalize(instanceMatrix[0].xyz)*d;
           if(paint.a==3.)tint.rgb*=1.1+3.1*pow(max(0.,cos(t*6.)),4.);
-        }else if(travel.x==3.){
+          if(paint.a==14. || paint.a==15.)
+            tint.rgb*=.14+6.*smoothstep(.18,.83,sin(t*11.)*(paint.a==14.?1.:-1.));
+        }else if(travel.x==3. || travel.x==5.){
           float stride=sin(t*8.);
-          p.x+=sin(t*travel.z)*travel.w;
-          p.y+=.036*abs(stride);
+          float phase=t*travel.z;
+          if(travel.x==5.){
+            p.xz+=travel.w*vec2(sin(phase),.77*cos(phase));
+            p.x+=.12*uvw.y*sin(phase);
+            p.y+=.09;
+          }else{
+            p.x+=sin(phase)*travel.w;
+            p.y+=.036*abs(stride);
+          }
           if(paint.a==6. || paint.a==7.)p.x+=stride*(paint.a==6.?.16:-.16)*(1.-uvw.y);
         }else if(travel.x==4.){
           age=fract(t/5.7);
-          p.xyz+=vec3(-1.9*age+.24*sin(t*1.3),3.2*age,.46*age);
-          p.xyz=mix(instanceMatrix[3].xyz,p.xyz,.36+.86*age);
+          p.xyz+=travel.z*vec3(-1.9*age+.24*sin(t*1.3),3.7*age,.46*age);
+          p.xyz=mix(instanceMatrix[3].xyz,p.xyz,.28+.88*age);
         }else if(paint.a==4. || paint.a==5.){
           bool crossStreet=paint.a==5.;
           float phase=mod(clock+(crossStreet?10.:0.),24.)-(crossStreet?8.:12.);
@@ -878,15 +917,34 @@ function streetLife(boxes,surface) {
           if(side.z<.5)discard;
           vec2 uv=uvw.xy*2.-1.;
           float r=dot(uv,uv);
-          alpha=part==10?.26*(1.-smoothstep(.05,1.,r))*(1.-age):.51*exp2(-7.*r);
-        }else if(part>=8){
+          alpha=part==10?.37*(1.-smoothstep(.04,1.,r))*smoothstep(0.,.16,age)*(1.-age):.51*exp2(-7.*r);
+        }else if(part==8 || part==9){
           if(side.y<.5)discard;
           float d=part==8?uvw.x:1.-uvw.x;
           float across=abs(uvw.z-.5)*2.;
-          float cone=1.-smoothstep(.18,.67+d*.38,across);
-          alpha=(part==8?.59:.41)*cone*(1.-d)*(1.-d)*(1.-blizzard*.54);
+          float cone=1.-smoothstep(.06,.32+.77*d,abs(across-.4));
+          alpha=(part==8?.86:.64)*cone*(1.-d)*(1.-d)*(1.-blizzard*.54);
         }else if(part==1){
-          if(abs(side.x)>.5 || fract(uvw.x*9.)<.19)c*=.067;
+          if(abs(side.x)>.5 || fract(uvw.x*10.)<.19 || uvw.y<.13)c=vec3(.012,.036,.068);
+        }else if(part==2){
+          c*=side.x>.5?1.76:.68;
+          c+=vec3(.061,.098,.16)*smoothstep(.72,1.,uvw.y);
+          if(abs(side.z)>.5 && abs(uvw.x-.46)<.052)c*=.12;
+        }else if(part==12){
+          if(abs(side.x)>.5 && abs(uvw.z-.5)<.22 && uvw.y<.79)c*=.19;
+          if(side.y<.5)c*=.52+.42*uvw.y;
+          if(uvw.y<.18)c*=.31;
+        }else if(part==13){
+          float r=length(uvw.xy-.5);
+          if(r>.5)discard;
+          if(r<.25)c=vec3(.084,.103,.155);
+        }else if(part==16){
+          if(abs(uvw.y-.49)<.115)c=vec3(.038,.104,.19);
+          c*=.81+.19*step(.18,fract(uvw.x*11.));
+        }else if(part==17){
+          vec2 uv=uvw.xz-.5;
+          if(length(uv)>.55)discard;
+          c*=.72+.28*step(0.,uv.x*uv.y);
         }else if(part==0 || part==6 || part==7){
           c*=side.y>.5?1.:.56;
         }
@@ -906,6 +964,215 @@ function streetLife(boxes,surface) {
   geometry.setAttribute('travel',new T.InstancedBufferAttribute(new Float32Array(travel),4));
   mesh.frustumCulled=false;
   mesh.name='Street life';
+  return mesh;
+}
+
+// One batch of turned shapes. Local +X is the nose. Sweeping the wing and
+// tail profiles back leaves a recognizable silhouette at the district zoom.
+function airTraffic(surface){
+  const faces=[],parts=[];
+  const ring=(y,r)=>Array.from({length:16},(_,i)=>{
+    const a=i*Math.PI/8;
+    return [Math.cos(a)*r,y,Math.sin(a)*r];
+  });
+  const low=ring(-.31,.397),mid=ring(0,.5),high=ring(.31,.397);
+  for(let i=0;i<16;i++){
+    const j=(i+1)%16;
+    faces.push([[0,-.5,0],low[i],low[j]],[low[i],mid[i],mid[j],low[j]],
+      [mid[i],high[i],high[j],mid[j]],[high[i],[0,.5,0],high[j]]);
+  }
+  const shell=[.61,.71,.83],night=[.012,.035,.063],steel=[.135,.22,.33];
+  const red=[4.3,.018,.006],green=[.024,3.8,1.27],white=[4.8,5.6,6.1];
+  function craft(id){
+    return (x,y,z,w,h,d,color,kind=0,sweep=0,rake=0)=>{
+      const m=new T.Matrix4().makeScale(w,h,d).setPosition(x,y,z);
+      parts.push([m,[...color,id],[kind,sweep,rake]]);
+    };
+  }
+  for(let id=0;id<3;id++){
+    const add=craft(id), trim=[[.017,.33,.41],[.75,.12,.026],[.047,.17,.51]][id];
+    add(0,0,0,10.6,1.22,1.17,shell,11);
+    add(4.21,.294,0,.87,.34,.69,night);
+    add(-4.22,.73,0,1.56,2.52,.17,trim,0,0,-1.23);
+    add(-4.56,1.38,0,1.06,.27,.19,shell);
+    for(const s of [-1,1]){
+      add(-.42,-.01,2.27*s,2.09,.29,5.16,[.32,.42,.55],0,-2.61*s);
+      add(-1.43,.004,4.35*s,1.07,.31,.89,trim,0,-.42*s);
+      add(-3.92,.19,1.02*s,1.14,.20,2.29,trim,0,-1.1*s);
+      add(.76,-.28,1.99*s,1.94,.76,.75,trim);
+      add(1.58,-.28,1.99*s,.32,.49,.5,night);
+      add(-1.69,.087,4.76*s,.51,.39,.51,s<0?red:green,2);
+      for(let j=-3;j<=3;j++)add(j*.78,.173,s*(.555-.015*j*j),.28,.19,.15,[1.34,.86,.46],1);
+    }
+    add(-4.87,1.87,0,.42,.4,.43,white,3);
+    add(.13,.62,0,.34,.29,.34,red,2);
+  }
+
+  const heli=craft(3);
+  heli(0,0,0,3.53,1.74,1.65,[.075,.18,.31]);
+  heli(.91,.12,0,1.9,1.37,1.56,night);
+  heli(-.1,.69,0,1.76,.66,1.09,shell);
+  heli(-2.31,.2,0,3.97,.45,.5,steel,0,0,-1.94);
+  heli(-3.86,.63,0,.72,1.58,.22,[.88,.27,.018],0,0,-.63);
+  heli(-4.12,1.36,0,.29,.3,.28,red,2);
+  heli(0,1.1,0,.18,.85,.18,steel);
+  for(const s of [-1,1]){
+    heli(0,-.99,s*.68,2.76,.13,.14,steel);
+    heli(-.04,-.69,s*.59,.23,.69,.19,steel);
+    heli(-.33,.06,s*.788,.82,.59,.14,[.61,.42,.21],1);
+    heli(0,1.46,0,7.69,.085,.26,steel,4,s*Math.PI/4);
+  }
+  heli(-3.84,.63,.17,.14,1.79,.1,shell,5);
+  heli(1.02,-.59,0,.42,.41,.42,white,1);
+
+  // An original spun aluminum saucer, glass bubble and a chase of lamps.
+  const saucer=craft(4);
+  saucer(0,-.24,0,8.52,1.67,8.52,[.063,.17,.27]);
+  saucer(0,.04,0,9.24,.51,9.24,[.19,.45,.59]);
+  saucer(0,.35,0,8.69,1.07,8.69,[.44,.59,.64],10);
+  saucer(0,.84,0,4.88,.47,4.88,night);
+  saucer(0,1.12,0,3.99,2.62,3.99,[.046,.85,.86],6);
+  saucer(0,-.95,0,3.06,.67,3.06,[.13,2.1,1.06],1);
+  for(let i=0;i<24;i++){
+    const a=i*Math.PI/12;
+    saucer(4.46*Math.cos(a),.12,4.46*Math.sin(a),.37,.28,.37,
+      i%3?[.12,2.16,1.53]:[2.62,.65,.063],7,a);
+  }
+  // Last in the batch so the translucent light falls over the street.
+  for(const id of [3,4]){
+    const add=craft(id), color=id===3?[.88,.83,.62]:[.121,1.,.72];
+    add(0,0,0,1,1,1,color,8);
+    add(0,0,0,1,1,1,color,9);
+  }
+  const g=shape(faces), paint=[],kind=[];
+  const mat=new T.ShaderMaterial({
+    uniforms:{...surface.uniforms,skyTime:{value:0},visit:{value:-1}},
+    transparent:true,
+    vertexShader:`
+      attribute vec4 livery;
+      attribute vec3 profile;
+      uniform float skyTime,visit,zoom;
+      varying vec3 colorAir;
+      varying float opacity,mode;
+      varying vec3 localPos;
+      vec2 turn(vec2 p,float a){
+        return mat2(cos(a),sin(a),-sin(a),cos(a))*p;
+      }
+      void main(){
+        float id=livery.w;
+        mode=profile.x;
+        float t=skyTime;
+        opacity=1.-smoothstep(.225,.32,zoom);
+        float height,heading;
+        vec2 center;
+        vec3 p=(instanceMatrix*vec4(position,1.)).xyz;
+        localPos=position;
+        if(mode==0.)p.x+=dot(position.zy,profile.yz);
+        if(id<3.){
+          // Project high flight paths onto the ground along the camera
+          // axis. The interval wraps beyond both edges even at 0.08.
+          float period=id==0.?40.:id==1.?51.:63.;
+          float mid=id==0.?5.:id==1.?19.:33.;
+          float d=(mod(t-mid+.5*period,period)-.5*period)*(id==0.?9.6:id==1.?7.8:6.4);
+          heading=id==0.?-.51:id==1.?2.09:-.97;
+          height=46.+id*3.;
+          float up=id==0.?21.:id==1.?30.:14.;
+          center=vec2(3.66,2.66)+1.224745*height-1.414214*up+turn(vec2(d,0.),heading);
+          p*=1.-.11*id;
+        }else if(id==3.){
+          float pass=mod(t+7.,93.);
+          opacity*=smoothstep(0.,2.,pass)*(1.-smoothstep(25.,28.,pass));
+          height=13.7+.26*sin(t*1.72);
+          heading=1.57+.24*sin(pass*.52);
+          center=vec2(-44.25+1.9*sin(pass*.37),-23.+pass*2.7);
+          if(mode==4.)p.xz=turn(p.xz,profile.y+t*31.);
+          if(mode==5.)p.xy=turn(p.xy-instanceMatrix[3].xy,t*39.)+instanceMatrix[3].xy;
+        }else{
+          opacity*=step(0.,visit)*(1.-smoothstep(.159,.191,zoom));
+          float approach=1.-smoothstep(0.,7.,visit);
+          float exitRun=max(0.,visit-12.);
+          float away=approach*127.+exitRun*exitRun*33.;
+          // Always to camera right, over the eastern park. Even on
+          // approach the hull and the beam stay well clear of the set.
+          center=vec2(69.35,-2.1)+away*vec2(.64,-1.)+vec2(.48*sin(t*1.4),.23*cos(t));
+          height=11.6+.38*sin(2.4*t)+.21*away;
+          heading=t*.37;
+        }
+        if(opacity<.003){gl_Position=vec4(2.,2.,2.,1.);return;}
+        p.xz=turn(p.xz,heading);
+        colorAir=livery.rgb;
+        if(mode==0. || mode==4. || mode==5.){
+          vec3 n=normal;
+          n.xz=turn(n.xz,heading);
+          colorAir*=.29+.79*max(0.,dot(n,vec3(-.44,.87,.21)));
+        }
+        if(mode==2.)colorAir*=.21+1.44*smoothstep(.04,.8,sin(5.2*t+id));
+        if(mode==3.)colorAir*=.02+2.7*smoothstep(.89,.99,cos(t*4.8+id));
+        if(mode==7.)colorAir*=.42+1.32*smoothstep(-.4,.91,cos(3.*profile.y-t*4.));
+        if(mode==8. || mode==9.){
+          bool police=id==3.;
+          vec2 target=police?vec2(-44.25-center.x,3.8+5.4*sin(t*.93)):vec2(0.);
+          vec2 source=police?turn(vec2(1.02,0.),heading):vec2(0.);
+          float radius=police?1.84:2.86;
+          float floorY=police?.11:.26;
+          if(!police)opacity*=smoothstep(6.6,7.5,visit)*(1.-smoothstep(11.45,12.,visit));
+          if(mode==8.){
+            // Narrow the upper ring to the emitter. The underside is
+            // hidden just under the small oval of light at street level.
+            float h=position.y+.5;
+            vec2 radial=position.xz/max(.01,length(position.xz));
+            localPos.x=dot(radial,normalize(vec2(1.224745)+(target-source)/height));
+            p.xz=mix(target,source,h)+radial*mix(radius,.08,h);
+            p.y=mix(floorY-height,police?-.59:-1.,h);
+          }else{
+            p.xz=target+position.xz*radius*2.4;
+            p.y=floorY-height+position.y*.06;
+          }
+        }
+        gl_Position=projectionMatrix*modelViewMatrix*vec4(p+vec3(center.x,height,center.y),1.);
+        // Keep the jets clear of the ortho near plane during the pull-out.
+        // Preserve their internal depth order, beneath the snow pass.
+        if(id<3.)gl_Position.z=-.86+.044*gl_Position.z;
+      }`,
+    fragmentShader:`
+      varying vec3 colorAir,localPos;
+      varying float opacity,mode;
+      void main(){
+        float a=opacity;
+        vec3 c=colorAir;
+        if(mode==8.)a*=(.063+.21*(localPos.y+.5))*smoothstep(-.05,.86,localPos.x);
+        if(mode==9.)a*=.63*(1.-smoothstep(.03,.49,length(localPos.xz)));
+        if(mode==6.){
+          float pane=length(localPos.xz);
+          c*=.23+.82*smoothstep(.04,.44,localPos.y);
+          c+=vec3(.39,.92,1.)*(1.-smoothstep(.0,.19,length(localPos.xz-vec2(-.18,.11))));
+          c+=vec3(.12,.48,.56)*smoothstep(.412,.49,pane);
+        }
+        if(mode==10.){
+          float ring=length(localPos.xz);
+          float gleam=abs(dot(localPos.xz,vec2(.81,.59)));
+          c*=.41+.61*smoothstep(.29,.442,ring)+.45*exp(-19.*gleam);
+          c*=.59+.41*smoothstep(.0,.023,abs(ring-.376));
+        }
+        if(mode==11.){
+          c*=.43+.64*smoothstep(-.15,.42,localPos.y);
+          c*=1.-.52*(1.-smoothstep(.018,.074,abs(localPos.y-.045)));
+        }
+        if(a<.003)discard;
+        gl_FragColor=vec4(c,a);
+      }`
+  });
+  const mesh=new T.InstancedMesh(g,mat,parts.length);
+  parts.forEach(([m,color,params],i)=>{
+    mesh.setMatrixAt(i,m);
+    paint.push(...color);
+    kind.push(...params);
+  });
+  g.setAttribute('livery',new T.InstancedBufferAttribute(new Float32Array(paint),4));
+  g.setAttribute('profile',new T.InstancedBufferAttribute(new Float32Array(kind),3));
+  mesh.frustumCulled=false;
+  mesh.renderOrder=11;
+  mesh.name='Air traffic';
   return mesh;
 }
 
@@ -1144,10 +1411,16 @@ function signage(boxes,extras,surface){
     vertexShader:`
       attribute vec2 printInfo;
       varying vec2 art;
+      uniform float clock;
       varying float elevation;
       varying vec3 panel,side;
       void main(){
         art=printInfo;
+        // A brief, shallow dip on a handful of old projecting shop signs.
+        if(art.x>=12. && art.x<20. && mod(float(gl_InstanceID),7.)==0.){
+          float phase=mod(clock+float(gl_InstanceID)*1.71,13.);
+          art.y*=1.-.39*(1.-smoothstep(.0,.075,min(abs(phase-.22),abs(phase-.48))));
+        }
         panel=position+.5;
         side=normal;
         gl_Position=projectionMatrix*modelViewMatrix*instanceMatrix*vec4(position,1.);
@@ -2016,6 +2289,7 @@ function district(lights) {
   city.add(signs);
   city.add(contacts(boxes,material));
   city.add(cinemaRoof(material));
+  city.add(airTraffic(material));
   city.name = 'City blocks';
   return city;
 }
@@ -2144,9 +2418,35 @@ function bindWeather(room,city){
   return () => {if(layer)layer.visible=city.visible;};
 }
 
+// Count time in City view only. If a visit comes due in a close shot,
+// wait until the eastern park is in frame before starting the approach.
+function skyClock(mesh,force){
+  const u=mesh.material.uniforms;
+  const interval=()=>600+Math.random()*300;
+  let last,wait=force?0:interval();
+  return (on,zoom,t)=>{
+    const dt=on && last!==undefined?Math.max(0,(t-last)*.001):0;
+    last=on?t:undefined;
+    mesh.visible=on && zoom<.32;
+    if(!on)return;
+    u.skyTime.value+=dt;
+    if(u.visit.value<0){
+      wait-=dt;
+      if(wait<=0 && zoom<=.16)u.visit.value=0;
+    }else{
+      u.visit.value+=dt;
+      if(u.visit.value>=14.5){
+        u.visit.value=-1;
+        wait=force?2:interval();
+      }
+    }
+  };
+}
+
 export function mountCity(room) {
   if(!room.lights || room.lobbyRoot.getObjectByName('City blocks'))return;
   const city = district(room.lights);
+  const skyStep=skyClock(city.getObjectByName('Air traffic'),new URLSearchParams(location.search).get('ufo')==='1');
   const roof = city.getObjectByName('Cinema roof');
   city.visible = false;
   room.lobbyRoot.add(city);
@@ -2177,6 +2477,7 @@ export function mountCity(room) {
     const on = cam.z < .995 && !room.controls.manual && (!room.flight ||
       (room.flight.part === 'lobby' && !room.flight.direction));
     city.visible = on;
+    skyStep(on,cam.z,t);
     roof.visible = on && cam.z<.42;
     sync();
     if(!on)return draw(cam,scale,t);

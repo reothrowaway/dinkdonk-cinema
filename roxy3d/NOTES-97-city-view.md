@@ -886,3 +886,90 @@ changed on mount, 91 on return from 0.08 and 73 on the unchanged repeat.
 At 4× the repeat matched exactly and two pixels changed on return. The largest
 channel difference was 1/255. Syntax and diff checks passed. QA stopped and
 relay scratch removed. No commits or deployment.
+
+## Round 10 — 21 Dec 2026
+
+### Motion references
+
+Started with the owner's wording in Google Images. Direct access was unavailable
+and image search was rate limited. I inspected the publisher screenshots and
+decoded frames from the Steam trailers locally. No reference media goes into the page.
+
+- [SimCity 4 Deluxe](https://store.steampowered.com/app/24780/SimCity_4_Deluxe_Edition/)
+  shows a night fairground with a single aircraft against the city, small groups
+  near lit destinations and quieter gaps between them. The
+  [Rush Hour gallery](https://www.mobygames.com/game/10518/simcity-4-rush-hour/screenshots/),
+  [vehicle guide](https://strategywiki.org/wiki/SimCity_4%3A_Rush_Hour/U-Drive-It)
+  and [traffic notes](https://www.sc4nam.com/docs/feature-guides/automata-plugins/)
+  informed the mix of passenger and service vehicles. Put short groups on the
+  avenue with pauses for the light. Leave the theater street to the lobby.
+- [EA's SimCity gallery](https://www.ea.com/games/simcity/simcity) and
+  [Ocean Quigley's day/night capture](https://www.youtube.com/watch?v=EfC4JOuUkI8)
+  were references for silhouettes, traffic scale and distribution. The
+  [After Dark screenshots and release trailer](https://store.steampowered.com/app/369150/Cities_Skylines__After_Dark/)
+  show light pools, contrasting vehicle roofs, isolated taxis and small figures
+  around stops at night. Use lit bus windows, yellow taxi markers, white forward
+  light and short red returns to distinguish direction at stream size.
+- [Rush Hour helicopter dispatch](https://sim.mastrosim.one/SimCity_4_Rush_Hour_Prima_Official_eGuide_edit-v2.pdf#page=467),
+  [airport showcase](https://www.youtube.com/watch?v=YMk14r_rD_s) and
+  [IGN's UFO gameplay](https://www.youtube.com/watch?v=jDHdgFK0zhE) informed
+  the searchlight sweep and the approach, pause and departure. Our original
+  teal glass and spun metal saucer visits the east park without affecting the town.
+  The aircraft, vehicles, lamps and effects are procedural geometry and shading.
+
+### Build and checks
+
+[Street pass](city109/150-traffic.png) · [Sky pass](city109/151-sky.png) ·
+[Snow at 0.14](city109/152-snow.png) · [Avenue at 0.35](city109/153-avenue.png) ·
+[Forced saucer](city109/154-saucer.png) · [Blizzard](city109/155-blizzard.png) ·
+[Wide comparison](city109/156-wide-pixel-diff.png) · [Plane crossing](city109/157-plane.png) ·
+[Round 9 and Round 10](city109/158-compare.png)
+
+- Only `shared/three-city.js` changed at runtime. The existing street batch now
+  runs 154 vehicle trips over 144 seconds. Sedans and wagons have sloping glass,
+  contrasting roofs, wheel hubs, paired lights and short reflected beams.
+  Added yellow taxi markers, longer lit buses, box trucks, alternating patrol
+  lights and a plow beacon. A [body overlap check](city109/qa97/r10/grid.cjs)
+  sampled all 4,320 steps of the loop at 30 Hz and found no overlaps between
+  moving city vehicle bodies. This excludes the separate lobby traffic.
+- 122 city figures include 24 umbrellas and five skaters at the school rink.
+  More people walk by the shops, church and park. There are 89 drifting steam
+  sources, brighter tower beacons and nine projecting signs that briefly dim.
+  No construction parcel was available for a crane without changing the layout.
+- One more instanced draw handles three jets on different headings and schedules,
+  navigation lamps, strobes, an occasional helicopter with a moving pool of light
+  and the visitor. Jets use a compressed depth range above the buildings in the
+  orthographic view. Snow still draws over them. Air traffic fades between 0.225
+  and 0.32. The [plane strip](city109/157-plane.png) uses the same native crop
+  of three actual frames at 7.815, 8.822 and 9.828 seconds of City view.
+- A 600–900 second random countdown runs only in City view. When due it waits
+  for zoom 0.16 or wider to show the park. The saucer approaches for seven
+  seconds, hovers for five with a soft beam, then accelerates east. Use
+  `?everyone=1&city=1&cityz=.14&ufo=1` for repeated checks. The [clock test](city109/qa97/r10/verify.cjs)
+  advanced a simulated hour, including a hidden interval, and checked the forced
+  cycle and projected clearance. The forced visit also ran in the page.
+- Verified that the original block, tree, gable, sign, contact and roof transforms
+  matched `e7d707c7`. The street batch grew from 2,567 to 3,684 instances.
+  The aircraft batch uses 147 instances of a 96-triangle shape.
+
+| At 0.14 | Draws | Instances | Triangles |
+|---|---:|---:|---:|
+| Round 9 polish, district | 8 | 23,627 | 242,366 |
+| Round 10, district | 9 | 24,891 | 269,882 |
+| Round 9 polish, including snow | 9 | 59,629 | 314,370 |
+| Round 10, including snow | 10 | 60,893 | 341,886 |
+
+Net +1 draw, +1,264 instances and +27,516 submitted triangles, with no new
+textures, shadow maps or render targets. Animation uses the existing clock and
+two scalar sky uniforms. The 10.9 ms GPU figure belongs to the previous version.
+The finished uncapped timing remains for Claude.
+
+Muted headless Edge with real chat on 18783/18784. Checked 0.08, 0.14, 0.35,
+0.5, all three Snowfall settings, the first pull-out and return to wide. Both
+preloaded textures stayed resident. The ordinary Snow shot had 42 people.
+No console or request errors. [Same-frame comparison](city109/qa97/r10/wide-result.json)
+with 40 people matched all 432 ordered room draws. At 1920×1080, 84 pixels
+changed on mount, 66 on return from 0.08 and 72 on the unchanged repeat.
+At 4× one pixel changed on repeat and three on return. The maximum difference
+was 1/255 per channel. Syntax and diff checks passed. Stopped the QA processes
+and removed the relay scratch and downloaded reference media. No commits or deployment.

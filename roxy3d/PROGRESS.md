@@ -6373,3 +6373,16 @@ No shared code edits, speed tests, commit or deployment.
   All 452 room draws matched. Peak difference 1/255, with two pixels changed
   on the 4× return. No console or request errors. Syntax and diff checks passed.
   QA stopped, relay scratch removed. No commits or deployment.
+
+- 21 Dec 2026 (Astra 97 round 10, queue 109, city/view at 34788eb5 over e7d707c7) —
+  [Before and after](city109/158-compare.png) · [Snow](city109/152-snow.png) ·
+  [Avenue](city109/153-avenue.png) · [Planes](city109/157-plane.png) ·
+  [Saucer](city109/154-saucer.png) · [Blizzard](city109/155-blizzard.png) ·
+  [Wide comparison](city109/156-wide-pixel-diff.png) · [Research and notes](NOTES-97-city-view.md#round-10--21-dec-2026).
+  In `shared/three-city.js`, added original aircraft and a rare east-park visit
+  (`?ufo=1` for checks), rebuilt the moving cars and added walkers, umbrellas, rink
+  skaters, steam and small sign and beacon changes. Kept the theater street quiet.
+  One extra draw, 1,264 more instances and 27,516 more triangles. GPU timing pending.
+  Real-chat QA covered three snow settings and both camera directions. All 432
+  lobby draws matched, peak pixel difference 1/255. No console or request errors.
+  Syntax and diff checks passed. QA stopped. No commits or deployment.
