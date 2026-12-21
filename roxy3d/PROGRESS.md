@@ -6547,3 +6547,14 @@ screen door 1. He saw a drawing first, then said "You can start", and picked opt
   zip rebuilt (sha256 9ce9a24cb04adb3c...) and smoke-tested fresh (Camera card City view out 8.4 s / back 2.9 s, auditorium 107
   seated, no errors; one run came back in 0.5 s, likely a director or event cut, not repeated).
 
+## 21 Dec 2026 - Claude: City view push-in eased in log zoom; Blizzard load time found (Astra job 103 started)
+
+- Owner: the zoom in from the city to the lobby was "way too fast". Cause: the damping ran in plain zoom units, so the
+  first second of the push in already scaled the picture ~3x. cinema-3d.html now eases City view moves in log zoom
+  (cam.vlz, speed handed on at 0.97). Measured with real chat at Move time 8 s: out 8.7 s, in 10.2 s (to 0.997), z by
+  second in: 0.14 0.21 0.37 0.56 0.73 0.85 0.92 0.96 0.98. Live everywhere (c28abbf1, hosted all 1,568 files match by
+  SHA-256, zip sha256 a569330d1354e67e... smoke-tested: out 9.2 s / in 10.2 s, auditorium 111 seated, no errors).
+- Owner's "Building layers 30%" wait: Blizzard pages reveal in ~33-35 s vs ~13 s in Snow, on main too, so it is the
+  Blizzard start-up, not City view. Handed to Astra job 103 (short Blizzard perf pass: load time + frame cost/pacing),
+  worktree ../standby-city, branch perf/blizzard-103.
+
