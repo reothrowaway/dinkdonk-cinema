@@ -6525,3 +6525,10 @@ screen door 1. He saw a drawing first, then said "You can start", and picked opt
 - At 4× beside the sign, surface contrast fell 44.8% across changed pixels and mean luma went from 61.08 to 61.42. Checked wide, sign, shelter, drifts, a quarter-second motion strip and City at 0.14. Snow and Snowstorm differed by at most one RGB level, comparable to same-version repeats.
 - Real-chat uncapped wide holds measured 17.21 → 17.58 ms GPU, 52.7% at 30 and 105.5% at 60 after. Peak board use +35 MiB with different crowds. Final GL worst 36.4 ms. No console errors on accepted runs. QA processes and ports cleared. See roxy3d/NOTES-101-blizzard.md and local three/p82/out/job101/. No commits or shipping. Ready for review.
 
+## 21 Dec 2026 - Astra job 102 · Blizzard City view, queue 125
+
+- `standby-b125`, `blizzard/125` at `beee4a53`. In `shared/three-city.js` the storm cover fades onto the retained shop roofs, rear block, lots and street. Restored haze and falling snow across the closed roof, cooled the brick and kept the neon and warm entrance. Lighter Snowstorm treatment. Left job 101's `shared/three-snow.js` alone.
+- [Blizzard 0.14](city109/job102/01-blizzard-014-pair.png) · [0.35](city109/job102/02-blizzard-035-pair.png) · [Snowstorm](city109/job102/03-snowstorm-pair.png) · [Snow](city109/job102/04-snow-pair.png) · [Wide diff](city109/job102/05-wide-diff.png) · [Details](NOTES-102.md#astra-job-102--21-dec-2026--blizzard-city-view-queue-125). Images local only.
+- Muted headless Edge, 44 people from real chat, no final page or console errors. Wide and 2.5× had 216 and 689 one-level pixel differences, versus 179 and 664 repeating the original. Snow had one. No visible difference, exact equality unverified. Checked the pull at 0.60 and 0.45. QA PIDs and ports 18785–18787 cleared.
+- Look only. One local depth-sampling draw and more existing flakes visible over the roof. Check density with job 101 before shipping. No timing, commit, merge or deployment.
+

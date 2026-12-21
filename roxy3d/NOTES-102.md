@@ -163,3 +163,33 @@ random from a list. Only `auditorium-qa.html` changed (backup `roxy3d/qa-night/a
   nobody watching it; the live page was not touched). Fixed; later edits went through a checked copy.
 
 STATUS: 102c DONE (QA ONLY) - jannies on screen duty + two random mods; headless test OK; nothing live, no commit.
+
+## Astra job 102 · 21 Dec 2026 · Blizzard City view, queue 125
+
+This is the December City job, separate from the November auditorium brief above. Worktree `standby-b125`, branch `blizzard/125`, base `beee4a537c051d70e95c13d756f5f3e5137af428`. Local review only.
+
+[Owner reference](city109/owner/blizzard-cinema-out-of-place.webp) · [Blizzard 0.14](city109/job102/01-blizzard-014-pair.png) · [Blizzard 0.35](city109/job102/02-blizzard-035-pair.png) · [Snowstorm](city109/job102/03-snowstorm-pair.png) · [Snow](city109/job102/04-snow-pair.png) · [Wide diff](city109/job102/05-wide-diff.png) · [Counts](city109/job102/pixel-diff.json)
+
+### Changes in shared/three-city.js
+
+The Blizzard air leaves the open lobby clear. The City roof fills that opening at 0.42–0.40, but the missing air left its front half much brighter than the rear. The baked shop roofs and street had the opposite problem.
+
+- A local transparent plane reads the resolved room depth before the City flakes. From 0.60 to 0.35 it adds cover to the shops, paving and road. The extra air over the cutaway follows the shell fade. It leaves the lobby floor clear and keeps the sign and entrance readable. The [open shot at 0.45](city109/job102/07-mid-after.png) uses the rear roof's projected outline to avoid a seam between depth layers.
+- Shop cover follows the snow heights in the shipped lobby GLB. An earlier derivative mask speckled the shop walls. Recheck the height bands if those roofs move. Blizzard cools the brick below the lit window layer, tones down the booth and cornice, and carries the existing City flakes across the closed roof. Snowstorm uses lighter haze and roof cover. Ordinary Snow skips the plane.
+- At 0.35 the median RGB of a 32 × 18 patch centered at (1030,550) on the front roof went from 142/162/189 to 87/105/132. The rear at (984,321) finished at 78/100/132 and the annex at (719,705) at 85/103/132. Samples include passing snow.
+- Cost to check later is one local blended draw with a depth lookup, plus more visible flakes from the same 36,000 instances. No new render target, extra particle system or resolution change. No GPU timing. Job 101's changes to `shared/three-snow.js` were absent here. Check combined streak density before promotion.
+
+### Look checks
+
+Muted headless Edge at 1920 × 1080, real DGG chat with `?everyone=1`, packaged relay 18785, server 18786, CDP 18787. Owner relay offline. Initial sandbox browser disconnected. A later QA browser blocked the page socket until local network access was granted to the test origin in its disposable profile. Final [page](city109/job102/00-page-035.png) and [check](city109/job102/check.json) had 44 people on the server and zero console or page errors.
+
+The local `city109/job102/look.mjs final` harness swaps the base and candidate City groups and their weather layers on one loaded page with the same cast, camera, weather, wind phase and frozen clocks per pair. `pairs.cjs` labels native-size center crops. Original and candidate PNGs, repeat controls and absolute differences use the full canvas. The count includes every pixel with any changed channel.
+
+| View | Original vs candidate | Original vs repeat | Peak channel difference out of 255 |
+|---|---:|---:|---:|
+| Blizzard wide | 216 | 179 | 1 |
+| Blizzard 2.5× | 689 | 664 | 1 |
+| Blizzard 0.60 | 5 | 0 | 1 |
+| Snow 0.14 | 1 | 0 | 1 |
+
+No visible change in those four checks. Exact pixel equality was not demonstrated. At wide and close the City group and weather child are hidden and both versions use the same underlying room draw. Repeating the original also yielded one-level differences. No thresholds or masks were used to discard differences. All test PIDs and listeners cleared. No commit, merge or deployment.

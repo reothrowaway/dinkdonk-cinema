@@ -708,7 +708,8 @@ function blueHour(lights) {
               // the warm pools of the corner lamps on the way out.
               float join=smoothstep(0.,1.95,max(abs(p.x-5.5)-17.5,abs(p.y-12.05)-2.84));
               vec3 slab=vec3(.015,.021,.024)*(.81+.36*salt-.66*joint);
-              float powder=blizzard*(1.-smoothstep(13.77,14.06,p.y));
+              // The apron beyond the near bank is exposed again in City view.
+              float powder=blizzard*(1.-smoothstep(.35,.60,zoom)*smoothstep(13.77,14.06,p.y));
               c=mix(mix(slab,paving,powder),walk,join);
             }
           }
@@ -1640,6 +1641,8 @@ function cinemaRoof(surface){
         vec3 wall=vec3(.11,.031,.018)*(.66+.56*snowHash(floor(brick)));
         wall+=vec3(.04,.03,.021)*smoothstep(.392,.493,max(mortar.x,mortar.y));
         wall*=.64+.36*face.z;
+        // Cold reflected light on wet brick, below the warm window layer.
+        wall=mix(wall,wall*vec3(.17,.48,.78)+vec3(.004,.012,.029),blizzard);
         // Two independent rows share the live room, curtain and blind cells.
         vec2 bay=vec2(x/1.53,(y-.03)/1.44);
         vec2 uv=fract(bay),d=abs(uv-.5);
@@ -1738,6 +1741,9 @@ function cinemaRoof(surface){
           vec2 d=abs(st.xz-.5);
           c=snow*(.39+.65*line(max(d.x,d.y)-.42,.054));
         }
+        // Keep the cornice and booth below the neon in the whiteout.
+        if(kind==9. || (kind==0. && face.y<.5))c*=1.-.52*blizzard;
+        if(kind==3.)c*=1.-.24*blizzard;
         gl_FragColor=vec4(air(c),opacity);
       }`
   });
@@ -2337,9 +2343,99 @@ function district(lights) {
   return city;
 }
 
+// The lobby air leaves the cutaway clear. Close it as the camera backs
+// out, using the existing resolved depth to separate roof, wall and road.
+// One local quad behind the flakes, in display space like the lobby air.
+function cinemaAir(live,zoom){
+  const mesh=new T.Mesh(new T.PlaneGeometry(1,1),new T.ShaderMaterial({
+    uniforms:{...live,zoom},transparent:true,depthWrite:false,depthTest:false,
+    vertexShader:`
+      void main(){
+        // Ground intercept of the isometric rays through the parcel,
+        // including the high edge behind the sign.
+        vec2 q=vec2(-16.,23.)+vec2(40.,-39.)*uv;
+        gl_Position=projectionMatrix*viewMatrix*vec4(q.x,0.,q.y,1.);
+        gl_Position.z=0.;
+      }`,
+    fragmentShader:snowRelief+`
+      uniform highp sampler2D roomDepth;
+      uniform mat4 worldFromClip;
+      uniform vec4 weights;
+      uniform float blizzard,zoom;
+      void main(){
+        vec2 uv=gl_FragCoord.xy/vec2(textureSize(roomDepth,0));
+        float depth=texelFetch(roomDepth,ivec2(gl_FragCoord.xy),0).r;
+        vec4 world=worldFromClip*vec4(vec3(uv,depth)*2.-1.,1.);
+        vec3 p=world.xyz/world.w;
+        // The rear cap covers several depth layers in the GLB. Follow
+        // the projected outline, including where a layer has no depth.
+        vec2 q=p.xz-1.224745*p.y;
+        float closed=1.-smoothstep(.40,.42,zoom);
+        vec2 rear=abs(q+1.224745*3.29-vec2(5.5,-4.97))-vec2(9.4,4.36);
+        float powder=(1.-closed)*(1.-smoothstep(-.55,.14,max(rear.x,rear.y)));
+        vec2 gap=abs(p.xz-vec2(5.5,6.2))-vec2(17.5,15.8);
+        float parcel=1.-smoothstep(0.,1.4,max(gap.x,gap.y));
+        parcel=max(parcel,powder);
+        if(parcel<=0.)discard;
+        float pull=1.-smoothstep(.35,.60,zoom);
+        float storm=max(0.,weights.w-blizzard);
+        // Echo the lobby's projected cutaway so its original fog and
+        // this fill add up across the reveal, even through the roof fade.
+        float back=-min(q.x,q.y)-1.224745*3.4;
+        float sides=max(q.x-q.y-13.1,q.y-q.x-9.08);
+        float front=max(q.x-13.1,q.y-9.08);
+        float open=1.-smoothstep(-.44,.55,max(max(back,sides),front));
+        vec3 tint=vec3(.094,.16,.265);
+        float fog=blizzard*(.08+.40*open*closed)+storm*.11;
+        // Preserve the original sign face and reduce the glare at the doors.
+        if(p.y>3.55 && abs(p.z+.81)<.31)fog=blizzard*.18+storm*.07;
+        float door=smoothstep(-.3,.3,p.x)*(1.-smoothstep(12.9,13.3,p.x))*
+                   (1.-smoothstep(.72,1.52,abs(p.z-9.08)));
+        fog=mix(fog,blizzard*.39+storm*.18,door);
+        // The retained GLB shops have much darker powder than the City
+        // roofs. Drift across their tops, leaving the vents and sills.
+        // Use the baked snow heights. Screen derivatives across vents or
+        // thin windows would turn the wall into alternating 2px patches.
+        float cap=0.;
+        if(p.z>16.4 && p.x> -2.1 && p.x<14.1)cap=p.x<3.2?1.23:p.x<8.1?1.35:1.45;
+        if(p.z<9.2 && p.z>-.92){
+          if(p.x<-.56 && p.x> -7.6)cap=p.x< -5.?1.29:3.19;
+          if(p.x>14.9 && p.x<22.1)cap=p.x<17.8?.78:2.60;
+        }
+        // No ground coat inside the open lobby on the way to the roof.
+        float outside=smoothstep(-.05,.25,max(max(-p.x,p.x-13.1),p.z-9.08));
+        float ground=(1.-smoothstep(.13,.34,p.y))*(1.-door)*outside;
+        float roof=0.;
+        if(cap>0.){
+          roof=smoothstep(-.15,-.02,p.y-cap)*(1.-smoothstep(.19,.42,p.y-cap));
+          fog+=.26*blizzard+.17*storm;
+          tint=vec3(.145,.213,.326);
+        }
+        // Keep the neon clear where it projects over that roof.
+        if(p.y<3.55 || abs(p.z+.81)>.31)roof=max(roof,powder);
+        ground*=1.-powder;
+        if(ground+roof>0.){
+          float drift=snowNoise(p.xz*vec2(1.7,3.8));
+          float road=1.-smoothstep(1.31,1.66,abs(p.z-12.05));
+          vec3 bed=ground>0.?mix(vec3(.46,.54,.67),vec3(.404,.481,.61),road):vec3(.411,.491,.625);
+          float cover=ground*(.71-.23*road)*blizzard+roof*(.68*blizzard+.57*storm);
+          float alpha=fog+cover*(1.-fog);
+          tint=mix(tint,bed*(.87+.26*drift),cover/max(.001,alpha));
+          fog=alpha;
+        }
+        gl_FragColor=vec4(tint,parcel*pull*fog);
+      }`
+  }));
+  mesh.name='Cinema air';
+  mesh.frustumCulled=false;
+  mesh.renderOrder=-2;
+  return mesh;
+}
+
 // The lobby's physical snow is local to the set. Extend it in the same
 // depth-tested pass, sharing its integrated clocks, gain and preset fades.
 function extendSnow(layer,city,live){
+  const surface=city.children[0].material;
   const count=36000;
   const g=new T.InstancedBufferGeometry().copy(new T.PlaneGeometry(1,1));
   // Two banks of blowing snow share the flake draw in Blizzard. One is
@@ -2347,10 +2443,10 @@ function extendSnow(layer,city,live){
   g.instanceCount=count+2;
   const gain={value:1}, flow={value:new T.Vector2()};
   const mat=new T.ShaderMaterial({
-    uniforms:{...live,gain,flow},transparent:true,depthWrite:false,
+    uniforms:{...live,gain,flow,zoom:surface.uniforms.zoom},transparent:true,depthWrite:false,
     vertexShader:`
       uniform vec4 weights;
-      uniform float gain,blizzard,gust,pixels;
+      uniform float gain,blizzard,gust,pixels,zoom;
       uniform vec2 flow;
       varying vec2 st;
       varying float strength;
@@ -2382,6 +2478,9 @@ function extendSnow(layer,city,live){
         vec2 pos=(fract(seed.xy+travel)-.5)*2.*halfView;
         vec2 q=vec2(pos.x*.7071-pos.y*1.4142,-pos.x*.7071-pos.y*1.4142)+vec2(3.66,2.66);
         float away=smoothstep(11.,20.,max(abs(q.x-3.),abs(q.y-2.)));
+        // Keep a continuous curtain across the closed roof as the local
+        // streaks shrink. Reuse the district flakes and their wind clock.
+        away=mix(away,1.,.83*blizzard*(1.-smoothstep(.35,.44,zoom)));
         float size=fract(id*.296335);
         float amount=step(fract(id*.125979),.32+.41*storm+.27*blizzard);
         strength=gain*away*amount*(.22+.47*size)*(.8+.2*gust);
@@ -2419,7 +2518,8 @@ function extendSnow(layer,city,live){
   flakes.name='City snowfall';
   flakes.frustumCulled=false;
   layer.add(flakes);
-  const surface=city.children[0].material;
+  const air=cinemaAir(live,surface.uniforms.zoom);
+  flakes.add(air);
   flakes.visible=city.visible;
   let lastTime=live.time.value, lastWind=live.wind.value;
   return (camera,draw)=>{
@@ -2434,6 +2534,7 @@ function extendSnow(layer,city,live){
     // The local flake shader keeps a minimum screen size intended for wide.
     // Compensate its coverage as the entire volume shrinks to a single block.
     const z=city.userData.zoom;
+    air.visible=z<.60 && live.weights.value.w>0;
     live.gain.value*=T.MathUtils.smoothstep(z,.02,.78)*.83+.17;
     try{return draw();}finally{live.gain.value=gain.value;}
   };
