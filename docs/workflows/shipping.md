@@ -25,4 +25,4 @@ the change can't reach it, and say so. Experimental ideas wait on their branch u
 - One PROGRESS entry: what changed, why, what was checked, what is open, commit, zip hash, Codex session id.
 - Mark the queue item **DONE** or **SCRAPPED** with the date. Update the docs the change touches, and `WORKING-ON.md`.
 - Stop your test processes. When a job's branch is merged, list its worktree for clean-up. Remove or move worktrees only
-  with the owner's OK.
+  with the owner's OK, and first copy the job's notes and pictures that aren't in git to the main folder.
