@@ -631,13 +631,18 @@
   let localView;
   let windowEpoch = Date.now() - performance.now();
   let threeWorld = null, pendingFlight = null, hall = null;
-  // City view (queue 109): the city (shared/three-city.js) loads the first time City view is switched on, or at start
-  // with ?city=1; ?cityblock=1 loads it without switching City view on (QA). It draws only while the camera is out.
+  // City view (queue 109): the city (shared/three-city.js) is built and its shaders compiled behind the loading card,
+  // so the first switch-on doesn't freeze the stream (a lazy first load cost one 0.86 s frame, 21 Dec 2026). It draws
+  // only while the camera is out. ?citypre=0 = load it the first time City view is switched on instead.
   let cityMount = null;
   function mountCityView(room = threeWorld) {
-    if (cityMount || !room || room.aud) return;
-    cityMount = import('./shared/three-city.js').then(m => m.mountCity(room))
-      .catch(e => { cityMount = null; console.warn('[cinema-3d] City view city failed to load', e); });
+    if (cityMount || !room || room.aud) return cityMount;
+    cityMount = import('./shared/three-city.js').then(m => {
+      m.mountCity(room);
+      const city = room.lobbyRoot?.getObjectByName('City blocks');
+      return city && room.warm?.(room.scene, room.camera, city);
+    }).catch(e => { cityMount = null; console.warn('[cinema-3d] City view city failed to load', e); });
+    return cityMount;
   }
   const bothRooms = modelRoom && q.get('model') !== 'p1';
   // A context reload is specific to this source. The shared record owns
@@ -795,7 +800,7 @@
         density:()=>Math.max(dpr(),scale*devicePixelRatio*cam.z)
       });
       const room = await initRoom;
-      if (q.get('city') === '1' || q.get('cityblock') === '1') mountCityView(room);
+      if (q.get('citypre') !== '0' || q.get('city') === '1') await mountCityView(room);
       const modReady = room?.aud ? {
         gpuBusy:()=>false,visible:()=>false,nameWidth:()=>0,stats:()=>({ready:0,people:0})
       } : mod.createLobbyWorld({room,art,world,camEl,lights:glLights,attach:ATTACH,held:HELD,grip:UMB_GRIP,fail:retryWorld,

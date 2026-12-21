@@ -2,14 +2,14 @@
 // real DGG chat through the test relay, for A (live pages from ../standby) or B (cinema-3d.html from this branch).
 //   node tour.mjs <A|B> <lobby|aud|fly> <30|60|0> <tag> [cold] [profile]
 // Writes out/<tag>.json (per-window rows) and out/<tag>.log. Never touches the owner's ports, OBS or apps.
-import {chromium} from '../p1/node_modules/playwright-core/index.mjs';
+const {chromium} = await import(process.env.PW || '../p1/node_modules/playwright-core/index.mjs');   // PW=<file URL of playwright-core> when p1 has none
 import fs from 'node:fs';
 import {spawn, execFileSync} from 'node:child_process';
 import {gunzipSync} from 'node:zlib';
 
 const [arm, tour, fpsArg, tag, ...flags] = process.argv.slice(2);
 const cold = flags.includes('cold'), profiling = flags.includes('profile'), noTrace = flags.includes('notrace'), shots = flags.includes('shots'), short = flags.includes('short');
-if (!['A', 'B'].includes(arm) || !['lobby', 'aud', 'fly', 'diag-lobby', 'diag-aud', 'diag-objects'].includes(tour) || !['30', '60', '0'].includes(fpsArg)) throw Error('usage');
+if (!['A', 'B'].includes(arm) || !['lobby', 'aud', 'fly', 'diag-lobby', 'diag-aud', 'diag-objects', 'city'].includes(tour) || !['30', '60', '0'].includes(fpsArg)) throw Error('usage');
 const fps = +fpsArg, uncapped = fps === 0;
 const DIR = import.meta.dirname, OUT = DIR + '/out/';
 fs.mkdirSync(OUT, {recursive: true});
@@ -66,7 +66,7 @@ const PASSTIME = `(()=>{ if (window.__p82p) return; window.__p82p = []; const pe
 })()`;
 // ---- guards: GPU free, our ports only
 const smi = execFileSync('nvidia-smi', [], {encoding: 'utf8'});
-if (/blender\.exe|obs64\.exe/i.test(smi)) throw Error('GPU busy (blender/obs on the GPU)');
+if (/blender\.exe/i.test(smi) || (!process.env.IDLE_OBS_OK && /obs64\.exe/i.test(smi))) throw Error('GPU busy (blender/obs on the GPU)');   // IDLE_OBS_OK=1: an idle OBS someone else left open
 if (/:18779\s/.test(execFileSync('netstat', ['-ano', '-p', 'tcp'], {encoding: 'utf8'}).split('\n').filter(l => /LISTENING/.test(l)).join('\n'))) throw Error('CDP port busy');
 
 // ---- URL
@@ -313,6 +313,14 @@ try {
     await take('filteroff', 4000);
     await take('event', short ? 15000 : 25000, () => cmd('lobby', 'runEvent', {event: 'yee-vs-pepe', requestId: 'p82-' + Date.now()}));
     await take('after', 6000, () => cmd('lobby', 'wide'));
+  } else if (tour === 'city') {
+    // City view (queue 109): wide shot, the pull-out, held at the City view zoom, and back.
+    await cmd('lobby', 'zoom', {value: 3}); await cmd('lobby', 'wide'); await sleep(3000);
+    await take('wide', 20000);
+    await take('pull', 8000, () => cmd('lobby', 'setting', {key: 'cityview', value: true}));
+    await take('city', short ? 60000 : 120000);
+    if (shots) await page.screenshot({path: OUT + tag + '-city.jpg', type: 'jpeg', quality: 70}).catch(() => {});
+    await take('back', 8000, () => cmd('lobby', 'setting', {key: 'cityview', value: false}));
   } else if (tour === 'aud') {
     await cmd('auditorium', 'zoom', {value: 3});
     await cmd('auditorium', 'house', {value: 'up'});
