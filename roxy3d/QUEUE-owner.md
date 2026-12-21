@@ -724,3 +724,8 @@ onto real walls; ripples read as ring outlines in a still - check they stay soft
     part less prominent instea of doing an expensive remodel?" = lower the light/dark contrast of the wind-carved snow
     ripples (shared/three-snow.js windCarving, `lit`/ridge shading), no geometry change. Claude, after Astra job 100
     part 2's GPU timing (so the test browser doesn't skew it). More Blizzard notes from the owner may follow.
+123. Owner 21 Dec 2026, on the Blizzard falling snow (queue 121 had halved the falling streaks' brightness): "ah so the
+    snow falling did change? can it be switched back, made 50% more instense? That does not just mean making it 50%
+    more but also adding the streak or blur effect that it has, turbulence, etc" = falling snow back to its original
+    brightness (roofs, street and air stay dimmed as in 121), then about 50% more intense overall: more flakes and
+    streaks, longer motion-blur streaks, more turbulence and gusts. Astra (with 122), after job 100 part 2.
