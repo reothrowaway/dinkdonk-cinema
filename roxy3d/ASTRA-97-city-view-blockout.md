@@ -316,3 +316,15 @@ Pictures from 60 as you go (progress), then the final set: Snow, Snowstorm, Bliz
 near 0.5, the wide pixel-diff, and `6x-compare.png` (draft 2 | round 5 page `50-blue-hour.png` | round 6 page).
 Because traffic moves, also save one 3-frame strip (`6x-traffic.png`, frames 1 second apart, cropped on an avenue).
 Notes and PROGRESS. No commits. End with the STATUS line.
+
+### Round 6 polish: review PASS, three small points (21 Dec 2026)
+
+The review passed round 6 on all four owner asks. Do these three, in `shared/three-city.js`, nothing else:
+1. **Far zoom**: below about zoom 0.1, fade the lamp sprites to about 50% and the window glow about 20% more, so the
+   lobby stays the standout at 0.08. Nothing changes at 0.14.
+2. **Shimmer**: at 0.08 lamp dots and cars are 1-2 px and will shimmer while zooming; give lamp sprites a minimum
+   on-screen size with a soft falloff (or fade them below 0.1) and fade cars out below about 0.1.
+3. **Window mix at 0.14**: turn off about 25% of the low-rise panes and vary brightness a little, to match the lobby's
+   mix of lit and dark windows.
+
+Pictures from 70: Snow at 0.14, 0.08, the wide pixel-diff. Notes and PROGRESS. No commits. End with the STATUS line.
