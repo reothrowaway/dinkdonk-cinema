@@ -6237,3 +6237,14 @@ No shared code edits, speed tests, commit or deployment.
   repeat. At 4× one pixel varied on return. [Notes](NOTES-97-city-view.md#round-5--blue-hour-in-the-page--21-dec-2026)
   cover visual differences and a suggested snow-layer hook. No browser errors. Syntax and diff checks
   passed. QA processes stopped. Local review only, no performance measurements, commits or deployment.
+
+- 21 Dec 2026 (Astra 97 round 5 review fixes, queue 109, city/view at f29d8dd4 over 3ed40da4) —
+  [Revised Blue Hour](city109/42-blue-hour.png) and [comparison](city109/48-compare.png). Took all ten
+  Opus review points in `shared/three-city.js`. Darker streets, paler roofs, brick walls, amber window
+  rows, snow caps, lamp pools, larger trees and supermarket glazing. Blended the ground in Blizzard
+  and at mid-zoom. Kept all four city draws plus one snow draw. Checked three weather settings,
+  0.08, 0.50 and pullback with real chat. [Fresh wide check](city109/47-wide-pixel-diff.png) matched
+  all 449 room submissions. Up to 1/255 variation at 52 pixels on mount and 43 on return, versus
+  67 on repeat. [Notes](NOTES-97-city-view.md#round-5--independent-review-fixes--21-dec-2026).
+  No browser errors. Syntax and diff checks passed. Test processes stopped. Local only for review.
+  No performance tests, commits or deployment.

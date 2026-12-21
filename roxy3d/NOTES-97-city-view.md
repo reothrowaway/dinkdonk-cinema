@@ -1,6 +1,10 @@
 # City view layout · 20 Dec 2026 · queue 109
 
-**Round 5, page preview** — [Blue Hour](city109/33-blue-hour.png) · [Snowstorm](city109/34-snowstorm.png) ·
+**Round 5, revised after review** — [Blue Hour](city109/42-blue-hour.png) · [Snowstorm](city109/43-snowstorm.png) ·
+[Blizzard](city109/44-blizzard.png) · [0.08](city109/45-far.png) · [0.50](city109/46-mid-zoom.png) ·
+[Wide check](city109/47-wide-pixel-diff.png) · [Three-way comparison](city109/48-compare.png).
+
+**Round 5, first build** — [Blue Hour](city109/33-blue-hour.png) · [Snowstorm](city109/34-snowstorm.png) ·
 [Blizzard](city109/35-blizzard.png) · [0.08](city109/36-far.png) · [0.50](city109/37-mid-zoom.png) ·
 [Wide check](city109/38-wide-pixel-diff.png) · [Three-way comparison](city109/39-compare.png).
 
@@ -295,3 +299,66 @@ wide. All 403 ordered room submissions matched in each wide comparison. Of 2,073
 changed on return and two on the control repeat. The largest measured channel change in either
 city comparison was 1/255. No visible difference, though exact pixel equality remains unverified.
 Syntax and diff checks passed. QA Edge, server and relay stopped. No commits or promotion.
+
+## Round 5 · Independent review fixes · 21 Dec 2026
+
+Compared [the first build](city109/33-blue-hour.png) and [draft 2](city109/21-draft-2-blue-hour.png)
+at 1920×1080. Took all ten requested changes from the Opus 5.5 review on `city/view` at f29d8dd4,
+over 3ed40da4. Only `shared/three-city.js` changed at runtime. The live Snowstorm flakes, city camera,
+toggle and lobby remain as supplied.
+
+- [40, brick and window pass](city109/40-brick.png) separates pale snow caps from the roads and
+  sidewalks. The asphalt and sidewalk base terms are roughly half their former linear values.
+  Low buildings have dark red-brown brick, while the office towers keep cool blue-gray walls.
+  Snow covers the ends of roof vents. A slight blue haze darkens the upper frame.
+- [41, lamps and ground snow](city109/41-lamps.png) varies amber brightness within lit floors.
+  A CPU estimate of both visible facade masks selected 28,415 of 56,137 panes, up from 12,526
+  (2.27×). This counts the shader's on/off threshold before occlusion, blinds, distance filtering
+  and glass shading. It is an estimate of window coverage across the layout.
+- Cool-white lamp heads share the existing box batch. The instanced sidewalk, park and rink
+  surfaces add light at the post locations, with reflections on wet lanes. The supermarket has
+  a warm glass strip. The quiet street has no new traffic. Larger snowy firs frame the church.
+  The final pass staggered the bare branch forks, spread out the park lights and shaded the snow
+  beneath the trees.
+- Blizzard lifts the ground toward blue-white across roads, sidewalks, parking and yards. The
+  pump canopy shelters a darker patch with 30% of its normal warm spill. During the pullback,
+  a soft band darkens nearby roofs and paving next to the wet street. It fades away by 0.14
+  and gives way to white ground in Blizzard.
+
+### Cost and layout check
+
+The city went from 9,126 to 10,512 instances and from 121,580 to 144,856 triangles in the same
+four draws. The revised counts are 10,032 boxes, 134 gables, 195 firs and 151 bare trees. All
+non-lamp boxes and gables retained their transforms. The 462 additional lamp posts each use
+three boxes. No new trees, materials, texture downloads, light sources or shadow passes.
+Including the unchanged snowfall batch, the city submits 46,512 instances and 216,856 triangles
+in five draws before clipping. At wide and closer all five stay hidden. No speed tests ran.
+
+### Final page checks
+
+Muted headless Edge with real chat on 18783/18784 showed 26 people in all five saved city views.
+I checked the 1920×1080 page in [Snow](city109/42-blue-hour.png), [Snowstorm](city109/43-snowstorm.png)
+and [Blizzard](city109/44-blizzard.png), plus [0.08](city109/45-far.png) and [0.50](city109/46-mid-zoom.png).
+The camera returned to wide with the city hidden. Seven pullback samples from 0.992 to 0.229 showed
+continuous coverage. [Three-way comparison](city109/48-compare.png). The intermediate lamp pass
+triggered an ANGLE/D3D compiler retry. Rewriting the lane distance calculation cleared it.
+The final run logged no browser errors.
+
+As a focus check, I compared the cinema center (x 865–1050, y 470–600) with the city outside
+the central block (x 700–1200, y 375–700). On an 8-bit luma scale the cinema peaked at 254 in
+all three settings. The surrounding peaks were 229, 229 and 218 respectively. The 99.9th percentiles
+were 221 vs 194 in Snow, 223 vs 197 in Snowstorm and 236 vs 193 in Blizzard.
+
+The revised page still has more regular roofs, warmer window rows and simpler tree crowns than
+the draft. At 0.50 the wet lobby street still changes surface at its ends, with less of a brightness
+step. The full Blizzard veil subdues the remaining gas-station spill. The 30% setting applies to
+the lighting before weather compositing.
+
+[Wide proof](city109/47-wide-pixel-diff.png) · [Raw counts](city109/qa97/fix/wide-result.json) ·
+[Layout and window check](city109/qa97/fix/layout.cjs). A fresh no-flag frame from f29d8dd4 with
+24 people supplied the baseline. Repeated it with time and actors held fixed, mounted the city,
+drew wide, visited 0.08 and restored wide. All 449 ordered room submissions matched. There were
+52 differing pixels on mount and 43 on return, compared with 67 on an unmodified repeat. At 4×
+one pixel changed on return and three on repeat. The largest channel change was 1/255. This is
+within repeat variation, though exact byte equality remains unverified. Syntax and diff checks
+passed. Test processes stopped. No commits or deployment. Ready for independent recheck.
