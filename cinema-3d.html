@@ -8407,7 +8407,8 @@ void main() {
   function leftRoom(w) {
     if (!inRoom() || w.jan || w.staff || walkers.get(w.key) !== w) return;   // (a newer walker of theirs: still here)
     fetch('/ctl/cmd', { method: 'POST', headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ cmd: 'left', page: 'lobby', nick: w.nick, seed: w.visitSeed }), signal: AbortSignal.timeout(3500) }).catch(() => {});
+      // door: the screen door they went in by (1 = the auditorium's corridor, shared/room.js), 0 = gone another way
+      body: JSON.stringify({ cmd: 'left', page: 'lobby', nick: w.nick, seed: w.visitSeed, door: w.entering ? w.doorRoom + 1 : 0 }), signal: AbortSignal.timeout(3500) }).catch(() => {});
   }
   // someone already in the room, put straight at their place (the leading screen's last status for them)
   function placeChatter(wi, key) {

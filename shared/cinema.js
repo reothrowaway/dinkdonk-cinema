@@ -171,6 +171,12 @@
   }
   function roomEvent(ev) {
     if (ev.page !== ROOM_PAGE) return;
+    // one place (shared/room.js letIn): an auditorium entry with e.hold is still walking the lobby to screen door 1;
+    // the hall gets them in a later walk event, once they went through it
+    if (ROOM_PAGE === 'auditorium') {
+      if (ev.t === 'walk' && ev.e?.hold) return;
+      if (ev.t === 'snapshot') ev = { ...ev, roster: ev.roster.filter((e) => !e.hold) };
+    }
     if (ev.t === 'snapshot' || ev.t === 'lead') room.lead = ev.lead === room.id || ev.id === room.id;
     if (ev.t === 'walk') {
       const w = fromEntry(ev.e, ev);

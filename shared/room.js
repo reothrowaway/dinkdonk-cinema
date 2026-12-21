@@ -11,6 +11,8 @@
 // Screens that use it (pages with window.DD_ROOM_PAGE, see shared/cinema.js) subscribe to GET /ctl/room and get:
 //   {t:'snapshot', page, roster, director, show?, settings, lead}   at once, and after every reconnect
 //   {t:'walk', page, e, again, follow, say}   a chatter walks in (again: already in the room, talks)
+//                                             (auditorium entries with e.hold are still walking the lobby to screen
+//                                             door 1: their walk comes once a lobby screen saw them go through it)
 //   {t:'seat', page, nick, seat}              auditorium: someone waiting outside got a seat
 //   {t:'remove', page, nick, why}             the server took someone out: why cap, panel, queue full, quiet,
 //                                             kicked / home (auditorium), left (a lobby screen saw them leave)
@@ -36,6 +38,14 @@ const AUD = { MAX_QUEUE: 270, QUEUE_QUIET_MS: 10 * 60000 };       // auditorium.
 // usher gate" for up to 73 min (crowd thinning held new arrivals back meanwhile) and the next screen to open sent
 // them all to the usher at once. While no lobby screen is open, a chatter quiet for this long has gone inside.
 const LOBBY_STALE_MS = 10 * 60000;
+// One place (owner, 21 Dec 2026, option C): screen door 1 in the lobby opens onto the auditorium's corridor. A chatter
+// who gets an auditorium seat walks the lobby to door 1 and comes down the corridor only once a lobby screen saw them
+// go through it ('left' with door 1); everyone else in the lobby takes screen 2 or 3. The held auditorium entry
+// (e.hold = the latest release time) is let in anyway once the lobby walker is gone another way (cap, panel, clear),
+// when no lobby screen is open, or after HALL_HOLD_MS.
+const HALL_HOLD_MS = 8 * 60000;
+const HALL_DOOR = 0;                       // lobby roomIndex of screen door 1 (cinema-3d.html layout 3: index % 3 === 0)
+const OTHER_DOORS = [1, 2, 4];             // the rooms that land on screens 2 and 3 (4 % 3 === 1)
 const LITTER_FULL = 0.6;                                           // auditorium litter: its clock starts at 60% seated
 const SCREENS = ['auto', 'upnext', 'loading', 'audience', 'film'];  // panel picker (charts, curtains removed 29 Nov 2026)
 const AVATAR_BLOCK = new Set(['JARVIS']);                          // shared/cinema.js AVATAR_BLOCK
@@ -424,6 +434,7 @@ function createRoom({ file = null, layoutFile = null, emoteNames = () => new Set
         const arrival = {...e, place:'from hall', at:Date.now(), seed:(Math.random()*2**32)>>>0};
         delete arrival.seat;
         delete arrival.steppedOut;
+        delete arrival.hold;
         lobby.push(arrival);
         emit('lobby', {t:'walk', e:arrival, again:false, fromHall:true});
         if (lobby.length > LOBBY.HARD_CAP) removeEntry('lobby', lobby[0].key, 'cap');
@@ -455,7 +466,8 @@ function createRoom({ file = null, layoutFile = null, emoteNames = () => new Set
     } else if (!force && !walks(nick, text)) return;
     const slim = slimMsg({ ...d, nick }, text);
     const now = Date.now();
-    for (const page of PAGES) {
+    let held = null, walked = null;   // the new auditorium entry waiting for its lobby walker, and that walker
+    for (const page of ['auditorium', 'lobby']) {
       const P = state.pages[page];
       const e = find(page, key);
       // the MOPPING look (the cpMOP penguin) in the auditorium is a janny, like a mod's (owner, 16 Nov 2026): no seat,
@@ -469,6 +481,7 @@ function createRoom({ file = null, layoutFile = null, emoteNames = () => new Set
         // already in the room: they talk (a seated chatter keeps their emote, as in the page)
         e.d = slim;
         e.last = now;
+        if (e.hold) { changed(); continue; }   // still in the lobby: the line goes with them when they come in
         if (page === 'lobby' && own.length) { e.emote = own[0]; e.alt = [...new Set([...own.slice(1), ...e.alt])].slice(0, 4); }
         if (page === 'lobby' && e.reeducated && PEPE_OF[e.emote]) e.emote = PEPE_OF[e.emote];   // reeducated stays reeducated
         emit(page, { t: 'walk', e, again: true, follow: false, say });
@@ -486,7 +499,13 @@ function createRoom({ file = null, layoutFile = null, emoteNames = () => new Set
       const r = Math.random();
       const entry = { key, nick, d: slim, emote: alt[0] || null, alt: alt.slice(1, 4), roomIndex,
         detour: r < 0.12 ? 'popcorn' : r < 0.17 ? 'bathroom' : null, seed: (Math.random() * 2 ** 32) >>> 0, at: now, last: now };
-      if (page === 'lobby') entry.place = null;
+      if (page === 'lobby') {
+        entry.place = null;
+        // a seat in the hall: screen door 1 (the corridor); nobody else goes in there
+        const hall = find('auditorium', key);
+        if (hall?.hold) { entry.roomIndex = HALL_DOOR; entry.hall = true; walked = entry; }
+        else if (entry.roomIndex % 3 === HALL_DOOR) entry.roomIndex = OTHER_DOORS[Math.floor(Math.random() * OTHER_DOORS.length)];
+      }
       if (page === 'auditorium') {
         const waiting = P.roster.filter((x) => !x.seat);
         // a full queue drops whoever has been quiet longest (three-aud-life.js onMessage)
@@ -495,8 +514,11 @@ function createRoom({ file = null, layoutFile = null, emoteNames = () => new Set
           removeEntry(page, quiet.key, 'queue full');
         }
         entry.seat = P.show.houseOut ? null : chooseSeat(entry, text);
+        // through the lobby first while a lobby screen can show the walk and they aren't in the lobby already
+        if (entry.seat && subs.lobby.size && !find('lobby', key)) { entry.hold = now + HALL_HOLD_MS; held = entry; }
       }
       P.roster.push(entry);
+      if (entry.hold) { changed(); continue; }
       emit(page, { t: 'walk', e: entry, again: false, follow: wantFollow(page) || voteFollow(page, text), say });
       changed();
       if (page === 'lobby' && P.roster.length > LOBBY.HARD_CAP) {
@@ -504,6 +526,25 @@ function createRoom({ file = null, layoutFile = null, emoteNames = () => new Set
         removeEntry(page, P.roster[0].key, 'cap');
       }
     }
+    if (held && !walked) letIn(held, 'no lobby walk');   // the crowd rule kept them out of the lobby: in at once
+  }
+
+  // a held auditorium entry comes down the corridor now (shared/cinema.js holds back walks with e.hold)
+  function letIn(e, why) {
+    if (!e?.hold) return;
+    delete e.hold;
+    const lobby = find('lobby', e.key);
+    if (lobby?.hall) delete lobby.hall;
+    emit('auditorium', { t: 'walk', e, again: false, follow: wantFollow('auditorium'), say: false });
+    changed();
+    if (why !== 'door 1') log(`room: ${e.nick} into the hall (${why})`);
+  }
+  // the lobby walker of a held entry is gone: through door 1 (or an older page that doesn't say) -> in; home -> out
+  function hallFromLobby(key, door) {
+    const e = find('auditorium', key);
+    if (!e?.hold) return;
+    if (door === 0) removeEntry('auditorium', key, 'home');
+    else letIn(e, door === 1 ? 'door 1' : 'lobby left');
   }
 
   function purge(nick) {
@@ -570,7 +611,12 @@ function createRoom({ file = null, layoutFile = null, emoteNames = () => new Set
       case 'kicked': removeEntry(page, key, c.why === 'home' ? 'home' : 'kicked'); break;
       // a lobby screen saw them leave on their own (in through a door, home, on the bus, run over): the room forgets
       // them so a reload doesn't bring them back; the other screens let their own walker finish the exit
-      case 'left': if (c.seed == null || find(page,key)?.seed === c.seed) removeEntry(page, key, 'left'); break;
+      case 'left':
+        if (c.seed == null || find(page,key)?.seed === c.seed) {
+          removeEntry(page, key, 'left');
+          if (page === 'lobby') hallFromLobby(key, Number.isInteger(c.door) ? c.door : undefined);
+        }
+        break;
       case 'castStall': {
         if (page !== 'lobby' || !c.screen || c.screen !== lead.lobby || !subs.lobby.get(lead.lobby)?.caps.has('timedstall')) break;
         const a = typeof c.a === 'string' && find(page, c.a.toLowerCase());
@@ -770,6 +816,13 @@ function createRoom({ file = null, layoutFile = null, emoteNames = () => new Set
     checkFull();
     if (subs.lobby.size && !stallGag()) peek();   // (only while a lobby screen is watching: nobody would see it otherwise)
     for (const e of [...A.roster]) if (!e.seat && Date.now() - e.last > AUD.QUEUE_QUIET_MS) removeEntry('auditorium', e.key, 'quiet');
+    // held for the lobby walk: in once their walker is gone another way, no lobby screen is open, or it took too long
+    for (const e of A.roster) {
+      if (!e.hold) continue;
+      if (!subs.lobby.size) letIn(e, 'no lobby screen');
+      else if (!find('lobby', e.key)?.hall) letIn(e, 'lobby walker gone');
+      else if (Date.now() > e.hold) letIn(e, 'took too long');
+    }
     if (!subs.lobby.size) {
       for (const e of [...state.pages.lobby.roster]) {
         if (Date.now() - Math.max(e.last || 0, e.at || 0) > LOBBY_STALE_MS) removeEntry('lobby', e.key, 'left');
@@ -782,7 +835,7 @@ function createRoom({ file = null, layoutFile = null, emoteNames = () => new Set
     const A = state.pages.auditorium;
     return { tag: state.settings.tag || null, fromPanel: !!state.settings.fromPanel,
       lobby: { people: state.pages.lobby.roster.length, screens: subs.lobby.size },
-      auditorium: { seated: A.roster.filter((e) => e.seat).length, held: A.roster.filter(e => e.seat && e.steppedOut).length, waiting: A.roster.filter((e) => !e.seat).length,
+      auditorium: { seated: A.roster.filter((e) => e.seat).length, incoming: A.roster.filter((e) => e.hold).length, held: A.roster.filter(e => e.seat && e.steppedOut).length, waiting: A.roster.filter((e) => !e.seat).length,
         seats: getSeats()?.length || 0, screens: subs.auditorium.size, show: publicShow(),
         ...(withQuestions ? {questionDesk:discussion.panel(A.show)} : {}) } };
   }

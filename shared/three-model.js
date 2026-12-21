@@ -836,7 +836,24 @@ export async function createThreeWorld({canvas,q,fail,art,shots,traffic,sirens,w
   pass(scene,camera,aud,uniforms.down.value);
   const gl=renderer.getContext();
   if(gl.getError()!==gl.NO_ERROR)throw Error('room warm-up failed');
-  const flight=aud||preview?null:flightRig({url,library,hall,audUrl,lobbyRoot,stage,camera,controls,split:splitDetail});
+  // Joined rooms (20 Dec 2026): the flight shows the hall from the lobby's doorway on, so it must not upload the hall's
+  // buffers on screen. prime() draws each given mesh once into a 1x1 target, one mesh per frame, while it is hidden.
+  // An item is a mesh or [mesh, geometry] (a geometry it swaps to later).
+  const tiny=new T.WebGLRenderTarget(1,1,{type:T.HalfFloatType});
+  async function prime(items){
+    for(const item of items){
+      if(lost)return;
+      const [o,geometry]=Array.isArray(item)?item:[item,null];
+      const was=[o.visible,o.frustumCulled,o.geometry],target=renderer.getRenderTarget();
+      o.visible=true;o.frustumCulled=false;
+      if(geometry)o.geometry=geometry;
+      try{renderer.setRenderTarget(tiny);renderer.render(o,camera);}
+      finally{renderer.setRenderTarget(target);[o.visible,o.frustumCulled,o.geometry]=was;}
+      await new Promise(r=>requestAnimationFrame(r));
+    }
+  }
+  const flight=aud||preview?null:flightRig({url,library,hall,audUrl,lobbyRoot,stage,camera,controls,split:splitDetail,
+    prime:q.get('hallwarm')!=='0'?prime:null});
   // Warm the auditorium before the first flight (perf run 92, 20 Dec 2026): it stays hidden until the flight enters
   // it, so its shaders and textures were prepared in that one frame, a ~1.1 s freeze. Once it is bound, compile its
   // programs in the background and upload its textures one per frame while the lobby is on screen. ?hallwarm=0 = off.
@@ -860,7 +877,10 @@ export async function createThreeWorld({canvas,q,fail,art,shots,traffic,sirens,w
         renderer.initTexture(t);
         await new Promise(r=>requestAnimationFrame(r));
       }
-      console.info('[three-model] auditorium warmed:',textures.size,'textures');
+      const meshes=[];
+      audRoot.traverse(o=>{if(o.isMesh)meshes.push(o);});
+      await prime(meshes);
+      console.info('[three-model] auditorium warmed:',textures.size,'textures,',meshes.length,'meshes');
     }catch(error){console.warn('[three-model] auditorium warm-up failed',error);}
   })();
   const hallScale=audRoot.getObjectByName('RoomCamera')?.projectionMatrix.elements[5];
