@@ -648,6 +648,11 @@ onto real walls; ripples read as ring outlines in a still - check they stay soft
     Round 8 result (city109/120-123; 10.6 ms GPU/frame): owner 21 Dec 2026 (screenshot of the roofed cinema) "the street
     from the lobby does not match the rest, the rest should accomodate so it matches what the lobby has, atleast that
     nearby section of street". Round 9: Astra, city streets near the lobby continue the lobby street's look.
+    Round 9 result (city109/140-142): owner 21 Dec 2026 "damn i really like it, one more additional pass for it to be more
+    lively, get sims city as a reference, when you zoom out you also see like planes going in the sky, as an easter egg
+    you can also add a flying saucer, the same one as in sim city 4 would be nice. Also the way cars look and stuff".
+    Round 10: Astra. SimCity 4 is a look/liveliness reference only; the saucer and cars are our own designs in that
+    spirit (no copied game art in a public repo).
     STATUS 20 Dec 2026 (Claude): 103, 104, 105, 107 and 108 LIVE everywhere; 106 built but not proven (branch
     wip/owner-106-pathing); 102 waits until the others are final.
     STATUS 20 Dec 2026 later (Claude): 106 shipped as built on the owner's word ("just ship it ... I'll check how it
