@@ -6565,3 +6565,15 @@ screen door 1. He saw a drawing first, then said "You can start", and picked opt
   Blizzard start-up, not City view. Handed to Astra job 103 (short Blizzard perf pass: load time + frame cost/pacing),
   worktree ../standby-city, branch perf/blizzard-103.
 
+## 21 Dec 2026 - Claude: Blizzard start-up fix shipped (Astra job 103)
+
+- Astra job 103 (brief roxy3d/ASTRA-103-blizzard-perf.md, Codex log cache/job103/astra.log): the long "Building layers"
+  wait was the room compiling the lobby's screen variants at start-up, then linking the HDR variants one by one on
+  the first draw. shared/three-model.js now warms the lobby for its HDR target (pass.warm, parallel compileAsync).
+  Fresh-profile Blizzard: Building layers 57.7 -> 25.2 s, reveal 70.4 -> 34.1 s, shader links 176 -> 115. No frame-time
+  winner: wind-carved snow ~4 ms/frame, its candidate showed no repeatable gain and was reverted; Blizzard wide ~17-21
+  ms GPU/frame, pacing still uneven (results: roxy3d/three/p82/RESULTS-103-blizzard.md, local).
+- Shipped: main 43477ac9 (backups/startup-hdr-21dec2026/), hosted deployed and all 1,568 files match by SHA-256, zip
+  rebuilt (sha256 fab536c23c0b6fe8...) and smoke-tested fresh: Snow lobby revealed in 10 s (24-32 s in earlier zip runs today),
+  City view on/off, auditorium 113 seated, no errors.
+
