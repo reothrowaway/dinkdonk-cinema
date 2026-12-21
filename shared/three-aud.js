@@ -36,7 +36,7 @@ async function controller(api) {
     html,body,#stage {background:transparent!important}
     #three-room {position:absolute;inset:0;width:1920px;height:1080px}
     #stage.travelling > :not(#three-room) {display:none!important}
-    .film-aperture #cam {clip-path:var(--film-world-clip);will-change:auto}
+    .film-aperture #cam {clip-path:var(--film-world-clip)}
   `;
   doc.head.append(css);
   await Promise.all(['fps-cap','house-notice','obs-look-director','page-look','core','cinema',
@@ -94,6 +94,7 @@ export async function connectAuditorium(world,q,{recovery,onAir,worldState,settl
   }));
   hole.matrixAutoUpdate=false;
   aperture.add(hole);
+  renderer.compileAsync(aperture,camera).catch(()=>{});   // not in the frame the film starts
   const projection = new T.Matrix4(), crop = new T.Matrix4(), point = new T.Vector3();
   const pivot = new T.Matrix4();
   function cut(name) {

@@ -647,10 +647,7 @@ export function snowfall(weather,root,lights){
     flakes.visible=outside>0&&!!w&&(w[0]>0||w[1]>0);
     const blizzard=(w?.[6]||0)*outside;
     uniforms.blizzard.value=blizzard;
-    if(blizzard>0&&lights&&!road){
-      road=packedSnow(lights,uniforms.wind);
-      root.add(road);
-    }
+    if(blizzard>0)pave();
     if(road)road.visible=blizzard>0;
     air.visible=streaks.visible=blizzard>0;
     haze.visible=flakes.visible&&w[3]*outside>blizzard;
@@ -668,6 +665,12 @@ export function snowfall(weather,root,lights){
     uniforms.gust.value=gust;
     uniforms.wet.value=w[5];
   }
+  function pave(){
+    if(!lights||road)return;
+    road=packedSnow(lights,uniforms.wind);
+    road.visible=false;
+    root.add(road);
+  }
   function overlay(renderer,camera,layer){
     const clear=renderer.autoClear;
     renderer.autoClear=false;
@@ -676,6 +679,12 @@ export function snowfall(weather,root,lights){
   }
   return {update,get visible(){return flakes.visible||streaks.visible;},
     get blizzard(){return uniforms.blizzard.value;},
+    // Build the storm in the background, so the first switch to Blizzard compiles and uploads nothing on screen.
+    async warm(renderer,camera,warm){
+      await Promise.all([renderer.compileAsync(scene,camera),renderer.compileAsync(fogScene,camera)]);
+      pave();
+      if(road)for(const part of [road,...road.children])await warm(part);
+    },
     prepare(renderer,camera,depth){
       if(!haze.visible&&!air.visible)return;
       uniforms.roomDepth.value=depth;

@@ -169,7 +169,7 @@ export function vehicles(scene,extras,traffic,sirens,groundHeight,preview,lights
   // Reuse the same lit fleet, axles and road reflections. Route vehicles
   // have stable identities and never enter the live traffic simulation.
   const convoy=[{type:'bus',sign:1},{type:'sedan',sign:-1}];
-  return (t,approach)=>{
+  const drive=(t,approach)=>{
     const fleet=approach?convoy:traffic;
     if(approach){
       const [x,z,yaw,u,v]=approach;
@@ -224,4 +224,19 @@ export function vehicles(scene,extras,traffic,sirens,groundHeight,preview,lights
       });
     }
   };
+  // The taxi sign, siren bar and lettering have their own materials. Show one car and one bus with every part to
+  // the loading warm-up, so the first one on the street compiles nothing. Returns the call that parks them.
+  drive.showcase=()=>{
+    const cars=[instance(false),instance(true)],drawn=[];
+    for(const car of cars){
+      for(const part of [car.bar,car.taxi,car.patrol])if(part)part.visible=true;
+      car.root.traverse(o=>{if(o.isMesh&&o.frustumCulled){o.frustumCulled=false;drawn.push(o);}});
+      scene.add(car.root);
+    }
+    return ()=>{
+      for(const o of drawn)o.frustumCulled=true;
+      for(const car of cars){scene.remove(car.root);car.variant=null;idle.push(car);}
+    };
+  };
+  return drive;
 }

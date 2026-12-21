@@ -343,6 +343,12 @@ export function roomPass(renderer,agx=null,lights=null){
     try{return renderer.compileAsync(root,camera,scene);}
     finally{renderer.setRenderTarget(target);root.visible=was;}
   };
+  draw.warmGhost=()=>{
+    const target=renderer.getRenderTarget();
+    renderer.setRenderTarget(comb);
+    try{return renderer.compileAsync(ghostScene,flat);}
+    finally{renderer.setRenderTarget(target);}
+  };
   // Weather tests the actual visible room surface at each covered pixel.
   draw.roomDepth=hdr.depthTexture;
   return draw;

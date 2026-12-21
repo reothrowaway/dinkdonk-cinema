@@ -190,7 +190,7 @@ export async function createLobbyWorld({room,art,world,lights,attach,held,grip,f
     // Keep headroom for incoming chat during a long tracking shot.
     const moving=Math.abs(cam.vz)>.01||Math.abs(cam.vx)+Math.abs(cam.vy)>3;
     if(retired&&!busy(retired)){
-      gl.deleteTexture(retired.atlas.tex);
+      retired.atlas.dispose();
       retired=null;
     }
     if((moving&&!atlas.stats().full&&atlas.stats().used<3600)||actors.some(w=>w.glPrint))return;

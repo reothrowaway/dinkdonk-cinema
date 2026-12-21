@@ -884,15 +884,20 @@ export async function createThreeWorld({canvas,q,fail,art,shots,traffic,sirens,w
   // The lobby draws into HDR. Warming the screen variants instead makes
   // the first HDR draw link the same materials again, one at a time.
   if(!aud)prepare?.(lights);
+  const park=!aud&&q.get('carwarm')!=='0'?driveTraffic?.showcase?.():null;   // ?carwarm=0 = off
   if(!aud&&pass.warm)await pass.warm(scene,camera,lobbyRoot);
   else await renderer.compileAsync(scene,camera);
   pass(scene,camera,aud,uniforms.down.value);
+  park?.();
   const gl=renderer.getContext();
   if(gl.getError()!==gl.NO_ERROR)throw Error('room warm-up failed');
   // Joined rooms (20 Dec 2026): the flight shows the hall from the lobby's doorway on, so it must not upload the hall's
   // buffers on screen. prime() draws each given mesh once into a 1x1 target, one mesh per frame, while it is hidden.
   // An item is a mesh or [mesh, geometry] (a geometry it swaps to later).
   const tiny=new T.WebGLRenderTarget(1,1,{type:T.HalfFloatType});
+  // three.js compiles a program per light setup. Drawn on its own a part has no sky light, so it linked a second
+  // program nothing else uses (20 of them right after the reveal). Give it the scene's light count for the draw.
+  const sky=new T.HemisphereLight(0,0,0);
   async function prime(items){
     for(const item of items){
       if(lost)return;
@@ -900,8 +905,9 @@ export async function createThreeWorld({canvas,q,fail,art,shots,traffic,sirens,w
       const was=[o.visible,o.frustumCulled,o.geometry],target=renderer.getRenderTarget();
       o.visible=true;o.frustumCulled=false;
       if(geometry)o.geometry=geometry;
+      o.add(sky);
       try{renderer.setRenderTarget(tiny);renderer.render(o,camera);}
-      finally{renderer.setRenderTarget(target);[o.visible,o.frustumCulled,o.geometry]=was;}
+      finally{o.remove(sky);renderer.setRenderTarget(target);[o.visible,o.frustumCulled,o.geometry]=was;}
       await new Promise(r=>requestAnimationFrame(r));
     }
   }
@@ -946,6 +952,9 @@ export async function createThreeWorld({canvas,q,fail,art,shots,traffic,sirens,w
       const meshes=[];
       audRoot.traverse(o=>{if(o.isMesh)meshes.push(o);});
       await prime(meshes);
+      // What only draws later: the storm layers of Blizzard and the marquee's zoom fade.
+      if(!lost)await pass.warmGhost?.();
+      if(!lost)await snow?.warm(renderer,camera,part=>warm(scene,camera,part));
       console.info('[three-model] auditorium warmed:',textures.size,'textures,',meshes.length,'meshes');
     }catch(error){console.warn('[three-model] auditorium warm-up failed',error);}
   })();

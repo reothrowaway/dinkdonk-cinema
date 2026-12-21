@@ -288,6 +288,122 @@
     return { w: s.w, h: s.h, origin: s.origin, frames, seek, tick: s.tick, intro: s.intro, offset: s.offset, once: s.once, sync: !!gif, url: s.url, skipLids: frame && !selected };
   }
 
+  // ---------- enlarge poses on the GPU (perf, 21 Dec 2026) ----------
+  // A long loop repaints its cell on every pose, and a cell holds a ~30 px emote enlarged to 128-192 px plus its mips:
+  // 16-36 times the picture's own pixels, 150-280 MB of uploads a second. Send the native pixels instead and draw the
+  // same enlargement (canvas bilinear, same edges, 2x2 box mips) into the cell. ?emotegpu=0 = upload the cells.
+  const GPU_POSES = q.get('emotegpu') !== '0';
+  const SHEET_W = 1024, SHEET_H = 512, POSE_FLOATS = 19;
+  function poseDrawer(gl, tex, side) {
+    const shader = (type, src) => { const o = gl.createShader(type); gl.shaderSource(o, src); gl.compileShader(o); return o; };
+    const prog = gl.createProgram();
+    gl.attachShader(prog, shader(gl.VERTEX_SHADER, `#version 300 es
+      layout(location=0) in vec4 aCell; layout(location=1) in vec4 aSrc; layout(location=2) in vec3 aX;
+      layout(location=3) in vec3 aY; layout(location=4) in vec4 aClip; layout(location=5) in float aOp;
+      uniform float side;
+      flat out vec4 cell, src, clip; flat out vec3 mx, my; flat out float op;
+      void main(){
+        cell=aCell; src=aSrc; clip=aClip; mx=aX; my=aY; op=aOp;
+        vec2 at=aCell.xy+vec2(gl_VertexID&1,gl_VertexID>>1)*aCell.zw;
+        gl_Position=vec4(at/side*2.-1.,0.,1.);
+      }`));
+    gl.attachShader(prog, shader(gl.FRAGMENT_SHADER, `#version 300 es
+      precision highp float; precision highp int;
+      flat in vec4 cell, src, clip; flat in vec3 mx, my; flat in float op;
+      uniform sampler2D sheet; uniform int span;   // span: texels of level 0 per texel of this level
+      out vec4 color;
+      void main(){
+        vec2 first=floor(gl_FragCoord.xy)*float(span)-cell.xy, texel=1./vec2(textureSize(sheet,0));
+        vec2 perPixel=vec2(length(mx.xy),length(my.xy));
+        bool turned=abs(mx.y*my.x)>1e-7;
+        vec4 sum=vec4(0.);
+        for(int j=0;j<span;j++)for(int i=0;i<span;i++){
+          vec3 p=vec3(first+vec2(i,j)+.5,1.);
+          if(p.x<clip.x||p.y<clip.y||p.x>clip.z||p.y>clip.w)continue;
+          vec2 s=vec2(dot(mx,p),dot(my,p));
+          // The canvas fills whole pixels by their center on an upright box and softens a turned one.
+          vec2 room=min(s,src.zw-s);
+          vec2 edge=turned?clamp(room/perPixel+.5,0.,1.):step(0.,room);
+          float cover=edge.x*edge.y;
+          if(cover>0.)sum+=cover*textureLod(sheet,(src.xy+clamp(s,vec2(.5),src.zw-.5))*texel,0.);
+        }
+        color=sum*op/float(span*span);
+      }`));
+    gl.linkProgram(prog);
+    if (!gl.getProgramParameter(prog, gl.LINK_STATUS)) { console.warn('[gl-emotes] pose program', gl.getProgramInfoLog(prog)); return null; }
+    const at = { side: gl.getUniformLocation(prog, 'side'), sheet: gl.getUniformLocation(prog, 'sheet'), span: gl.getUniformLocation(prog, 'span') };
+    const keep = { prog: gl.getParameter(gl.CURRENT_PROGRAM), vao: gl.getParameter(gl.VERTEX_ARRAY_BINDING), buf: gl.getParameter(gl.ARRAY_BUFFER_BINDING),
+      fb: gl.getParameter(gl.DRAW_FRAMEBUFFER_BINDING), tex: gl.getParameter(gl.TEXTURE_BINDING_2D) };
+    const sheet = gl.createTexture();
+    gl.bindTexture(gl.TEXTURE_2D, sheet);
+    gl.texStorage2D(gl.TEXTURE_2D, 1, gl.RGBA8, SHEET_W, SHEET_H);
+    for (const [k, v] of [[gl.TEXTURE_MIN_FILTER, gl.LINEAR], [gl.TEXTURE_MAG_FILTER, gl.LINEAR], [gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE], [gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE]])
+      gl.texParameteri(gl.TEXTURE_2D, k, v);
+    const buffer = gl.createBuffer(), vao = gl.createVertexArray();
+    gl.bindVertexArray(vao);
+    gl.bindBuffer(gl.ARRAY_BUFFER, buffer);
+    let offset = 0;
+    [4, 4, 3, 3, 4, 1].forEach((n, i) => {
+      gl.enableVertexAttribArray(i); gl.vertexAttribPointer(i, n, gl.FLOAT, false, POSE_FLOATS * 4, offset * 4); gl.vertexAttribDivisor(i, 1);
+      offset += n;
+    });
+    const targets = [];
+    let ok = true;
+    for (let l = 0; l <= LEVELS; l++) {
+      const fb = gl.createFramebuffer();
+      gl.bindFramebuffer(gl.DRAW_FRAMEBUFFER, fb);
+      gl.framebufferTexture2D(gl.DRAW_FRAMEBUFFER, gl.COLOR_ATTACHMENT0, gl.TEXTURE_2D, tex, l);
+      ok &&= gl.checkFramebufferStatus(gl.DRAW_FRAMEBUFFER) === gl.FRAMEBUFFER_COMPLETE;
+      targets.push(fb);
+    }
+    gl.useProgram(prog);
+    gl.uniform1f(at.side, side); gl.uniform1i(at.sheet, 0);
+    gl.useProgram(keep.prog); gl.bindVertexArray(keep.vao); gl.bindBuffer(gl.ARRAY_BUFFER, keep.buf);
+    gl.bindFramebuffer(gl.DRAW_FRAMEBUFFER, keep.fb); gl.bindTexture(gl.TEXTURE_2D, keep.tex);
+    const pixels = new Uint8Array(SHEET_W * SHEET_H * 4), CAPS = [gl.DEPTH_TEST, gl.BLEND, gl.SCISSOR_TEST, gl.CULL_FACE, gl.STENCIL_TEST];
+    let data = new Float32Array(POSE_FLOATS * 64);
+    const free = () => { for (const fb of targets) gl.deleteFramebuffer(fb); gl.deleteTexture(sheet); gl.deleteBuffer(buffer); gl.deleteVertexArray(vao); gl.deleteProgram(prog); };
+    if (!ok) { free(); return null; }
+    // poses: iterable of {cell, native: {w, h, bytes}, mx, my, clip, op}. Restores every binding it changes.
+    function draw(poses) {
+      const list = [...poses];
+      const was = { prog: gl.getParameter(gl.CURRENT_PROGRAM), vao: gl.getParameter(gl.VERTEX_ARRAY_BINDING), buf: gl.getParameter(gl.ARRAY_BUFFER_BINDING),
+        fb: gl.getParameter(gl.DRAW_FRAMEBUFFER_BINDING), unit: gl.getParameter(gl.ACTIVE_TEXTURE), view: gl.getParameter(gl.VIEWPORT), mask: gl.getParameter(gl.COLOR_WRITEMASK) };
+      const on = CAPS.filter((c) => gl.isEnabled(c));
+      gl.activeTexture(gl.TEXTURE0);
+      const bound = gl.getParameter(gl.TEXTURE_BINDING_2D);
+      for (const c of on) gl.disable(c);
+      gl.colorMask(true, true, true, true);
+      gl.useProgram(prog); gl.bindVertexArray(vao); gl.bindBuffer(gl.ARRAY_BUFFER, buffer); gl.bindTexture(gl.TEXTURE_2D, sheet);
+      for (let from = 0; from < list.length;) {
+        let x = 0, y = 0, row = 0, n = 0;
+        if (data.length < (list.length - from) * POSE_FLOATS) data = new Float32Array((list.length - from) * POSE_FLOATS * 2);
+        for (; from < list.length; from++) {
+          const p = list[from], { w, h, bytes } = p.native;
+          if (x + w > SHEET_W) { x = 0; y += row; row = 0; }
+          if (y + h > SHEET_H) break;
+          for (let j = 0; j < h; j++) pixels.set(bytes.subarray(j * w * 4, (j + 1) * w * 4), ((y + j) * SHEET_W + x) * 4);
+          data.set(p.cell, n); data[n + 4] = x; data[n + 5] = y; data[n + 6] = w; data[n + 7] = h;
+          data.set(p.mx, n + 8); data.set(p.my, n + 11); data.set(p.clip, n + 14); data[n + 18] = p.op;
+          n += POSE_FLOATS; x += w; row = Math.max(row, h);
+        }
+        gl.texSubImage2D(gl.TEXTURE_2D, 0, 0, 0, SHEET_W, y + row, gl.RGBA, gl.UNSIGNED_BYTE, pixels.subarray(0, SHEET_W * (y + row) * 4));
+        gl.bufferData(gl.ARRAY_BUFFER, data.subarray(0, n), gl.STREAM_DRAW);
+        for (let l = 0; l <= LEVELS; l++) {
+          gl.bindFramebuffer(gl.DRAW_FRAMEBUFFER, targets[l]);
+          gl.viewport(0, 0, side >> l, side >> l);
+          gl.uniform1i(at.span, 1 << l);
+          gl.drawArraysInstanced(gl.TRIANGLE_STRIP, 0, 4, n / POSE_FLOATS);
+        }
+      }
+      gl.bindTexture(gl.TEXTURE_2D, bound); gl.activeTexture(was.unit);
+      gl.bindFramebuffer(gl.DRAW_FRAMEBUFFER, was.fb); gl.viewport(...was.view); gl.colorMask(...was.mask);
+      gl.useProgram(was.prog); gl.bindVertexArray(was.vao); gl.bindBuffer(gl.ARRAY_BUFFER, was.buf);
+      for (const c of on) gl.enable(c);
+    }
+    return { draw, free };
+  }
+
   // ---------- one atlas per WebGL context ----------
   // the rare looks' face tints ('tint:' keys; keep equal to the pages' .em > [data-tint] filters)
   const TINTS = { gold: 'sepia(1) saturate(3.4) hue-rotate(-12deg) brightness(1.12) contrast(1.05)',
@@ -325,6 +441,9 @@
     let cachedBytes = 0;
     const infos = new Map();
     const jobs = [];
+    const poses = GPU_POSES ? poseDrawer(gl, tex, ATLAS) : null;
+    const due = new Map();   // slot -> the pose to draw into it before the next use (flushMips)
+    const made = { gpu: 0, cpu: 0 };
     const align = n => Math.ceil(n / GRID) * GRID;
     function place(cw, ch, dynamic = false) {
       // Animated rectangles own whole texels through mip level four.
@@ -483,9 +602,66 @@
           }
           return levels;
         }
+        // The pose's own pixels (premultiplied) and where the cell samples them, or null when the canvas has to draw it:
+        // tints, hue filters and eyelids, pictures larger than their cell, and boxes off the pixel grid.
+        function native(fr) {
+          if (!fr || sleeper || tint || fr.hue || fr.sw > boxW || fr.sh > boxH || fr.sh > SHEET_H) return null;
+          const sx = Math.round(fr.sx), sy = Math.round(fr.sy), sw = Math.round(fr.sw), sh = Math.round(fr.sh);
+          if (sw < 1 || sh < 1 || Math.abs(fr.sx - sx) + Math.abs(fr.sy - sy) + Math.abs(fr.sw - sw) + Math.abs(fr.sh - sh) > .01) return null;
+          const nw = fr.src.naturalWidth || fr.src.width, nh = fr.src.naturalHeight || fr.src.height;
+          if (sx < 0 || sy < 0 || sy + sh > nh || (sx + sw > nw && !fr.repeat)) return null;
+          let ia = 1, ib = 0, ic = 0, id = 1, e = 0, f = 0;
+          const m = /matrix\(([^)]+)\)/.exec(fr.tf || '');
+          if (m) {
+            const [a, b, c, d, te, tf] = m[1].split(',').map(Number), det = a * d - b * c;
+            if (!(Math.abs(det) > .01)) return null;
+            ia = d / det; ib = -b / det; ic = -c / det; id = a / det; e = te; f = tf;
+          }
+          const key = job.seek ? `${sx},${sy},${sw},${sh}` : fr, store = job.seek ? (info.natives ||= new Map()) : cache;
+          let n = store.get(key);
+          if (n) { if (store === cache) cache.delete(key); }
+          else {
+            fit(sw, sh);
+            ctx.clearRect(0, 0, sw, sh);
+            ctx.drawImage(fr.src, sx, sy, sw, sh, 0, 0, sw, sh);
+            if (sx + sw > nw) ctx.drawImage(fr.src, sx - nw, sy, sw, sh, 0, 0, sw, sh);
+            const p = ctx.getImageData(0, 0, sw, sh).data;
+            for (let i = 0; i < p.length; i += 4) {
+              const a = p[i + 3];
+              if (a === 0 || a === 255) continue;
+              p[i] = p[i] * a / 255; p[i + 1] = p[i + 1] * a / 255; p[i + 2] = p[i + 2] * a / 255;
+            }
+            n = { w: sw, h: sh, bytes: new Uint8Array(p.buffer), byteLength: p.length };
+            if (store === cache) cachedBytes += n.byteLength;
+            else if (store.size > 256) store.clear();
+          }
+          store.set(key, n);
+          // cell pixel -> css box -> before the css transform -> source pixel
+          const kx = w / boxW, ky = h / boxH, bx = pad + boxW * mx, by = pad + boxH * mt, [ox, oy] = job.origin || [0, 0];
+          const px = -bx * kx - ox - e, py = -by * ky - oy - f, ux = sw / w, uy = sh / h;
+          return { native: n, op: fr.op ?? 1, clip: [pad, pad, pad + cellW, pad + cellHt],
+            mx: [ia * kx * ux, ic * ky * ux, (ia * px + ic * py + ox) * ux], my: [ib * kx * uy, id * ky * uy, (ib * px + id * py + oy) * uy] };
+        }
+        function trim() {
+          while (cachedBytes > maxBytes && cache.size) {
+            const oldest = cache.keys().next().value, v = cache.get(oldest);
+            for (const bytes of v.bytes ? [v] : v) cachedBytes -= bytes.byteLength;
+            cache.delete(oldest);
+          }
+        }
         function paint(slot, index, pose = list[index]) {
           if (dead) return;
           slot.index = index;
+          if (dynamic && poses && !api?.onPaint) {
+            const p = native(pose);
+            if (p) {
+              p.cell = [slot.x - pad, slot.y - pad, width, heightPx];
+              due.set(slot, p); made.gpu++;
+              trim();
+              return;
+            }
+          }
+          due.delete(slot); made.cpu++;
           gl.bindTexture(gl.TEXTURE_2D, tex);
           if (!dynamic) {
             const pixels = raster(pose);
@@ -500,11 +676,7 @@
           else {
             levels = raster(pose);
             if (!job.seek && !retain()) for (const bytes of levels) cachedBytes += bytes.byteLength;
-            while (cachedBytes > maxBytes && cache.size) {
-              const oldest = cache.keys().next().value;
-              for (const bytes of cache.get(oldest)) cachedBytes -= bytes.byteLength;
-              cache.delete(oldest);
-            }
+            trim();
           }
           if (!job.seek && !retain()) cache.set(pose, levels);
           api?.onPaint?.(info, index, levels[0], width, pad, pad, true);
@@ -606,7 +778,9 @@
       return inf.current ? inf.current(phase, now) : inf.frames[0];
     }
     function flushMips() {
-      if (!mipDirty || dead) return;
+      if (dead) return;
+      if (due.size) { poses.draw(due.values()); due.clear(); }
+      if (!mipDirty) return;
       gl.bindTexture(gl.TEXTURE_2D, tex);
       gl.generateMipmap(gl.TEXTURE_2D);
       mipDirty = false;
@@ -631,13 +805,14 @@
     // Free the sheet now: late decodes and pose changes skip it instead of writing into it (faceBank swaps).
     function dispose() {
       if (dead) return;
-      dead = true; jobs.length = 0; cache.clear(); cachedBytes = 0;
+      dead = true; jobs.length = 0; cache.clear(); due.clear(); cachedBytes = 0;
+      poses?.free();
       gl.deleteTexture(tex);
     }
     // onPaint(info, frameIndex, rgba, rowWidth, x, y, premultiplied): optional, off unless a page sets it. The cell is
     // cellW x cellH at (x, y) in rgba; copy it during the call (the buffer is reused).
     return api = { tex, info, ensure, custom, frameOf, flushMips, cellCoverage, dispose, entries: infos, side: ATLAS, onPaint: null,
-      stats: () => ({ entries: infos.size, cachedBytes, scratch: cv.width * cv.height * 4, full, used: ay + rowH }) };
+      stats: () => ({ entries: infos.size, cachedBytes, poses: { ...made }, scratch: cv.width * cv.height * 4, full, used: ay + rowH }) };
   }
   function probeCheck(names, sleepers) {
     const d = probeReady();
