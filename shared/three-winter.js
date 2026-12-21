@@ -230,7 +230,7 @@ async function snowRolls(root,marquee,url,fade,{rimSpill,blizzard}){
             float level=(.16+1.45*rim)*(.42+1.03*lit)*reflectance;
             vec3 fresh=vec3(.06,.099,.19)+level*vec3(.89,1.12,1.63);
             fresh=mix(fresh,vec3(.05,.037,.064)+.26*spill,tucked);
-            snow=mix(snow,fresh,blizzard);
+            snow=mix(snow,fresh*snowLit,blizzard);
           }
           gl_FragColor=vec4(snow*(frost+.028*sin(58.*p.x+sin(28.*p.z))+.022*sin(73.*p.z+2.*sin(18.*p.x))),alpha);
         }`

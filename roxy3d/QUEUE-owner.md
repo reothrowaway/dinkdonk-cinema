@@ -699,3 +699,7 @@ onto real walls; ripples read as ring outlines in a still - check they stay soft
     to Snow. Claude, after job 99 is merged.
     STATUS 20 Dec 2026 (Claude): 119 (Blizzard = draft 03 Wind-carved, measured within 3 RGB levels of the draft) and
     120 (Snowfall: Snow, Snowstorm, Blizzard only) LIVE everywhere.
+121. Owner 21 Dec 2026, on Blizzard: "its really good, only thing to change is that the snow feels like it's lit up by
+    a full moon, really bright, turn it down like 50%". Claude.
+    STATUS 21 Dec 2026 (Claude): Blizzard snow and air dimmed (roofs and street ~0.6 of before on screen, streaks
+    half); LIVE everywhere.

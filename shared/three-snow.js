@@ -3,6 +3,10 @@
 import * as T from 'three';
 import {nightShader} from './three-lights.js';
 
+// Blizzard brightness (owner, 21 Dec 2026: "turn it down like 50%"). The air adds light
+// on top of the snow, so the snow and the air are dimmed together: about half on screen.
+const LIT='.25',AIR='.5',FALL='.5';
+
 // Shared by the linked roof, sign snow and the separate winter rolls.
 export const snowRelief=`
   float snowHash(vec2 p){
@@ -38,6 +42,7 @@ export const snowRelief=`
 `;
 export const windCarving=`${snowRelief}
   uniform float blizzard;
+  const float snowLit=${LIT};
   // Bare oval at the footing. The split wind deposits a tapering
   // tongue of snow on the lee side of each existing stack.
   vec3 wake(vec2 q){
@@ -105,7 +110,7 @@ export const windCarving=`${snowRelief}
       vec3 face=mix(vec3(.091,.161,.31),vec3(.68,.89,1.34),.41+.34*n.y);
       snow=mix(face*(.37+.65*frost+.57*speck),snow,top);
     }
-    return mix(rgb,mix(snow,rim,.61*roll),blizzard);
+    return mix(rgb,mix(snow,rim,.61*roll)*snowLit,blizzard);
   }
   // The original cap consists of overlapping round shells. Shade across
   // their joins by height, independent of each shell's reflective rim.
@@ -120,7 +125,7 @@ export const windCarving=`${snowRelief}
     float dust=snowNoise(vec2(arc*117.,h*143.));
     float up=smoothstep(-.023,.278,h+.091*flutes+.036*fine);
     vec3 gray=mix(vec3(.07,.119,.23),vec3(1.08,1.24,1.68),up);
-    return mix(rgb,gray*(.49+.44*flutes+.32*fine+.23*dust),blizzard);
+    return mix(rgb,gray*(.49+.44*flutes+.32*fine+.23*dust)*snowLit,blizzard);
   }
 `;
 
@@ -240,7 +245,7 @@ function packedSnow(lights,wind){
         float veil=aggregate(flow*vec2(.81,9.))+.39*aggregate(flow*vec2(3.,43.));
         color+=vec3(1.05,1.19,1.56)*smoothstep(.21,.56,veil);
         if(cover<=0.)discard;
-        gl_FragColor=vec4(color,blizzard*cover);
+        gl_FragColor=vec4(color*${LIT},blizzard*cover);
       }`
   }));
   road.name='BlizzardRoad';
@@ -294,7 +299,7 @@ function wheelPowder(uniforms){
         float mist=snowNoise(q*vec2(2.,5.))+.57*(fine-.5);
         float grain=snowNoise(q*vec2(19.,61.));
         float density=(1.-smoothstep(.0,.88,dot(p,p)))*smoothstep(.22,.91,mist+.20*grain);
-        gl_FragColor=vec4(vec3(1.65,1.87,2.1)*(.73+.47*fine),blizzard*.15*density);
+        gl_FragColor=vec4(vec3(1.65,1.87,2.1)*(.73+.47*fine)*snowLit,blizzard*.15*density);
       }`
   }));
   plume.name='Wheel powder';
@@ -481,7 +486,7 @@ export function snowfall(weather,root,lights){
         float trail=smoothstep(-1.,.51,st.x)*(1.-smoothstep(.49,1.,st.x));
         float head=1.-smoothstep(.0,.245,abs(st.x-.48));
         float a=strength*line*(.31*(1.-st.x*st.x)+.69*trail+.24*head);
-        gl_FragColor=vec4(mix(vec3(.92,.958,1.),vec3(1.,.91,.79),warm),a);
+        gl_FragColor=vec4(mix(vec3(.92,.958,1.),vec3(1.,.91,.79),warm)*${FALL},a);
       }`
   }));
   streaks.name='BlizzardStreaks';
@@ -598,7 +603,7 @@ export function snowfall(weather,root,lights){
         vec3 sky=mix(vec3(.68,.84,1.),vec3(.25,.65,.95),north);
         vec3 tint=mix(blue,sky,airLight/(fog+airLight+.001));
         float amount=mix(fog+airLight,1.,ice);
-        gl_FragColor=vec4(mix(tint,vec3(.94,.97,1.),ice/max(amount,.001)),blizzard*amount);
+        gl_FragColor=vec4(mix(tint*${AIR},vec3(.94,.97,1.)*${LIT},ice/max(amount,.001)),blizzard*amount);
       }`
   }));
   air.name='Blizzard';

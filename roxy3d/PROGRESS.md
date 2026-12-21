@@ -6233,3 +6233,11 @@ screen door 1. He saw a drawing first, then said "You can start", and picked opt
   plain build looks for the chat relay in a Desktop folder that is gone), smoke-tested from a fresh extraction on
   18771/18774 with real chat: 9 seated, 5 of them already through door 1, 4 incoming, no page errors. Local live: on
   disk (18770 was off).
+
+- 21 Dec 2026 (Claude, queue 121): owner on Blizzard: "the snow feels like it's lit up by a full moon, really bright,
+  turn it down like 50%". shared/three-snow.js: LIT .25 on the snow surfaces (roof carving, caps, packed street,
+  wheel powder, rime), AIR .5 on the blizzard air tint, FALL .5 on the falling streaks; three-winter.js: cornice and
+  marquee rolls x snowLit. Halving the snow alone only made the screen ~20% darker because the air adds light on top.
+  Measured wide shot (director=0, real chat, 18773 + scratch relay 18776): roofs and street 0.58-0.61 of before,
+  canopy/cornices ~0.70. Snow and Snowstorm untouched (all changes sit on Blizzard-only paths). No console errors.
+  Backup: backups/2026-12-21-q121/.
