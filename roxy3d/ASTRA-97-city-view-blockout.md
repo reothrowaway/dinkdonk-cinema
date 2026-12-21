@@ -424,3 +424,26 @@ return, `mountCity(room)` stays the entry point and the city is built at page lo
 Pictures from 100 as you go, then: Snow at 0.14, a close crop of a few blocks at 0.14 (before/after), the cinema with
 its roof at 0.14 and at 0.35, mid-zoom 0.5, 0.08, Blizzard, the wide pixel-diff, and `10x-compare.png` (round 7
 `90-snow.png` | round 8). Notes (with the research table) and PROGRESS. No commits. End with the STATUS line.
+
+### Round 8 fix: review FIX (21 Dec 2026)
+
+Review of `101-109`: the roof removes the single cut-out and its edges are clean, but:
+1. **Cap the dark rear block** behind and right of the cinema (the lobby GLB's near-black rear roofs between the
+   DINK DONK sign and the parking lot; obvious in `104`, visible in `101`): whenever the roof shows, cover it with the
+   city roof material (same snow blue, parapet edge, two or three HVAC units), so nothing near-black stays around the
+   cinema. City side only, like the roof.
+2. **Facade like the lobby, not a light box**: the uniform gold vertical-slat walls read as a lantern or warehouse.
+   Use the lobby's red-brown brick tone with rows of the living-window panes and a warm lit band at street level; cut
+   the facade emissive about 30%; keep the peak brightness at the marquee and entrance, so it reads as a cinema with a
+   lit lobby.
+3. **One cinema cue on the roof** (a projection-booth box, or a small rooftop DINK DONK letter or sign by the
+   skylight); roof value matched to the neighbours, slightly darker than now.
+4. **Cross-fade, don't switch**: fade the roof over about zoom 0.38-0.48 and check for any pop during the pull-out.
+5. **Still blocky at stream size (the owner's main point)**: close up it improved, at 0.14 the buildings still read
+   as plain boxes with flat walls. Push the cheap shader tricks until they show at 0.14: a ground-contact darkening
+   gradient up each wall (fake AO), a thin light rim on roof edges and parapets, darker vertical corner edges, ±8% tone
+   variation per building (walls and roofs), and stronger value contrast in the facade detail (floor bands, window
+   frames, cornices) so it reads at 1920x1080. Stay inside the round 8 budget.
+
+Pictures from 110: Snow at 0.14, the cinema at 0.35, a pull-out strip (0.6, 0.48, 0.43, 0.38), the blocks crop
+(round 7 | round 8 | now), Blizzard, the wide pixel-diff. Notes and PROGRESS. No commits. End with the STATUS line.
