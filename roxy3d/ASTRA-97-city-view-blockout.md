@@ -501,3 +501,40 @@ The review passed round 9: no visible seam at 0.35 and 0.5, Blizzard clean. Do t
 
 Pictures from 140: 0.35 (the owner's framing), 0.14, the wide pixel-diff. Notes and PROGRESS. No commits. End with
 the STATUS line.
+
+## Round 10: more lively, SimCity as the reference, planes, a flying saucer, better cars (owner, 21 Dec 2026)
+
+Owner on `140-141`: "damn i really like it, one more additional pass for it to be more lively, get sims city as a
+reference, when you zoom out you also see like planes going in the sky, as an easter egg you can also add a flying
+saucer, the same one as in sim city 4 would be nice. Also the way cars look and stuff". Everything approved so far
+stays (layout, look, towers, signs, roof, streets).
+
+**Reference, not copies.** Research SimCity 4 (and SimCity 2013 / Cities: Skylines) screenshots and videos of night
+cities: how much moves at once, how the cars read at that zoom (body shapes, two-tone roofs, windshields, bright
+headlights and tail lights, buses, taxis, trucks, police and fire cars), planes and helicopters over the city, and the
+famous UFO easter egg (a classic saucer that drifts over the city). Link the sources in the notes. **Build our own
+designs in that spirit**: this repo is public, so no game assets, textures or exact copies of SimCity's models; the
+saucer is our own classic 1950s-style flying saucer (dome, rim lights, a soft beam), not a replica of the SC4 one.
+
+1. **Planes in the sky** when zoomed out: a few airliners crossing high above the city at different headings and
+   speeds, with blinking red/green nav lights and a white strobe, maybe a faint contrail; a helicopter now and then
+   with a searchlight sweeping a street. Above the buildings, behind the snow; cheap (one instanced mesh or sprites).
+2. **Cars that read like SimCity's**: rebuild the car instances so their shape reads at 0.14-0.35: a body with a
+   darker cabin/windshield, a few colours, taxis yellow with a roof light, buses longer with lit windows, box trucks,
+   a police car with red/blue flashing now and then, the snowplow with an orange beacon; bright headlights and red
+   tail lights with short glows on the wet road. More of them on the avenues, a few more on side streets; the lobby's
+   quiet street still at most an occasional car.
+3. **More life**: more visible pedestrians on the shop streets and around the church and park (small but readable
+   dots/figures, a few with umbrellas in snow), smoke and steam from chimneys and street vents, blinking aircraft
+   lights on the towers, a crane or two with a red light on a construction lot if it fits the layout, flickering
+   neon on a few signs, people skating on the rink if there is one.
+4. **Flying saucer easter egg**: rare (about once every 10-15 minutes of City view, random), it drifts in, hovers over
+   a park or the church for a few seconds with its beam on, then zips off. Add `?ufo=1` to force it for checks.
+   It must not cover the lobby.
+5. Same rules: cheap (instanced, few draw calls; GPU in City view stays well under the wide shot's ~12.5 ms; today
+   ~10.9), lobby and wide shot unchanged (pixel-diff), three Snowfall settings, clean pull-out. Real chat, ports
+   18783-18789, muted headless browsers. Note triangles, draw calls and instances before and after.
+
+Pictures from 150 as you go, then: Snow at 0.14, a crop of an avenue with the new cars at 0.35, a 3-frame strip
+(1 s apart) of a plane crossing, the saucer frame (`?ufo=1`), Blizzard, the wide pixel-diff, and `15x-compare.png`
+(round 9 `141-snow.png` | round 10). Notes and PROGRESS. No commits. End with the STATUS line.
