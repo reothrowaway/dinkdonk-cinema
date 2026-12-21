@@ -113,15 +113,16 @@
   }
   // An emote whose tracks never line up is sampled live, once per pose and wearer. Keep its element in the probe and move
   // its clock; building one per sample was ~7 % of the auditorium's frame.
+  const heldSamples = new Map();   // one per emote, shared by every sheet
   function liveSample(name, pos) {
-    let held = null;
+    const key = name + '|' + (pos || '');
     return (at) => {
+      const held = heldSamples.get(key);
       const d = probeReady();
       if (!d) return sampleEmote(name, false, pos, at);
       syncShells(d);
       if (held?.wrap.ownerDocument !== d || !held.wrap.isConnected) {
-        held = null;
-        const first = sampleIn(d, name, false, pos, at, (wrap, anims, read) => { held = { wrap, anims, read }; });
+        const first = sampleIn(d, name, false, pos, at, (wrap, anims, read) => heldSamples.set(key, { wrap, anims, read }));
         return first || sampleEmote(name, false, pos, at);
       }
       for (const a of held.anims) a.currentTime = at;
@@ -314,7 +315,9 @@
   // same enlargement (canvas bilinear, same edges, 2x2 box mips) into the cell. ?emotegpu=0 = upload the cells.
   const GPU_POSES = q.get('emotegpu') !== '0';
   const SHEET_W = 1024, SHEET_H = 512, POSE_FLOATS = 19;
-  function poseDrawer(gl, tex, side) {
+  const posePrograms = new WeakMap();   // one per context: sheets come and go during a stream
+  function poseProgram(gl) {
+    if (posePrograms.has(gl)) return posePrograms.get(gl);
     const shader = (type, src) => { const o = gl.createShader(type); gl.shaderSource(o, src); gl.compileShader(o); return o; };
     const prog = gl.createProgram();
     gl.attachShader(prog, shader(gl.VERTEX_SHADER, `#version 300 es
@@ -350,8 +353,15 @@
         color=sum*op/float(span*span);
       }`));
     gl.linkProgram(prog);
-    if (!gl.getProgramParameter(prog, gl.LINK_STATUS)) { console.warn('[gl-emotes] pose program', gl.getProgramInfoLog(prog)); return null; }
-    const at = { side: gl.getUniformLocation(prog, 'side'), sheet: gl.getUniformLocation(prog, 'sheet'), span: gl.getUniformLocation(prog, 'span') };
+    if (!gl.getProgramParameter(prog, gl.LINK_STATUS)) { console.warn('[gl-emotes] pose program', gl.getProgramInfoLog(prog)); posePrograms.set(gl, null); return null; }
+    const made = { prog, side: gl.getUniformLocation(prog, 'side'), sheet: gl.getUniformLocation(prog, 'sheet'), span: gl.getUniformLocation(prog, 'span') };
+    posePrograms.set(gl, made);
+    return made;
+  }
+  function poseDrawer(gl, tex, side) {
+    const at = poseProgram(gl);
+    if (!at) return null;
+    const { prog } = at;
     const keep = { prog: gl.getParameter(gl.CURRENT_PROGRAM), vao: gl.getParameter(gl.VERTEX_ARRAY_BINDING), buf: gl.getParameter(gl.ARRAY_BUFFER_BINDING),
       fb: gl.getParameter(gl.DRAW_FRAMEBUFFER_BINDING), tex: gl.getParameter(gl.TEXTURE_BINDING_2D) };
     const sheet = gl.createTexture();
@@ -382,7 +392,7 @@
     gl.bindFramebuffer(gl.DRAW_FRAMEBUFFER, keep.fb); gl.bindTexture(gl.TEXTURE_2D, keep.tex);
     const pixels = new Uint8Array(SHEET_W * SHEET_H * 4), CAPS = [gl.DEPTH_TEST, gl.BLEND, gl.SCISSOR_TEST, gl.CULL_FACE, gl.STENCIL_TEST];
     let data = new Float32Array(POSE_FLOATS * 64);
-    const free = () => { for (const fb of targets) gl.deleteFramebuffer(fb); gl.deleteTexture(sheet); gl.deleteBuffer(buffer); gl.deleteVertexArray(vao); gl.deleteProgram(prog); };
+    const free = () => { for (const fb of targets) gl.deleteFramebuffer(fb); gl.deleteTexture(sheet); gl.deleteBuffer(buffer); gl.deleteVertexArray(vao); };
     if (!ok) { free(); return null; }
     // poses: iterable of {cell, native: {w, h, bytes}, mx, my, clip, op}. Restores every binding it changes (asking for the
     // viewport or color mask would wait for the GPU process: callers draw to the whole canvas with every channel on).

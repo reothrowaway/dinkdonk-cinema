@@ -67,7 +67,8 @@ function stubTrim(root,worldZ){
   root.traverse(o=>{
     const e=o.matrixWorld.elements;
     if(!o.isMesh||e[0]!==1||e[5]!==1||e[10]!==1||e[4]||e[8]||e[1]||e[9]||e[2]||e[6])return;
-    const clip=clipAt(o.geometry,worldZ-e[14]);
+    const full=o.userData.fullGeometry||o.geometry;   // (three-cut.js may have its shorter copy mounted)
+    const clip=clipAt(full,worldZ-e[14]);
     if(!clip)return;
     let patch=null;
     if(clip.extra){
@@ -76,7 +77,7 @@ function stubTrim(root,worldZ){
       patch.visible=false;
       o.add(patch);
     }
-    list.push([o,o.geometry,clip.trimmed,patch]);
+    list.push([o,full,clip.trimmed,patch]);
   });
   let on=false;
   const set=value=>{

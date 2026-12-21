@@ -966,14 +966,14 @@ export async function createThreeWorld({canvas,q,fail,art,shots,traffic,sirens,w
     const later=()=>new Promise(r=>setTimeout(r,500)),url=new URL('shared/room-cut.bin',document.baseURI);
     while(!lost&&!lobbyRoot.getObjectByName('Cloud shell'))await later();
     if(lost)return;
-    cuts.lobby=roomCut(lobbyRoot,'lobby',url,()=>lost);
+    cuts.lobby=roomCut(lobbyRoot,'lobby',url,()=>lost,prime);
     while(!lost&&flight&&!flight.hallReady)await later();
     await hallWarm;
     const room=audRoot.getObjectByName('RoomCamera');
     if(lost||!room||!flight)return;
     audRoot.updateMatrixWorld(true);
-    axes.aud=room.matrixWorld;
-    cuts.aud=roomCut(audRoot,'aud',url,()=>lost);
+    axes.aud=room.matrixWorld.clone();
+    cuts.aud=roomCut(audRoot,'aud',url,()=>lost,prime);
   })();
   const hallScale=audRoot.getObjectByName('RoomCamera')?.projectionMatrix.elements[5];
   let previousFade;
@@ -1016,14 +1016,16 @@ export async function createThreeWorld({canvas,q,fail,art,shots,traffic,sirens,w
     if(canvas.width!==w||canvas.height!==h)renderer.setSize(w,h,false);
     if(aud){pass(scene,camera,true,uniforms.down.value);return;}
     lights?.update(t,camera);
+    // Both every frame: around the doorway a flight draws both rooms, from a camera that turns.
+    const still=!!flight&&!flight.direction&&!flight.approach;
+    cuts.lobby?.set(still&&flight.part==='lobby'&&cam.z>=.995&&along(camera,axes.lobby));
+    cuts.aud?.set(still&&flight.part==='aud'&&along(camera,axes.aud));
     if(flight?.inHall){
-      cuts.aud?.set(flight.part==='aud'&&!flight.direction&&along(camera,axes.aud));
       pass(scene,camera,true,uniforms.down.value,flight.stops,flight.part);
       return;
     }
     const approach=flight?.approach;
     const opacity=approach||controls.manual?1:cam.mqa??1;
-    cuts.lobby?.set(!approach&&!flight?.direction&&cam.z>=.995&&along(camera,axes.lobby));
     winter?.(h,opacity,flight?.row);
     stepDoors(approach);driveTraffic?.(t,approach);snow.update(t,h,approach?camera.position.z:null);
     if(opacity!==previousFade){

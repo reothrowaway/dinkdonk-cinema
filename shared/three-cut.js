@@ -39,7 +39,7 @@ export function signature(o,root){
 }
 
 let file=null;   // both rooms are in it
-export function roomCut(root,room,url,lost){
+export function roomCut(root,room,url,lost,prime){
   const swaps=[];
   let on=false,state='loading';
   async function load(){
@@ -49,16 +49,14 @@ export function roomCut(root,room,url,lost){
     if(version!==2)throw Error('version '+version);
     root.updateMatrixWorld(true);
     const list=candidates(root,room),byKey=new Map(meshes.map(m=>[m.key,m]));
-    const pairs=list.map(o=>[o,byKey.get(signature(o,root))]);
+    const pairs=list.map(o=>[o,byKey.get(signature(o,root)),o.geometry]);
     const strange=pairs.filter(([o,m])=>!m||m.n*3!==o.geometry.index.count);
     if(strange.length||list.length!==meshes.length)
       throw Error(`${strange.length} of ${list.length} meshes differ from the file (${meshes.length}), run roxy3d/tools/room-cut.mjs`);
-    // One mesh a frame, so neither the loop nor the upload of its index shows.
-    for(const [o,m] of pairs){
+    // One mesh a frame, uploaded in a 1x1 draw (prime), so neither the loop nor the first switch shows.
+    for(const [o,m,full] of pairs){
       if(m.keep===m.n)continue;
-      await new Promise(r=>requestAnimationFrame(r));
-      if(lost())return;
-      const full=o.geometry,ix=full.index.array,Type=ix.constructor,keep=new Type(m.keep*3);
+      const ix=full.index.array,Type=ix.constructor,keep=new Type(m.keep*3);
       let n=0;
       for(let t=0;t<m.n;t++){
         const at=m.at+t;
@@ -68,13 +66,15 @@ export function roomCut(root,room,url,lost){
       for(const [name,a] of Object.entries(full.attributes))cut.setAttribute(name,a);
       cut.setIndex(new T.BufferAttribute(keep,1));
       cut.boundingBox=full.boundingBox;cut.boundingSphere=full.boundingSphere;
+      await prime([[o,cut]]);
+      if(lost())return;
       o.userData.fullGeometry=full;
       swaps.push({o,full,cut});
       if(on&&o.geometry===full)o.geometry=cut;
     }
     state='ready';
   }
-  load().catch(error=>{state='off';console.warn('[three-cut] '+room+' drawn in full:',error.message);});
+  load().catch(error=>{state='off';file=null;console.warn('[three-cut] '+room+' drawn in full:',error.message);});
   const set=value=>{
     if(value===on)return;
     on=value;
