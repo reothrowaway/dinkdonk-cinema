@@ -6200,6 +6200,19 @@ No shared code edits, speed tests, commit or deployment.
   Real chat, wide and two 4× stills, weather fade, six syntax checks, diff, package build and ZIP hashes passed. QA stopped.
   No speed tests, commits or deployment. Ready for Claude's review.
 
+- 20 Dec 2026 (Claude, queue 109 City view started on the owner's "Start"): branch city/view, worktree
+  ../standby-city. Camera done (80132dd5): Lobby card toggle "City view" (settings key cityview, ?city=1, ?cityz=),
+  the camera pulls back to 1/3.6 of the wide shot's height over ~3-4 s and holds; follows, shows and poll zooms
+  don't move it; startFollow is blocked while it is on; off = back to the wide shot. Checked on 18775 with a scratch
+  relay and real chat: on 0.278, off back to 0.998, no new page errors; bubbles stay full size. Stills in
+  roxy3d/city109/cam/ (local). Astra job 97 (blockout of the city, brief ASTRA-97-city-view-blockout.md) runs in
+  the same worktree, Codex session 01a29576-d613-7200-9db6-1d277c933fde. Not on main, not shipped.
+- 20 Dec 2026 (Claude, queue 109): owner zoom 0.14 ("that size looks fine"), bubbles hidden in City view (eb3d585a);
+  Astra's first labelled blockout committed on city/view (1685f0e9, ?cityblock=1, one instanced mesh, 53,736 tris).
+  Opus review taken (seams, no tall buildings on the camera side, districts by seeded rules, wide pixel diff; wider
+  streets only in the residential part). Round 2 (owner: downtown top right, residential bottom, rest unchanged)
+  resumed in the same Codex session.
+
 ## 21 Dec 2026 · One place: screen door 1 leads into the auditorium (Claude, join-rooms session)
 
 Owner asked (via the session that started this one) for the lobby and auditorium to be one connected place behind
@@ -6443,3 +6456,11 @@ screen door 1. He saw a drawing first, then said "You can start", and picked opt
   both camera directions. All 432 room draws matched, peak difference 1/255.
   No console or request errors. Syntax and diff checks passed. QA stopped and
   relay scratch removed. No commits or deployment.
+
+## 21 Dec 2026 - Claude: City view shipped (queue 109)
+
+- Owner "ship it". main merged into city/view again (door 1 join, queue 121 Blizzard brightness; only PROGRESS
+  conflicted), checked on 18775 with real chat (lobby wide unchanged, City view on 0.14, bubbles hidden, back 0.998,
+  no page errors besides the owner's 18765 relay being off), then main fast-forwarded to city/view (ce41b9c5).
+  Live-file backups: backups/city-view-ship-21dec2026/. Perf results: roxy3d/three/p82/RESULTS-city109.md (local).
+

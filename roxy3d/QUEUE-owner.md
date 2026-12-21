@@ -653,6 +653,10 @@ onto real walls; ripples read as ring outlines in a still - check they stay soft
     you can also add a flying saucer, the same one as in sim city 4 would be nice. Also the way cars look and stuff".
     Round 10: Astra. SimCity 4 is a look/liveliness reference only; the saucer and cars are our own designs in that
     spirit (no copied game art in a public repo).
+    STATUS 21 Dec 2026 (Claude): owner "ship it" -> LIVE: city/view merged into main (Blue Hour city, lobby-matched
+    windows, lamps, traffic, towers, signs, billboards, cinema roof, matched streets, planes, helicopter, ?ufo=1 saucer);
+    the city is built and warmed behind the loading card (?citypre=0 = lazy). City view 10.9 ms GPU/frame vs wide 12.6.
+    Next: perf passes for the lobby and City view (owner).
     STATUS 20 Dec 2026 (Claude): 103, 104, 105, 107 and 108 LIVE everywhere; 106 built but not proven (branch
     wip/owner-106-pathing); 102 waits until the others are final.
     STATUS 20 Dec 2026 later (Claude): 106 shipped as built on the owner's word ("just ship it ... I'll check how it
