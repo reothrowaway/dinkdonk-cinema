@@ -6577,3 +6577,9 @@ screen door 1. He saw a drawing first, then said "You can start", and picked opt
   rebuilt (sha256 fab536c23c0b6fe8...) and smoke-tested fresh: Snow lobby revealed in 10 s (24-32 s in earlier zip runs today),
   City view on/off, auditorium 113 seated, no errors.
 
+
+## 21 Dec 2026 - Astra job 104 · Joined room loading
+
+- perf/loading-104 at b91d0120. [Notes and research](NOTES-104-loading.md) and [local timelines, ranked options and stills](three/p82/RESULTS-104-loading.md). 30 muted 1440p Edge visits with real chat through the packaged relay. The owner relay was offline. Both weather settings and entry rooms, fresh profiles and warm visits. All reached the requested room with 118 seated, no console errors or partial reveals.
+- Original matrix 31.55–38.05 s cold and 18.16–25.76 s warm. 189 of 373 manifest files by reveal, 318.75 MB cold and 121.22 MB warm. The lobby GLB transferred again. Warm material binding still took 9.0–12.4 s. Both links prepare the lobby first. Consider an auditorium-first path with immediate cut and recovery checks.
+- Wider Basis queue results changed direction on repeat. Fewer hidden simulation updates saved main-thread work but did not reliably shorten reveal. Board peaks 4890 MiB original, 4965 wider, 4952 paced, other apps included. Both trials archived under three/p82/out/job104 and removed from runtime. No art edits, commits or shipping. QA ports cleared.
