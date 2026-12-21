@@ -901,6 +901,13 @@ export async function createThreeWorld({canvas,q,fail,art,shots,traffic,sirens,w
       await new Promise(r=>requestAnimationFrame(r));
     }
   }
+  // City preloads behind the loading card. Compiling its shaders alone
+  // leaves instance bounds, buffer uploads and program checks for the
+  // first pull. Prime the hidden group in the same tiny target as the hall.
+  async function warm(scene,camera,root){
+    await pass.warm(scene,camera,root);
+    if(!root.visible)await prime([root]);
+  }
   const flight=aud||preview?null:flightRig({url,library,hall,audUrl,lobbyRoot,stage,camera,controls,split:splitDetail,
     prime:q.get('hallwarm')!=='0'?prime:null});
   // Warm the auditorium before the first flight (perf run 92, 20 Dec 2026): it stays hidden until the flight enters
@@ -1003,5 +1010,5 @@ export async function createThreeWorld({canvas,q,fail,art,shots,traffic,sirens,w
     get snowVisible(){return snow?.visible&&!flight?.inHall;},
     get blizzard(){return snow?.blizzard||0;},
     drawSnow(){snow.draw(renderer,camera);},
-    camera,renderer,controls,draw,warm:pass.warm,update:flight?.update??controls?.update,get lost(){return lost;}};
+    camera,renderer,controls,draw,warm:pass.warm&&warm,update:flight?.update??controls?.update,get lost(){return lost;}};
 }

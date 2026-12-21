@@ -5,14 +5,16 @@ import {snowRelief} from './three-snow.js';
 // The winter export batches the sky shell, distant facades and oversize
 // multiplex roof with the shop fronts. Keep a second index for the pullback.
 // The original buffers stay available for the wide shot and the flight.
-function backdrop(root) {
-  const swaps = [];
+function* backdrop(root) {
+  const swaps = [], meshes = [];
   root.getObjectByName('Static')?.traverse(o => {
-    if (!o.isMesh || !o.geometry.index) return;
-    const g = o.geometry, original = g.index;
+    if (o.isMesh && o.geometry.index) meshes.push(o.geometry);
+  });
+  for (const g of meshes) {
+    const original = g.index;
     if (!g.boundingBox) g.computeBoundingBox();
     const {min, max} = g.boundingBox;
-    if (min.x > -7.6 && min.z > -9.6 && max.x < 15 && max.z < 22) return;
+    if (min.x > -7.6 && min.z > -9.6 && max.x < 15 && max.z < 22) continue;
     const p = g.attributes.position, indices = original.array;
     function outside(i) {
       const x = p.getX(i), z = p.getZ(i);
@@ -21,17 +23,26 @@ function backdrop(root) {
         (x > 15 && z < -.1 && p.getY(i) > 2.9);
     }
     let keep, n = 0;
-    for (let i = 0; i < indices.length; i += 3) {
-      const a = indices[i], b = indices[i+1], c = indices[i+2];
-      if (outside(a) || outside(b) || outside(c)) {
-        keep ??= indices.slice();
-        continue;
+    // Keep the triangle loop in a regular function so it can run at full
+    // speed even when a pull needs to finish the remaining chunks at once.
+    function cut(start, end) {
+      for (let i = start; i < end; i += 3) {
+        const a = indices[i], b = indices[i+1], c = indices[i+2];
+        if (outside(a) || outside(b) || outside(c)) {
+          keep ??= indices.slice();
+          continue;
+        }
+        if (keep) { keep[n] = a; keep[n+1] = b; keep[n+2] = c; }
+        n += 3;
       }
-      if (keep) { keep[n] = a; keep[n+1] = b; keep[n+2] = c; }
-      n += 3;
+    }
+    const chunk = 3 * 8192;
+    for (let i = 0; i < indices.length; i += chunk) {
+      yield;
+      cut(i, Math.min(i + chunk, indices.length));
     }
     if (keep) swaps.push({g, original, city: new T.BufferAttribute(keep.subarray(0,n), 1)});
-  });
+  }
   return on => {
     for (const {g, original, city} of swaps) g.setIndex(on ? city : original);
   };
@@ -1879,6 +1890,8 @@ function district(lights) {
   box(-12,-260,23,-1,.055,road);
   box(-12,16.35,23,260,.055,road);
 
+  const roadCount=boxes.length;
+
   // Cinema parcel, retained neighbors, low cross-street infill and rear service lane.
   box(-15,-15,25,-1,.12,curb,.06);
   box(-15,-1,-12,10.6,.12,curb,.06);
@@ -2298,13 +2311,18 @@ function district(lights) {
   for (const [name,g,instances] of [['Blocks',new T.BoxGeometry(),boxes],['Gables',gable(),roofs],['Firs',fir(),trees],['Bare trees',bareTree(),branches]]) {
     const mesh = new T.InstancedMesh(g,material,instances.length);
     const styles=new Float32Array(instances.length*2);
+    let front=0,back=instances.length;
     instances.forEach(([x,z,r,b,top,color,base,turned,kind],i) => {
       // Rotate the ridge a quarter turn while keeping the same footprint.
       if (turned) matrix.set(0,0,r-x,0, 0,top-base,0,0, z-b,0,0,0, 0,0,0,1);
       else matrix.makeScale(r-x,top-base,b-z);
-      mesh.setMatrixAt(i,matrix.setPosition((x+r)/2,(top+base)/2,(z+b)/2));
-      styles[i*2]=kind??(instances===trees?11:4);
-      styles[i*2+1]=(instances===boxes && i>=originalCount) ? .5 : sample();
+      // Draw sidewalks and streets after their occluders, deepest slab
+      // last. Keep each seeded finish paired with its original transform.
+      const ground=instances===boxes && (i<roadCount || color===curb);
+      const slot=ground?--back:front++;
+      mesh.setMatrixAt(slot,matrix.setPosition((x+r)/2,(top+base)/2,(z+b)/2));
+      styles[slot*2]=kind??(instances===trees?11:4);
+      styles[slot*2+1]=(instances===boxes && i>=originalCount) ? .5 : sample();
     });
     g.setAttribute('finish',new T.InstancedBufferAttribute(styles,2));
     mesh.name = name;
@@ -2500,7 +2518,16 @@ export function mountCity(room) {
   room.lobbyRoot.addEventListener('childadded',windowsAdded);
   windowsAdded({child:room.lobbyRoot.getObjectByName('LivingWindows')});
   const draw = room.draw, sync=bindWeather(room,city);
-  let swap, shell;
+  // The flight rig adds Cloud shell after splitting the static indices.
+  // Build our separate cut over successive frames from those final buffers.
+  // An early pull can still finish immediately, even before the split.
+  let swap, cutting, shell=room.lobbyRoot.getObjectByName('Cloud shell');
+  if(!shell)room.lobbyRoot.addEventListener('childadded',function ready({child}){
+    if(child.name!=='Cloud shell')return;
+    room.lobbyRoot.removeEventListener('childadded',ready);
+    shell=child;
+    swap=cutting=null;
+  });
   room.draw = (cam,scale,t) => {
     if(panes)warmPanes();
     const on = cam.z < .995 && !room.controls.manual && (!room.flight ||
@@ -2509,6 +2536,14 @@ export function mountCity(room) {
     skyStep(on,cam.z,t);
     roof.visible = on && cam.z<.42;
     sync();
+    if(!swap && (shell || on)){
+      cutting ??= backdrop(room.lobbyRoot);
+      const until=performance.now()+1;
+      do {
+        const step=cutting.next();
+        if(step.done){swap=step.value;cutting=null;break;}
+      } while(on || performance.now()<until);
+    }
     if(!on)return draw(cam,scale,t);
     city.userData.zoom=cam.z;
     u.clock.value=t*.001;
@@ -2516,14 +2551,7 @@ export function mountCity(room) {
     // The camera eases toward .08. Finish the fade as it rounds to .080.
     u.streetDetail.value=T.MathUtils.smoothstep(cam.z,.0805,.10);
     u.reveal.value=T.MathUtils.smoothstep(1-cam.z,0,.26);
-    // The flight rig extracts the sky sphere asynchronously. At the far
-    // slider stop the camera is outside it. Let the rig split the original
-    // indices between frames, then rebuild the cut once the split is ready.
-    const sky=shell ?? room.lobbyRoot.getObjectByName('Cloud shell');
-    if(!swap || sky!==shell){
-      swap=backdrop(room.lobbyRoot);
-      shell=sky;
-    }
+    const sky=shell;
     const visible=sky?.visible;
     if(sky)sky.visible=false;
     swap(true);
