@@ -6508,3 +6508,10 @@ screen door 1. He saw a drawing first, then said "You can start", and picked opt
   rebuilt (sha256 0ad302d2b54c3456...) and smoke-tested fresh (City view on/off, auditorium 86 seated, no errors).
 - Next: Astra job 101 (queue 122, 123: Blizzard falling snow back and ~50% stronger, softer wind-carved ripples).
 
+## 21 Dec 2026 - Astra job 102 · Blizzard City view, queue 125
+
+- `standby-b125`, `blizzard/125` at `beee4a53`. In `shared/three-city.js` the storm cover fades onto the retained shop roofs, rear block, lots and street. Restored haze and falling snow across the closed roof, cooled the brick and kept the neon and warm entrance. Lighter Snowstorm treatment. Left job 101's `shared/three-snow.js` alone.
+- [Blizzard 0.14](city109/job102/01-blizzard-014-pair.png) · [0.35](city109/job102/02-blizzard-035-pair.png) · [Snowstorm](city109/job102/03-snowstorm-pair.png) · [Snow](city109/job102/04-snow-pair.png) · [Wide diff](city109/job102/05-wide-diff.png) · [Details](NOTES-102.md#astra-job-102--21-dec-2026--blizzard-city-view-queue-125). Images local only.
+- Muted headless Edge, 44 people from real chat, no final page or console errors. Wide and 2.5× had 216 and 689 one-level pixel differences, versus 179 and 664 repeating the original. Snow had one. No visible difference, exact equality unverified. Checked the pull at 0.60 and 0.45. QA PIDs and ports 18785–18787 cleared.
+- Look only. One local depth-sampling draw and more existing flakes visible over the roof. Check density with job 101 before shipping. No timing, commit, merge or deployment.
+
