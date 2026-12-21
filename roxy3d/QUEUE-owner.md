@@ -751,3 +751,6 @@ onto real walls; ripples read as ring outlines in a still - check they stay soft
     shader warm-up (3), native GPU-compressed texture alternatives (4, changes art files: approved, staged pack with
     SHA-256 manifest, backup, promote), and the small ones (6-12) that measure a gain. Astra job 105.
 
+    STATUS 21 Dec 2026 (Claude): Astra job 105 done, owner "Ship everywhere" -> LIVE everywhere (main 7da03140): BC7
+    texture copies (2-4), scenery prepared during the shader warm-up, City view built after the room appears. First
+    visit 37.2 -> 26.1 s, repeat visit 22.2 -> 13.2 s (medians, 24 matched pairs). Auditorium-first path not built.

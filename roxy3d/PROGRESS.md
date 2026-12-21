@@ -6590,3 +6590,21 @@ screen door 1. He saw a drawing first, then said "You can start", and picked opt
 - 96 muted 1440p Edge visits with real DGG chat on the QA relay, Snow and Blizzard, lobby and direct auditorium. Retained completed visits and replaced the interrupted ns32l pair. No partial reveals or console errors. The combined build won all 24 matched pairs. Median reveal fell from 37.15 to 26.05 s cold and 22.21 to 13.18 s warm. No obvious visual regression. The unchanged and [staged manifests](native105/SHA256SUMS) passed. With BPTC hidden, Edge used Basis without native requests.
 - The 179 additional KTX2 files, index and manifest cost 189,748,409 bytes on disk with fallbacks retained. Cold texture transfer rose 9,543,904 bytes. Resident maps held at 1,117,155,552 bytes. Temporary bitmap estimate 172 MB. Peak board use rose from 4,909 to 5,236 MiB including other programs.
 - An immediate Blizzard switch skipped idle waits but held wide for 4.30 s cold and 2.02 s warm while preparation finished. No shader links during either final move. Worst RAF gaps 26.8 and 26.9 ms, with a warm GL submission gap of 84.6 ms. The earlier 21 ms worst frame remains unconfirmed. Review before promotion. Local staging and results are ignored. No live pack changes, commits or shipping. QA browsers, server and relay stopped and ports 18780–18784 clear.
+
+## 21 Dec 2026 - Claude: faster loading shipped (Astra job 105, queue 127)
+
+- Owner "Ship everywhere". Astra's Codex session 01a299f0-9c53-7a13-8349-7f10d6f98240 was cut off at 19:40 and resumed.
+  Shipped: BC7 copies of the 179 textures, scenery prepared during the shader warm-up, City view built after the
+  room appears. Medians over 24 matched pairs: first visit 37.2 -> 26.1 s, repeat 22.2 -> 13.2 s.
+- `package/art.js` now also verifies `package/native-bc7.sha256` (180 files, `roxy3d/native105/`) for both builds, and
+  checks that every KTX2 map has its BC7 copy. When a KTX2 file changes, rerun `roxy3d/tools/stage-bc7-105.cjs` into a
+  fresh folder and update that manifest. `native105/SHA256SUMS` stays local.
+- Checked on the real page with real chat (uncapped, 1440p): all 179 maps from the new set, no errors, auditorium 131
+  seated cold and warm. Blizzard City view, settled: starts in 0.1 s, ~15 ms GPU/frame (46% at 30 fps).
+  Switched on right as the room appears it starts 1.2-4.1 s later.
+- Open, older than this change (main 53b37df4 does it too): the first car that drives past compiles its material
+  (`Mesh < Group < Car`, MeshStandardMaterial) on its first draw, which cost one 66 ms frame when it fell in a zoom.
+- Shipped: main 7da03140 (backups/loading-105-21dec2026/), hosted deployed and all 1,749 files match by SHA-256, zip
+  rebuilt (795 MB, was 606; sha256 7bdb464ba7a256d4...) and smoke-tested fresh: City view on/off, auditorium 117 seated,
+  no errors. Back to back in fresh browsers the zip revealed in 29.3 s, live in 29.5 and 32.8 s. Zip runs a few minutes
+  earlier took 30-49 s with movie posters timing out; the PC was busy then (the live build took 41 s in between).
