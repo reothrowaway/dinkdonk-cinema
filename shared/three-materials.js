@@ -134,14 +134,34 @@ export function materialLibrary(renderer,glbUrl){
   const base=new URL('roxy3d/three/',document.baseURI).href;
   const index=fetch(new URL('../three-ktx2.json',base),{cache:'no-store',signal:AbortSignal.timeout(4000)})
     .then(r=>r.ok?r.json():null).then(m=>m?.version===1?m.maps:null).catch(()=>null);
+  // The staged pack is indexed by the exact Basis payload it replaces.
+  // One capability check and index request, no per-map discovery requests.
+  const nativeBase=new URL('../native105/',base);
+  const nativeIndex=renderer.extensions.has('EXT_texture_compression_bptc') ?
+    fetch(new URL('index.json',nativeBase),{cache:'no-store',signal:AbortSignal.timeout(4000)})
+      .then(r=>r.ok?r.json():null).then(m=>m?.version===1?m.maps:null).catch(()=>null) : null;
   async function sidecar(url,space,packed){
     if(!url.startsWith(base))return null;
     const key=url.slice(base.length),entry=(await index)?.[key];
     if(!entry||entry.file!==key.replace(/\.png$/,'.ktx2')||
        entry.tf!==(space===T.SRGBColorSpace?'srgb':'linear')||packed!==(entry.levels===1))return null;
+    const matches=tex=>tex.image.width===entry.width&&tex.image.height===entry.height&&tex.mipmaps.length===entry.levels;
+    const native=(await nativeIndex)?.[entry.sha256];
+    if(typeof native==='string'&&/^[a-f0-9]{64}\.ktx2$/.test(native)){
+      try{
+        const res=await fetch(new URL(native,nativeBase),{signal:AbortSignal.timeout(15000)});
+        if(!res.ok)throw Error('Missing native texture');
+        const buffer=await res.arrayBuffer();
+        const tex=await new Promise((resolve,reject)=>ktx.parse(buffer,resolve,reject));
+        if(matches(tex)&&tex.format===T.RGBA_BPTC_Format&&
+           tex.mipmaps.every(m=>m.data.byteLength===16*Math.ceil(m.width/4)*Math.ceil(m.height/4)))return tex;
+        tex.dispose();
+        throw Error('Unexpected BC7 format or size');
+      }catch(error){console.warn('Using Basis for '+key,error);}
+    }
     try{
       const tex=await ktx.loadAsync(base+entry.file);
-      if(tex.image.width===entry.width&&tex.image.height===entry.height&&tex.mipmaps.length===entry.levels)return tex;
+      if(matches(tex))return tex;
       tex.dispose();
       throw Error('Unexpected image dimensions or mip count');
     }catch(error){

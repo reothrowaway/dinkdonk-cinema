@@ -38,7 +38,8 @@ message visible. Old plate and fallback options cannot switch renderers.
 ## Art loading
 
 Run `git lfs pull` for the lobby model. `package/three-v1.sha256` covers the model pack and paired
-PNG/KTX2 textures. `package/art.js` separately selects support files at their original paths.
+PNG/KTX2 textures. Where the graphics card reads BC7, `three-materials.js` loads the ready-made copies in
+`roxy3d/native105/` (`package/native-bc7.sha256`) instead, and falls back to KTX2, then PNG. `package/art.js` separately selects support files at their original paths.
 `out10x9/manifest.json` supplies layout, routes and animation data. The marquee, poster and prop
 JSONs extend it. Keep the 1x and 2x sprites for zoom changes, traffic variants, doors and occasional events.
 The loading card waits for the world and auditorium. A context recovery reloads the same URL with the last

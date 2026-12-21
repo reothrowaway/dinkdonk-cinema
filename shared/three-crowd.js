@@ -5,7 +5,38 @@ import * as T from 'three';
 import {floor} from './three-model.js';
 import {faceBank} from './three-faces.js';
 import {createLobbyAtlas} from './gl-lobby-emotes.js';
-import {createScenery} from './three-scenery.js';
+import {createScenery,prepareScenery} from './three-scenery.js';
+
+// Fetch and decode while the HDR programs compile. No GL calls or atlas
+// writes until createLobbyWorld owns the context again.
+export function prepareLobby(scene,lights){
+  const {art}=scene;
+  async function bitmap(url){
+    const r=await fetch(url);
+    if(!r.ok)throw Error(url);
+    return createImageBitmap(await r.blob(),{premultiplyAlpha:'none',colorSpaceConversion:'none'});
+  }
+  async function fixtures(){
+    const sprites=[];
+    const extra=[...Object.values(art.items),...['open','wet','fold','inside_out'].flatMap(k=>Object.values(art.umbrella?.[k]||{}))];
+    for(const spec of extra){
+      const s={pack:scene.pack,file:spec.file_2x,w:spec.w||spec.frame_width,h:spec.h||spec.frame_height,spec};
+      sprites.push(s);
+    }
+    sprites.sort((a,b)=>b.h*(b.spec?.rows||1)-a.h*(a.spec?.rows||1));
+    for(let i=0;i<sprites.length;i+=3){
+      await Promise.all(sprites.slice(i,i+3).map(async s=>{
+        s.bitmap=await bitmap('roxy3d/'+s.pack+'/'+s.file);
+      }));
+    }
+    return sprites;
+  }
+  scene.fixtures=fixtures();
+  scene.scenery=prepareScenery(scene,lights);
+  // Observe early rejections now. The normal startup awaits propagate them.
+  scene.fixtures.catch(()=>{});
+  scene.scenery.catch(()=>{});
+}
 
 export async function createLobbyWorld({room,art,world,lights,attach,held,grip,fail,scene}){
   const {renderer,camera,controls}=room;
@@ -177,25 +208,15 @@ export async function createLobbyWorld({room,art,world,lights,attach,held,grip,f
     for(const w of actors)w.glPrevious=null;
   }
 
-  async function bitmap(url){
-    const r=await fetch(url);
-    if(!r.ok)throw Error(url);
-    return createImageBitmap(await r.blob(),{premultiplyAlpha:'none',colorSpaceConversion:'none'});
-  }
+  if(!scene.fixtures)prepareLobby(scene,room.lights);
   let fixtureBytes=0;
   async function loadProps(){
-    const sprites=[];
-    const extra=[...Object.values(art.items),...['open','wet','fold','inside_out'].flatMap(k=>Object.values(art.umbrella?.[k]||{}))];
-    for(const spec of extra){
-      const s={pack:scene.pack,file:spec.file_2x,w:spec.w||spec.frame_width,h:spec.h||spec.frame_height,spec};
-      sprites.push(s);
-      images.set(spec,s);
-    }
-    sprites.sort((a,b)=>b.h*(b.spec?.rows||1)-a.h*(a.spec?.rows||1));
+    const sprites=await scene.fixtures;
+    for(const s of sprites)images.set(s.spec,s);
     const size=4096, sheet=new OffscreenCanvas(size,size), ctx=sheet.getContext('2d');
     let x=2,y=2,row=0;
     for(const s of sprites){
-      const b=await bitmap('roxy3d/'+s.pack+'/'+s.file);
+      const b=s.bitmap;delete s.bitmap;
       if(x+b.width+2>size){y+=row+4;row=0;x=2}
       if(y+b.height+2>size)throw Error('fixture atlas overflow');
       ctx.drawImage(b,x,y);

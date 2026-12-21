@@ -631,17 +631,46 @@
   let localView;
   let windowEpoch = Date.now() - performance.now();
   let threeWorld = null, pendingFlight = null, hall = null;
-  // City view (queue 109): the city (shared/three-city.js) is built and its shaders compiled behind the loading card,
-  // so the first switch-on doesn't freeze the stream (a lazy first load cost one 0.86 s frame, 21 Dec 2026). It draws
-  // only while the camera is out. ?citypre=0 = load it the first time City view is switched on instead.
-  let cityMount = null;
-  function mountCityView(room = threeWorld) {
-    if (cityMount || !room || room.aud) return cityMount;
-    cityMount = import('./shared/three-city.js').then(m => {
-      m.mountCity(room);
+  // Keep the lobby wide until the hidden geometry and both weather variants
+  // are ready. An early switch wakes the current slice and skips later waits.
+  let cityMount, cityReady = q.get('city') === '1', hurryCity;
+  function mountCityView(room = threeWorld, background = false) {
+    if (!room || room.aud) return;
+    if (!background) hurryCity?.();
+    if (cityMount) return cityMount;
+    let urgent = !background, wake;
+    hurryCity = () => { urgent = true; wake?.(); };
+    function pause() {
+      if (urgent || room.lost) return;
+      return new Promise(resolve => {
+        const done = () => { wake = null; resolve(); };
+        if (window.requestIdleCallback) {
+          const id = requestIdleCallback(done, {timeout:80});
+          wake = () => { cancelIdleCallback(id); done(); };
+        } else {
+          const id = setTimeout(done, 16);
+          wake = () => { clearTimeout(id); done(); };
+        }
+      });
+    }
+    cityMount = (async () => {
+      await pause();
+      const m = await import('./shared/three-city.js');
+      await pause();
+      await m.mountCity(room, pause);
       const city = room.lobbyRoot?.getObjectByName('City blocks');
-      return Promise.resolve(city && room.warm?.(room.scene, room.camera, city)).then(() => room.warmCitySnow?.());
-    }).catch(e => { cityMount = null; console.warn('[cinema-3d] City view city failed to load', e); });
+      if (city && !room.lost) {
+        await pause();
+        await room.warm?.(room.scene, room.camera, city, background ? pause : null);
+        await pause();
+        await room.warmCitySnow?.();
+        // The hall's existing hidden draws can still link programs. Keep
+        // them out of the first move without delaying either room's reveal
+        // or waiting on a missing hall. Explicit City starts remain eager.
+        if (q.get('city') !== '1' && room.flight?.hallReady) await room.hallWarm;
+      }
+      cityReady = true;
+    })().catch(e => { cityMount = null; console.warn('[cinema-3d] City view city failed to load', e); });
     return cityMount;
   }
   const bothRooms = modelRoom && q.get('model') !== 'p1';
@@ -714,6 +743,20 @@
   function revealed() {
     clearTimeout(revealTimer);
     loading = null;
+    // The card still covers the scene for its fade. Pair this with its removal.
+    if (!cityMount && q.get('citypre') !== '0') {
+      const prime = () => mountCityView(threeWorld, true);
+      const card = $('room-loading');
+      if (!card) prime();
+      else {
+        const observer = new MutationObserver(() => {
+          if (card.isConnected) return;
+          observer.disconnect();
+          prime();
+        });
+        observer.observe(card.parentNode, {childList:true});
+      }
+    }
     try { sessionStorage.removeItem('cinema-3d:retries:' + location.pathname + location.search); } catch {}
     panelHint();
   }
@@ -795,31 +838,34 @@
         // Establish the alpha-capable framebuffer before the opaque lobby requests its context.
         $('three-room').getContext('webgl2',{alpha:true,premultipliedAlpha:true,antialias:true,depth:true,powerPreference:'high-performance'});
       }
+      const scene = { art, dir:ART, pack:ART_DIR, winter:XA, gifts:xmasLife.gifts, loops:propLoops, npcs, shots, front:FRONT, box:FRONT_BOX, frontHeight:FRONT_Z,
+        depth, P, marks:glMarks, lights:glPropAlpha, neon:()=>glNeon, lamps:glLamps,
+        leds, signs, poll:()=>pollScreen.img, cloud:()=>fight?.glCloud, props:PROPS, marquee:MARQ, menus:SLOP, stickers:glStickers, wc:glWC,
+        posterReady: (s, on) => {
+          s.posterDone = s.src;
+          s.img.parentElement.classList.toggle('gl-piece', on);
+        },
+        birds:street2.pigeons, gnome, life:lobbyLife, sign:WET_SIGN,
+        effects:glEffects, spills:glSpills, overlays:glOverlays, dipKeys,
+        sky:q.get('sky')!=='0', lifeOn:q.get('life')!=='0',
+        windowTime:()=>(windowEpoch+performance.now())/1000,
+        windowsVisible:()=>!!threeWorld && (!threeWorld.flight || (threeWorld.flight.part==='lobby' && !threeWorld.flight.direction)),
+        plate:()=>'bridge-'+artImgs[0][1].split('/').pop().replace(/(@2x)?\.png$/, ''),
+        world, traffic, police:POLICE, sirens };
       const initRoom = three.createThreeWorld({
+        prepare: lights => mod.prepareLobby(scene,lights),
         canvas:$('three-room'), art, shots, traffic, sirens, weather, dir:ART, plate:artImgs[0][1], q:worldQuery, fail:retryWorld,
         density:()=>Math.max(dpr(),scale*devicePixelRatio*cam.z)
       });
       const room = await initRoom;
-      if (q.get('citypre') !== '0' || q.get('city') === '1') await mountCityView(room);
+      if (q.get('city') === '1') await mountCityView(room);
       const modReady = room?.aud ? {
         gpuBusy:()=>false,visible:()=>false,nameWidth:()=>0,stats:()=>({ready:0,people:0})
       } : mod.createLobbyWorld({room,art,world,camEl,lights:glLights,attach:ATTACH,held:HELD,grip:UMB_GRIP,fail:retryWorld,
-        scene: { art, dir:ART, pack:ART_DIR, winter:XA, gifts:xmasLife.gifts, loops:propLoops, npcs, shots, front:FRONT, box:FRONT_BOX, frontHeight:FRONT_Z,
-          depth, P, marks:glMarks, lights:glPropAlpha, neon:()=>glNeon, lamps:glLamps,
-          leds, signs, poll:()=>pollScreen.img, cloud:()=>fight?.glCloud, props:PROPS, marquee:MARQ, menus:SLOP, stickers:glStickers, wc:glWC,
-          posterReady: (s, on) => {
-            s.posterDone = s.src;
-            s.img.parentElement.classList.toggle('gl-piece', on);
-          },
-          birds:street2.pigeons, gnome, life:lobbyLife, sign:WET_SIGN,
-          effects:glEffects, spills:glSpills, overlays:glOverlays, dipKeys,
-          sky:q.get('sky')!=='0', lifeOn:q.get('life')!=='0',
-          windowTime:()=>(windowEpoch+performance.now())/1000,
-          windowsVisible:()=>!!threeWorld && (!threeWorld.flight || (threeWorld.flight.part==='lobby' && !threeWorld.flight.direction)),
-          plate:()=>'bridge-'+artImgs[0][1].split('/').pop().replace(/(@2x)?\.png$/, ''),
-          world, traffic, police:POLICE, sirens }
+        scene
       });
       [threeWorld,glWorld] = await Promise.all([initRoom,modReady]);
+      if (CITY) mountCityView();
       if (bothRooms) {
         const {connectAuditorium} = await import('./shared/three-aud.js');
         const {connectShots} = await import('./shared/three-shots.js');
@@ -8227,7 +8273,7 @@ void main() {
         }
       }
     }
-    if (CITY && !away) { tx = 960; ty = 540; tz = CITY_Z; }   // City view holds over shows and follows
+    if (CITY && !away) { tx = 960; ty = 540; tz = cityReady ? CITY_Z : WIDE_Z; }   // City view holds over shows and follows
     const stallShot = !CITY && !away && f && f === gag?.shot && gag.arrived === 2;
     cam.stallLift = (cam.stallLift || 0) + ((stallShot ? 1 : 0) - (cam.stallLift || 0)) * (1-Math.exp(-dt*3));
     if (stallShot) {

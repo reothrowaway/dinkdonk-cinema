@@ -52,7 +52,8 @@ function artFiles(standby, fail = message => { throw Error(message); }) {
     if (/^(gnome-|pigeon-fly|soda|nachos|tv-flicker)/.test(key)) sprites(pack + 'items', layer);
   }
   const world = threeArtFiles(standby, fail);
-  const files = [...support, 'roxy3d/loop-peaks.json', ...world, THREE_MANIFEST];
+  const native = nativeArtFiles(standby, fail);
+  const files = [...support, 'roxy3d/loop-peaks.json', ...world, THREE_MANIFEST, ...native, NATIVE_MANIFEST];
   const worldBytes = world.reduce((sum, rel) => sum + fs.statSync(path.join(standby, rel)).size, 0);
   return { files, worldCount: world.length, worldBytes };
 }
@@ -89,4 +90,27 @@ function threeArtFiles(standby, fail = message => { throw Error(message); }) {
   return [...files];
 }
 
-module.exports = { artFiles, threeArtFiles };
+// The same 179 textures as BC7 blocks for graphics cards that read them directly (Astra job 105, 21 Dec 2026).
+// three-materials.js falls back to the Basis files above, so every entry must replace exactly one of them.
+const NATIVE_MANIFEST = 'package/native-bc7.sha256';
+function nativeArtFiles(standby, fail = message => { throw Error(message); }) {
+  const files = new Set();
+  for (const line of fs.readFileSync(path.join(standby, NATIVE_MANIFEST), 'utf8').trimEnd().split(/\r?\n/)) {
+    const match = /^([a-f0-9]{64})  (roxy3d\/native105\/(?:index\.json|([a-f0-9]{64})\.ktx2))$/.exec(line);
+    if (!match || files.has(match[2]) || (match[3] && match[3] !== match[1])) fail('Invalid or duplicate entry in ' + NATIVE_MANIFEST);
+    const [, hash, rel] = match, file = path.join(standby, rel);
+    if (!fs.existsSync(file) || require('node:crypto').createHash('sha256').update(fs.readFileSync(file)).digest('hex') !== hash)
+      fail('Missing or corrupt native texture: ' + rel);
+    files.add(rel);
+  }
+  const index = 'roxy3d/native105/index.json';
+  if (!files.has(index)) fail('Missing native texture index');
+  const {version, maps} = JSON.parse(fs.readFileSync(path.join(standby, index), 'utf8'));
+  const basis = Object.values(JSON.parse(fs.readFileSync(path.join(standby, 'roxy3d/three-ktx2.json'), 'utf8')).maps);
+  if (version !== 1 || files.size !== 180 || Object.keys(maps).length !== basis.length ||
+      basis.some(map => !files.has('roxy3d/native105/' + maps[map.sha256])))
+    fail('Native textures do not match the 3D pack (rerun roxy3d/tools/stage-bc7-105.cjs)');
+  return [...files];
+}
+
+module.exports = { artFiles, threeArtFiles, nativeArtFiles };

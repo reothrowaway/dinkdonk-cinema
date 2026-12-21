@@ -322,7 +322,8 @@ compares the two. Large final renders run on rented cloud GPUs. The workflow is 
 
 ### 3D art
 
-Run `git lfs pull` before starting the world. Both builds verify all 372 files in `package/three-v1.sha256`.
+Run `git lfs pull` before starting the world. Both builds verify all 373 files in `package/three-v1.sha256`
+and the 180 files in `package/native-bc7.sha256` (the same textures, ready for graphics cards that read BC7).
 `package/art.js` also lists the live sprite sheets, camera tracks and the two layouts in `roxy3d/qa11/`.
 The seating plan reads layout 14 and the world and servers read layout 16. Keep their seat IDs in sync.
 

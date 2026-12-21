@@ -26,6 +26,9 @@ __pycache__/
 !/roxy3d/out10x9ps/
 !/roxy3d/out10x9poll/
 !/roxy3d/out10x9items/
+# BC7 copies of the 3D textures, listed in package/native-bc7.sha256.
+!/roxy3d/native105/
+/roxy3d/native105/SHA256SUMS
 !/roxy3d/memes/
 !/roxy3d/tools/
 !/roxy3d/ref/

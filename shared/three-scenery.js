@@ -1,4 +1,63 @@
 import {pollPicture} from './three-poll.js';
+async function bitmap(url,backup){
+  let res=await fetch(url);
+  if(!res.ok&&backup&&backup!==url)res=await fetch(backup);
+  if(!res.ok)throw Error('missing scenery '+url);
+  return createImageBitmap(await res.blob(),{premultiplyAlpha:'premultiply'});
+}
+// Prepare the fixed inventory only. Keep the renderer, dynamic canvases,
+// lights and atlas uploads out of the parallel shader wait.
+export async function prepareScenery(state,lights){
+  const {art,dir}=state,pack=dir.slice(0,-1)+'items/',pollRoot=dir.slice(0,-1)+'poll/';
+  const json=async url=>(await fetch(url)).json();
+  const [bounds,{layers,animation},{render_layers:poll}]=await Promise.all([
+    json('roxy3d/out10bounds/'+state.pack+'-bounds.json'),json(pack+'manifest.json'),json(pollRoot+'manifest.json')
+  ]);
+  const entries=new Map();
+  function add(list){
+    for(const spec of list){
+      if(!spec)continue;
+      const url=spec.url||dir+(spec.file_2x||spec.file);
+      if(!entries.has(url))entries.set(url,{specs:[],backup:spec.file&&dir+spec.file,snowman:spec===state.winter.snow?.specs.up});
+      entries.get(url).specs.push(spec);
+    }
+  }
+  add([...Object.values(art.cat||{}).filter(s=>s.file),
+    art.items.wet_print]);
+  const spray=[];
+  for(const dirs of Object.values(art.vehicles||{}))for(const v of Object.values(dirs))spray.push(v.spray,v.wake);
+  add([...spray,art.puddle_splash,...Object.values(art.tyre_spray||{})].filter(s=>s?.file));
+  const gnomes=[];
+  const itemList=[];
+  for(const [key,p] of Object.entries(layers)){
+    if(!/^(?:gnome-|pigeon-fly|soda|nachos|tv-flicker)/.test(key))continue;
+    [p.x,p.y,p.w,p.h]=p.rect;
+    [p.columns,p.rows]=p.grid||[1,1];
+    p.url=pack+(p.file_2x||p.file);
+    itemList.push(p);
+    if(p.spot)gnomes.push(p);
+  }
+  const wc=art.wc_indicator;
+  add([...itemList,wc?.occupied,wc?.vacant,state.sign].filter(Boolean));
+  for(const p of poll)p.url=pollRoot+p.file_2x;
+  add(poll.filter(p=>!p.name.startsWith('hold_')));
+  const patches=state.overlays.filter(o=>!lights||(!o.dip&&o.layers[0]?.kind!=='window'));
+  add(patches.flatMap(o=>o.layers));
+  const loops=state.loops.filter(({p})=>!(lights&&p.name.startsWith('poster_bulbs_'))&&/^(popcorn_|menu_|soda_logo|tickets_letter_|poster_bulbs_|steam_)/.test(p.name));
+  add(loops.map(l=>l.p));
+  const winter=state.winter;
+  if(winter.on)add([art.tv_yule,...winter.sheets.map(([,spec])=>spec),
+    ...new Set(winter.train?.kinds.flat()||[]),...(winter.ice?.list||[]).map(i=>i.sh)]);
+  const todo=entries.entries();
+  async function worker(){
+    for(const [url,entry] of todo){
+      entry.bitmap=await bitmap(url,entry.backup);
+    }
+  }
+  await Promise.all(Array.from({length:6},worker));
+  return {bounds,layers,animation,gnomes,wc,poll,patches,loops,winter,entries};
+}
+
 // Motion records belong to the simulation. No per-frame style, animation
 // or layout queries. Upload a sheet once and change just its texture rect.
 export async function createScenery(gl,state,fail,room){
@@ -52,7 +111,8 @@ export async function createScenery(gl,state,fail,room){
     tex.version=version;
     return upload(tex,tex.canvas);
   }
-  const bounds=await (await fetch('roxy3d/out10bounds/'+state.pack+'-bounds.json')).json();
+  const {bounds,layers,animation,gnomes,wc,poll,patches,loops,winter,entries}=await state.scenery;
+  delete state.scenery;
   function trimmed(b,url){
     const rect=bounds[url.slice('roxy3d/'.length)];
     if(!rect)return upload({},b);
@@ -67,11 +127,7 @@ export async function createScenery(gl,state,fail,room){
     canvas.width=canvas.height=1;
     return tex;
   }
-  async function load(url,backup,snowman){
-    let res=await fetch(url);
-    if(!res.ok&&backup&&backup!==url)res=await fetch(backup);
-    if(!res.ok)throw Error('missing scenery '+url);
-    const b=await createImageBitmap(await res.blob(),{premultiplyAlpha:'premultiply'});
+  function load(url,b,snowman){
     try{
       if(!snowman)return trimmed(b,url);
       // The upright actor uses a prelit sheet. Scatter a little window
@@ -90,19 +146,20 @@ export async function createScenery(gl,state,fail,room){
       return trimmed(canvas,url);
     }finally{b.close()}
   }
-  function prepare(spec){
-    if(!spec||assets.has(spec))return;
+  for(const [url,entry] of entries){
+    const tex=load(url,entry.bitmap,entry.snowman);
+    textures.set(url,tex);
+    for(const spec of entry.specs)assets.set(spec,{tex});
+  }
+  entries.clear();
+  // Sheets first encountered during play still use the same URL cache.
+  async function prepare(spec){
     const url=spec.url||dir+(spec.file_2x||spec.file);
-    if(!textures.has(url))textures.set(url,load(url,spec.file&&dir+spec.file,spec===state.winter.snow?.specs.up));
+    if(!textures.has(url))textures.set(url,bitmap(url,spec.file&&dir+spec.file)
+      .then(b=>load(url,b,spec===winter.snow?.specs.up)));
     const a={};
     assets.set(spec,a);
-    return textures.get(url).then(tex=>a.tex=tex);
-  }
-  async function warm(list){
-    // Bound the number of large concurrency-sensitive image decodes.
-    let index=0;
-    async function worker(){while(index<list.length)await prepare(list[index++])}
-    await Promise.all(Array.from({length:6},worker));
+    a.tex=await textures.get(url);
   }
   const whole={u0:0,v0:0,u1:1,v1:1};
   const sprites=[];
@@ -145,11 +202,6 @@ export async function createScenery(gl,state,fail,room){
       }
     }
   }
-  await warm([...Object.values(art.cat||{}).filter(s=>s.file),
-    art.items.wet_print]);
-  const spray=[];
-  for(const dirs of Object.values(art.vehicles||{}))for(const v of Object.values(dirs))spray.push(v.spray,v.wake);
-  await warm([...spray,art.puddle_splash,...Object.values(art.tyre_spray||{})].filter(s=>s?.file));
   function traffic(){
     for(const v of state.traffic){
       if(v.gone)continue;
@@ -162,20 +214,6 @@ export async function createScenery(gl,state,fail,room){
     }
     groundPlane=false;anchor=null;
   }
-  const pack=dir.slice(0,-1)+'items/';
-  const {layers,animation}=await (await fetch(pack+'manifest.json')).json();
-  const gnomes=[];
-  const itemList=[];
-  for(const [key,p] of Object.entries(layers)){
-    if(!/^(?:gnome-|pigeon-fly|soda|nachos|tv-flicker)/.test(key))continue;
-    [p.x,p.y,p.w,p.h]=p.rect;
-    [p.columns,p.rows]=p.grid||[1,1];
-    p.url=pack+(p.file_2x||p.file);
-    itemList.push(p);
-    if(p.spot)gnomes.push(p);
-  }
-  const wc=art.wc_indicator;
-  await warm([...itemList,wc?.occupied,wc?.vacant,state.sign].filter(Boolean));
   // The lamp atlas contains both sides of the restroom wall. Split
   // the transparent gap at source pixel 35, accounting for atlas trimming.
   function lamp(p){
@@ -351,15 +389,12 @@ export async function createScenery(gl,state,fail,room){
     }
     wall=0;
   }
-  const pollRoot=dir.slice(0,-1)+'poll/';
-  const poll=(await (await fetch(pollRoot+'manifest.json')).json()).render_layers;
   const cloth=state.cloth=document.createElement('canvas');
   cloth.id='gl-cloth';cloth.hidden=true;
   const w=cloth.width=504,h=cloth.height=576;
   const out=cloth.getContext('2d');
   for(const p of poll){
-    p.url=pollRoot+p.file_2x;
-    if(!p.name.startsWith('hold_')){await prepare(p);continue}
+    if(!p.name.startsWith('hold_'))continue;
     const b=await createImageBitmap(await (await fetch(p.url)).blob());
     out.drawImage(b,0,0);b.close();
   }
@@ -390,8 +425,6 @@ export async function createScenery(gl,state,fail,room){
   // The model takes its emission switches from the same records as the
   // sprite fallback. Do not cover those surfaces with phase-zero patches.
   room.lights?.connect(state,ease);
-  const patches=state.overlays.filter(o=>!room.lights||(!o.dip&&o.layers[0]?.kind!=='window'));
-  await warm(patches.flatMap(o=>o.layers));
   const spill=paint('spill',0,150,96,c=>{
     c.scale(1,96/150);
     const g=c.createRadialGradient(75,75,0,75,75,75);
@@ -410,8 +443,6 @@ export async function createScenery(gl,state,fail,room){
     dog_up:8.824,snarkers_up:8.803,snarkers_glint:8.806
   };
   // Poster sockets in the linked lobby now emit directly.
-  const loops=state.loops.filter(({p})=>!(room.lights&&p.name.startsWith('poster_bulbs_'))&&/^(popcorn_|menu_|soda_logo|tickets_letter_|poster_bulbs_|steam_)/.test(p.name));
-  await warm(loops.map(l=>l.p));
   function fixtures(){
     for(const l of loops){
       if(l.off)continue;
@@ -462,9 +493,6 @@ export async function createScenery(gl,state,fail,room){
     }
     groundPlane=false;
   }
-  const winter=state.winter;
-  if(winter.on)await warm([art.tv_yule,...winter.sheets.map(([,spec])=>spec),
-    ...new Set(winter.train?.kinds.flat()||[]),...(winter.ice?.list||[]).map(i=>i.sh)]);
   function christmas(){
     for(const el of winter.train?.els||[]){
       const c=el.glCar;

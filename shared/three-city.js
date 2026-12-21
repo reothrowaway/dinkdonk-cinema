@@ -1856,7 +1856,7 @@ function dressCurbs(boxes,extras){
   }
 }
 
-function district(lights) {
+async function district(lights,pause) {
   const boxes = [], roofs = [], trees = [], branches = [];
   const road = 0x292f40, curb = 0x596378, lot = 0x926f58, stripe = 0xc3a17b;
   const shops = [0x718493, 0x8293a1, 0x647988];
@@ -2157,6 +2157,7 @@ function district(lights) {
     }
   }
   for (let i = -9; i <= 9; i++) {
+    if(i%4===0)await pause();
     const x = i < 0 ? -15+28*i : i === 0 ? -15 : 28.6+28*(i-1);
     const r = i === 0 ? 25 : x+25.5;
     for (let j = -11; j <= 11; j++) {
@@ -2269,12 +2270,15 @@ function district(lights) {
     detail(x,-38.25+(i%3?-1.92:1.92),1.7+.25*sample(),.77,.07,.59,16);
   }
   // Preserve the approved seeds for the original parcels and tree batches.
+  await pause();
   const originalCount=boxes.length;
   skyline(plans,extras);
   const city = new T.Group(), material = blueHour(lights);
+  await pause();
   const signs=signage(boxes,extras,material);
   // Append after the seeded layout and the sign survey. Reuse the same
   // opaque box draw for ledges, shade awnings and mechanical equipment.
+  await pause();
   const occupied=new Map();
   for(const box of boxes){
     const level=box[6];
@@ -2315,6 +2319,7 @@ function district(lights) {
   for(let i=0;i<70;i++)sample();
   const matrix = new T.Matrix4();
   for (const [name,g,instances] of [['Blocks',new T.BoxGeometry(),boxes],['Gables',gable(),roofs],['Firs',fir(),trees],['Bare trees',bareTree(),branches]]) {
+    await pause();
     const mesh = new T.InstancedMesh(g,material,instances.length);
     const styles=new Float32Array(instances.length*2);
     let front=0,back=instances.length;
@@ -2334,10 +2339,13 @@ function district(lights) {
     mesh.name = name;
     city.add(mesh);
   }
+  await pause();
   city.add(streetLife(boxes,material));
   city.add(signs);
+  await pause();
   city.add(contacts(boxes,material));
   city.add(cinemaRoof(material));
+  await pause();
   city.add(...airTraffic(material));
   city.name = 'City blocks';
   return city;
@@ -2545,7 +2553,7 @@ function extendSnow(layer,city,live){
 // material inputs and the same scene, with no second settings listener.
 function bindWeather(room,city){
   const snow=room.drawSnow, renderer=room.renderer;
-  let sync,layer,snowScene;
+  let sync,layer,snowScene,preparing=false;
   room.drawSnow=()=>{
     if(!city.visible)return snow();
     if(sync)return sync(room.camera,snow);
@@ -2556,27 +2564,28 @@ function bindWeather(room,city){
       sync=extendSnow(scene,city,live);
       layer=scene.getObjectByName('City snowfall');
       snowScene=scene;
-      return sync(camera,()=>render.call(this,scene,camera));
+      if(!preparing)return sync(camera,()=>render.call(this,scene,camera));
     };
     try{snow();}finally{renderer.render=render;}
   };
   const step=() => {if(layer)layer.visible=city.visible;};
-  // Build and draw the city snowfall once behind the loading card, so the first pull-out doesn't compile it
+  // Discover the weather scene without painting over the live frame. Compile before the first pull
   // (Blizzard switch-on went to 85 ms with job 101's flakes and job 102's cinema air, 21 Dec 2026).
   step.warm=() => {
     if(sync)return;
     const was=city.visible;
     city.visible=true;
-    try{room.drawSnow();}finally{city.visible=was;step();}
+    preparing=true;
+    try{room.drawSnow();}finally{preparing=false;city.visible=was;step();}
     // Parts such as the cinema air only draw when the camera is out and it snows: compile them hidden too.
     if(!layer||!snowScene)return;
     const hidden=[];
     layer.traverse(o=>{if(!o.visible){hidden.push(o);o.visible=true;}});
     // Compile for the screen and for the room's HDR target (room.warm), since the post pass may draw it into either.
-    let warmHdr;
-    try{renderer.compile(snowScene,room.camera);warmHdr=room.warm?.(snowScene,room.camera,layer);}
+    let screen;
+    try{screen=renderer.compileAsync(snowScene,room.camera);}
     finally{for(const o of hidden)o.visible=false;step();}
-    return warmHdr;
+    return screen.then(()=>room.warm?.(snowScene,room.camera,layer));
   };
   return step;
 }
@@ -2610,9 +2619,10 @@ function skyClock(city,force){
   };
 }
 
-export function mountCity(room) {
+export async function mountCity(room,pause=()=>{}) {
   if(!room.lights || room.lobbyRoot.getObjectByName('City blocks'))return;
-  const city = district(room.lights);
+  const city = await district(room.lights,pause);
+  await pause();
   const skyStep=skyClock(city,new URLSearchParams(location.search).get('ufo')==='1');
   const roof = city.getObjectByName('Cinema roof');
   city.visible = false;

@@ -668,7 +668,7 @@ function removeRunoff(root){
   });
 }
 
-export async function createThreeWorld({canvas,q,fail,art,shots,traffic,sirens,weather}){
+export async function createThreeWorld({canvas,q,fail,art,shots,traffic,sirens,weather,prepare}){
   const stage=document.getElementById('stage');
   stage.insertBefore(canvas,document.getElementById('cam'));
   stage.classList.add('model-room');
@@ -883,6 +883,7 @@ export async function createThreeWorld({canvas,q,fail,art,shots,traffic,sirens,w
   if(preview)renderer.setClearColor(0x16132a);
   // The lobby draws into HDR. Warming the screen variants instead makes
   // the first HDR draw link the same materials again, one at a time.
+  if(!aud)prepare?.(lights);
   if(!aud&&pass.warm)await pass.warm(scene,camera,lobbyRoot);
   else await renderer.compileAsync(scene,camera);
   pass(scene,camera,aud,uniforms.down.value);
@@ -904,19 +905,25 @@ export async function createThreeWorld({canvas,q,fail,art,shots,traffic,sirens,w
       await new Promise(r=>requestAnimationFrame(r));
     }
   }
-  // City preloads behind the loading card. Compiling its shaders alone
-  // leaves instance bounds, buffer uploads and program checks for the
-  // first pull. Prime the hidden group in the same tiny target as the hall.
-  async function warm(scene,camera,root){
+  // Use the hall's tiny target for City too. Spread hidden instance
+  // bounds and buffer uploads over idle slices after the card is gone.
+  async function warm(scene,camera,root,pause){
     await pass.warm(scene,camera,root);
-    if(!root.visible)await prime([root]);
+    if(root.visible)return;
+    if(pause&&root.isGroup){
+      for(const child of root.children){
+        if(lost)return;
+        await pause();
+        await prime([child]);
+      }
+    }else await prime([root]);
   }
   const flight=aud||preview?null:flightRig({url,library,hall,audUrl,lobbyRoot,stage,camera,controls,split:splitDetail,
     prime:q.get('hallwarm')!=='0'?prime:null});
   // Warm the auditorium before the first flight (perf run 92, 20 Dec 2026): it stays hidden until the flight enters
   // it, so its shaders and textures were prepared in that one frame, a ~1.1 s freeze. Once it is bound, compile its
   // programs in the background and upload its textures one per frame while the lobby is on screen. ?hallwarm=0 = off.
-  if(flight&&pass.warm&&q.get('hallwarm')!=='0')(async()=>{
+  const hallWarm=flight&&pass.warm&&q.get('hallwarm')!=='0'&&(async()=>{
     const later=ms=>new Promise(r=>setTimeout(r,ms));
     while(!flight.hallReady&&!lost)await later(500);
     await later(3000);
@@ -1013,5 +1020,5 @@ export async function createThreeWorld({canvas,q,fail,art,shots,traffic,sirens,w
     get snowVisible(){return snow?.visible&&!flight?.inHall;},
     get blizzard(){return snow?.blizzard||0;},
     drawSnow(){snow.draw(renderer,camera);},
-    camera,renderer,controls,draw,warm:pass.warm&&warm,update:flight?.update??controls?.update,get lost(){return lost;}};
+    camera,renderer,controls,draw,hallWarm,warm:pass.warm&&warm,update:flight?.update??controls?.update,get lost(){return lost;}};
 }

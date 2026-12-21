@@ -1,6 +1,7 @@
 # Art and render pipeline
 
-The 3D world in `cinema-3d.html` uses the 372 files in `package/three-v1.sha256`. Both builds
+The 3D world in `cinema-3d.html` uses the 373 files in `package/three-v1.sha256`, plus BC7 copies of its
+textures in `package/native-bc7.sha256` (rerun `roxy3d/tools/stage-bc7-105.cjs` when a KTX2 file changes). Both builds
 verify those files plus the support paths listed by `package/art.js`. Keep the GLBs, texture pairs,
 sprite sheets, camera tracks and layout files byte-exact. The 2D pages were deleted on 20 Dec 2026. Git history before that change keeps the originals.
 
