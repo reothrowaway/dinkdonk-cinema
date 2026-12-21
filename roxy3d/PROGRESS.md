@@ -6227,3 +6227,13 @@ No shared code edits, speed tests, commit or deployment.
   from the approved 0.14 view. Dimmed Snow Globe after comparing the five. All 49,861 protected lobby pixels
   match the source in each draft. Some generated rooftops and edge lots vary. Round 3 remains the geometry
   reference. Local only for the owner's choice. No page, Blender, code, deployment or commit changes.
+
+- 21 Dec 2026 (Astra 97 round 5, queue 109, city/view at 9e79b539) — [Blue Hour in the page](city109/33-blue-hour.png)
+  and [comparison](city109/39-compare.png). Styled the approved layout in `shared/three-city.js` on top
+  of merge 4fc07e12. Four draws for 9,126 city instances and one for snow. Hid the flight sky shell
+  during City draws to clear the 0.08 view. Checked Snow, Snowstorm, Blizzard, pullback and return with
+  real chat. [Fresh wide check](city109/38-wide-pixel-diff.png) matched all 403 room submissions.
+  The wide image varied by up to 1/255 at 50 pixels on mount and 54 on return, with 54 on a baseline
+  repeat. At 4× one pixel varied on return. [Notes](NOTES-97-city-view.md#round-5--blue-hour-in-the-page--21-dec-2026)
+  cover visual differences and a suggested snow-layer hook. No browser errors. Syntax and diff checks
+  passed. QA processes stopped. Local review only, no performance measurements, commits or deployment.

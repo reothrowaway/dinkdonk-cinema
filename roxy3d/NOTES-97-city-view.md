@@ -1,6 +1,10 @@
 # City view layout · 20 Dec 2026 · queue 109
 
-**Round 4 for selection** — [Five Christmas nights and the approved layout](city109/25-drafts-sheet.png) · [Drafts and build costs](#round-4--five-christmas-nights).
+**Round 5, page preview** — [Blue Hour](city109/33-blue-hour.png) · [Snowstorm](city109/34-snowstorm.png) ·
+[Blizzard](city109/35-blizzard.png) · [0.08](city109/36-far.png) · [0.50](city109/37-mid-zoom.png) ·
+[Wide check](city109/38-wide-pixel-diff.png) · [Three-way comparison](city109/39-compare.png).
+
+**Round 4, draft 2 selected** — [Five Christmas nights and the approved layout](city109/25-drafts-sheet.png) · [Drafts and build costs](#round-4--five-christmas-nights).
 
 **Round 3, approved** — [0.14 labeled neighborhood](city109/13-neighborhood-labelled.png) ·
 [0.08 slider limit](city109/12-neighborhood-far.png) · [wide pixel comparison](city109/14-wide-pixel-diff.png).
@@ -211,3 +215,83 @@ were inaccessible directly. Image and web searches supplied the following photo 
 - [Stonington church](https://www.etsy.com/listing/527000889/snowy-st-marys-church-photograph), [Sunnyland Elementary in snow](https://www.flickr.com/photos/bellinghamschools/53470996904) and [a school at night](https://pleincoeur.cssds.gouv.qc.ca/wp-content/uploads/sites/37/2020/01/Le-Coeur-en-bref-Janvier-2020-compress%C3%A9-1.pdf#page=17) informed the steeple and school lighting.
 - [Winter gas canopy](https://www.pexels.com/photo/illuminated-gas-station-at-night-in-winter-30831681/), [night store lot](https://unsplash.com/photos/convenience-store-at-night-with-cars-parked-outside-EDDQk2FgyWU) and [supermarket snowbanks](https://www.pexels.com/photo/piles-of-snow-on-parking-lot-near-supermarket-13687786/) informed the pools of light and plowed parking areas.
 - [Snowy Central Park](https://steve-ember.pixels.com/featured/on-a-snowy-night-in-central-park-no-2-steve-ember.html), [quiet side street](https://www.pexels.com/photo/serene-snowy-night-on-a-quiet-street-30577910/) and [New York traffic in snow](https://www.wsj.com/articles/nyc-and-nj-take-heat-over-response-to-snowstorm-1542399963) informed the lamps, tracks and difference in traffic between streets.
+
+## Round 5 · Blue Hour in the page · 21 Dec 2026
+
+[Blockout, draft and page](city109/39-compare.png) · [Merged layout](city109/30-merged-layout.png) ·
+[First lights](city109/31-first-light.png) · [Winter pass](city109/32-winter.png).
+
+Built on `city/view` at 9e79b539, including main merge 4fc07e12. The only runtime change is
+`shared/three-city.js`. The QA flag still calls `mountCity(room)`. The camera, toggle, live snow,
+lighting, post, flight and auditorium code are unchanged. The pictures are local to this checkout.
+
+- Kept the approved footprints, gables, homes and districts from 14f1d039. The generator check
+  matched all original transforms except three temporary boxes over the live annex. Its own snowy
+  roof now shows through. A narrow strip fills the west wall join. The city cut omits two leftover
+  shop walls that poked through the lower roof at 0.50.
+- One material shades the building faces, roofs, trees and ground. Window masks vary by floor, use
+  and orientation. Roof lips, vents, porches, chimney stacks, red tower lamps, wet wheel tracks,
+  streetlamp pools, parked cars and bare branches give the blocks scale. Sixteen moving cars share
+  the box batch, eight each way on the long avenue behind the lobby. The side street keeps only its
+  live traffic. No extra light sources, shadow passes, post effects or texture downloads.
+- The flight rig extracts a cloud shell after the hall loads. At 0.08 the camera can be outside
+  that sphere. The city draw hides it, refreshes the cut after the split and restores the original
+  indices and shell visibility before returning. Wide and closer shots skip both changes.
+
+### Geometry budget
+
+| Per visible pass | Draws | Instances | Triangles |
+|---|---:|---:|---:|
+| Round 3 city | 3 | 4,215 | 53,286 |
+| Blue Hour city | 4 | 9,126 | 121,580 |
+| Extra snow in the existing snow pass | 1 | 36,000 | 72,000 |
+| Blue Hour with snow | 5 | 45,126 | 193,580 |
+
+The four batches are 8,646 boxes, 134 gables, 195 tiered firs and 151 bare trees. Counts are
+geometry submissions before clipping. Extra flake quads use a second material and reject unused
+flakes in the vertex shader. Density and travel follow the live weather. All five batches stay
+hidden at wide and closer. Their buffers stay resident after mounting. No performance tests ran.
+
+### Weather integration for Claude
+
+The surface shader shares the lobby night and Blizzard uniforms and the wind-carved snow functions.
+The live haze and Blizzard veil continue to cover the frame. The local flakes have a screen-size
+floor, so they would form a bright rectangle around the lobby on pullback. The city draw scales
+their gain down with zoom, restoring it immediately, and extends precipitation across the rest
+of the view in the same pass.
+
+The room currently exposes only `drawSnow()` for drawing that layer. On the first active city
+snow draw the module temporarily wraps `renderer.render` to find the scene containing `Snowfall`,
+then restores the function in a finally block. The extra mesh shares the live weights, wind,
+time and gusts. This depends on the mesh name. For integration, expose `{scene, uniforms}` from
+`snowfall()` through a `room.snowLayer` property so the module can bind directly. No camera
+or settings changes are needed.
+
+### Differences from the selected draft
+
+The page follows Round 3 where ImageGen changed lots or rooflines. The window interiors, tree
+silhouettes and roof equipment are simpler and repeat more. The draft has softer spill under
+the trees and more uneven snow piles. At 0.50 the wet lobby asphalt still meets the cooler
+cross street at a visible seam. The page also carries moving snow across the whole city.
+
+### Merged-branch QA
+
+Muted headless Edge at 1920×1080 with `?everyone=1` and the real relay on 18784, server on 18783.
+The final page run showed 30 people in Snow, Snowstorm and Blizzard at 0.14, 28 at 0.08, 26 at
+0.50 and 25 on return to wide. The pullback samples at 0.992, 0.90, 0.75, 0.605, 0.51, 0.337
+and 0.229 showed a continuous reveal without a black band. The existing speech fade is visible
+at 0.50. [The 0.51 WebGL frame](city109/qa97/r5/final-z0.51.png) shows the street without the
+DOM layer. No browser errors in the retained runs. The page logger filtered existing ANGLE
+`f_decodeMap` warnings.
+
+[Fresh wide check](city109/38-wide-pixel-diff.png) · [Reference](city109/qa97/r5/wide-reference.png) ·
+[Mounted](city109/qa97/r5/wide-mounted.png) · [Returned](city109/qa97/r5/wide-restored.png) ·
+[Mask](city109/qa97/r5/wide-delta.png) · [Counts](city109/qa97/r5/wide-result.json).
+
+Started from the merged page without the flag. In one frame with 24 real people, held time and
+actors fixed, repeated the reference draw, mounted City, drew wide, exercised 0.08, then restored
+wide. All 403 ordered room submissions matched in each wide comparison. Of 2,073,600 pixels,
+50 changed on mount and 54 on return. A second unmodified draw changed 54. At 4× zoom one pixel
+changed on return and two on the control repeat. The largest measured channel change in either
+city comparison was 1/255. No visible difference, though exact pixel equality remains unverified.
+Syntax and diff checks passed. QA Edge, server and relay stopped. No commits or promotion.
