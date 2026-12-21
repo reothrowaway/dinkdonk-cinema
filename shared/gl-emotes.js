@@ -111,7 +111,24 @@
     if (d) { syncShells(d); const r = sampleIn(d, name, still, pos, at); if (r) return r; }
     return sampleIn(document, name, still, pos, at);
   }
-  function sampleIn(doc, name, still, pos = null, at = null) {
+  // An emote whose tracks never line up is sampled live, once per pose and wearer. Keep its element in the probe and move
+  // its clock; building one per sample was ~7 % of the auditorium's frame.
+  function liveSample(name, pos) {
+    let held = null;
+    return (at) => {
+      const d = probeReady();
+      if (!d) return sampleEmote(name, false, pos, at);
+      syncShells(d);
+      if (held?.wrap.ownerDocument !== d || !held.wrap.isConnected) {
+        held = null;
+        const first = sampleIn(d, name, false, pos, at, (wrap, anims, read) => { held = { wrap, anims, read }; });
+        return first || sampleEmote(name, false, pos, at);
+      }
+      for (const a of held.anims) a.currentTime = at;
+      return held.read(0);
+    };
+  }
+  function sampleIn(doc, name, still, pos = null, at = null, hold = null) {
     const el = doc.createElement('span');
     el.className = `emote ${name}`;
     el.style.cssText = 'position:absolute;left:-9999px;top:0';
@@ -123,6 +140,7 @@
     wrap.className = 'sb-emote';
     wrap.append(el);
     doc.body.append(wrap);
+    let kept = false;
     try {
       const cs = doc.defaultView.getComputedStyle(el);
       const w = parseFloat(cs.width), h = parseFloat(cs.height);
@@ -135,6 +153,7 @@
       const anims = el.getAnimations().filter((a) => a.effect);
       if (at !== null) {
         for (const a of anims) { a.pause(); a.currentTime = at; }
+        if (hold) { kept = true; hold(wrap, anims, read); }
         return read(0);
       }
       const samples = [];
@@ -199,7 +218,7 @@
         }
       } else samples.push(read(1000));
       return { url, w, h, origin, samples, intro, once };
-    } finally { wrap.remove(); }
+    } finally { if (!kept) wrap.remove(); }
   }
   async function plainFrames(src, type) {
     let frames = type ? await decodeFrames(src, type) : null;
@@ -266,7 +285,8 @@
       return { sx: wrap(-px / kx, nw, s.w / kx), sy: wrap(-py / ky, nh, s.h / ky), sw: s.w / kx, sh: s.h / ky };
     };
     const cssFrame = smp => ({ src: base, ...rect(base, smp), repeat: smp.repeat, hue: smp.hue, tf: smp.tf, op: smp.op, ms: smp.ms });
-    const seek = s.tick ? time => cssFrame(sampleEmote(name, false, pos, time) || s.samples[0]) : null;
+    const live = s.tick ? liveSample(name, pos) : null;
+    const seek = live && (time => cssFrame(live(time) || s.samples[0]));
     const gifFrames = () => {
       if (s.samples.length === 1) return gif.map((g) => ({ src: g.src, ...rect(g.src, s.samples[0]), hue: s.samples[0].hue, tf: s.samples[0].tf, op: s.samples[0].op, ms: g.ms }));
       // whole file loops until the CSS loop is covered too (or ~12 s), each frame with the CSS sample of its moment
@@ -364,16 +384,16 @@
     let data = new Float32Array(POSE_FLOATS * 64);
     const free = () => { for (const fb of targets) gl.deleteFramebuffer(fb); gl.deleteTexture(sheet); gl.deleteBuffer(buffer); gl.deleteVertexArray(vao); gl.deleteProgram(prog); };
     if (!ok) { free(); return null; }
-    // poses: iterable of {cell, native: {w, h, bytes}, mx, my, clip, op}. Restores every binding it changes.
+    // poses: iterable of {cell, native: {w, h, bytes}, mx, my, clip, op}. Restores every binding it changes (asking for the
+    // viewport or color mask would wait for the GPU process: callers draw to the whole canvas with every channel on).
     function draw(poses) {
       const list = [...poses];
       const was = { prog: gl.getParameter(gl.CURRENT_PROGRAM), vao: gl.getParameter(gl.VERTEX_ARRAY_BINDING), buf: gl.getParameter(gl.ARRAY_BUFFER_BINDING),
-        fb: gl.getParameter(gl.DRAW_FRAMEBUFFER_BINDING), unit: gl.getParameter(gl.ACTIVE_TEXTURE), view: gl.getParameter(gl.VIEWPORT), mask: gl.getParameter(gl.COLOR_WRITEMASK) };
+        fb: gl.getParameter(gl.DRAW_FRAMEBUFFER_BINDING), unit: gl.getParameter(gl.ACTIVE_TEXTURE) };
       const on = CAPS.filter((c) => gl.isEnabled(c));
       gl.activeTexture(gl.TEXTURE0);
       const bound = gl.getParameter(gl.TEXTURE_BINDING_2D);
       for (const c of on) gl.disable(c);
-      gl.colorMask(true, true, true, true);
       gl.useProgram(prog); gl.bindVertexArray(vao); gl.bindBuffer(gl.ARRAY_BUFFER, buffer); gl.bindTexture(gl.TEXTURE_2D, sheet);
       for (let from = 0; from < list.length;) {
         let x = 0, y = 0, row = 0, n = 0;
@@ -397,7 +417,7 @@
         }
       }
       gl.bindTexture(gl.TEXTURE_2D, bound); gl.activeTexture(was.unit);
-      gl.bindFramebuffer(gl.DRAW_FRAMEBUFFER, was.fb); gl.viewport(...was.view); gl.colorMask(...was.mask);
+      gl.bindFramebuffer(gl.DRAW_FRAMEBUFFER, was.fb); gl.viewport(0, 0, gl.drawingBufferWidth, gl.drawingBufferHeight);
       gl.useProgram(was.prog); gl.bindVertexArray(was.vao); gl.bindBuffer(gl.ARRAY_BUFFER, was.buf);
       for (const c of on) gl.enable(c);
     }

@@ -1507,6 +1507,8 @@
   }
 
   function spawn(m) {
+    // (first: a full house asks this for everyone waiting, up to 270 people, on every frame)
+    if (m.room && !m.seat) return false;
     if (guests() >= seats.length) return false;
     const portal = CORRIDOR[0] || L.walk_route.rear_portal_to_cross_aisle[0];
     for (const w of walkers.values()) {
