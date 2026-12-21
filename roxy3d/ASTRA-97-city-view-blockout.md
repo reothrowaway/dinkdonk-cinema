@@ -461,3 +461,28 @@ Pictures from 110: Snow at 0.14, the cinema at 0.35, a pull-out strip (0.6, 0.48
 
 Pictures from 120: Snow at 0.14, the cinema at 0.35, the pull-out strip (0.48, 0.42, 0.40, 0.38), the wide
 pixel-diff. Notes and PROGRESS. No commits. End with the STATUS line.
+
+## Round 9: the lobby street continues into the city (owner, 21 Dec 2026)
+
+Owner, with a screenshot of the roofed cinema at about 0.35 (`roxy3d/city109/owner/r8-street-mismatch.webp`): "the
+street from the lobby does not match the rest, the rest should accomodate so it matches what the lobby has, atleast
+that nearby section of street". The lobby's street (dark wet asphalt with slush tracks and grit, plowed snow banks
+along both curbs, the sidewalks with their string lights and lamps) stops at the lobby block's edges, and the city
+streets around it are a plain, smooth, different-coloured surface, so the lobby's street reads as a pasted strip.
+
+1. **The city adapts, not the lobby.** Continue the lobby street's look along the same street past both ends of the
+   lobby block, and on the cross streets and the street segments right around the lobby block: same asphalt colour and
+   wetness, slush tracks and grit, plowed snow banks at the curbs, the same sidewalk, curb and lamp style. Match it so
+   no seam shows where the lobby's street ends (colour, value, width, curb line, bank shape).
+2. **Blend outward.** Over the next block or two the look eases into the city's own street look, so further out
+   nothing changes and the whole city doesn't need the detailed treatment. The approved layout, the quiet lobby street
+   (no extra traffic) and everything else stay.
+3. **How**: study the lobby street shader (`shared/three-lights.js`, `street()` and `FINISH_asphalt` around lines
+   309-420) and reuse its idea or code inside `shared/three-city.js` for the nearby city road pieces (copy, don't
+   import-edit the live file). Snow banks can be a few cheap instanced pieces or shading. Stay cheap; note triangles,
+   draw calls and GPU-relevant changes.
+4. Check at 0.35 (the owner's framing), 0.5, 0.14, and in all three Snowfall settings; lobby and wide shot unchanged
+   (pixel-diff); real chat, ports 18783-18789, muted headless browsers.
+
+Pictures from 130: the owner's framing at 0.35 before | after, 0.5, 0.14, Blizzard, the wide pixel-diff. Notes and
+PROGRESS. No commits. End with the STATUS line.
