@@ -1,19 +1,21 @@
-// Leave out the lobby triangles its camera can never see (perf, 21 Dec 2026).
-// The room camera pans and zooms along one fixed direction. Of the 5 million triangles of the still, opaque model most lie
-// behind something else from there and were still transformed, and often shaded, every frame. roxy3d/tools/lobby-cut.mjs
-// finds the ones that can show and writes shared/lobby-cut.bin. Each mesh gets a second index over the same vertices. The
-// full one comes back for the flight, the free camera and City view. Every mesh must still match the file, or none is cut.
+// Leave out the triangles a room's own camera can never see (perf, 21 Dec 2026).
+// Each room camera pans and zooms along one fixed direction. Of the lobby's 5 million still, opaque triangles most lie
+// behind something else from there and were still transformed, and often shaded, every frame. roxy3d/tools/room-cut.mjs
+// finds the ones that can show and writes shared/room-cut.bin. Each mesh gets a second index over the same vertices. The
+// full one comes back whenever the camera turns (flight, free camera) and in City view. Every mesh of a room must still
+// match the file, or that room is drawn in full.
 import * as T from 'three';
 
 // Parts that open, move, fade or come and go. They neither get cut nor hide anything.
-const LOOSE=/^(Marquee|Screen\d|WC|Stall|Curtains?|Projector|Poll|LivingWindows|Bus|Car|CafeLamp|RoomCamera|BlizzardRoad|Cloud shell|Corridor|CanopySnow|CanopyDrift|WinterCanopy|SillLamps|CanopyLenses|DoorTrim|Doors$|City |Snowfall)/;
+const LOOSE=/^(DoorL|DoorR|Screen$|Corridor trim|Marquee|Screen\d|WC|Stall|Curtains?|Projector|Poll|LivingWindows|Bus|Car|CafeLamp|RoomCamera|BlizzardRoad|Cloud shell|Corridor|CanopySnow|CanopyDrift|WinterCanopy|SillLamps|CanopyLenses|DoorTrim|Doors$|City |Snowfall)/;
 
-export function candidates(root){
+export function candidates(root,room){
+  const kind=room==='aud'?'THEATER':'LINKED_LOBBY';
   const list=[];
   const visit=o=>{
     if(!o.visible||o.isLight||LOOSE.test(o.name)||/-front$/.test(o.name))return;
     const m=o.material;
-    if(o.isMesh&&!o.isInstancedMesh&&o.geometry.index&&m.isShaderMaterial&&!m.transparent&&m.depthWrite&&m.defines?.LINKED_LOBBY)list.push(o);
+    if(o.isMesh&&!o.isInstancedMesh&&o.geometry.index&&m.isShaderMaterial&&!m.transparent&&m.depthWrite&&m.defines?.[kind])list.push(o);
     o.children.forEach(visit);
   };
   root.children.forEach(visit);
@@ -36,21 +38,21 @@ export function signature(o,root){
   return path.reverse().join('/')+'|'+o.material.name+'|'+(h>>>0).toString(36);
 }
 
-export function lobbyCut(root,url,lost){
+let file=null;   // both rooms are in it
+export function roomCut(root,room,url,lost){
   const swaps=[];
   let on=false,state='loading';
   async function load(){
-    const response=await fetch(url);
-    if(!response.ok)throw Error('HTTP '+response.status);
-    const data=await response.arrayBuffer(),size=new DataView(data).getUint32(0,true);
-    const {version,meshes}=JSON.parse(new TextDecoder().decode(new Uint8Array(data,4,size))),bits=new Uint8Array(data,4+size);
-    if(version!==1)throw Error('version '+version);
+    file??=fetch(url).then(r=>{if(!r.ok)throw Error('HTTP '+r.status);return r.arrayBuffer();});
+    const data=await file,size=new DataView(data).getUint32(0,true);
+    const {version,[room]:meshes}=JSON.parse(new TextDecoder().decode(new Uint8Array(data,4,size))),bits=new Uint8Array(data,4+size);
+    if(version!==2)throw Error('version '+version);
     root.updateMatrixWorld(true);
-    const list=candidates(root),byKey=new Map(meshes.map(m=>[m.key,m]));
+    const list=candidates(root,room),byKey=new Map(meshes.map(m=>[m.key,m]));
     const pairs=list.map(o=>[o,byKey.get(signature(o,root))]);
     const strange=pairs.filter(([o,m])=>!m||m.n*3!==o.geometry.index.count);
     if(strange.length||list.length!==meshes.length)
-      throw Error(`${strange.length} of ${list.length} meshes differ from the file (${meshes.length}), run roxy3d/tools/lobby-cut.mjs`);
+      throw Error(`${strange.length} of ${list.length} meshes differ from the file (${meshes.length}), run roxy3d/tools/room-cut.mjs`);
     // One mesh a frame, so neither the loop nor the upload of its index shows.
     for(const [o,m] of pairs){
       if(m.keep===m.n)continue;
@@ -71,15 +73,20 @@ export function lobbyCut(root,url,lost){
     }
     state='ready';
   }
-  load().catch(error=>{state='off';console.warn('[three-cut] drawing the full lobby:',error.message);});
+  load().catch(error=>{state='off';console.warn('[three-cut] '+room+' drawn in full:',error.message);});
   const set=value=>{
     if(value===on)return;
     on=value;
-    for(const s of swaps){
-      if(o_is(s,!value))s.o.geometry=value?s.cut:s.full;
-    }
+    // Another part of the page may have given a mesh a geometry of its own since. Leave that alone.
+    for(const s of swaps)if(s.o.geometry===(value?s.full:s.cut))s.o.geometry=value?s.cut:s.full;
   };
-  // Another part of the page may have given the mesh a geometry of its own since. Leave that alone.
-  const o_is=(s,cut)=>s.o.geometry===(cut?s.cut:s.full);
   return {set,get state(){return state;},get on(){return on;},swaps};
+}
+
+// Orthographic and looking exactly along the room camera (panned or zoomed at most).
+export function along(camera,reference){
+  if(camera.projectionMatrix.elements[15]!==1)return false;
+  const a=camera.matrixWorld.elements,b=reference.elements;
+  for(let i=0;i<11;i++)if(Math.abs(a[i]-b[i])>1e-5)return false;
+  return true;
 }

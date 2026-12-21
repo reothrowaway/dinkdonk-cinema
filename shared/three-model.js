@@ -5,7 +5,7 @@ import {materialLibrary,retryAsset} from './three-materials.js';
 import {snowfall} from './three-snow.js';
 import {roomPass} from './three-post.js';
 import {vehicles} from './three-traffic.js';
-import {lobbyCut} from './three-cut.js';
+import {roomCut,along} from './three-cut.js';
 // Christmas lobby. Coordinates are glTF (u, height, v), in Blender units.
 import * as T from 'three';
 import {GLTFLoader} from 'three/addons/loaders/GLTFLoader.js';
@@ -959,11 +959,21 @@ export async function createThreeWorld({canvas,q,fail,art,shots,traffic,sirens,w
       console.info('[three-model] auditorium warmed:',textures.size,'textures,',meshes.length,'meshes');
     }catch(error){console.warn('[three-model] auditorium warm-up failed',error);}
   })();
-  // Once the flight rig has made its last split, skip the triangles the room camera can never see. ?cut=0 = off.
-  let cut=null;
+  // Skip the triangles each room's own camera can never see (three-cut.js), once the flight rig has made its last split
+  // and the hall is ready. ?cut=0 = off.
+  const cuts={},axes={lobby:camera.matrixWorld.clone(),aud:null};
   if(!aud&&!preview&&q.get('cut')!=='0')(async()=>{
-    while(!lost&&!lobbyRoot.getObjectByName('Cloud shell'))await new Promise(r=>setTimeout(r,500));
-    if(!lost)cut=lobbyCut(lobbyRoot,new URL('shared/lobby-cut.bin',document.baseURI),()=>lost);
+    const later=()=>new Promise(r=>setTimeout(r,500)),url=new URL('shared/room-cut.bin',document.baseURI);
+    while(!lost&&!lobbyRoot.getObjectByName('Cloud shell'))await later();
+    if(lost)return;
+    cuts.lobby=roomCut(lobbyRoot,'lobby',url,()=>lost);
+    while(!lost&&flight&&!flight.hallReady)await later();
+    await hallWarm;
+    const room=audRoot.getObjectByName('RoomCamera');
+    if(lost||!room||!flight)return;
+    audRoot.updateMatrixWorld(true);
+    axes.aud=room.matrixWorld;
+    cuts.aud=roomCut(audRoot,'aud',url,()=>lost);
   })();
   const hallScale=audRoot.getObjectByName('RoomCamera')?.projectionMatrix.elements[5];
   let previousFade;
@@ -1007,12 +1017,13 @@ export async function createThreeWorld({canvas,q,fail,art,shots,traffic,sirens,w
     if(aud){pass(scene,camera,true,uniforms.down.value);return;}
     lights?.update(t,camera);
     if(flight?.inHall){
+      cuts.aud?.set(flight.part==='aud'&&!flight.direction&&along(camera,axes.aud));
       pass(scene,camera,true,uniforms.down.value,flight.stops,flight.part);
       return;
     }
     const approach=flight?.approach;
     const opacity=approach||controls.manual?1:cam.mqa??1;
-    cut?.set(!approach&&!flight?.direction&&!controls.manual&&cam.z>=.995);
+    cuts.lobby?.set(!approach&&!flight?.direction&&cam.z>=.995&&along(camera,axes.lobby));
     winter?.(h,opacity,flight?.row);
     stepDoors(approach);driveTraffic?.(t,approach);snow.update(t,h,approach?camera.position.z:null);
     if(opacity!==previousFade){
@@ -1037,5 +1048,5 @@ export async function createThreeWorld({canvas,q,fail,art,shots,traffic,sirens,w
     get snowVisible(){return snow?.visible&&!flight?.inHall;},
     get blizzard(){return snow?.blizzard||0;},
     drawSnow(){snow.draw(renderer,camera);},
-    camera,renderer,controls,draw,hallWarm,get cut(){return cut;},warm:pass.warm&&warm,update:flight?.update??controls?.update,get lost(){return lost;}};
+    camera,renderer,controls,draw,hallWarm,cuts,warm:pass.warm&&warm,update:flight?.update??controls?.update,get lost(){return lost;}};
 }
