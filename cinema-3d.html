@@ -8132,6 +8132,9 @@ void main() {
   // (owner, 20 Dec 2026: 0.28 was "way too big, like it takes one whole block"; default 0.14).
   let CITY = q.get('city') === '1';
   let CITY_Z = clamp(Number(q.get('cityz')) || 0.14, 0.08, 0.5);
+  // How long the pull-out and the way back take, in seconds (owner, 21 Dec 2026, queue 126: "should be slower"; was ~3.5 s).
+  // The damped move gets within ~1% of its target in about 3.2 x its time constant (measured 21 Dec 2026).
+  let CITY_T = clamp(Number(q.get('citytime')) || 8, 2, 20);
   function setCity(v) {
     CITY = v === true || v === 1 || v === '1' || v === 'true';
     if (CITY) { endFollow(); director.spot = null; mountCityView(); }
@@ -8239,7 +8242,7 @@ void main() {
     tx = fit(tx, hw / tz, 1920);
     ty = fit(ty, hh / tz, 1080);
     // the pull back to City view and the push back in take about 3-4 s (owner's storyboard)
-    [cam.z, cam.vz] = damp(cam.z, cam.vz, tz, CITY || cam.z < 0.97 ? 1.6 : kind ? .78 : 1.5, dt);
+    [cam.z, cam.vz] = damp(cam.z, cam.vz, tz, CITY || cam.z < 0.97 ? CITY_T / 3.2 : kind ? .78 : 1.5, dt);
     [cam.x, cam.vx] = damp(cam.x, cam.vx, tx, f || kind ? 0.75 : 1.4, dt);
     [cam.y, cam.vy] = damp(cam.y, cam.vy, ty, f || kind ? 0.75 : 1.4, dt);
     cam.x = fit(cam.x, hw / cam.z, 1920);
@@ -8328,6 +8331,7 @@ void main() {
     widezoom: { get: () => WIDE_Z, set: (v) => { WIDE_Z = clamp(Number(v) || 1, 1, 1.6); } },
     cityview: { get: () => CITY, set: (v) => setCity(v) },
     cityz: { get: () => CITY_Z, set: (v) => { CITY_Z = clamp(Number(v) || 0.14, 0.08, 0.5); } },
+    citytime: { get: () => CITY_T, set: (v) => { CITY_T = clamp(Number(v) || 8, 2, 20); } },
     names: { get: () => NAMES, set: (v) => { NAMES = NAME_MODES.includes(v) ? v : 'always'; } },
     seethru: { get: () => MQ_FADE, set: (v) => { MQ_FADE = clamp(Number(v), 0, 1); if (!Number.isFinite(MQ_FADE)) MQ_FADE = 0.75; } },
     marquee1: { get: () => MARQ.custom[0], set: (v) => { MARQ.custom[0] = mqClean(v); showMarquee(); } },

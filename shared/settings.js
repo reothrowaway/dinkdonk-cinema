@@ -31,8 +31,10 @@ const JANIDLE = num('janidle', 'A janny (mod) goes home after', 20, 3600, 10, 60
 // the wide shot's own zoom (owner, 11 Nov 2026): the camera's resting view; follows and the film push are not changed
 const WIDEZOOM = num('widezoom', 'Wide shot zoom', 1, 1.6, 0.01, 1, 'Look', '1 = the whole room fits; higher = a little closer');
 // City view (owner, 20 Dec 2026, queue 109): the lobby camera pulls back so the city fills the screen, until switched off
-const CITYVIEW = bool('cityview', 'City view', false, 'Look', 'zoomed far out over the city; follows pause while it is on');
-const CITYZ = num('cityz', 'City view zoom', 0.08, 0.5, 0.01, 0.14, 'Look', 'how far City view pulls out: smaller = farther out (1 = the wide shot)');
+// On the Camera card (owner, 21 Dec 2026, queue 124, 126: "it should be on the camera zoom section"; slower moves, own speed).
+const CITYVIEW = { ...bool('cityview', 'City view', false, 'Look', 'zoomed far out over the city; follows pause while it is on'), card: 'camera' };
+const CITYZ = { ...num('cityz', 'City view zoom', 0.08, 0.5, 0.01, 0.14, 'Look', 'how far City view pulls out: smaller = farther out (1 = the wide shot)'), card: 'camera' };
+const CITYTIME = { ...num('citytime', 'City view move time', 2, 20, 0.5, 8, 'Look', 'seconds the camera takes to pull out to the city and to come back in'), card: 'camera' };
 // IDs and labels match the Preset selector in concepts/vaporwave/cinema-looks.shader.
 const FILTER_OPTIONS = [['off', 'Off'], ...[
   'After-hours mall', 'Pearl diffusion', 'Chrome & cyan', 'Pink halation', 'Miami dusk',
@@ -74,6 +76,7 @@ const SCHEMA = {
     WIDEZOOM,
     CITYVIEW,
     CITYZ,
+    CITYTIME,
     num('seethru', 'Front fades when zoomed in', 0, 1, 0.05, 0.75, 'Look', 'how much the street marquee and front glass fade so you see inside: 0 = not at all, 1 = fully gone'),
     bool('pollscreen', 'Poll screen on the back wall', true, 'Look', 'off hides the screen; the Poll screen buttons still lower and raise it'),
     // owner, 15 Nov 2026: "zoom in into the poll screen a little bit more" (cinema-3d.html pollZoom; 1 = as before)

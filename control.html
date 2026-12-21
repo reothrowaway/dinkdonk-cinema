@@ -145,7 +145,7 @@
   .filter-controls input, .filter-controls select { margin: 0; }
   .filter-controls input[type=checkbox] { min-height: 0; }
   .filter-controls input[type=number] { width: 72px; }
-  #zoomv { color: var(--text); font-variant-numeric: tabular-nums; }
+  #zoomv, .cityv { color: var(--text); font-variant-numeric: tabular-nums; }
   kbd { padding: 0 5px; border: 1px solid var(--line2); border-bottom-width: 2px; border-radius: 4px; background: var(--btn); color: var(--soft); font-size: 12px; }
 
   /* ---------- now ---------- */
@@ -419,6 +419,14 @@
               <button id="auto" class="tog" title="On: every so often the camera follows a guest by itself. Off: it stays where you put it. Scenes and Push to the screen move the camera either way">Automatic director</button>
               <label title="How often the automatic director follows someone">Follow someone every <input id="every" type="number" min="30" max="1800" step="10"> s</label>
               <label title="How close the camera gets when it follows someone (Zoom to the poll scales with it)">Follow zoom <input id="zoom" type="range" min="1.2" max="3" step="0.05"> <span id="zoomv"></span>×</label>
+            </div>
+          </div>
+          <div class="grp lobby-only" id="citygrp">
+            <div class="grp-l">City view</div>
+            <div class="btns">
+              <button id="cityview" class="tog" title="On: the camera pulls far out over the city and stays there; follows pause. Off: back to the wide shot" disabled>City view: off</button>
+              <label title="How far City view pulls out: smaller = farther out (1 = the wide shot)">Zoom <input id="cityz" type="range" min="0.08" max="0.5" step="0.01" disabled> <span id="cityzv" class="cityv"></span>×</label>
+              <label title="How long the camera takes to pull out to the city and to come back in">Move time <input id="citytime" type="range" min="2" max="20" step="0.5" disabled> <span id="citytimev" class="cityv"></span> s</label>
             </div>
           </div>
         </div>
@@ -919,6 +927,32 @@
       else if (cue?.state === 'interrupted') status.textContent = name+' was interrupted.';
       else status.textContent = '';
     });
+  }
+  // City view on the Camera card (queue 124, 126): the lobby's cityview, cityz and citytime settings.
+  {
+    const page = 'lobby', btn = $('cityview'), zoom = $('cityz'), time = $('citytime');
+    let busy = false, editing = null;
+    const val = (key, fallback) => setValues[page]?.[key] ?? setSchema?.[page]?.find(d => d.key === key)?.def ?? fallback;
+    function render() {
+      const ready = !!setSchema?.[page]?.find(d => d.key === 'cityview') && !settingsUnavailable;
+      const on = !!val('cityview', false);
+      btn.disabled = busy || !ready; zoom.disabled = time.disabled = !ready;
+      btn.classList.toggle('on', on);
+      btn.textContent = `City view: ${on ? 'on' : 'off'}`;
+      if (editing !== zoom) { zoom.value = val('cityz', 0.14); $('cityzv').textContent = Number(zoom.value).toFixed(2); }
+      if (editing !== time) { time.value = val('citytime', 8); $('citytimev').textContent = Number(time.value).toFixed(1); }
+    }
+    const save = async (key, value) => {
+      try { await send({ page, cmd: 'setting', key, value }); await refreshSettings(); } finally { render(); }
+    };
+    btn.onclick = async () => { busy = true; render(); try { await save('cityview', !val('cityview', false)); } finally { busy = false; render(); } };
+    for (const [input, key, out, digits] of [[zoom, 'cityz', 'cityzv', 2], [time, 'citytime', 'citytimev', 1]]) {
+      input.onfocus = () => { editing = input; };
+      input.onblur = () => { editing = null; render(); };
+      input.oninput = () => { $(out).textContent = Number(input.value).toFixed(digits); };
+      input.onchange = () => save(key, Number(input.value));
+    }
+    roomSettingCards.push(render);
   }
   for (const input of document.querySelectorAll('[data-timed-events]')) {
     const page = input.dataset.timedEvents;
