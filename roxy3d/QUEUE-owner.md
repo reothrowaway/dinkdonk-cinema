@@ -745,3 +745,9 @@ onto real walls; ripples read as ring outlines in a still - check they stay soft
     122 + 123: Astra job 101 done on branch blizzard/101 (3efa4901), waits for the owner's look.
     STATUS 21 Dec 2026 later (Claude): owner "Ship both" -> 122, 123 (job 101) and 125 (job 102) LIVE everywhere
     (main b885b91b).
+127. Owner 21 Dec 2026, on Astra job 104's ranked loading ideas (roxy3d/three/p82/RESULTS-104-loading.md): "dont like the
+    auditorium thing, the rest is fine" = do NOT build the auditorium-first path (rank 1); build the others where they
+    measure a gain: City prime after reveal without a first-pull hitch (2), scenery images prepared in batches during
+    shader warm-up (3), native GPU-compressed texture alternatives (4, changes art files: approved, staged pack with
+    SHA-256 manifest, backup, promote), and the small ones (6-12) that measure a gain. Astra job 105.
+
