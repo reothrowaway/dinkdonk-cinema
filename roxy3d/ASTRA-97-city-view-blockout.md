@@ -374,3 +374,6 @@ The review passed round 7 (towers varied, signs and ads plentiful). Do these in 
 
 Pictures from 90: Snow at 0.14, the tower crop, 0.08, Blizzard, the wide pixel-diff. Notes and PROGRESS. No commits.
 End with the STATUS line.
+6. **Switch-on frame**: Claude's uncapped test of round 7 (City view held 10.15 ms GPU/frame, fine) shows the first
+   frame out at 66 ms worst (round 6: 57 ms), most likely the sign atlas uploading on first use. Upload the city's
+   textures inside `mountCity` (`room.renderer.initTexture(tex)` for each atlas) so the first visible frame doesn't.
