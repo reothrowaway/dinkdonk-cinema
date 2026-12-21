@@ -282,3 +282,37 @@ The re-review passed `42-blue-hour.png`. Fix these before the owner sees the fin
 
 Pictures from 50: Snow, Snowstorm, Blizzard at 0.14, 0.08, the wide pixel-diff, `5x-compare.png`. Notes and PROGRESS.
 No commits. End with the STATUS line.
+
+## Round 6: lobby-matched windows, street lights, vehicles, more life (owner, 21 Dec 2026)
+
+Owner on `50-55`: "approved but the ligting coming from the windows need to match the lighting of the windows from the
+lobby scene, also, need street lights, Also vehicles! more life to the city!" The Blue Hour look and the layout are
+approved; keep them. Research first (photos of the parts: lit apartment windows at night in winter, US street lights
+from above, traffic and parked cars in snow from above), then build in `shared/three-city.js`.
+
+1. **Windows like the lobby's.** Study how the lobby's own building windows are lit: the living-windows atlas
+   (`shared/three-windows.js`, `roxy3d/three/p93a/panes.png`) and the warm light colours in `shared/three-lights.js`
+   (around `vec3(1.,.51,.19)` / `vec3(1.,.54,.21)`). Make the city windows read as the same kind of light at 0.14:
+   same warm colour and brightness range, curtains/blinds and room variety where it shows, some windows changing
+   slowly like the lobby's living windows if it stays cheap (reuse that atlas or sample it, one shared material).
+   The lobby still stays the brightest spot.
+2. **Street lights you can see.** Real-looking lamp posts with lit heads and light pools along the streets, in the
+   same warm colour as the lobby's street lamps (today's city lamps are cool blue; match the lobby instead). Instanced,
+   no real lights. Traffic lights at the bigger crossings are welcome.
+3. **Vehicles.** Moving traffic on the avenues and some side streets (cars, a bus or two, a snowplow, a delivery truck),
+   headlights and red tail lights with short glows on the wet/snowy road, stopping at crossings now and then; parked
+   cars along curbs and in the lots (grocery, apartments). The lobby's quiet side street gets at most an occasional car.
+   One or two instanced meshes, moved in the vertex shader or with one instance-matrix update per frame.
+4. **More life**: small walking people on sidewalks near shops and the church, chimney smoke from some houses, blinking
+   red aircraft lights on the tallest towers, Christmas lights on some houses and shops, a few lit shop signs. Pick what
+   reads at 0.14; skip what doesn't. Everything instanced and cheap; no new draw call per object.
+5. Same rules as Round 5: lobby and wide shot unchanged (pixel-diff on this branch), all three Snowfall settings look
+   right, clean pull-out from 1 to 0.14, no changes to live files (`three-snow.js`, `three-winter.js`, `three-lights.js`,
+   `three-windows.js`, `cinema-3d.html`, `three-model.js`; Claude is wiring `cinema-3d.html` now), `mountCity(room)` stays
+   the entry point. Real chat, ports 18783-18789, muted headless browsers. No perf tests, but note draw calls and
+   instance counts before and after.
+
+Pictures from 60 as you go (progress), then the final set: Snow, Snowstorm, Blizzard at 0.14, one at 0.08, a mid-zoom
+near 0.5, the wide pixel-diff, and `6x-compare.png` (draft 2 | round 5 page `50-blue-hour.png` | round 6 page).
+Because traffic moves, also save one 3-frame strip (`6x-traffic.png`, frames 1 second apart, cropped on an avenue).
+Notes and PROGRESS. No commits. End with the STATUS line.
