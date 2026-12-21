@@ -538,3 +538,20 @@ saucer is our own classic 1950s-style flying saucer (dome, rim lights, a soft be
 Pictures from 150 as you go, then: Snow at 0.14, a crop of an avenue with the new cars at 0.35, a 3-frame strip
 (1 s apart) of a plane crossing, the saucer frame (`?ufo=1`), Blizzard, the wide pixel-diff, and `15x-compare.png`
 (round 9 `141-snow.png` | round 10). Notes and PROGRESS. No commits. End with the STATUS line.
+
+### Round 10 fix: review FIX (21 Dec 2026)
+
+Review of `150-158`: more lively, cars read well and are our own design, the saucer is charming and not a copy. Fix:
+1. **Airliner reads as a toy among the towers** (about 170 px long, as big as a mid-rise, overlapping the tower
+   block). In an ortho camera only size and clean overlap say "high up": scale planes to about 40%, draw them after
+   everything with no depth test against buildings (no intersections), blinking red/green nav lights and a white
+   strobe, a slight haze/desaturation. Optionally one more, even smaller plane on a long diagonal across the frame.
+2. **Chimney smoke reads as vertical white smears** (152, left half): shorter wisps, about 50% lower alpha, softer,
+   leaning with the snow wind.
+3. **Blizzard**: hide the airliners and the helicopter (a plane in a whiteout looks like a glitch); in Snowstorm
+   fade them.
+4. **Helicopter searchlight**: soften the cone's hard edge and keep only the ground pool bright, so it isn't a white
+   wedge at 0.14.
+
+Pictures from 160: Snow at 0.14, the plane strip (3 frames 1 s apart), a smoke crop, Blizzard, the wide pixel-diff.
+Notes and PROGRESS. No commits. End with the STATUS line.
