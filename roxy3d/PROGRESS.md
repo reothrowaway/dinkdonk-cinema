@@ -6623,3 +6623,18 @@ screen door 1. He saw a drawing first, then said "You can start", and picked opt
 - Checked: an independent agent compared old and new rules, gaps fixed; the runner ran with a stand-in for Codex, not a
   real job; the critic was tried on job 101's stills. It says the marquee canopy snow in Blizzard kept its strong
   streaks (not verified, open). Docs and tools only: hosted and zip don't contain these files, so neither was rebuilt.
+
+## 22 Dec 2026 - Claude: overnight performance pass, round 1 shipped
+
+- Whole scene (both rooms, City view, flights, weathers, filters, events, film). Notes, numbers, what was dropped:
+  `roxy3d/NOTES-106-overnight-perf.md`. Same picture, checked pixel by pixel on frozen frames and by eye.
+- GPU per frame: lobby wide Snow 12.1 -> 9.6 ms, Blizzard 17.5 -> 13.4, auditorium 6.8 -> 5.4 (new view cut: triangles the
+  fixed room cameras can never see are left out, `shared/three-cut.js` + `shared/room-cut.bin`). Film push-in and pull-out
+  22 -> 7.6 ms. Emote uploads 160-280 -> ~20 MB/s, about half the lobby's page CPU. First switch to Blizzard 494 -> 25-40 ms.
+- **After any change to a room model, its vertex code or the load-time splits: run `roxy3d/tools/room-cut.mjs` again**, otherwise that
+  room is drawn in full (still right, just slower; console `[three-cut]`).
+- Independent code review: two real defects (flight after a direct cut between rooms) and five small ones, all fixed before shipping.
+- Shipped: main 356bdcc1 (backups/perf106-22dec2026/), hosted deployed and all 1,731 files match by SHA-256, zip rebuilt
+  (sha256 f84707a9921ca42a...) and smoke-tested fresh on 18771 (City view 0.14 and back, auditorium 21 seated and filling,
+  no errors). Portable OBS 32.2.2: no errors, film push at 60 fps with 58 % GPU use instead of 75-91 %. 18770 was off.
+- Open: room-cut.mjs gave a much weaker lobby map on later runs than the one shipped; being looked at in round 2.
