@@ -359,3 +359,18 @@ wall billboards, blade signs and neon on shop streets. Link them in the notes. B
 Pictures from 80 as you go, then: Snow at 0.14, a close crop of the towers at 0.14, 0.08, 0.5, Snowstorm, Blizzard,
 the wide pixel-diff, and `8x-compare.png` (round 6 `70-snow.png` | round 7). Notes and PROGRESS. No commits. End with
 the STATUS line.
+
+### Round 7 polish: review PASS, five small points (21 Dec 2026)
+
+The review passed round 7 (towers varied, signs and ads plentiful). Do these in `shared/three-city.js`:
+1. **Billboards compete with the lobby**: cut billboard and neon emissive and saturation about 25% (the blue-white
+   DINK DONK board top centre and ORBIT are the worst), so nothing in the city is brighter than the lobby's neon.
+2. **Blizzard**: apply the same fog/veil factor the buildings get to the sign and billboard material; today they stay
+   crisp and saturated while the city washes out.
+3. **Shimmer**: mipmaps with anisotropy on the sign atlas, and fade text boards and blade signs below zoom 0.1.
+4. **Rowhouses** (bottom left): vary roof colour and height a little and leave a few small gaps between rows.
+5. **Rename "ORBIT SOUND"** (Orbit is a real gum brand) to an invented name, for example "COMET SOUND"; check the other
+   ad names against real brands too.
+
+Pictures from 90: Snow at 0.14, the tower crop, 0.08, Blizzard, the wide pixel-diff. Notes and PROGRESS. No commits.
+End with the STATUS line.
