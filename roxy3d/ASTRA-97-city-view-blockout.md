@@ -486,3 +486,18 @@ streets around it are a plain, smooth, different-coloured surface, so the lobby'
 
 Pictures from 130: the owner's framing at 0.35 before | after, 0.5, 0.14, Blizzard, the wide pixel-diff. Notes and
 PROGRESS. No commits. End with the STATUS line.
+
+### Round 9 polish: review PASS, small points (21 Dec 2026)
+
+The review passed round 9: no visible seam at 0.35 and 0.5, Blizzard clean. Do these in `shared/three-city.js`:
+1. **Shimmer at 0.14**: the slush/bank texture and curb string lights read as a speckled, glittery frame around the
+   block and will crawl while zooming. Below about zoom 0.2, fade the slush detail to plain wet asphalt and the
+   string lights to about 40%.
+2. **String lights**: keep them on the lobby street and its one-block extension only; remove them from the cross
+   streets (or halve them there).
+3. **Ends**: taper banks and wetness over the last third of each treated block, not at the crossing, so no end reads
+   as a hard line at 0.14.
+4. Optional: match the far cross-street banks to the lobby's cream-white (some read muddier brown).
+
+Pictures from 140: 0.35 (the owner's framing), 0.14, the wide pixel-diff. Notes and PROGRESS. No commits. End with
+the STATUS line.
