@@ -328,3 +328,34 @@ The review passed round 6 on all four owner asks. Do these three, in `shared/thr
    mix of lit and dark windows.
 
 Pictures from 70: Snow at 0.14, 0.08, the wide pixel-diff. Notes and PROGRESS. No commits. End with the STATUS line.
+
+## Round 7: tower variety, street signs, advert boards (owner, 21 Dec 2026)
+
+Owner on `70-71`: "more variety to the high rises on the top right, more street signs, more advert boards, all of this
+with the idea of it not looking to monotonous". Everything else is approved (layout, Blue Hour, round 6 windows,
+lamps, traffic, life); keep it. Research first: Google Images of the owner's words, plus photos of US downtown
+skylines at night from above (setbacks, crowns, lit tops), street name and traffic signs at crossings, rooftop and
+wall billboards, blade signs and neon on shop streets. Link them in the notes. Build in `shared/three-city.js`.
+
+1. **Towers, top right**: no two neighbours alike. Mix silhouettes (stepped setbacks, a slim tall one, a wide slab,
+   a crown or pyramid top, a lit top band, a spire or antenna mast with the red light, a water tower or helipad on a
+   lower one), cladding (glass curtain wall with even office grids, stone/brick with punched windows, darker banded
+   ones), heights and footprints, and window patterns (some floors all dark, some fully lit offices, lit lobbies at
+   street level). Vary roof snow and rooftop equipment per tower.
+2. **Street signs**: green street-name signs and stop/traffic signs at crossings, one-way and parking signs along the
+   streets, blade signs and small neon on shop fronts (warm and a few coloured: teal, pink, red). Enough to read as
+   "signs everywhere" at 0.14 and hold up at 0.5.
+3. **Advert boards**: rooftop billboards (lit from below) on mid-rises, painted or lit wall ads on brick sides, a
+   bigger lit/digital board or two near the avenue and downtown, ads in bus shelters. Content from one shared atlas:
+   reuse the lobby's own poster and billboard art where it fits, otherwise invented harmless ads (no real brands, no
+   real people). DGG winks are welcome only if researched and less than a year old (AGENTS.md design rules).
+4. **Not monotonous**: also break up any repeated block, roof or window pattern you see across the frame.
+5. Same rules as before: cheap (instanced, one or two atlases, at most a couple more draw calls), the lobby stays the
+   first thing the eye finds, lobby and wide shot unchanged (pixel-diff), all three Snowfall settings, clean
+   pull-out, no live-file changes, `mountCity(room)` stays the entry point (Claude now builds the city at page load
+   and warms its shaders, `cinema-3d.html` 6a84e975; keep the build fast). Real chat, ports 18783-18789, muted
+   headless browsers. Note draw calls and instance counts before and after.
+
+Pictures from 80 as you go, then: Snow at 0.14, a close crop of the towers at 0.14, 0.08, 0.5, Snowstorm, Blizzard,
+the wide pixel-diff, and `8x-compare.png` (round 6 `70-snow.png` | round 7). Notes and PROGRESS. No commits. End with
+the STATUS line.
