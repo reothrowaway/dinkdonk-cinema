@@ -6508,3 +6508,9 @@ screen door 1. He saw a drawing first, then said "You can start", and picked opt
   rebuilt (sha256 0ad302d2b54c3456...) and smoke-tested fresh (City view on/off, auditorium 86 seated, no errors).
 - Next: Astra job 101 (queue 122, 123: Blizzard falling snow back and ~50% stronger, softer wind-carved ripples).
 
+## 21 Dec 2026 - Astra job 101 · Blizzard fall and ripples, queues 122 and 123
+
+- On blizzard/101 from 7bcfaae7, shared/three-snow.js restores full airborne brightness, increases Blizzard candidates from 68,304 to 102,456 and adds moving gusts, eddies, short grains and tapered trails. The surface and air dimming stay in place. One shading blend softens the carving without changing geometry.
+- At 4× beside the sign, surface contrast fell 44.8% across changed pixels and mean luma went from 61.08 to 61.42. Checked wide, sign, shelter, drifts, a quarter-second motion strip and City at 0.14. Snow and Snowstorm differed by at most one RGB level, comparable to same-version repeats.
+- Real-chat uncapped wide holds measured 17.21 → 17.58 ms GPU, 52.7% at 30 and 105.5% at 60 after. Peak board use +35 MiB with different crowds. Final GL worst 36.4 ms. No console errors on accepted runs. QA processes and ports cleared. See roxy3d/NOTES-101-blizzard.md and local three/p82/out/job101/. No commits or shipping. Ready for review.
+

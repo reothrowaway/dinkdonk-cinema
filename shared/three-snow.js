@@ -3,9 +3,8 @@
 import * as T from 'three';
 import {nightShader} from './three-lights.js';
 
-// Blizzard brightness (owner, 21 Dec 2026: "turn it down like 50%"). The air adds light
-// on top of the snow, so the snow and the air are dimmed together: about half on screen.
-const LIT='.25',AIR='.5',FALL='.5';
+// Keep deposits and air dim together. Only airborne flakes get full light.
+const LIT='.25',AIR='.5',FALL='1.';
 
 // Shared by the linked roof, sign snow and the separate winter rolls.
 export const snowRelief=`
@@ -100,6 +99,9 @@ export const windCarving=`${snowRelief}
     // readable even where it crosses a light patch of the roof.
     snow=mix(snow,blue,.96*smoothstep(.0,.68,vent.z));
     snow+=vec3(3.2,3.8,4.52)*vent.y*(.74+.86*chips);
+    // Soften the carving around its display midtone, before exposing
+    // the bare vent footings. Leave the actual relief and rim intact.
+    snow=mix(vec3(.26,.34,.54),snow,.41);
     snow=mix(snow,vec3(.015,.031,.064)*(.9+.49*grain),vent.x);
     vec3 rim=vec3(.81,1.,1.38)*(.68+.33*lines+.27*chips+.17*grain);
     // On the rolled edge the horizontal map would stretch vertically.
@@ -415,15 +417,18 @@ export function snowfall(weather,root,lights){
   // Narrow instanced quads keep the streaks thin even when a zoom
   // would exceed the point-size limit. Share the seeded flake volume.
   const strips=new T.InstancedBufferGeometry().copy(new T.PlaneGeometry(1,1));
-  // Use the entire volume over the roofs. Individual streaks vary in
-  // brightness, with a bright leading grain and a fine straight trail.
-  strips.instanceCount=xyz.length/3*2;
-  strips.setAttribute('origin',new T.InstancedBufferAttribute(xyz,3,false,2));
+  // Three offsets per seed in Blizzard only. Keep the point field and
+  // its seed sequence identical for Snow and Snowstorm.
+  const copies=3;
+  strips.instanceCount=xyz.length/3*copies;
+  strips.setAttribute('origin',new T.InstancedBufferAttribute(xyz,3,false,copies));
+  const rates={value:new T.Vector2()};
   const streaks=new T.Mesh(strips,new T.ShaderMaterial({
-    uniforms,transparent:true,depthWrite:false,
+    uniforms:{...uniforms,rates},transparent:true,depthWrite:false,
     vertexShader:`
       attribute vec3 origin;
       uniform float time,wind,gust,blizzard,gain,pixels;
+      uniform vec2 rates;
       varying vec2 st;
       varying float strength,warm;
       void main(){
@@ -432,21 +437,40 @@ export function snowfall(weather,root,lights){
         float slope=.89+.11*fract(origin.x*37.81+origin.y*18.23);
         // Extend the shared particle volume to cover both near roofs,
         // including the air above them on the wide camera sightline.
-        vec3 p=origin+float(gl_InstanceID%2)*vec3(13.71,4.24,8.35);
+        vec3 p=origin+float(gl_InstanceID%${copies})*vec3(13.71,4.24,8.35);
         // A little more blowing snow over the exposed west roof. The
         // extra seeds travel at the same speed and taper off at its edge.
-        bool west=gl_InstanceID>=${count*4};
+        bool west=gl_InstanceID>=${count*2*copies};
         vec2 span=west?vec2(20.,22.):vec2(42.,40.);
         p.xz=mod((p.xz+vec2(10.,9.))*span/vec2(30.,26.)+
                  1.48*wind*speed*vec2(1.,-slope),span)-vec2(10.,9.);
         p.y=mod(1.51*p.y-time*(.76+size*.45),10.57);
+        // A fast front overtakes the flakes. A shorter rolling wave
+        // turns them up and down in pockets at different depths.
+        // Differentiate both offsets so the blur follows the actual path.
+        float along=p.x-p.z;
+        float frontPhase=.10*along-.64*wind+.13*p.y;
+        float curlPhase=.69*along+.8*(p.x+p.z)+1.4*p.y-.51*wind;
+        vec2 s=sin(vec2(frontPhase,curlPhase)),c=cos(vec2(frontPhase,curlPhase));
+        float surge=smoothstep(.32,1.,c.x);
+        vec3 flow=vec3(1.,0.,-slope);
+        vec3 velocity=1.48*speed*rates.x*flow;
+        velocity.y=-rates.y*(.76+size*.45);
+        float advance=velocity.x-velocity.z;
+        float frontRate=.10*advance-.64*rates.x+.13*velocity.y;
+        float curlRate=.69*advance+.8*(velocity.x+velocity.z)+1.4*velocity.y-.51*rates.x;
+        p+=flow*(-1.45*s.x+.19*c.y)+vec3(.11,.38,.11)*s.y;
+        velocity+=flow*(-1.45*c.x*frontRate-.19*s.y*curlRate)+vec3(.11,.38,.11)*c.y*curlRate;
         float outside=max(max(-p.x-.2,p.x-13.2),max(-p.z-.2,p.z-9.14));
         if(outside<=0.){
           gl_Position=vec4(2.,2.,2.,1.);return;
         }
-        float lengthwise=.095+.324*size*speed+.055*gust;
-        vec3 velocity=vec3(1.,-(.253+.087*size)/speed,-slope);
-        vec2 dir=normalize((mat3(modelViewMatrix)*velocity).xy);
+        vec2 travel=(mat3(modelViewMatrix)*velocity).xy;
+        float blur=smoothstep(0.,15.,length(travel));
+        // Keep a scattering of compact grains among the longer trails.
+        float grain=1.-smoothstep(.08,.26,fract(origin.x*73.42+origin.z*7.61));
+        float lengthwise=(.095+.324*size*speed+.055*gust)*(1.12+.74*blur+.18*surge)*(1.-.76*grain);
+        vec2 dir=dot(travel,travel)>.0001?normalize(travel):vec2(0.,-1.);
         vec4 v=modelViewMatrix*vec4(p,1.);
         float res=pixels*projectionMatrix[1][1];
         // Cover about one pixel at half strength in the wide shot.
@@ -474,21 +498,23 @@ export function snowfall(weather,root,lights){
         float nearRoof=max(street,smoothstep(13.1,14.1,ground.x));
         float frontage=front*smoothstep(7.7,8.85,walk)*(1.-smoothstep(10.51,11.44,walk));
         float nearGate=front*(1.-smoothstep(9.14,12.,p.z));
-        strength=gain*blizzard*(.37+.448*size)*(.81+.19*sheet)*sqrt(w/width);
+        strength=gain*blizzard*(.37+.448*size)*(.77+.23*sheet)*sqrt(w/width);
+        strength*=.76+.18*surge+.22*grain;
         if(west)strength*=smoothstep(4.4,6.6,-ground.x)*smoothstep(-2.,.6,ground.y)
                          *(1.-smoothstep(5.,7.5,ground.y));
         strength*=smoothstep(0.,.26,outside)*(1.-.4*nearGate)*(1.-.58*frontage);
         strength*=1.-above*(1.-nearRoof)*max(front*smoothstep(2.58,3.91,p.y),side*below);
+        if(strength<=0.)gl_Position=vec4(2.,2.,2.,1.);
         warm=max(0.,1.-.34*length(vec3(min(abs(p.x+4.35),abs(p.x-5.07)),p.y-1.6,p.z-10.11)));
       }`,
     fragmentShader:`
       varying vec2 st;
       varying float strength,warm;
       void main(){
-        float line=1.-smoothstep(.06,1.,abs(st.y));
-        float trail=smoothstep(-1.,.51,st.x)*(1.-smoothstep(.49,1.,st.x));
-        float head=1.-smoothstep(.0,.245,abs(st.x-.48));
-        float a=strength*line*(.31*(1.-st.x*st.x)+.69*trail+.24*head);
+        float taper=1.-st.x*st.x;
+        float line=1.-smoothstep(0.,1.,abs(st.y)*(1.26-.26*taper));
+        float head=1.-smoothstep(0.,.37,abs(st.x-.39));
+        float a=strength*line*taper*(.74+.4*st.x+.28*head);
         gl_FragColor=vec4(mix(vec3(.92,.958,1.),vec3(1.,.91,.79),warm)*${FALL},a);
       }`
   }));
@@ -636,6 +662,7 @@ export function snowfall(weather,root,lights){
     uniforms.weights.value.w*=outside;
     uniforms.gain.value=weather.gain*outside;
     uniforms.pixels.value=h*.5;
+    if(blizzard>0)rates.value.set(w[3]*(2.2+3.6*gust),2*weather.speed);
     uniforms.time.value+=dt*2*weather.speed;
     uniforms.wind.value+=dt*w[3]*(2.2+3.6*gust);
     uniforms.gust.value=gust;
