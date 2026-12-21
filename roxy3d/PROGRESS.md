@@ -6386,3 +6386,18 @@ No shared code edits, speed tests, commit or deployment.
   Real-chat QA covered three snow settings and both camera directions. All 432
   lobby draws matched, peak pixel difference 1/255. No console or request errors.
   Syntax and diff checks passed. QA stopped. No commits or deployment.
+
+- 21 Dec 2026 (Astra 97 round 10 fix, queue 109, city/view at 117fee44 over a1b23c9b) —
+  [Snow](city109/165-snow.png) · [Plane strip](city109/166-plane.png) ·
+  [Smoke](city109/167-smoke.png) · [Blizzard](city109/168-blizzard.png) ·
+  [Wide comparison](city109/169-wide-pixel-diff.png) · [Notes](NOTES-97-city-view.md#round-10-fix--21-dec-2026).
+  In `shared/three-city.js`, scaled the three jets to 40%, hazed the bodies and
+  drew them above the towers without depth testing. Kept the blinking lights
+  and white strobe. Shortened and softened windblown steam. Faded the aircraft
+  in Snowstorm, hid them in Blizzard and kept the saucer independent. Softened
+  the searchlight cone while keeping the ground pool bright. One extra draw
+  during overlapping passes with unchanged peak instances and triangles.
+  Final GPU timing pending. Real-chat QA covered all three snow settings and
+  both camera directions. All 432 room draws matched, peak difference 1/255.
+  No console or request errors. Syntax and diff checks passed. QA stopped and
+  relay scratch removed. No commits or deployment.

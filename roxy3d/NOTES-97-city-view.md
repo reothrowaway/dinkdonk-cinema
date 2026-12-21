@@ -973,3 +973,60 @@ changed on mount, 66 on return from 0.08 and 72 on the unchanged repeat.
 At 4× one pixel changed on repeat and three on return. The maximum difference
 was 1/255 per channel. Syntax and diff checks passed. Stopped the QA processes
 and removed the relay scratch and downloaded reference media. No commits or deployment.
+
+## Round 10 fix — 21 Dec 2026
+
+[Snow at 0.14](city109/165-snow.png) · [Flight over the towers](city109/166-plane.png) ·
+[Chimneys](city109/167-smoke.png) · [Blizzard](city109/168-blizzard.png) ·
+[Wide comparison](city109/169-wide-pixel-diff.png)
+
+Applied the four review points in `shared/three-city.js` on top of `a1b23c9b`.
+The first check is in pictures 160–164. In the final pass I lowered the dim
+phase of the navigation lights and leaned the edges of the individual puffs
+to join them into wisps.
+
+- Kept the three routes and scaled all three planes to 40% of their respective
+  sizes. A separate instanced draw paints the jets after the buildings and low
+  aircraft, before the snow. It neither tests nor writes depth. The fixed route
+  headings let us draw each far wing before the fuselage and the near wing
+  afterward. Blue haze and lower saturation leave the blinking red and green
+  tips and white tail strobe distinct.
+- Smoke and street steam rise 1.94 units per source scale and drift to screen
+  right, farther in storm winds. The peak alpha coefficient fell from 0.37 to
+  0.18 with a soft exponential falloff.
+- Snowstorm takes the planes and helicopter to 38% opacity. Blizzard hides both,
+  including the searchlight. The saucer keeps its own timing and beam. The
+  helicopter cone fades toward its edges and peaks below 6% opacity. The ground
+  pool keeps its 63% center and the street still occludes the beam.
+
+| At 0.14 including city snowfall | Draws | Instances | Triangles |
+|---|---:|---:|---:|
+| Round 10 before review | 10 | 60,893 | 341,886 |
+| With both aircraft batches | 11 | 60,893 | 341,886 |
+| Jets only, between low passes | 10 | 60,842 | 336,990 |
+| Blizzard without a visit | 9 | 60,746 | 327,774 |
+
+With both batches the district alone goes from 9 to 10 draws with unchanged
+24,891 instances and 269,882 triangles. Both materials share shader code and
+uniforms. No new textures or render targets. Claude's 11.0 ms GPU/frame
+measurement applies to the pre-fix version. No timing run here.
+
+The [local checks](city109/qa97/f10/verify.cjs) compared all street motion,
+paint and non-aircraft transforms with Round 10. They also checked depth flags,
+render order, the shared clock, a simulated hour of visits, hidden time and
+visibility with and without a visit at Blizzard weights 0, 0.5 and 1.
+
+Muted headless Edge used real chat on 18783/18784. The [Snow frame](city109/165-snow.png)
+had 30 people. The strip uses native crops from 8.750, 9.764 and 10.771 seconds
+of City view, about one second apart. Both atlases were resident before the
+first toggle and reused on pull-out. Checked Snow, [Snowstorm](city109/qa97/f10/storm.png)
+and Blizzard, including a first-pass Blizzard check while the helicopter was
+still scheduled to be in view. The camera check covered 0.08, 0.14, 0.35,
+0.5 and return to wide.
+
+[Same-frame results](city109/qa97/f10/wide-result.json) with 32 people matched
+all 432 ordered room draws. At 1920×1080, 92 pixels changed on mount, 95 after
+returning from 0.08 and 90 on an unchanged repeat. Peak channel change was
+1/255. At 4× the repeat differed by two pixels and the return matched exactly.
+No console or request errors. Syntax and diff checks passed. Stopped the test
+processes and removed the relay scratch. No commits or deployment.
