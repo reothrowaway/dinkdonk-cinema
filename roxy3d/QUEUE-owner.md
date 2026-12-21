@@ -729,3 +729,7 @@ onto real walls; ripples read as ring outlines in a still - check they stay soft
     more but also adding the streak or blur effect that it has, turbulence, etc" = falling snow back to its original
     brightness (roofs, street and air stay dimmed as in 121), then about 50% more intense overall: more flakes and
     streaks, longer motion-blur streaks, more turbulence and gusts. Astra (with 122), after job 100 part 2.
+124. Owner 21 Dec 2026 (screenshot of the hosted control panel's Camera card): City view "should be on the camera zoom
+    section" = move the City view switch and the City view zoom slider out of the folded Scene settings (Look) onto the
+    Camera card, next to the zoom controls (Shot / Director, "Follow zoom"), Lobby only. Code: Claude (control.html,
+    shared/settings.js `card` like the other card settings); same setting keys, so screens and saved values keep working.
