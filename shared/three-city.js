@@ -149,6 +149,7 @@ function blueHour(lights) {
       const vec3 frost=vec3(.083,.136,.282);
       const vec3 lamp=vec3(.58,.78,1.);
       const vec3 amber=vec3(1.,.61,.274);
+      float windowGain(){return .82+.18*smoothstep(.08,.10,zoom);}
       float rim(float d,float w,float aa){return 1.-smoothstep(w-aa,w+aa,d);}
       float pool(vec2 p){return exp2(-.46*dot(p,p));}
       vec3 spill(vec2 d){
@@ -200,7 +201,7 @@ function blueHour(lights) {
         if(office)wall+=vec3(.012,.017,.027)*rim(.5-d.x,.061,a);
         wall+=moon*.22*rim((1.-uv.y)*size.y,.11,px*.52);
         vec3 glow=mix(vec3(1.,.51,.166),amber,suite);
-        glow*=(.09+.22*suite*suite+.25*interior*interior)*(office?.61:shop?.75:1.);
+        glow*=windowGain()*(.09+.22*suite*suite+.25*interior*interior)*(office?.61:shop?.75:1.);
         light*=mix(.09,1.,smoothstep(.06,.17,interior));
         float bar=rim(d.x,.026,a)*.57+rim(abs(f.y-.63),.028,a)*.35;
         vec3 glass=vec3(.002,.005,.012)+moon*(.018+.12*interior);
@@ -231,7 +232,7 @@ function blueHour(lights) {
         float tracks=rim(abs(abs(d-(avenue?1.13:.64))-.29),.076,px*.5);
         vec3 c=vec3(.004,.009,.019)*(.64+.54*ice+.51*tread);
         c+=moon*(.118*tracks+.64*bank)*(.24+.87*ice)*(.24+1.1*slush);
-        vec3 drifts=vec3(.31,.41,.61)*(.86+.59*ice-.38*tracks-.26*tread);
+        vec3 drifts=1.1*vec3(.31,.41,.61)*(.86+.59*ice-.38*tracks-.26*tread);
         c=mix(.48*c,drifts,blizzard);
         // Reflections extend the curb lights out over the wet lane.
         float along=dx+dz-d;
@@ -257,7 +258,7 @@ function blueHour(lights) {
             c+=frost*.54*rim(edge,.14,px*.5)*(.36+grain);
             c*=1.-.39*smoothstep(.44,1.22,edge);
           }
-          c=mix(c,vec3(.33,.46,.66)*(.76+.46*grain),blizzard);
+          c=mix(c,1.1*vec3(.33,.46,.66)*(.76+.46*grain),blizzard);
           // Each instanced sidewalk receives light at the same local
           // offsets used by its lamp posts. No transparent decal pass.
           vec2 middle=(local.xz-.5)*span.xz;
@@ -285,7 +286,7 @@ function blueHour(lights) {
           c+=moon*.15*rim(edge,.55+snowNoise(p),px);
           c+=moon*.09*rim(abs(offset.y-2.6),.057,px);
           c+=moon*.55*rim(edge,.24,px)*snowNoise(p*3.);
-          c=mix(c,vec3(.32,.43,.65)*(.67+.54*snowNoise(p*2.)),blizzard);
+          c=mix(c,1.1*vec3(.32,.43,.65)*(.67+.54*snowNoise(p*2.)),blizzard);
           if(style==28){
             vec2 station=(local.xz-.5)*span.xz-vec2(0.,2.5);
             station.x=max(0.,abs(station.x)-4.5);
@@ -362,10 +363,15 @@ function blueHour(lights) {
           if(style==24 && face.z>.5){
             float bay=abs(fract(site.x*1.08)-.5);
             float glass=rim(bay,.442,px*.42)*rim(abs(site.y-1.18),.69,px*.52);
-            vec3 inside=amber*(1.07+.58*fract(site.x*.28));
+            vec3 inside=amber*windowGain()*(1.07+.58*fract(site.x*.28));
             inside*=1.-.46*rim(abs(site.y-1.4),.065,px*.38);
             c=mix(c,inside,glass);
           }
+        }
+        // Lift snow on roof planes through the lobby display transform.
+        // Keep parapet walls, cars, ground snow and lamp heads unchanged.
+        if(face.y>.03 && ((k>=1 && k<=5) || k==14 || k==15 || k==23)){
+          c*=vec3(1.25,1.19,1.13);
         }
         c*=1.-.12*(nightLevel-2.);
         c+=storm*vec3(.006,.012,.021);
@@ -813,7 +819,9 @@ function district(lights) {
 function extendSnow(layer,city,live){
   const count=36000;
   const g=new T.InstancedBufferGeometry().copy(new T.PlaneGeometry(1,1));
-  g.instanceCount=count;
+  // Two banks of blowing snow share the flake draw in Blizzard. One is
+  // low enough that buildings occlude it, the other catches the roofs.
+  g.instanceCount=count+2;
   const gain={value:1}, flow={value:new T.Vector2()};
   const mat=new T.ShaderMaterial({
     uniforms:{...live,gain,flow},transparent:true,depthWrite:false,
@@ -824,7 +832,20 @@ function extendSnow(layer,city,live){
       varying vec2 st;
       varying float strength;
       void main(){
-        float id=float(gl_InstanceID);
+        if(gl_InstanceID<2){
+          if(blizzard<=0.){gl_Position=vec4(2.,2.,2.,1.);return;}
+          const float h=.34;
+          st=vec2(uv.x,-uv.y)*240.+vec2(-3.,4.);
+          vec2 xz=st+1.224745*h;
+          gl_Position=projectionMatrix*viewMatrix*vec4(xz.x,h,xz.y,1.);
+          // Keep the high bank parallel to the lens, like the flakes.
+          // A level plane above the tallest tower crosses the near clip
+          // as the orthographic rig approaches the cinema.
+          if(gl_InstanceID==1)gl_Position.z=-.98;
+          strength=gl_InstanceID==0?-.36:-.09;
+          return;
+        }
+        float id=float(gl_InstanceID-2);
         vec3 seed=fract(vec3(.1031,.1030,.0973)*id);
         seed+=dot(seed,seed.yzx+33.33);
         seed=fract((seed.xxy+seed.yzz)*seed.zyx);
@@ -853,7 +874,20 @@ function extendSnow(layer,city,live){
     fragmentShader:`
       varying vec2 st;
       varying float strength;
+      uniform float blizzard;
       void main(){
+        if(strength<0.){
+          // The lobby veil cools the area behind the sign. Its north
+          // fade continues beyond the set along the isometric sightline.
+          // Return scattered light over the exposed blocks only.
+          float north=1.-smoothstep(-7.6,-3.9,st.y);
+          float back=1.-smoothstep(-14.,3.,st.y);
+          float city=smoothstep(0.,8.,max(st.x-15.,-st.y-14.));
+          float east=smoothstep(-1.6,2.,st.x)*mix(.38,1.,smoothstep(0.,35.,st.x));
+          float fade=city*east*mix(north,back,.45);
+          gl_FragColor=vec4(.68,.825,1.,-strength*blizzard*fade);
+          return;
+        }
         float a=strength*(1.-smoothstep(.06,1.,dot(st,st)));
         gl_FragColor=vec4(.84,.9,1.,a);
       }`

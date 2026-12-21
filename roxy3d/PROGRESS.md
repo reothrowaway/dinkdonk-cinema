@@ -6248,3 +6248,13 @@ No shared code edits, speed tests, commit or deployment.
   67 on repeat. [Notes](NOTES-97-city-view.md#round-5--independent-review-fixes--21-dec-2026).
   No browser errors. Syntax and diff checks passed. Test processes stopped. Local only for review.
   No performance tests, commits or deployment.
+
+- 21 Dec 2026 (Astra 97 round 5 polish, queue 109, city/view at 789a5923 over 18362b3c) —
+  [Comparison](city109/55-compare.png) · [Blizzard](city109/52-blizzard.png) ·
+  [Notes](NOTES-97-city-view.md#round-5--polish--21-dec-2026). Traced the diagonal to the live
+  Blizzard veil and compensated in the city snow draw. The measured brightness step fell from
+  44 to 3 levels. Lifted Blizzard ground snow 10%, made roof samples 8.7% lighter and eased window
+  glow down 18% at 0.08. Only runtime edit in `shared/three-city.js`. Real chat in all three presets,
+  far and mid-zoom. [Wide check](city109/54-wide-pixel-diff.png) matched 407 ordered draws, with
+  up to 1/255 variation at 106 pixels on mount and 96 on return vs 107 on repeat. 4× matched exactly.
+  No browser errors. Syntax and diff checks passed. QA processes stopped. No commits or deployment.

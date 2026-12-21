@@ -1,6 +1,10 @@
 # City view layout · 20 Dec 2026 · queue 109
 
-**Round 5, revised after review** — [Blue Hour](city109/42-blue-hour.png) · [Snowstorm](city109/43-snowstorm.png) ·
+**Round 5, polish** — [Blue Hour](city109/50-blue-hour.png) · [Snowstorm](city109/51-snowstorm.png) ·
+[Blizzard](city109/52-blizzard.png) · [0.08](city109/53-far.png) · [Wide check](city109/54-wide-pixel-diff.png) ·
+[Blockout, draft and page](city109/55-compare.png).
+
+**Round 5, passed re-review** — [Blue Hour](city109/42-blue-hour.png) · [Snowstorm](city109/43-snowstorm.png) ·
 [Blizzard](city109/44-blizzard.png) · [0.08](city109/45-far.png) · [0.50](city109/46-mid-zoom.png) ·
 [Wide check](city109/47-wide-pixel-diff.png) · [Three-way comparison](city109/48-compare.png).
 
@@ -362,3 +366,60 @@ drew wide, visited 0.08 and restored wide. All 449 ordered room submissions matc
 one pixel changed on return and three on repeat. The largest channel change was 1/255. This is
 within repeat variation, though exact byte equality remains unverified. Syntax and diff checks
 passed. Test processes stopped. No commits or deployment. Ready for independent recheck.
+
+## Round 5 · Polish · 21 Dec 2026
+
+On `city/view` at 789a5923, over the passed build 18362b3c. The three requested refinements
+are confined to `shared/three-city.js`. The [geometry check](city109/qa97/polish/geometry.cjs)
+compared all 10,512 instance transforms and finish attributes with 18362b3c. They matched.
+
+### Blizzard diagnosis for Claude
+
+I captured the same 0.14 frame [before](city109/qa97/polish/control-pre.png) and
+[after](city109/qa97/polish/control-post.png) the live Blizzard air draw on the approved build.
+The diagonal first appears in the second capture. The exterior shader in `shared/three-snow.js`
+projects surfaces onto the ground along the camera sightline. Its `north` mask darkens the sky
+bounce behind the neon sign, while `farRoof` increases fog density toward the rear. Both ramps
+continue across the eastern blocks beyond the lobby. The effect follows that projection across
+the street, trees and roofs.
+
+I left the live shader intact. Two depth-tested quads in the existing city snowfall draw return
+scattered light over the exposed blocks. Buildings occlude the stronger low bank. The weaker high
+bank covers the roofs and fades out over the set. Both disappear outside Blizzard. The original
+36,000 flake seeds are preserved. Total city cost is still five draws with snow, now 46,514
+instances and 216,860 submitted triangles. The snow base on city roads, sidewalks, yards and lots
+is 10% brighter in linear light during Blizzard. If the live tint ever changes, revisit the
+matching projection ramps in `extendSnow`. A future shared solution could limit the sign tint
+to the neighborhood of the sign when the City camera is active and retire the two quads together.
+
+### Caps and far windows
+
+Lifted the red and green components of the blue roof light slightly more than blue to make
+the snow paler. The multiplier applies to upward roof and cap faces only. Window and supermarket
+glass emission ease from 100% at 0.10 to 82% at 0.08, leaving normal City zoom unchanged.
+The approved lamp spacing, brickwork, layout, camera and live room files are unchanged.
+
+### Polish checks
+
+Muted headless Edge at 1920×1080 with real chat on 18783/18784 showed 23 people in all three
+0.14 captures, 22 at 0.08 and 21 at 0.50 and on return to wide. The city hid again at wide.
+[Comparison](city109/55-compare.png) · [Snow](city109/50-blue-hour.png) ·
+[Snowstorm](city109/51-snowstorm.png) · [Blizzard](city109/52-blizzard.png) ·
+[Far](city109/53-far.png) · [Mid](city109/qa97/polish/mid.png).
+
+- Sampled 9×7 patches around 214 projected roof centers in 42 and 50. Mean 8-bit luma
+  rose from 85.0 to 92.4 (+8.7%). The mean blue-minus-red difference fell from 56.5 to 53.5.
+- Compared four adjacent strips across the diagonal using the same light ground pixels from the
+  pre-veil capture as a mask. In order from rear to front, median 8-bit luma was 173/171/172/172
+  before the air draw and 78/83/129/137 after. In the complete page with falling snow,
+  [44](city109/44-blizzard.png) measured 79/86/130/138 and [52](city109/52-blizzard.png)
+  measured 131/131/134/140. The abrupt step across the middle two strips fell from 44 to 3.
+  Some gradual atmospheric falloff remains toward the skyline.
+
+[Wide proof](city109/54-wide-pixel-diff.png) · [Raw counts](city109/qa97/polish/wide-result.json).
+Fresh no-flag baseline with 21 real chatters. The same-frame test matched all 407 ordered room
+submissions. Of 2,073,600 pixels, 106 changed on mount and 96 on return from 0.08. The largest
+channel change was 1/255. An unmodified repeat varied at 107 pixels. Wide remained within that
+variation, though exact equality was not established. The 4× check matched exactly. No browser
+errors. Syntax and diff checks passed. QA Edge, relay and server stopped. Local only, no commits,
+performance tests or deployment.
