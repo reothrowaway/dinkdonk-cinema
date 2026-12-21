@@ -6361,3 +6361,15 @@ No shared code edits, speed tests, commit or deployment.
   GPU time unmeasured. Real-chat checks covered all three snow settings at each requested zoom.
   All 452 ordered room draws matched. Peak wide difference 1/255. At 4× the repeat matched exactly and two pixels changed by 1/255 on return.
   No console or request errors. Syntax and diff checks passed. QA stopped. No commits or deployment.
+
+- 21 Dec 2026 (Astra 97 round 9 polish, queue 109, city/view at 75a34a53 over dbebcc90) —
+  [0.35](city109/140-street.png) · [0.14](city109/141-snow.png) ·
+  [Wide check](city109/142-wide-pixel-diff.png) · [Notes](NOTES-97-city-view.md#round-9-polish--21-dec-2026).
+  In `shared/three-city.js`, faded slush and grain between 0.20 and 0.14 and dimmed
+  curb bulbs to 40% at distance. Restricted festoon reflections to the lobby street
+  and its extensions. Tapered banks and wetness before the outer junctions and
+  lightened the far banks. Saved 1,380 triangles with no new draws. No GPU timing.
+  Real-chat QA covered the fade, three snow settings and the return to wide.
+  All 452 room draws matched. Peak difference 1/255, with two pixels changed
+  on the 4× return. No console or request errors. Syntax and diff checks passed.
+  QA stopped, relay scratch removed. No commits or deployment.

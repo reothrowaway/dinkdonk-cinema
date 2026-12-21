@@ -158,7 +158,7 @@ function blueHour(lights) {
     },
     vertexShader:`
       attribute vec2 finish;
-      uniform float streetDetail;
+      uniform float streetDetail,zoom;
       varying vec3 site,face,local,span;
       varying vec2 surface;
       varying float elevation;
@@ -175,7 +175,8 @@ function blueHour(lights) {
           // The plow leaves overlapping chunks with short, tilted crests.
           vec2 center=instanceMatrix[3].xz;
           vertex.xz*=mix(vec2(.34,.87),vec2(.87,.34),step(instanceMatrix[2].z,instanceMatrix[0].x));
-          vertex.y+=.21*sin(dot(center+position.xz,vec2(17.,31.)));
+          float crest=.5+.21*sin(dot(center+position.xz,vec2(17.,31.)));
+          vertex.y=mix(.22,crest,smoothstep(.14,.20,zoom));
         }
         if(finish.x==16. || finish.x==18.){
           if(position.y>0.)vertex.xz*=.86;
@@ -347,14 +348,32 @@ function blueHour(lights) {
         }
         return c;
       }
-      // Distance beyond the four intersections framing the cinema.
+      // Keep the soft falloff beyond the four central intersections.
+      // Finish the blend in the final third of each approach, before
+      // the next curb. Keep the matching bank taper in dressCurbs.
       float neighborhood(vec2 p){
-        return 1.-smoothstep(0.,32.,length(max(abs(p-vec2(5.,9.))-vec2(22.,25.),0.)));
+        float gap=length(max(abs(p-vec2(5.,9.))-vec2(22.,25.),0.));
+        if(gap>=32.)return 0.;
+        vec2 westNorth=smoothstep(vec2(-43.,-35.85),vec2(-34.5,-29.73),p);
+        vec2 eastSouth=1.-smoothstep(vec2(45.6,48.5),vec2(54.1,55.),p);
+        vec2 taper=westNorth*eastSouth;
+        return taper.x*taper.y*(1.-smoothstep(0.,32.,gap));
       }
       // Match three-lights street() in the set's coordinates. The two
       // wheel paths run straight through junctions before narrowing.
-      vec3 wetLane(vec2 p,float glow,float salt){
+      vec3 wetLane(vec2 p,float glow,float salt,float festoon){
         float x=p.x,z=p.y;
+        // Keep broad sky and lamp returns once the grit, broken slush
+        // and individual tire channels shrink to subpixel widths.
+        float detail=smoothstep(.14,.20,zoom);
+        // Continue the lobby's soft sky stripe at each join. Broaden it
+        // into one wet surface over the same distance as the salt blend.
+        float skyBand=1.-smoothstep(.0,mix(.37,1.42,salt),abs(z-11.96));
+        vec3 asphalt=vec3(.006,.009,.013)*(.68+.32*salt);
+        asphalt+=vec3(.013,.016,.02)*skyBand*(1.-.62*salt);
+        asphalt+=lamp*(.036*glow+.008*festoon*smoothstep(12.,13.55,z));
+        vec3 plain=mix(asphalt,vec3(.16,.27,.52),blizzard);
+        if(detail==0.)return plain;
         float patchy=sin(5.*(x-z)+sin(7.*z))+sin(16.*z+2.*sin(4.*x));
         float grit=snowHash(floor(p*vec2(16.,122.)))-.5;
         float r=sin(91.*z+3.*patchy)+sin(57.*x+sin(39.*z));
@@ -372,7 +391,7 @@ function blueHour(lights) {
         float sky=exp(-1.8*abs(z-12.));
         vec3 light=vec3(.032,.046,.065)*(.48+.65*sky);
         float bulb=fract((u+12.61)/1.04+.5)-.5;
-        light+=lamp*(smoothstep(12.,13.55,z)*(.052+.21*exp(-23.*bulb*bulb))+
+        light+=lamp*(festoon*smoothstep(12.,13.55,z)*(.052+.21*exp(-23.*bulb*bulb))+
                     glow*(.19+.57*exp(-3.9*abs(z-11.22+.22*r))));
         float sheen=mix(.46,.51+.48*poolMask,track)*(1.-.56*crushed);
         sheen*=1.+(.05+.22*poolMask)*track+.12*poolMask;
@@ -391,7 +410,7 @@ function blueHour(lights) {
           ice+=vec3(.86,1.,1.31)*smoothstep(.34,.7,.56*grit+.28*r);
           c=mix(c,ice*(1.+.42*grit+.18*patchy),blizzard);
         }
-        return c;
+        return mix(plain,c,detail);
       }
       vec3 sideStreet(vec2 p,vec3 base,float weight){
         // The eastern crossing is wider than its neighbors. The two
@@ -415,9 +434,13 @@ function blueHour(lights) {
         if(crossing>0.){
           // The last few meters of the set have ruts but no modeled salt.
           float salt=smoothstep(0.,2.7,max(abs(p.x-5.5)-17.5,abs(p.y-12.05)-1.45));
-          lane=wetLane(vec2(p.x,12.05+dz*1.45/width),glow*salt,salt);
+          // The only strings run along the theater frontage and its
+          // extensions. Don't mirror the bulbs down the cross streets.
+          float festoon=abs(p.y-12.05)<2. ?
+            smoothstep(-30.8,-30.,p.x)*(1.-smoothstep(41.,41.9,p.x)) : 0.;
+          lane=wetLane(vec2(p.x,12.05+dz*1.45/width),glow*salt,salt,festoon);
         }
-        if(crossing<1.)lane=mix(wetLane(vec2(p.y,12.05+dx*1.45/crossWidth),glow,1.),lane,crossing);
+        if(crossing<1.)lane=mix(wetLane(vec2(p.y,12.05+dx*1.45/crossWidth),glow,1.,0.),lane,crossing);
         return mix(base,lane,weight);
       }
       vec3 road(vec2 p,float px){
@@ -463,12 +486,16 @@ function blueHour(lights) {
           c=streetMix<1.?road(p,px):vec3(0.);
         }
         else if(k==48){
-          float grain=snowNoise(p*8.5)+.71*snowHash(floor(p*43.));
+          float detail=smoothstep(.14,.20,zoom);
+          float grain=.85;
+          if(detail>0.)grain=mix(grain,snowNoise(p*8.5)+.71*snowHash(floor(p*43.)),detail);
           float cap=smoothstep(.36,1.14,local.y+.52*(grain-.85));
           vec3 ice=mix(vec3(.029,.019,.016),vec3(.21,.17,.15),cap);
+          float away=smoothstep(2.,11.,abs(p.y-12.05));
+          ice=mix(ice,vec3(.27,.247,.213),away*(.17+.38*cap));
           c=mix(ice,vec3(.17,.28,.52)+cap*vec3(.53,.67,.91),blizzard);
           c*=(.18+.91*grain)*(.58+.42*face.y);
-        }else if(k==49)c=vec3(2.4,1.36,.63);
+        }else if(k==49)c=vec3(2.4,1.36,.63)*mix(.4,1.,smoothstep(.14,.20,zoom));
         else if(k==6 || k==7){ // sidewalks and garden snow
           float grain=snowNoise(p*2.7);
           c=(k==6?moon*.245:frost*1.03)*(.74+.31*grain+.17*seed);
@@ -660,7 +687,7 @@ function blueHour(lights) {
               float d=min(kerb.x,kerb.y);
               vec2 tile=abs(fract(p*vec2(.8,1.))- .5);
               float joint=smoothstep(.445,.5,max(tile.x,tile.y));
-              float salt=snowHash(floor(p*49.));
+              float salt=mix(.5,snowHash(floor(p*49.)),smoothstep(.14,.20,zoom));
               vec3 paving=vec3(.025,.027,.032)*(.79+.4*salt-.81*joint);
               paving+=vec3(.056,.05,.043)*rim(d,.16,.045)*(.45+salt);
               paving+=lamp*.096*pool(kerb-.61);
@@ -1463,6 +1490,7 @@ function contacts(boxes,surface) {
 // Keep this detail in the existing opaque draw and off the layout RNG.
 function dressCurbs(boxes,extras){
   const place=(x,z,w,d,y,h,k)=>extras.push([x-w/2,z-d/2,x+w/2,z+d/2,y+h,0,y,false,k]);
+  const fade=T.MathUtils.smoothstep;
   function bank(start,end,line,alongX){
     const count=Math.ceil((end-start)/.99),step=(end-start)/count;
     for(let i=0;i<count;i++){
@@ -1470,15 +1498,19 @@ function dressCurbs(boxes,extras){
       const offset=line+.05*Math.sin(13*t+line);
       const x=alongX?t:offset,z=alongX?offset:t;
       const gap=Math.hypot(Math.max(0,Math.abs(x-5)-22),Math.max(0,Math.abs(z-9)-25));
-      const amount=1-T.MathUtils.smoothstep(gap,0,32);
-      if(amount<.18)continue;
+      // Same final thirds as neighborhood(), measured from the sidewalk
+      // corners. Let each pile shrink into the curb rather than cut it off.
+      const taperX=fade(x,-43,-34.5)*(1-fade(x,45.6,54.1));
+      const taperZ=fade(z,-35.85,-29.73)*(1-fade(z,48.5,55));
+      const amount=taperX*taperZ*(1-fade(gap,0,32));
+      if(amount<.04)continue;
       const height=(.24+.085*Math.sin(t*2.7)+.059*Math.sin(23*t+line))*amount;
       const width=(.57+.12*Math.sin(4*t+line))*amount;
       place(x,z,alongX?step*1.23:width,alongX?width:step*1.23,.015,height+.052,48);
     }
   }
   for(const [x,z,r,b,,,,,kind] of boxes){
-    if(kind!==25 || x>59 || r< -49 || z>66 || b< -48)continue;
+    if(kind!==25 || x>54.1 || r< -43 || z>55 || b< -35.85)continue;
     for(const line of [x,r])bank(z+.32,b-.44,line,false);
     for(const line of [z,b])bank(x+.32,r-.44,line,true);
   }

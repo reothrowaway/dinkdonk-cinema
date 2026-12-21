@@ -849,3 +849,40 @@ The [same-frame check](city109/qa97/r9/wide-result.json) with 25 people found
 66 changed pixels on mount and 57 after returning from 0.08 out of 2,073,600,
 versus 52 on an unchanged repeat. All 452 ordered room draws matched. Peak wide difference 1/255. At 4× the repeat matched exactly and two pixels changed by 1/255 on return.
 Syntax and diff checks passed. QA stopped, relay scratch removed. No commits or deployment.
+
+## Round 9 polish — 21 Dec 2026
+
+[Owner framing at 0.35](city109/140-street.png) · [Snow at 0.14](city109/141-snow.png) ·
+[Wide comparison](city109/142-wide-pixel-diff.png)
+
+Took all three review points and the optional bank color adjustment in
+`shared/three-city.js` over `dbebcc90`. The lobby and its materials are unchanged.
+
+- From 0.20 down to 0.14 the wet lanes lose their grain, salt and narrow ruts.
+  A broad sky reflection picks up the lobby road at each end. Lamp pools stay
+  visible. The 0.14 shader skips the detailed lane calculation and still
+  replaces wet pavement with snow in Blizzard. Bank crests flatten slightly,
+  the noise on banks and sidewalks fades out and curb bulbs reach 40% emission.
+- All 105 physical bulbs were already confined to the lobby street and its
+  one-block extensions. The shared road shader repeated their reflections on
+  every lane. The reflections now follow only the lit street.
+- Bank width, height and wetness taper together on the last third of each
+  outer approach. Their blend finishes at the near curb of the next junction.
+  The farther banks have creamier tops, with the original color at the theater.
+- The [geometry check](city109/qa97/p9/check.cjs) found 779 bank pieces, down
+  from 894. All other instance transforms and finish seeds matched. This saves
+  1,380 triangles with no new draws or textures. The district with the roof
+  uses 8 draws, 23,627 instances and 242,366 triangles, or 9 draws, 59,629
+  instances and 314,370 triangles including snow. Claude measured 10.9 ms GPU
+  per frame on the previous commit. No new performance test.
+
+Muted headless Edge with real chat on 18783/18784. Checked the camera at
+0.08, 0.14, 0.16, 0.17, 0.18, 0.20, 0.35 and 0.5, all three snow settings at
+0.14, 0.35 and 0.5, and the return to wide. After softening the sky reflection,
+rechecked all three presets at 0.14 and Snow at 0.17, 0.20 and 0.35.
+No console or request errors. [Same-frame comparison](city109/qa97/p9/wide-result.json)
+with 35 people matched all 452 ordered room draws. At 1920×1080, 85 pixels
+changed on mount, 91 on return from 0.08 and 73 on the unchanged repeat.
+At 4× the repeat matched exactly and two pixels changed on return. The largest
+channel difference was 1/255. Syntax and diff checks passed. QA stopped and
+relay scratch removed. No commits or deployment.
