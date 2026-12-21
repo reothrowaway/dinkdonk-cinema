@@ -638,6 +638,9 @@ onto real walls; ripples read as ring outlines in a still - check they stay soft
     Round 5 result (city109/50-55): owner 21 Dec 2026 "approved but the ligting coming from the windows need to match the
     lighting of the windows from the lobby scene, also, need street lights, Also vehicles! more life to the city!"
     Round 6: Astra, window light like the lobby's living windows, visible street lights, traffic and parked cars, life.
+    Round 6 result (city109/62-72; built when the page loads, City view 10.0 ms GPU/frame vs wide 12.6): owner 21 Dec 2026
+    "more variety to the high rises on the top right, more street signs, more advert boards, all of this with the idea
+    of it not looking to monotonous". Round 7: Astra.
     STATUS 20 Dec 2026 (Claude): 103, 104, 105, 107 and 108 LIVE everywhere; 106 built but not proven (branch
     wip/owner-106-pathing); 102 waits until the others are final.
     STATUS 20 Dec 2026 later (Claude): 106 shipped as built on the owner's word ("just ship it ... I'll check how it
