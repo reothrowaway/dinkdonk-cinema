@@ -6199,3 +6199,32 @@ No shared code edits, speed tests, commit or deployment.
   reproduce all 24 supplied reference readings. Fix 5 is within 2.44 RGB levels of each target. Average luma contrast rose 7.5%.
   Real chat, wide and two 4× stills, weather fade, six syntax checks, diff, package build and ZIP hashes passed. QA stopped.
   No speed tests, commits or deployment. Ready for Claude's review.
+
+## 21 Dec 2026 · One place: screen door 1 leads into the auditorium (Claude, join-rooms session)
+
+Owner asked (via the session that started this one) for the lobby and auditorium to be one connected place behind
+screen door 1. He saw a drawing first, then said "You can start", and picked option C for the walkers.
+- **Flight** (`shared/three-flight.js`, `three-model.js`, `three-preshow.js`): from row 1001 to 1149 both rooms draw.
+  The lobby's black backing board behind door 1 (split out of `doors-24-solid`) hides, the curtain folds stay
+  parted, and the corridor walls show from row 1001. Exposure rises from row 1060 to 1140 instead of dipping to
+  black at row 1100; the hall side is lifted by 0.2 stops at the cut, so the brightness step is about 1%. The two
+  render passes still differ slightly in ceiling texture and hue there. While the lobby shows, the hall corridor's
+  part inside the lobby is trimmed at the door (11 meshes, copies that share buffers). The hall warm-up renders every hall
+  mesh once (`?hallwarm=0` off). `?flyjoin=0` brings back the dip to black.
+- **Walkers** (`shared/room.js`, `shared/cinema.js`, `cinema-3d.html`): a new chatter with an auditorium seat
+  is held (`hold`) while a lobby screen is open. They walk the lobby to screen door 1 (roomIndex 0) and enter the hall
+  corridor once a lobby screen reports them through it (`left` with `door: 1`). Everyone else takes screen 2 or 3.
+  A held chatter is let in anyway when the lobby walker is gone another way, with no lobby screen open, or after
+  8 min. Going home in the lobby (`door: 0`) gives the seat back. `/ctl/room-state` counts them as `incoming`.
+  Docs: server-and-shared.md (shared room), auditorium.md, lobby.md.
+- Checked: real chat through a test relay (18774, the zip's chat-relay) and a test server from the worktree (18771),
+  one muted headless Edge on the default page. Results: 25 seated with 4 incoming, and every release came through
+  door 1 (no fallback lines in the log). Lobby walkers without a seat used rooms 1, 2 and 4 only. The lobby and
+  auditorium stills looked right, with no page errors. A unit check of the room module confirmed held, door 1, home,
+  removed and no-screen cases. Before this change: flight stills of rows 1000-1160 were continuous. After a round
+  trip the lobby and auditorium fixed views were unchanged (screen text only).
+- Not verified: frame timing. A first trip after loading once had a frame of about 115 ms right after the doorway,
+  but every run so far shared the GPU with another job, so the timing still needs a clean run. Old open OBS pages
+  stay compatible: a `left` without `door` lets the chatter in. The owner's 18770 server picks up `room.js` at its
+  next start.
+- Backups: `backups/2026-12-21-join-rooms/`.
