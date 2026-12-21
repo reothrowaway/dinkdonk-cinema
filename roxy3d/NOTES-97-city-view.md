@@ -614,3 +614,49 @@ draws matched. Of 2,073,600 pixels, 67 changed after mount and 71 after return, 
 unchanged but exact equality was not established. Both 4× comparisons were pixel-identical.
 No browser errors. Syntax and diff checks passed. QA Edge, relay and server stopped. No
 commits or deployment.
+
+## Round 7 — polish — 21 Dec 2026
+
+[Snow at 0.14](city109/90-snow.png) · [Towers at native size](city109/91-towers.png) ·
+[0.08](city109/92-far.png) · [Blizzard](city109/93-blizzard.png) ·
+[Wide proof](city109/94-wide-pixel-diff.png)
+
+Applied all six review points in `shared/three-city.js` on `city/view` at `6ded04a2` over
+`6649ea0e`. No changes to the page, its loader or the lobby materials.
+
+1. Reduced emission and saturation of ad faces and shop neon by 25% in linear light.
+   Using the same screen regions in 82 and 90, 99th-percentile 8-bit luma fell from 192 to
+   173 on the Dink Donk billboard and from 193 to 179 on the sound board. The cinema neon
+   measured 221 in 90. These are rendered samples after grading, with different snow frames.
+2. Signs share the building shader's night level, storm tint and distance falloff. Blizzard
+   also lowers ink contrast and emissive output under the existing room veil. In 93 the
+   corresponding two boards measured 161 and 144, with the cinema neon at 191.
+3. Kept 4× anisotropy and made trilinear mip filtering explicit. Below 0.10 the LOD bias
+   eases toward softer mip levels and text fades into its backing by the 0.08 stop.
+4. Varied the height and snowy roof tint of 48 rowhouses. Each run of 12 has two small
+   passages. The breaks are offset on opposite sides of the block. The [geometry check](city109/qa97/p7/check.cjs)
+   found no overlapping adjacent gables. Counts including snow remain 7 city draws, 51,488
+   instances and 276,548 triangles. Zero city draws at wide.
+5. The suggested replacement [Comet Sound](https://www.cometsound.com/) is an audio
+   company. Used **Dinkwave Sound** instead. A web check found no matching audio brand
+   for that phrase. The check only covered public search results. Checked the other ad
+   names and replaced commercial-looking labels with plain offers or descriptions.
+   Matches included [Sun Up](https://malaysiabusinessgroup.com/products/beverages/item/sun-up-rtd-fruit-drink),
+   [Midway Lanes](https://www.midwaylaneswi.com/), [Aurora Nights](https://auroranights.com/),
+   [Ember Coffee](https://embercoffee.co/pages/about-us) and [Moon Radio](https://tunein.com/radio/Moon-Radio-s318942/).
+   Kept the cinema's Dink Donk identity.
+6. `mountCity` initializes the sign texture immediately. The lobby connects LivingWindows
+   after the default city preload, so the city also watches for that mesh and initializes
+   its shared atlas once the image is ready, including while wide. If already loaded, the
+   atlas is initialized during mount. Verified both textures (1024×768 sign sheet and
+   480×480 panes) had GPU handles matching their current versions at wide before the first
+   toggle. The same two handles were reused at 0.14. No performance tests. The effect on
+   the 66 ms first frame remains unmeasured.
+
+Real chat on 18783/18784 in muted headless Edge. Checked the default preload path, all three
+snow settings at 0.14, 0.08, 0.5 and return to wide. [Same-frame data](city109/qa97/p7/wide-result.json)
+from a separate late mount with 24 people matched all 432 ordered room draws. At 1920×1080
+there were 98 changed pixels on mount and 74 after return from 0.08, compared with 101 on
+an unchanged repeat. At 4× both the repeat and return differed by two pixels. The largest
+channel change was 1/255. Exact pixel equality was not established. No browser errors.
+Syntax and diff checks passed. QA Edge, relay and server stopped. No commits or deployment.

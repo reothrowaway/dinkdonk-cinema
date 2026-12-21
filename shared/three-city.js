@@ -104,6 +104,22 @@ function bareTree(){
   return shape(faces);
 }
 
+// Buildings and sign faces share the same distance falloff before the
+// room's full-screen Blizzard pass. Snow scatters the light from the ink.
+const cityAir=`
+  uniform float blizzard,storm,nightLevel,streetDetail;
+  varying float elevation;
+  vec3 air(vec3 c){
+    c*=1.-.12*(nightLevel-2.);
+    c+=storm*vec3(.006,.012,.021);
+    return mix(c,c*.71+vec3(.001,.003,.009),smoothstep(.24,1.06,elevation));
+  }
+  vec3 signLight(vec3 c){
+    float luma=dot(c,vec3(.2126,.7152,.0722));
+    return .75*mix(vec3(luma),c,.75)*(1.-.55*blizzard);
+  }
+`;
+
 // The existing lobby pass grades linear HDR. Keep the city below its bloom
 // threshold. Object-space repeats anchor every pane and snow lip to its lot.
 function blueHour(lights) {
@@ -145,11 +161,10 @@ function blueHour(lights) {
         gl_Position=projectionMatrix*modelViewMatrix*vec4(p.xyz,1.);
         elevation=gl_Position.y;
       }`,
-    fragmentShader:snowRelief+`
+    fragmentShader:snowRelief+cityAir+`
       varying vec3 site,face,local,span;
       varying vec2 surface;
-      varying float elevation;
-      uniform float blizzard,storm,nightLevel,reveal,zoom,clock,streetDetail;
+      uniform float reveal,zoom,clock;
       uniform sampler2D panes;
       uniform bool hasPanes;
       const vec3 moon=vec3(.051,.089,.256);
@@ -286,8 +301,8 @@ function blueHour(lights) {
         if(door && cell.y<.5)c+=amber*.07*pool((f-vec2(.5,.18))*3.);
         if(shop){
           float sign=rim(abs(f.y-.894),.061,a);
-          c+=mix(vec3(.067,.029,.013),seed<.18?vec3(.75,.085,.025):vec3(.025,.39,.33),
-            step(.65,fract(seed*6.)))*sign;
+          c+=signLight(mix(vec3(.067,.029,.013),seed<.18?vec3(.75,.085,.025):vec3(.025,.39,.33),
+            step(.65,fract(seed*6.))))*sign;
         }
         if((house || (kind==1 && seed<.12)) && cell.y==rows-1.){
           float bulb=fract(q.x*3.5);
@@ -325,6 +340,7 @@ function blueHour(lights) {
         int style=int(surface.x+.5);
         // Distinct parcels sharing the same physical surface.
         int k=style>=30 && style<=36?3:style==24 || style==42?1:style==25?6:style==26||style==27?7:style==28?8:style;
+        if(style==44)k=4;
         float seed=surface.y;
         vec2 p=site.xz;
         float px=max(length(dFdx(site)),length(dFdy(site)));
@@ -451,6 +467,7 @@ function blueHour(lights) {
           c*=.77+.23*smoothstep(.19,.62,edge);
           c*=.98-.48*rim(edge,.26,px*.44)+.86*rim(edge,.114,px*.41);
           if(k==4)c*=.52+.58*face.y+.32*face.x;
+          if(style==44)c*=mix(vec3(.67,.75,.86),vec3(1.38,1.19,1.02),seed);
           if(k==3 || style==42)c*=.58+.52*seed;
           if(blizzard>0.){
             float bed=channels(combSpace(p));
@@ -473,9 +490,7 @@ function blueHour(lights) {
         if(face.y>.03 && ((k>=1 && k<=5) || k==14 || k==15 || k==23)){
           c*=vec3(1.25,1.19,1.13);
         }
-        c*=1.-.12*(nightLevel-2.);
-        c+=storm*vec3(.006,.012,.021);
-        c=mix(c,c*.71+vec3(.001,.003,.009),smoothstep(.24,1.06,elevation));
+        c=air(c);
         // Blend the city into the wet street and the dark annex on the
         // way past the cinema. Leave the far view's street grid intact.
         if(face.y>.03 && (k<=9 || k==14)){
@@ -756,12 +771,12 @@ function signAtlas(){
   });
   // Bold, two-tone illustrations that survive a 40-pixel billboard.
   const ads=[
-    ['NORTH','SKI CLUB','#164471','#5aded6'],['SUNUP','ORANGE','#b82736','#ffbc35'],
-    ['DINK','DONK','#213962','#62caff'],['MIDWAY','LANES','#722751','#ff8eb2'],
-    ['AURORA','NIGHTS','#075261','#5af2b8'],['EMBER','COFFEE','#78271b','#ff9745'],
-    ['FILM','FEST','#372862','#f99064'],['MOON','RADIO','#25416b','#f4bd63'],
-    ['ALPINE','RAIL','#344273','#f8927e'],['FRESH','CITRUS','#126258','#ffd54d'],
-    ['LATE','SHOW','#982844','#ffd489'],['ORBIT','SOUND','#162c40','#6dcad9']
+    ['SKI','ALL DAY','#164471','#5aded6'],['100%','ORANGE','#b82736','#ffbc35'],
+    ['DINK','DONK','#213962','#62caff'],['BOWL','TIL 2','#722751','#ff8eb2'],
+    ['NIGHT','SKIING','#075261','#5af2b8'],['HOT','COFFEE','#78271b','#ff9745'],
+    ['FILMS','ALL WEEK','#372862','#f99064'],['TUNE','IN','#25416b','#f4bd63'],
+    ['SNOW','BY RAIL','#344273','#f8927e'],['2 FOR 1','CITRUS','#126258','#ffd54d'],
+    ['11 PM','MOVIES','#982844','#ffd489'],['DINKWAVE','SOUND','#162c40','#6dcad9']
   ];
   ads.forEach(([title,sub,bg,color],i)=>{
     tile(28+i,bg,()=>{
@@ -814,6 +829,8 @@ function signAtlas(){
   });
   const map=new T.CanvasTexture(sheet);
   map.colorSpace=T.SRGBColorSpace;
+  map.generateMipmaps=true;
+  map.minFilter=T.LinearMipmapLinearFilter;
   map.anisotropy=4;
   return map;
 }
@@ -918,20 +935,22 @@ function signage(boxes,extras,surface){
 
   const g=new T.BoxGeometry();
   const mat=new T.ShaderMaterial({
-    uniforms:{sheet:{value:signAtlas()},reveal:surface.uniforms.reveal,streetDetail:surface.uniforms.streetDetail},
+    uniforms:{...surface.uniforms,sheet:{value:signAtlas()}},
     vertexShader:`
       attribute vec2 printInfo;
       varying vec2 art;
+      varying float elevation;
       varying vec3 panel,side;
       void main(){
         art=printInfo;
         panel=position+.5;
         side=normal;
         gl_Position=projectionMatrix*modelViewMatrix*instanceMatrix*vec4(position,1.);
+        elevation=gl_Position.y;
       }`,
-    fragmentShader:`
+    fragmentShader:cityAir+`
       uniform sampler2D sheet;
-      uniform float reveal,streetDetail;
+      uniform float reveal;
       varying vec2 art;
       varying vec3 panel,side;
       void main(){
@@ -943,7 +962,8 @@ function signage(boxes,extras,surface){
         vec3 c=side.y>.5?vec3(.09,.145,.258):vec3(.008,.015,.029);
         if(side.z>.5){
           vec2 cell=vec2(mod(id,8.),5.-floor(id/8.));
-          vec3 poster=texture2D(sheet,(cell+.024+.952*st)/vec2(8.,6.),-.62).rgb;
+          // Remove the close-up sharpening bias before lettering gets subpixel.
+          vec3 poster=texture2D(sheet,(cell+.024+.952*st)/vec2(8.,6.),mix(.65,-.42,streetDetail)).rgb;
           c=poster*art.y;
           if(id>=28. && id<40.){
             // Edge rails, the two uplights and a faint raster on LED boards.
@@ -954,9 +974,12 @@ function signage(boxes,extras,surface){
             }
             if(q.x>.481 || q.y>.456)c=vec3(.011,.018,.036);
           }
-          c*=mix(.48,1.,streetDetail);
+          if(id>=12.)c=signLight(c);
+          // At the far stop keep the physical boards, lose the tiny glyphs.
+          vec3 backing=id<8.?vec3(.006,.042,.032):vec3(.014,.023,.042);
+          c=mix(backing,c,streetDetail*(1.-.43*blizzard));
         }
-        gl_FragColor=vec4(c*mix(.025,1.,reveal),1.);
+        gl_FragColor=vec4(air(c)*mix(.025,1.,reveal),1.);
       }`
   });
   const mesh=new T.InstancedMesh(g,mat,plates.length);
@@ -1262,19 +1285,24 @@ function district(lights) {
         box(a,front?b-6:z,a+width,front?b:z+6,1.7+random()*1.1,pick(shops));
       }
       const pitch=walkup ? 10 : row ? 3.2 : 5.2+random()*2.2;
-      const count=Math.max(1,Math.round((right-left)/pitch)), step=(right-left)/count;
+      const count=Math.max(1,Math.round((right-left)/pitch));
+      // Stagger the short passages on opposite sides of the block. Keep
+      // the same number of homes and the same random draws for nearby lots.
+      const group=front?5:4, gap=row?1.32:0;
+      const step=(right-left-gap*Math.floor((count-1)/group))/count;
       for (let k=0;k<count;k++) {
         const ranch=!row && !walkup && random()<.42;
         const yard=row ? .05 : walkup ? .65 : step*(ranch ? .09 : .18);
-        const a=left+step*k+yard, c=left+step*(k+1)-yard;
+        const start=left+gap*Math.floor(k/group);
+        const a=start+step*k+yard, c=start+step*(k+1)-yard;
         const inset=setback+(row?0:random()*.75);
         const depth=walkup ? 5 : row ? 4.7 : ranch ? 2.85 : 3.65;
         const f=front ? b-inset-depth : z+inset, l=f+depth;
-        const h=walkup ? 3.85 : row ? 2.25 : ranch ? 1.17 : 1.55+random()*.65;
+        const h=walkup ? 3.85 : row ? 2.25+.23*Math.sin(k*2.35+z) : ranch ? 1.17 : 1.55+random()*.65;
         box(a,f,c,l,h,walkup?0x607b96:pick(walls),.16);
         if (walkup) box(a+.75,f+.8,c-1,l-.9,h+.35,0x8097ad,h);
         else roofs.push([a-.04,f-.1,c+.04,l+.1,h+(ranch ? .68 : .96),pick(tiles),h,
-          ranch || k===0 || k===count-1]);
+          ranch || k===0 || k===count-1,row?44:4]);
         if (!row && !walkup) {
           const duplex=!ranch && step>5.6;
           for (const t of duplex?[.27,.73]:[.5]) {
@@ -1611,19 +1639,35 @@ export function mountCity(room) {
   const city = district(room.lights);
   city.visible = false;
   room.lobbyRoot.add(city);
+  const u=city.children[0].material.uniforms;
+  room.renderer.initTexture(city.getObjectByName('Street signs').material.uniforms.sheet.value);
+  // The preload path mounts before the lobby connects its windows. On a
+  // lazy mount the same atlas may already be resident. Never load a copy.
+  let panes;
+  function windowsAdded({child}){
+    if(child?.name!=='LivingWindows')return;
+    room.lobbyRoot.removeEventListener('childadded',windowsAdded);
+    panes=child.material.uniforms.atlas.value;
+    warmPanes();
+  }
+  function warmPanes(){
+    if(!panes?.image)return;
+    room.renderer.initTexture(panes);
+    u.panes.value=panes;
+    u.hasPanes.value=true;
+    panes=null;
+  }
+  room.lobbyRoot.addEventListener('childadded',windowsAdded);
+  windowsAdded({child:room.lobbyRoot.getObjectByName('LivingWindows')});
   const draw = room.draw, sync=bindWeather(room,city);
   let swap, shell;
   room.draw = (cam,scale,t) => {
+    if(panes)warmPanes();
     const on = cam.z < .995 && !room.controls.manual && (!room.flight ||
       (room.flight.part === 'lobby' && !room.flight.direction));
     city.visible = on;
     sync();
     if(!on)return draw(cam,scale,t);
-    const u=city.children[0].material.uniforms;
-    if(!u.hasPanes.value){
-      const atlas=room.lobbyRoot.getObjectByName('LivingWindows')?.material.uniforms.atlas.value;
-      if(atlas?.image){u.panes.value=atlas;u.hasPanes.value=true;}
-    }
     city.userData.zoom=cam.z;
     u.clock.value=t*.001;
     u.zoom.value=cam.z;

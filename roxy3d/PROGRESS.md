@@ -6305,3 +6305,14 @@ No shared code edits, speed tests, commit or deployment.
   Peak 1/255 variation at 67 pixels on mount and 71 on return vs 70 on repeat. 4× matched
   exactly. No browser errors. Syntax and diff checks passed. QA processes stopped.
   No performance tests, commits or deployment.
+
+- 21 Dec 2026 (Astra 97 round 7 polish, queue 109, city/view at 6ded04a2 over 6649ea0e) —
+  [Snow](city109/90-snow.png) · [Towers](city109/91-towers.png) · [Far](city109/92-far.png) ·
+  [Blizzard](city109/93-blizzard.png) · [Notes](NOTES-97-city-view.md#round-7--polish--21-dec-2026).
+  Reduced ad and neon emission and saturation, matched sign haze, softened mip filtering at
+  distance, faded small lettering and varied the rowhouses in `shared/three-city.js`.
+  Replaced brand matches with descriptive copy and Dinkwave Sound. Verified both atlas textures
+  resident on the GPU before the first toggle and reused afterwards. Switch-on time unmeasured.
+  Real-chat QA and [wide check](city109/94-wide-pixel-diff.png) matched 432 ordered room draws.
+  At most 1/255 variation at 98 pixels on mount and 74 on return vs 101 on repeat. No browser
+  errors. Syntax and diff checks passed. QA stopped. No commits or deployment.
