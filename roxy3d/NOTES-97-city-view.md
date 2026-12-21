@@ -808,3 +808,44 @@ matched all 423 ordered room draws with 17 people. Of 2,073,600 wide pixels, 61
 changed on mount, 96 after returning from 0.08 and 65 on an unchanged repeat.
 The peak channel difference was 1/255. Both 4× comparisons were pixel-identical.
 Syntax and diff checks passed. QA stopped, relay scratch removed. No commits or deployment.
+
+## Round 9 — 21 Dec 2026
+
+The [owner's screenshot](city109/owner/r8-street-mismatch.webp) showed the theater's
+dark wet road ending in smooth pavement. Changed only the city renderer over
+`83609dec`. The lobby, GLB, traffic schedules and approved layout stay as shipped.
+
+- [First pass](city109/130-first.png) · [Snow at 0.35](city109/131-street.png) ·
+  [Before and after](city109/132-compare.png) · [Open lobby at 0.5](city109/133-mid.png) ·
+  [Districts at 0.14](city109/134-snow.png) · [Blizzard](city109/135-blizzard.png) ·
+  [Wide comparison](city109/136-wide-pixel-diff.png).
+- Measured the set road at x = −12 to 23, z = 10.6 to 13.5, y = 0.01332.
+  Matched the world coordinates, grit, wet channels and broken slush from
+  `street()` and `FINISH_asphalt` in `shared/three-lights.js`. The city uses
+  shader detail for the salt and packed Blizzard ruts. Its reflections use local
+  lamps and festoons instead of duplicating the lobby's moving car lights.
+  The two track directions overlap at the junctions. The east crossing is wider.
+  Wet lanes and tiled paving blend back to Blue Hour over 32 units beyond the
+  nearest intersections, roughly one to one and a half blocks.
+- The last sculpted snow piles end near x = −10.36 and 20.75. Overlapping
+  tapered pieces start there, follow both curbs, turn at the sidewalk corners
+  and shrink with distance. Reused three existing posts for the string lights.
+  Reduced the first pass from 1,705 to 894 bank pieces. The close check also
+  prompted a softer transition in grit and lamp spill at both joins.
+- Removed 70 overlapping road strips. The final change adds 954 instances
+  and 11,398 triangles net. The eight district draws now submit 23,742 instances
+  and 243,746 triangles with the roof, or nine draws, 59,744 instances and
+  315,750 triangles including city snow. No added draw calls, textures or passes.
+  Extra shader work is local to the road network, paving and curb details.
+  No GPU timing run. The older 10.56 ms result predates this change.
+- Compared generated transforms and finishes to `83609dec`. All 12,919
+  original non-road block instances matched, as did the original trees, gables,
+  signs, roof parts, contacts and street life. No new vehicles or walkers.
+
+Muted headless Edge on 18783/18784 with real chat, 22 people at 0.35 in Snow.
+Checked all three Snowfall settings at 0.35, 0.5 and 0.14, plus 0.08 and the
+return to wide. Both preloaded textures stayed resident. No console or request errors.
+The [same-frame check](city109/qa97/r9/wide-result.json) with 25 people found
+66 changed pixels on mount and 57 after returning from 0.08 out of 2,073,600,
+versus 52 on an unchanged repeat. All 452 ordered room draws matched. Peak wide difference 1/255. At 4× the repeat matched exactly and two pixels changed by 1/255 on return.
+Syntax and diff checks passed. QA stopped, relay scratch removed. No commits or deployment.

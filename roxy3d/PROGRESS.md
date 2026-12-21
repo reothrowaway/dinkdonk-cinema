@@ -6350,3 +6350,14 @@ No shared code edits, speed tests, commit or deployment.
   Real-chat QA covered all three snow settings and both camera directions. All 423 room
   draws matched, wide differed by at most 1/255 and 4× matched exactly. No browser errors.
   Syntax and diff checks passed. QA stopped. No commits or deployment.
+
+- 21 Dec 2026 (Astra 97 round 9, queue 109, city/view at d3426cb4 over 83609dec) —
+  [Owner framing before and after](city109/132-compare.png) · [0.5](city109/133-mid.png) ·
+  [0.14](city109/134-snow.png) · [Blizzard](city109/135-blizzard.png) ·
+  [Wide check](city109/136-wide-pixel-diff.png) · [Notes](NOTES-97-city-view.md#round-9--21-dec-2026).
+  Continued the lobby's wet asphalt, ruts, curb banks, paving and festoon lights
+  in `shared/three-city.js`. The detail fades over 32 units past the intersections.
+  Preserved the lobby, layout and traffic. Added 11,398 triangles with no new draws.
+  GPU time unmeasured. Real-chat checks covered all three snow settings at each requested zoom.
+  All 452 ordered room draws matched. Peak wide difference 1/255. At 4× the repeat matched exactly and two pixels changed by 1/255 on return.
+  No console or request errors. Syntax and diff checks passed. QA stopped. No commits or deployment.

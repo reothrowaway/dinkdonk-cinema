@@ -171,6 +171,12 @@ function blueHour(lights) {
         }
         if(finish.x==22.)vertex.xz*=.52-.93*position.y;
         if(finish.x==38.)vertex.xz*=.55-.9*position.y;
+        if(finish.x==48. && position.y>0.){
+          // The plow leaves overlapping chunks with short, tilted crests.
+          vec2 center=instanceMatrix[3].xz;
+          vertex.xz*=mix(vec2(.34,.87),vec2(.87,.34),step(instanceMatrix[2].z,instanceMatrix[0].x));
+          vertex.y+=.21*sin(dot(center+position.xz,vec2(17.,31.)));
+        }
         if(finish.x==16. || finish.x==18.){
           if(position.y>0.)vertex.xz*=.86;
           // Parked cars share the opaque block draw. Fade their projected
@@ -341,6 +347,79 @@ function blueHour(lights) {
         }
         return c;
       }
+      // Distance beyond the four intersections framing the cinema.
+      float neighborhood(vec2 p){
+        return 1.-smoothstep(0.,32.,length(max(abs(p-vec2(5.,9.))-vec2(22.,25.),0.)));
+      }
+      // Match three-lights street() in the set's coordinates. The two
+      // wheel paths run straight through junctions before narrowing.
+      vec3 wetLane(vec2 p,float glow,float salt){
+        float x=p.x,z=p.y;
+        float patchy=sin(5.*(x-z)+sin(7.*z))+sin(16.*z+2.*sin(4.*x));
+        float grit=snowHash(floor(p*vec2(16.,122.)))-.5;
+        float r=sin(91.*z+3.*patchy)+sin(57.*x+sin(39.*z));
+        float run=z+.014*sin(3.*x)+.009*patchy+.014*grit;
+        float lane=min(abs(run-11.),abs(run-12.75));
+        float track=1.-smoothstep(.082,.18,abs(lane-.32));
+        float center=(run-11.96-.034*patchy)*(7.5+1.25*patchy);
+        float side=(run-11.)*10.;
+        float outer=(run-12.75)*12.;
+        float slush=exp(-center*center)+.46*exp(-side*side)+.52*exp(-outer*outer);
+        float crushed=slush*(1.-track)*smoothstep(-.94,.76,patchy+.65*grit+.18*r);
+        float poolMask=smoothstep(-.55,1.42,patchy+.22*r+.65*grit);
+        float wet=mix(.63*(.59+.07*patchy+.062*r+.32*grit),.39+.36*poolMask+.12*grit,track);
+        float u=x-(z-10.17)+.023*r+.067*grit+.035*patchy;
+        float sky=exp(-1.8*abs(z-12.));
+        vec3 light=vec3(.032,.046,.065)*(.48+.65*sky);
+        float bulb=fract((u+12.61)/1.04+.5)-.5;
+        light+=lamp*(smoothstep(12.,13.55,z)*(.052+.21*exp(-23.*bulb*bulb))+
+                    glow*(.19+.57*exp(-3.9*abs(z-11.22+.22*r))));
+        float sheen=mix(.46,.51+.48*poolMask,track)*(1.-.56*crushed);
+        sheen*=1.+(.05+.22*poolMask)*track+.12*poolMask;
+        vec3 c=vec3(.012,.014,.017)*mix(.45,.14,track);
+        c+=crushed*(vec3(.060,.061,.071)+.18*light)*(.78+.36*grit);
+        c+=sheen*wet*exp(-.51*(z-10.6))*light*(.66+.34*poolMask);
+        // Fragmented salt ridges stand in for the lobby's StreetDrifts
+        // geometry. Leave the polished channels clear between them.
+        float chips=snowHash(floor(p*vec2(8.,37.)));
+        float clods=smoothstep(.22,.86,slush+.47*chips+.37*grit+.12*r);
+        c+=vec3(.066,.06,.055)*clods*clods*(1.-track)*(.25+chips)*salt;
+        c*=.93+.47*grit+.21*chips;
+        if(blizzard>0.){
+          float rut=smoothstep(.04,.14,abs(lane-.32));
+          vec3 ice=mix(vec3(.036,.073,.154),vec3(.19,.32,.61),rut);
+          ice+=vec3(.86,1.,1.31)*smoothstep(.34,.7,.56*grit+.28*r);
+          c=mix(c,ice*(1.+.42*grit+.18*patchy),blizzard);
+        }
+        return c;
+      }
+      vec3 sideStreet(vec2 p,vec3 base,float weight){
+        // The eastern crossing is wider than its neighbors. The two
+        // mouths of the GLB road span 10.6..13.5 exactly, including grit.
+        float dx=mod(p.x+(p.x<0.?16.25:-27.35)+14.,28.)-14.;
+        if(p.x>-15. && p.x<5.)dx=p.x+16.25;
+        float dz=mod(p.y+(p.y<0.?16.25:-34.25)+11.,22.)-11.;
+        float width=1.25;
+        if(abs(p.y-12.05)<3.){
+          dz=p.y-12.05;
+          width+=.2*(1.-smoothstep(20.,24.,abs(p.x-5.5)));
+        }
+        bool east=p.x>=5. && p.x<41.;
+        float crossWidth=east?1.8:1.25;
+        if(east)dx=p.x-26.8;
+        float a=abs(dx)-crossWidth,b=abs(dz)-width;
+        if(min(a,b)>.08)return base;
+        float glow=.7*pool(vec2(abs(dx)-2.,abs(dz)-1.48))+.48*pool(vec2(abs(dx)-14.,abs(dz)-1.48));
+        vec3 lane=vec3(0.);
+        float crossing=smoothstep(-.66,.66,a-b);
+        if(crossing>0.){
+          // The last few meters of the set have ruts but no modeled salt.
+          float salt=smoothstep(0.,2.7,max(abs(p.x-5.5)-17.5,abs(p.y-12.05)-1.45));
+          lane=wetLane(vec2(p.x,12.05+dz*1.45/width),glow*salt,salt);
+        }
+        if(crossing<1.)lane=mix(wetLane(vec2(p.y,12.05+dx*1.45/crossWidth),glow,1.),lane,crossing);
+        return mix(base,lane,weight);
+      }
       vec3 road(vec2 p,float px){
         float x=p.x<0.?p.x+16.25:p.x-26.8;
         float z=p.y>0.?p.y-34.25:p.y+16.25;
@@ -377,7 +456,19 @@ function blueHour(lights) {
         vec2 offset=min(local.xz,1.-local.xz)*span.xz;
         float edge=min(offset.x,offset.y);
         vec3 c;
-        if(k==0)c=road(p,px);
+        float streetMix=0.;
+        if(k==0){
+          if(face.y>.03 && site.y>0. && site.y<.06)streetMix=neighborhood(p);
+          // Only the transition band needs both versions of the road.
+          c=streetMix<1.?road(p,px):vec3(0.);
+        }
+        else if(k==48){
+          float grain=snowNoise(p*8.5)+.71*snowHash(floor(p*43.));
+          float cap=smoothstep(.36,1.14,local.y+.52*(grain-.85));
+          vec3 ice=mix(vec3(.029,.019,.016),vec3(.21,.17,.15),cap);
+          c=mix(ice,vec3(.17,.28,.52)+cap*vec3(.53,.67,.91),blizzard);
+          c*=(.18+.91*grain)*(.58+.42*face.y);
+        }else if(k==49)c=vec3(2.4,1.36,.63);
         else if(k==6 || k==7){ // sidewalks and garden snow
           float grain=snowNoise(p*2.7);
           c=(k==6?moon*.245:frost*1.03)*(.74+.31*grain+.17*seed);
@@ -558,6 +649,31 @@ function blueHour(lights) {
           vec2 gap=max(abs(p-vec2(5.5,6.2))-vec2(17.5,15.8),0.);
           float nearSet=1.-smoothstep(0.,12.,length(gap));
           c*=1.-.68*nearSet*smoothstep(.17,.48,zoom)*(1.-blizzard);
+          if(streetMix>0.)c=sideStreet(p,c,streetMix);
+          if(k==6 && abs(site.y-.12)<.001){
+            float weight=neighborhood(p);
+            if(weight>0.){
+              // Ignore interior seams between the cinema's sidewalk pieces.
+              vec2 kerb=offset;
+              if(p.x>-15. && p.x<25. && p.y>-15. && p.y<33.)
+                kerb=vec2(min(p.x+15.,25.-p.x),min(min(p.y+15.,33.-p.y),abs(p.y-12.05)-1.45));
+              float d=min(kerb.x,kerb.y);
+              vec2 tile=abs(fract(p*vec2(.8,1.))- .5);
+              float joint=smoothstep(.445,.5,max(tile.x,tile.y));
+              float salt=snowHash(floor(p*49.));
+              vec3 paving=vec3(.025,.027,.032)*(.79+.4*salt-.81*joint);
+              paving+=vec3(.056,.05,.043)*rim(d,.16,.045)*(.45+salt);
+              paving+=lamp*.096*pool(kerb-.61);
+              paving=mix(paving,vec3(.26,.41,.69)*(.75+.46*salt),blizzard);
+              vec3 walk=mix(c,paving+.36*c,weight*(1.-smoothstep(.72,1.81,d)));
+              // Keep the set's unlit paving at the join, then pick up
+              // the warm pools of the corner lamps on the way out.
+              float join=smoothstep(0.,1.95,max(abs(p.x-5.5)-17.5,abs(p.y-12.05)-2.84));
+              vec3 slab=vec3(.015,.021,.024)*(.81+.36*salt-.66*joint);
+              float powder=blizzard*(1.-smoothstep(13.77,14.06,p.y));
+              c=mix(mix(slab,paving,powder),walk,join);
+            }
+          }
         }
         // The only new surfaces visible at wide are the distant skyline
         // and the upper corners. Bring them out of night as the rig backs off.
@@ -656,7 +772,8 @@ function streetLife(boxes,surface) {
   for(const [x,z,r,b,h,,,,kind] of boxes){
     if(kind===13){
       const glow=place((x+r)/2+.12,(z+b)/2+.12,Math.SQRT1_2,-Math.SQRT1_2,[0,0,0,0]);
-      glow(0,h-.08,0,1.94,2.24,.01,[1,.51,.19],11);
+      const size=h<2?.53:1;
+      glow(0,h-.08,0,1.94*size,2.24*size,.01,[1,.51,.19],11);
     }
     if(kind===25 && Math.abs(x)<105 && Math.abs(b)<87){
       const offset=people%3===0?6:r-x-6;
@@ -1342,6 +1459,56 @@ function contacts(boxes,surface) {
   return mesh;
 }
 
+// Use the actual sidewalk bounds so the plow turns at each intersection.
+// Keep this detail in the existing opaque draw and off the layout RNG.
+function dressCurbs(boxes,extras){
+  const place=(x,z,w,d,y,h,k)=>extras.push([x-w/2,z-d/2,x+w/2,z+d/2,y+h,0,y,false,k]);
+  function bank(start,end,line,alongX){
+    const count=Math.ceil((end-start)/.99),step=(end-start)/count;
+    for(let i=0;i<count;i++){
+      const t=start+step*(i+.5);
+      const offset=line+.05*Math.sin(13*t+line);
+      const x=alongX?t:offset,z=alongX?offset:t;
+      const gap=Math.hypot(Math.max(0,Math.abs(x-5)-22),Math.max(0,Math.abs(z-9)-25));
+      const amount=1-T.MathUtils.smoothstep(gap,0,32);
+      if(amount<.18)continue;
+      const height=(.24+.085*Math.sin(t*2.7)+.059*Math.sin(23*t+line))*amount;
+      const width=(.57+.12*Math.sin(4*t+line))*amount;
+      place(x,z,alongX?step*1.23:width,alongX?width:step*1.23,.015,height+.052,48);
+    }
+  }
+  for(const [x,z,r,b,,,,,kind] of boxes){
+    if(kind!==25 || x>59 || r< -49 || z>66 || b< -48)continue;
+    for(const line of [x,r])bank(z+.32,b-.44,line,false);
+    for(const line of [z,b])bank(x+.32,r-.44,line,true);
+  }
+  // The set's last sculpted piles end inside its asphalt boundaries.
+  for(const z of [10.6,13.5]){
+    bank(-14.72,-10.07,z,true);
+    bank(20.36,24.62,z,true);
+  }
+  for(const x of [-15,25]){
+    bank(-14.64,10.22,x,false);
+    bank(13.83,32.64,x,false);
+  }
+  for(const z of [-15,33])bank(-14.68,24.62,z,true);
+
+  // Short runs of warm bulbs drape from post to post on the near walks.
+  for(const [left,right,z,posts] of [[-30.25,-18.07,13.87,0],[-14.39,-10.7,14.18,2],
+                                     [20.8,24.39,14.18,2],[29.17,41.35,13.87,1]]){
+    for(const x of [left,right].slice(0,posts)){
+      place(x,z,.087,.087,.08,1.63,12);
+      place(x,z,.21,.21,1.71,.24,13);
+      place(x,z,.28,.28,1.95,.064,14);
+    }
+    const count=Math.round((right-left)/.29);
+    for(let j=1;j<count;j++){
+      const f=j/count;
+      place(left+f*(right-left),z,.072,.072,1.59-1.24*f*(1-f),.096,49);
+    }
+  }
+}
+
 function district(lights) {
   const boxes = [], roofs = [], trees = [], branches = [];
   const road = 0x292f40, curb = 0x596378, lot = 0x926f58, stripe = 0xc3a17b;
@@ -1366,23 +1533,14 @@ function district(lights) {
     box(x,v-.5,r,v+.5,.21,0xa9b8a8,.18);
     box(u-1.85,v-1.85,u+1.85,v+1.85,.24,0xbecab8,.21);
   }
-  // Quiet bus-stop street. Continue the wet wheel tracks for a few units,
-  // narrowing the GLB opening to the usual 2.5-unit side street at each end.
+  // Quiet bus-stop street. Its wet wheel tracks now run on the asphalt
+  // itself, rather than overlapping strips at either end of the GLB.
   box(-260,-260,260,260,-.05,road,-.3);
   const asphalt = .0133195864; // Walk_doors-3-asphalt, p63
   for (const [left,right] of [[-260,-12],[23,260]]) {
     box(left,-260,right,10.6,.055,road);
     box(left,13.5,right,260,.055,road);
     box(left,10.6,right,13.5,asphalt,road,-.05);
-    for (let k=0;k<7;k++) {
-      const a = left===23 ? left+k*.65 : right-(k+1)*.65;
-      const wet = new T.Color(0x171a20).lerp(new T.Color(road),k/7);
-      box(a,10.6,a+.65,13.5,asphalt+.003,wet.getHex(),asphalt);
-      for (const z of [10.85,11.64,12.43,13.2]) {
-        const w = .14*(1-k/7);
-        box(a,z-w,a+.65,z+w,asphalt+.008,wet.clone().lerp(new T.Color(0x625e61),.65*(1-k/7)).getHex(),asphalt);
-      }
-    }
   }
   // Two blocks back, a wider avenue separates the tower lots from the shops.
   box(-260,-40.65,260,-35.85,.068,0x343b4f,.055);
@@ -1801,8 +1959,11 @@ function district(lights) {
       }
     }
   }
+  dressCurbs(boxes,extras);
   boxes.push(...extras);
 
+  // Retire the 2 x 7 x 5 road overlays without rerolling parcel finishes.
+  for(let i=0;i<70;i++)sample();
   const matrix = new T.Matrix4();
   for (const [name,g,instances] of [['Blocks',new T.BoxGeometry(),boxes],['Gables',gable(),roofs],['Firs',fir(),trees],['Bare trees',bareTree(),branches]]) {
     const mesh = new T.InstancedMesh(g,material,instances.length);
