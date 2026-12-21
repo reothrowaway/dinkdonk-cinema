@@ -171,3 +171,58 @@ over that general area."
 - Inside the residential area, all the Round 3 variety still applies (seeded block types, corner stores, the special
   buildings, mixed house kinds, a broken grid). Special buildings such as the school, church, grocery and gas station
   can sit at its edges or in the mixed blocks around it. Nothing above three floors directly below the lobby on screen.
+
+## Round 4: five ImageGen drafts of the final look (owner, 20 Dec 2026)
+
+Owner: "Layout approved, now astra should make 5 image gen drafts of how the final version would look and I pick one."
+The approved layout is Round 3 (`roxy3d/city109/13-neighborhood-labelled.png`, commit 14f1d039). Don't change it.
+
+1. **Research first** (art pipeline): photos of every part of the city at night in winter. Downtown towers with lit
+   office windows, low shop streets with storefront light, row houses and detached houses with Christmas lights,
+   church, school, gas station canopy, grocery lot, parks under snow, traffic and street lamps on a quiet side street
+   and on a main avenue, plus aerial night shots of a snowy US city. Start with a Google Images search of the owner's
+   words ("how the final version would look", "city view zoomed out city night snow"). Link the sources in the notes.
+2. **Five ImageGen drafts**, each a full 1920x1080 frame from the City view camera at 0.14, built on the approved
+   layout. Use the unlabelled blockout still at 0.14 (and the real lobby in its middle) as the structure, so every
+   block, street, district and the lobby sit where they are in the blockout. The real lobby render stays the lobby:
+   same size and place, unchanged.
+3. Match the lobby's own look so the city belongs with it: the moody Christmas night, snow on roofs and banks, warm
+   window light, the street lamps and the wet street of today's wide shot (`roxy3d/city109/cam/01-wide.png`).
+4. Make the five **clearly different directions** a viewer can choose between, for example:
+   lighting mood (warmer vs. colder night), how much light the city gives off, how strong the snow is, how much the
+   downtown glows, how busy the traffic is, and how stylised it is versus realistic. Give each a short name.
+5. The city must stay calmer than the lobby, so the lobby is still the first thing the eye finds; no chat bubbles.
+
+Deliverables in `roxy3d/city109/`: `20-draft-1-<name>.png` to `24-draft-5-<name>.png`, and one labelled contact sheet
+`25-drafts-sheet.png` (all five, numbered and named, plus the blockout for reference). In the notes, one line per
+draft: what it shows and what building it in the page would cost (what stays cheap, what is hard). No Blender, page or
+code work in this round. Update PROGRESS. No commits. End with the STATUS line.
+
+## Round 5: build draft 2 "Blue Hour" in the page (owner, 21 Dec 2026)
+
+Owner: "I like 2". The target is `roxy3d/city109/21-draft-2-blue-hour.png`: moonlit blue snow on the roofs, sparse
+traffic, warm porches and windows against a cold night. The layout stays the approved Round 3 blockout (commit
+14f1d039); where the ImageGen draft changed rooftops or edge lots, follow the blockout, not the draft.
+
+1. **Build it in `shared/three-city.js`** on the Round 3 instances. Keep it cheap: instanced meshes, one or two shared
+   materials or atlases (window masks, snow on roofs, warm porch and storefront light), no real lights per building,
+   no shadows from the city, no post effects. Light pools on streets and yards may be baked into textures or drawn as
+   a few instanced decals. A handful of moving cars on the avenues is fine if it stays one instanced mesh; the
+   lobby's quiet side street stays quiet.
+2. **Same look as the lobby**: match its night colours, snow and street-lamp warmth so the lobby sits in the city
+   instead of on top of it. The city stays calmer and darker than the lobby; the lobby is still the first thing the
+   eye finds at 0.14.
+3. **Must stay the same**: the lobby and its wide shot (z = 1) pixel for pixel; the zoom-in shots; the City view
+   camera, toggle and zoom code in `cinema-3d.html` and `shared/three-model.js` (that wiring is Claude's; tell me in
+   the notes if you need a change there). Keep `mountCity(room)` as the entry point so I can load it on the first
+   City view toggle. Keep the `?cityblock=1` hook for now.
+4. **Zooming out**: the city must come in cleanly while the camera pulls back from 1 to 0.14 (no pop, flicker or
+   black band). Check a frame around 0.5 as well.
+5. Real chat only (`?everyone=1`), your ports 18783-18789, muted headless browsers, stop your processes afterwards.
+   No perf measurements yet (the owner measures the finished version); just don't add anything heavy.
+
+Deliverables in `roxy3d/city109/`, numbered from 30 as you go (progress pictures): the page at City view 0.14, one at
+0.08, one mid-zoom near 0.5, the wide pixel-diff check, and `3x-compare.png` with three labelled images side by side:
+**1. Round 3 blockout**, **2. ImageGen draft 2 Blue Hour**, **3. the page render**. Update the notes (what was built,
+draw calls and instance counts before and after, what still differs from the draft) and PROGRESS. No commits. End
+with the STATUS line.

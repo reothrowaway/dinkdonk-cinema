@@ -1,6 +1,8 @@
 # City view layout · 20 Dec 2026 · queue 109
 
-**Round 3 for approval** — [0.14 labeled neighborhood](city109/13-neighborhood-labelled.png) ·
+**Round 4 for selection** — [Five Christmas nights and the approved layout](city109/25-drafts-sheet.png) · [Drafts and build costs](#round-4--five-christmas-nights).
+
+**Round 3, approved** — [0.14 labeled neighborhood](city109/13-neighborhood-labelled.png) ·
 [0.08 slider limit](city109/12-neighborhood-far.png) · [wide pixel comparison](city109/14-wide-pixel-diff.png).
 
 **Round 2, approved above the foreground** — [0.14 labeled districts](city109/10-districts-labelled.png) ·
@@ -178,3 +180,34 @@ submissions matched. Of 2,073,600 pixels, 98 changed on mount and 85 after retur
 channel change of 1/255. A second baseline draw changed 66 RGB pixels. No visible difference, though
 the frames differ at the byte level. The retained run logged no browser errors. Syntax and diff checks
 passed. QA processes stopped. This is a local layout draft for review, with no speed tests or commits.
+
+## Round 4 · Five Christmas nights
+
+[Numbered comparison](city109/25-drafts-sheet.png) · [Approved source](city109/12-neighborhood.png) ·
+[Wide lighting reference](city109/cam/01-wide.png) · [Built-in ImageGen prompts](city109/qa97/round4-prompts.txt).
+The following are relative implementation estimates for the page. No performance tests ran.
+
+1. [Hearthlight](city109/20-draft-1-hearthlight.png) — Amber storefronts, streetlamps and copper reflections. Shared window textures and baked light pools are cheap. Matching the spill across corners and wet roads is the main work.
+2. [Blue Hour](city109/21-draft-2-blue-hour.png) — Moonlit roofs, sparse traffic and warm porches. A shared cool palette and sparse window masks make this the lightest build. Snow shadows need variety to keep neighboring roofs distinct.
+3. [Avenue Noir](city109/22-draft-3-avenue-noir.png) — Dark wet roads, teal offices and traffic on the avenue. Repeated cars and window strips are cheap. Moving reflections that follow cars through intersections cost more.
+4. [Snow Globe](city109/23-draft-4-snow-globe.png) — Painted miniatures, sculpted snow and multicolor eaves. Shared roof caps and strings of bulbs can repeat. Fitting snow to the differing roof outlines takes more modeling.
+5. [Whiteout](city109/24-draft-5-whiteout.png) — Snow squalls and hazy towers around a clear cinema. Distance tint is cheap. Layered flakes, light cones and drifting fog add overlapping transparent draws and need careful depth handling.
+
+Each 1920×1080 draft starts from the same unlabelled 0.14 camera still on `city/view` at 14f1d039.
+I fitted the generated frames to the source and placed the original lobby back at its native coordinates
+because ImageGen redrew the small sign. All 49,861 pixels in the protected lobby area match the source in
+each saved PNG. I dimmed Snow Globe's surrounding buildings in a second ImageGen pass after comparing
+the thumbnails. There are no chat bubbles. Streets, districts and landmarks follow the approved layout.
+ImageGen interprets individual rooflines, setbacks and some edge lots, particularly along the bottom.
+Keep the Round 3 geometry as the authority for the build. No page, camera, Blender or layout edits.
+
+### Winter photo references
+
+The two Google Images queries for “how the final version would look” and “city view zoomed out city night snow”
+were inaccessible directly. Image and web searches supplied the following photo references.
+
+- [Chicago from above](https://www.pinterest.com/pin/474777985714156551/), [Minneapolis winter skyline](https://www.minneapolis.org/sports-minneapolis/media/) and [Michael Wolf's Chicago office windows](https://kultur-online.net/inhalt/michael-wolf-life-cities) informed the skyline, patchy office light and street grid.
+- [Snowy shopfronts](https://treasurevalleyholidaylighting.com/services/commercial/), [Baltimore row houses](https://www.wmar2news.com/local/miracle-on-34th-street-lights-up-hampden) and [Utah homes](https://www.highstrungchristmaslights.com/utah) informed window spill and Christmas roof lights.
+- [Stonington church](https://www.etsy.com/listing/527000889/snowy-st-marys-church-photograph), [Sunnyland Elementary in snow](https://www.flickr.com/photos/bellinghamschools/53470996904) and [a school at night](https://pleincoeur.cssds.gouv.qc.ca/wp-content/uploads/sites/37/2020/01/Le-Coeur-en-bref-Janvier-2020-compress%C3%A9-1.pdf#page=17) informed the steeple and school lighting.
+- [Winter gas canopy](https://www.pexels.com/photo/illuminated-gas-station-at-night-in-winter-30831681/), [night store lot](https://unsplash.com/photos/convenience-store-at-night-with-cars-parked-outside-EDDQk2FgyWU) and [supermarket snowbanks](https://www.pexels.com/photo/piles-of-snow-on-parking-lot-near-supermarket-13687786/) informed the pools of light and plowed parking areas.
+- [Snowy Central Park](https://steve-ember.pixels.com/featured/on-a-snowy-night-in-central-park-no-2-steve-ember.html), [quiet side street](https://www.pexels.com/photo/serene-snowy-night-on-a-quiet-street-30577910/) and [New York traffic in snow](https://www.wsj.com/articles/nyc-and-nj-take-heat-over-response-to-snowstorm-1542399963) informed the lamps, tracks and difference in traffic between streets.

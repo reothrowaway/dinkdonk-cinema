@@ -6132,3 +6132,31 @@ No shared code edits, speed tests, commit or deployment.
   [Notes and eight labeled comparisons](NOTES-95-owner-batch.md#fix-1--20-dec-2026). Real chat, one muted
   headless Edge at a time, no browser errors. Film refresh failed. Nine JS checks, road geometry, package build
   and all ten ZIP hashes passed. No speed tests, OBS or flight. QA processes stopped. Uncommitted for Claude.
+
+- 20 Dec 2026 (Astra 97, queue 109, city/view) — [City layout and seven local stills](NOTES-97-city-view.md).
+  Added the opt-in three-city.js blockout and one import. Claude's eb3d585a picked up the import with the bubble
+  fade. The module remains local for Claude to include. One instanced draw, 53,736 added triangles. Real chat
+  in muted Edge confirmed the corrected 0.14 framing, full 0.08 coverage, Blizzard and return to normal wide.
+  Snow stays local and name tags shrink. Film data and logo requests failed. JS syntax and PNG sizes passed.
+  QA ports 18783/18784 stopped. No timing, styling, commit by Astra or deployment. Awaiting layout approval.
+
+- 20 Dec 2026 (Astra 97 round 2, queue 109, city/view at 1685f0e9) — [Districts and wide pixel check](NOTES-97-city-view.md#wide-pixel-check).
+  Kept the bus stop on a quiet unmarked street. Moved the avenue to the downtown edge, grouped the towers
+  behind it and stepped the foreground down from apartments to row houses and yards. Revised the roof and
+  asphalt joins. Three draws, 5,166 instances. Real chat at 0.14 and 0.08. All 432 wide submissions matched.
+  97 pixels differed by at most 1/255, versus 106 on a repeat without cityblock. JS syntax and diff checks
+  passed. QA stopped. Local, uncommitted for Claude and layout review. No styling or speed tests.
+
+- 20 Dec 2026 (Astra 97 round 3, queue 109, city/view at 604eddea) — [Neighborhood and wide check](NOTES-97-city-view.md#round-3-wide-check).
+  Clustered housing in the lower left and continued mixed city through the rest of the foreground.
+  Added corner shops, a school, church, grocery, gas station and a two-block garden apartment court.
+  All 2,032 retained transforms and colors matched Round 2. Three draws, 4,215 instances. Real chat
+  at 0.14 and 0.08. All 452 wide submissions matched. The pixel check found 98 changed pixels on mount
+  and 85 on return, at most 1/255, with 66 on a baseline repeat. Syntax and diff checks passed.
+  Muted Edge and QA ports 18783/18784 stopped. Local blockout for review. No speed tests or commits.
+
+- 20 Dec 2026 (Astra 97 round 4, queue 109, city/view at 14f1d039) — [Five ImageGen looks](city109/25-drafts-sheet.png)
+  and [implementation notes](NOTES-97-city-view.md#round-4--five-christmas-nights). Saved 20–24 at 1920×1080
+  from the approved 0.14 view. Dimmed Snow Globe after comparing the five. All 49,861 protected lobby pixels
+  match the source in each draft. Some generated rooftops and edge lots vary. Round 3 remains the geometry
+  reference. Local only for the owner's choice. No page, Blender, code, deployment or commit changes.
