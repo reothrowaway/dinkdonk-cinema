@@ -6547,3 +6547,9 @@ screen door 1. He saw a drawing first, then said "You can start", and picked opt
   zip rebuilt (sha256 9ce9a24cb04adb3c...) and smoke-tested fresh (Camera card City view out 8.4 s / back 2.9 s, auditorium 107
   seated, no errors; one run came back in 0.5 s, likely a director or event cut, not repeated).
 
+
+## 21 Dec 2026 - Astra job 103 · Blizzard loading and wide frame cost
+
+- On perf/blizzard-103 at d25a76fc, shared/three-model.js warms the lobby in its HDR target. This avoids compiling the screen variants first. Fresh profiled reveals went from 70.39 to 34.07 s, including 57.69 to 25.23 s at 30%. Program links fell from 176 to 115. One pair, no isolated Snow comparison.
+- Wind carving cost roughly 4 ms. Rejected a tighter vent bound after comparable windows measured 19.84 to 19.90 ms GPU. Original snow code retained. HDR-only wide measured 20.67 ms GPU, GL p99 38.1 and worst 155.2 ms. Peak board 4061 MiB, no added buffers. Original frame hold discarded due to another browser test. No pacing win.
+- Muted Edge, real chat on the packaged relay, full 1440p, zero console errors. Wide and sign 4× pairs in three/p82/out/job103/. [Results](three/p82/RESULTS-103-blizzard.md) are ignored locally. [Notes](NOTES-103-blizzard-perf.md). QA PIDs and ports cleared. No commits or shipping.

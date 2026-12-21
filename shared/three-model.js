@@ -881,7 +881,10 @@ export async function createThreeWorld({canvas,q,fail,art,shots,traffic,sirens,w
   renderer.setSize(W,H,false);
   const pass=preview?()=>renderer.render(scene,camera):roomPass(renderer,agx,lights);
   if(preview)renderer.setClearColor(0x16132a);
-  await renderer.compileAsync(scene,camera);
+  // The lobby draws into HDR. Warming the screen variants instead makes
+  // the first HDR draw link the same materials again, one at a time.
+  if(!aud&&pass.warm)await pass.warm(scene,camera,lobbyRoot);
+  else await renderer.compileAsync(scene,camera);
   pass(scene,camera,aud,uniforms.down.value);
   const gl=renderer.getContext();
   if(gl.getError()!==gl.NO_ERROR)throw Error('room warm-up failed');
