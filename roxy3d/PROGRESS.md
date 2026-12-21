@@ -6280,3 +6280,16 @@ No shared code edits, speed tests, commit or deployment.
   Checked first toggle, fade and return with real chat. Geometry unchanged. All 449 wide draws
   matched. Peak 1/255 variation at 50 pixels on mount and 67 on return vs 51 on repeat.
   No console errors. Syntax and diff checks passed. QA stopped. No commits or deployment.
+
+## 21 Dec 2026 - Claude: City view wired to the toggle, preloaded, measured (queue 109, branch city/view)
+
+- Owner picked draft 2 Blue Hour, then approved it with "windows like the lobby's, street lights, vehicles, more life"
+  (Astra job 97 rounds 5-6, session 01a29576-d613-7200-9db6-1d277c933fde; three independent Opus reviews, all taken
+  except the Snowstorm flake size, which is the live lobby snow).
+- `main` merged into `city/view` (4fc07e12) so the city sits on today's live snow, Blizzard and wall changes.
+- `cinema-3d.html`: the city mounts behind the loading card and its shaders are compiled there (`room.warm`, exposed
+  by `shared/three-model.js`); `?citypre=0` = load on the first switch-on instead; `?cityblock=1` kept for QA.
+- One uncapped test of the finished version (`roxy3d/three/p82/RESULTS-city109.md`, local): wide 12.6 ms GPU/frame,
+  City view held 10.0 ms (30 % of the GPU at 30 fps, 60 % at 60), switch-on hitch 857 ms -> 57 ms after the preload,
+  back 14.5 ms worst. Open: the 57 ms frame is `backdrop()`'s first cut of the lobby GLB (one dropped frame at 30).
+- Not shipped yet: waits for the owner's go.
