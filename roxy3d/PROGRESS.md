@@ -6553,3 +6553,15 @@ screen door 1. He saw a drawing first, then said "You can start", and picked opt
 - On perf/blizzard-103 at d25a76fc, shared/three-model.js warms the lobby in its HDR target. This avoids compiling the screen variants first. Fresh profiled reveals went from 70.39 to 34.07 s, including 57.69 to 25.23 s at 30%. Program links fell from 176 to 115. One pair, no isolated Snow comparison.
 - Wind carving cost roughly 4 ms. Rejected a tighter vent bound after comparable windows measured 19.84 to 19.90 ms GPU. Original snow code retained. HDR-only wide measured 20.67 ms GPU, GL p99 38.1 and worst 155.2 ms. Peak board 4061 MiB, no added buffers. Original frame hold discarded due to another browser test. No pacing win.
 - Muted Edge, real chat on the packaged relay, full 1440p, zero console errors. Wide and sign 4× pairs in three/p82/out/job103/. [Results](three/p82/RESULTS-103-blizzard.md) are ignored locally. [Notes](NOTES-103-blizzard-perf.md). QA PIDs and ports cleared. No commits or shipping.
+
+## 21 Dec 2026 - Claude: City view push-in eased in log zoom; Blizzard load time found (Astra job 103 started)
+
+- Owner: the zoom in from the city to the lobby was "way too fast". Cause: the damping ran in plain zoom units, so the
+  first second of the push in already scaled the picture ~3x. cinema-3d.html now eases City view moves in log zoom
+  (cam.vlz, speed handed on at 0.97). Measured with real chat at Move time 8 s: out 8.7 s, in 10.2 s (to 0.997), z by
+  second in: 0.14 0.21 0.37 0.56 0.73 0.85 0.92 0.96 0.98. Live everywhere (c28abbf1, hosted all 1,568 files match by
+  SHA-256, zip sha256 a569330d1354e67e... smoke-tested: out 9.2 s / in 10.2 s, auditorium 111 seated, no errors).
+- Owner's "Building layers 30%" wait: Blizzard pages reveal in ~33-35 s vs ~13 s in Snow, on main too, so it is the
+  Blizzard start-up, not City view. Handed to Astra job 103 (short Blizzard perf pass: load time + frame cost/pacing),
+  worktree ../standby-city, branch perf/blizzard-103.
+
