@@ -719,3 +719,8 @@ onto real walls; ripples read as ring outlines in a still - check they stay soft
     a full moon, really bright, turn it down like 50%". Claude.
     STATUS 21 Dec 2026 (Claude): Blizzard snow and air dimmed (roofs and street ~0.6 of before on screen, streaks
     half); LIVE everywhere.
+122. Owner 21 Dec 2026, on the Blizzard wide shot (crop: roof/ground snow beside the DINK DONK sign): "the snow streaks
+    look kinda way too much, any way to tone them down via like just making the difference between the dark and light
+    part less prominent instea of doing an expensive remodel?" = lower the light/dark contrast of the wind-carved snow
+    ripples (shared/three-snow.js windCarving, `lit`/ridge shading), no geometry change. Claude, after Astra job 100
+    part 2's GPU timing (so the test browser doesn't skew it). More Blizzard notes from the owner may follow.
