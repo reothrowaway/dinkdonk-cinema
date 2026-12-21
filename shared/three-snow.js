@@ -47,6 +47,9 @@ export const windCarving=`${snowRelief}
   // tongue of snow on the lee side of each existing stack.
   vec3 wake(vec2 q){
    vec2 d=vec2(.75*q.x-.66*q.y,.66*q.x+.75*q.y);
+   // Even at minimum scour, the bare patch ends at |d.x+.105|=1.28/2.12.
+   // The snow tongue and its shadow both end at 2.36.
+   if(d.x<-.71||d.x>2.36)return vec3(0.);
    float scour=snowNoise(d*vec2(4.,15.))-.5;
    vec2 pit=(d+vec2(.105,0.))*vec2(2.12,2.93);
    float bare=1.-smoothstep(.43,1.1,length(pit)+.36*scour);

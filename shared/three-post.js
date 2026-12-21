@@ -225,13 +225,22 @@ export function roomPass(renderer,agx=null,lights=null){
     }
     return sum*(.018/7.97);
    }
+   // The full-resolution core uses positive taps at offsets -2..2,
+   // then -4,-2,0,2,4 on each axis. That footprint includes every
+   // diagonal below. A black core has no bright tagged neighbor.
+   vec3 lobbyGlow(){
+    vec3 filament=texture2D(core,coord).rgb;
+    vec3 light=texture2D(halo,coord).rgb*.19+filament*.47;
+    if(any(greaterThan(filament,vec3(0.))))light+=streaks();
+    return light;
+   }
    void main(){
     gl_FragDepth=texture2D(depthMap,coord).x;
     vec4 pixel=textureLod(src,coord,0.);
     vec3 p=pointAt(coord);
     pixel.rgb=lobby?wideResolve(pixel.rgb):shadedSurface(p,pixel.rgb);
     vec3 glow=lobby
-      ? texture2D(halo,coord).rgb*.19+texture2D(core,coord).rgb*.47+streaks()
+      ? lobbyGlow()
       : .24*gather(2.)+.34*gather(3.)+.26*gather(4.)+.16*gather(5.);
     if(house){
       // Only marked lamps seed the high-energy halo. Keep a little

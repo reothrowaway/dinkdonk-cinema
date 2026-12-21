@@ -297,6 +297,51 @@ function heightField(root){
   };
 }
 
+// The linked roof drifts have a third UV set for print, unused by their
+// powder shader. Its chart seams split otherwise identical vertices. Share
+// those vertices across triangles, keeping the order and both lit UVs exact.
+function indexPowder(root){
+  const seen=new Set();
+  root.traverse(o=>{
+    const g=o.geometry,m=o.material;
+    if(!o.isMesh||m.name!=='doors-25-ridge'||!m.isShaderMaterial||
+       !m.defines.FINISH_ridge||m.defines.PRINTED||!g.index||seen.has(g))return;
+    seen.add(g);
+    const {position:p,uv:a,uv1:b}=g.attributes;
+    if(!a||!b||Object.keys(g.attributes).some(k=>!['position','uv','uv1','uv2'].includes(k)))return;
+    const table=new Uint32Array(2**Math.ceil(Math.log2(p.count*2)));
+    const mask=table.length-1,remap=new Uint32Array(p.count);
+    let count=0;
+    for(let i=0;i<p.count;i++){
+      const x=p.getX(i),y=p.getY(i),z=p.getZ(i);
+      // Hash only selects the bucket. Never weld by proximity.
+      let h=(Math.imul(x*1e5,130321)^Math.imul(y*1e5,57451)^Math.imul(z*1e5,153733))&mask;
+      while(table[h]){
+        const j=table[h]-1;
+        if(x===p.getX(j)&&y===p.getY(j)&&z===p.getZ(j)&&
+           a.getX(i)===a.getX(j)&&a.getY(i)===a.getY(j)&&
+           b.getX(i)===b.getX(j)&&b.getY(i)===b.getY(j))break;
+        h=(h+1)&mask;
+      }
+      if(!table[h]){table[h]=i+1;remap[i]=count++;}
+      else remap[i]=remap[table[h]-1];
+    }
+    const pos=new Float32Array(count*3),uv=new Float32Array(count*2),light=new Float32Array(count*2);
+    for(let i=0;i<p.count;i++){
+      const j=remap[i];
+      pos[3*j]=p.getX(i);pos[3*j+1]=p.getY(i);pos[3*j+2]=p.getZ(i);
+      uv[2*j]=a.getX(i);uv[2*j+1]=a.getY(i);
+      light[2*j]=b.getX(i);light[2*j+1]=b.getY(i);
+    }
+    const ids=g.index.array.map(i=>remap[i]);
+    g.setAttribute('position',new T.BufferAttribute(pos,3));
+    g.setAttribute('uv',new T.BufferAttribute(uv,2));
+    g.setAttribute('uv1',new T.BufferAttribute(light,2));
+    g.deleteAttribute('uv2');
+    g.setIndex(new T.BufferAttribute(ids,1));
+  });
+}
+
 function rig(camera,cal,canvas,free){
   const basis=new T.Matrix4().fromArray(cal.gltfWorld);
   const back=new V().setFromMatrixColumn(basis,2).normalize();
@@ -809,6 +854,7 @@ export async function createThreeWorld({canvas,q,fail,art,shots,traffic,sirens,w
   const winter=lights?await winterDetails(lobbyRoot,marquee,lights,url,fade,library.uniforms.treeFade):null;
   const groundHeight=aud?()=>0:heightField(lobbyRoot);
   if(lights)roundSnow(lobbyRoot,lights);
+  if(lights)indexPowder(lobbyRoot);
   const vehiclesModel=await extras;
   const driveTraffic=vehiclesModel?vehicles(lobbyRoot,vehiclesModel.scene,traffic,sirens,groundHeight,preview,lights):null;
   const snow=aud?null:snowfall(weather,lobbyRoot,lights);

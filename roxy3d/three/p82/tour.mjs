@@ -13,7 +13,9 @@ if (!['A', 'B'].includes(arm) || !['lobby', 'aud', 'fly', 'diag-lobby', 'diag-au
 const fps = +fpsArg, uncapped = fps === 0;
 const DIR = import.meta.dirname, OUT = DIR + '/out/';
 fs.mkdirSync(OUT, {recursive: true});
-const RELAY = '127.0.0.1:18776', PORT = arm === 'A' ? 18777 : 18778, BASE = 'http://127.0.0.1:' + PORT, CDP = 18779;
+const RELAY = process.env.DGG_RELAY || '127.0.0.1:18776';
+const PORT = Number(process.env.STANDBY_PORT || (arm === 'A' ? 18777 : 18778));
+const BASE = 'http://127.0.0.1:' + PORT, CDP = Number(process.env.CDP_PORT || 18779);
 const EDGE = 'C:/Program Files (x86)/Microsoft/Edge/Application/msedge.exe';
 const sleep = t => new Promise(r => setTimeout(r, t));
 const logf = OUT + tag + '.log';
@@ -67,7 +69,7 @@ const PASSTIME = `(()=>{ if (window.__p82p) return; window.__p82p = []; const pe
 // ---- guards: GPU free, our ports only
 const smi = execFileSync('nvidia-smi', [], {encoding: 'utf8'});
 if (/blender\.exe/i.test(smi) || (!process.env.IDLE_OBS_OK && /obs64\.exe/i.test(smi))) throw Error('GPU busy (blender/obs on the GPU)');   // IDLE_OBS_OK=1: an idle OBS someone else left open
-if (/:18779\s/.test(execFileSync('netstat', ['-ano', '-p', 'tcp'], {encoding: 'utf8'}).split('\n').filter(l => /LISTENING/.test(l)).join('\n'))) throw Error('CDP port busy');
+if (execFileSync('netstat', ['-ano', '-p', 'tcp'], {encoding: 'utf8'}).split('\n').some(l => /LISTENING/.test(l) && l.trim().split(/\s+/)[1]?.endsWith(':' + CDP))) throw Error('CDP port busy');
 
 // ---- URL
 const common = 'everyone=1&relay=' + RELAY + '&fps=' + fps + '&bridge=0&ctl=1' + (process.env.EXTRA ? '&' + process.env.EXTRA : '');
@@ -92,7 +94,7 @@ const args = ['--remote-debugging-port=' + CDP, '--remote-debugging-address=127.
   '--disable-background-mode', '--disable-extensions', '--disable-component-update', '--disable-renderer-backgrounding',
   '--disable-background-timer-throttling', '--disable-backgrounding-occluded-windows', '--ignore-gpu-blocklist',
   '--disable-features=CalculateNativeWinOcclusion,MediaRouter,msEdgeSidebarV2,msUndersideButton', '--autoplay-policy=no-user-gesture-required',
-  '--hide-scrollbars', '--force-device-scale-factor=1'];
+  '--mute-audio', '--hide-scrollbars', '--force-device-scale-factor=1'];
 if (uncapped) args.push('--disable-gpu-vsync', '--disable-frame-rate-limit');
 args.push('about:blank');
 const edge = spawn(EDGE, args, {stdio: 'ignore', windowsHide: false});
@@ -166,7 +168,7 @@ try {
   }).catch(e => ({err: String(e).slice(0, 80)}));
 
   // ---- trace (lean: frame reports + our marks) or profile (CPU sampling + toplevel)
-  const cats = profiling
+  const cats = profiling && !flags.includes('lean')
     ? ['blink.user_timing', 'disabled-by-default-devtools.timeline.frame', 'devtools.timeline', 'toplevel', 'gpu', 'viz', 'disabled-by-default-devtools.timeline']
     : ['blink.user_timing', 'disabled-by-default-devtools.timeline.frame'];
   if (!noTrace) await bcdp.send('Tracing.start', {traceConfig: {recordMode: 'recordUntilFull', traceBufferSizeInKb: profiling ? 1500000 : 800000, includedCategories: cats, excludedCategories: ['*']}, transferMode: 'ReturnAsStream', streamCompression: 'gzip'});
@@ -253,7 +255,12 @@ try {
     return list.length ? list[Math.floor(list.length / 2)].nick : null;
   };
 
-  if (flags.includes('loadonly')) { await take('settled', 10000); }
+  if (flags.includes('wideonly')) {
+    await cmd('lobby', 'wide');
+    await sleep(3000);
+    await take('wide', 30000);
+  }
+  else if (flags.includes('loadonly')) { await take('settled', 10000); }
   else if (tour === 'diag-objects') {
     // Lobby wide shot; hide one big object group at a time and time the GPU passes with it gone.
     await cmd('lobby', 'zoom', {value: 3}); await cmd('lobby', 'wide'); await sleep(3000);
