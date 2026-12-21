@@ -6608,3 +6608,18 @@ screen door 1. He saw a drawing first, then said "You can start", and picked opt
   rebuilt (795 MB, was 606; sha256 7bdb464ba7a256d4...) and smoke-tested fresh: City view on/off, auditorium 117 seated,
   no errors. Back to back in fresh browsers the zip revealed in 29.3 s, live in 29.5 and 32.8 s. Zip runs a few minutes
   earlier took 30-49 s with movie posters timing out; the PC was busy then (the live build took 41 s in between).
+
+## 21 Dec 2026 - Claude: agent rules and workflows rewritten (owner: "Yes merge and push")
+
+- Owner asked for a review of every workflow and rule file. `AGENTS.md` went from 31.5 KB to about 12 KB (Codex silently cuts
+  project instructions at 32 KiB, tested with codex-cli 0.177.1). The steps now live in `docs/workflows/`: design, review and QA,
+  Astra jobs, performance, shipping. Models are named in one table in `AGENTS.md`; Claude's work and the reviews moved to
+  Opus 5.6. The 2D art notes are in `docs/archive/art-pipeline-2d.md`.
+- New, owner OK: three job sizes, small requested tweaks ship after the review, at most three review rounds, 1920x1080
+  drafts in both rooms, only Claude writes PROGRESS, the full OBS/VLC load test only for streaming questions or on request.
+- New read-only reviewer `.claude/agents/visual-critic.md`. `roxy3d/tools/astra-job.sh` uses the default speed tier from
+  1 Jan 2027 (the owner's Codex config asks for Fast, which then counts double) and has a `wait` mode after WARN90;
+  `codex-usage-watch.sh` is gone.
+- Checked: an independent agent compared old and new rules, gaps fixed; the runner ran with a stand-in for Codex, not a
+  real job; the critic was tried on job 101's stills. It says the marquee canopy snow in Blizzard kept its strong
+  streaks (not verified, open). Docs and tools only: hosted and zip don't contain these files, so neither was rebuilt.
