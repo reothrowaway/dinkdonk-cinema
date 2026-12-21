@@ -55,3 +55,16 @@ Switches for comparing: `?cut=0`, `?emotegpu=0`, `?carwarm=0`.
 - Portable test OBS 32.2.2 (Chrome 127): both cuts active, no errors, film push at 60 fps with 58 % GPU use instead of 75-91 %.
 - An independent read-only code review found two real defects (a cut left on in the other room while flying through the doorway;
   corridor trims built from the cut geometry) and five small ones. All fixed and checked: during both flights no mesh has its cut mounted.
+
+## Round 2 (branch only, not shipped)
+
+- City view beyond zoom 0.6 has its own view cut (`city` in `shared/room-cut.bin`): made from the index without the backdrop, sampled at 16x
+  the wide shot over 2.5 times its width, seen triangles plus their neighbours, meshes under 15,000 triangles whole. 4.65 -> 2.14
+  million triangles, GPU 9.2 -> 8.15 ms in Snow, 11.35 -> 10.2 in Blizzard. 0-36 pixels over 4 levels at six zooms from 0.59 to 0.08.
+  File 0.76 -> 1.36 MB.
+- `room-cut.mjs` opens its page with `room=0`: with the film on in the shared room the page starts in the auditorium and the lobby map came
+  out nearly full. It now also refuses an empty render, and gives the same file every time.
+- Dropped: 32-bit float glow buffers (R11F_G11F_B10F), at most 0.2 ms and up to 9 levels of colour shift.
+- Left in the lobby's 9.6 ms: about 3.3 without the lobby at all (glow 1.3, final pass 1.5, clear and resolve), the rest spread evenly.
+  Page code takes 22 % of one core at 60 fps in the lobby, 12 % in the auditorium. Next lever: lighter geometry for the wide shot
+  (Astra job 107).
