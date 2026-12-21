@@ -226,3 +226,18 @@ Deliverables in `roxy3d/city109/`, numbered from 30 as you go (progress pictures
 **1. Round 3 blockout**, **2. ImageGen draft 2 Blue Hour**, **3. the page render**. Update the notes (what was built,
 draw calls and instance counts before and after, what still differs from the draft) and PROGRESS. No commits. End
 with the STATUS line.
+
+### Round 5 correction: build on what is live now (owner, 21 Dec 2026)
+
+Owner: "be mindful of the changes the other sessions made and are already live". Claude merged main into
+`city/view` (commit 4fc07e12) before you started building. The branch now has the live lobby as it is today:
+- weather and snow: the Blizzard "Wind-carved" look (Astra jobs 98-99, queue 119), and Snowfall cut to Snow,
+  Snowstorm and Blizzard (queue 120); `shared/three-snow.js`, `three-winter.js`, `three-materials.js`, `three-post.js`,
+  `three-lights.js`;
+- the auditorium wall shimmer fix (job 96, queue 118).
+
+So: take every wide-shot pixel-diff baseline again from this merged branch (an older baseline doesn't count). Match
+the city's snow and night colours to the live lobby in each of the three Snowfall settings, so the city looks right
+in Snow, Snowstorm and Blizzard, and the lobby's falling snow and post effects still cover the city at 0.14 the way
+they cover the lobby. Don't change those live files; if the city needs a hook in them, write it in the notes and I'll
+add it. Read their notes (`NOTES-98-*`, `NOTES-99-*`) and the newest PROGRESS entries first.
