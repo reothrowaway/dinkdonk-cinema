@@ -84,5 +84,5 @@ export function houseScreen(hall,layout){
     }
     ctx.restore();texture.needsUpdate=true;
   }
-  return {seats,refresh,paint};
+  return {seats,refresh,paint,panel};
 }

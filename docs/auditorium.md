@@ -29,6 +29,14 @@ a starting phase. A shared room snapshot and panel commands can update the phase
 
 Flow: `Cinema.onWalkIn` → `onMessage()` → `arrivals` queue → `spawn()` in `tick()` → walk `routeTo(seat)` → sit.
 
+With the shared room, a seated chatter first walks the lobby to screen door 1, the door into this corridor. The
+room holds them back from this page until a lobby screen sees them go through it (21 Dec 2026, see
+[server-and-shared.md](server-and-shared.md#shared-room-sharedroomjs-7-nov-2026)). The flight between the rooms
+goes through the same door without a cut: around door 1 (rows 1001-1149) the page draws both rooms, the lobby's
+black backing board behind door 1 is hidden and the curtain stays parted, and the exposure rises instead of dipping
+to black (`shared/three-flight.js`, `?flyjoin=0` brings back the dip). While the lobby shows, the part of this
+corridor that reaches into the lobby is trimmed at the door.
+
 | Rule | Where |
 |---|---|
 | Moderators (DGG feature `moderator`) never take a seat; they become jannies | `onMessage()` |

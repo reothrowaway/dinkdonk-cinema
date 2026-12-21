@@ -5,6 +5,91 @@ import {houseScreen} from './three-preshow.js';
 // A and B now identify camera spans, never additional room models.
 // The two resident rooms are already registered in the production world.
 const cut=1100,end=1600,clamp=x=>T.MathUtils.clamp(x,1,end);
+// Owner, 20 Dec 2026: the lobby and the auditorium are one place. The auditorium already stands behind screen door 1
+// (its entrance corridor starts in that doorway), so the flight walks from one room into the other without the dark
+// hand-off: both rooms show around the doorway, the exposure eases instead of dipping to black, and the end of the
+// auditorium's corridor that pokes into the lobby is trimmed while the lobby shows. ?flyjoin=0 = the old hand-off.
+const join=new URLSearchParams(location.search).get('flyjoin')!=='0';
+// Rows that show both rooms, and the world z of the back of the lobby's door 1 reveal (doors-24-solid reaches -0.74).
+const bothFrom=1000,bothTo=1150,reveal=-.75;
+
+// Keep z <= limit (mesh space) on an indexed, non-interleaved geometry. The trimmed copy shares the original vertex
+// buffers (no second copy of the big hall meshes) with a new index. Triangles cut by the plane go to a small patch.
+function clipAt(g,limit){
+  const p=g.attributes.position,idx=g.index;
+  if(!idx||Object.values(g.attributes).some(a=>a.isInterleavedBufferAttribute))return null;
+  const names=Object.keys(g.attributes),patch={},keep=[];
+  for(const n of names)patch[n]=[];
+  let cut=false;
+  const copy=(a,b,t)=>{
+    for(const n of names){
+      const at=g.attributes[n],w=at.itemSize;
+      for(let k=0;k<w;k++){const va=at.array[a*w+k];patch[n].push(va+(at.array[b*w+k]-va)*t);}
+    }
+  };
+  for(let i=0;i<idx.count;i+=3){
+    const v=[idx.getX(i),idx.getX(i+1),idx.getX(i+2)],z=v.map(j=>p.getZ(j)),inside=z.map(x=>x<=limit);
+    const n=inside.filter(Boolean).length;
+    if(n===3){keep.push(...v);continue;}
+    cut=true;
+    if(!n)continue;
+    // One-plane polygon clip in winding order; fan the 3 or 4 corners.
+    const corners=[];
+    for(let k=0;k<3;k++){
+      const a=v[k],b=v[(k+1)%3],l=(k+1)%3;
+      if(inside[k])corners.push([a,a,0]);
+      if(inside[k]!==inside[l])corners.push([a,b,(limit-z[k])/(z[l]-z[k])]);
+    }
+    for(let k=1;k+1<corners.length;k++)for(const c of [corners[0],corners[k],corners[k+1]])copy(...c);
+  }
+  if(!cut)return null;
+  const trimmed=new T.BufferGeometry();
+  for(const n of names)trimmed.setAttribute(n,g.attributes[n]);
+  trimmed.setIndex(keep);
+  trimmed.computeBoundingBox();trimmed.computeBoundingSphere();
+  let extra=null;
+  if(patch.position.length){
+    extra=new T.BufferGeometry();
+    for(const n of names){
+      const at=g.attributes[n];
+      extra.setAttribute(n,new T.BufferAttribute(new at.array.constructor(patch[n]),at.itemSize,at.normalized));
+    }
+    extra.computeBoundingBox();extra.computeBoundingSphere();
+  }
+  return {trimmed,extra};
+}
+
+// The hall's entrance corridor runs on into the lobby (to world z +2.25) for the walkers' entrance route. Trim it at
+// the lobby's door reveal while the lobby is drawn; the auditorium's own camera keeps the whole corridor.
+function stubTrim(root,worldZ){
+  root.updateMatrixWorld(true);
+  const list=[];
+  root.traverse(o=>{
+    const e=o.matrixWorld.elements;
+    if(!o.isMesh||e[0]!==1||e[5]!==1||e[10]!==1||e[4]||e[8]||e[1]||e[9]||e[2]||e[6])return;
+    const clip=clipAt(o.geometry,worldZ-e[14]);
+    if(!clip)return;
+    let patch=null;
+    if(clip.extra){
+      patch=new T.Mesh(clip.extra,o.material);
+      patch.name='Corridor trim';
+      patch.visible=false;
+      o.add(patch);
+    }
+    list.push([o,o.geometry,clip.trimmed,patch]);
+  });
+  let on=false;
+  const set=value=>{
+    if(value===on)return;
+    on=value;
+    for(const [o,full,trimmed,patch] of list){
+      o.geometry=on?trimmed:full;
+      if(patch)patch.visible=on;
+    }
+  };
+  set.parts=list;
+  return set;
+}
 
 // The auditorium's cutaway leaves one side, the ceiling and the back of
 // the jamb open. Restore just those twelve flat F97 panels during entry.
@@ -56,7 +141,7 @@ function lining(root,panels,down){
   return lining;
 }
 
-function rigDoors(lobby,hall,split,treeFade){
+function rigDoors(lobby,hall,split,treeFade,joined){
   // The hall export batches the lintel, both jambs and the upholstery
   // on the left slab into DoorR. Keep the hardware on its physical leaf.
   const left=hall.getObjectByName('DoorL'),right=hall.getObjectByName('DoorR');
@@ -86,10 +171,22 @@ function rigDoors(lobby,hall,split,treeFade){
   });
   // A light trap beyond the parted folds prevents the open back of the
   // cutaway model from showing sky through the entrance before blackout.
+  // Joined rooms: the trimmed hall corridor itself lies beyond the folds, so no trap.
   const trap=new T.Mesh(new T.BoxGeometry(1.4,1.9,1.1),
     new T.MeshBasicMaterial({color:0x030204,side:T.BackSide}));
   trap.position.set(4.8,.89,-.82);
-  lobby.add(trap);
+  if(!joined)lobby.add(trap);
+  // The dark board that closes door 1 behind the folds (z -0.68 to -0.74). It stays for the lobby's own camera and
+  // lifts while the flight shows both rooms, so the lens sees down the hall's corridor.
+  const backing=new T.Group();
+  backing.name='Door 1 backing';
+  if(joined){
+    lobby.getObjectByName('Static').traverse(o=>{
+      if(o.isMesh&&o.material.name==='doors-24-solid')
+        split(o,backing,'Backing',(x,y,z)=>x>4.2&&x<5.4&&y<1.56&&z>-.745&&z<-.675);
+    });
+    lobby.add(backing);
+  }
   // The nearly parallel opening camera starts outside the 150-unit
   // sky shell. The post pass supplies its own night background.
   const shell=new T.Group();
@@ -106,9 +203,11 @@ function rigDoors(lobby,hall,split,treeFade){
   });
   return (row,tracks)=>{
     const partA=row>0&&row<=cut,partB=row>cut;
-    const spread=partA?tracks.approach[row-1][6]:0;
+    // Joined: the folds stay parted until the lens has passed them (it reaches them a few rows into part B).
+    const spread=partA?tracks.approach[row-1][6]:joined&&partB&&row<bothTo?tracks.approach[cut-1][6]:0;
     folds[0].position.x=-spread;folds[1].position.x=spread;
     trap.visible=partA&&row>1019;
+    backing.visible=!(row>bothFrom&&row<bothTo);
     shell.visible=!partA;
     for(const prop of winter)prop.visible=partA;
     // Ease the fir and its glows out at the lens, before the camera
@@ -170,15 +269,15 @@ function frameStreet(frames){
   }
 }
 
-export function flightRig({url,library,hall,audUrl,lobbyRoot,stage,camera,controls,split}){
+export function flightRig({url,library,hall,audUrl,lobbyRoot,stage,camera,controls,split,prime}){
   const {near,far}=camera;
   const audRoot=hall.scene.getObjectByName('audRoot');
   let frames,tracks,doors,walls,screen,refreshAt=0,previous=0,position=0,parked=false,pace=null;
-  let generation=0,loading=null;
+  let generation=0,loading=null,stub=null;
   async function warmHall(){
     try{
       await library.bind(hall,audUrl,null,'aud');
-      doors=rigDoors(lobbyRoot,audRoot,split,library.uniforms.treeFade);
+      doors=rigDoors(lobbyRoot,audRoot,split,library.uniforms.treeFade,join);
       flight.hallReady=true;
       flight.hallError='';
     }catch(error){
@@ -206,10 +305,26 @@ export function flightRig({url,library,hall,audUrl,lobbyRoot,stage,camera,contro
       // A path may play some rows faster or slower (rows per authored row). Doors and fades stay on their rows.
       pace=typeof path.pace==='function'?path.pace:null;
     }else frameStreet(frames);
+    if(join){
+      // No dip to black at the doorway: ease from the lobby's exposure (its pass adds 0.25 stops) to the corridor's.
+      for(let row=1060;row<=1140;row++){
+        const stops=.25+1.25*T.MathUtils.smoothstep(row,1060,1140);
+        // The hall's grade shows the same light about 0.2 stops brighter than the lobby's: start it that much lower.
+        frames[48*(row-1)+39]=row<=cut?stops-.25:stops-.2*(1-T.MathUtils.smoothstep(row,cut,1140));
+      }
+    }
     tracks=data;
     walls=lining(audRoot,tracks.panels,library.uniforms.down);
+    if(join)stub=stubTrim(audRoot,reveal);
     screen=houseScreen(hall.scene,flight.layout);
     flight.seats=screen.seats;
+    // Joined: the lining, the trimmed corridor and the house screen first show in plain view. Prepare them now.
+    if(join&&prime){
+      const items=[screen.panel];
+      walls.traverse(o=>{if(o.isMesh)items.push(o);});
+      for(const [o,,trimmed,patch] of stub.parts){items.push([o,trimmed]);if(patch)items.push(patch);}
+      void prime(items);
+    }
   }
   function select(part){
     if(flight.part===part)return;
@@ -229,6 +344,8 @@ export function flightRig({url,library,hall,audUrl,lobbyRoot,stage,camera,contro
     if(walls)walls.visible=false;
     doors?.(0,tracks);
     select(aud?'aud':'lobby');
+    hall.scene.visible=flight.inHall;lobbyRoot.visible=!flight.inHall;
+    stub?.(false);
     camera.matrixAutoUpdate=camera.matrixWorldAutoUpdate=!aud;
     if(!aud){
       camera.near=near;camera.far=far;
@@ -276,6 +393,13 @@ export function flightRig({url,library,hall,audUrl,lobbyRoot,stage,camera,contro
     const row=flight.row=Math.round(position),offset=48*(row-1);
     const part=row<=cut?'A':'B';
     select(part);
+    if(join){
+      // Around the doorway both rooms are drawn: the hall through the parted folds, the lobby's reveal around the lens.
+      const both=row>bothFrom&&row<bothTo;
+      hall.scene.visible=flight.inHall||both;
+      lobbyRoot.visible=!flight.inHall||both;
+      stub?.(lobbyRoot.visible);
+    }
 
     camera.matrixAutoUpdate=camera.matrixWorldAutoUpdate=false;
     camera.matrixWorldInverse.fromArray(frames,offset+7);
@@ -290,7 +414,7 @@ export function flightRig({url,library,hall,audUrl,lobbyRoot,stage,camera,contro
     flight.lens=frames[offset+40]?0:1;
     flight.approach=part==='A'?tracks.approach[row-1]:null;
     doors(row,tracks);
-    walls.visible=part==='B'&&row<1260;
+    walls.visible=part==='B'&&row<1260||join&&row>bothFrom&&row<=cut;
     if(part==='B')screen.paint((row-cut)/30);
     if(t>=refreshAt){
       refreshAt=t+8000;

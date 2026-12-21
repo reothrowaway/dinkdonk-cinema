@@ -530,6 +530,16 @@ invite key (`DATA/room-state/<key>.json`).
   name, the exact seat ID, and an explicit Boolean `away`. The room stores `steppedOut` on that roster entry and
   sends every auditorium the accepted change. A restored room still holds the assigned seat. House out, removal
   and reset release the reservation through their usual roster cleanup.
+- **One place: screen door 1 leads into the auditorium** (owner, 21 Dec 2026, option C). A new chatter who gets an
+  auditorium seat while a lobby screen is open is held (`hold` on the auditorium entry, the latest release time) and
+  walks the lobby to screen door 1 (`roomIndex` 0, `hall` on the lobby entry). Everyone else in the lobby takes screen
+  2 or 3 (`roomIndex` 1, 2 or 4). The lobby's `left` command carries `door` (the screen door they went in by, 0 =
+  gone another way). `door: 1` (or no `door`, from an older page) lets the held entry in with a normal `walk`
+  event, so the auditorium page starts them down the corridor. `door: 0` (home on the bus, run over) takes the seat
+  back. The room's one-second timer also lets a held entry in when its lobby walker is gone another way (cap, panel,
+  Clear lobby), when no lobby screen is open, or after 8 min (`HALL_HOLD_MS`). Lines a held chatter says wait with
+  them. `shared/cinema.js` drops held entries from auditorium snapshots and walks. `/ctl/room-state` counts them as
+  `incoming`; they hold their seat, so `seated` includes them.
 
 ## Looked wrong or inconsistent (5 Nov 2026)
 
