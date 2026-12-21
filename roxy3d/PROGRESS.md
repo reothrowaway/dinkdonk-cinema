@@ -6316,3 +6316,15 @@ No shared code edits, speed tests, commit or deployment.
   Real-chat QA and [wide check](city109/94-wide-pixel-diff.png) matched 432 ordered room draws.
   At most 1/255 variation at 98 pixels on mount and 74 on return vs 101 on repeat. No browser
   errors. Syntax and diff checks passed. QA stopped. No commits or deployment.
+
+- 21 Dec 2026 (Astra 97 round 8, queue 109, city/view at bbf6b57c over 13f37669) —
+  [Comparison](city109/109-compare.png) · [Blocks](city109/102-blocks.png) ·
+  [Cinema](city109/103-cinema.png) · [Research and checks](NOTES-97-city-view.md#round-8--depth-at-city-scale-and-a-closed-cinema--21-dec-2026).
+  Added lit trim, recessed windows, contact shadows, cornices and roof equipment to
+  `shared/three-city.js`. Covered the cutaway with a snowy roof and warm skylight at 0.35,
+  open again at 0.5. Preserved original instance transforms and seeds. District triangles
+  +13.1%, two additional draws. GPU time unmeasured pending final performance review.
+  Real-chat QA covered all snow settings, 0.08 and the slide in both directions. No browser
+  errors. [Wide check](city109/108-wide-pixel-diff.png) matched 423 room draws with at most
+  1/255 difference at 72 pixels on mount and 100 on return vs 78 on repeat. Syntax and diff
+  checks passed. QA stopped. No commits or deployment.

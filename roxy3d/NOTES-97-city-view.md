@@ -660,3 +660,67 @@ there were 98 changed pixels on mount and 74 after return from 0.08, compared wi
 an unchanged repeat. At 4× both the repeat and return differed by two pixels. The largest
 channel change was 1/255. Exact pixel equality was not established. No browser errors.
 Syntax and diff checks passed. QA Edge, relay and server stopped. No commits or deployment.
+
+## Round 8 – depth at city scale and a closed cinema – 21 Dec 2026
+
+Started with [the owner's wording on Google Images](https://www.google.com/search?tbm=isch&q=the%20city%20still%20looks%20kinda%20blocky%20and%20low%20poly%2C%20research%20ways%20to%20make%20it%20look%20better%20without%20increasing%20the%20polygon%20count%20that%20much%2C%20also%20on%20this%20view%20the%20ceiling%20of%20the%20whole%20dinkdonk%20cinema%20needs%20to%20be%20covered%20so%20i'ts%20not%20a%20single%20cutout%20that%20stands%20out%20so%20much). The search page wasn't accessible here.
+I inspected the winter photos linked below and checked the rendering references before editing.
+Costs in this table describe the choices for this page.
+
+| Reference | What reads at 0.14 and what it costs |
+| --- | --- |
+| [New York rooftops](https://www.pexels.com/photo/tall-multistage-buildings-in-dwelling-district-7078851/) | Group machinery and give parapets a light upper edge. Each projecting ledge or condenser costs one 12-triangle box. |
+| [Winter skyline](https://www.pexels.com/photo/aerial-view-of-manhattan-skyline-in-winter-36293193/) | Distance compresses contrast. Kept the shared blue aerial perspective for roofs and signs without a second fog pass. |
+| [Three.js city example](https://github.com/mrdoob/three.js/blob/dev/examples/webgpu_generator_city.html) and [procedural city on GitHub](https://github.com/jeromeetienne/threex.proceduralcity) | Reuse the building material and repeated window grid. Bay and floor masks add shader math without another texture or draw. |
+| [The Neighbourhood, 80 Level](https://80.lv/articles/the-neighbourhood-planning-the-texturing-stage-for-a-modular-scene) | Repeated trim and tint variation separate modular walls. Use the existing floor seed for courses, sills and lintels at no geometry cost. |
+| [Townscaper interview](https://www.gamedeveloper.com/game-platforms/how-townscaper-works-a-story-four-games-in-the-making) | Emphasize readable outlines at a distance. Spend triangles on projecting cornices and occasional awnings, filter narrow painted details to pixel width. |
+| [Bevel shading](https://docs.blender.org/manual/en/4.5/render/shader_nodes/input/bevel.html) | A narrow cool edge suggests a rounded corner under this fixed light. One distance mask avoids extra vertices and normal sampling. |
+| [GPU Gems on ambient occlusion](https://developer.nvidia.com/gpugems/gpugems/part-iii-materials/chapter-17-ambient-occlusion) | Approximate blocked light with wall gradients and feathered contact quads for equipment and footprints. Two triangles per stamp, one blended draw, no shadow buffer. |
+| [Three.js normal map example](https://threejs.org/examples/webgl_materials_normalmap.html) and [bump maps](https://threejs.org/docs/pages/MeshStandardMaterial.html) | A relief texture would add sampling and lighting work for brick courses mostly below a pixel. Kept analytic shading and existing close-range brick detail. |
+| [Interior mapping on the Three.js forum](https://discourse.threejs.org/t/interior-mapping-shader/38415) | Virtual rooms could add depth in close-up. At city scale the extra ray math and texture samples would compete with the approved animated room atlas, so kept that atlas. |
+
+### Build and checks
+
+[First district pass](city109/100-blocks.png) · [Snow 0.14](city109/101-snow.png) ·
+[Block crops](city109/102-blocks.png) · [Cinema crop](city109/103-cinema.png) ·
+[Roof 0.35](city109/104-roof035.png) · [Open lobby 0.5](city109/105-mid.png) ·
+[Far 0.08](city109/106-far.png) · [Blizzard](city109/107-blizzard.png) ·
+[Wide check](city109/108-wide-pixel-diff.png) · [Round 7 and 8](city109/109-compare.png).
+
+Only `shared/three-city.js` changed at runtime. The district adds 925 projecting cornices,
+141 awnings and 226 twin-fan units in the existing block batch. A height index keeps new
+units clear of penthouses and vents. A separate batch of 5,551 soft contact quads anchors
+buildings and equipment. Checked the first six batches against `13f37669` in Node.
+All original instance matrices and finish seeds matched. No extra image assets.
+
+The roof fills the cutaway up to the two signs and the front glass. Its 17 parts draw
+together. The existing marquee projects past the lit fascia. A warm lantern, paired HVAC
+boxes, three vents, a hatch, conduits, parapets and wind-carved snow sit above it.
+The leading edge travels along the walls from 0.50 to 0.35. Fittings rise level once
+the deck covers their footprint. The 0.5 stop hides the mesh within the camera's rounding
+tolerance. No changes needed in the page, the GLB or the loader.
+
+| City submissions at 0.14 | Draws | Instances | Triangles |
+| --- | ---: | ---: | ---: |
+| Round 7 district | 6 | 15,486 | 204,544 |
+| Round 8 district including roof | 8 | 22,346 | 231,354 |
+| Round 7 with city snow | 7 | 51,488 | 276,548 |
+| Round 8 with city snow | 9 | 58,348 | 303,358 |
+
+The increase is 26,810 triangles (+13.1% district, +9.7% including snow) and two draws.
+Zero city submissions at wide. No performance pass during visual iteration. GPU time
+against the 12.8 ms wide reference and preload time remain unmeasured.
+
+Real chat and muted headless Edge on 18783/18784. The final default preload run had 28
+people at 0.14, both atlases ready and reused, and no console or request errors. Checked
+Snow, [Snowstorm](city109/qa97/r8/storm.png), Blizzard, 0.08, the roof at 0.35,
+[the slide at 0.43](city109/qa97/r8/slide.png), 0.5 and return to wide. Fixed the first
+preview's GLSL reserved name, the open gap over the doors and a sloping fan deck during
+the slide. Confirmed the roof mesh is hidden at 0.5 and at wide.
+
+[Same-frame late mount and return from 0.08](city109/qa97/r8/wide-result.json) matched
+all 423 ordered room draws with 28 people. Of 2,073,600 pixels, 72 changed on mount and
+100 on return, compared with 78 on an unchanged repeat. Peak channel difference was 1/255.
+At 4× both the repeat and return differed by one pixel at 1/255. Exact pixel equality was
+not established. Syntax and diff checks passed. QA processes stopped and relay scratch
+removed. No commits or deployment.
