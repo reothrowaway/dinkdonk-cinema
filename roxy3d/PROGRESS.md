@@ -6495,3 +6495,16 @@ screen door 1. He saw a drawing first, then said "You can start", and picked opt
 - On perf/lobby-city at d476914a, shared/three-city.js prepares the backdrop cut over successive draws after the flight split and draws opaque ground last. shared/three-model.js primes the hidden City group in the existing tiny target. All geometry, MSAA and render resolution retained.
 - Ten local real-chat traces. First pull worst GL interval 65 → 23.9 ms in Snow, 74.4 → 28.1 ms in Blizzard. Alternating City holds saved about 8% GPU. Final full holds 9.31 and 11.49 ms. Snow peak board memory +81 MiB, Blizzard unchanged. The cut is allocated earlier.
 - Checked all 68 index arrays and reviewed wide, 0.14, 0.35, 0.08, saucer, Blizzard and return stills. Both final holds logged thermal slowdown. Snow wide peaked at 52.9 ms. Blizzard pacing remains uneven, including after City disappears. See roxy3d/NOTES-100-perf.md and local roxy3d/three/p82/RESULTS-100-city.md. Test processes and ports cleared. No commits or shipping.
+
+## 21 Dec 2026 - Claude: City view perf wins shipped (Astra job 100 part 2)
+
+- Three changes (stills identical at 0.14, 0.35, 0.08, saucer, Blizzard): the lobby backdrop cut for City view is built
+  over frames (1 ms a frame, finished at once if a pull starts first) and rebuilt after the flight rig's split; ground
+  slabs (roads, sidewalks) drawn after their occluders; the hidden city primed at load (room.warm also primes). City
+  GPU/frame: Snow 10.61 -> 9.31 ms, Blizzard 12.66 -> 11.49; switch-on worst frame Snow 65.0 -> 23.9 ms, Blizzard
+  74.4 -> 28.1. Snow peak VRAM +81 MiB. Open: occasional stalls on Blizzard returns; both final holds logged thermal
+  slowdown (results: roxy3d/three/p82/RESULTS-100-city.md, local).
+- Shipped: main 91f0eed9 (backups/city-perf100-21dec2026/), hosted deployed and all 1,568 files match by SHA-256, zip
+  rebuilt (sha256 0ad302d2b54c3456...) and smoke-tested fresh (City view on/off, auditorium 86 seated, no errors).
+- Next: Astra job 101 (queue 122, 123: Blizzard falling snow back and ~50% stronger, softer wind-carved ripples).
+
