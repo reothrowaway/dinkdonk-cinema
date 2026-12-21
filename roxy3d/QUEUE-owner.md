@@ -633,6 +633,8 @@ onto real walls; ripples read as ring outlines in a still - check they stay soft
     monotonous, have some variation some buildings, variety instead of just houses" (round 3 = bottom half only).
     Round 3 (city109/13-neighborhood-labelled.png, one residential neighbourhood lower left): owner "Layout approved,
     now astra should make 5 image gen drafts of how the final version would look and I pick one."
+    Round 4 (city109/20-24 drafts, 25-drafts-sheet.png): owner 21 Dec 2026 "I like 2" = draft 2 Blue Hour (moonlit
+    blue snow, sparse traffic, warm porches). Round 5: Astra builds Blue Hour in the page (shared/three-city.js).
     STATUS 20 Dec 2026 (Claude): 103, 104, 105, 107 and 108 LIVE everywhere; 106 built but not proven (branch
     wip/owner-106-pathing); 102 waits until the others are final.
     STATUS 20 Dec 2026 later (Claude): 106 shipped as built on the owner's word ("just ship it ... I'll check how it
