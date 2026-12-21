@@ -635,6 +635,9 @@ onto real walls; ripples read as ring outlines in a still - check they stay soft
     now astra should make 5 image gen drafts of how the final version would look and I pick one."
     Round 4 (city109/20-24 drafts, 25-drafts-sheet.png): owner 21 Dec 2026 "I like 2" = draft 2 Blue Hour (moonlit
     blue snow, sparse traffic, warm porches). Round 5: Astra builds Blue Hour in the page (shared/three-city.js).
+    Round 5 result (city109/50-55): owner 21 Dec 2026 "approved but the ligting coming from the windows need to match the
+    lighting of the windows from the lobby scene, also, need street lights, Also vehicles! more life to the city!"
+    Round 6: Astra, window light like the lobby's living windows, visible street lights, traffic and parked cars, life.
     STATUS 20 Dec 2026 (Claude): 103, 104, 105, 107 and 108 LIVE everywhere; 106 built but not proven (branch
     wip/owner-106-pathing); 102 waits until the others are final.
     STATUS 20 Dec 2026 later (Claude): 106 shipped as built on the owner's word ("just ship it ... I'll check how it
