@@ -276,7 +276,7 @@ Only the art the pages load is in the repo. Drafts, QA renders, old art packs, r
 The streamer directs it; AI coding agents (Claude Code and the Codex CLI) write the code and make the art from written
 briefs. Each art change goes from a researched concept to a Blender model and render, and an independent reviewer
 compares the two. Large final renders run on rented cloud GPUs. The workflow is in
-[docs/owner-workflow.md](docs/owner-workflow.md) and [docs/art-pipeline.md](docs/art-pipeline.md).
+[docs/workflows](docs/workflows/design.md).
 </details>
 
 ---
@@ -307,7 +307,8 @@ compares the two. Large final renders run on rented cloud GPUs. The workflow is 
 | [docs/lobby.md](docs/lobby.md) | The lobby: structure, URL options, art layers, chatters, director |
 | [docs/auditorium.md](docs/auditorium.md) | The auditorium: layout, seating, phases and lights, the film screen |
 | [docs/server-and-shared.md](docs/server-and-shared.md) | The server, chat relay, OBS bridge, control protocol, `shared/` APIs |
-| [docs/art-pipeline.md](docs/art-pipeline.md) | Blender rendering, art packs, cloud rendering, prop redesigns |
+| [docs/art-pipeline.md](docs/art-pipeline.md) | The 3D art pack, cloud rendering, the intro video |
+| [docs/workflows](docs/workflows/design.md) | How the AI agents design, review, measure and ship |
 | [AGENTS.md](AGENTS.md) | Rules for AI coding agents working in this repo (read it first if you are one) |
 
 ---

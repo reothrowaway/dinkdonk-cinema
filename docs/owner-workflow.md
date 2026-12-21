@@ -153,25 +153,18 @@ is shown a scene (a screenshot or a link), it is always with `everyone=1` and re
 
 ## Working with AI agents
 
-The owner builds this with Claude Code and the Codex CLI:
+The owner builds this with Claude Code and the Codex CLI. Claude plans, writes code, briefs and ships. Astra (Codex) does
+the design, Blender and other visual work. A separate reviewer looks at each draft before the owner does. The rules are
+in [AGENTS.md](../AGENTS.md) and the steps in [workflows/](workflows/design.md).
 
-- **One session per area.** Coordinate edits to `cinema-3d.html` and shared modules through `WORKING-ON.md`.
-  Use an isolated worktree for QA. Packaging owns `package/` and `web/`.
-- **Lobby and auditorium Blender design.** GPT-6.3 Astra handles research, ImageGen concepts, editable models, renders and
-  revisions at high effort with the service tier specified in AGENTS.md. Claude routes lobby and auditorium design briefs to Astra.
-  A separate reviewer compares the rendered result with the selected design.
-- **Drafts:**
-  - For a lobby scene draft, show one 1280x720 image for owner feedback.
-  - For a prop redesign in either room, show the original Blender render, the researched ImageGen concept and the independently reviewed Blender render in that order. Include the editable model and a short account of the critic’s findings and fixes. [Prop review](art-pipeline.md#lobby-and-auditorium-prop-redesigns)
-  - Layout changes start as a plain-box blockout.
-  - Each draft gets a read-only Codex critique before the next brief.
-  - Full renders (the final art pack) happen only when the owner says "final render". Big renders go to a rented
-    cloud GPU (RunPod) within a set credit.
-- **Overnight goals.** The owner sometimes leaves a goal, such as "keep improving the auditorium until it's good
-  or weekly usage reaches N %". Agents then work alone, log everything in `roxy3d/PROGRESS.md`, and send nothing
-  until morning.
-- **Queued requests** that shouldn't start yet go in `roxy3d/QUEUE-owner.md`.
-- **Style.** Short answers, one question at a time with options, and results shown before moving on.
+What the owner sees along the way:
+
+- **A small change:** one before | after picture.
+- **A new object:** today, the concept and the new version side by side.
+- **A new layout:** a plain-box blockout to approve first.
+- **Overnight goals:** nothing until morning, then the results.
+
+Requests that shouldn't start yet wait in `roxy3d/QUEUE-owner.md`.
 
 ## Sharing it with others
 
