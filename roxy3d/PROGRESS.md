@@ -6714,3 +6714,17 @@ screen door 1. He saw a drawing first, then said "You can start", and picked opt
 - Shipped: main 285ff707 (backups/props128-22dec2026/), hosted deployed and all 1,770 files match by SHA-256, zip rebuilt (sha256
   7447735710f066e4...) and smoke-tested from a fresh extraction on 18771 (both rooms, seats reached, no errors). 18770 was off. Jannies
   seen walking round the cart with the lights down.
+
+## 22 Dec 2026 - Claude: City view zoom, Blizzard speed, marquee snow in Blizzard (queue 129-131)
+
+- City view zoom (`stepCamera`): starts and stops evenly, fastest halfway, arrives exactly at the Move time, smooth when turned round.
+- Blizzard (Astra job 112, `NOTES-112-blizzard-speed.md`): top speed about 89% of the time, a 10% dip over 4 s and back about once a
+  minute. It used to swing between about 2.2 and 5.8 every few seconds. Snow and Snowstorm give exactly the same numbers as before.
+- Marquee snow in Blizzard only (`three-winter.js`): broad wind-packed drifts lying on the roof instead of fine shiny strands; the right
+  corner's gap is closed.
+- Judged by Astra: zoom and Blizzard PASS in motion (job 114, portable OBS, real chat), marquee PASS after one fix (job 115, session
+  01a29ddb-5899-79c3-b76e-6ade60fb2f95).
+- Checked: both rooms with real chat, no page errors. Shipped: main fa5857de (backups/zoom-blizzard-22dec2026/), hosted deployed and all
+  1,770 files match by SHA-256, zip rebuilt (sha256 2e69921d452aee60...) and smoke-tested from a fresh extraction. 18770 was off.
+- Open: the transition hallway (queue 132) is still in review on `fix/hallway-zoom`; frame drops near the seats (queue 133) are being measured.
+- `astra-job.sh`: a resumed session doesn't take `--add-dir`; give folders as `-c sandbox_workspace_write.writable_roots=[...]`.

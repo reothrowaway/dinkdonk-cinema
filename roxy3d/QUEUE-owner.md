@@ -777,11 +777,12 @@ onto real walls; ripples read as ring outlines in a still - check they stay soft
     move. Now a damped move in log zoom: fastest at ~1.2 s and 80% done at ~3.7 s of the 8 s Move time, then a long creep. Instead ease
     in, peak halfway, ease out, and arrive exactly at Move time. Keep the proportional (log) zoom, both panel settings, the smooth
     turnaround when switched off halfway, and the hand-over to the room's own zoom near 1. `stepCamera` in cinema-3d.html. Test copy
-    first, stills or numbers to the owner. Claude. Not started.
+    first, stills or numbers to the owner. Claude. **DONE 22 Dec 2026**, live everywhere (fa5857de).
 
 130. Owner 22 Dec 2026: "Also queue up a review by you of the snow that's on top of the marquee". Claude looks at the snow on the street
     marquee (CanopySnow, CanopyDrift, WinterCanopy; `shared/three-winter.js`) in Snow, Snowstorm and Blizzard, wide and close, and
-    tells the owner what it would change and why. Review only: no change to the snow until the owner says so. After 129. Not started.
+    tells the owner what it would change and why. Review only: no change to the snow until the owner says so. After 129.
+    Reviewed; owner's choice: redo it "for blizzard only". **DONE 22 Dec 2026**, live everywhere (fa5857de). Snow and Snowstorm unchanged.
 
 131. Owner 22 Dec 2026, on Blizzard: "changing how the snow switches from fast to slower on the blizzard weather effect, it's kinda too
     abrupt, if it changes at all it should be WAY more subtle". The falling snow's speed (gusts and lulls, from queue 123,
@@ -789,7 +790,8 @@ onto real walls; ripples read as ring outlines in a still - check they stay soft
     Owner, later the same day: "ideally the blizzard should be most of the time at the high speed that it has now and barely slow down
     every once in a while" = today's top speed is the normal speed; now and then a small, slow dip, no more. (Today `gust` swings the
     rate between about 2.2 and 5.8 every few seconds, line ~696-703.) Weather is Astra's area (AGENTS.md); a different Astra session
-    judges the motion. After 130. Not started.
+    judges the motion. After 130.
+    **DONE 22 Dec 2026**, live everywhere (fa5857de): top speed about 89% of the time, a 10% dip about once a minute.
 
 132. Owner 22 Dec 2026, on stills of the auditorium hallway in the transition next to the auditorium view (both lights up): "make the
     transition hallway look like the auditorium one", "so queue that". Same dim pools of light round the two wall lamps, dark olive
@@ -798,7 +800,8 @@ onto real walls; ripples read as ring outlines in a still - check they stay soft
     Cause (read, not changed): `shared/three-flight.js` raises the exposure to +1.5 stops in rows ~1060-1200 and +1 after, the
     auditorium view runs at 0; the extra walls are `lining()` with gray-teal base colors. Stills:
     `../standby-props108/roxy3d/objects108/hallway/`. Astra judges the match (transition: portable QA OBS recording, design.md).
-    After 131. Not started.
+    After 131.
+    **In review 22 Dec 2026** on branch `fix/hallway-zoom`, not live.
 
 133. Owner 22 Dec 2026: "on the transition, when the camera starts looking at the auditorium seats towards the final part of the
     transition, i saw some frame drops, so queue up examining that too". Examine first: frame times and GPU ms per row from the tunnel
