@@ -98,6 +98,9 @@ Switches for comparing: `?cut=0`, `?emotegpu=0`, `?carwarm=0`.
   fixed: 0.01-0.1 % of the pixels differ by more than 4 levels. Close stills of poster, TV and poll look like the old ones.
 - Room textures drop their unpacked copy in RAM after the upload (`tex.onUpdate` in `shared/three-materials.js`): page process
   2,380 -> 1,160 MB.
+- First flight: its path is loaded and the corridor trimmed in the background once both rooms are ready, instead of when you press Fly. That
+  was a 170 ms stop in the page's own code plus one shader compile, live version included. The trimming marks each vertex once and gives
+  identical geometry (60 test meshes, old against new).
 - Dropped: drawing the marquee front solid while it isn't fading (no gain, one compile hitch).
 
 ## Whole-scene check of the final branch

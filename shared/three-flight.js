@@ -18,6 +18,10 @@ const bothFrom=1000,bothTo=1150,reveal=-.75;
 function clipAt(g,limit){
   const p=g.attributes.position,idx=g.index;
   if(!idx||Object.values(g.attributes).some(a=>a.isInterleavedBufferAttribute))return null;
+  // Side of the plane once per vertex: most triangles lie fully on one side (perf 22 Dec 2026, was a 170 ms stop as the
+  // first flight took off).
+  const near=new Uint8Array(p.count);
+  for(let i=0;i<p.count;i++)near[i]=p.getZ(i)<=limit?1:0;
   const names=Object.keys(g.attributes),patch={},keep=[];
   for(const n of names)patch[n]=[];
   let cut=false;
@@ -28,11 +32,11 @@ function clipAt(g,limit){
     }
   };
   for(let i=0;i<idx.count;i+=3){
-    const v=[idx.getX(i),idx.getX(i+1),idx.getX(i+2)],z=v.map(j=>p.getZ(j)),inside=z.map(x=>x<=limit);
-    const n=inside.filter(Boolean).length;
-    if(n===3){keep.push(...v);continue;}
+    const a=idx.getX(i),b=idx.getX(i+1),c=idx.getX(i+2),n=near[a]+near[b]+near[c];
+    if(n===3){keep.push(a,b,c);continue;}
     cut=true;
     if(!n)continue;
+    const v=[a,b,c],z=v.map(j=>p.getZ(j)),inside=z.map(x=>x<=limit);
     // One-plane polygon clip in winding order; fan the 3 or 4 corners.
     const corners=[];
     for(let k=0;k<3;k++){
@@ -353,6 +357,10 @@ export function flightRig({url,library,hall,audUrl,lobbyRoot,stage,camera,contro
       controls.resume();window.DD_FLY?.wide();
     }
   }
+  // Fetch the path and trim the corridor while the lobby idles, so the first flight takes off at once.
+  async function ready(){
+    if(!screen&&flight.layout&&flight.hallReady)await (loading??=load().finally(()=>{loading=null;}));
+  }
   async function play({reverse=false}={}){
     const dest=reverse?'lobby':'aud';
     if(!flight.layout||!flight.hallReady||flight.destination===dest)return;
@@ -364,7 +372,7 @@ export function flightRig({url,library,hall,audUrl,lobbyRoot,stage,camera,contro
     flight.destination=dest;
     flight.error='';
     try{
-      if(!screen)await (loading??=load().finally(()=>{loading=null;}));
+      await ready();
       if(token!==generation)return;
       if(!position||parked){
         await screen.refresh();
@@ -422,7 +430,7 @@ export function flightRig({url,library,hall,audUrl,lobbyRoot,stage,camera,contro
       screen.refresh();
     }
   }
-  const flight={play,park,update,hallReady:false,hallError:'',error:'',destination:null,
+  const flight={play,park,update,ready,hallReady:false,hallError:'',error:'',destination:null,
     get loading(){return !!flight.destination&&!flight.direction;},row:0,part:'lobby',direction:0,stops:0,inHall:false,seats:[],
     async seek(row){
       if(!screen||!Number.isFinite(row))throw Error('Start flight before seeking');

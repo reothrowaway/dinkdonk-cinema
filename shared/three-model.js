@@ -982,6 +982,14 @@ export async function createThreeWorld({canvas,q,fail,art,shots,traffic,sirens,w
     while(!lost&&!lobbyRoot.userData.cityCut)await later();
     if(!lost)cuts.city=roomCut(lobbyRoot,'city',url,()=>lost,prime);
   })();
+  // The flight's own data waits for all of that: its trimmed corridor builds on the hall's final geometry.
+  if(flight)(async()=>{
+    const later=()=>new Promise(r=>setTimeout(r,500));
+    await hallWarm;
+    for(let i=0;i<240&&!lost&&(!flight.layout||!flight.hallReady||Object.values(cuts).some(c=>c.state==='loading')||
+      q.get('cut')!=='0'&&!cuts.aud);i++)await later();
+    if(!lost)await flight.ready();
+  })().catch(error=>console.warn('[three-model] flight data waits for the first flight',error.message));
   const hallScale=audRoot.getObjectByName('RoomCamera')?.projectionMatrix.elements[5];
   let previousFade;
   // The fading street marquee renders on its own (three-post.js, queue 97). isolate() hides everything else for that
