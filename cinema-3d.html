@@ -8187,7 +8187,7 @@ void main() {
   let CITY = q.get('city') === '1';
   let CITY_Z = clamp(Number(q.get('cityz')) || 0.14, 0.08, 0.5);
   // How long the pull-out and the way back take, in seconds (owner, 21 Dec 2026, queue 126: "should be slower"; was ~3.5 s).
-  // The damped move gets within ~1% of its target in about 3.2 x its time constant (measured 21 Dec 2026).
+  // The move starts and stops evenly and takes exactly this long (queue 129, 22 Dec 2026).
   let CITY_T = clamp(Number(q.get('citytime')) || 8, 2, 20);
   function setCity(v) {
     CITY = v === true || v === 1 || v === '1' || v === 'true';
@@ -8206,7 +8206,7 @@ void main() {
     let ty = 540;
     let tz = WIDE_Z;
     if (away) {
-      Object.assign(cam, { x: 960, y: 540, z: 1, vx: 0, vy: 0, vz: 0, vlz: 0 });
+      Object.assign(cam, { x: 960, y: 540, z: 1, vx: 0, vy: 0, vz: 0, vlz: 0, city: null });
       tx = 960; tz = 1;
     } else if (f) {
       const w = f.w;
@@ -8295,15 +8295,28 @@ void main() {
     const hh = (vy1 - vy0) / 2;
     tx = fit(tx, hw / tz, 1920);
     ty = fit(ty, hh / tz, 1080);
-    // City view moves (pull-out and push back in, CITY_T seconds) ease in log zoom, so every second shows the same amount
+    // City view moves (pull-out and push back in, CITY_T seconds) run in log zoom, so every second shows the same amount
     // of zoom (owner, 21 Dec 2026: the push in from the city was "way too fast": in plain zoom units the first second
-    // already scales the picture 3x). Other camera moves keep the plain damping.
-    if (CITY || cam.z < 0.97) {
-      let lz = Math.log(cam.z);
-      [lz, cam.vlz] = damp(lz, cam.vlz || 0, Math.log(Math.max(tz, 0.01)), CITY_T / 3.2, dt);
-      cam.z = Math.exp(lz);
+    // already scales the picture 3x). They start and stop evenly, are fastest halfway and arrive exactly on time (queue
+    // 129; the damped move before was 80 % done after 3.7 of its 8 s and then crept). Turned round halfway they carry
+    // the speed on. Other camera moves keep the plain damping.
+    const cityMove = CITY || cam.z < 0.97 || (cam.city && cam.city.tz === tz);
+    if (cityMove) {
+      const lz = Math.log(cam.z), goal = Math.log(Math.max(tz, 0.01));
+      if (!cam.city || cam.city.tz !== tz) cam.city = Math.abs(goal - lz) < 1e-4 && Math.abs(cam.vlz || 0) < 1e-4 ? { tz, T: 0 } :
+        { tz, a: lz, v: cam.vlz || 0, t: 0, T: CITY_T * clamp(Math.sqrt(Math.abs(goal - lz) / Math.max(0.3, -Math.log(CITY_Z))), 0.35, 1) };
+      const m = cam.city;
+      if (m.T && (m.t = Math.min(m.T, m.t + dt)) < m.T) {
+        const s = m.t / m.T, d = goal - m.a, w = m.v * m.T, s2 = s * s, s3 = s2 * s;   // quintic: speed carried in, at rest at the end
+        cam.z = Math.exp(m.a + w * s + s3 * ((10 * d - 6 * w) + s * ((8 * w - 15 * d) + s * (6 * d - 3 * w))));
+        cam.vlz = (w + s2 * (3 * (10 * d - 6 * w) + s * (4 * (8 * w - 15 * d) + s * 5 * (6 * d - 3 * w)))) / m.T;
+      } else {
+        cam.z = tz; cam.vlz = 0;
+        if (!CITY) cam.city = null;
+      }
       cam.vz = cam.z * cam.vlz;   // hand the speed on when the push in reaches the room's own zooms
     } else {
+      cam.city = null;
       cam.vlz = cam.vz / cam.z;
       [cam.z, cam.vz] = damp(cam.z, cam.vz, tz, kind ? .78 : 1.5, dt);
     }
@@ -8312,7 +8325,7 @@ void main() {
     cam.x = fit(cam.x, hw / cam.z, 1920);
     cam.y = fit(cam.y, hh / cam.z, 1080);
     // a bad target must never freeze the camera (and with it every bubble): back to the wide shot
-    if (![cam.x, cam.y, cam.z].every(Number.isFinite)) { Object.assign(cam, { x: 960, y: 540, z: 1, vx: 0, vy: 0, vz: 0, vlz: 0 }); endFollow(); }
+    if (![cam.x, cam.y, cam.z].every(Number.isFinite)) { Object.assign(cam, { x: 960, y: 540, z: 1, vx: 0, vy: 0, vz: 0, vlz: 0, city: null }); endFollow(); }
     const key = `translate(${(960 - cam.x * cam.z).toFixed(2)}px, ${(540 - cam.y * cam.z).toFixed(2)}px) scale(${cam.z.toFixed(4)})`;
     if (key !== cam.key) { cam.key = key; camEl.style.transform = key; }
     // The street marquee and the front glass go see-through while zoomed in (owner, 13 Nov 2026: "around 75%
