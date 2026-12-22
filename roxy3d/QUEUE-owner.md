@@ -790,3 +790,12 @@ onto real walls; ripples read as ring outlines in a still - check they stay soft
     every once in a while" = today's top speed is the normal speed; now and then a small, slow dip, no more. (Today `gust` swings the
     rate between about 2.2 and 5.8 every few seconds, line ~696-703.) Weather is Astra's area (AGENTS.md); a different Astra session
     judges the motion. After 130. Not started.
+
+132. Owner 22 Dec 2026, on stills of the auditorium hallway in the transition next to the auditorium view (both lights up): "make the
+    transition hallway look like the auditorium one", "so queue that". Same dim pools of light round the two wall lamps, dark olive
+    floor, deep green lower panel; the right wall, end wall and ceiling (only there during the flight) in the same gold over green
+    instead of flat gray-teal. Lights up and down, both directions, no jump at the lobby door or at the handover to the auditorium view.
+    Cause (read, not changed): `shared/three-flight.js` raises the exposure to +1.5 stops in rows ~1060-1200 and +1 after, the
+    auditorium view runs at 0; the extra walls are `lining()` with gray-teal base colors. Stills:
+    `../standby-props108/roxy3d/objects108/hallway/`. Astra judges the match (transition: portable QA OBS recording, design.md).
+    After 131. Not started.
