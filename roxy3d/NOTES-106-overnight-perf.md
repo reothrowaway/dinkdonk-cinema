@@ -165,6 +165,9 @@ test server, and each step's room, weather and film state was read back from the
 
 Every scene of the branch stays at the card's low 1,492 MHz step. Before, Snow, Blizzard and the film pushed it to 1,800-1,900 MHz.
 
+The panel's 60 fps option, same setup, OBS at 60, before the night -> branch: Snow 87 -> 66 %, Blizzard 101 (GPU full) -> 71 %, City Blizzard
+78 -> 60 %, City Snow 66 -> 54 %, auditorium 58 -> 41 %, film 67 -> 51 %. Both hold 60.
+
 ## Last checks of the branch (06:00-06:50)
 
 - Soak of the final code, 30 minutes at 30 fps with chat, events, all snowfalls, City, flights and film: 47,600 frames, page memory 31-57 MB,
