@@ -387,7 +387,7 @@
       targets.push(fb);
     }
     gl.useProgram(prog);
-    gl.uniform1f(at.side, side); gl.uniform1i(at.sheet, 0);
+    gl.uniform1i(at.sheet, 0);
     gl.useProgram(keep.prog); gl.bindVertexArray(keep.vao); gl.bindBuffer(gl.ARRAY_BUFFER, keep.buf);
     gl.bindFramebuffer(gl.DRAW_FRAMEBUFFER, keep.fb); gl.bindTexture(gl.TEXTURE_2D, keep.tex);
     const pixels = new Uint8Array(SHEET_W * SHEET_H * 4), CAPS = [gl.DEPTH_TEST, gl.BLEND, gl.SCISSOR_TEST, gl.CULL_FACE, gl.STENCIL_TEST];
@@ -404,7 +404,7 @@
       gl.activeTexture(gl.TEXTURE0);
       const bound = gl.getParameter(gl.TEXTURE_BINDING_2D);
       for (const c of on) gl.disable(c);
-      gl.useProgram(prog); gl.bindVertexArray(vao); gl.bindBuffer(gl.ARRAY_BUFFER, buffer); gl.bindTexture(gl.TEXTURE_2D, sheet);
+      gl.useProgram(prog); gl.uniform1f(at.side, side); gl.bindVertexArray(vao); gl.bindBuffer(gl.ARRAY_BUFFER, buffer); gl.bindTexture(gl.TEXTURE_2D, sheet);
       for (let from = 0; from < list.length;) {
         let x = 0, y = 0, row = 0, n = 0;
         if (data.length < (list.length - from) * POSE_FLOATS) data = new Float32Array((list.length - from) * POSE_FLOATS * 2);

@@ -197,8 +197,9 @@ export async function connectAuditorium(world,q,{recovery,onAir,worldState,settl
       try { renderer.render(aperture,camera); } finally { renderer.autoClear=clear; }
     }
     cards.draw(api.state,camera,Math.min(1,2**flight.stops),{sort:flight.part!=='aud'});
-    // (like the page's light layers, only over the parked room view: not in a flight, a free camera or a screen shot)
-    if (api.film && !stage.classList.contains('travelling') && !window.DD_SHOTS?.active?.()) dust(api.state.dust,api.state.cam);
+    // Over the parked room view only, like the page's light layers. Its level fades out by itself before a shot plays or
+    // when the film goes.
+    if (!stage.classList.contains('travelling')) dust(api.state.dust,api.state.cam);
   }
   return {api,win,prepare,draw,cut,fly,ready,room,status,
     reveal:()=>!target || (!recovery && !!(api.layoutError || flight.hallError)),get active(){return mounted;}};

@@ -61,8 +61,13 @@ export function beamDust(renderer){
     made=dust.motes;
   }
   return (dust,cam)=>{
-    if(!dust||dust.level<=.001)return;
-    if(made!==dust.motes){if(mesh){scene.remove(mesh);mesh.geometry.dispose();mesh.material.dispose();}build(dust);}
+    if(!dust?.motes.length)return;
+    if(made!==dust.motes){
+      if(mesh){scene.remove(mesh);mesh.geometry.dispose();mesh.material.dispose();}
+      build(dust);
+      renderer.compileAsync(scene,camera).catch(()=>{});   // the room is parked long before the film starts
+    }
+    if(dust.level<=.001)return;
     uniforms.clock.value=dust.clock;uniforms.level.value=dust.level;
     uniforms.view.value.set(cam.x,cam.y,cam.z);
     uniforms.pixels.value=renderer.domElement.width/1920;

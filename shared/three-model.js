@@ -1004,6 +1004,11 @@ export async function createThreeWorld({canvas,q,fail,art,shots,traffic,sirens,w
         }
       }};
   })();
+  // three.js composes every matrix in the scene on every render, the hidden room's included. Once a frame, for what shows.
+  function settle(){
+    scene.matrixWorldAutoUpdate=false;
+    for(const o of scene.children)if(o.visible)o.updateMatrixWorld();
+  }
   function draw(cam,scale,t){
     if(lost)return;
     if(flight){
@@ -1019,16 +1024,15 @@ export async function createThreeWorld({canvas,q,fail,art,shots,traffic,sirens,w
     if(canvas.width!==w||canvas.height!==h)renderer.setSize(w,h,false);
     if(aud){pass(scene,camera,true,uniforms.down.value);return;}
     lights?.update(t,camera);
-    // The hidden room stands still: three.js would still compose every matrix in it on every frame.
-    for(const root of [lobbyRoot,audRoot])root.matrixWorldAutoUpdate=root.visible;
     // Both every frame: around the doorway a flight draws both rooms, from a camera that turns.
     const still=!!flight&&!flight.direction&&!flight.approach;
-    const front=still&&flight.part==='lobby'&&along(camera,axes.lobby),near=front&&cam.z>=.995,far=front&&cam.z<.6;
+    const front=still&&flight.part==='lobby'&&along(camera,axes.lobby),near=front&&cam.z>=.995,far=front&&!controls.manual&&cam.z<.6;
     if(!near)cuts.lobby?.set(false);
     cuts.city?.set(far);
     if(near)cuts.lobby?.set(true);
     cuts.aud?.set(still&&flight.part==='aud'&&along(camera,axes.aud));
     if(flight?.inHall){
+      settle();
       pass(scene,camera,true,uniforms.down.value,flight.stops,flight.part);
       return;
     }
@@ -1050,6 +1054,7 @@ export async function createThreeWorld({canvas,q,fail,art,shots,traffic,sirens,w
       marquee.visible=opacity>0;
       if(opacity>0&&opacity<1){marqueeGhost.opacity=opacity;ghost=marqueeGhost;}
     }
+    settle();
     pass(scene,camera,false,0,flight?.stops,approach?'A':'',ghost);
     snow.prepare(renderer,camera,pass.roomDepth);
   }
