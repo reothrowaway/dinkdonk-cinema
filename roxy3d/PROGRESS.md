@@ -6655,3 +6655,23 @@ screen door 1. He saw a drawing first, then said "You can start", and picked opt
   (sha256 9e71d1d87dbf63b7...) and smoke-tested from a fresh extraction on 18778 (lobby, cut to the auditorium, seats filling, no errors). 18770 was off.
 - Round 1's open point is solved: the weak lobby map came from opening the tool's page while the film was on. It now uses `room=0` and refuses it.
 - Open: Curved CRT and Neon rain still add 6-8 ms (off by default, lead in the notes).
+
+## 22 Dec 2026 - Claude: code review of the whole project, eleven fixes (owner: "wait for the other session and then do it")
+
+- Start-up: the 3D page tries its art list three times, then starts over, instead of staying on "cannot start".
+- OBS bridge: looks again every 5 s while OBS is still loading or another collection is open.
+- Everyone leaves: the clean-up crew can't lock the timed events any more. Ended early, whoever is still inside keeps their seat
+  (`endHouseOut()` in `shared/room.js`, saved with the room), and someone who talks on their way out waits outside until their old
+  self is gone. A popcorn run has its own status, "getting popcorn".
+- Lobby: Yee vs Pepe runs in City view, tree and Santa visits go on after their visitor is removed, a hidden poll screen no longer
+  holds up lobby shows, panel streams reopen after a server restart behind a proxy.
+- Movie suggestions: an expired dinkdonk.mov login no longer rejects films, busy rounds keep the films in play. Poll script 0.7.
+- Hosted: sturdier connection handling, silent chat connections replaced after 3 minutes, picture cache at most 500 MB, setup keeps
+  the streamer's own film source when it is run again.
+- Checked: `web/test` (8 tests, two new ones fail on the old server), logic tests of room, suggestions and picture cache, the bridge
+  and the setup page against a stand-in OBS, both rooms in headless Edge with real chat: Everyone leaves with 44 seated, ended
+  early (31 kept their seats, page and room equal) and in full (30 waiting outside, all seated at Seating), one clean-up round 144 s.
+  Independent code review: no must-fix, seven small points, all done. Not tested in the owner's OBS.
+- Open: the smaller review findings (Wide shot after Push to the screen, F and D keys in the shared room, "Undo all scene settings"
+  scope, blank door posters, passing in the lobby, MOPPING and its seat, Santa's gift spots, `!rate` and `!watched` without a match,
+  the hosted domain change, 2D leftovers).
