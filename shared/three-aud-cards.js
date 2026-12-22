@@ -170,7 +170,7 @@ export function auditoriumCards(renderer,atlas,root) {
       gl.uniform1i(spriteProg.loc.uCover, 1);
       gl.bindVertexArray(spriteVao);
       gl.activeTexture(gl.TEXTURE0);
-      const kind = i => i < drawn.length && drawn[i].anchor ? (drawn[i].tex?.ready ? drawn[i].tex.tex : emotes.tex) : null;
+      const kind = i => i < drawn.length && drawn[i].anchor && !drawn[i].loose ? (drawn[i].tex?.ready ? drawn[i].tex.tex : emotes.tex) : null;
       for (let from = 0; from < drawn.length;) {
         const t = kind(from);
         let to = from + 1;

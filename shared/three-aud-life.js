@@ -1064,6 +1064,7 @@
       if (out.length) list.push({ zi: featured ? 1e6 : g.zi, out });
 
     }
+    if (tosses.length) drawTosses(list, now);
     // litter on the floor (Blender tiles, audItems.litter): its own depth, mirrored by half, faded in and swept by opacity;
     // the dark room's CSS (.crowd-dark .litter:not(.baked): brightness(.42) saturate(.8)) as brightness only (TODO saturate)
     const dark = $('stage').classList.contains('crowd-dark');
@@ -1904,6 +1905,128 @@
     if (r) crowdReact(r[1]);
   });
   window.__crowdReact = crowdReact;   // test hook (otherwise it only fires on real chat combos)
+
+  // ---------- life in the seats (22 Dec 2026; owner: "what else you can add to give more life") ----------
+  // Awake guests used to sit frozen until they spoke. Now somebody always does something small: eats, whispers with a
+  // neighbor (both lean in), looks round, sits up. Chat moves the house: a wave (shared/core.js) of laughs, claps, shocks
+  // and so on gets the reaction a combo gets, nods and sad emotes have their own, any other emote makes the ones who
+  // posted it hop together. Whoever names another guest in chat turns to them: neighbors put their heads together,
+  // further away some popcorn comes flying. This screen's own, like the other hall life. ?seats=0: none of it.
+  const SEATS_ON = q.get('seats') !== '0';
+  const calm = (w) => !!w && walkers.get(w.key) === w && w.sitting && !!w.seat && !w.dozing && !w.out && !w.leaving && !w.jan && !w.usher && !w.crew && !w.reeducating;
+  const tosses = [];
+  let nextGesture = 0, nextToss = 0, nextStir = 0;
+  const seatLife = window.__seatLife = { gestures: 0, stirs: 0, waves: [], whispers: 0, tosses: 0,
+    throwOne() { const p = [...walkers.values()].filter(calm), a = p[0], b = p.at(-1); if (a && a !== b) toss(a, b); return [a?.nick, b?.nick]; } };   // test read-out
+  function gesture(w, kind, ms, dir = 1, delay = 0) { w.act = { kind, at: performance.now() + delay, ms, dir }; seatLife.gestures++; }
+  // the pose of a gesture, 0 at both ends
+  function gesturePose(w) {
+    const a = w.act, t = performance.now() - a.at;
+    if (t >= a.ms || w.dozing || !w.sitting) { w.act = null; return null; }
+    if (t < 0) return null;
+    const p = t / a.ms, s = t / 1000, k = Math.min(1, p / 0.18, (1 - p) / 0.18), e = k * k * (3 - 2 * k);
+    if (a.kind === 'munch') { const b = Math.sin(s * 16); return { lift: 1.8 * K * e * Math.max(0, b), tilt: 3 * e, sq: 1 - 0.05 * e * (0.5 + 0.5 * b) }; }
+    if (a.kind === 'whisper') return { lift: 0, tilt: a.dir * e * (10 + 1.5 * Math.sin(s * 7)), sq: 1 };
+    if (a.kind === 'nod') { const b = Math.abs(Math.sin(Math.PI * p * 3)); return { lift: -3 * K * b, tilt: 3 * b, sq: 1 - 0.05 * b }; }
+    if (a.kind === 'sad') return { lift: -2.5 * K * e, tilt: 8 * e, sq: 1 - 0.07 * e };
+    return { lift: 5 * K * Math.sin(Math.PI * p), tilt: 6 * Math.sin(2 * Math.PI * p) * (1 - p), sq: 1 };   // sits up
+  }
+  const sideOf = (from, to) => Math.sign(P(...to.pos)[0] - P(...from.pos)[0]) || 1;
+  function lookAt(w, to, secs) { SB.faceEmote(w.em, w.emName, sideOf(w, to)); w.lookT = Math.max(w.lookT || 0, secs); }
+  const nextTo = (a, b) => a.seat.row === b.seat.row && a.seat.block === b.seat.block && Math.abs(a.seat.u - b.seat.u) < 1.7;
+  function whisper(a, b, ms = rand(2600, 4600)) {
+    for (const [w, to] of [[a, b], [b, a]]) { gesture(w, 'whisper', ms, sideOf(w, to), w === b ? 220 : 0); lookAt(w, to, ms / 1000); }
+    seatLife.whispers++;
+  }
+  function stepSeatLife(now) {
+    if (!SEATS_ON) return;
+    if (now > nextStir) {   // the sleepers: one of them turns over, or jumps half awake and sinks back
+      const asleep = [...walkers.values()].filter((w) => w.sitting && w.dozing && w.seat && !w.out && !w.leaving && !w.act);
+      nextStir = now + rand(1500, 3500) * clamp(30 / Math.max(1, asleep.length), 0.5, 4);
+      const w = asleep[Math.floor(Math.random() * asleep.length)];
+      if (w) { w.dozeTo = -(w.dozeTo ?? 1); if (Math.random() < 0.2) w.bounce = 0.6; seatLife.stirs++; }
+    }
+    if (now < nextGesture) return;
+    const pool = [...walkers.values()].filter((w) => calm(w) && !w.act && !(w.bounce > 0) && !(w.lookT > 0) && !preshowEvents?.pose(w));
+    // a full house: about two a second with the lights up; in the dark people sit still more
+    nextGesture = now + rand(600, 1500) * clamp(22 / Math.max(1, pool.length), 0.35, 3) * (dark() ? 2.2 : 1);
+    if (!pool.length) return;
+    const w = pool[Math.floor(Math.random() * pool.length)], r = Math.random();
+    if (r < 0.45 && w.item && /popcorn|soda|cocoa/.test(w.item.dataset.item || '')) { gesture(w, 'munch', rand(1700, 3000)); return; }
+    if (r < 0.72) { const b = pool.find((o) => o !== w && nextTo(w, o)); if (b) { whisper(w, b); return; } }
+    if (r < 0.88) { SB.faceEmote(w.em, w.emName, -1); w.lookT = rand(1.2, 2.8); seatLife.gestures++; return; }
+    gesture(w, 'shift', 1100);
+  }
+  // Popcorn thrown from one guest to another: a few kernels in an arc, drawn with the cast (glBuildFast).
+  function toss(a, b, back = false) {
+    const far = Math.hypot(a.pos[0] - b.pos[0], a.pos[1] - b.pos[1]);
+    const ms = 520 + 65 * far;
+    lookAt(a, b, 2.5);
+    a.bounce = Math.max(a.bounce, 0.7);
+    tosses.push({ a, b, at: performance.now() + 160, ms, turn: rand(0, 6) });
+    seatLife.tosses++;
+    setTimeout(() => {
+      if (!calm(b)) return;
+      b.bounce = 1;
+      if (calm(a)) lookAt(b, a, 2.5);
+      if (!back && calm(a) && Math.random() < 0.35) setTimeout(() => { if (calm(a) && calm(b)) toss(b, a, true); }, 900);
+    }, 160 + ms);
+  }
+  function drawTosses(list, now) {
+    for (let i = tosses.length - 1; i >= 0; i--) {
+      const f = tosses[i], p = (now - f.at) / f.ms;
+      if (p >= 1.12 || !f.a.g || !f.b.g) { tosses.splice(i, 1); continue; }
+      const pic = glPic('kernel', 12, 12, (c) => { c.fillStyle = '#b98a3e'; for (const [x, y, r] of [[4.4, 4.6, 3.6], [7.8, 4.4, 3.4], [6, 7.8, 3.7]]) { c.beginPath(); c.arc(x, y, r, 0, 7); c.fill(); }
+        c.fillStyle = '#fff4d2'; for (const [x, y, r] of [[4.4, 4.4, 2.8], [7.7, 4.2, 2.6], [6, 7.4, 2.9]]) { c.beginPath(); c.arc(x, y, r, 0, 7); c.fill(); } });
+      const at = (w) => [w.g.x, w.g.y, w.emH * SIT_SCALE * 0.75];
+      const [ax, ay, ah] = at(f.a), [bx, by, bh] = at(f.b);
+      for (let n = 0; n < 4; n++) {
+        const t = p - n * 0.035;
+        if (t <= 0 || t >= 1) continue;
+        const x = ax + (bx - ax) * t, foot = ay + (by - ay) * t, y = foot - ah - (bh - ah) * t - (46 + f.ms * 0.05) * 4 * t * (1 - t) + n * 3 - 4;
+        const s = glBox(pic, new DOMMatrix(), x - 6 + n * 4 - 6, y - 6, 12, 12, `rotate(${(f.turn + t * 9 + n) * 57}deg)`, 0.5, 0.5, (px, py) => [px, py], { z: 1e5, alpha: 1, foreground: true });
+        if (!s) continue;
+        s.anchor = [...f.a.pos.map((v, k) => v + (f.b.pos[k] - v) * t), x, foot];
+        s.loose = true;   // (not a person for the filters' mask)
+        list.push({ zi: 1e6, out: [s] });
+      }
+    }
+  }
+  // the first guest of the hall whose name is in the message
+  function namedIn(m) {
+    const me = String(m.nick || '').trim().toLowerCase();
+    for (const word of String(m.text || '').toLowerCase().split(/[^a-z0-9_]+/)) if (word.length > 2 && word !== me && walkers.has(word)) return walkers.get(word);
+    return null;
+  }
+  SB.on('msg', (m) => {
+    if (!SEATS_ON) return;
+    const a = walkers.get(String(m.nick || '').trim().toLowerCase());
+    if (!calm(a)) return;
+    const b = namedIn(m), now = performance.now();
+    if (!calm(b) || a.act?.kind === 'whisper' || b.act?.kind === 'whisper') return;
+    if (nextTo(a, b)) { whisper(a, b, 3600); return; }
+    lookAt(a, b, 3); lookAt(b, a, 3);
+    if (now < nextToss || preshowEvents?.playing?.()) return;
+    nextToss = now + 5000;
+    toss(a, b);
+  });
+  SB.on('wave', ({ mood, emote, nicks }) => {
+    if (!SEATS_ON) return;
+    if (seatLife.waves.push(mood || emote) > 50) seatLife.waves.shift();
+    if (['laugh', 'cinema', 'clap', 'shock'].includes(mood)) { crowdReact(mood); return; }
+    if (mood === 'jam') { if (XMAS) crowdReact('sing'); return; }
+    if (mood === 'nod' || mood === 'sad') {
+      for (const w of walkers.values()) if (calm(w) && !w.act) gesture(w, mood, mood === 'nod' ? 1500 : 3200, 1, rows.indexOf(w.seat.row) * 60 + Math.random() * 260);
+      return;
+    }
+    // any other emote: the ones who posted it hop together, their neighbors look
+    for (const nick of nicks) {
+      const w = walkers.get(nick.trim().toLowerCase());
+      if (!calm(w)) continue;
+      turnNeighbours(w);
+      for (let k = 0; k < 3; k++) setTimeout(() => { if (calm(w)) w.bounce = 1; }, 60 + k * 460);
+    }
+  });
   // the entrance door swings for anyone whose path goes through it (point index where they wait for it; arrivals set
   // theirs in enterVia; a path that starts in the doorway leaves it to the caller)
   function doorIndex(path) {
@@ -3045,6 +3168,7 @@
     stepUsher(now);
     stepHouseOut(now);
     stepHallLife(now);
+    stepSeatLife(performance.now());
     // guests leaving (Everyone leaves) queue among themselves and pass the ones coming in: head-on they blocked each
     // other in the aisle for good
     const ahead = [], aheadOut = [];
@@ -3221,10 +3345,12 @@
       w.lookT = Math.max(0, w.lookT - dt);
       if (!w.lookT) SB.faceEmote(w.em, w.emName, 1);
     }
+    if (w.act) { const g = gesturePose(w); if (g) { lift += g.lift; tilt += g.tilt; sq *= g.sq; } }
     // dozing: leans over and sinks a little into the seat, breathing slowly
     w.dozeK = (w.dozeK || 0) + ((w.dozing ? 1 : 0) - (w.dozeK || 0)) * Math.min(1, dt * 1.2);
     if (w.dozeK > 0.01) {
-      tilt += 11 * w.dozeK;
+      w.dozeSide = (w.dozeSide ?? 1) + ((w.dozeTo ?? 1) - (w.dozeSide ?? 1)) * Math.min(1, dt * 1.6);   // (now and then the head rolls to the other side)
+      tilt += 11 * w.dozeK * w.dozeSide;
       lift -= 3 * K * w.dozeK;
       // The breath moves in 8 steps each way (a quarter of a pixel per step; under half a screen pixel zoomed in), and
       // a dozer takes a step only on its depth band's turn (tickBands), together with that band's lights-fade update. As a smooth sine it changed every dozer's transform ~20

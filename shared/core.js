@@ -662,6 +662,38 @@
     };
   }
 
+  // ---------- waves: several chatters in the same mood within a few seconds (22 Dec 2026) ----------
+  // A combo needs three messages in a row with nothing but the same emote. In 12 minutes of busy chat (751 messages) that
+  // happened twice, while OMEGALUL alone was posted 35 times. A wave asks for three different chatters within 20 s, in any
+  // message, with any emote of the same mood; an emote without a mood counts for itself. Each mood rests 20 s after a wave.
+  const MOODS = [
+    ['laugh', /^(LUL|LULW|OMEGALUL|KEKW?|KYEK|PepeLaugh|YeeLaugh|haHAA|GAGAGA|SpeedLaugh|FerretLOL)$/],
+    ['cinema', /^CINEMA$/],
+    ['clap', /^(Clap|Klappa|IMPRESSED|AngelThump)$/],
+    ['shock', /^(monkaS|nathanOOO|OOOO|SWEATSTINY|Concerned|omgBruh|NAHH|UWOTM8)$/],
+    ['nod', /^(NODDERS|hesRight|mhm|TRUE|YesHoney|IMEANNN)$/],
+    ['sad', /^(PAINSTINY|Smadge|NoTears|widepeepoSad|FeelsBadMan|BibleThump|PepeHands)$/],
+    ['jam', /^(pepeJAM|JAMSTINY|catJAM|YAM|RaveDoge|Dancer|DankWave)$/],
+    ['bell', /^DinkDonk$/], ['siren', /^(WEEWOO|ALARMA)$/], ['cat', /^(ASLAN|ComfyCat|MotherFuckinGame|wcat)$/]];
+  const WAVE_MS = 20_000, WAVE_OF = 3;
+  let swell = [];
+  const crested = new Map();
+  function noteWave(nick, names, now) {
+    if (!names.length) return;
+    swell = swell.filter((x) => now - x.ts < WAVE_MS);
+    for (const name of new Set(names)) {
+      const mood = MOODS.find(([, re]) => re.test(name))?.[0] || null, key = mood || name;
+      if (swell.some((x) => x.key === key && x.nick === nick)) continue;
+      swell.push({ key, nick, name, ts: now });
+      if (now - (crested.get(key) || 0) < WAVE_MS) continue;
+      const riders = swell.filter((x) => x.key === key);
+      if (riders.length < WAVE_OF) continue;
+      crested.set(key, now);
+      emit('wave', { mood, emote: name, nicks: riders.map((x) => x.nick) });
+    }
+    if (crested.size > 200) for (const [k, t] of crested) if (now - t > WAVE_MS) crested.delete(k);
+  }
+
   function ingestMessage(d) {
     const nick = String(d.nick || '');
     const text = String(d.data || '');
@@ -694,6 +726,7 @@
     }
 
     emit('msg', msg);
+    noteWave(nick, emoteNames, now);
 
     if (onlyEmote && onlyEmote === combo.emote && !combo.nicks.has(nick)) {
       combo.count += 1;
