@@ -806,4 +806,6 @@ onto real walls; ripples read as ring outlines in a still - check they stay soft
     flight and later ones, lights up and down, uncapped and at 30 fps; report the cause to the owner before changing anything.
     To check first (not measured): the hall's view cut is off while a flight runs (`cuts.aud` only works with the still room camera,
     three-model.js `draw`), so all 1.13 million hall triangles draw instead of 0.57; also the seated crowd's cards, the exposure
-    and grade change, and the handover itself. Visual performance is Astra's area. After 132. Not started.
+    and grade change, and the handover itself. Owner: seen in a browser, not
+    OBS, and "it did happen on the later ones too i think", so not only a first-flight load: test repeated flights in a normal browser.
+    Visual performance is Astra's area. After 132. Not started.
