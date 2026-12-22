@@ -212,13 +212,15 @@
   let canvas = { w: 1920, h: 1080 };
   let shader = null;   // true / false / null (unknown)
   const TEST = '__test__', TEST_SRC = 'DinkDonk test film';
+  const NEW_COLLECTION = 'DinkDonk Cinema 3D';
   // A new collection starts empty, so the current one's sources can't be used there: test pattern or nothing.
-  function fillFilm() {
+  // Set up before: keep what is in "Film screen (src)", so running this again never swaps the streamer's film out.
+  function fillFilm(again) {
     const pick = $('film');
     pick.innerHTML = '';
-    pick.append(new Option('Nothing yet: I\'ll add my film source to "Film screen (src)" myself', ''));
+    pick.append(new Option(again ? 'Keep the film source that is in "Film screen (src)" now' : 'Nothing yet: I\'ll add my film source to "Film screen (src)" myself', ''));
     pick.append(new Option('A moving test pattern (to try it out)', TEST));
-    pick.value = TEST;
+    pick.value = again ? '' : TEST;
   }
 
   // ---------- live preview of the cinema scene (GetSourceScreenshot), while this tab is visible ----------
@@ -254,7 +256,7 @@
       const vs = await req('GetVideoSettings');
       canvas = { w: vs.baseWidth, h: vs.baseHeight };
       try { shader = (await req('GetSourceFilterKindList')).sourceFilterKinds.includes('shader_filter'); } catch { shader = null; }
-      fillFilm();
+      fillFilm((await req('GetSceneCollectionList')).sceneCollections.includes(NEW_COLLECTION));
       $('status').innerHTML = `<span class="ok">Connected</span> to OBS ${v.obsVersion} · canvas ${canvas.w}×${canvas.h} · film warping: ` +
         (shader === true ? '<span class="ok">obs-shaderfilter found</span>' : shader === false ? '<span class="warn">obs-shaderfilter not installed (film pinning unavailable)</span>' : 'unknown (older OBS)');
       $('step2').hidden = false;
@@ -299,7 +301,6 @@
     $('log').textContent = '';
     try {
       let previous = null;
-      const NEW_COLLECTION = 'DinkDonk Cinema 3D';
       {
         const list = await req('GetSceneCollectionList');
         previous = list.currentSceneCollectionName;
@@ -328,7 +329,7 @@
       await ensureScene(FILM, scenes);
       if (film) {
         const { sceneItems } = await req('GetSceneItemList', { sceneName: FILM });
-        for (const it of sceneItems) if (it.sourceName !== film) { await req('RemoveSceneItem', { sceneName: FILM, sceneItemId: it.sceneItemId }); line(`- "${it.sourceName}" from "${FILM}"`); }
+        for (const it of sceneItems) if (it.sourceName !== film && it.sceneItemEnabled) { await req('SetSceneItemEnabled', { sceneName: FILM, sceneItemId: it.sceneItemId, sceneItemEnabled: false }); line(`~ hid "${it.sourceName}" in "${FILM}" (its eye icon in OBS shows it again)`); }
         let id = await itemId(FILM, film);
         if (id == null) { id = (await req('CreateSceneItem', { sceneName: FILM, sourceName: film })).sceneItemId; line(`+ "${film}" in "${FILM}"`); }
         await req('SetSceneItemTransform', { sceneName: FILM, sceneItemId: id, sceneItemTransform: {
@@ -375,8 +376,11 @@
           catch (e) { $('back').textContent = e.message; $('back').disabled = false; }
         };
       }
+      fillFilm(true);   // pressing Create again keeps the film source
       line('Done. Use the control panel for both rooms in DinkDonk Cinema.', 'ok');
-      if (!film) line(`Add your film source into the "${FILM}" scene, sized to fill it.`, 'warn');
+      const holder = (await req('GetSceneItemList', { sceneName: FILM })).sceneItems;
+      if (!film && holder.some((it) => it.sceneItemEnabled)) line(`"${FILM}" keeps ${holder.filter((it) => it.sceneItemEnabled).map((it) => `"${it.sourceName}"`).join(', ')}.`);
+      else if (!film) line(`Add your film source into the "${FILM}" scene, sized to fill it.`, 'warn');
       if (shader === false) line('Install obs-shaderfilter and restart OBS to pin the film to the cinema screen.', 'warn');
       startPreview();
     } catch (e) {

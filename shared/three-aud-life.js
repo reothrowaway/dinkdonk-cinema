@@ -1509,6 +1509,7 @@
   function spawn(m) {
     // (first: a full house asks this for everyone waiting, up to 270 people, on every frame)
     if (m.room && !m.seat) return false;
+    if (walkers.has(m.nick.toLowerCase())) return false;   // their old self is still walking out
     if (guests() >= seats.length) return false;
     const portal = CORRIDOR[0] || L.walk_route.rear_portal_to_cross_aisle[0];
     for (const w of walkers.values()) {
@@ -1520,6 +1521,7 @@
     if (m.room) {
       if (!m.seat) return false;
       seat = seatById(m.seat);
+      if (seat?.taken) for (const w of walkers.values()) if (w.seat === seat && goingAway(w)) return false;   // free once its last guest is out
       if (!seat || seat.taken) seat = chooseSeat(m);
     } else seat = chooseSeat(m);
     if (!seat) return false;   // full house: retain the head of the FIFO outside the portal
@@ -1538,7 +1540,20 @@
   }
   const seatById = (id) => seats.find((s) => `${s.row.name}:${s.block}:${s.u}` === id) || null;
 
+  // on the way out for good (not a popcorn run, not a re-entry pass)
+  const goingAway = (w) => !w.jan && !w.usher && !w.passStage && (w.out || w.exiting);
+  function queueArrival(m) {
+    const key = m.nick.toLowerCase(), queued = arrivals.find((a) => a.nick.toLowerCase() === key), now = performance.now();
+    if (!queued) {
+      // a full queue makes room by dropping whoever has been quiet longest (it used to refuse every new nick, so a
+      // long night locked the queue to its first 270 chatters; QA 05 Nov)
+      if (arrivals.length >= MAX_QUEUE) arrivals.splice(arrivals.reduce((o, x, i) => (x.at < arrivals[o].at ? i : o), 0), 1);
+      m.at = now;
+      arrivals.push(m);
+    } else { if (m.tokens.length) queued.more = m.tokens; queued.color = m.color; queued.rainbow = m.rainbow; queued.at = now; if (m.seat) queued.seat = m.seat; }
+  }
   function onMessage(m) {
+    const fresh = !!m.room && !m.again;   // the room just let them in
     const nick = String(m.nick || '').trim().slice(0, 25);
     if (!nick) return;
     if (m.features?.includes('moderator')) return;   // mods are the jannies (onModMessage): they never take a seat
@@ -1550,18 +1565,11 @@
     const key = nick.toLowerCase();
     if (walkers.get(key)?.departing && m.room) removeWalker(walkers.get(key));
     const w = walkers.get(key);
-    if (!w) {
-      const queued = arrivals.find((a) => a.nick.toLowerCase() === key);
-      const now = performance.now();
-      if (!queued) {
-        // a full queue makes room by dropping whoever has been quiet longest (it used to refuse every new nick, so a
-        // long night locked the queue to its first 270 chatters; QA 05 Nov)
-        if (arrivals.length >= MAX_QUEUE) arrivals.splice(arrivals.reduce((o, x, i) => (x.at < arrivals[o].at ? i : o), 0), 1);
-        m.at = now;
-        arrivals.push(m);
-      } else { if (m.tokens.length) queued.more = m.tokens; queued.color = m.color; queued.rainbow = m.rainbow; queued.at = now; if (m.seat) queued.seat = m.seat; }
-      return;
-    }
+    if (!w) { queueArrival(m); return; }
+    // still walking out here, but they talked and the room let them in again: they wait outside until their old self is
+    // gone (they had a seat in the room and nobody saw them; 22 Dec 2026)
+    // (during "Everyone leaves" anyone still in their seat goes too)
+    if ((goingAway(w) || (houseOut && !w.jan && !w.usher && !w.passStage)) && (fresh || arrivals.some((a) => a.nick.toLowerCase() === key))) queueArrival(w.out ? m : { ...m, tokens: [] });
     if (w.out || w.passStage === 'outside') return;
     nameStyle(w, m);
     if (!m.tokens?.length) return;
@@ -2039,7 +2047,7 @@
     const info = modActs.get(key);
     modActs.delete(key);
     const w = walkers.get(key);
-    if (w?.out) return;
+    if (w?.out) { for (let i = arrivals.length - 1; i >= 0; i--) if (arrivals[i].nick.toLowerCase() === key) arrivals.splice(i, 1); return; }
     if (!L || !w || !w.sitting || w.jan || w.usher) { removeNick(key); return; }
     for (let i = arrivals.length - 1; i >= 0; i--) if (arrivals[i].nick.toLowerCase() === key) arrivals.splice(i, 1);
     escort(w, info);
@@ -2420,6 +2428,7 @@
   function startCleanup() {
     const generation = ++cleanupGeneration;
     hall.cleaning = true;
+    hall.cleanAt = performance.now();
     const cross = L.walk_route.rear_portal_to_cross_aisle.at(-1);
     [0, 1].forEach((k) => setTimeout(() => {
       if (generation !== cleanupGeneration) return;
@@ -2494,7 +2503,11 @@
     if (hall.lastPhase !== null && show.phase === 'film' && hall.lastPhase !== 'film') setTimeout(() => sendConductor(false), 2500);
     hall.lastPhase = show.phase;
     // A17 clean-up once the hall is empty
-    if (houseOut && !hall.cleaning && guests() === 0 &&
+    // (only once the last crew is out: a mop still walking out kept its key, no new one came in and the clean-up never
+    // ended; a crew that went missing ends it too)
+    const crew = crewCount();
+    if (hall.cleaning && !crew && now - hall.cleanAt > 6000) hall.cleaning = false;
+    if (houseOut && !hall.cleaning && !crew && guests() === 0 &&
         ((lostProperty && !lostProperty.collected) || litterEls.some((el) => !el.swept))) startCleanup();
   }
   SB.on('combo', ({ emote, count }) => {
@@ -3856,7 +3869,7 @@
     if (w.usher) return w.task === 'kick' ? 'usher, kicking someone out' : w.task === 'spot' ? 'usher, going to a talker' : w.leaving ? 'usher, leaving' : 'usher';
     if (w.jan) return w.task === 'escort' ? 'janny, escorting' : w.task === 'shush' ? 'janny, shushing' : w.leaving ? 'janny, clocking off' : 'janny';
     if (w.out) return w.outWhy === 'kicked' ? 'kicked by the usher' : w.sitting ? 'banned/muted, waiting for a janny' : 'banned/muted, leaving';
-    return w.sitting ? `seat ${w.seat.row.name}${w.dozing ? ', dozing' : ''}` : w.leaving ? 'leaving' : w.seen === false ? 'tunnel' : 'walking in';
+    return w.sitting ? `seat ${w.seat.row.name}${w.dozing ? ', dozing' : ''}` : w.leaving ? (hall.snacker === w ? 'getting popcorn' : 'leaving') : w.seen === false ? 'tunnel' : 'walking in';
   }
   // ---------- panel settings (control.html "Scene settings", shared/settings.js; 7 Nov 2026) ----------
   // The URL options are the defaults. The server remembers what the panel changed and sends this scene's settings
@@ -4096,14 +4109,19 @@
     }
     const want = new Map(ev.roster.map((m) => [m.nick.toLowerCase(), m]));
     // gone from the room while this screen was away: out (staff and anyone already leaving stay)
-    for (const w of [...walkers.values()]) if (!w.jan && !w.usher && !w.out && (!w.leaving || w.passStage) && !want.has(w.key)) removeWalker(w);
+    for (const w of [...walkers.values()]) if (!w.jan && !w.usher && !w.out && (!w.leaving || w.passStage || hall.snacker === w) && !want.has(w.key) && !(houseOut && w.seat)) removeWalker(w);
+    // (during "Everyone leaves" the room has forgotten them already: they still walk out)
     for (let i = arrivals.length - 1; i >= 0; i--) if (!want.has(arrivals[i].nick.toLowerCase())) arrivals.splice(i, 1);
     const now = performance.now();
     const place = ([key, m]) => {
-      if (walkers.has(key)) { applyPass(walkers.get(key), m.steppedOut === true); return; }
-      const queued = arrivals.find((a) => a.nick.toLowerCase() === key);
+      const w = walkers.get(key), queued = arrivals.find((a) => a.nick.toLowerCase() === key);
+      if (w && !goingAway(w)) {
+        if (queued) arrivals.splice(arrivals.indexOf(queued), 1);   // they stay after all
+        applyPass(w, m.steppedOut === true);
+        return;
+      }
       if (queued) { queued.seat = m.seat; queued.steppedOut = m.steppedOut === true; return; }
-      if (m.seat && seatNow(m)) return;
+      if (!w && m.seat && seatNow(m)) return;
       arrivals.push({ ...shortMsg(m), at: now });   // waiting outside, or a seat this screen has taken already
     };
     if (want.size > 20 && offstage()) { fillSlowly([...want], place); return; }
@@ -4192,8 +4210,14 @@
   if (q.get('ctl') !== '0' && location.protocol.startsWith('http')) {
     let alive = true;
     let statePending = false;
-    const es = new EventSource(((p) => { const h = location.hostname, alt = h === '127.0.0.1' ? 'localhost' : h === 'localhost' ? '127.0.0.1' : null; return alt && location.protocol === 'http:' && new URLSearchParams(location.search).get('streamhost') !== '0' ? `http://${alt}:${location.port}${p}` : p; })(`/ctl/events?page=auditorium&id=${pageId}`))   /* streams on the other loopback name: QA 83 */;
-    es.onmessage = (e) => { try { control(JSON.parse(e.data)); } catch (error) { console.error('[auditorium] control', error); } };
+    let es;
+    // an answer other than 200 (the server restarting behind its proxy) closes an EventSource for good: open a new one
+    const openEvents = () => {
+      es = new EventSource(((p) => { const h = location.hostname, alt = h === '127.0.0.1' ? 'localhost' : h === 'localhost' ? '127.0.0.1' : null; return alt && location.protocol === 'http:' && new URLSearchParams(location.search).get('streamhost') !== '0' ? `http://${alt}:${location.port}${p}` : p; })(`/ctl/events?page=auditorium&id=${pageId}`))   /* streams on the other loopback name: QA 83 */;
+      es.onmessage = (e) => { try { control(JSON.parse(e.data)); } catch (error) { console.error('[auditorium] control', error); } };
+      es.onerror = () => { if (alive && es.readyState === EventSource.CLOSED) setTimeout(() => { if (alive) openEvents(); }, 10000); };
+    };
+    openEvents();
     const postState = () => {
       if (!alive || statePending) return;
       const f = director.follow;

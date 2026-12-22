@@ -3,6 +3,9 @@
 //   1. a malformed OBS bridge message must not take other rooms down
 //   2. the director countdown reaches the panel only as a bounded number
 //   3. only issued, non-revoked room records pass (no inherited Object.prototype names)
+// and of the 22 Dec 2026 code review:
+//   4. an upgrade request with a broken address is dropped, the server stays up
+//   5. a chat connection that goes silent is replaced
 // Run from web/: npm test  (node --test). Starts its own server.js on a free 127.0.0.1 port with a temporary DATA folder,
 // a random throwaway admin token and test/offline-preload.cjs, so nothing reaches the network.
 // DD_SERVER_JS=<path> runs the same tests against another copy of server.js (to see the old one fail).
@@ -76,6 +79,14 @@ after(() => {
 });
 
 // ---------- helpers ----------
+function rawUpgrade(target) {
+  return new Promise((resolve) => {
+    const s = net.connect(Number(new URL(base).port), '127.0.0.1', () => s.write(`GET ${target} HTTP/1.1\r\nHost: x\r\nConnection: Upgrade\r\nUpgrade: websocket\r\nSec-WebSocket-Version: 13\r\nSec-WebSocket-Key: dGhlIHNhbXBsZSBub25jZQ==\r\n\r\n`));
+    s.on('error', () => {});
+    s.on('data', () => {});
+    s.on('close', resolve);
+  });
+}
 function connect(pathname, k, extra = '') {
   return new Promise((resolve) => {
     const ws = new WebSocket(`${wsBase}${pathname}?k=${encodeURIComponent(k)}${extra}`);
@@ -261,5 +272,35 @@ test('unknown, revoked, malformed and inherited-name keys are refused everywhere
     let files = [];
     try { files = fs.readdirSync(path.join(data, dir)); } catch { /* none */ }
     for (const n of INHERITED) assert.ok(!files.includes(`${n}.json`), `${dir}/${n}.json`);
+  }
+});
+
+test('an upgrade request with a broken address does not stop the server', async () => {
+  for (const target of ['//', 'http://', '/\\\\', '//[']) await rawUpgrade(target);
+  await new Promise((r) => setTimeout(r, 100));
+  assert.ok(alive(), output);
+  assert.equal(await httpStatus(PROTECTED_HTTP[0], ROOM_A), 200);
+});
+
+test('a silent chat connection is dropped and made again', async () => {
+  // its own server, with a chat that opens and then never says or answers anything
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'dd-chat-test-'));
+  fs.writeFileSync(path.join(dir, 'rooms.json'), JSON.stringify({ [ROOM_A]: { name: 'Test room A', created: new Date().toISOString() } }));
+  let log = '';
+  const c = spawn(process.execPath, ['--require', path.join(__dirname, 'offline-preload.cjs'), SERVER_JS], {
+    cwd: WEB, stdio: ['ignore', 'pipe', 'pipe'],
+    env: { ...process.env, HOST: '127.0.0.1', PORT: String(await freePort()), SITE, DATA: dir, ADMIN_TOKEN: crypto.randomBytes(24).toString('hex'),
+      DINKDONK_CACHE: path.join(dir, 'dinkdonk.json'), POLL_DRAFT_FILE: path.join(dir, 'poll-draft.json'), TEST_SILENT_CHAT: '1', CHAT_SILENT_MS: '600' },
+  });
+  c.stdout.on('data', (d) => { log += d; });
+  c.stderr.on('data', (d) => { log += d; });
+  try {
+    await waitFor(() => (log.match(/chat: connected/g) || []).length >= 2, 'a second chat connection', 10000);
+    assert.match(log, /chat: silent, connecting again/);
+  } finally {
+    const gone = new Promise((r) => c.once('exit', r));
+    c.kill();
+    await gone;
+    fs.rmSync(dir, { recursive: true, force: true });
   }
 });

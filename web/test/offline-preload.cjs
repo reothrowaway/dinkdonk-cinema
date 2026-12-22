@@ -25,9 +25,15 @@ globalThis.fetch = async (url) => { throw new Error(`offline test: no fetch of $
 const ws = require('ws');
 const Real = ws.WebSocket;
 class OfflineChat extends EventEmitter {
-  constructor() { super(); this.readyState = Real.CONNECTING; setTimeout(() => { this.readyState = Real.CLOSED; this.emit('close', 1006); }, 50); }
+  constructor() {
+    super();
+    this.readyState = Real.CONNECTING;
+    const silent = process.env.TEST_SILENT_CHAT === '1';   // opens, then never says or answers anything
+    setTimeout(() => { this.readyState = silent ? Real.OPEN : Real.CLOSED; if (silent) this.emit('open'); else this.emit('close', 1006); }, 50);
+  }
   close() {}
-  terminate() {}
+  terminate() { if (this.readyState === Real.OPEN) { this.readyState = Real.CLOSED; this.emit('close', 1006); } }
+  ping() {}
   send() {}
 }
 for (const k of ['CONNECTING', 'OPEN', 'CLOSING', 'CLOSED']) OfflineChat[k] = Real[k];

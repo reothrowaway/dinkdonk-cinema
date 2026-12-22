@@ -278,13 +278,28 @@ function emoteImage(u) {
 // ---------- Destiny.gg chat: one upstream, every screen downstream ----------
 // Read-only: screens never send. A screen joining later gets a NAMES frame built from the live user list, so its
 // "n in chat" count is right without a second upstream connection.
+const CHAT_SILENT_MS = Number(process.env.CHAT_SILENT_MS) || 180_000;
 const chat = { ws: null, users: new Map(), connectioncount: 0, retry: 0, idleTimer: null, clients: new Set() };
 function chatConnect() {
   if (chat.ws) return;
   const ws = new WebSocket(CHAT_URL, { origin: CHAT_ORIGIN, handshakeTimeout: 15_000, headers: { 'User-Agent': 'DinkDonkCinema/1.0 (+read-only screens)' } });
   chat.ws = ws;
-  ws.on('open', () => { chat.retry = 0; log(`chat: connected (${chat.clients.size} screens)`); });
+  // A connection that drops without a close (a router, a restart upstream) stays "open" here for good and every room
+  // sits without chat. Ask for a sign of life each minute; none for 3 minutes (as standby-server.js) = connect again.
+  let lastFrame = Date.now();
+  const alive = () => { lastFrame = Date.now(); };
+  const watch = setInterval(() => {
+    if (chat.ws !== ws) { clearInterval(watch); return; }
+    if (ws.readyState !== WebSocket.OPEN) return;
+    if (Date.now() - lastFrame > CHAT_SILENT_MS) { log('chat: silent, connecting again'); ws.terminate(); }
+    else ws.ping();
+  }, CHAT_SILENT_MS / 3);
+  watch.unref();
+  ws.on('ping', alive);
+  ws.on('pong', alive);
+  ws.on('open', () => { alive(); chat.retry = 0; log(`chat: connected (${chat.clients.size} screens)`); });
   ws.on('message', (data) => {
+    alive();
     const text = data.toString();
     const sp = text.indexOf(' ');
     const type = sp > 0 ? text.slice(0, sp) : text;
@@ -745,6 +760,11 @@ const server = http.createServer(async (req, res) => {
 });
 
 server.on('upgrade', (req, socket, head) => {
+  socket.on('error', () => socket.destroy());
+  try { upgrade(req, socket, head); }
+  catch (e) { log(`upgrade: ${e.message}`); socket.destroy(); }
+});
+function upgrade(req, socket, head) {
   const url = new URL(req.url || '/', 'http://x');
   const key = url.searchParams.get('k') || '';
   if (!validKey(key) || foreignOrigin(req)) { socket.end('HTTP/1.1 403 Forbidden\r\n\r\n'); return; }
@@ -757,7 +777,7 @@ server.on('upgrade', (req, socket, head) => {
   if (url.pathname !== '/__dgg_chat_ws') { socket.end('HTTP/1.1 404 Not Found\r\n\r\n'); return; }
   if (roomLive(key).chat.size >= MAX_SCREENS_PER_ROOM) { socket.end('HTTP/1.1 429 Too Many Requests\r\n\r\n'); return; }
   wss.handleUpgrade(req, socket, head, (ws) => wss.emit('connection', ws, req, key));
-});
+}
 
 // every room keeps going from the start, so chat fills them before anyone opens a screen
 refreshEmoteNames().then(() => {

@@ -160,7 +160,7 @@ The page subscribes to `GET /ctl/events?page=auditorium&id=<pageId>` (server-sen
 | `outro` | | ease back to the wide shot; shot becomes `outro` if in `film` |
 | `phaseAuto` | `on` | automatic phases on/off |
 | `lights` | `on` | house lights up during `film` (ignored in other phases) |
-| `houseOut` | `on` | Everyone leaves on/off |
+| `houseOut` | `on` | Everyone leaves on/off. Ended early, whoever is still inside keeps their seat: the room asks the leading screen's last report and sends every screen a fresh snapshot (`endHouseOut()` in `shared/room.js`) |
 | `yeefront` | - | Every seated chatter wearing a Yee emote who is not in the front row gets the nearest free front seat; the room sends `seat` with `move`, the page walks them there (`moveSeat`) |
 | `reset` | | everyone (staff too) removed, queue cleared, seats freed, bubbles cleared |
 | `follow` | `nick` | follow that chatter |

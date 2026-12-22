@@ -23,8 +23,10 @@ const path = require('node:path');
 const DAY = 86400000;
 const LOOKUP_MS = 30000;      // a handed-out lookup with no answer goes back to pending
 const ADD_MS = 30000;         // an "adding" item with no answer goes back to approved
+const LOGIN_MS = 15000;       // dinkdonk.mov asked for a login: no new lookups or adds for this long, then try again
 const REMOVE_GRACE_MS = 15000; // a film just added may not be in the builder report yet
-const MAX_ITEMS = 400;
+const MAX_ITEMS = 400;        // above this, old rounds and this round's rejected films are forgotten first
+const MAX_LIVE = 2000;        // films still in play are never forgotten; at this many, new suggestions wait
 const MAX_EVENTS = 40;
 
 // panel settings: key -> [kind, default, min, max, label]. Defaults = the owner's panel values of 15 Nov 2026
@@ -147,6 +149,7 @@ function createMovieSuggest({ file = null, historySearch = null, log = () => {},
     }
   }
   let rev = 1;
+  let loginUntil = 0;
   let saveTimer = null;
   // written to a temp file and renamed over: a crash halfway through the write can't leave half a file (F11)
   function writeFile() {
@@ -220,17 +223,28 @@ function createMovieSuggest({ file = null, historySearch = null, log = () => {},
     message(d.nick, d.data);
   }
 
+  // Room for new suggestions. Films in play (waiting, on the bench, in the builder) and the ones the owner took out stay:
+  // forgetting those lost their entry, the cap's count and "can't come back this round" (22 Dec 2026).
+  function trimItems() {
+    let over = state.items.length - MAX_ITEMS;
+    if (over <= 0) return;
+    for (const spare of [(i) => i.round !== state.round, (i) => i.status === 'rejected']) {
+      state.items = state.items.filter((i) => !(over > 0 && !i.unadd && spare(i) && over--));
+    }
+  }
+
   /** a chat message (also used by checks) */
   function message(nick, text) {
     if (!state.open) return null;
     const s = settings();
     const p = parseSuggestion(text, s);
     if (!p) return null;
+    if (state.items.length >= MAX_LIVE) return null;
     const nickKey = String(nick).toLowerCase();
     const item = { id: `m${++state.seq}`, round: state.round, nick: str(nick, 40), nickKey, at: now(), ...p, status: 'pending' };
     state.items.push(item);
-    if (state.items.length > MAX_ITEMS) state.items.splice(0, state.items.length - MAX_ITEMS);
     if (activeFor(nickKey) - 1 >= s.entries) reject(item, 'entries');
+    trimItems();
     save();
     return item;
   }
@@ -294,7 +308,14 @@ function createMovieSuggest({ file = null, historySearch = null, log = () => {},
   async function lookupResult(body) {
     const item = byId(str(body?.id, 20));
     if (!item || (item.status !== 'lookup' && item.status !== 'pending')) return { ok: false };
-    if (body.error) { item.status = 'pending'; item.handedAt = 0; item.tries = (item.tries || 0) + 1; if (item.tries >= 3) reject(item, 'notfound'); save(); return { ok: true }; }
+    if (body.error) {
+      item.status = 'pending'; item.handedAt = 0;
+      // dinkdonk.mov wants the owner to log in again: that says nothing about the film, so it waits for the login
+      if (/reauth/i.test(String(body.error))) loginUntil = now() + LOGIN_MS;
+      else { item.tries = (item.tries || 0) + 1; if (item.tries >= 3) reject(item, 'notfound'); }
+      save();
+      return { ok: true };
+    }
     if (body.notFound || !body.result) { reject(item, 'notfound'); save(); return { ok: true, status: item.status, reason: item.reason || null }; }
     const f = cleanFilm(body.result);
     if (!f.tmdbId || !f.title) { reject(item, 'notfound'); save(); return { ok: true, status: item.status, reason: item.reason || null }; }
@@ -320,8 +341,8 @@ function createMovieSuggest({ file = null, historySearch = null, log = () => {},
       if (i.status === 'lookup' && t - i.handedAt > LOOKUP_MS) { i.status = 'pending'; changed = true; }
       if (i.status === 'adding' && t - i.handedAt > ADD_MS) { i.status = 'approved'; changed = true; }
     }
-    const lookups = state.items.filter((i) => i.round === state.round && i.status === 'pending').slice(0, 3);
-    const adds = state.items.filter((i) => i.round === state.round && i.status === 'approved').slice(0, 1);
+    const lookups = t < loginUntil ? [] : state.items.filter((i) => i.round === state.round && i.status === 'pending').slice(0, 3);
+    const adds = t < loginUntil ? [] : state.items.filter((i) => i.round === state.round && i.status === 'approved').slice(0, 1);
     for (const i of lookups) { i.status = 'lookup'; i.handedAt = t; }
     for (const i of adds) { i.status = 'adding'; i.handedAt = t; }
     if (changed || lookups.length || adds.length) save();
@@ -347,6 +368,7 @@ function createMovieSuggest({ file = null, historySearch = null, log = () => {},
     const item = byId(str(body?.id, 20));
     if (!item || item.status !== 'adding') return { ok: false };
     if (body.ok) { item.status = 'added'; item.addedAt = now(); }
+    else if (/reauth/i.test(String(body.error || ''))) { item.status = 'approved'; item.handedAt = 0; loginUntil = now() + LOGIN_MS; }
     else { item.status = 'approved'; item.handedAt = 0; item.addTries = (item.addTries || 0) + 1; if (item.addTries >= 3) { item.status = 'bench'; item.note = 'could not add'; } }
     save();
     return { ok: true, status: item.status };

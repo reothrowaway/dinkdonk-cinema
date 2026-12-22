@@ -116,6 +116,7 @@ function obsConnect() {
     // 4009 = wrong password: say so instead of retrying silently forever
     log(ev.code === 4009 ? 'OBS refused the password (Tools > WebSocket Server Settings)' : `OBS not reachable at ${OBS_URL}, retrying`);
     obs.ws = null;
+    setupError = '';
     forgetWarm();
     lookGeneration++;
     setReady(false);
@@ -128,6 +129,7 @@ function obsConnect() {
 
 // (audit 15 Nov 2026, F13) a request OBS never answers fails after 10 s instead of holding its caller (and pump()) for good
 const OBS_TIMEOUT_MS = 10000;
+const SETUP_RETRY_MS = 5000;
 function request(requestType, requestData = {}) {
   return sendRequest(6, { requestType, requestData }, requestType);
 }
@@ -146,7 +148,12 @@ function sendRequest(op, data, label) {
 
 // Find the film item and make sure the live corner-pin filter exists (created once; the two fixed pins stay as
 // a manual fallback but are switched off while the bridge drives the screen).
+// OBS opens its WebSocket server while it is still starting and answers "not ready" until it has loaded, with no event
+// once it has. So while OBS is connected and the bridge isn't ready, look again every few seconds (22 Dec 2026).
+let setupRun = 0, setupRetry = 0, setupError = '';
 async function setup() {
+  const run = ++setupRun, ws = obs.ws;
+  clearTimeout(setupRetry);
   obs.setupAt = Date.now();
   try {
     const { sceneItemId } = await request('GetSceneItemId', { sceneName: SCENE, sourceName: FILM });
@@ -162,9 +169,12 @@ async function setup() {
       }
     }
     await request('SetSourceFilterEnabled', { sourceName: FILM, filterName: FILTER, filterEnabled: true });
-    obs.itemId = sceneItemId;
-    obs.keyed = await keyedSetup().catch(() => false);
+    const keyed = await keyedSetup().catch(() => false);
     await recoverWarm();
+    if (run !== setupRun || obs.ws !== ws) return;   // the collection changed or OBS went away meanwhile
+    obs.itemId = sceneItemId;
+    obs.keyed = keyed;
+    setupError = '';
     sent.quad = null;
     sent.film = null;
     setReady(true);
@@ -172,7 +182,10 @@ async function setup() {
     log(`ready: "${FILM}" is item ${sceneItemId} in "${SCENE}"${obs.keyed ? ' (film under the keyed auditorium)' : ''}`);
     pump();
   } catch (e) {
-    log(`not ready (${e.message}); is the "Moobies 1440p poll" collection loaded?`);
+    if (run !== setupRun || obs.ws !== ws) return;
+    if (setupError !== e.message) log(`not ready (${e.message}); is the cinema's scene collection loaded? Looking again every ${SETUP_RETRY_MS / 1000} s`);
+    setupError = e.message;
+    setupRetry = setTimeout(() => { if (obs.ws === ws && !obs.ready) setup(); }, SETUP_RETRY_MS);
   }
 }
 

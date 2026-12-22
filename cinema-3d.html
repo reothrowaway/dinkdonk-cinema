@@ -5528,7 +5528,7 @@
   function stepXmasLife() {
     if (!XMAS || !XMAS_TREE || !lobbyReady) return;
     xmasLife.treeT -= 1; xmasLife.santaT -= 1;
-    if (fight || gag || lobbyEvents?.status().event || ownsAmbientTrip(xmasLife.trip)) return;
+    if (fight || gag || lobbyEvents?.status().event || (ownsAmbientTrip(xmasLife.trip) && !xmasLife.trip.w.gone)) return;
     if (xmasLife.santaT <= 0) { xmasLife.santaT = rand(420, 720); santaVisit(); }
     else if (xmasLife.treeT <= 0) { xmasLife.treeT = rand(60, 150); treeVisit(); }
   }
@@ -7573,8 +7573,8 @@ void main() {
         { until: () => f.done }];
     }));
     startFollow(a);   // the director always takes the fight
-    f.shot = director.follow;
-    f.shot.endAt = now + 30000;
+    f.shot = director.follow?.w === a ? director.follow : null;   // none in City view: follows pause there
+    if (f.shot) f.shot.endAt = now + 30000;
     if (XMAS && f.shot) f.shot.z = clamp(director.zoom * 1.35, 1.6, 4);   // the snowball fight: a bit closer (second review)
     director.next = now + 30000 + director.every * 1000 * 0.5;
     return true;
@@ -8621,8 +8621,14 @@ void main() {
   if (q.get('ctl') !== '0' && location.protocol.startsWith('http')) {
     let alive = true;
     let statePending = false;   // one post at a time, 3.5 s at most (as the auditorium): slow posts never pile up
-    const es = new EventSource(((p) => { const h = location.hostname, alt = h === '127.0.0.1' ? 'localhost' : h === 'localhost' ? '127.0.0.1' : null; return alt && location.protocol === 'http:' && new URLSearchParams(location.search).get('streamhost') !== '0' ? `http://${alt}:${location.port}${p}` : p; })(`/ctl/events?page=lobby&id=${pageId}`))   /* streams on the other loopback name: QA 83 */;
-    es.onmessage = (e) => { try { control(JSON.parse(e.data)); } catch (error) { console.error('[lobby] control', error); } };
+    let es;
+    // an answer other than 200 (the server restarting behind its proxy) closes an EventSource for good: open a new one
+    const openEvents = () => {
+      es = new EventSource(((p) => { const h = location.hostname, alt = h === '127.0.0.1' ? 'localhost' : h === 'localhost' ? '127.0.0.1' : null; return alt && location.protocol === 'http:' && new URLSearchParams(location.search).get('streamhost') !== '0' ? `http://${alt}:${location.port}${p}` : p; })(`/ctl/events?page=lobby&id=${pageId}`))   /* streams on the other loopback name: QA 83 */;
+      es.onmessage = (e) => { try { control(JSON.parse(e.data)); } catch (error) { console.error('[lobby] control', error); } };
+      es.onerror = () => { if (alive && es.readyState === EventSource.CLOSED) setTimeout(() => { if (alive) openEvents(); }, 10000); };
+    };
+    openEvents();
     // the panel's Run event line: what is playing, the requested cue, and in plain words why a cue is still waiting
     const PHASE_NAMES = { seating: 'Seating', dim: 'Pre-show', film: 'Film', up: 'After the film' };
     const BLOCK_WHY = { 'room loading': 'the lobby is still loading', 'director follow': 'the camera is following someone',
@@ -9146,9 +9152,15 @@ void main() {
   async function loadArtPack() {
     if (q.get('art') === 'flat') return null;
     try {
-      // never hang the screen on the art: 5 s and we start with the flat fallback
-      const res = await fetch(`${ART}manifest.json`, { cache: 'no-store', signal: AbortSignal.timeout(5000) });
-      const m = res.ok ? await res.json() : null;
+      // a busy PC or a slow line can need longer than one try: three, then the page starts over (see the start below)
+      let m = null;
+      for (let i = 0; i < 3 && !m; i++) {
+        if (i) await new Promise((r) => setTimeout(r, 1500));
+        try {
+          const res = await fetch(`${ART}manifest.json`, { cache: 'no-store', signal: AbortSignal.timeout(20000) });
+          if (res.ok) m = await res.json();
+        } catch (error) { console.warn('[cinema-3d] lobby art list, try ' + (i + 1), String(error)); }
+      }
       if (!(m && (m.bg || m.base) && Array.isArray(m.occluders))) return null;
       const peaks = loadLoopPeaks();   // (asked for now, awaited after the packs: no extra wait)
       await mergeMarquee(m);
@@ -9157,7 +9169,7 @@ void main() {
       await mergeProps(m);
       await peaks;
       return m;
-    } catch { return null; }
+    } catch (error) { console.error('[cinema-3d] lobby art', error); return null; }
   }
   // Light loops that add next to nothing are left out (perf, 23 Nov 2026). Every prop loop is a canvas layer that
   // steps 24 times a second; 73 of the normal lobby's 127 (48 wet-wall highlight loops, 25 of the bulb chase's light
@@ -9915,7 +9927,7 @@ void main() {
   const WATCH_SPOTS = [[0.85, 1.0], [1.5, 0.95], [2.15, 1.0], [2.8, 0.95], [3.45, 1.05], [1.15, 1.6], [1.85, 1.65],
     [2.5, 1.6], [3.15, 1.65], [3.75, 1.55], [2.25, 2.2], [2.95, 2.25]].map((c) => ({ c, by: null }));
   function pollWatchSteps(w) {
-    if (!pollScreen.open || w.watched || w.hurry || w.removing || Math.random() > 0.75) return [];
+    if (!POLLSCREEN || !pollScreen.open || w.watched || w.hurry || w.removing || Math.random() > 0.75) return [];
     for (const s of WATCH_SPOTS) if (s.by && (s.by.gone || s.by.removing || s.by.watchSpot !== s ||
         (s.entry && !s.by.plan.includes(s.entry)) || (s.trip && !ownsAmbientTrip(s.trip)))) {
       if (s.by.watchSpot === s) s.by.watchSpot = null;
@@ -9933,7 +9945,7 @@ void main() {
     const done = (x) => { if (s.by === x) { s.by = null; s.trip = null; } x.watchSpot = null; };
     const watch = [{ to: [u, v], slow: true },   // the last steps towards the screen: facing it
       { call: (x) => { x.watchUntil = performance.now() + rand(6000, 14000); } },
-      { until: () => !pollScreen.open || w.removing || performance.now() > w.watchUntil }, { call: done }];
+      { until: () => !POLLSCREEN || !pollScreen.open || w.removing || performance.now() > w.watchUntil }, { call: done }];
     if (!path) return [{to:approach},...watch];
     s.entry = {call:() => { s.entry = null; s.trip = startAmbientTrip(w,path,trip => [...watch,{call:()=>returnAmbientTrip(trip)}]); }};
     return [s.entry];
@@ -10276,6 +10288,7 @@ void main() {
   (async () => {
     await lookReady;   // the lobby look (panel or ?look=) picks the art folder
     art = await loadArt();
+    if (!art && q.get('art') !== 'flat') return retryWorld('the lobby art did not load');
     if (!art || ART_DIR !== 'out10x9') return fallbackWorld('unsupported art');
     loading?.step(20, 'Building lobby');
     useLayout(Number(q.get('layout')) || (LAYOUTS[art?.layout] ? art.layout : 1));   // ?layout= forces one (testing)
@@ -10364,7 +10377,7 @@ void main() {
       lobbyEvents = createLobbyEvents({
         world, project: P, toScreen, depth, walkers, incidents, readHouse, preview: q.get('event'), timed, enabled: timedEventsEnabled,
         blocked: lobbyBlock = label => onAir('lobby') || (!lobbyReady ? 'room loading' : director.follow && !incidents[label]?.ownsFollow?.() ? 'director follow' : director.spot ? 'director spot' :
-          director.wantNext ? 'director next' : gag && label !== 'restroom-gag' ? 'restroom gag' : fight && label !== 'yee-vs-pepe' ? 'fight' : pollScreen.open ? 'poll open' : null),
+          director.wantNext ? 'director next' : gag && label !== 'restroom-gag' ? 'restroom gag' : fight && label !== 'yee-vs-pepe' ? 'fight' : POLLSCREEN && pollScreen.open ? 'poll open' : null),
         anchors: () => ({
           injectChatterMessage,
           layout: L===LAYOUTS[3] ? 3 : L===LAYOUTS[2] ? 2 : 1, moody: LOOK==='gamer',

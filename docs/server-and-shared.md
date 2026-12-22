@@ -98,7 +98,7 @@ answers `502` with the error message.
 | GET | `/dgg/flairs.json` | DGG flair list (name colours) | `cdnAsset()` |
 | GET | `/dgg/emote-img?u=<url>` | one emote image, same-origin, so a page can read its pixels (`cinema.js` spots square "picture" emotes). Only URLs matching `https://cdn.destiny.gg/<version>/emotes/<name>.(png\|gif\|webp\|avif)`, else 400. Kept in memory once fetched. | `emoteImage()` line 63 |
 | GET | `/dd/data.json` | the dinkdonk.mov feed (`dinkdonk.data()`) | line 237 |
-| GET, HEAD | `/ext/img?u=<url>` | an outside picture (cdn.dinkdonk.mov, image.tmdb.org, images.metahub.space) from the server's disk copy in `cache/ext-img/`, fetched once (4 s limit, 60 s back-off after a failure, else 404). `/dd/data.json` and `/dd/draft.json` hand out their posters as these links. Same in the hosted server (its data folder). | `ext-images.js` |
+| GET, HEAD | `/ext/img?u=<url>` | an outside picture (cdn.dinkdonk.mov, image.tmdb.org, images.metahub.space) from the server's disk copy in `cache/ext-img/`, fetched once (4 s limit, 60 s back-off after a failure, else 404). The folder holds 500 MB at most; the pictures nobody asked for the longest go first. `/dd/data.json` and `/dd/draft.json` hand out their posters as these links. Same in the hosted server (its data folder). | `ext-images.js` |
 | GET | `/dd/search?q=<title>` | watch-log search for `!watched` (2-60 chars, else 400) | line 241 |
 | GET, HEAD | `/`, `/index.html`, old lobby, Roxy and auditorium links | Redirect to `/cinema-3d.html` with the query intact. Auditorium sets `room=aud`. The QA panel redirects to `/control.html`. | `shared/cinema-redirect.js` |
 | GET, HEAD | `/<file>` | static files under the folder, see below | line 248 |
@@ -253,7 +253,7 @@ password". Never put the password in a file in this repo.
 
 The bridge recognizes the 3D source by its URL. Keep Film screen (src) under the world.
 The WebGL renderer opens the film aperture with alpha. Older source names can still appear in saved OBS collections.
-If an update fails (item or filter renamed, another collection), it looks again at most every 2 s. "not ready" in
+If an update fails (item or filter renamed, another collection), it looks again at most every 2 s. While OBS is connected but still loading, or has another collection open, it looks every 5 s until it is ready. "not ready" in
 the log usually means the expected collection isn't loaded.
 
 **Page ↔ bridge** (plain WebSocket on `OBS_BRIDGE_PORT`, JSON text frames; a minimal frame parser is built in):

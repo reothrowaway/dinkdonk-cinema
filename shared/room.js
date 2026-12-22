@@ -190,6 +190,7 @@ function createRoom({ file = null, layoutFile = null, emoteNames = () => new Set
         const src = s.pages[p];
         if (!src) continue;
         if (Array.isArray(src.roster)) state.pages[p].roster = src.roster.filter((e) => e && typeof e.key === 'string');
+        if (p === 'auditorium' && Array.isArray(src.out?.list)) state.pages[p].out = { at: Number(src.out.at) || 0, list: src.out.list.filter((e) => e && typeof e.key === 'string') };
         if (src.director) Object.assign(state.pages[p].director, src.director, { wantNext: false });
         if (p === 'auditorium' && src.show) {
           const { shadowRound, singAlongAt, ...show } = src.show;   // (both retired 29 Nov 2026)
@@ -393,7 +394,47 @@ function createRoom({ file = null, layoutFile = null, emoteNames = () => new Set
     }
   }
 
+  // "Everyone leaves": who had a seat when it started. The screens walk them out one by one, so ending it early finds
+  // some still seated: those get their entry and seat back, the rest are gone (22 Dec 2026).
+  // Saved with the room, so a server restart in the middle doesn't lose them.
+  const LEFT_MS = 120000;   // with no screen to say who is still inside, everyone counts as seated this long
+  function forgetOut(key) {
+    const out = state.pages.auditorium.out;
+    if (out) out.list = out.list.filter((e) => e.key !== key);
+  }
+  function startHouseOut(s) {
+    if (s.houseOut) return;
+    s.houseOut = true;
+    const A = state.pages.auditorium;
+    A.out = { at: Date.now(), list: A.roster.filter((e) => e.seat && !e.hold) };
+    // whoever waits outside stays queued; so does someone still crossing the lobby to the hall, without the seat
+    A.roster = A.roster.filter((e) => !e.seat || e.hold);
+    for (const e of A.roster) e.seat = null;
+  }
+  function endHouseOut(s) {
+    if (!s.houseOut) return;
+    s.houseOut = false;
+    const A = state.pages.auditorium, rep = reports.auditorium, out = A.out;
+    delete A.out;
+    const shown = rep && Date.now() - rep.at < 10000 ? new Map(rep.chatters.map((c) => [String(c.nick || '').toLowerCase(), String(c.status || '')])) : null;
+    const back = [];
+    for (const e of out?.list || []) {
+      const status = shown ? shown.get(e.key) || '' : Date.now() - out.at < LEFT_MS ? 'seat ' : '';
+      const inside = /^(seat |walking in|tunnel|getting popcorn)/.test(status);
+      if (!inside && status !== 'waiting outside') continue;
+      const queued = find('auditorium', e.key);   // they talked meanwhile: the room has them as someone waiting outside
+      if (queued) { if (inside) queued.seat = e.seat; continue; }
+      delete e.steppedOut;
+      if (!inside) e.seat = null;
+      back.push(e);
+    }
+    A.roster = [...back, ...A.roster];
+    emit('auditorium', snapshot('auditorium'));   // every screen: exactly these people, nobody left over
+    seatQueue();
+  }
+
   function removeEntry(page, key, why) {
+    if (page === 'auditorium') forgetOut(key);
     const P = state.pages[page];
     const i = P.roster.findIndex((e) => e.key === key);
     if (i < 0) return false;
@@ -473,6 +514,7 @@ function createRoom({ file = null, layoutFile = null, emoteNames = () => new Set
       // the MOPPING look (the cpMOP penguin) in the auditorium is a janny, like a mod's (owner, 16 Nov 2026): no seat,
       // in even when the hall is full, mopping instead of sitting (three-aud-life.js onModMessage)
       if (page === 'auditorium' && (own[0] === 'MOPPING' || e?.emote === 'MOPPING')) {
+        forgetOut(key);
         if (e) removeEntry(page, key, 'panel');
         emit(page, { t: 'janny', nick, d: slim });
         continue;
@@ -551,6 +593,7 @@ function createRoom({ file = null, layoutFile = null, emoteNames = () => new Set
     const key = String(nick || '').trim().toLowerCase();
     if (!key) return;
     discussion.purge(key);
+    forgetOut(key);
     for (const page of PAGES) {
       // the pages run their own exit (a janny escort, a fade): the room only forgets them
       const P = state.pages[page];
@@ -673,6 +716,7 @@ function createRoom({ file = null, layoutFile = null, emoteNames = () => new Set
       }
       case 'peek': if (page === 'lobby') peek(typeof c.spot === 'string' ? c.spot : 'any'); break;   // (test hook too)   // (no panel button: a test hook, /ctl/cmd {cmd: 'gag'})
       case 'reset':
+        if (page === 'auditorium') delete P.out;
         P.roster = [];
         if (page === 'auditorium') { HouseNotice.apply(P.show, {withdraw:true}); P.show.houseOut = false; P.show.fullAt = 0; P.show.intermissionUntil = 0; emitShow(); }
         d.wantNext = false;
@@ -729,7 +773,7 @@ function createRoom({ file = null, layoutFile = null, emoteNames = () => new Set
         if (c.value === s.phase) s.lightsOn = false;
         s.house = '';   // a scene sets the house lights itself
         s.phase = c.value; s.shot = 'push'; s.auto = false;
-        if (c.value === 'seating' && s.houseOut) { s.houseOut = false; seatQueue(); }   // as the page's setPhase
+        if (c.value === 'seating') endHouseOut(s);   // as the page's setPhase
         if (c.value === 'film' && (s.screen !== 'auto' || s.intermissionUntil)) { HouseNotice.forget(s); s.screen = 'auto'; s.intermissionUntil = 0; emitShow(); }
         break;
       case 'movie': s.phase = 'film'; s.shot = 'movie'; s.auto = false; s.house = ''; if (s.screen !== 'auto' || s.intermissionUntil) { HouseNotice.forget(s); s.screen = 'auto'; s.intermissionUntil = 0; emitShow(); } break;
@@ -760,12 +804,7 @@ function createRoom({ file = null, layoutFile = null, emoteNames = () => new Set
       case 'litter': s.litter = !!c.on; s.fullAt = 0; checkFull(); emitShow(); break;
       case 'lights': s.lightsOn = !!c.on && s.phase === 'film'; s.house = s.lightsOn ? 'up' : ''; break;
       case 'houseOut':
-        s.houseOut = !!c.on;
-        if (s.houseOut) {
-          // everyone stands up and leaves: the room forgets the seated ones; whoever waits outside stays queued
-          const A = state.pages.auditorium;
-          A.roster = A.roster.filter((e) => !e.seat);
-        } else seatQueue();
+        if (c.on) startHouseOut(s); else endHouseOut(s);
         break;
       default: break;
     }

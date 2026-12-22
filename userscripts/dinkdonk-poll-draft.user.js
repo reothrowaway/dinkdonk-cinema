@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         DinkDonk poll → cinema lobby
 // @namespace    dinkdonk-cinema
-// @version      0.6
+// @version      0.7
 // @description  While you build a poll on dinkdonk.mov, sends its title and movies to your cinema lobby, so the lobby can show them live. Also says when that poll opens for voting and when it ends. With movie suggestions open (control panel), adds the films chat suggested to the builder.
 // @match        https://dinkdonk.mov/*
 // @grant        GM_xmlhttpRequest
@@ -217,7 +217,7 @@
           if (/reauth/.test(e.message)) { show('Chat suggestions: dinkdonk wants you to log in again'); break; }
         }
       }
-      for (const job of w.adds) await add(job, form).catch(() => gm('POST', msUrl('added'), { id: job.id, ok: false }).catch(() => {}));
+      for (const job of w.adds) await add(job, form).catch((e) => gm('POST', msUrl('added'), { id: job.id, ok: false, error: String(e.message || e) }).catch(() => {}));
       // removed by the owner in the control panel: its X in the builder, like a click
       for (const job of w.removes || []) {
         for (const input of form.querySelectorAll('input[name="options[]"]')) {
