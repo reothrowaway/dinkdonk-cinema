@@ -4226,6 +4226,9 @@
       lift = s * 12;
       bouncing = w.idle > 0;
     }
+    const fall = w.slip ? slipPose(w, dt) : null;
+    if (fall) { tilt = fall.tilt; lift = fall.lift; bouncing = false; }
+    w.shivers = !moving && w.coldT > 14 && !w.umb && !fall && (t / 1000 + (w.phase || 0) * 3) % 5 < 1.4;   // standing in the cold: a shiver every few seconds
     if (w.wipe > 0) tilt += Math.sin(t / 95) * 7 * w.wipe;   // wiping the counter
     if (w.shakeT > 0) { w.shakeT = Math.max(0, w.shakeT - dt); tilt += Math.sin(w.shakeT * 46) * 9 * Math.min(1, w.shakeT * 3); }   // shaking the snow off
     let sq = bouncing && s < 0.2 ? 0.9 : 1;
@@ -4291,6 +4294,7 @@
       x += mix*(cx+(i%cols-(count-1)/2)*67+(row%2?13:-13)-px);
       y += mix*(cy+45-row*50-py);
     } else w.danceSet = 0;
+    if (fall) x += fall.dx;
     w.x = x; w.y = y; w.lift = lift;
     if (wantWorld) {
       w.glPose = { tilt, scale, sx: (2 - sq) * (1 + st), sy: sq * (1 - st * .6) };
@@ -5435,7 +5439,7 @@
   // the two join the same talk group later (hangOut). A wave (shared/core.js: three chatters in the same mood within 20 s)
   // moves the whole lobby. Drawn by three-crowd.js (AIRBORNE). This screen's own. ?small=0: none of it.
   const SMALL_ON = modelRoom && q.get('small') !== '0';
-  const smallLife = window.__smallLife = { breaths: 0, shakes: 0, throws: 0, slides: 0, alley: 0, jobs: 0, cheers: 0, flocks: 0, waves: [], cheer: (nick) => celebrate('SUBSCRIPTION', nick || [...figures].find((w) => standsFree(w) && (w.v > 9.3 || w.u > 11))?.nick),
+  const smallLife = window.__smallLife = { breaths: 0, shakes: 0, throws: 0, slides: 0, alley: 0, jobs: 0, cheers: 0, flocks: 0, slips: 0, waves: [], slipOne: () => { const w = [...figures].find((x) => standsFree(x) && outdoors(x) && x.u > 3); if (w) slip(w); return w?.nick; }, cheer: (nick) => celebrate('SUBSCRIPTION', nick || [...figures].find((w) => standsFree(w) && (w.v > 9.3 || w.u > 11))?.nick),
     throwOne(out = true) { const p = [...figures].filter((w) => standsFree(w) && outdoors(w) === out); return p.length > 1 && fling(p[0], p.at(-1), out) && [p[0].nick, p.at(-1).nick]; } };   // test read-out
   let nextThrow = 0;
   const air = (shape, w, ms, more) => { if (!threeWorld?.flight?.row && !hall?.active) glEffects.push({ shape, x: w.x, y: w.y - w.lift, feet: w.y, stand: w.stand || 0, z: w.z, at: performance.now(), ms, ...more }); };
@@ -5445,6 +5449,7 @@
   function stepSmallLife(dt) {
     if (!SMALL_ON || hall?.active || cam.z < 0.8) return;
     stepRoofSnow(performance.now());
+    stepIce(performance.now());
     stepStaffWork(dt, performance.now());
     for (const w of figures) {
       if (w.gone || w.staff && w.v < 9.15) continue;
@@ -5541,6 +5546,39 @@
         air('snowpuff', w, 620, { y: w.y - 34 });
       }
     }, 550 + ms * 0.85);
+  }
+  // Ice on the sidewalk: every minute or two somebody walking outside loses their footing, lands flat, slides a little, sits up and
+  // goes on; whoever is near turns round. Those who stand in the cold for long shiver in between.
+  let nextSlip = 0;
+  function stepIce(now) {
+    if (!WINTER) return;
+    nextSlip ||= now + rand(15000, 40000);
+    if (now < nextSlip || threeWorld?.flight?.row || lobbyEvents?.status?.().event) return;
+    const w = [...figures].find((x) => standsFree(x) && x.moving && !x.jan && !x.hurry && !x.gait?.crawl && x.v > 9.3 && x.v < 10.5 && x.u > 3 && x.u < 14 && (!glWorld?.visible || glWorld.visible(x)));
+    if (!w) { nextSlip = now + 1500; return; }
+    nextSlip = now + rand(55000, 120000);
+    slip(w);
+  }
+  function slip(w) {
+    w.slip = { t: 0, dir: facing(w) };
+    smallLife.slips++;
+    dropBubble(w);
+    setTimeout(() => { if (!w.gone) { floatAt(w, ['WHOOPS', 'ICE!', 'I meant to do that', '\u{1F9CA}'][Math.floor(Math.random() * 4)], '#cfe8ff'); air('snowpuff', w, 620, { y: w.y - 4, k: 1.1 }); } }, 240);
+    let n = 0;
+    for (const o of figures) {
+      if (n >= 3 || o === w || o.moving || !standsFree(o) || Math.hypot(o.u - w.u, o.v - w.v) > 3) continue;
+      n++;
+      setTimeout(() => { if (!o.gone && !w.gone) { turnTo(o, w); o.bounce = 1; if (Math.random() < 0.5) floatAt(o, ['LUL', '\u{1F62C}', 'you ok?'][Math.floor(Math.random() * 3)], '#ffe2a8'); } }, 500 + n * 180);
+    }
+  }
+  // the fall: legs away in 0.22 s, a short slide on the back, lying for a moment, up again (2.6 s)
+  const SLIP_S = 2.6;
+  function slipPose(w, dt) {
+    const s = w.slip;
+    s.t += dt;
+    if (s.t >= SLIP_S || w.removing) { w.slip = null; return null; }
+    const down = Math.min(1, s.t / 0.22), up = clamp((s.t - 1.75) / 0.6, 0, 1), k = down * down * (1 - up * up * (3 - 2 * up));
+    return { tilt: -s.dir * 82 * k, lift: 16 * Math.sin(Math.PI * Math.min(1, s.t / 0.3)) + 9 * k, dx: s.dir * 22 * (1 - (1 - Math.min(1, s.t / 0.9)) ** 2) * (1 - up) };
   }
   function fling(a, b, out) {
     const far = Math.hypot(a.u - b.u, a.v - b.v), ms = 380 + 70 * far;
@@ -9030,6 +9068,7 @@ void main() {
       if (w.gone) continue;
       w.moving = stepPlan(w, dt);
       if (w.gone) continue;
+      if (w.slip && !w.reFreeze) { [w.u, w.v] = [w.slip.u ??= w.u, w.slip.v ??= w.v]; w.moving = false; }   // on the ice: nobody walks lying down
       if (w.reFreeze) { [w.u, w.v] = w.reFreeze; w.moving = false; }   // Reeducate: stands still for the whole show
       if (w.thru && !w.reFreeze) stepThru(w);   // walking through a door (15 Nov 2026)
       drawFigure(w, dt, t);

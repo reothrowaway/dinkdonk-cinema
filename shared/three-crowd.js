@@ -409,7 +409,7 @@ export async function createLobbyWorld({room,art,world,lights,attach,held,grip,f
     if(w.rare)aura(w,x,y,z,alpha);
     const body={x:x+(pose.dx||0),y:y-w.lift*sx+(w.wet?w.glInset||0:0),sx:pose.sx*sx,sy:pose.sy*sx,c:Math.cos(rot),s:Math.sin(rot)};
     const light=w.rare?white:lights[w.lt]||(w.out?[.84,.84,.84]:white);
-    const shiver=w.gait?.shiver?Math.sign(Math.sin(stamp*Math.PI/80)):0;
+    const shiver=w.gait?.shiver||w.shivers?Math.sign(Math.sin(stamp*Math.PI/80)):0;
     // The crossing impact scales the emote around its center.
     const impact=w.glImpact?Math.max(0,Math.min(1,(stamp-w.glImpact)/140)):0;
     const iw=ew*(1+.18*impact),ih=eh*(1-.66*impact);
