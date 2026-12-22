@@ -12,6 +12,8 @@ const cut=1100,end=1600,clamp=x=>T.MathUtils.clamp(x,1,end);
 const join=new URLSearchParams(location.search).get('flyjoin')!=='0';
 // Rows that show both rooms, and the world z of the back of the lobby's door 1 reveal (doors-24-solid reaches -0.74).
 const bothFrom=1000,bothTo=1150,reveal=-.75;
+// Exposure in the hallway, in stops. The auditorium's own view runs at 0.
+const HALL=.15;
 
 // Keep z <= limit (mesh space) on an indexed, non-interleaved geometry. The trimmed copy shares the original vertex
 // buffers (no second copy of the big hall meshes) with a new index. Triangles cut by the plane go to a small patch.
@@ -117,21 +119,25 @@ function lining(root,panels,down){
     fragmentShader:`varying vec3 site;
       uniform float down;
       void main(){
+        // The room side of the hallway is open in the auditorium's own view, so these walls only exist for the flight. They
+        // continue the real left wall (gold over deep green, thin gold rail) and take the light of its two lamps
+        // (owner, 22 Dec 2026, queue 132: "make the transition hallway look like the auditorium one").
         vec3 p=site;
-        float cap=step(.88,p.y)*(1.-step(.9,p.y));
-        vec3 base=mix(vec3(.019,.032,.030),vec3(.039,.075,.069),step(.9,p.y));
-        if(p.y<.1||p.y>=2.6)base*=.49;
-        base=mix(base,vec3(.32,.147,.038),cap);
-        vec2 d=p.yz-vec2(1.83,17.2);
-        float lamp=1./(1.+dot(d,d));
-        d.y-=2.1;
-        lamp+=1./(1.+dot(d,d));
+        float cap=step(.88,p.y)*(1.-step(.9,p.y)),upper=step(.9,p.y);
+        vec3 base=mix(vec3(.011,.052,.040),vec3(.205,.118,.036),upper);
+        base=mix(base,vec3(.30,.20,.06),cap);
+        if(p.y<.1)base=vec3(.012,.030,.027);
+        if(p.y>=2.6)base=vec3(.045,.040,.022);
+        float lamp=0.;
+        for(int i=0;i<2;i++){
+          vec3 d=p-vec3(.44,1.83,17.2+2.1*float(i));
+          lamp+=1./(.55+dot(d,d));
+        }
         float corner=clamp(min(p.z-14.94,2.55-p.x)*5.,0.,1.);
         float edge=min(p.y,2.6-p.y);
         float grain=fract(52.982*fract(dot(gl_FragCoord.xy,vec2(.06711,.00584))));
-        vec3 light=vec3(.44,.49,.53)+lamp*vec3(.51,.32,.13);
-        gl_FragColor=vec4(base*light*(.91+.18*grain)*(.80+.2*corner)*
-          (.62+.38*smoothstep(0.,.16,edge))*(1.-.77*down),1.);
+        vec3 light=vec3(.055,.058,.050)*(1.-.7*down)+lamp*vec3(1.,.80,.50)*mix(.62,.20,down);
+        gl_FragColor=vec4(base*light*(.94+.12*grain)*(.72+.28*corner)*(.55+.45*smoothstep(0.,.22,edge)),1.);
       }`
   });
   for(const [x,y,z,X,Y,Z] of panels){
@@ -319,9 +325,14 @@ export function flightRig({url,library,hall,audUrl,lobbyRoot,stage,camera,contro
     if(join){
       // No dip to black at the doorway: ease from the lobby's exposure (its pass adds 0.25 stops) to the corridor's.
       for(let row=1060;row<=1140;row++){
-        const stops=.25+1.25*T.MathUtils.smoothstep(row,1060,1140);
+        const stops=.25+(HALL-.25)*T.MathUtils.smoothstep(row,1060,1140);
         // The hall's grade shows the same light about 0.2 stops brighter than the lobby's: start it that much lower.
         frames[48*(row-1)+39]=row<=cut?stops-.25:stops-.2*(1-T.MathUtils.smoothstep(row,cut,1140));
+      }
+      // The hallway keeps the auditorium view's own light (queue 132). Past the doors the tunnel's lift comes in gently.
+      for(let row=1141;row<=1260;row++){
+        const i=48*(row-1)+39;
+        frames[i]=T.MathUtils.lerp(HALL,frames[i],T.MathUtils.smootherstep(row,1165,1255));
       }
     }
     tracks=data;

@@ -147,7 +147,8 @@ export async function connectAuditorium(world,q,{recovery,onAir,worldState,settl
       win.DD_AUD.camera(moving?'wide':null);
     }
     api.tick();
-    if (flight.inHall) world.setLights(api.fade());
+    // The hallway already shows through screen door 1 before the camera is in the hall: dimmed there too, no snap at the door.
+    if (flight.inHall || world.audRoot.visible) world.setLights(api.fade());
     // Preserve job 50's moving projection and job 53's roster speech in B.
     const film=flight.inHall && win.document.documentElement.classList.contains('film-aperture');
     mount(parked || film);
