@@ -512,7 +512,7 @@
   }
   function holdSlide() { const i = SLIDES.indexOf(show.screen); if (i >= 0) showSlide(i); }
   setInterval(() => {
-    if (show.intermissionUntil || show.screen !== 'auto' || alwaysGreen || filmOnScreen()) return;
+    if (show.intermissionUntil || show.screen !== 'auto' || alwaysGreen || filmOnScreen() || tunnelOpen || performance.now() - landedAt < 5000) return;
     let next = show.slide >= BALLOT_SLIDE ? 0 : show.slide + 1;
     if (next === BALLOT_SLIDE && !(show.phase === 'up' && ballot)) next = 0;   // the last rating: lights up only
     showSlide(next);
@@ -653,7 +653,7 @@
   function stepDoor(dt) {
     if (doorShot && (doorShot.t += dt) * door.fps >= door.frames) doorShot = null;
   }
-  let tunnelOpen = false;       // the flight's camera is in or near the tunnel: people in it are in plain sight (DD_AUD.tunnel)
+  let landedAt = -1e9, tunnelOpen = false;       // the flight's camera is in or near the tunnel: people in it are in plain sight (DD_AUD.tunnel)
   function doorAngle() {
     if (!doorShot) return 0;
     const [start,end] = door.open_hold_frames, f = doorShot.t * door.fps;
@@ -4322,7 +4322,12 @@
     // 'film': ease onto the Film framing (unless already there), then hold it exactly; 'wide': the default view, held;
     // null: the director again
     // ('wide' with ease = true: eases out to the default view like 'film' does, for T3r, which starts there in view)
-    tunnel: (on) => { tunnelOpen = !!on; },
+    tunnel: (on) => {
+      // The flight shows "coming up next" on the screen (three-preshow.js): land on the same slide, rotate again after.
+      if (on && !tunnelOpen && show.screen === 'auto' && !show.intermissionUntil && !alwaysGreen && !filmOnScreen() && show.slide < BALLOT_SLIDE) showSlide(0);
+      if (!on && tunnelOpen) landedAt = performance.now();   // (the first slide stays for at least 5 s)
+      tunnelOpen = !!on;
+    },
     camera: (mode, ease = false) => new Promise((res) => {
       if (!mode) { shotCam = null; res(); return; }
       if (mode === 'wide' && !ease) { shotCam = { mode: 'lock', to: [960, 540, 1] }; Object.assign(cam, { x: 960, y: 540, z: 1, vx: 0, vy: 0, vz: 0 }); res(); return; }
