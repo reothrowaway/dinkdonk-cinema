@@ -368,7 +368,9 @@ export async function createLobbyWorld({room,art,world,lights,attach,held,grip,f
     // The return is a stage pose. Door and retirement fades continue
     // on the underlying walker, never on a guest at a return mark.
     const returning=w.glRole==='black-hole' && w.glLanding;
-    const alpha=returning ? 1 : proximity*(w.glRole && w.alphaT===1 && !w.thru ? 1 : visibleAlpha)*(w.glPose?.opacity??1);
+    // Walking in at a screen door goes dark against the board behind it. When a flight shows the lit hall there instead, fade.
+    const doorway=hallBehind?w.glDoorLight??1:1;
+    const alpha=returning ? 1 : doorway*proximity*(w.glRole && w.alphaT===1 && !w.thru ? 1 : visibleAlpha)*(w.glPose?.opacity??1);
     if(alpha<=0)return;
     const pose=w.glPose;
     if(!pose)return;
@@ -378,7 +380,7 @@ export async function createLobbyWorld({room,art,world,lights,attach,held,grip,f
     const shadow=Number(w.shS)*sx,sw=(w.jan?40:Math.max(24,Math.min(52,ew*.8)))*shadow;
     // Shade the overlapping bystander as a single opaque figure. Scaling
     // RGB leaves the original cutout alpha intact, even on photo emotes.
-    const darkness=(w.glDoorLight??1)*(1-.32*(w.glOverlap||0));
+    const darkness=(hallBehind?1:w.glDoorLight??1)*(1-.32*(w.glOverlap||0));
 
     if(darkness>=.5)quad(x-sw/2,y-7*shadow,sw,14*shadow,unit,z,1,alpha*Number(w.shS));
     if(w.rare)aura(w,x,y,z,alpha);
@@ -564,6 +566,7 @@ export async function createLobbyWorld({room,art,world,lights,attach,held,grip,f
     return state===gl.WAIT_FAILED;
   }
 
+  let hallBehind=false;   // a flight shows the hall through screen door 1 (set in draw)
   const toward=new T.Vector3(),side=new T.Vector3(),temp=new T.Vector3();
   // A stray hat pixel beyond a wall isn't enough for speech.
   // Probe the opaque center of the face against the resolved scene depth.
@@ -697,6 +700,7 @@ export async function createLobbyWorld({room,art,world,lights,attach,held,grip,f
     gl.pixelStorei(gl.UNPACK_FLIP_Y_WEBGL,false);
     bodies.length=0;
     const route=room.flight,away=!!route?.row,hall=route?.inHall;
+    hallBehind=away&&!!room.audRoot?.visible;
     directed=!away && !!cam.show;
     stubScale=away||controls.manual ? 1 : 1-.22*T.MathUtils.smoothstep(cam.z,1.35,2.4);
     gl.uniform1i(travelling,away);
