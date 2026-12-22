@@ -785,5 +785,8 @@ onto real walls; ripples read as ring outlines in a still - check they stay soft
 
 131. Owner 22 Dec 2026, on Blizzard: "changing how the snow switches from fast to slower on the blizzard weather effect, it's kinda too
     abrupt, if it changes at all it should be WAY more subtle". The falling snow's speed (gusts and lulls, from queue 123,
-    `shared/three-snow.js`): make the change far smaller and slower, or keep one steady speed. Never a visible switch. Weather is
-    Astra's area (AGENTS.md); Astra also judges the motion. After 130. Not started.
+    `shared/three-snow.js`): make the change far smaller and slower, or keep one steady speed. Never a visible switch.
+    Owner, later the same day: "ideally the blizzard should be most of the time at the high speed that it has now and barely slow down
+    every once in a while" = today's top speed is the normal speed; now and then a small, slow dip, no more. (Today `gust` swings the
+    rate between about 2.2 and 5.8 every few seconds, line ~696-703.) Weather is Astra's area (AGENTS.md); a different Astra session
+    judges the motion. After 130. Not started.
