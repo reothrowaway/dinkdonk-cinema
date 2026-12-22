@@ -2695,6 +2695,11 @@
       if (VEH && pick.jay < JAYWALK) {
         w.v = (side === 'l' ? LANES.near : LANES.far) + pick.jayV;
         w.plan = [{ to: [9.5 + pick.jayX, w.v] }, ...walkIn];
+      } else if (side === 'l' && threeWorld?.subway) {
+        // from the left they come up out of the d.gg subway (queue 128): unseen in the passage, up the steps, then in
+        const { bottom, mouth } = threeWorld.subway;
+        [w.u, w.v] = bottom;
+        w.plan = [{ wait: 0.9 * k }, { to: mouth }, ...walkIn];
       }
     }
     walkers.set(key, w);

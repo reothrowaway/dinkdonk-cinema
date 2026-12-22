@@ -1679,7 +1679,8 @@
     const fromJ = janFromJ(pick, at);
     // along the front floor directly; anywhere else through the cross-aisle (no walking through seats or walls)
     const path = j.spot != null && j.zone === 'front' && pick.zone === 'front' && j.pos[1] < janCrossV() - 0.5
-      ? [[...j.pos], at] : [[...j.pos], ...janToJ(j), ...fromJ];
+      ? [[...j.pos], ...((j.pos[0] < 3) !== (at[0] < 3) ? [...roundCart(j.pos, at[2]).reverse(), ...roundCart(at, at[2])] : []), at]
+      : [[...j.pos], ...janToJ(j), ...fromJ];
     j.back = [...fromJ].reverse().slice(1).concat([[...L.walk_route.rear_portal_to_cross_aisle.at(-1)]]);   // from the spot to the cross-aisle
     j.backFrom = at;
     j.zone = pick.zone;
@@ -1747,10 +1748,13 @@
     if (CORRIDOR.length) for (const v of [16.4, 17.8, 19.2]) out.push({ id: `h${v}`, zone: 'hall', u: CORRIDOR[0][0], v, z: CORRIDOR[0][2], ju: 0, jv: 0.4 });
     return out;
   }
+  // The JANNY cleaning cart (queue 128) stands on the front floor at u 2.3-3.8, v 1.2-2.0: from the foot of the aisle
+  // the way to a front spot goes round it, behind it on the seats' side.
+  const roundCart = (at, zf) => at[0] < 3 ? [[3.475, 2.4, zf], [2.1, 2.35, zf]] : [[3.475, 2.4, zf], [4.2, 2.3, zf]];
   // the points after the cross-aisle junction (the entrance route's end) to the spot, ending at it
   function janFromJ(p, at) {
     const zf = rows[0]?.z ?? 24;
-    if (p.zone === 'front') return [[3.475, 2.9, zf], [3.475, JAN_V, zf], at];
+    if (p.zone === 'front') return [[3.475, 2.9, zf], ...roundCart(at, zf), at];
     if (p.zone === 'cross') return [at];
     if (p.zone === 'row') return aisleTo(p.row, 'main', at[0]);
     const inward = [...L.walk_route.rear_portal_to_cross_aisle].reverse().slice(1).map((x) => [...x]);   // to the door
@@ -1762,7 +1766,7 @@
     if (Math.hypot(j.pos[0] - Jp[0], j.pos[1] - Jp[1]) < 0.6) return [];
     if (j.back && j.backFrom && Math.hypot(j.pos[0] - j.backFrom[0], j.pos[1] - j.backFrom[1]) < 0.8) return j.back.map((x) => [...x]);
     const zf = rows[0]?.z ?? 24;
-    if (j.pos[1] < janCrossV() - 0.5) return [[3.475, j.pos[1], zf], [3.475, 2.9, zf], [...Jp]];
+    if (j.pos[1] < janCrossV() - 0.5) return [...roundCart(j.pos, zf).reverse(), [3.475, 2.9, zf], [...Jp]];
     return [[...Jp]];
   }
   function spawnDutyMods(n) {

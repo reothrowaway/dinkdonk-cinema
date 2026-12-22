@@ -6,6 +6,7 @@ import {snowfall,snowLattice} from './three-snow.js';
 import {roomPass} from './three-post.js';
 import {vehicles} from './three-traffic.js';
 import {roomCut,wideFile,along} from './three-cut.js';
+import {addProp,subway} from './three-props.js';
 // Christmas lobby. Coordinates are glTF (u, height, v), in Blender units.
 import * as T from 'three';
 import {GLTFLoader} from 'three/addons/loaders/GLTFLoader.js';
@@ -856,7 +857,13 @@ export async function createThreeWorld({canvas,q,fail,art,shots,traffic,sirens,w
   }
   lights?.mount(splitDetail);
   const winter=lights?await winterDetails(lobbyRoot,marquee,lights,url,fade,library.uniforms.treeFade):null;
-  const groundHeight=aud?()=>0:heightField(lobbyRoot);
+  // The subway entrance (queue 128): steps go below the paving, people on them do too.
+  const props=!preview&&q.get('props108')!=='0';
+  const propTools={library,loader,url,lights};
+  const entrance=props&&!aud?await addProp('subway',{root:lobbyRoot,...propTools})
+    .catch(error=>{console.warn('[three-props] no subway entrance',error);return null;}):null;
+  const paving=aud?()=>0:heightField(lobbyRoot);
+  const groundHeight=entrance?(x,z)=>subway.height(x,z)??paving(x,z):paving;
   if(lights)roundSnow(lobbyRoot,lights);
   if(lights)indexPowder(lobbyRoot);
   const vehiclesModel=await extras;
@@ -936,6 +943,11 @@ export async function createThreeWorld({canvas,q,fail,art,shots,traffic,sirens,w
   }
   const flight=aud||preview?null:flightRig({url,library,hall,audUrl,lobbyRoot,stage,camera,controls,split:splitDetail,
     prime:q.get('hallwarm')!=='0'?prime:null});
+  // The cleaning cart joins the hall once the hall has its own materials (bind() goes over everything in it).
+  if(props)(async()=>{
+    while(!aud&&!flight?.hallReady&&!lost){if(!flight)return;await new Promise(r=>setTimeout(r,300));}
+    if(!lost)await addProp('cart',{root:audRoot.getObjectByName('audRoot')||audRoot,...propTools});   // the hall's own coordinates
+  })().catch(error=>console.warn('[three-props] no cleaning cart',error));
   // Warm the auditorium before the first flight (perf run 92, 20 Dec 2026): it stays hidden until the flight enters
   // it, so its shaders and textures were prepared in that one frame, a ~1.1 s freeze. Once it is bound, compile its
   // programs in the background and upload its textures one per frame while the lobby is on screen. ?hallwarm=0 = off.
@@ -1080,7 +1092,7 @@ export async function createThreeWorld({canvas,q,fail,art,shots,traffic,sirens,w
     pass(scene,camera,false,0,flight?.stops,approach?'A':'',ghost);
     snow.prepare(renderer,camera,pass.roomDepth);
   }
-  return {groundHeight,lights,scene,lobbyRoot,audRoot,aud,housing,uniforms,setLights,flight,get textureBytes(){return library.textureBytes;},
+  return {groundHeight,subway:entrance?subway:null,lights,scene,lobbyRoot,audRoot,aud,housing,uniforms,setLights,flight,get textureBytes(){return library.textureBytes;},
     get ghost(){return ghost?pass.ghost:null;},
     get snowVisible(){return snow?.visible&&!flight?.inHall;},
     get blizzard(){return snow?.blizzard||0;},
