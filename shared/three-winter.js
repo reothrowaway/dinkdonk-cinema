@@ -111,6 +111,18 @@ export async function winterDetails(root,marquee,lights,url,fade,treeFade){
 }
 
 
+// Blizzard on the marquee (owner, 22 Dec 2026, queue 130): two or three broad drifts laid across the canopy by the wind, a
+// long windward slope and a shorter lee side, flat at every edge so the snow stays on the roof. Same field for shape and light.
+const canopyDrift=`
+  float canopyDrift(vec2 q){
+    float s=q.x*.93+.62*(q.y-9.7)+.10*sin(2.1*q.x-3.4*q.y);
+    float w=2.35*s+.55*sin(1.07*s+.8);
+    float broad=.5+.5*sin(w+.52*sin(w));
+    float small=sin(5.1*s+1.9*q.y+.9*sin(2.3*q.x));
+    float hold=smoothstep(7.13,7.62,q.x)*(1.-smoothstep(11.30,11.86,q.x))*smoothstep(8.93,9.18,q.y)*(1.-smoothstep(10.06,10.42,q.y));
+    return hold*(.022+.165*pow(broad,1.7)+.017*small);
+  }`;
+
 // Three indexed strips share one linear Cycles sheet. The first is mounted
 // on the fading marquee. The other two follow the back and return cornices.
 async function snowRolls(root,marquee,url,fade,{rimSpill,blizzard}){
@@ -147,6 +159,7 @@ async function snowRolls(root,marquee,url,fade,{rimSpill,blizzard}){
         varying vec3 curl;
         varying vec2 st;
         varying vec3 p,n;
+        ${canopyDrift}
         void main(){
           p=position;n=normal;st=uv;
           curl=vec3(0.);
@@ -161,7 +174,7 @@ async function snowRolls(root,marquee,url,fade,{rimSpill,blizzard}){
             float wave=.019*sin(11.*arc)+.029*cos(3.1*arc);
             curl=vec3(arc,t,lobe);
             if(strip==0){
-              p.y+=blizzard*(.074+.092*lobe+wave)*smoothstep(-.25,.84,n.y);
+              p.y+=blizzard*canopyDrift(p.xz)*smoothstep(-.05,.6,n.y);
             }else{
               float front=smoothstep(.33,1.,t);
               float over=-.81+1.018*sin(1.97*t)+(.129+wave)*lobe*front;
@@ -183,6 +196,7 @@ async function snowRolls(root,marquee,url,fade,{rimSpill,blizzard}){
         uniform bool canopy;
         varying vec2 st;
         varying vec3 p,n;
+        ${canopyDrift}
         vec3 light(vec2 uv){
           vec3 a=texture2D(wrap,uv).rgb;
           return 4.*a*a;
@@ -230,6 +244,24 @@ async function snowRolls(root,marquee,url,fade,{rimSpill,blizzard}){
             float level=(.16+1.45*rim)*(.42+1.03*lit)*reflectance;
             vec3 fresh=vec3(.06,.099,.19)+level*vec3(.89,1.12,1.63);
             fresh=mix(fresh,vec3(.05,.037,.064)+.26*spill,tucked);
+            if(canopy){
+              // Matte packed powder in the storm's own blue-grey: wide soft slopes, a little grain, the bulbs' warmth at the lip.
+              const float e=.035;
+              vec2 g=vec2(canopyDrift(p.xz+vec2(e,0.))-canopyDrift(p.xz-vec2(e,0.)),
+                          canopyDrift(p.xz+vec2(0.,e))-canopyDrift(p.xz-vec2(0.,e)))/(2.*e);
+              vec3 M=normalize(N*(N.y<0.?-1.:1.)-vec3(g.x,0.,g.y)*1.9);
+              float day=smoothstep(.36,1.,.5+.5*dot(M,normalize(vec3(-.74,.60,.12))));
+              float wide=snowNoise(vec2(2.6*(p.x+.7*p.z),1.5*p.z))-.5,dustGrain=snowNoise(p.xz*vec2(31.,37.))-.5;
+              fresh=mix(vec3(.130,.190,.335),vec3(1.02,1.24,1.62),day);
+              // wind-packed crusts: short broken ledges across the slope, never continuous strands
+              float ledge=snowNoise(vec2(3.1*p.x+1.7*p.z,7.5*(p.z-.42*p.x)));
+              fresh*=.90+.24*smoothstep(.42,.70,ledge);
+              fresh*=1.+.20*wide+.17*dustGrain;
+              float skirt=1.-smoothstep(3.02,3.20,p.y);
+              fresh*=1.-.30*skirt;
+              float lip=exp(-7.*abs(p.z-10.36))+.45*exp(-9.*abs(p.x-11.80));
+              fresh+=vec3(1.,.50,.22)*.20*lip*mix(rimSpill.x,rimSpill.y,smoothstep(7.5,11.5,p.x));
+            }
             snow=mix(snow,fresh*snowLit,blizzard);
           }
           gl_FragColor=vec4(snow*(frost+.028*sin(58.*p.x+sin(28.*p.z))+.022*sin(73.*p.z+2.*sin(18.*p.x))),alpha);
