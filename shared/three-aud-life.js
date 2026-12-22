@@ -1671,8 +1671,9 @@
     const duty = dutyActive();
     if (j.auto && !j.spoke && !duty) { janLeave(j); return; }   // a duty mod who never spoke goes when the duty ends
     if (!duty && performance.now() - j.lastMsg > JAN_IDLE) { janLeave(j); return; }
+    if (Math.random() < 0.6 && takeCart(j)) return;
     // the panel's Janny area (auto: around the screen while a show mode is on, else the front floor)
-    const spots = janSpots(janArea());
+    const spots = janSpots(janArea()).filter((p) => p.zone !== 'front' || Math.abs(p.u - cart.u) > 1.25);
     const taken = new Set([...jannies.values()].filter((o) => o !== j && !o.leaving).map((o) => o.spot));
     const free = spots.filter((p) => p.id !== j.spot && !taken.has(p.id));
     const pick = free.length ? free[Math.floor(Math.random() * free.length)] : spots.find((p) => p.id === j.spot) || spots[0];
@@ -1680,7 +1681,7 @@
     const fromJ = janFromJ(pick, at);
     // along the front floor directly; anywhere else through the cross-aisle (no walking through seats or walls)
     const path = j.spot != null && j.zone === 'front' && pick.zone === 'front' && j.pos[1] < janCrossV() - 0.5
-      ? [[...j.pos], ...((j.pos[0] < 3) !== (at[0] < 3) ? [...roundCart(j.pos, at[2]).reverse(), ...roundCart(at, at[2])] : []), at]
+      ? [...laneTo(j.pos, at, at[2]), at]
       : [[...j.pos], ...janToJ(j), ...fromJ];
     j.back = [...fromJ].reverse().slice(1).concat([[...L.walk_route.rear_portal_to_cross_aisle.at(-1)]]);   // from the spot to the cross-aisle
     j.backFrom = at;
@@ -1716,7 +1717,6 @@
     const z = rows[0]?.z ?? 24, head = EH * 52 / 50 + 16;   // EH is already in stage px
     const cands = [];
     for (let u = 1.1; u <= 16.5; u += 0.3) for (const v of [1.35, 1.55, 1.75]) {
-      if (u > 1.9 && u < 4.2) continue;   // the JANNY cart stands there
       const [x, y] = P(u, v, z);
       const out = Math.max(0, x0 - x, x - x1) + Math.max(0, y0 + head - y, y - y1);
       cands.push({ u, v, out });
@@ -1750,9 +1750,60 @@
     if (CORRIDOR.length) for (const v of [16.4, 17.8, 19.2]) out.push({ id: `h${v}`, zone: 'hall', u: CORRIDOR[0][0], v, z: CORRIDOR[0][2], ju: 0, jv: 0.4 });
     return out;
   }
-  // The JANNY cleaning cart (queue 128) stands on the front floor at u 2.3-3.8, v 1.2-2.0: from the foot of the aisle
-  // the way to a front spot goes round it, behind it on the seats' side.
-  const roundCart = (at, zf) => at[0] < 3 ? [[3.475, 2.4, zf], [2.1, 2.35, zf]] : [[3.475, 2.4, zf], [4.2, 2.3, zf]];
+  // ---------- the JANNY cleaning cart (queue 128, pushed since 22 Dec 2026, queue 135) ----------
+  // Owner: "janitors, people that are spawned with the mopping emote, can push it around the auditorium [...] They clean
+  // around, they push it to another area, they clean that area". It rolls along the front floor (its middle at v 1.64, 1.5 long, up
+  // to v 2.03): a janny goes to its handle, pushes it to another part of the floor, mops round it there and leaves it for
+  // the next one. Everyone else walks round it on the seats' side. three-aud.js moves the model. ?cart=0: it stands still.
+  const CART_ON = q.get('cart') !== '0' && q.get('props108') !== '0';
+  const CART_STOPS = [3.07, 5.6, 8.2, 10.8, 13.2], REACH = 1.12;
+  const cart = window.__cart = { u: 3.07, by: null, rolling: false, dir: 1, rest: 0, trips: 0 };
+  // along the front floor from a to b (without b): behind the cart where it stands between them
+  function laneTo(a, b, zf) {
+    const dir = b[0] < a[0] ? -1 : 1, lo = Math.min(a[0], b[0]), hi = Math.max(a[0], b[0]);
+    if (cart.u + 1.05 < lo || cart.u - 1.05 > hi) return [[...a]];
+    const near = dir > 0 ? Math.max(a[0], cart.u - 1.1) : Math.min(a[0], cart.u + 1.1);
+    const past = dir > 0 ? Math.min(b[0], cart.u + 1.1) : Math.max(b[0], cart.u - 1.1);
+    return [[...a], [near, 2.35, zf], [past, 2.35, zf]];
+  }
+  const roundCart = (at, zf) => laneTo([3.475, 2.4, zf], at, zf);   // from the foot of the aisle
+  function letGo() { if (cart.by) cart.by.pace = cart.by.pushing = undefined; cart.by = null; cart.rolling = false; cart.rest = performance.now() + rand(6, 14) * 1000; }
+  // true when this janny goes for the cart now
+  function takeCart(j) {
+    if (!CART_ON || cart.by || performance.now() < cart.rest || j.task || !L) return false;
+    const zf = rows[0]?.z ?? 24;
+    const others = [...jannies.values()].filter((o) => o !== j && o.zone === 'front' && !o.leaving);
+    const stops = CART_STOPS.filter((t) => Math.abs(t - cart.u) > 2 &&
+      !others.some((o) => { const p = o.path.at(-1) || o.pos; return [o.pos[0], p[0]].some((u) => u > Math.min(t, cart.u) - 2 && u < Math.max(t, cart.u) + 2); }));
+    if (!stops.length) return false;
+    const to = stops[Math.floor(Math.random() * stops.length)], dir = Math.sign(to - cart.u);
+    const grip = [cart.u - dir * REACH, 1.64, zf];
+    const onFloor = j.zone === 'front' && j.spot != null && j.pos[1] < janCrossV() - 0.5;
+    cart.by = j;
+    j.pushing = true;
+    j.mopUntil = 0;
+    j.back = null;
+    go(j, onFloor ? [...laneTo(j.pos, grip, zf), grip] : [[...j.pos], ...janToJ(j), [3.475, 2.9, zf], ...roundCart(grip, zf), grip], (x) => {
+      if (cart.by !== x) { janNext(x); return; }
+      cart.dir = dir;
+      cart.rolling = true;
+      x.pace = 0.6;
+      go(x, [[...x.pos], [to - dir * REACH, 1.64, zf]], (y) => {
+        if (cart.by === y) { cart.u = to; cart.trips++; letGo(); }
+        y.mopUntil = performance.now() + rand(10, 18) * 1000;
+        SB.faceEmote(y.em, y.emName, Math.random() < 0.5 ? 1 : -1);
+      });
+    });
+    j.zone = 'front';
+    j.spot = 'cart';
+    return true;
+  }
+  function stepCart() {
+    const j = cart.by;
+    if (!j) return;
+    if (walkers.get(j.key) !== j || j.leaving || j.task) { letGo(); return; }   // called away: it stays where it is
+    if (cart.rolling) cart.u = clamp(j.pos[0] + cart.dir * REACH, CART_STOPS[0], CART_STOPS.at(-1));
+  }
   // the points after the cross-aisle junction (the entrance route's end) to the spot, ending at it
   function janFromJ(p, at) {
     const zf = rows[0]?.z ?? 24;
@@ -1838,6 +1889,7 @@
     return el;
   }
   function stepJannies(now) {
+    stepCart();
     for (const j of jannies.values()) if (j.mopUntil && now > j.mopUntil) janNext(j);
     stepDuty(now);
   }
@@ -2078,13 +2130,13 @@
     const crossV = L.walk_route.rear_portal_to_cross_aisle.at(-1)[1];
     if (s.jan && row === rows[0] && s.zone !== 'row' && s.pos[1] < crossV - 0.5) {
       const to = [u, row.v - LEG_DV, row.z];   // round the cart when it lies between them
-      return [[...s.pos], ...((s.pos[0] < 3) !== (u < 3) ? [...roundCart(s.pos, row.z).reverse(), ...roundCart(to, row.z)] : []), to];
+      return [...laneTo(s.pos, to, row.z), to];
     }
     const pre = s.jan ? [[...s.pos], ...janToJ(s)] : [[...s.pos]];
     return [...pre, ...aisleTo(row, t.seat.block, u)];
   }
   // (on screen duty they stay at the screen: the usher shushes instead; a mod's ban escort still takes them)
-  const freeJanny = (j) => !j.leaving && !j.task && !j.queued && j.spot != null && j.seen && !dutyActive();
+  const freeJanny = (j) => !j.leaving && !j.task && !j.queued && !j.pushing && j.spot != null && j.seen && !dutyActive();
   function nearestJanny(t) {
     let best = null, bd = Infinity;
     for (const j of jannies.values()) {
@@ -5148,6 +5200,7 @@
   // Keep the frame timestamp in this document (the parent has a different time origin).
   window.worldHall.send = sendScreen;
   window.worldHall.fade = () => dimFade.level;
+  window.worldHall.cart = () => cart.u;
   window.worldHall.read = () => {
     const z = +cam.z.toFixed(4), tx = +(960-cam.x*cam.z).toFixed(2), ty = +(540-cam.y*cam.z).toFixed(2);
     return {cam:{x:(960-tx)/z, y:(540-ty)/z, z}, fade:dimFade.level, film:filmOnScreen(),

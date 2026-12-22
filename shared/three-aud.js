@@ -109,6 +109,7 @@ export async function connectAuditorium(world,q,{recovery,onAir,worldState,settl
   hole.matrixAutoUpdate=false;
   aperture.add(hole);
   renderer.compileAsync(aperture,camera).catch(()=>{});   // not in the frame the film starts
+  let trolley=null;
   const projection = new T.Matrix4(), crop = new T.Matrix4(), point = new T.Vector3();
   const pivot = new T.Matrix4();
   function cut(name) {
@@ -148,6 +149,9 @@ export async function connectAuditorium(world,q,{recovery,onAir,worldState,settl
     }
     win.DD_AUD.tunnel(!parked && world.audRoot.visible);
     api.tick();
+    // the cleaning cart rolls along the front floor (three-aud-life.js takeCart); its contact shadow goes with it
+    trolley??=root.getObjectByName('Prop108');
+    if (trolley && api.cart) trolley.position.x=api.cart()-3.07;
     // The hallway already shows through screen door 1 before the camera is in the hall: dimmed there too, no snap at the door.
     if (flight.inHall || world.audRoot.visible) world.setLights(api.fade());
     // Preserve job 50's moving projection and job 53's roster speech in B.
