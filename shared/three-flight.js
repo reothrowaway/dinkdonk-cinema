@@ -412,7 +412,7 @@ export function flightRig({url,library,hall,audUrl,lobbyRoot,stage,camera,contro
         refreshAt=performance.now()+8000;
         // Paint and load the house screen's first picture before takeoff. It used to happen as the camera entered the hall,
         // a visible stop of about 0.1 s in the doorway (queue 132, 22 Dec 2026).
-        if(!reverse){screen.paint(1/30);void prime?.([screen.panel]);}
+        if(!reverse){screen.paint();void prime?.([screen.panel]);}
         window.DD_FLY?.wide();
       }
       flight.direction=reverse?-1:1;
@@ -460,7 +460,7 @@ export function flightRig({url,library,hall,audUrl,lobbyRoot,stage,camera,contro
     flight.approach=part==='A'?tracks.approach[row-1]:null;
     doors(row,tracks,flight.guestDoor);
     walls.visible=part==='B'&&row<1260||join&&row>bothFrom&&row<=cut;
-    if(part==='B')screen.paint((row-cut)/30);
+    if(part==='B')screen.paint();
     if(t>=refreshAt){
       refreshAt=t+8000;
       screen.refresh();
