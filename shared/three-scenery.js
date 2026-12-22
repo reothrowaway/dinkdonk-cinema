@@ -163,13 +163,14 @@ export async function createScenery(gl,state,fail,room){
   }
   const whole={u0:0,v0:0,u1:1,v1:1};
   const sprites=[];
-  let used=0,anchor,groundPlane,wall,stand;
+  // hard: the picture is opaque up to a slanted edge. The canvas has no multisampling, so its shader smooths that edge.
+  let used=0,anchor,groundPlane,wall,stand,hard=false;
   function sprite(tex,x,y,w,h,z,alpha=1,plus=false,uv=whole,pose=null){
     if(!(alpha>0&&tex))return;
     const s=sprites[used++]??={};
     s.texture=tex.handle;s.x=x;s.y=y;s.w=w;s.h=h;s.z=z;
     s.alpha=alpha;s.plus=plus;s.uv=uv;s.pose=pose;s.anchor=anchor;
-    s.onFloor=groundPlane;s.wall=wall;s.stand=stand;
+    s.onFloor=groundPlane;s.wall=wall;s.stand=stand;s.hard=hard;
     queue.push(s);
   }
   function sheet(s,x,y,z,k=0,alpha=1,plus=false,pose=null){
@@ -341,13 +342,16 @@ export async function createScenery(gl,state,fail,room){
       if(s.ready){
         wall=s.surface;
         const [tl,tr,bl]=s.plane,w=tr[0]-tl[0];
+        hard=true;
         sprite(s.poster,0,0,w,bl[1]-tl[1],500,1,false,s.crop,{x:tl[0],y:tl[1],skewY:(tr[1]-tl[1])/w});
+        hard=false;
       }
     }
   }
   function television(){
     wall=3.562;
     const p=state.props;
+    hard=true;
     if(p.quad&&p.on&&p.tvYuleOn&&art.tv_yule){
       const [tl,tr,,bl]=p.quad, s=art.tv_yule;
       sheet(s,0,0,p.tvZ,p.tvYuleF||0,1,false,{x:tl[0],y:tl[1],
@@ -371,6 +375,7 @@ export async function createScenery(gl,state,fail,room){
       },3);
       mapped(tex,p.quad[0],p.quad[1],p.quad[3],p.tvZ);
     }
+    hard=false;
     wall=-.09;
     const stack=state.stickers;
     if(stack.length){
@@ -409,7 +414,9 @@ export async function createScenery(gl,state,fail,room){
       const tex=picture(paint,pollDensity);
       if(tex){
         wall=slot+.005;
+        hard=true;
         sprite(tex,0,0,223.68,134.3,1392,1,false,whole,{x:883.26,y:219.985,skewY:.5});
+        hard=false;
       }
       anchor=null;
     }

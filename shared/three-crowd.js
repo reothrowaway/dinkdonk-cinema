@@ -123,6 +123,16 @@ export async function createLobbyWorld({room,art,world,lights,attach,held,grip,f
       ${units.map((_,i)=>'if(slot=='+i+')return texture(moving['+i+'],uv);').join('\n      ')}
       return vec4(0.);
     }
+    // A picture that is opaque to its slanted edge (posters, the TV card, the open poll). quad() draws it 1.5 px larger:
+    // hold its outermost pixels there and fade by the share of each screen pixel the picture covers, as the canvas's
+    // multisampling did until 22 Dec 2026.
+    vec4 framed(int slot,vec2 dx,vec2 dy){
+      vec2 span=max(fwidth(pixel),vec2(1e-6));
+      vec2 uv=sampleAt-(pixel-clamp(pixel,0.,1.))*fwidth(sampleAt)/span;
+      vec2 cover=clamp(pixel/span+.5,0.,1.)*clamp((1.-pixel)/span+.5,0.,1.);
+      ${units.map((_,i)=>'if(slot=='+i+')return textureGrad(moving['+i+'],uv,dx,dy)*cover.x*cover.y;').join('\n      ')}
+      return vec4(0.);
+    }
     void main(){
       if(pin||item.w==3.){color=vec4(0.);return;}
       vec2 p=sampleAt*2.-1.;
@@ -137,7 +147,8 @@ export async function createLobbyWorld({room,art,world,lights,attach,held,grip,f
         faceUV+=shift*item.x/vec2(textureSize(faces,0));
       }
       vec4 c=item.y<.5 ? textureGrad(faces,faceUV,dx,dy) : item.y<1.5 ?
-        vec4(0.,0.,0.,.55*max(0.,1.-length(p))) : item.y<2.5 ? texture(props,sampleAt) : scenery((int(item.y)-3)%${units.length},sampleAt);
+        vec4(0.,0.,0.,.55*max(0.,1.-length(p))) : item.y<2.5 ? texture(props,sampleAt) : item.w==5. ?
+        framed((int(item.y)-3)%${units.length},dx,dy) : scenery((int(item.y)-3)%${units.length},sampleAt);
       c.rgb=clamp(c.rgb*gain+offsetRGB*c.a,vec3(0.),vec3(c.a));
       if(c.a*item.z<.002)discard;
       if(weatherDepth&&(item.y>${units.length+2.5}||c.a*item.z<.36))discard;
@@ -242,21 +253,23 @@ export async function createLobbyWorld({room,art,world,lights,attach,held,grip,f
   const props=await loadProps();
   const scenery=await createScenery(gl,scene,fail,room);
   const white=[1,1,1],unit={u0:0,v0:0,u1:1,v1:1},corners=[0,1,2,3];
-  let n=0,ready=0,waiting=0,people=0,stamp,base,ground,wall,directed;
+  let n=0,ready=0,waiting=0,people=0,stamp,base,ground,wall,hard,directed;
   function quad(x,y,w,h,uv,z,type,alpha,pose=null,light=white,flip=false,mirror=0,shade=1,face=null){
     if(n+4*stride>vertices.length)return;
     if(alpha<=0)return;
     const c=pose?.c??1,s=pose?.s??0,sx=pose?.sx??1,sy=pose?.sy??1;
     const ox=pose?.x??0,oy=pose?.y??0;
+    const ex=hard?1.5/Math.abs(w*sx):0,ey=hard?1.5/Math.abs(h*sy):0;
     for(const i of corners){
-      const u=i&1,v=i>>1,X=(x+w*u)*sx,Y=(y+h*v)*sy;
+      const u=(i&1)*(1+2*ex)-ex,v=(i>>1)*(1+2*ey)-ey,X=(x+w*u)*sx,Y=(y+h*v)*sy;
+      const across=u,down=v;   // u and v are wall coordinates further down
       const py=oy+X*s+Y*c+(pose?.skewY||0)*X;
       const px=ox+X*c-Y*s+(pose?.skewX||0)*Y;
       vertices[n++]=px;
       vertices[n++]=mirror?2*mirror-py:py;
-      vertices[n++]=(u!==Number(flip))?uv.u1:uv.u0;
-      vertices[n++]=v?uv.v1:uv.v0;
-      vertices[n++]=face?face.boxH/face.h:0;vertices[n++]=type;vertices[n++]=alpha;vertices[n++]=base.seatProbe?3:base.announcement?2:wall?4:ground||type===1?1:0;
+      vertices[n++]=hard?uv.u0+(uv.u1-uv.u0)*u:(u!==Number(flip))?uv.u1:uv.u0;
+      vertices[n++]=hard?uv.v0+(uv.v1-uv.v0)*v:v?uv.v1:uv.v0;
+      vertices[n++]=face?face.boxH/face.h:0;vertices[n++]=type;vertices[n++]=alpha;vertices[n++]=base.seatProbe?3:base.announcement?2:wall?(hard?5:4):ground||type===1?1:0;
       for(let j=0;j<3;j++)vertices[n++]=light[j]*shade;
       for(let j=3;j<6;j++)vertices[n++]=(light[j]||0)*shade;
       if(wall){
@@ -267,7 +280,7 @@ export async function createLobbyWorld({room,art,world,lights,attach,held,grip,f
         vertices[n++]=(350+30*(u+v)-py)/73.484692;
         vertices[n++]=v;
         vertices[n++]=px;vertices[n++]=py;
-        vertices[n++]=0;vertices[n++]=0;
+        vertices[n++]=hard?across:0;vertices[n++]=hard?down:0;
         continue;
       }
       vertices[n++]=base.at.x;
@@ -811,7 +824,7 @@ export async function createLobbyWorld({room,art,world,lights,attach,held,grip,f
     items.sort((a,b)=>b.card.solid-a.card.solid||a.card.announcement-b.card.announcement||!!a.glFeatured-!!b.glFeatured||b.card.distance-a.card.distance||a.z-b.z);
     runs.length=0;
     for(const f of items){
-      base=f.card;ground=f.onFloor;wall=f.wall;
+      base=f.card;ground=f.onFloor;wall=f.wall;hard=!!f.hard&&!!f.wall;
       if(runs.at(-1)?.solid!==base.solid)runs.push({tex:[],start:n/stride,solid:base.solid});
       // Fade a person out over the last 90 cm before crossing the lens.
       const proximity=away&&!wall?T.MathUtils.smoothstep(base.distance,.35,1.25):1;

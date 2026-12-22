@@ -173,6 +173,8 @@ export function materialLibrary(renderer,glbUrl){
       const w=crew[0].jobs<=crew[1].jobs?crew[0]:crew[1],id=++call;
       w.jobs++;calls.set(id,done);
       w.postMessage({id,url:href});
+      // A worker that never answers (its script stuck in a half-open download) must not hold the start.
+      setTimeout(()=>{if(calls.has(id))dismiss(true);},40000);
     });
   }
   async function sidecar(url,space,packed){
@@ -187,7 +189,7 @@ export function materialLibrary(renderer,glbUrl){
         const file=new URL(native,nativeBase);
         let buffer=await unpack(file.href);
         if(!buffer){
-          const res=await fetch(file,{signal:AbortSignal.timeout(15000)});
+          const res=await fetch(file,{signal:AbortSignal.timeout(30000)});
           if(!res.ok)throw Error('Missing native texture');
           buffer=await res.arrayBuffer();
         }
@@ -209,7 +211,7 @@ export function materialLibrary(renderer,glbUrl){
     }
   }
   async function upload(url,loader,space,channel,packed,repeat,root){
-    if(active>=(crewOff?3:6))await new Promise(resolve=>queue.push(resolve));
+    if(active>=(crewOff||!nativeIndex?3:6))await new Promise(resolve=>queue.push(resolve));
     active++;
     try{
       let tex=loader===png?await sidecar(url,space,packed):await loader.loadAsync(url);

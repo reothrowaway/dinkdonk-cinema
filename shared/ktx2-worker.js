@@ -5,7 +5,7 @@ import {ZSTDDecoder} from '../vendor/three/addons/libs/zstddec.module.js';
 const zstd=new ZSTDDecoder(),ready=zstd.init();
 self.onmessage=async({data:{id,url}})=>{
   try{
-    const res=await fetch(url,{signal:AbortSignal.timeout(15000)});
+    const res=await fetch(url,{signal:AbortSignal.timeout(30000)});
     if(!res.ok)throw Error('HTTP '+res.status);
     const packed=await res.arrayBuffer(),v=new DataView(packed);
     // KTX2 header: level count at 40, packing at 44 (0 none, 2 zstd), then 24 bytes per level from byte 80
