@@ -68,3 +68,12 @@ Switches for comparing: `?cut=0`, `?emotegpu=0`, `?carwarm=0`.
 - Left in the lobby's 9.6 ms: about 3.3 without the lobby at all (glow 1.3, final pass 1.5, clear and resolve), the rest spread evenly.
   Page code takes 22 % of one core at 60 fps in the lobby, 12 % in the auditorium. Next lever: lighter geometry for the wide shot
   (Astra job 107).
+- Beam dust drawn in the canvas (`shared/three-aud-dust.js`, `?dust=dom` = the 48 page elements). Endless page animations make the
+  browser composite the whole picture at its own full rate. Held film shot paced at 30 fps, share of the full-power GPU (board load x
+  clock): Edge 33 -> 20 %, board 24 -> 13 W. In the portable OBS at 30 fps, which drives the page itself, 28 -> 25 %. Same motes, paths, size and
+  brightness at a fixed clock. Not drawn in flights, free camera and T1-T3, like the page layers. No other endless animation costs
+  anything measurable in the lobby or the seated auditorium.
+- The hidden room's matrices are no longer composed every frame (not measured alone).
+- Soak, 42 minutes at 30 fps with real chat, events, director, flights, film and all three snowfalls: heap 34-56 MB, 99 programs,
+  201-203 textures, 838-841 geometries at the end, VRAM flat at 3.3-3.95 GB board-wide, no errors, longest frame 64 ms.
+- First event of a page inside OBS: longest frame 32 ms. The 150 ms hitch is Edge only.
