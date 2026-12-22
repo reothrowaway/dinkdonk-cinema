@@ -245,7 +245,10 @@ export function materialLibrary(renderer,glbUrl){
       // (perf 22 Dec 2026). A lost context reloads the page. The close detail map comes and goes, so it keeps its own.
       if((root==='lobby'||root==='aud')&&tex.isCompressedTexture)tex.onUpdate=()=>{
         tex.onUpdate=null;
+        // transfer(0) hands the memory back at once, not in one long clean-up seconds after the reveal
+        const buffers=new Set(tex.mipmaps.map(mip=>mip.data.buffer));
         for(const mip of tex.mipmaps)mip.data=released;
+        for(const b of buffers)b.transfer?.(0);
       };
       if(root==='lobby'||root==='aud')makeResident(tex,record);
       return tex;

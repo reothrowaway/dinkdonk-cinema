@@ -128,8 +128,19 @@ shader cache) varies between 8.2 and 10.7 s, before and after: it waits for shad
   All 179 textures have identical bytes and settings either way. If a worker fails, the page unpacks as before.
 - Faces get up to 24 ms per frame while the loading card covers the page, instead of 3.5 (`shared/gl-emotes.js`): 1.3 s. Unchanged after
   the reveal.
+- Because the page appears about 3 s earlier, work that used to end behind the card landed in view: one frame of 150-160 ms in OBS. The
+  hidden auditorium now seats its people a few per frame (`fillSlowly` in `shared/three-aud-life.js`; in one step when it is on screen or the
+  card is up), decoded emote frames share 8 ms per page frame (`decodeTurn` in `shared/gl-emotes.js`), the corridor is trimmed over several
+  frames, and texture memory goes back at once (`ArrayBuffer.transfer`). First 50 s after the reveal in OBS: 30 fps, longest frame 50-65 ms, the
+  same as before the night (45-67).
 - Dropped: skipping three.js's shader log round trips (no gain); compiling the lobby's shaders while its textures load (the
   graphics process does both on one thread, so the textures waited instead).
+
+## First uses in OBS
+
+Every first use on a fresh page of the branch, portable OBS at 30 fps: eight lobby events, poll, three snowfalls, 13 filters in each room, lights,
+film, T1-T3, outro, seating, six auditorium events. 61 steps, all at 30.0 fps, longest single frame 51 ms (Mirrorball). First flight 219 ms on the live
+version, 42 ms on the branch.
 
 ## The whole night in OBS
 

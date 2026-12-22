@@ -65,15 +65,21 @@ function clipAt(g,limit){
 
 // The hall's entrance corridor runs on into the lobby (to world z +2.25) for the walkers' entrance route. Trim it at
 // the lobby's door reveal while the lobby is drawn; the auditorium's own camera keeps the whole corridor.
-function stubTrim(root,worldZ){
+async function stubTrim(root,worldZ){
   root.updateMatrixWorld(true);
-  const list=[];
+  const list=[],meshes=[];
   root.traverse(o=>{
     const e=o.matrixWorld.elements;
     if(!o.isMesh||e[0]!==1||e[5]!==1||e[10]!==1||e[4]||e[8]||e[1]||e[9]||e[2]||e[6])return;
+    meshes.push([o,worldZ-e[14]]);
+  });
+  let from=performance.now();
+  for(const [o,limit] of meshes){
+    // a few milliseconds per page frame: this runs while the lobby is on screen
+    if(performance.now()-from>6){await new Promise(r=>requestAnimationFrame(r));from=performance.now();}
     const full=o.userData.fullGeometry||o.geometry;   // (three-cut.js may have its shorter copy mounted)
-    const clip=clipAt(full,worldZ-e[14]);
-    if(!clip)return;
+    const clip=clipAt(full,limit);
+    if(!clip)continue;
     let patch=null;
     if(clip.extra){
       patch=new T.Mesh(clip.extra,o.material);
@@ -82,7 +88,7 @@ function stubTrim(root,worldZ){
       o.add(patch);
     }
     list.push([o,full,clip.trimmed,patch]);
-  });
+  }
   let on=false;
   const set=value=>{
     if(value===on)return;
@@ -320,7 +326,7 @@ export function flightRig({url,library,hall,audUrl,lobbyRoot,stage,camera,contro
     }
     tracks=data;
     walls=lining(audRoot,tracks.panels,library.uniforms.down);
-    if(join)stub=stubTrim(audRoot,reveal);
+    if(join)stub=await stubTrim(audRoot,reveal);
     screen=houseScreen(hall.scene,flight.layout);
     flight.seats=screen.seats;
     // Joined: the lining, the trimmed corridor and the house screen first show in plain view. Prepare them now.

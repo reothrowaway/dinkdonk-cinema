@@ -37,6 +37,17 @@
     return null;
   }
   const loadImg = (src) => new Promise((res) => { const i = new Image(); i.onload = () => res(i); i.onerror = () => res(null); i.src = src; });
+  // Behind the loading card nobody sees a long step.
+  const covered = () => !!window.RoomLoading && !window.RoomLoading.stats.readyAt && !!document.getElementById('room-loading');
+  // Once the page shows, decoded frames share about 8 ms per page frame. The faces of a full auditorium arrive together
+  // and stopped the page for 150 ms right after the reveal (perf 22 Dec 2026).
+  let decodeMs = 0, turns = Promise.resolve();
+  const decodeTurn = () => turns = turns.then(async () => {
+    if (covered()) { decodeMs = 0; return; }
+    if (decodeMs < 8) return;
+    await new Promise(requestAnimationFrame);
+    decodeMs = 0;
+  });
   async function decodeFrames(src, type) {
     if (typeof ImageDecoder === 'undefined') return null;
     let dec;
@@ -49,6 +60,8 @@
       const out = [];
       for (let i = 0; i < count; i++) {
         const { image } = await dec.decode({ frameIndex: i });
+        await decodeTurn();
+        const from = performance.now();
         try {
           const c = document.createElement('canvas');
           c.width = image.displayWidth; c.height = image.displayHeight;
@@ -56,7 +69,7 @@
           // Chrome substitutes 100 ms for GIF delays of zero or one centisecond.
           const ms = image.duration / 1000;
           out.push({ src: c, ms: ms > 10 ? ms : 100 });
-        } finally { image.close(); }
+        } finally { image.close(); decodeMs += performance.now() - from; }
       }
       return out;
     } catch { return null; }
@@ -501,9 +514,8 @@
     }
     function drain() {
       if (dead) return;
-      // Behind the loading card nobody sees a long step: use most of the frame, so the reveal waits less for faces.
-      const covered = window.RoomLoading && !window.RoomLoading.stats.readyAt && document.getElementById('room-loading');
-      const deadline = performance.now() + (covered ? Math.max(budget, 24) : budget);
+      // Behind the loading card use most of the frame, so the reveal waits less for faces.
+      const deadline = performance.now() + (covered() ? Math.max(budget, 24) : budget);
       do {
         const { key, run } = jobs[0];
         try { if (run.next().done) jobs.shift(); }

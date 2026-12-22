@@ -4099,16 +4099,37 @@
     for (const w of [...walkers.values()]) if (!w.jan && !w.usher && !w.out && (!w.leaving || w.passStage) && !want.has(w.key)) removeWalker(w);
     for (let i = arrivals.length - 1; i >= 0; i--) if (!want.has(arrivals[i].nick.toLowerCase())) arrivals.splice(i, 1);
     const now = performance.now();
-    for (const [key, m] of want) {
-      if (walkers.has(key)) { applyPass(walkers.get(key), m.steppedOut === true); continue; }
+    const place = ([key, m]) => {
+      if (walkers.has(key)) { applyPass(walkers.get(key), m.steppedOut === true); return; }
       const queued = arrivals.find((a) => a.nick.toLowerCase() === key);
-      if (queued) { queued.seat = m.seat; queued.steppedOut = m.steppedOut === true; continue; }
-      if (m.seat && seatNow(m)) continue;
+      if (queued) { queued.seat = m.seat; queued.steppedOut = m.steppedOut === true; return; }
+      if (m.seat && seatNow(m)) return;
       arrivals.push({ ...shortMsg(m), at: now });   // waiting outside, or a seat this screen has taken already
-    }
+    };
+    if (want.size > 20 && offstage()) { fillSlowly([...want], place); return; }
+    for (const entry of want) place(entry);
     audience();
   }
-  Cinema.onRoom((ev) => {
+  // The full house arrives as one record, usually just after the lobby appeared: 135 people at once stopped the page for
+  // 150 ms (perf 22 Dec 2026). While nobody sees this room they sit down a few per frame. Room events that come in
+  // meanwhile wait their turn.
+  const offstage = () => { try { return !!parent.RoomLoading?.stats.readyAt && !parent.document.documentElement.classList.contains('hall-on'); } catch { return false; } };
+  let held = null;
+  async function fillSlowly(list, place) {
+    held = [];
+    let from = performance.now();
+    for (const entry of list) {
+      if (offstage() && performance.now() - from > 7) { await new Promise((r) => setTimeout(r, 20)); from = performance.now(); }
+      try { place(entry); } catch (error) { console.error('[auditorium] seat', error); }
+    }
+    const late = held;
+    held = null;
+    audience();
+    for (const ev of late) roomChange(ev);
+  }
+  Cinema.onRoom(roomChange);
+  function roomChange(ev) {
+    if (held) { held.push(ev); return; }
     const key = String(ev.nick || '').toLowerCase();
     switch (ev.t) {
       case 'snapshot': applySnapshot(ev); break;
@@ -4163,7 +4184,7 @@
       }
       default: break;
     }
-  });
+  }
   const pageId = Cinema.room?.page ? Cinema.room.id : Math.random().toString(36).slice(2, 8);
   if (q.get('ctl') !== '0' && location.protocol.startsWith('http')) {
     let alive = true;
