@@ -754,3 +754,20 @@ onto real walls; ripples read as ring outlines in a still - check they stay soft
     STATUS 21 Dec 2026 (Claude): Astra job 105 done, owner "Ship everywhere" -> LIVE everywhere (main 7da03140): BC7
     texture copies (2-4), scenery prepared during the shader warm-up, City view built after the room appears. First
     visit 37.2 -> 26.1 s, repeat visit 22.2 -> 13.2 s (medians, 24 matched pairs). Auditorium-first path not built.
+
+128. Owner 22 Dec 2026: try Opus 5.6 against Astra in Blender. "astra still should do the imagegen step, but then now we
+    will decide wheter you or them does tghe final blender render from that imagegen. First, think of 5 objects that
+    could be added either to the city lobby or auditorium and task astra to generate iamgegen, after that show them to me
+    and i pick". Astra job 108 makes the five concepts (pinball machine, subway entrance, cocoa cart, snowplow, janny
+    cleaning cart) in ../standby-props108. The owner picks one, then decides who builds it in Blender.
+    STATUS 22 Dec 2026 (Claude): five concepts done (Codex session 01a29ced-db94-7873-a12f-d7484f8dc331, pictures in
+    ../standby-props108/roxy3d/objects108/, notes NOTES-108-object-concepts.md there). Opus review: all PASS WITH FIXES,
+    all fixes are for the build: fit each object to the live room, pinball and plow about 20% smaller, cocoa cart about
+    30% smaller, subway narrower, janny cart clear of the front seats. Owner picked two: "let's do two, the janny cart on the auditorium and the subway entrance on the lobby scene". Claude and Astra (job 109, ../standby-astra109) each build both in Blender from the same files; the owner compares.
+    STATUS 22 Dec 2026 (Claude): both builders finished both objects (Astra: Codex session
+    01a29d25-8a16-7f53-801b-bd43dc3a13ac, ../standby-astra109/roxy3d/objects109; Claude: ../standby-props108/roxy3d/objects108,
+    comparison sheets in compare/). Blind Opus review: Astra's version is the clear winner for both. Its fixes: warmer globes and
+    stairwell, calmer orange step edges; cart moved to the open floor (concept spot) with a darker contact shadow.
+    Claude's branch astra/job108 has the page code (shared/three-props.js: baked props, hole in the paving, arrivals from the
+    left come up the stairs), tested with real chat in both rooms, uncommitted. Not done: BC7/KTX2 copies, room-cut and
+    room-wide rebuild, performance, night weathers, lights down. Owner, 22 Dec 2026: "Your both" = Claude's versions go into the rooms, with the review's fixes first.

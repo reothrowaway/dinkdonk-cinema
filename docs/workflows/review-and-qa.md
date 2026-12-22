@@ -7,10 +7,16 @@ broken?" across a finished feature or room. Neither one edits anything.
 
 **When:** once per draft or build, before the owner sees it. Skip it for plain-box blockouts the owner is steering.
 
-**Who:** a new read-only Claude agent that didn't build it. In Claude Code use the `visual-critic` agent
-(`.claude/agents/visual-critic.md`), which can only read files. Sessions that start in the parent folder need a copy in
-that folder's `.claude/agents/`. If the agent isn't listed, start a general agent on the newest Opus and tell it to read
-that file first and follow it. Claude starts the review, not Astra.
+**Who:** Astra, in a new session that didn't build it (owner, 22 Dec 2026). Claude starts it through the runner
+([astra-jobs.md](astra-jobs.md)) with a short report-only brief, and the pictures or recordings on disk. If Astra built the
+thing, a different Astra session judges it. While Codex is at 90% or more, use the read-only `visual-critic` agent
+(`.claude/agents/visual-critic.md`) instead. Sessions that start in the parent folder need a copy in that folder's
+`.claude/agents/`.
+
+**Sound and motion.** Anything with sound (events, music, videos) or timing gets the recording too, not only stills. Only
+Astra or the owner signs off sound.
+
+**Comparing two versions.** Name the files A and B, not by builder.
 
 **Give it:** the pictures (today, concept or photos, new version), the owner's exact words, the "Done when" list, what is
 already approved and must stay. **Don't give it** the builder's notes, the code, or your own opinion.
@@ -37,8 +43,8 @@ shipping. Say which points you took. Claude's own code changes get a review from
 **When:** before a big release, after several features have piled up, or when the owner asks. Small changes get the
 check in [shipping.md](shipping.md) instead.
 
-**Who:** Astra in a **new** session. For a large round, split the rooms between Astra and Claude and let the visual
-reviewer look at the stills.
+**Who:** Astra in a **new** session. For a large round, split the rooms between Astra and Claude; Astra judges
+the looks and the sound of both halves.
 
 **The brief says:**
 
