@@ -620,8 +620,19 @@ export async function createScenery(gl,state,fail,room){
     wall=0;
     lettering();television();projection();street();fixtures();menusAndBirds();
   }
+  // Only what hangs on a wall, without the crowd or the floor: posters, board, menus, TV, poll. For a view that draws
+  // the lobby scene itself while the page's own drawing is on hold.
+  function onWalls(t){
+    const list=[];
+    used=0;queue=list;stamp=t;fade=1;anchor=null;wall=stand=0;groundPlane=false;
+    const indicator=state.wc.busy?wc?.occupied:wc?.vacant;
+    if(indicator)lamp(indicator);
+    wall=0;
+    lettering();television();projection();street();fixtures();menusAndBirds();
+    return list.filter(s=>s.wall&&s.texture);
+  }
   if(gl.getError()!==gl.NO_ERROR)throw Error('scenery upload');
-  return {collect,blank,upload,stats:()=>({textures:textures.size,bytes,posters:state.signs.filter(s=>s.ready).length,
+  return {collect,onWalls,blank,upload,stats:()=>({textures:textures.size,bytes,posters:state.signs.filter(s=>s.ready).length,
     detail:[canvases.get('board')?.width,canvases.get('poll')?.width],
     menuState,placements,tvFrame,loops:loops.map(l=>[l.p.name,l.off?-1:l.frame]),
     windows:state.overlays.filter(o=>o.alpha>0).flatMap(o=>o.layers.map(p=>p.name))})};

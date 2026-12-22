@@ -6782,3 +6782,10 @@ screen door 1. He saw a drawing first, then said "You can start", and picked opt
   faded, for a view that draws the lobby scene itself. The part it shares with `draw()` moved into `live()`, unchanged.
 - Checked on a test port with real chat: the normal lobby looks the same, all three triangle cuts load, no errors.
 - Local and GitHub only. Nothing in the hosted edition or the zip calls it; they get it with the next build.
+
+## 22 Dec 2026 (Claude): wall pictures on request
+
+- `shared/three-scenery.js` `onWalls(t)`, `shared/three-crowd.js` `room.pictures(t)`: the pictures on the lobby's walls (poll, posters, menus, TV, titles)
+  with their corners in the room, for a view that draws the lobby scene itself while `holdDraw` is on.
+- Checked on a test port with real chat: the normal lobby looks the same before and after, no errors. Not seen with a poll running.
+- Local and GitHub only. Nothing in the hosted edition or the zip calls it; they get it with the next build.

@@ -291,6 +291,21 @@ export async function createLobbyWorld({room,art,world,lights,attach,held,grip,f
       vertices[n++]=face?(v*(1+face.mt)-face.mt)*face.h:0;
     }
   }
+  // The wall pictures with their corners in the room (top left, top right, bottom left, bottom right).
+  room.pictures=t=>{
+    const list=scenery.onWalls(t);
+    for(const s of list){
+      const {c=1,s:turn=0,sx=1,sy=1,x:ox=0,y:oy=0,skewX=0,skewY=0}=s.pose||{};
+      s.corners=corners.map(i=>{
+        const X=(s.x+s.w*(i&1))*sx,Y=(s.y+s.h*(i>>1))*sy;
+        const px=ox+X*c-Y*turn+skewX*Y,py=oy+X*turn+Y*c+skewY*X,d=(px-900)/60;
+        const u=s.wall<0?-s.wall:s.wall+d,v=s.wall<0?-s.wall-d:s.wall;
+        return [u,(350+30*(u+v)-py)/73.484692,v];
+      });
+    }
+    renderer.resetState();
+    return list;
+  };
   function frameUV(spec,k=0){
     const {uv}=images.get(spec);
     if(!spec.columns)return uv;
