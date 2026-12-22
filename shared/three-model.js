@@ -863,6 +863,10 @@ export async function createThreeWorld({canvas,q,fail,art,shots,traffic,sirens,w
   const propTools={library,loader,url,lights};
   const entrance=props&&!aud?await addProp('subway',{root:lobbyRoot,...propTools})
     .catch(error=>{console.warn('[three-props] no subway entrance',error);return null;}):null;
+  // (after the start: it is a small thing at the far end of the corridor)
+  let trolley=null;
+  if(props&&!aud&&q.get('cart')!=='0')setTimeout(()=>addProp('cart',{root:lobbyRoot,...propTools,lobby:true}).then(g=>{g.visible=false;trolley=g;})
+    .catch(error=>console.warn('[three-props] no lobby cart',error)),4000);
   const paving=aud?()=>0:heightField(lobbyRoot);
   const groundHeight=entrance?(x,z)=>subway.height(x,z)??paving(x,z):paving;
   if(lights)roundSnow(lobbyRoot,lights);
@@ -1106,7 +1110,7 @@ export async function createThreeWorld({canvas,q,fail,art,shots,traffic,sirens,w
     pass(scene,camera,false,0,flight?.stops,approach?'A':'',ghost,approach?flight.toHall:0);
     snow.prepare(renderer,camera,pass.roomDepth);
   }
-  return {roomDepth:pass.roomDepth,groundHeight,subway:entrance?subway:null,lights,scene,lobbyRoot,audRoot,aud,housing,uniforms,setLights,flight,get textureBytes(){return library.textureBytes;},
+  return {get trolley(){return trolley;},roomDepth:pass.roomDepth,groundHeight,subway:entrance?subway:null,lights,scene,lobbyRoot,audRoot,aud,housing,uniforms,setLights,flight,get textureBytes(){return library.textureBytes;},
     get ghost(){return ghost?pass.ghost:null;},
     get snowVisible(){return snow?.visible&&!flight?.inHall;},
     get blizzard(){return snow?.blizzard||0;},

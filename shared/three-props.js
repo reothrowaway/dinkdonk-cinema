@@ -17,6 +17,8 @@ const k=Math.min(8,Math.max(0,(STAIRS.u1-.012-x)/STAIRS.run)),i=Math.min(7,Math.
   }
 };
 const FLOORS={subway:[-4.66,-1.80,9.16,10.10,.0025],cart:[1.95,4.25,.95,2.35,.3285]};
+// Where the cart was built in the auditorium: its middle and the height of the floor there.
+const CART={u:3.07,v:1.64,y:.3265};
 
 // Cut the paving, the settled snow and the marks on it out of the stairwell. Triangles that cross its edge are split.
 function cutHole(root){
@@ -109,19 +111,29 @@ function floorMap(kind,map){
   return mesh;
 }
 
-export async function addProp(kind,{root,library,loader,url,lights}){
+// lobby: the auditorium's cart once more, for the lobby's corridor (22 Dec 2026, queue 135). It turns about its own middle: move and
+// turn the group that comes back (x = u, z = v).
+export async function addProp(kind,{root,library,loader,url,lights,lobby=false}){
   const dir=url('props108/');
   const spec=await fetch(new URL('props.json',dir),{cache:'no-store'}).then(r=>{if(!r.ok)throw Error('props108 list');return r.json();});
   const file=spec[kind];
   const [gltf,floor]=await Promise.all([loader.loadAsync(new URL(file.model,dir).href),
     new T.TextureLoader().loadAsync(new URL(file.floor,dir).href)]);
   floor.flipY=false;floor.generateMipmaps=false;floor.minFilter=T.LinearFilter;
-  const aud=kind==='cart',name=(aud?'aud-':'')+'prop108-'+kind;
-  gltf.scene.userData={baked:true,encoding:'linear sqrt',...(aud?{}:{phaseZero:true}),materials:{[name]:{...file.maps,...(aud?{finish:'cart'}:{})}}};
+  const aud=kind==='cart'&&!lobby,name=(aud?'aud-':'')+'prop108-'+kind;
+  gltf.scene.userData={baked:true,encoding:'linear sqrt',...(aud?{}:{phaseZero:true}),materials:{[name]:{...(lobby?{baseColor:file.maps.baseColor,emissive:file.maps.emissive,lightMap:file.maps.lightMap,glossy:file.maps.glossy}:file.maps),...(aud?{finish:'cart'}:{})}}};
   gltf.scene.traverse(o=>{if(o.isMesh){o.material.name=name;o.name='Prop108 '+kind;o.frustumCulled=true;}});
   await library.bind(gltf,dir.href,aud?null:lights,aud?'aud':'lobby');
   const group=new T.Group();
   group.name='Prop108';
+  if(lobby){
+    const inner=new T.Group();
+    inner.add(gltf.scene,floorMap(kind,floor));
+    inner.position.set(-CART.u,-CART.y,-CART.v);
+    group.add(inner);
+    root.add(group);
+    return group;
+  }
   group.add(gltf.scene,floorMap(kind,floor));
   const holes=aud?0:cutHole(root);
   if(!aud&&lights?.uniforms.stairwell)lights.uniforms.stairwell.value.set(-4.16,-2.7,9.29,9.97);

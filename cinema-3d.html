@@ -3912,15 +3912,61 @@
       }, 300 + n * 140);
     }
   }
+  // ---------- the lobby's JANNY cart (22 Dec 2026, queue 135; the auditorium has its own, three-aud-life.js) ----------
+  // Owner: "janitors [...] can push it around the auditorium and the lobby and clean. They clean around, they push it to
+  // another area, they clean that area". It lives in the corridor of the screen doors, on the snack bar's side of the red
+  // carpet, clear of the way to the doors. A janny goes in past the usher, pushes it to another part of the corridor, mops
+  // there, perhaps once more, and comes back to the lobby. ?cart=0: none.
+  const CART_ON = modelRoom && q.get('cart') !== '0';
+  const CART_V = 2.02, CART_REACH = 1.12, CART_STOPS = [6.9, 8.9, 10.9, 12.2];
+  const cart = window.__lobbyCart = { u: 10.9, by: null, dir: 0, trips: 0, rest: 0 };
+  function letGoCart(j) { if (cart.by === j) { cart.by = null; cart.dir = 0; cart.rest = performance.now() + rand(15, 40) * 1000; } }
+  function cartTrip(j, from) {
+    const zone = [GATE_OUT, [5.4, CART_V]];
+    cart.by = j;
+    j.spot = null;
+    j.mopping = false;
+    j.cartTrip = true;
+    const push = () => {
+      const free = CART_STOPS.filter((u) => Math.abs(u - cart.u) > 1.5), to = free[Math.floor(Math.random() * free.length)], dir = Math.sign(to - cart.u);
+      const grip = [cart.u - dir * CART_REACH, CART_V];
+      // to the handle: past the cart on the carpet's side when it stands in between
+      const round = (j.u - cart.u) * (grip[0] - cart.u) < 0 ? [{ to: [cart.u + dir * CART_REACH, 1.25] }, { to: [grip[0], 1.25] }] : [];
+      let t0 = 0;
+      const dur = rand(9, 15) * 1000;
+      return [...round, { to: grip }, { wait: 0.4, start: () => { cart.dir = dir; } }, { to: [to - dir * CART_REACH, CART_V] },
+        { call: (x) => { cart.dir = 0; if (cart.by === x) { cart.u = to; cart.trips++; } x.mopping = true; t0 = performance.now(); } },
+        { until: () => performance.now() - t0 > dur }, { call: (x) => { x.mopping = false; } }];
+    };
+    const back = [{ call: (x) => { letGoCart(x); } }, { to: [5.4, 1.5] }, { to: GATE_OUT }, { to: G }, { to: L.gateIn || G },
+      { call: (x) => { x.cartTrip = false; x.fromGate = true; janNext(x); } }];
+    j.plan = [...[...from, HUB, L.gateIn || G, G, ...zone].map((to) => ({ to })), { call: (x) => { x.plan.unshift(...push()); } },
+      { call: (x) => { if (Math.random() < 0.5) x.plan.unshift(...push()); } }, ...back];
+  }
+  function stepCart() {
+    const g = threeWorld?.trolley, j = cart.by;
+    if (j && (j.gone || j.leaving || !j.cartTrip)) letGoCart(j);
+    else if (j && cart.dir) cart.u = clamp(j.u + cart.dir * CART_REACH, CART_STOPS[0], CART_STOPS.at(-1));
+    if (!g) return;
+    g.visible = CART_ON;
+    if (g.position.x !== cart.u) g.position.set(cart.u, 0, CART_V);
+  }
   // to a free spot (via the hub, like the old janitor), mop it, then the next one
   function janNext(j) {
     if (j.gone) return;
     if (performance.now() - j.lastMsg > JAN_IDLE) { janLeave(j); return; }
+    if (CART_ON && threeWorld?.trolley && !cart.by && performance.now() > cart.rest && L === LAYOUTS[3] && Math.random() < 0.45) {
+      const from = j.spot == null ? (j.fromGate ? [] : [G, L.gateIn || G]) : JAN_SPOTS[j.spot].route;
+      j.fromGate = false;
+      cartTrip(j, from);
+      return;
+    }
     const taken = new Set([...jannies.values()].filter((o) => o !== j && !o.gone).map((o) => o.spot));
     const free = JAN_SPOTS.map((_, i) => i).filter((i) => i !== j.spot && !taken.has(i));
     const next = free.length ? free[Math.floor(Math.random() * free.length)] : j.spot ?? 0;
     const s = JAN_SPOTS[next];
-    const from = j.spot == null ? [G, L.gateIn || G] : JAN_SPOTS[j.spot].route;
+    const from = j.spot == null ? (j.fromGate ? [] : [G, L.gateIn || G]) : JAN_SPOTS[j.spot].route;
+    j.fromGate = false;
     j.spot = next;
     j.mopping = false;
     const dur = rand(10, 18) * 1000;
@@ -3943,6 +3989,7 @@
 
   function stepJanitor(dt) {
     stepMopper(dt);
+    stepCart();
     if (!janitor) return;
     const j = janitor;
     j.t += dt;
@@ -7279,7 +7326,7 @@ void main() {
     say(w, w.lines.shift());
   }
   // someone alone with something to say can go and tell a janitor: the old penguin (?janitor=always) or a mopping janny
-  const janTarget = () => mopper || [...jannies.values()].find((j) => j.mopping && !j.leaving && !j.gone) || null;
+  const janTarget = () => mopper || [...jannies.values()].find((j) => j.mopping && !j.cartTrip && !j.leaving && !j.gone) || null;
   const groupCenter = (g) => (g.janitor && g.jan && !g.jan.gone ? [g.jan.u, g.jan.v] : g.center || [0, 0]);
   function slotOf(g, w) {
     const [cu, cv] = groupCenter(g);
