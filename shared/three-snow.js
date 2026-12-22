@@ -250,6 +250,7 @@ function packedSnow(lights,wind){
       }`,
     fragmentShader:nightShader+`
       uniform float wind,blizzard;
+      uniform vec4 stairwell;
       varying vec3 slope;
       varying float rut,bank,cover,pushed;
       void main(){
@@ -288,7 +289,8 @@ function packedSnow(lights,wind){
         vec2 flow=vec2(p.x-.84*wind,p.y+.065*sin(2.6*p.x+.38*wind));
         float veil=aggregate(flow*vec2(.81,9.))+.39*aggregate(flow*vec2(3.,43.));
         color+=vec3(1.05,1.19,1.56)*smoothstep(.21,.56,veil);
-        if(cover<=0.)discard;
+        // (stairwell: the subway entrance's opening, three-props.js; no storm snow lies across the steps)
+        if(cover<=0.||site.x>stairwell.x&&site.x<stairwell.y&&site.z>stairwell.z&&site.z<stairwell.w)discard;
         gl_FragColor=vec4(color*${LIT},blizzard*cover);
       }`
   }));

@@ -158,7 +158,7 @@ node standby-server.js    # serves this folder on http://127.0.0.1:18770; STANDB
 | `control.html` | Control panel (scene, director, commands) |
 | `shared/` | `core.js` (stage, chat, emotes), `cinema.js` (walkers), `live.js`, `room.js`, `settings.js`, `emote-facing.json` |
 | `standby-server.js`, `obs-bridge.js`, `dinkdonk.js`, `lan-proxy.js` | Local server, film pin through obs-websocket, dinkdonk.mov data, view-only proxy |
-| `package/` | Zip build. `art.js` lists the art the pages load; `three-v1.sha256` (373 files) and `native-bc7.sha256` (180) verify it |
+| `package/` | Zip build. `art.js` lists the art the pages load; `three-v1.sha256` (388 files) and `native-bc7.sha256` (180) verify it |
 | `web/` | Hosted edition, https://2-29-56-208.sslip.io ([web/README.md](web/README.md)) |
 | `roxy3d/` | Art, briefs, notes, Blender sources, tools. Keep the folder name, scripts depend on it |
 | `intro-dinkdonk/`, `concepts/`, `hall-*.html`, other `cinema-*.html`, `0*-*.html` | Intro video, side projects, earlier concepts (not live) |

@@ -12,6 +12,7 @@ Open `cinema-3d.html?everyone=1` with the local server. The same browser source 
 | `shared/three-crowd.js`, `three-faces.js`, `gl-lobby-emotes.js` | People, emote frames and carried items |
 | `shared/three-scenery.js`, `three-poll.js` | Moving props, lit surfaces, snow actors and poll cloth |
 | `shared/three-traffic.js`, `three-snow.js`, `three-winter.js` | Street traffic, weather and holiday details |
+| `shared/three-props.js` | Props baked after the room models: the d.gg SUBWAY entrance (lobby) and the JANNY cart (auditorium), `roxy3d/three/props108/`. `?props108=0` leaves them out |
 | `shared/three-flight.js`, `flight-paths/fly-3.js` | Continuous camera travel between the lobby and auditorium, through screen door 1 without a cut (21 Dec 2026; `?flyjoin=0` for the old dip to black) |
 | `shared/room.js`, `shared/cinema.js` | Shared arrivals, roster and chat behavior |
 

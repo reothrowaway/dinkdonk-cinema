@@ -2700,7 +2700,7 @@
         // from the left they come up out of the d.gg subway (queue 128): unseen in the passage, up the steps, then in
         const { bottom, mouth } = threeWorld.subway;
         [w.u, w.v] = bottom;
-        w.plan = [{ wait: 0.9 * k }, { to: mouth }, ...walkIn];
+        w.plan = [{ wait: 0.9 * k }, { to: mouth, stairs: true }, { to: [-1.3, lane] }, ...walkIn];
       }
     }
     walkers.set(key, w);
@@ -3953,6 +3953,7 @@
     const no = (why) => { walkStats.why[why] = (walkStats.why[why] || 0) + dt; return false; };
     if (!WALKFIX || !publicWalk || L !== LAYOUTS[3]) return false;
     if (w.inQueue) return no('queue');
+    if (w.plan?.[0]?.stairs) return no('stairs');   // one behind the other up the subway steps
     if (w.thruZ) return no('door');
     if ((w.dodgeOff || 0) > 0.5) return no('far');
     const anchors = routeObstacles ? { layout: 3, obstacles: routeObstacles } : { layout: 3 };

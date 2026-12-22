@@ -199,6 +199,13 @@ export const auditoriumLight=`
        base*=vec3(.72,.084,.047);
      #endif
    }
+   #ifdef FINISH_cart
+     // The cleaning cart's yellow and red (queue 128): the tone curve pales strong colors, its greys stay as they are.
+     float most=max(base.r,max(base.g,base.b)),least=min(base.r,min(base.g,base.b));
+     float strong=smoothstep(.72,.93,1.-least/max(most,.0001));
+float yellow=strong*smoothstep(.22,.42,base.g/max(base.r,.0001));
+     base=mix(base,vec3(base.r*.92,base.g*1.17,base.b-.21*base.r),yellow);
+   #endif
    float peak=max(glow.r,max(glow.g,glow.b));
    houseMask=max(houseMask,smoothstep(1.2,3.,peak));
    return base+glow;

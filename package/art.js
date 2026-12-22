@@ -75,7 +75,14 @@ function threeArtFiles(standby, fail = message => { throw Error(message); }) {
   if (!files.has(index)) fail('Missing 3D texture index');
   const {version, maps} = JSON.parse(fs.readFileSync(path.join(standby, index), 'utf8'));
   const hashes = new Map(lines.map(line => [line.slice(66), line.slice(0, 64)]));
-  if (version !== 1 || Object.keys(maps).length !== 179 || files.size !== 373 ||
+  // The subway entrance and the cleaning cart (queue 128): plain PNG maps, listed by their own props.json.
+  const props = 'roxy3d/three/props108/', list = props + 'props.json';
+  const wanted = files.has(list) ? Object.values(JSON.parse(fs.readFileSync(path.join(standby, list), 'utf8')))
+    .flatMap(p => [p.model, p.floor, ...Object.values(p.maps).flatMap(m => typeof m === 'string' ? m : Object.values(m))]) : [];
+  const have = [...files].filter(f => f.startsWith(props));
+  if (!wanted.length || have.length !== new Set(wanted).size + 1 || wanted.some(f => !files.has(props + f)))
+    fail('Incomplete props108 list');
+  if (version !== 1 || Object.keys(maps).length !== 179 || files.size - have.length !== 373 ||
       !files.has('roxy3d/three/p93a/panes.png') ||
       Object.keys(maps).filter(key => key.startsWith('buddy80/')).length !== 4 ||
       !files.has('roxy3d/three/route/camera.bin') || !files.has('roxy3d/three/route/travel.json') ||

@@ -6697,3 +6697,17 @@ screen door 1. He saw a drawing first, then said "You can start", and picked opt
 - Shipped: main 5ffc40cb (backups/review-22dec2026/, the first batch's in -part1), hosted deployed and all 1,754 files match by SHA-256,
   zip rebuilt (sha256 8e2c6801f0d4c67e...) and smoke-tested from a fresh extraction on 18776 (chatters come through the lobby and sit
   down, no errors). 18770 was off. Not tested in the owner's OBS.
+
+## 22 Dec 2026 - Claude: subway entrance and janny cart (queue 128)
+
+- Owner's test of who models better: Astra made five ImageGen concepts (job 108), Claude and Astra (job 109) each built the two the owner
+  picked, the owner chose Claude's. New role split in `AGENTS.md`: Claude models, Astra judges looks and sound.
+- Lobby: a d.gg SUBWAY entrance in front of Video Rental, with a real opening in the sidewalk. Chatters who used to walk in from the
+  left come up its stairs. Auditorium: a JANNY cleaning cart on the front floor by the red EXIT door; jannies walk round it.
+- How it is built, baked and rebuilt: `roxy3d/NOTES-128-subway-and-cart.md`. `?props108=0` leaves both out.
+- Checked: real chat in both rooms, Snow, Snowstorm, Blizzard, City view, lights up and down. Astra: cart PASS (job 110), subway FIX then
+  PASS (job 111, Codex session in `objects108/log`). Independent code review: seven findings fixed (single file on the stairs, jannies
+  through the cart, warm-up, caching). `room-cut.bin` and `room-wide.bin` rebuilt.
+- GPU per frame, objects shown / hidden in the same page at 2560x1440, uncapped: lobby 9.7 / 9.8 ms, auditorium 8.9 / 8.8 ms, so no
+  measurable cost. About 130 MB more graphics memory (PNG maps; KTX-Software isn't on this PC).
+- Seen, not changed: when Destiny.gg's emote stylesheet misses the first load, emotes look stretched until the page's 30 s retry.

@@ -9,7 +9,7 @@
 import * as T from 'three';
 
 // Parts that open, move, fade or come and go. They neither get cut nor hide anything.
-const LOOSE=/^(DoorL|DoorR|Screen$|Corridor trim|Marquee|Screen\d|WC|Stall|Curtains?|Projector|Poll|LivingWindows|Bus|Car|CafeLamp|RoomCamera|BlizzardRoad|Cloud shell|Corridor|CanopySnow|CanopyDrift|WinterCanopy|SillLamps|CanopyLenses|DoorTrim|Doors$|City |Snowfall)/;
+const LOOSE=/^(Prop108|DoorL|DoorR|Screen$|Corridor trim|Marquee|Screen\d|WC|Stall|Curtains?|Projector|Poll|LivingWindows|Bus|Car|CafeLamp|RoomCamera|BlizzardRoad|Cloud shell|Corridor|CanopySnow|CanopyDrift|WinterCanopy|SillLamps|CanopyLenses|DoorTrim|Doors$|City |Snowfall)/;
 
 // The triangles a view starts from: City view has taken the backdrop off (three-city.js).
 export const indexOf=(o,room)=>{

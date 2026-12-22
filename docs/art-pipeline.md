@@ -5,7 +5,7 @@ How art is designed, reviewed and approved: [workflows/design.md](workflows/desi
 
 ## The 3D pack
 
-`cinema-3d.html` uses the 373 files in `package/three-v1.sha256`, plus BC7 copies of its textures in
+`cinema-3d.html` uses the 388 files in `package/three-v1.sha256`, plus BC7 copies of its textures in
 `package/native-bc7.sha256` (180 files in `roxy3d/native105/`). The lobby GLB is in Git LFS. Both builds verify those files
 plus the support paths listed by `package/art.js`: sprite sheets, camera tracks and layout files that came from the 2D
 packs. Keep all of them byte-exact and under their original names.

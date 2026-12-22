@@ -1,0 +1,28 @@
+{
+ "cart": {
+  "model": "cart-77d5ea28fa6a.glb",
+  "maps": {
+   "baseColor": "cart-base-681be1e0d3a1.png",
+   "emissive": "cart-emit-2972ce7a10c8.png",
+   "lightMap": "cart-light-03be6b8610a8.png",
+   "glossy": "cart-gloss-e565022ee3c9.png",
+   "down": {
+    "baseColor": "cart-base-681be1e0d3a1.png",
+    "emissive": "cart-emit-2972ce7a10c8.png",
+    "lightMap": "cart-down-light-2c4073c5ce47.png",
+    "glossy": "cart-down-gloss-19957789b454.png"
+   }
+  },
+  "floor": "cart-floor-5b5e9f9a22c0.png"
+ },
+ "subway": {
+  "model": "subway-cb62898b5b7f.glb",
+  "maps": {
+   "baseColor": "subway-base-3fa27fd3f6e1.png",
+   "emissive": "subway-emit-4fd8621aa12b.png",
+   "lightMap": "subway-light-a21e58fe6b01.png",
+   "glossy": "subway-gloss-5cbb655e4638.png"
+  },
+  "floor": "subway-floor-368e49f2e06e.png"
+ }
+}

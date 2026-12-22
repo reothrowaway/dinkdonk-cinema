@@ -6,7 +6,7 @@
 import * as T from 'three';
 
 // Stairwell in lobby coordinates: open end at u1, steps going down towards u0, the passage under the paving behind it.
-const STAIRS={u0:-4.11,u1:-2.70,v0:9.34,v1:9.92,run:.162,drop:[0,.05,.1,.155,.215,.3,.41,.53,.65],passage:.75};
+const STAIRS={u0:-4.11,u1:-2.70,v0:9.34,v1:9.92,run:.162,drop:[0,.07,.16,.265,.375,.485,.595,.7,.8],passage:.75};
 export const subway={
   mouth:[-2.42,9.66],bottom:[-4.62,9.63],
   // Height of the steps under a point, or null outside the stairwell.
@@ -111,19 +111,20 @@ function floorMap(kind,map){
 
 export async function addProp(kind,{root,library,loader,url,lights}){
   const dir=url('props108/');
-  const spec=await fetch(new URL('props.json',dir)).then(r=>{if(!r.ok)throw Error('props108 list');return r.json();});
+  const spec=await fetch(new URL('props.json',dir),{cache:'no-store'}).then(r=>{if(!r.ok)throw Error('props108 list');return r.json();});
   const file=spec[kind];
   const [gltf,floor]=await Promise.all([loader.loadAsync(new URL(file.model,dir).href),
     new T.TextureLoader().loadAsync(new URL(file.floor,dir).href)]);
   floor.flipY=false;floor.generateMipmaps=false;floor.minFilter=T.LinearFilter;
   const aud=kind==='cart',name=(aud?'aud-':'')+'prop108-'+kind;
-  gltf.scene.userData={baked:true,encoding:'linear sqrt',...(aud?{}:{phaseZero:true}),materials:{[name]:file.maps}};
+  gltf.scene.userData={baked:true,encoding:'linear sqrt',...(aud?{}:{phaseZero:true}),materials:{[name]:{...file.maps,...(aud?{finish:'cart'}:{})}}};
   gltf.scene.traverse(o=>{if(o.isMesh){o.material.name=name;o.name='Prop108 '+kind;o.frustumCulled=true;}});
   await library.bind(gltf,dir.href,aud?null:lights,aud?'aud':'lobby');
   const group=new T.Group();
   group.name='Prop108';
   group.add(gltf.scene,floorMap(kind,floor));
   const holes=aud?0:cutHole(root);
+  if(!aud&&lights?.uniforms.stairwell)lights.uniforms.stairwell.value.set(-4.16,-2.7,9.29,9.97);
   root.add(group);
   console.info('[three-props]',kind,holes?holes+' paving triangles cut':'');
   return group;

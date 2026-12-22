@@ -1717,6 +1717,7 @@
     const z = rows[0]?.z ?? 24, head = EH * 52 / 50 + 16;   // EH is already in stage px
     const cands = [];
     for (let u = 1.1; u <= 16.5; u += 0.3) for (const v of [1.35, 1.55, 1.75]) {
+      if (u > 1.9 && u < 4.2) continue;   // the JANNY cart stands there
       const [x, y] = P(u, v, z);
       const out = Math.max(0, x0 - x, x - x1) + Math.max(0, y0 + head - y, y - y1);
       cands.push({ u, v, out });
@@ -1948,7 +1949,10 @@
   function visitPath(s, t) {
     const row = t.seat.row, u = besideU(t);
     const crossV = L.walk_route.rear_portal_to_cross_aisle.at(-1)[1];
-    if (s.jan && row === rows[0] && s.zone !== 'row' && s.pos[1] < crossV - 0.5) return [[...s.pos], [u, row.v - LEG_DV, row.z]];
+    if (s.jan && row === rows[0] && s.zone !== 'row' && s.pos[1] < crossV - 0.5) {
+      const to = [u, row.v - LEG_DV, row.z];   // round the cart when it lies between them
+      return [[...s.pos], ...((s.pos[0] < 3) !== (u < 3) ? [...roundCart(s.pos, row.z).reverse(), ...roundCart(to, row.z)] : []), to];
+    }
     const pre = s.jan ? [[...s.pos], ...janToJ(s)] : [[...s.pos]];
     return [...pre, ...aisleTo(row, t.seat.block, u)];
   }

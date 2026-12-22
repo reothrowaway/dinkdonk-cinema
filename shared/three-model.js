@@ -749,6 +749,7 @@ export async function createThreeWorld({canvas,q,fail,art,shots,traffic,sirens,w
   const lights=!aud&&!preview?lobbyLights(lobbyRoot,q,art):null;
   if(lights){
     lights.uniforms.blizzard={value:0};
+    lights.uniforms.stairwell={value:new T.Vector4(9,9,9,9)};
     lights.uniforms.snowLattice=snowLattice;
     const map=await retryAsset(()=>new T.TextureLoader().loadAsync(url('p72/practicals.png').href));
     map.flipY=false;
@@ -944,7 +945,7 @@ export async function createThreeWorld({canvas,q,fail,art,shots,traffic,sirens,w
   const flight=aud||preview?null:flightRig({url,library,hall,audUrl,lobbyRoot,stage,camera,controls,split:splitDetail,
     prime:q.get('hallwarm')!=='0'?prime:null});
   // The cleaning cart joins the hall once the hall has its own materials (bind() goes over everything in it).
-  if(props)(async()=>{
+  const cartReady=!props?null:(async()=>{
     while(!aud&&!flight?.hallReady&&!lost){if(!flight)return;await new Promise(r=>setTimeout(r,300));}
     if(!lost)await addProp('cart',{root:audRoot.getObjectByName('audRoot')||audRoot,...propTools});   // the hall's own coordinates
   })().catch(error=>console.warn('[three-props] no cleaning cart',error));
@@ -955,6 +956,7 @@ export async function createThreeWorld({canvas,q,fail,art,shots,traffic,sirens,w
     const later=ms=>new Promise(r=>setTimeout(r,ms));
     while(!flight.hallReady&&!lost)await later(500);
     await later(3000);
+    await cartReady;
     try{
       if(lost)return;
       await pass.warm(scene,camera,audRoot);
