@@ -90,27 +90,31 @@ Switches for comparing: `?cut=0`, `?emotegpu=0`, `?carwarm=0`.
   hiding the parked room's page layers (none).
 - Curved CRT (+8 ms) and Neon rain (+6 ms) stay the heaviest filters. In CRT the lens bend costs about 5 ms. The look needs
   it, so it stays. Both are off by default.
-
-## Whole-scene check after round 2 (branch)
-
-| Moment | GPU ms before the night | Round 1 (live) | Round 2 (branch) |
-|---|---:|---:|---:|
-| Lobby wide, Snow / Snowstorm / Blizzard | 12.1 / 12.4 / 18.1 | 9.6 / 9.8 / 13.9 | 9.2 / 9.6 / 11.8 |
-| Lobby close, Blizzard | 13.5 | 11.3 | 9.4 |
-| City view, Snow / Blizzard | 9.3 / 11.5 | 9.1 / 11.3 | 8.1 / 9.8 |
-| City back to the lobby, Blizzard | 16.1 | 15.3 | 12.2 |
-| Flight to the auditorium | 6.3-6.6 | 4.9-5.9 | 4.9-5.2 |
-| Auditorium film push / pull-out | 20.1 / 21.6 | 6.2 / 8.0 | 6.6 / 7.5 |
-| Curved CRT / Neon rain | 20.5 / 18.7 | 17.4 / 15.8 | 17.0 / 15.2 |
-
-No console errors in any section. Lobby and auditorium events are within run-to-run noise of round 1.
-
 - The canvas itself no longer runs 4x multisampling (`?aa=1` = as before). The room is smoothed in its own HDR buffer before it gets
-  there. The only hard edge drawn after that was the film cut-out, which now smooths its edge in its shader. Snow 9.2 -> 8.85 ms,
-  Blizzard 10.8 -> 9.9, auditorium 0.1-0.3 less, about 120 MB less graphics memory by size. One frozen frame drawn both ways, crowd and flakes included:
-  0.02-0.1 % of the pixels differ by more than 4 levels in Snow, close up, auditorium, film and T3, 0.1 % in Blizzard.
+  there. Snow 9.2 -> 8.85 ms, Blizzard 10.8 -> 9.9, auditorium 0.1-0.3 less, about 120 MB less graphics memory by size. The hard slanted
+  edges drawn after the room now smooth themselves by exact pixel coverage: the film cut-out (`shared/three-aud.js`), posters, the TV
+  and the open poll picture (`framed()` in `shared/three-crowd.js`). **A new opaque picture on a wall needs `hard=true` around its
+  `sprite()` call in `shared/three-scenery.js`.** One frozen frame drawn both ways, crowd and flakes included, before the picture edges were
+  fixed: 0.01-0.1 % of the pixels differ by more than 4 levels. Close stills of poster, TV and poll look like the old ones.
+- Room textures drop their unpacked copy in RAM after the upload (`tex.onUpdate` in `shared/three-materials.js`): page process
+  2,380 -> 1,160 MB.
+- Dropped: drawing the marquee front solid while it isn't fading (no gain, one compile hitch).
 
-- Room textures drop their unpacked copy in RAM after the upload (`tex.onUpdate` in `shared/three-materials.js`): page process 2,380 -> 1,160 MB.
+## Whole-scene check of the final branch
+
+| Moment | GPU ms before the night | Round 1 (live) | Branch |
+|---|---:|---:|---:|
+| Lobby wide, Snow / Snowstorm / Blizzard | 12.1 / 12.4 / 18.1 | 9.6 / 9.8 / 13.9 | 8.8 / 9.1 / 10.3 |
+| Lobby close, Blizzard | 13.5 | 11.3 | 8.5 |
+| City view, Snow / Blizzard | 9.3 / 11.5 | 9.1 / 11.3 | 7.6 / 8.6 |
+| City back to the lobby, Blizzard | 16.1 | 15.3 | 11.0 |
+| Lobby events (eight) | 8.4-11.5 | 7.8-10.1 | 7.3-8.8 |
+| Flight to the auditorium | 6.3-6.6 | 4.9-5.9 | 4.8-5.0 |
+| Auditorium film push / pull-out | 20.1 / 21.6 | 6.2 / 8.0 | 6.3 / 6.9 |
+| Auditorium events (six) | 7.3-9.0 | 6.2-8.3 | 6.2-7.3 |
+| Curved CRT / Neon rain | 20.5 / 18.7 | 17.4 / 15.8 | 16.6 / 14.8 |
+
+91 cases, no console errors. The auditorium flips between two GPU speeds (4.4 and 6.0 ms, before 4.7 and 6.3) from run to run in every version.
 
 ## Start of the page (branch)
 
