@@ -77,3 +77,30 @@ Switches for comparing: `?cut=0`, `?emotegpu=0`, `?carwarm=0`.
 - Soak, 42 minutes at 30 fps with real chat, events, director, flights, film and all three snowfalls: heap 34-56 MB, 99 programs,
   201-203 textures, 838-841 geometries at the end, VRAM flat at 3.3-3.95 GB board-wide, no errors, longest frame 64 ms.
 - First event of a page inside OBS: longest frame 32 ms. The 150 ms hitch is Edge only.
+- Full Blizzard: surfaces wholly under the drifts skip their shading (`buried` in `shared/three-materials.js`). 13.6 -> 12.2 ms,
+  pixel-identical.
+- The storm's noise comes from a woven texture made once at start (`weave` in `shared/three-snow.js`) instead of hashes per pixel, for snow, winter
+  and City shaders. Blizzard 12.2 -> 11.0 ms, City 8.15 -> 8.1 in Snow and 10.2 -> 9.8 in Blizzard. Looks the same. Only the finest grain differs, beyond
+  1,024 cells from the origin.
+- Astra job 107 merged (`shared/room-wide.bin`, `?lod=0` = off): the wide shot leaves out triangles that no pixel sample touches. Lobby cut
+  2.48 -> 1.32 million, auditorium 0.57 -> 0.29. My repeat, three alternating pairs: Snow 9.45 -> 9.2 ms, Blizzard 10.95 -> 10.65. Frozen frames differ no more
+  than two frames of the same version do. +14 MB graphics memory. Works at 2560x1440 and 1920x1080 only, elsewhere the normal cut stays.
+  **After a model or shader change run `room-cut.mjs`, then `room-wide.mjs`.**
+- Dropped: glow passes merged into one (0.1-0.2 ms); contact shadow in the auditorium without the matrix (no measurable gain);
+  hiding the parked room's page layers (none).
+- Curved CRT (+8 ms) and Neon rain (+6 ms) stay the heaviest filters. In CRT the lens bend costs about 5 ms. The look needs
+  it, so it stays. Both are off by default.
+
+## Whole-scene check after round 2 (branch)
+
+| Moment | GPU ms before the night | Round 1 (live) | Round 2 (branch) |
+|---|---:|---:|---:|
+| Lobby wide, Snow / Snowstorm / Blizzard | 12.1 / 12.4 / 18.1 | 9.6 / 9.8 / 13.9 | 9.2 / 9.6 / 11.8 |
+| Lobby close, Blizzard | 13.5 | 11.3 | 9.4 |
+| City view, Snow / Blizzard | 9.3 / 11.5 | 9.1 / 11.3 | 8.1 / 9.8 |
+| City back to the lobby, Blizzard | 16.1 | 15.3 | 12.2 |
+| Flight to the auditorium | 6.3-6.6 | 4.9-5.9 | 4.9-5.2 |
+| Auditorium film push / pull-out | 20.1 / 21.6 | 6.2 / 8.0 | 6.6 / 7.5 |
+| Curved CRT / Neon rain | 20.5 / 18.7 | 17.4 / 15.8 | 17.0 / 15.2 |
+
+No console errors in any section. Lobby and auditorium events are within run-to-run noise of round 1.
