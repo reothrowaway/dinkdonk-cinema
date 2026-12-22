@@ -611,10 +611,12 @@ function splitDetail(o,parent,name,inside){
   const g=o.geometry,idx=g.index,p=g.attributes.position;
   if(!idx)return;
   const selected=[];
-  const match=i=>inside(p.getX(i),p.getY(i),p.getZ(i));
+  // Corners are shared by several triangles: ask once for each (1 inside, 2 outside).
+  const known=new Uint8Array(p.count),corners=idx.array;
+  const match=i=>(known[i]||(known[i]=inside(p.getX(i),p.getY(i),p.getZ(i))?1:2))===1;
   let n=0,fixed;
   for(let i=0;i<idx.count;i+=3){
-    const a=idx.getX(i),b=idx.getX(i+1),c=idx.getX(i+2);
+    const a=corners[i],b=corners[i+1],c=corners[i+2];
     if(match(a)&&match(b)&&match(c)){
       fixed??=idx.array.slice();
       selected.push(a,b,c);
