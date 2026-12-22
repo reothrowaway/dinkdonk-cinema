@@ -6775,3 +6775,10 @@ screen door 1. He saw a drawing first, then said "You can start", and picked opt
   what the other left and makes its own.
 - Checked on a test port with real chat, both rooms, hook on and off again: no errors.
 - Local and GitHub only. Nothing in the hosted edition or the zip sets the hook, so they behave the same; they get it with the next build.
+
+## 22 Dec 2026 (Claude): lobby scene can be advanced without drawing it
+
+- `shared/three-model.js`: `advance(t)` moves traffic, doors, snow and lights while `holdDraw` is on, with whole meshes and the front not
+  faded, for a view that draws the lobby scene itself. The part it shares with `draw()` moved into `live()`, unchanged.
+- Checked on a test port with real chat: the normal lobby looks the same, all three triangle cuts load, no errors.
+- Local and GitHub only. Nothing in the hosted edition or the zip calls it; they get it with the next build.

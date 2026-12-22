@@ -1042,6 +1042,28 @@ export async function createThreeWorld({canvas,q,fail,art,shots,traffic,sirens,w
     scene.matrixWorldAutoUpdate=false;
     for(const o of scene.children)if(o.visible)o.updateMatrixWorld();
   }
+  // Everything on the street and in the lobby that moves by itself, for this moment.
+  function live(t,h,opacity,approach){
+    winter?.(h,opacity,flight?.row);
+    stepDoors(approach);driveTraffic?.(t,approach);snow.update(t,h,approach?camera.position.z:null);
+    if(opacity===previousFade)return;
+    for(const part of canopyLights)part.visible=opacity>.35;
+    for(const [m,base] of fade){
+      m.opacity=base*opacity;
+      if(m.uniforms?.alpha)m.uniforms.alpha.value=m.opacity;
+      m.depthWrite=m.opacity>=1;
+    }
+    previousFade=opacity;
+  }
+  // For a view that draws the lobby scene itself while holdDraw is on: whole meshes, the front not faded.
+  function advance(t){
+    if(lost||aud||preview)return;
+    cuts.lobby?.set(false);cuts.city?.set(false);
+    lights?.update(t,camera);
+    live(t,canvas.height,1);
+    ghost=null;if(marquee)marquee.visible=true;
+    lobbyRoot.updateMatrixWorld();
+  }
   let sized=false;
   function draw(cam,scale,t){
     if(lost)return;
@@ -1074,17 +1096,7 @@ export async function createThreeWorld({canvas,q,fail,art,shots,traffic,sirens,w
     }
     const approach=flight?.approach;
     const opacity=approach||controls.manual?1:cam.mqa??1;
-    winter?.(h,opacity,flight?.row);
-    stepDoors(approach);driveTraffic?.(t,approach);snow.update(t,h,approach?camera.position.z:null);
-    if(opacity!==previousFade){
-      for(const part of canopyLights)part.visible=opacity>.35;
-      for(const [m,base] of fade){
-        m.opacity=base*opacity;
-        if(m.uniforms?.alpha)m.uniforms.alpha.value=m.opacity;
-        m.depthWrite=m.opacity>=1;
-      }
-      previousFade=opacity;
-    }
+    live(t,h,opacity,approach);
     ghost=null;
     if(marqueeGhost){
       marquee.visible=opacity>0;
@@ -1099,5 +1111,5 @@ export async function createThreeWorld({canvas,q,fail,art,shots,traffic,sirens,w
     get snowVisible(){return snow?.visible&&!flight?.inHall;},
     get blizzard(){return snow?.blizzard||0;},
     drawSnow(){snow.draw(renderer,camera);},
-    camera,renderer,controls,draw,hallWarm,cuts,warm:pass.warm&&warm,update:flight?.update??controls?.update,get lost(){return lost;}};
+    camera,renderer,controls,draw,advance,hallWarm,cuts,warm:pass.warm&&warm,update:flight?.update??controls?.update,get lost(){return lost;}};
 }
