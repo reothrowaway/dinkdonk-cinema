@@ -61,8 +61,10 @@ function weave(renderer){
   quad.geometry.dispose();quad.material.dispose();
   snowLattice.value=target.texture;
 }
-export const windCarving=`uniform highp sampler2D snowLattice;
+export const wovenRelief=`uniform highp sampler2D snowLattice;
 ${woven}
+`;
+export const windCarving=`${wovenRelief}
   uniform float blizzard;
   const float snowLit=${LIT};
   // Bare oval at the footing. The split wind deposits a tapering

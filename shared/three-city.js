@@ -1,6 +1,6 @@
 // Queue 109 · Blue Hour. All coordinates share the lobby's X / height / Z axes.
 import * as T from 'three';
-import {snowRelief} from './three-snow.js';
+import {wovenRelief,snowLattice} from './three-snow.js';
 
 // The winter export batches the sky shell, distant facades and oversize
 // multiplex roof with the shop fronts. Keep a second index for the pullback.
@@ -172,7 +172,7 @@ function blueHour(lights) {
     uniforms:{
       clock:{value:0}, reveal:{value:0}, storm:{value:0}, zoom:{value:1}, streetDetail:{value:1},
       panes:{value:null}, hasPanes:{value:false},
-      blizzard:lights.uniforms.blizzard, nightLevel:lights.uniforms.nightLevel
+      blizzard:lights.uniforms.blizzard, nightLevel:lights.uniforms.nightLevel, snowLattice
     },
     vertexShader:`
       attribute vec2 finish;
@@ -213,7 +213,7 @@ function blueHour(lights) {
         gl_Position=projectionMatrix*modelViewMatrix*vec4(p.xyz,1.);
         elevation=gl_Position.y;
       }`,
-    fragmentShader:snowRelief+cityAir+livingRooms+`
+    fragmentShader:wovenRelief+cityAir+livingRooms+`
       varying vec3 site,face,local,span;
       varying vec2 surface;
       uniform float reveal,zoom,clock;
@@ -1631,7 +1631,7 @@ function cinemaRoof(surface){
         gl_Position=projectionMatrix*modelViewMatrix*vec4(p,1.);
         elevation=gl_Position.y;
       }`,
-    fragmentShader:snowRelief+cityAir+livingRooms+`
+    fragmentShader:wovenRelief+cityAir+livingRooms+`
       varying vec3 site,face,st;
       varying float kind;
       uniform float zoom,clock;
@@ -2372,7 +2372,7 @@ function cinemaAir(live,zoom){
         gl_Position=projectionMatrix*viewMatrix*vec4(q.x,0.,q.y,1.);
         gl_Position.z=0.;
       }`,
-    fragmentShader:snowRelief+`
+    fragmentShader:wovenRelief+`
       uniform highp sampler2D roomDepth;
       uniform mat4 worldFromClip;
       uniform vec4 weights;
