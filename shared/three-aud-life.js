@@ -653,6 +653,7 @@
   function stepDoor(dt) {
     if (doorShot && (doorShot.t += dt) * door.fps >= door.frames) doorShot = null;
   }
+  let tunnelOpen = false;       // the flight's camera is in or near the tunnel: people in it are in plain sight (DD_AUD.tunnel)
   function doorAngle() {
     if (!doorShot) return 0;
     const [start,end] = door.open_hold_frames, f = doorShot.t * door.fps;
@@ -3267,7 +3268,8 @@
     // Deep in the tunnel the depth slices hide them, except for thin gaps: the closed door's edges and the wall beside it
     // let bits of an emote through (owner, 15 Nov 2026). So past the mouth they fade out, and near the door they show
     // only while it swings open for someone.
-    const behindDoor = inTunnel && v > 10.2 && !(doorShot && v > 13.2);
+    // (not while the transition's camera comes through there: nobody may vanish in front of it, queue 132)
+    const behindDoor = inTunnel && !tunnelOpen && v > 10.2 && !(doorShot && v > 13.2);
     w.alpha += ((w.seen || (layers && !behindDoor) ? farK : 0) - w.alpha) * Math.min(1, dt * (behindDoor ? 30 : 8));   // (gone at once as the door shuts)
     // saved messages come out one by one while they can be seen
     w.sayNext = (w.sayNext || 0) - dt;
@@ -4320,6 +4322,7 @@
     // 'film': ease onto the Film framing (unless already there), then hold it exactly; 'wide': the default view, held;
     // null: the director again
     // ('wide' with ease = true: eases out to the default view like 'film' does, for T3r, which starts there in view)
+    tunnel: (on) => { tunnelOpen = !!on; },
     camera: (mode, ease = false) => new Promise((res) => {
       if (!mode) { shotCam = null; res(); return; }
       if (mode === 'wide' && !ease) { shotCam = { mode: 'lock', to: [960, 540, 1] }; Object.assign(cam, { x: 960, y: 540, z: 1, vx: 0, vy: 0, vz: 0 }); res(); return; }

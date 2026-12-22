@@ -146,6 +146,7 @@ export async function connectAuditorium(world,q,{recovery,onAir,worldState,settl
       travelling=moving;
       win.DD_AUD.camera(moving?'wide':null);
     }
+    win.DD_AUD.tunnel(!parked && world.audRoot.visible);
     api.tick();
     // The hallway already shows through screen door 1 before the camera is in the hall: dimmed there too, no snap at the door.
     if (flight.inHall || world.audRoot.visible) world.setLights(api.fade());
