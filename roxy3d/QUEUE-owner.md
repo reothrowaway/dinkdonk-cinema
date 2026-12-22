@@ -801,7 +801,7 @@ onto real walls; ripples read as ring outlines in a still - check they stay soft
     auditorium view runs at 0; the extra walls are `lining()` with gray-teal base colors. Stills:
     `../standby-props108/roxy3d/objects108/hallway/`. Astra judges the match (transition: portable QA OBS recording, design.md).
     After 131.
-    **In review 22 Dec 2026** on branch `fix/hallway-zoom`, not live.
+    **DONE 22 Dec 2026**, live everywhere (14e325f0).
 
 133. Owner 22 Dec 2026: "on the transition, when the camera starts looking at the auditorium seats towards the final part of the
     transition, i saw some frame drops, so queue up examining that too". Examine first: frame times and GPU ms per row from the tunnel

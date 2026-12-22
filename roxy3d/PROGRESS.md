@@ -6728,3 +6728,24 @@ screen door 1. He saw a drawing first, then said "You can start", and picked opt
   1,770 files match by SHA-256, zip rebuilt (sha256 2e69921d452aee60...) and smoke-tested from a fresh extraction. 18770 was off.
 - Open: the transition hallway (queue 132) is still in review on `fix/hallway-zoom`; frame drops near the seats (queue 133) are being measured.
 - `astra-job.sh`: a resumed session doesn't take `--add-dir`; give folders as `-c sandbox_workspace_write.writable_roots=[...]`.
+
+## 22 Dec 2026 - Claude: the transition's hallway looks like the auditorium's (queue 132)
+
+- Look (`three-flight.js`): the auditorium's own exposure, and the walls that only exist for the flight are gold over deep green, lit by the
+  two wall lamps. The lobby's picture settings fade into the hall's over rows 1062-1097 (`three-post.js`), so nothing changes at row 1100.
+- Found on the way and fixed:
+  - the hall was lit through the lobby door with the lights down, then snapped dark;
+  - hall people were only drawn after the change of room, and vanished in the tunnel (`DD_AUD.tunnel`);
+  - guests walked through the closed tunnel doors; now the doors open for them (`flight.guestDoor`);
+  - lobby guests entering screen 1 showed as black shapes; they fade now while a flight shows the hall;
+  - slits beside the door frame (two dark boards, named "Corridor..." so `three-cut.js` skips them);
+  - a stop of 0.12-0.17 s in the doorway: the house screen's first picture. It is painted before takeoff now, and repainted only for news.
+- Judged by Astra in five rounds (job 114, session 01a29dd5-10fd-74c1-8c77-eb3f335f7b62; portable OBS, real chat, both directions, lights up
+  and down): PASS.
+- GPU at the crossing: about 8 ms per frame, live version and new alike; no slow frame in four crossings (before: 120-167 ms once per page).
+- Shipped: main 14e325f0 (backups/hallway-22dec2026/), hosted deployed and all 1,770 files match by SHA-256, zip rebuilt (sha256
+  3a901cf966673000...) and flown there and back from a fresh extraction. 18770 was off. Not tested in the owner's OBS.
+- Open, for queue 133: near the seats the "In the audience" slide repaints the 1920x1080 house screen up to 15 times a second. Those frames
+  wait about 35 ms for the GPU, the others 6-7 ms (rows ~1280-1540, more than half the frames).
+- Seen, not looked into: when a flight starts right after the page loads, the console says "[three-cut] aud / city drawn in full"
+  (6 of 40 and 15 of 243 meshes differ), so that page draws more than it needs to.
