@@ -799,3 +799,11 @@ onto real walls; ripples read as ring outlines in a still - check they stay soft
     auditorium view runs at 0; the extra walls are `lining()` with gray-teal base colors. Stills:
     `../standby-props108/roxy3d/objects108/hallway/`. Astra judges the match (transition: portable QA OBS recording, design.md).
     After 131. Not started.
+
+133. Owner 22 Dec 2026: "on the transition, when the camera starts looking at the auditorium seats towards the final part of the
+    transition, i saw some frame drops, so queue up examining that too". Examine first: frame times and GPU ms per row from the tunnel
+    exit to the handover to the auditorium view (rows ~1260-1600 of `shared/three-flight.js`), full house and few guests, first
+    flight and later ones, lights up and down, uncapped and at 30 fps; report the cause to the owner before changing anything.
+    To check first (not measured): the hall's view cut is off while a flight runs (`cuts.aud` only works with the still room camera,
+    three-model.js `draw`), so all 1.13 million hall triangles draw instead of 0.57; also the seated crowd's cards, the exposure
+    and grade change, and the handover itself. Visual performance is Astra's area. After 132. Not started.
