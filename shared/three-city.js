@@ -733,14 +733,16 @@ function blueHour(lights) {
 // of a vehicle share a timetable, including its reflections on the road.
 function streetLife(boxes,surface) {
   const solids=[], soft=[];
+  // A driving part also carries how far ahead of the vehicle's middle it sits, so a vehicle can fade as one piece.
   function place(x,z,dx,dz,travel){
+    const drives=travel[0]===1 || travel[0]===2;
     return (along,y,side,w,h,d,color,part=0)=>{
       const matrix=new T.Matrix4().set(
         dx*w,0,-dz*d,x+dx*along-dz*side,
         0,h,0,y,
         dz*w,0,dx*d,z+dz*along+dx*side,
         0,0,0,1);
-      (part>=8 && part<=11?soft:solids).push([matrix,[...color,part],travel]);
+      (part>=8 && part<=11?soft:solids).push([matrix,[...color,part],drives?[travel[0],travel[1],travel[2],along]:travel]);
     };
   }
   const dark=[.003,.006,.014], snow=[.16,.22,.35], amber=[1,.43,.075];
@@ -926,7 +928,7 @@ function streetLife(boxes,surface) {
           float d=travel.x==1.?travel.z*t:travel.z*(ramp(t)-ramp(-5.-t))-3.8;
           p.xyz+=normalize(instanceMatrix[0].xyz)*d;
           // The cinema's own street has the lobby's cars between the ends of the set. These take over outside it.
-          vec2 lot=instanceMatrix[3].xz+normalize(instanceMatrix[0].xz)*d;
+          vec2 lot=instanceMatrix[3].xz+normalize(instanceMatrix[0].xz)*(d-travel.w);   // the vehicle's middle
           if(abs(instanceMatrix[3].z-12.05)<2. && abs(instanceMatrix[0].x)>abs(instanceMatrix[0].z))opacity*=smoothstep(14.5,18.5,abs(lot.x-6.));
           // The block between 31 and 52 covers this street: in and out of its garage.
           if(abs(instanceMatrix[3].z-56.25)<2. && abs(instanceMatrix[0].x)>abs(instanceMatrix[0].z))opacity*=smoothstep(11.5,14.5,abs(lot.x-41.4));
