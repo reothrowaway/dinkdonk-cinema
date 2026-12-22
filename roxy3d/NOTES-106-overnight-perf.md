@@ -123,3 +123,21 @@ shader cache) varies between 8.2 and 10.7 s, before and after: it waits for shad
   the reveal.
 - Dropped: skipping three.js's shader log round trips (no gain); compiling the lobby's shaders while its textures load (the
   graphics process does both on one thread, so the textures waited instead).
+
+## The whole night in OBS
+
+Portable test OBS 32.2.2 (Chrome 127), page 2560x1440 at its 30 fps default, real chat, one pass each. Share of the full-power GPU (load x clock against
+1,650 MHz, OBS itself included) and board power over 8 s. The older pages were served from git by a small proxy in front of the same
+test server, and each step's room, weather and film state was read back from the page.
+
+| Scene | Before the night | Round 1 (live) | Branch |
+|---|---:|---:|---:|
+| Lobby, Snow | 48 %, 55 W | 34 %, 26 W | 30-31 %, 25 W |
+| Lobby, Blizzard | 62 %, 63 W | 51 %, 57 W | 33 %, 27 W |
+| City view, Blizzard | 37 %, 26 W | 36 %, 26 W | 27 %, 22 W |
+| City view, Snow | 30 %, 22 W | 29 %, 22 W | 24 %, 20 W |
+| Auditorium | 26 %, 23 W | 22 %, 20 W | 20 %, 19 W |
+| Film on the screen | 48 %, 45 W | 28 %, 23 W | 24 %, 21 W |
+| Page start | 8.8 s | 9.1 s | 5.8-6.0 s |
+
+Every scene of the branch stays at the card's low 1,492 MHz step. Before, Snow, Blizzard and the film pushed it to 1,800-1,900 MHz.
