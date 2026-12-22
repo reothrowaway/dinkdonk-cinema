@@ -19,7 +19,7 @@ export function houseScreen(hall,layout){
   let enabled=false;
   panel.visible=false;
   const seats=[],slides=['upnext','loading','audience'];
-  let show={},last='',title='',download=null;
+  let show={},last='',title='',download=null,content='';
   const get=path=>fetch(path,{cache:'no-store',signal:AbortSignal.timeout(4000)})
     .then(r=>r.ok?r.json():null).catch(()=>null);
   async function refresh(){
@@ -45,7 +45,9 @@ export function houseScreen(hall,layout){
       at.add(hall.getObjectByName('audRoot').position);
       seats.push({seatAt:at,nick:person.nick,emName,x:0,y:0,z:0});
     }
-    last='';
+    // Repaint only for news: painting and loading this picture is the one slow step of the hall's half of a flight.
+    const now=JSON.stringify([show.screen,show.phase,title,download?.completed,Math.floor((download?.progress||0)*100)]);   // (the audience slide, the only one with names, repaints by itself)
+    if(now!==content){content=now;last='';}
   }
   function line(text,y,size,weight=400){
     ctx.fillStyle='#eadbb9';

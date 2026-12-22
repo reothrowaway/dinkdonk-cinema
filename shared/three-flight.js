@@ -231,7 +231,7 @@ function rigDoors(lobby,hall,split,treeFade,joined){
   lobby.traverse(o=>{
     if(/ \| (street snowman|reindeer |rooftop Santa)/.test(o.userData.source))winter.push(o);
   });
-  return (row,tracks)=>{
+  return (row,tracks,guest=0)=>{
     const partA=row>0&&row<=cut,partB=row>cut;
     // Joined: the folds stay parted until the lens has passed them (it reaches them a few rows into part B).
     const spread=partA?tracks.approach[row-1][6]:joined&&partB&&row<bothTo?tracks.approach[cut-1][6]:0;
@@ -245,7 +245,8 @@ function rigDoors(lobby,hall,split,treeFade,joined){
     // passes inside the branches. Bring it back only once behind us.
     treeFade.value=1-T.MathUtils.smoothstep(row,716,744)+T.MathUtils.smoothstep(row,806,820);
     tree.visible=treeFade.value>0;
-    const angle=partB?tracks.entry[row-cut-1]:0;
+    // The flight's own opening, or wider while a guest pushes through, so nobody walks through closed leaves.
+    const angle=Math.max(partB?tracks.entry[row-cut-1]:0,guest);
     rotate(left,.883026,angle);rotate(right,2.016974,-angle);
   };
 }
@@ -409,6 +410,9 @@ export function flightRig({url,library,hall,audUrl,lobbyRoot,stage,camera,contro
         await screen.refresh();
         if(token!==generation)return;
         refreshAt=performance.now()+8000;
+        // Paint and load the house screen's first picture before takeoff. It used to happen as the camera entered the hall,
+        // a visible stop of about 0.1 s in the doorway (queue 132, 22 Dec 2026).
+        if(!reverse){screen.paint(1/30);void prime?.([screen.panel]);}
         window.DD_FLY?.wide();
       }
       flight.direction=reverse?-1:1;
@@ -454,7 +458,7 @@ export function flightRig({url,library,hall,audUrl,lobbyRoot,stage,camera,contro
     flight.lens=frames[offset+40]?0:1;
     flight.toHall=join&&part==='A'?T.MathUtils.smoothstep(row,1062,1097):0;   // the picture's look, lobby to hall (three-post.js)
     flight.approach=part==='A'?tracks.approach[row-1]:null;
-    doors(row,tracks);
+    doors(row,tracks,flight.guestDoor);
     walls.visible=part==='B'&&row<1260||join&&row>bothFrom&&row<=cut;
     if(part==='B')screen.paint((row-cut)/30);
     if(t>=refreshAt){
@@ -463,7 +467,7 @@ export function flightRig({url,library,hall,audUrl,lobbyRoot,stage,camera,contro
     }
   }
   const flight={play,park,update,ready,hallReady:false,hallError:'',error:'',destination:null,
-    get loading(){return !!flight.destination&&!flight.direction;},row:0,part:'lobby',direction:0,stops:0,toHall:0,inHall:false,seats:[],
+    get loading(){return !!flight.destination&&!flight.direction;},row:0,part:'lobby',direction:0,stops:0,toHall:0,guestDoor:0,inHall:false,seats:[],
     async seek(row){
       if(!screen||!Number.isFinite(row))throw Error('Start flight before seeking');
       generation++;

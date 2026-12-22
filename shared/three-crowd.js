@@ -680,12 +680,15 @@ export async function createLobbyWorld({room,art,world,lights,attach,held,grip,f
     // In the connected world render the actual hall cast throughout B,
     // including walking poses, hats, held items and seat height. Keep the
     // flight speech layer here, using depth-only tests at occupied seats.
+    const live=room.flight?.inHall&&room.hall?.api;
     // The hall already shows through screen door 1 before the camera is in it: draw its people from then on too, so nobody
-    // appears or vanishes at the change of room (queue 132, 22 Dec 2026).
-    const live=(room.flight?.inHall||!!room.flight?.row&&room.audRoot?.visible)&&room.hall?.api;
-    if(live){
+    // appears or vanishes at the change of room (queue 132, 22 Dec 2026). The lobby's own cast stays as it was until then.
+    const ahead=live||room.flight?.row&&room.audRoot?.visible&&room.hall?.api;
+    if(ahead){
+      const state=ahead.read();
+      room.flight.guestDoor=state.door||0;   // a guest pushing the tunnel doors open (three-flight.js)
       renderer.resetState();
-      live.cards.draw(live.read(),camera,Math.min(1,2**room.flight.stops),{sort:true});
+      ahead.cards.draw(state,camera,Math.min(1,2**room.flight.stops),{sort:true});
     }
     renderer.resetState();
     gl.bindVertexArray(vao);
