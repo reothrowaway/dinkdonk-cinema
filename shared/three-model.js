@@ -969,7 +969,7 @@ export async function createThreeWorld({canvas,q,fail,art,shots,traffic,sirens,w
     while(!lost&&!lobbyRoot.getObjectByName('Cloud shell'))await later();
     if(lost)return;
     const wide=q.get('lod')==='0'||q.get('view')==='free'?null:
-      {canvas,read:wideFile(renderer,new URL('shared/room-wide.bin',document.baseURI))};
+      {canvas,sized:()=>sized,read:wideFile(renderer,new URL('shared/room-wide.bin',document.baseURI))};
     cuts.lobby=roomCut(lobbyRoot,'lobby',url,()=>lost,prime,wide);
     while(!lost&&flight&&!flight.hallReady)await later();
     await hallWarm;
@@ -1013,6 +1013,7 @@ export async function createThreeWorld({canvas,q,fail,art,shots,traffic,sirens,w
     scene.matrixWorldAutoUpdate=false;
     for(const o of scene.children)if(o.visible)o.updateMatrixWorld();
   }
+  let sized=false;
   function draw(cam,scale,t){
     if(lost)return;
     if(flight){
@@ -1026,6 +1027,7 @@ export async function createThreeWorld({canvas,q,fail,art,shots,traffic,sirens,w
     }
     const w=Math.round(W*scale*devicePixelRatio),h=Math.round(H*scale*devicePixelRatio);
     if(canvas.width!==w||canvas.height!==h)renderer.setSize(w,h,false);
+    sized=true;
     if(aud){pass(scene,camera,true,uniforms.down.value);return;}
     lights?.update(t,camera);
     // Both every frame: around the doorway a flight draws both rooms, from a camera that turns.

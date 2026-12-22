@@ -110,7 +110,7 @@ export function wideFile(renderer,url){
     if(!await widePattern(renderer,head.points))return null;
     return {head,bits:bytes.subarray(end+1)};
   };
-  return ()=>promise??=load();
+  return ()=>promise??=load().catch(e=>{promise=null;throw e;});
 }
 
 // Orthographic. Limit zoom to 0.013 px at the edge and any other motion to 0.012 px over the entire
@@ -134,6 +134,8 @@ export function roomCut(root,room,url,lost,prime,wide){
   // Mode 1 is the resting room. Mode 2 keeps the original drifts throughout Blizzard and its fades.
   const pick=s=>!on?s.full:mode&&s.wide&&!(mode===2&&s.snow)?s.wide:s.cut;
   async function loadWide(){
+    // the canvas gets its real size with the first drawn frame
+    while(!wide.sized()){await new Promise(r=>setTimeout(r,200));if(lost())return;}
     if(![1920,2560].includes(wide.canvas.width)||wide.canvas.height!==wide.canvas.width*9/16)return;
     const file=await wide.read();
     if(!file||lost())return;
