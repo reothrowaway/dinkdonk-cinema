@@ -56,7 +56,7 @@ Switches for comparing: `?cut=0`, `?emotegpu=0`, `?carwarm=0`.
 - An independent read-only code review found two real defects (a cut left on in the other room while flying through the doorway;
   corridor trims built from the cut geometry) and five small ones. All fixed and checked: during both flights no mesh has its cut mounted.
 
-## Round 2 (branch only, not shipped)
+## Round 2 (shipped 22 Dec 2026, main 13483f96)
 
 - City view beyond zoom 0.6 has its own view cut (`city` in `shared/room-cut.bin`): made from the index without the backdrop, sampled at 16x
   the wide shot over 2.5 times its width, seen triangles plus their neighbours, meshes under 15,000 triangles whole. 4.65 -> 2.14

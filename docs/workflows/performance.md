@@ -29,6 +29,14 @@ open, a new renderer included, if the measured gain is there. A full rewrite is 
    and coming up, with zooms during the fades. Report moves and fades separately from the settled room.
 4. **Store** the results and the test's profile (`profiles/`) next to each other, and put the summary in the notes.
 
+## Data files the pages check (22 Dec 2026)
+
+`shared/room-cut.bin` and `shared/room-wide.bin` list the triangles each fixed camera can't see. After any change to a room
+model, its shaders or the splits made at load time, rebuild both on a test server with real chat, in this order:
+`roxy3d/tools/room-cut.mjs`, then `roxy3d/tools/room-wide.mjs` (usage at the top of each file). Without that the page still looks
+right, but draws the changed parts in full (console: `[three-cut]`). A new opaque picture on a wall needs `hard=true` around its
+`sprite()` call in `shared/three-scenery.js`, because the canvas has no multisampling.
+
 ## The full stream load
 
 Only when the question is about OBS or streaming itself, or the owner asks. The owner allows their own OBS and VLC for

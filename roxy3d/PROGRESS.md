@@ -6638,3 +6638,20 @@ screen door 1. He saw a drawing first, then said "You can start", and picked opt
   (sha256 f84707a9921ca42a...) and smoke-tested fresh on 18771 (City view 0.14 and back, auditorium 21 seated and filling,
   no errors). Portable OBS 32.2.2: no errors, film push at 60 fps with 58 % GPU use instead of 75-91 %. 18770 was off.
 - Open: room-cut.mjs gave a much weaker lobby map on later runs than the one shipped; being looked at in round 2.
+
+## 22 Dec 2026 - Claude: overnight performance pass, round 2 shipped (owner: "Ship it")
+
+- Same picture, less work. Test OBS at 30 fps, share of the full GPU, before the night -> now: Snow 48 -> 31 %, Blizzard 62 -> 33 %, City in
+  Blizzard 37 -> 27 %, film 48 -> 24 %. At the 60 fps option Blizzard went from a full GPU to 71 %. Page start 8.8 -> about 6 s, page RAM
+  2.4 -> 1.2 GB. The first flight no longer stops for 219 ms (43 ms now). Notes with everything tried and dropped: `roxy3d/NOTES-106-overnight-perf.md`.
+- What: City view cut, storm noise from a texture, no shading under full Blizzard, beam dust in the canvas, wide-shot indexes (Astra job 107,
+  Codex session 01a29af6-dbed-7420-92cd-ad2e0fb22d32), canvas without its own multisampling (film, posters, TV and poll smooth their own edges),
+  textures unpacked in two workers, faces, seats, corridor and Blizzard road prepared without long frames.
+- **After a change to a room model, its shaders or the load-time splits: run `room-cut.mjs`, then `room-wide.mjs`** (`docs/workflows/performance.md`).
+  A new opaque picture on a wall needs `hard=true` around its `sprite()` call in `shared/three-scenery.js`.
+- Checked: 91-case survey of the whole scene, 61 first uses in OBS (longest frame 51 ms), four soaks of 25-40 minutes without errors or memory
+  growth, eight read-only code reviews with every defect fixed.
+- Shipped: main 13483f96 (backups/perf106-round2-22dec2026/), hosted deployed and all 1,734 files match by SHA-256, zip rebuilt
+  (sha256 9e71d1d87dbf63b7...) and smoke-tested from a fresh extraction on 18778 (lobby, cut to the auditorium, seats filling, no errors). 18770 was off.
+- Round 1's open point is solved: the weak lobby map came from opening the tool's page while the film was on. It now uses `room=0` and refuses it.
+- Open: Curved CRT and Neon rain still add 6-8 ms (off by default, lead in the notes).
