@@ -818,3 +818,10 @@ onto real walls; ripples read as ring outlines in a still - check they stay soft
 134. Owner 22 Dec 2026, on the City view at zoom 0.08: "on this zoom out distance, they don't show at all" (the cars); show them slightly
     dimmed; "also check some streets that dont seem to have any cars at all, also increase by 50% the amount of planes and helis".
     **DONE 22 Dec 2026**, live everywhere (287596d2).
+
+135. Owner 22 Dec 2026 (dictated), on the JANNY cart of queue 128: "I want to do that functionality [...] that this is like a moving
+    car, so janitors, people that are spawned with the mopping emote, can push it around the auditorium and the lobby and clean. They
+    clean around, they push it to another area, they clean that area, stuff like that." Not started. Today: the cart stands still in
+    the auditorium (part of the 3D hall, `three-props.js`; `roundCart` and one keep-out in `three-aud-life.js` steer jannies round it), the
+    lobby has none, and MOPPING chatters (jannies) mop on their own in both rooms. To settle first: one cart per room, or one that
+    travels through screen door 1; who pushes when nobody wears MOPPING.
