@@ -41,13 +41,15 @@
   const covered = () => !!window.RoomLoading && !window.RoomLoading.stats.readyAt && !!document.getElementById('room-loading');
   // Once the page shows, decoded frames share about 8 ms per page frame. The faces of a full auditorium arrive together
   // and stopped the page for 150 ms right after the reveal (perf 22 Dec 2026).
-  let decodeMs = 0, turns = Promise.resolve();
-  const decodeTurn = () => turns = turns.then(async () => {
-    if (covered()) { decodeMs = 0; return; }
-    if (decodeMs < 8) return;
-    await new Promise(requestAnimationFrame);
-    decodeMs = 0;
-  });
+  let decodeMs = 0, inLine = 0, turns = Promise.resolve();
+  const decodeTurn = () => {
+    inLine++;
+    return turns = turns.then(async () => {
+      if (covered()) decodeMs = 0;
+      else if (decodeMs >= 8) { await new Promise(requestAnimationFrame); decodeMs = 0; }
+      inLine--;
+    });
+  };
   async function decodeFrames(src, type) {
     if (typeof ImageDecoder === 'undefined') return null;
     let dec;
@@ -539,7 +541,17 @@
       // Dec 2026 sheets have no rare cell; the same filter as the page's .em > [data-tint] CSS, baked into the cell)
       const tc = key.startsWith('tint:') ? key.indexOf(':', 5) : -1;
       const tint = tc > 0 ? TINTS[key.slice(5, tc)] || null : null, tintName = tc > 0 ? key.slice(tc + 1) : null;
-      const limit = (p, ms) => Promise.race([p, new Promise((r) => setTimeout(() => r(null), ms))]);
+      // (time in which decoded frames wait for their turn doesn't count: those faces are on their way)
+      const limit = (p, ms) => Promise.race([p, new Promise((r) => {
+        let left = ms, over = false;
+        const tick = () => {
+          if (over) return;
+          if (!inLine) left -= 250;
+          if (left <= 0) r(null); else setTimeout(tick, 250);
+        };
+        p.finally(() => { over = true; });
+        setTimeout(tick, 250);
+      })]);
       const load = () => (item ? plainFrames(key.slice(4)) : emoteFrames(sleeper || posName || tintName || key, !!sleeper, pos)).catch(() => null);
       enqueue(key, sample());
       function* sample() {

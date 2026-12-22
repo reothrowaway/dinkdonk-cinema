@@ -4111,10 +4111,11 @@
     audience();
   }
   // The full house arrives as one record, usually just after the lobby appeared: 135 people at once stopped the page for
-  // 150 ms (perf 22 Dec 2026). While nobody sees this room they sit down a few per frame. Room events that come in
-  // meanwhile wait their turn.
+  // 150 ms (perf 22 Dec 2026). While nobody sees this room they sit down a few per frame. Everything that
+  // comes in meanwhile (room events, walk-ins, bans) waits its turn, in order.
   const offstage = () => { try { return !!parent.RoomLoading?.stats.readyAt && !parent.document.documentElement.classList.contains('hall-on'); } catch { return false; } };
   let held = null;
+  const inOrder = (ev, run) => { if (held) held.push(ev); else run(); };
   async function fillSlowly(list, place) {
     held = [];
     let from = performance.now();
@@ -4125,7 +4126,7 @@
     const late = held;
     held = null;
     audience();
-    for (const ev of late) roomChange(ev);
+    for (const ev of late) { try { roomChange(ev); } catch (error) { console.error('[auditorium] room event', error); } }
   }
   Cinema.onRoom(roomChange);
   function roomChange(ev) {
@@ -4133,6 +4134,8 @@
     const key = String(ev.nick || '').toLowerCase();
     switch (ev.t) {
       case 'snapshot': applySnapshot(ev); break;
+      case 'heldWalk': onMessage(ev.m); break;      // see inOrder
+      case 'heldPurge': onPurge(ev.nick); break;
       case 'reentryPass': {
         const w = walkers.get(key);
         if (w) applyPass(w, ev.away === true);
@@ -4701,9 +4704,9 @@
   setInterval(() => { stepLitter(); if (show.intermissionUntil) drawBreakClock(); }, 1000);
 
   // ---------- start ----------
-  Cinema.onWalkIn(onMessage);
-  window.worldHall.localWalk = onMessage;
-  Cinema.onPurge(onPurge);
+  Cinema.onWalkIn((m) => inOrder({ t: 'heldWalk', m }, () => onMessage(m)));
+  window.worldHall.localWalk = (m) => inOrder({ t: 'heldWalk', m }, () => onMessage(m));
+  Cinema.onPurge((n) => inOrder({ t: 'heldPurge', nick: n }, () => onPurge(n)));
   setInterval(() => { if (pendingSnapshot && L && seats.length) applySnapshot(pendingSnapshot); }, 500);
 
   async function loadLayout() {
