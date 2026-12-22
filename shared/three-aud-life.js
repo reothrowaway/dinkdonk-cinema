@@ -2076,11 +2076,12 @@
     toss(a, b);
   });
   // a new sub, a gifted one or a donation: the house applauds, the guest gets some confetti
-  SB.on('support', ({ kind, nick }) => {
+  SB.on('support', ({ kind, nick, text }) => {
     if (!SEATS_ON) return;
     const w = walkers.get(String(nick || '').trim().toLowerCase());
     const now = performance.now();
     if (now - cheerAt > 5000) { cheerAt = now; reactAt = -1e9; crowdReact('clap'); }   // (a gift bomb can bring dozens at once)
+    if (w && !w.out && text?.trim()) { noteMessage(w); w.pending.push(SB.tokenize(text)); }   // (what they wrote with it doesn't come as a chat message)
     if (!w || w.out || w.jan || now - (w.cheerAt ?? -1e9) < 6000) return;
     w.cheerAt = now;
     if (calm(w)) w.bounce = 1;

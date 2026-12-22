@@ -5502,9 +5502,10 @@
   // premiere treatment, camera flashes and confetti, and everybody near them hops.
   let lastCheer = -1e9;
   const CHEERS = { SUBSCRIPTION: 'NEW SUB!', GIFTSUB: 'GIFTED A SUB!', MASSGIFT: 'GIFT BOMB!', DONATION: 'DONATED!' };
-  function celebrate(kind, nick) {
+  function celebrate(kind, nick, text = '') {
     const key = String(nick || '').trim().toLowerCase(), w = [...figures].find((x) => x.key === key && !x.gone);
     smallLife.cheers++;
+    if (w && !w.staff && text.trim()) queueLine(w, SB.tokenize(text));   // (what they wrote with it doesn't come as a chat message)
     const now = performance.now();
     if (!w || hall?.active || !standsFree(w) || now - lastCheer < 900 || now - (w.cheerAt ?? -1e9) < 6000) return false;   // (a gift bomb can bring dozens at once)
     lastCheer = w.cheerAt = now;
@@ -5572,7 +5573,7 @@
       nextThrow = now + 6000;
       fling(a, b, outA);
     });
-    SB.on('support', ({ kind, nick }) => celebrate(kind, nick));
+    SB.on('support', ({ kind, nick, text }) => celebrate(kind, nick, text));
     SB.on('wave', ({ mood, emote, nicks }) => {
       if (smallLife.waves.push(mood || emote) > 50) smallLife.waves.shift();
       if (hall?.active) return;
