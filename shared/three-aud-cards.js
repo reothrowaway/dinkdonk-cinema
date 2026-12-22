@@ -14,6 +14,7 @@ import {faceBank} from './three-faces.js';
   const FS_SPRITE = `#version 300 es
     precision highp float; out vec4 o;
     uniform sampler2D uAtlas;
+    uniform bool uCover;   // the filters' mask of the people (three-looks.js): their cover in red, no shadows or glows
     in vec2 vUv; in vec2 vLocal; flat in vec4 vMisc; flat in vec3 vClip; flat in vec2 vExtra;
     void main() {
       vec4 c;
@@ -59,6 +60,10 @@ import {faceBank} from './three-faces.js';
       }
       if (c.a * vMisc.y < .002) discard;
       o = c * vMisc.y;
+      if (uCover) {
+        if (vMisc.w > 2.5 || (vMisc.w > .5 && vMisc.w < 1.5)) discard;
+        o = vec4(o.a, 0., 0., o.a);
+      }
     }`;
   const FLOATS = 3 + 2 + 2 + 4 + 3 + 2;
   const NOCLIP = [1e9, 0, 0];
@@ -154,8 +159,31 @@ export function auditoriumCards(renderer,atlas,root) {
       groups.sort((a,b)=>b.d-a.d);
       return groups.flatMap(g=>g.list);
     }
+    let drawn = [];
+    // The people of the last draw() once more, for the filters' mask. Litter and other loose things have no anchor.
+    function cover(){
+      if (!drawn.length) return;
+      const emotes=faces.current;
+      gl.enable(gl.DEPTH_TEST); gl.depthFunc(gl.LEQUAL); gl.depthMask(false); gl.disable(gl.CULL_FACE);
+      gl.enable(gl.BLEND); gl.blendFunc(gl.ONE, gl.ONE_MINUS_SRC_ALPHA);
+      gl.useProgram(spriteProg);
+      gl.uniform1i(spriteProg.loc.uCover, 1);
+      gl.bindVertexArray(spriteVao);
+      gl.activeTexture(gl.TEXTURE0);
+      const kind = i => i < drawn.length && drawn[i].anchor ? (drawn[i].tex?.ready ? drawn[i].tex.tex : emotes.tex) : null;
+      for (let from = 0; from < drawn.length;) {
+        const t = kind(from);
+        let to = from + 1;
+        while (to < drawn.length && kind(to) === t) to++;
+        if (t) { gl.bindTexture(gl.TEXTURE_2D, t); gl.drawArrays(gl.TRIANGLES, from * 6, (to - from) * 6); }
+        from = to;
+      }
+      gl.uniform1i(spriteProg.loc.uCover, 0);
+      gl.bindVertexArray(null);
+    }
     function draw({sprites,layout},camera,light,{sort=false}={}){
       if(sort&&sprites.length>1)sprites=paintOrder(sprites,layout,camera);
+      drawn=sprites;
       stats.draws=0;
       renderer.resetState();
       gl.viewport(0,0,gl.drawingBufferWidth,gl.drawingBufferHeight);
@@ -218,5 +246,5 @@ export function auditoriumCards(renderer,atlas,root) {
       renderer.resetState();
     }
     renderer.resetState();
-    return {draw,faces,get emotes(){return faces.current;},texture,stats};
+    return {draw,cover,faces,get emotes(){return faces.current;},texture,stats};
 }

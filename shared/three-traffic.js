@@ -191,11 +191,12 @@ export function vehicles(scene,extras,traffic,sirens,groundHeight,preview,lights
       }
       const {root,tail,amber,bar}=car;
       const variant=sirens.some(s=>s.v===v)?'patrol':v.type;
-      if(variant!==car.variant){
-        car.variant=variant;
+      if(variant!==car.variant||v.paint!==car.ordered){
+        car.variant=variant;car.ordered=v.paint;
         car.paint.color.copy(car.color);
         if(variant==='taxi')car.paint.color.set(0xffb019);
-        if(variant==='sedan_a')car.paint.color.set(0x953644);
+        if(v.paint!==undefined)car.paint.color.set(v.paint);
+        else if(variant==='sedan_a')car.paint.color.set(0x953644);
         if(variant==='patrol')car.paint.color.set(0x182338);
         if(car.taxi)car.taxi.visible=variant==='taxi';
         if(car.patrol)car.patrol.visible=variant==='patrol';

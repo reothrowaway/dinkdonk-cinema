@@ -603,7 +603,7 @@
 </script>
 <script>window.DD_ROOM_CAPS = 'peek,vote,timedstall';   // room events this page plays (queue 56, 57, 50; shared/cinema.js)</script>
 <script>window.DD_ROOM_PAGE = 'lobby';   // shared room (web/PLAN-shared-rooms.md); ?room=0 turns it off</script>
-<script src="shared/obs-look-director.js"></script>
+<script src="shared/look-director.js"></script>
 <script src="shared/page-look.js"></script>
 <script src="shared/core.js"></script>
 <script src="shared/cinema.js"></script>
@@ -880,6 +880,9 @@
           }
         });
         connectShots(threeWorld,hall);
+        // the filters that redraw the finished picture (panel: Cinema filters); the city shows through them too
+        const {makeLooks} = await import('./shared/three-looks.js');
+        looks = threeWorld.looks = makeLooks(threeWorld);
         if (pendingCut) { hall.cut(pendingCut); pendingCut = null; }
       }
       window.__threeRoom = threeWorld;
@@ -904,7 +907,7 @@
     } catch (error) { retryWorld(error); }
     finally { worldStarting = false; }
   }
-  let glDraws=0, glFlying=false;
+  let glDraws=0, glFlying=false, looks=null;
   // Most faces on their cards before the reveal, not just the first one (an empty room counts as ready).
   function crowdReady() { const c = glWorld.stats(); return c.ready + c.waiting === 0 ? glDraws > 90 : c.ready >= 0.85 * (c.ready + c.waiting); }
   function watchFlight(flight) {
@@ -936,8 +939,15 @@
         clearTimeout(revealTimer);
         revealTimer = setTimeout(revealPartial, 20000);   // a busy stream PC needs longer than 5 s for faces and posters (QA 83)
       }
-      if (inHall) hall.draw();
-      else if (!threeWorld.aud) glWorld.draw({actors,cam,scale,t,standee:glStandee});
+      // the room that owns the canvas picks the filter
+      const inRoom = hall?.active ? hall.win.document.getElementById('stage') : $('stage');
+      const look = looks?.begin(inRoom.dataset.cinemaFilter, hall?.active ? 'hall' : cam.z < .6 ? 'city' : 'lobby') ? looks : null;
+      if (inHall) hall.draw(look);
+      else if (!threeWorld.aud) glWorld.draw({actors,cam,scale,t,standee:glStandee,looks:look});
+      if (look) {
+        look.present(t);
+        if (!inHall) glWorld.drawWords?.();
+      }
     }
     catch (error) { retryWorld(error); }
   }
@@ -3089,12 +3099,20 @@
     const [f, f2] = v.lights[mode];
     setImg(v.light, f, f2, dpr() > 1.3);
   }
+  // The passing cars' colors (three-traffic.js), all of them once before one comes round again.
+  const PAINTS = [0x953644, 0x2f5f47, 0x2d4a78, 0xc8b68e, 0x97a1ac, 0x2c2f38, 0xb5832c, 0x2c7a80, 0x6b3b64];
+  const paintDeck = [];
+  function nextPaint() {
+    if (!paintDeck.length) for (const p of PAINTS) paintDeck.splice(Math.floor(Math.random() * (paintDeck.length + 1)), 0, p);
+    return paintDeck.pop();
+  }
   function addVehicle(type, dir, opts = {}) {
     const spec = VEH?.[type]?.[dir];
     if (!spec) return null;
     const v = { type, dir, spec, sign: dir === '+u' ? 1 : -1, lane: dir === '+u' ? LANES.near : LANES.far,
       cruise: opts.cruise || rand(3.4, 4.8), stopAt: opts.stopAt ?? null, dwell: opts.dwell || 2.5,
       state: 'drive', t: 0, open: false, riders: new Set(), len: spec.length_tiles || 1.7 };
+    if (/^sedan/.test(type)) v.paint = nextPaint();
     v.u = v.sign > 0 ? -9 : 21;
     if (!laneClear(v)) return null;
     v.cur = v.cruise;
@@ -3160,14 +3178,16 @@
 
   function stepTraffic(dt, nowMs) {
     if (!VEH) return;
-    // schedule: a passing car every 6-16 s, a bus every 50-100 s
+    // schedule: a passing car every 3-8 s, now and then with another close behind; a bus every 50-100 s
+    // (owner, 22 Dec 2026: "more vehicles that go through the road in front of the cinema"; it was one every 6-16 s)
     if (nowMs > nextCar) {
-      nextCar = nowMs + rand(6000, 16000);
+      nextCar = nowMs + (Math.random() < 0.25 ? rand(900, 1800) : rand(3000, 8000));
       addVehicle(['sedan_a', 'sedan_b', 'sedan_a', 'sedan_b', 'taxi'][Math.floor(Math.random() * 5)], Math.random() < 0.5 ? '+u' : '-u');
     }
     if (nowMs > nextBus) {
       nextBus = nowMs + rand(50000, 100000);
-      if (!activeBus()) addVehicle('bus', '+u', { stopAt: STOPS.bus.vehicle_centre[0], dwell: 4.5, cruise: 3.2 });
+      // (a car just setting off in that lane: try again in a moment instead of leaving the bus out)
+      if (!activeBus() && !addVehicle('bus', '+u', { stopAt: STOPS.bus.vehicle_centre[0], dwell: 4.5, cruise: 3.2 })) nextBus = nowMs + 1500;
     }
     for (const v of [...traffic]) {
       if (v.state === 'stopped') {

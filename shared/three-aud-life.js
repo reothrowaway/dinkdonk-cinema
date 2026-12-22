@@ -618,13 +618,10 @@
     bridge.key = key;
     ws.send(JSON.stringify({film,w:innerWidth,h:innerHeight,quad}));
   }
-  function syncScreenKey() { CinemaPageLook.setGreenScreen(alwaysGreen && !filmOnScreen()); }
   function screenFill() {
     if (!screenPoly) return;
     const aperture = filmOnScreen();
     document.documentElement.classList.toggle('film-aperture', aperture);
-    CinemaPageLook.setFilmAperture(aperture);
-    syncScreenKey();
     const parent = aperture && !shotsActive ? nameLayer : $('stage');   // (a shot hides the names layer; bubbles stay)
     if (bubLayer.parentNode !== parent) {
       parent.appendChild(bubLayer);
@@ -3968,8 +3965,6 @@
     const now = performance.now();
     const key = typeof c.nick === 'string' ? c.nick.trim().toLowerCase() : '';
     switch (c.cmd) {
-      // Compatibility with the flylook command introduced on 7 Dec 2026.
-      case 'flylook': window.RoomLoading?.hold(c.ms + 2000); CinemaPageLook.borrow(c.look, c.ms); break;
       case 'runEvent':
         if (typeof c.event === 'string' && typeof c.requestId === 'string' && c.requestId.length <= 80)
           preshowEvents?.request(c.event, c.requestId);
@@ -4365,7 +4360,6 @@
     // before T1 and back in after T3 (glow, beam and dust follow shotsActive in stepGlow), so nothing pops at the handovers
     shotsOn: (on) => {
       shotsActive = !!on;
-      syncScreenKey();
       bubLayer.style.transition = 'opacity .5s';
       bubLayer.style.opacity = on ? '.78' : '';   // subdued during the shots (owner, 20 Dec 2026, queue 101; was hidden)
       screenFill();

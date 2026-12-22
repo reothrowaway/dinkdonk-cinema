@@ -37,7 +37,7 @@ const http = require('node:http');
 const os = require('node:os');
 const path = require('node:path');
 const zlib = require('node:zlib');
-const CinemaLookDirector = require('./shared/obs-look-director.js');
+const CinemaOldLooks = require('./shared/old-obs-looks.js');
 
 const PORT = Number(process.env.OBS_BRIDGE_PORT || 18790);
 const OBS_URL = process.env.OBS_WS || 'ws://127.0.0.1:4455';
@@ -60,9 +60,8 @@ function cleanLegacyLooks(ws) {
   async function clean() {
     if (!current()) return;
     try {
-      await CinemaLookDirector.disableLegacy({ request, current,
-        matchSource: url => CinemaLookDirector.localRoom(url, cinemaPort, ownAddresses()),
-        readShader: () => fs.promises.readFile(path.join(__dirname, 'concepts/vaporwave/cinema-looks.shader'), 'utf8') });
+      await CinemaOldLooks.disableLegacy({ request, current,
+        matchSource: url => CinemaOldLooks.localRoom(url, cinemaPort, ownAddresses()) });
     } catch (error) {
       if (current()) { log('legacy cinema filter cleanup:', error.message); setTimeout(clean, 15000); }
     }

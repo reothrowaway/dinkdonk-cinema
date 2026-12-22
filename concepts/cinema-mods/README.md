@@ -57,4 +57,4 @@ The lobby uses both rooftop searchlight positions. The auditorium reads the proj
 
 ## Performance and film checks
 
-See [the test results](QA-results.md) for per-mode measurements, frame counters, film alignment, and the gallery verification. The [original 13 looks](../vaporwave/README.md) remain available in their own gallery.
+See [the test results](QA-results.md) for per-mode measurements, frame counters, film alignment, and the gallery verification.

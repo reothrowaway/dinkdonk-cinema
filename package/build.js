@@ -10,7 +10,7 @@ const fs = require('node:fs');
 const path = require('node:path');
 const { execFileSync } = require('node:child_process');
 const { artFiles } = require('./art');
-const { sharedFiles, eventFiles, extrasFiles, shaderFile, lookGuide } = require('./cinema-release');
+const { sharedFiles, eventFiles, extrasFiles } = require('./cinema-release');
 
 const STANDBY = path.resolve(__dirname, '..');
 const SHADER = 'C:/Program Files/obs-studio/data/obs-plugins/obs-shaderfilter/examples/corner-pin.shader';
@@ -75,7 +75,6 @@ for (const f of ['cinema-3d.html', 'control.html', 'standby-server.js', 'dinkdon
 copyTree(path.join(STANDBY, 'vendor', 'three'), path.join(SCREENS, 'vendor', 'three'));
 copyTree(path.join(STANDBY, 'assets'), path.join(SCREENS, 'assets'));
 for (const file of [...sharedFiles, ...eventFiles, ...extrasFiles]) copy(path.join(STANDBY, file), path.join(SCREENS, file));
-copy(path.join(STANDBY, shaderFile), path.join(SCREENS, shaderFile)); // the running OBS bridge reads its own copy
 // last good dinkdonk.mov data, so the screens have film titles before the first refresh
 if (fs.existsSync(path.join(STANDBY, 'cache', 'dinkdonk.json'))) copy(path.join(STANDBY, 'cache', 'dinkdonk.json'), path.join(SCREENS, 'cache', 'dinkdonk.json'));
 
@@ -83,7 +82,6 @@ if (fs.existsSync(path.join(STANDBY, 'cache', 'dinkdonk.json'))) copy(path.join(
 patch(path.join(SCREENS, 'obs-bridge.js'), `const SHADER = '${SHADER}';`,
   "const SHADER = path.join(__dirname, '..', 'obs', 'corner-pin.shader').replace(/\\\\/g, '/');");
 copy(base ? path.join(base, 'obs', 'corner-pin.shader') : SHADER, path.join(OUT, 'obs', 'corner-pin.shader'));
-for (const file of [shaderFile, lookGuide]) copy(path.join(STANDBY, file), path.join(OUT, 'obs', path.basename(file)));
 
 // ---------- 2. art: only what the world loads ----------
 const art = artFiles(STANDBY, fail);

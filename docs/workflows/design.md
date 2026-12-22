@@ -68,10 +68,10 @@ Example: the [Buddy claw comparison](../../concepts/buddy-claw/three-stage-revie
 - New events go into the QA room `concepts/cinema-mods/events.html` first. Say which ones run on the timer.
 - Astra checks the full recorded action, with its sound, at stream size: where people stand and whether their reactions can
   be read. Show the owner stills of the key moments.
-- **Filters** are drawn in the page and are **off by default**, with "change automatically" off (17 Dec 2026). When it is
+- **Filters** (`shared/three-looks.js`) redraw the whole finished 3D picture, never only tint it (owner, 22 Dec 2026: the thirteen
+  old color looks are gone, the club's twelve took their place; don't bring the old ones back). They are **off by default**, with "change automatically" off (17 Dec 2026). When it is
   on, the look changes every 30 seconds. After changing them, test manual selection, each room's own setting and the
-  auditorium's transparent film cutout. References: `concepts/vaporwave/index.html` and the "DinkDonk Cinema Looks QA"
-  collection. New looks go to an isolated QA copy first.
+  auditorium's transparent film cutout. New filters go to an isolated QA copy first.
 - **Transitions.** After any change to `shared/three-flight.js` or the fly-through, record it in the portable QA OBS
   (`roxy3d/qa-night/obs-portable`) with real chat and check the recording frame by frame for jerks, flashes and rain
   glitches. Never use the owner's live OBS. The owner gets stills.

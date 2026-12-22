@@ -204,8 +204,8 @@ export function connectShots(world,hall,clock=()=>performance.now()) {
     return live;
   };
   // Present the endpoint before changing state or asking for an OBS cut.
-  hall.draw=()=>{
-    draw();
+  hall.draw=looks=>{
+    draw(looks);
     if (!shot || state!==shot.toLowerCase() || index+1!==tracks[shot.slice(0,2)]) return;
     if (shot==='T3') finish(true);
     else if (shot==='T2'||shot==='T3r') {state='hold';note='Live over the seats';}

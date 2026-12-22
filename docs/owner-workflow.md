@@ -39,12 +39,15 @@ chatting. A name hides while its chatter's speech bubble shows.
 
 ### Cinema filters
 
+Twelve filters redraw the whole picture (`shared/three-looks.js`, the club's set since 22 Dec 2026): Neon lines, Comic book, Heat
+camera, Pocket console, Rave trails, Security camera, Code rain, Starry night, Stained glass, Flooded cinema, Banknote, Silent film.
+
 The Lobby and Auditorium cards in the control panel each have a filter dropdown. Pick a look to hold it, or pick
 Off for the original image. Turn on **Director chooses filters** to rotate the looks again. Each room starts with
 filters and rotation off. When enabled, rotation defaults to 30 seconds per look. The interval is adjustable from 5 to 600 seconds.
 
 For the same controls directly in a scene, use OBS **Interact**, then press **Shift+F**. Close the menu with Escape.
-You can also open a separate browser view of that room with `filtercontrols=1` in its URL. The room page applies the look to the art, chatters and bubbles in every browser. The auditorium preserves the transparent film cutout. Off restores the original picture.
+You can also open a separate browser view of that room with `filtercontrols=1` in its URL. The filter redraws the room and the chatters in every browser; names and speech bubbles stay on top, unchanged. The auditorium keeps the film's opening see-through, so the film itself is never filtered. Off restores the original picture.
 
 The fly-through keeps its colors at the cut (7 Dec 2026). During the flight the lobby holds the look it had when the
 flight started. The auditorium shows that same look at the lobby's strength from the start of the flight until 15 to

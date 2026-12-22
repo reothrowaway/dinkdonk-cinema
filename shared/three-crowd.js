@@ -66,6 +66,7 @@ export async function createLobbyWorld({room,art,world,lights,attach,held,grip,f
 
     uniform float lens;
     uniform bool pin,travelling;
+    uniform int words;   // a filter is on (three-looks.js): 1 leaves names and captions out, 2 draws only them
     uniform float blizzard;
     out float fog;
     flat out vec3 gain, offsetRGB;
@@ -104,6 +105,7 @@ export async function createLobbyWorld({room,art,world,lights,attach,held,grip,f
         // Snowstorm. The depth-tested streaks can still pass in front.
         if(layer.y>=2.5||layer.w!=0.)fog=blizzard*outside*.24;
       }
+      if(words>0&&(layer.y<0.||layer.w==2.||(layer.y>2.5&&layer.x>8.))!=(words==2))gl_Position=vec4(2.,2.,2.,1.);
     }`);
   const units=[2,3,4,5,6,7,8,9];
   shader(gl.FRAGMENT_SHADER,`#version 300 es
@@ -111,7 +113,7 @@ export async function createLobbyWorld({room,art,world,lights,attach,held,grip,f
     uniform sampler2D faces, props, moving[${units.length}];
     in vec2 sampleAt,pixel,corner;
     in float fog;
-    uniform bool probe,pin,weatherDepth;
+    uniform bool probe,pin,weatherDepth,cover;
     uniform float exposure;
     // the fading street marquee's own depth and fade level (three-post.js ghost, queue 97): dim what is behind it
     uniform highp sampler2D ghostDepth;
@@ -157,6 +159,12 @@ export async function createLobbyWorld({room,art,world,lights,attach,held,grip,f
       color=c*item.z;
       color.rgb=mix(color.rgb*exposure,vec3(.23,.32,.46)*color.a,fog);
       if(ghostAmount>0.&&gl_FragCoord.z>texelFetch(ghostDepth,ivec2(gl_FragCoord.xy),0).x+1e-5)color*=1.-ghostAmount;
+      // The filters' mask of the people: their faces and what they wear or carry. Things in front of them take it away;
+      // shadows, glows and names have no part in it.
+      if(cover){
+        if(item.y<0.||(item.y<.5&&item.x<=0.)||(item.y>.5&&item.y<1.5))discard;
+        color=vec4(item.y<2.5?color.a:0.,0.,0.,color.a);
+      }
     }`);
   gl.linkProgram(program);
   if(!gl.getProgramParameter(program,gl.LINK_STATUS))throw Error(gl.getProgramInfoLog(program));
@@ -169,7 +177,7 @@ export async function createLobbyWorld({room,art,world,lights,attach,held,grip,f
   const ghostAmount=loc('ghostAmount'),GHOST_UNIT=10;
   gl.uniform1i(loc('ghostDepth'),GHOST_UNIT);
   let seatAtlas;
-  const probe=loc('probe'),pin=loc('pin'),weatherDepth=loc('weatherDepth');
+  const probe=loc('probe'),pin=loc('pin'),weatherDepth=loc('weatherDepth'),cover=loc('cover'),words=loc('words');
   const stride=21, buffer=gl.createBuffer(), vertices=new Float32Array(4096*4*stride);
   const indices=new Uint16Array(4096*6);
   for(let i=0;i<4096;i++){
@@ -269,7 +277,7 @@ export async function createLobbyWorld({room,art,world,lights,attach,held,grip,f
       vertices[n++]=mirror?2*mirror-py:py;
       vertices[n++]=hard?uv.u0+(uv.u1-uv.u0)*u:(u!==Number(flip))?uv.u1:uv.u0;
       vertices[n++]=hard?uv.v0+(uv.v1-uv.v0)*v:v?uv.v1:uv.v0;
-      vertices[n++]=face?face.boxH/face.h:0;vertices[n++]=type;vertices[n++]=alpha;vertices[n++]=base.seatProbe?3:base.announcement?2:wall?(hard?5:4):ground||type===1?1:0;
+      vertices[n++]=face?face.boxH/face.h:base.caption?9:0;vertices[n++]=type;vertices[n++]=alpha;vertices[n++]=base.seatProbe?3:base.announcement?2:wall?(hard?5:4):ground||type===1?1:0;
       for(let j=0;j<3;j++)vertices[n++]=light[j]*shade;
       for(let j=3;j<6;j++)vertices[n++]=(light[j]||0)*shade;
       if(wall){
@@ -539,7 +547,7 @@ export async function createLobbyWorld({room,art,world,lights,attach,held,grip,f
           y:(e.rise?e.y-e.rise*p:e.win?e.y-10*p:y)-32*scale,w:e.width*scale,h:64*scale,
           // Callouts stay legible until expiry. The next frame drops both
           // the quad and its texture, without a translucent text tail.
-          announcement:e.announcement,z:1800,alpha:e.callout?1:e.win?Math.min(1,t*10,(1-t)*8):Math.min(p/.15,(1-p)/.85)});
+          caption:true,announcement:e.announcement,z:1800,alpha:e.callout?1:e.win?Math.min(1,t*10,(1-t)*8):Math.min(p/.15,(1-p)/.85)});
       }
     }
   }
@@ -692,8 +700,11 @@ export async function createLobbyWorld({room,art,world,lights,attach,held,grip,f
     }
     return left<right&&top<bottom?[left,top,right,bottom]:null;
   }
-  function draw({actors,cam,scale,t}){
+  let again=null;   // the cards of this frame, for the names after a filter
+  // looks: the filter to be drawn over this picture (three-looks.js), or null. The names then wait for words().
+  function draw({actors,cam,scale,t,looks=null}){
     if(gl.isContextLost())return;
+    again=null;
     stamp=t;
     // In the connected world render the actual hall cast throughout B,
     // including walking poses, hats, held items and seat height. Keep the
@@ -815,6 +826,7 @@ export async function createLobbyWorld({room,art,world,lights,attach,held,grip,f
       // The TV garland and prize cabinet otherwise slice through the
       // letters. Keep normal depth for actors, free views and the flight.
       card.announcement=!!f.announcement&&!away&&!controls.manual;
+      card.caption=!!f.caption;
       if(f.seatAt)card.at.copy(f.seatAt);
       else if(f.wall){
         const d=(x-900)/60,u=f.wall<0?-f.wall:f.wall+d,v=u-d;
@@ -914,14 +926,18 @@ export async function createLobbyWorld({room,art,world,lights,attach,held,grip,f
       actor(f,proximity);
     }
 
+    faces.flushMips();
+    const ghost=room.ghost,ghostTex=ghost&&renderer.properties.get(ghost.depth).__webglTexture;
+    // (again after every pass drawn by three.js in between)
+    function bind(){
+    gl.bindVertexArray(vao);gl.useProgram(program);
     gl.activeTexture(gl.TEXTURE1);gl.bindTexture(gl.TEXTURE_2D,props);
-    gl.activeTexture(gl.TEXTURE0);faces.flushMips();gl.bindTexture(gl.TEXTURE_2D,faces.tex);
+    gl.activeTexture(gl.TEXTURE0);gl.bindTexture(gl.TEXTURE_2D,faces.tex);
     gl.uniformMatrix4fv(vp,false,controls.viewProjection.elements);
     cardUp();gl.uniform3f(up,upright.x,upright.y,upright.z);
     gl.uniform3f(right,side.x,side.y,side.z);
 
     gl.uniform1f(lens,away?route.lens:controls.perspective);
-    const ghost=room.ghost,ghostTex=ghost&&renderer.properties.get(ghost.depth).__webglTexture;
     gl.uniform1f(ghostAmount,ghostTex?ghost.opacity:0);
     gl.activeTexture(gl.TEXTURE0+GHOST_UNIT);gl.bindTexture(gl.TEXTURE_2D,ghostTex||null);
     gl.activeTexture(gl.TEXTURE0);
@@ -929,6 +945,9 @@ export async function createLobbyWorld({room,art,world,lights,attach,held,grip,f
     gl.disable(gl.CULL_FACE);
     gl.enable(gl.BLEND);gl.blendFunc(gl.ONE,gl.ONE_MINUS_SRC_ALPHA);
     gl.bindBuffer(gl.ARRAY_BUFFER,buffer);
+    }
+    bind();
+    gl.uniform1i(words,looks?1:0);
     const snow=room.snowVisible;
     if(n){
       gl.bufferSubData(gl.ARRAY_BUFFER,0,vertices,0,n);
@@ -948,6 +967,16 @@ export async function createLobbyWorld({room,art,world,lights,attach,held,grip,f
       };
       cards(false);
       probeLabels();
+      looks?.crowd(()=>{
+        if(ahead)ahead.cards.cover();
+        bind();gl.uniform1i(cover,1);
+        cards(false);
+        gl.uniform1i(cover,0);
+      });
+      if(looks){
+        bind();
+        again=()=>{bind();gl.uniform1i(words,2);cards(false);gl.uniform1i(words,0);};
+      }
       // Replay coverage only after the label queries. Writing depth during
       // the sorted alpha pass would let one actor hide the next one's name.
       if(snow){
@@ -973,6 +1002,15 @@ export async function createLobbyWorld({room,art,world,lights,attach,held,grip,f
       draw.checked=true;
     }
   }
-  return {gpuBusy,expire,draw,nameWidth,project,projectRect,visible,collectVisibility,stats:()=>({people,ready,waiting,cards:items.length,occluded:items.filter(f=>f.glPose&&!visible(f)).length,fixtureBytes,scenery:scenery.stats(),quads:n/(4*stride),pollOpen:pollOpenNow,
+  // The names and captions, over the filter: sharp and in their own colors.
+  function drawWords(){
+    if(!again||gl.isContextLost())return;
+    renderer.resetState();
+    again();
+    again=null;
+    gl.bindVertexArray(null);
+    renderer.resetState();
+  }
+  return {gpuBusy,expire,draw,drawWords,nameWidth,project,projectRect,visible,collectVisibility,stats:()=>({people,ready,waiting,cards:items.length,occluded:items.filter(f=>f.glPose&&!visible(f)).length,fixtureBytes,scenery:scenery.stats(),quads:n/(4*stride),pollOpen:pollOpenNow,
     routeAtlas:seatAtlas?.stats(),atlas:{...atlas.stats(),cycles,warming:!!warming},size:[canvas.width,canvas.height]})};
 }

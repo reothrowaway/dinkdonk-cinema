@@ -33,14 +33,14 @@ FIRST TIME IN OBS
 5. Open the film in VLC. If the cinema screen stays black: right-click "Film screen (src)" > Game Capture >
    Properties and pick the VLC window, or replace it with a Window Capture of VLC.
 
-CINEMA LOOKS
+CINEMA FILTERS
+Twelve filters redraw the whole picture: Neon lines, Comic book, Heat camera, Pocket console, Rave trails,
+Security camera, Code rain, Starry night, Stained glass, Flooded cinema, Banknote, Silent film.
+Names and chat stay readable, and the film is never changed.
 Filters and automatic changes start off in both rooms. Choose a filter on either room's card
 or enable automatic changes at intervals of 5 to 600 seconds.
 To open the same filter controls inside a scene, open the browser source's Interact window in OBS
 and press Shift+F, or add filtercontrols=1 to an operator view's URL.
-
-For the original OBS reference settings, see obs\obs-looks.html. Set the page look to Off before comparing.
-The standalone obs\cinema-looks.shader contains all thirteen presets.
 
 EVERY STREAM
 Under Timed events on the Lobby or Auditorium card, leave Auto on for random performances.

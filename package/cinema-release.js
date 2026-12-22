@@ -7,11 +7,11 @@ const sharedFiles = [
   'auditorium-items.js', 'base.css', 'cinema-redirect.js', 'cinema.js',
   'core.js', 'discussion.js', 'emote-facing.json', 'emote-sleep.json',
   'flight-paths/fly-3.js', 'fps-cap.js', 'gl-emotes.js', 'gl-lobby-emotes.js',
-  'house-notice.css', 'house-notice.js', 'live.js', 'obs-look-director.js',
+  'house-notice.css', 'house-notice.js', 'live.js', 'look-director.js', 'old-obs-looks.js',
   'page-look.js', 'poll-screen.js', 'room-loading.js', 'room.js',
   'scene-filter-menu.js', 'settings.js', 'three-aud-cards.js', 'three-aud-life.js',
   'three-aud-light.js', 'three-aud-template.html', 'three-aud.js', 'three-city.js', 'three-crowd.js',
-  'three-events.js', 'three-faces.js', 'three-flight.js', 'three-lights.js', 'three-windows.js',
+  'three-events.js', 'three-faces.js', 'three-flight.js', 'three-lights.js', 'three-looks.js', 'three-windows.js',
   'three-materials.js', 'three-model.js', 'three-poll.js', 'three-post.js',
   'three-preshow.js', 'three-scenery.js', 'three-shots.js', 'three-snow.js',
   'three-traffic.js', 'three-winter.js', 'three-cut.js', 'room-cut.bin', 'room-wide.bin',
@@ -58,8 +58,4 @@ const extrasFiles = [
   'house-organ/save-me-a-seat.mp4',
 ].map(file => 'concepts/' + file);
 
-const looksDir = 'concepts/vaporwave/';
-const shaderFile = looksDir + 'cinema-looks.shader';
-const lookGuide = looksDir + 'obs-looks.html';
-
-module.exports = { sharedFiles, eventFiles, extrasFiles, shaderFile, lookGuide };
+module.exports = { sharedFiles, eventFiles, extrasFiles };

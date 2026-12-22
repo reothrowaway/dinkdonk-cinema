@@ -35,12 +35,8 @@ const WIDEZOOM = num('widezoom', 'Wide shot zoom', 1, 1.6, 0.01, 1, 'Look', '1 =
 const CITYVIEW = { ...bool('cityview', 'City view', false, 'Look', 'zoomed far out over the city; follows pause while it is on'), card: 'camera' };
 const CITYZ = { ...num('cityz', 'City view zoom', 0.08, 0.5, 0.01, 0.14, 'Look', 'how far City view pulls out: smaller = farther out (1 = the wide shot)'), card: 'camera' };
 const CITYTIME = { ...num('citytime', 'City view move time', 2, 20, 0.5, 8, 'Look', 'seconds the camera takes to pull out to the city and to come back in'), card: 'camera' };
-// IDs and labels match the Preset selector in concepts/vaporwave/cinema-looks.shader.
-const FILTER_OPTIONS = [['off', 'Off'], ...[
-  'After-hours mall', 'Pearl diffusion', 'Chrome & cyan', 'Pink halation', 'Miami dusk',
-  'Anamorphic neon', 'Star-filter glass', 'Curved CRT', 'VHS rental', 'Milk-glass pastels',
-  'Ultraviolet arcade', '35 mm midnight', 'Neon rain'
-].map((name, index) => [String(index), name])];
+// (owner, 22 Dec 2026: the thirteen old color looks are gone. A saved panel still holding one of them falls back to Off.)
+const FILTER_OPTIONS = [['off', 'Off'], ...Object.entries(require('./look-director.js').looks)];
 function cinemaFilters(initial) {
   return [
     pick('cinemaFilter', 'Filter', FILTER_OPTIONS, initial, 'Cinema filters'),

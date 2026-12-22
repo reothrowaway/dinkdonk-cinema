@@ -1106,7 +1106,7 @@ export async function createThreeWorld({canvas,q,fail,art,shots,traffic,sirens,w
     pass(scene,camera,false,0,flight?.stops,approach?'A':'',ghost,approach?flight.toHall:0);
     snow.prepare(renderer,camera,pass.roomDepth);
   }
-  return {groundHeight,subway:entrance?subway:null,lights,scene,lobbyRoot,audRoot,aud,housing,uniforms,setLights,flight,get textureBytes(){return library.textureBytes;},
+  return {roomDepth:pass.roomDepth,groundHeight,subway:entrance?subway:null,lights,scene,lobbyRoot,audRoot,aud,housing,uniforms,setLights,flight,get textureBytes(){return library.textureBytes;},
     get ghost(){return ghost?pass.ghost:null;},
     get snowVisible(){return snow?.visible&&!flight?.inHall;},
     get blizzard(){return snow?.blizzard||0;},

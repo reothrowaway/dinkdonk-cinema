@@ -40,7 +40,7 @@ async function controller(api) {
     .film-aperture #cam {clip-path:var(--film-world-clip)}
   `;
   doc.head.append(css);
-  await Promise.all(['fps-cap','house-notice','obs-look-director','page-look','core','cinema',
+  await Promise.all(['fps-cap','house-notice','look-director','page-look','core','cinema',
     'auditorium-items','gl-emotes','three-aud-life','scene-filter-menu'].map(name => new Promise((resolve,reject) => {
     const script = doc.createElement('script');
     script.src = 'shared/'+name+'.js';
@@ -205,13 +205,15 @@ export async function connectAuditorium(world,q,{recovery,onAir,worldState,settl
     api.send();
     return true;
   }
-  function draw() {
+  // looks: the filter to be drawn over this picture (three-looks.js), or null
+  function draw(looks) {
     if (api.film) {
       const clear=renderer.autoClear;
       renderer.autoClear=false;
       try { renderer.render(aperture,camera); } finally { renderer.autoClear=clear; }
     }
     cards.draw(api.state,camera,Math.min(1,2**flight.stops),{sort:flight.part!=='aud'});
+    looks?.crowd(cards.cover);
     // Over the parked room view only, like the page's light layers. Its level fades out by itself before a shot plays or
     // when the film goes.
     if (!stage.classList.contains('travelling')) dust(api.state.dust,api.state.cam);

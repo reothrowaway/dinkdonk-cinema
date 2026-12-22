@@ -134,7 +134,7 @@ The rooms are meant to feel alive, the way a real cinema does:
   an usher selling ice creams at intermission, a rising house organ.
 - **Staff:** moderators never queue as customers; they show up as jannies who clean up after the crowd.
 - **Reactions:** sleepy emotes doze off with their eyes closed, and chat memes turn into small scenes (*PEPE WINS*).
-- **13 cinema filters** (Curved CRT, VHS rental, Neon rain, …) rendered in the page itself.
+- **12 cinema filters** (Comic book, Starry night, Pocket console, Silent film, …) that redraw the whole 3D picture in the page itself.
 
 </td>
 </tr>
@@ -296,7 +296,7 @@ compares the two. Large final renders run on rented cloud GPUs. The workflow is 
 | `web/` | The hosted edition ([web/README.md](web/README.md)) |
 | `roxy3d/` | Blender sources, briefs, notes and the 3D art pack |
 | `intro-dinkdonk/` | The DINK DONK intro video |
-| `concepts/` | Side projects and experiments: the [cinema looks shader for OBS](concepts/vaporwave/README.md), [cinema mods](concepts/cinema-mods/README.md), the cinema guide, mutoscope, projection booth and more |
+| `concepts/` | Side projects and experiments: [cinema mods](concepts/cinema-mods/README.md), the cinema guide, mutoscope, projection booth and more |
 | `docs/` | Developer documentation ([index](docs/README.md)) |
 
 ## 📚 Docs
