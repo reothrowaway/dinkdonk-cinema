@@ -90,6 +90,8 @@ Switches for comparing: `?cut=0`, `?emotegpu=0`, `?carwarm=0`.
   hiding the parked room's page layers (none).
 - Curved CRT (+8 ms) and Neon rain (+6 ms) stay the heaviest filters. In CRT the lens bend costs about 5 ms. The look needs
   it, so it stays. Both are off by default.
+  Why: the bent picture is used three times in the filter and the browser works it out again for each use (about 1.6 ms each). Lead, not done: put
+  the lens on the stage and the rest of the filter on an element around it. A prototype saved 2 ms of 17, but needs a new wrapper and rescaled sizes.
 - The canvas itself no longer runs 4x multisampling (`?aa=1` = as before). The room is smoothed in its own HDR buffer before it gets
   there. Snow 9.2 -> 8.85 ms, Blizzard 10.8 -> 9.9, auditorium 0.1-0.3 less, about 120 MB less graphics memory by size. The hard slanted
   edges drawn after the room now smooth themselves by exact pixel coverage: the film cut-out (`shared/three-aud.js`), posters, the TV
