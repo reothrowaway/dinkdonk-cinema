@@ -954,7 +954,21 @@ export function materialLibrary(renderer,glbUrl){
           #ifdef PASS_FIR
            if(treeFade<1.&&fract(52.982*fract(dot(gl_FragCoord.xy,vec2(.06711,.00584))))>treeFade)discard;
           #endif
-          vec3 rgb=shade(0.,base,light,gloss,emit);
+          // At full Blizzard the storm replaces these surfaces completely (mix by blizzard in carved / matteCap): don't shade
+          // what it covers (perf, 22 Dec 2026).
+          bool buried=false;
+          #if defined(LINKED_LOBBY) && !defined(PRINTED)
+           #if defined(FINISH_ridge) || defined(FINISH_snow) || defined(FINISH_softcap)
+            buried=blizzard>=1.;
+           #elif defined(FINISH_sculpt)
+            buried=blizzard>=1.&&site.z>5.9;
+           #endif
+           #ifdef CLEAR_SILLS
+            if(buried&&local.y<.27&&abs(local.z-9.)<.145&&local.x>2.91&&local.x<13.09)discard;
+           #endif
+          #endif
+          vec3 rgb=vec3(0.);
+          if(!buried)rgb=shade(0.,base,light,gloss,emit);
           #ifdef THEATER
            // Interpolate complete linear radiance, including the practicals.
            rgb=mix(rgb,shade(1.,dimBase,dimLight,dimGloss,dimEmit),down);
