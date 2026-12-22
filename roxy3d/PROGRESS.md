@@ -6694,3 +6694,6 @@ screen door 1. He saw a drawing first, then said "You can start", and picked opt
 - Checked: logic tests that fail on the version before, `web/test` 8 of 8, and in headless Edge with real chat: keys, Wide shot, posters
   with a dead host and back, a kick during a popcorn run, a full Everyone leaves with clean-up, the panel, the hosted Local test. Independent
   code review: one must-fix (browser shortcuts such as Ctrl+D reached every screen) and seven small points, all fixed.
+- Shipped: main 5ffc40cb (backups/review-22dec2026/, the first batch's in -part1), hosted deployed and all 1,754 files match by SHA-256,
+  zip rebuilt (sha256 8e2c6801f0d4c67e...) and smoke-tested from a fresh extraction on 18776 (chatters come through the lobby and sit
+  down, no errors). 18770 was off. Not tested in the owner's OBS.
