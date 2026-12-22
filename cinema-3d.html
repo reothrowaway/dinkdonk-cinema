@@ -1797,6 +1797,9 @@
   // a walker's later coin flips (bench, quitting the line, stopping to talk, soda): drawn once from the room's seed at
   // spawn, so every screen flips them the same way; a local walker has none and flips Math.random() as before
   const roll = (w, k) => w.rolls?.[k] ?? Math.random();
+  // out on the street, on the sidewalk or in the alley beside the cinema (the alley runs along the building, so v alone won't do)
+  const IN_ALLEY = 13.15;
+  const outdoors = (w) => w.v > 9.1 || w.u > IN_ALLEY;
 
   function splash(u, v) {
     if (threeWorld?.flight?.row) return;
@@ -2608,6 +2611,7 @@
       left: rr() < 0.5, jay: rr(), jayV: rs(-0.1, 0.1), jayX: rs(-0.4, 0.4), at: rr() };
     if (wi.room) w.rolls = { bench: rr(), quit: rr(), quitAt: rr(), outside: rr(), lobby: rr(), hall: rr(), soda: rr(), umb: rr() };
     w.goldRoll = rr();   // golden WEOW (drawn last, so the picks above stay what they were)
+    if (w.rolls) w.rolls.alley = rr();
     gild(w);
     return [w, pick];
   }
@@ -2747,7 +2751,7 @@
     for (const w of figures) {
       if (w.removing || w.jan || w.gone) continue;
       live++;
-      if (w.inQueue || (w.v > 9.1 && !w.quitting && !w.ride)) outside++;
+      if (w.inQueue || (outdoors(w) && !w.quitting && !w.ride)) outside++;
     }
     if (live >= CAP || outside >= CROWD * 2) return 5;
     if (outside >= CROWD * 1.5) return 3;
@@ -3901,7 +3905,7 @@
     let n = 0;
     for (const w of figures) {
       if (n >= 8) break;
-      if (w === j || w.staff || w.jan || w.removing || w.entering || w.alpha < 0.9 || w.v > 9.15) continue;
+      if (w === j || w.staff || w.jan || w.removing || w.entering || w.alpha < 0.9 || outdoors(w)) continue;
       if (Math.hypot(w.u - j.u, w.v - j.v) > 5.5) continue;
       n++;
       setTimeout(() => {
@@ -4357,7 +4361,7 @@
       + (XMAS && w.fighting && fight?.fightAt ? 300 : 0));   // (in a doorway: stepThru says; snowball fighters in front of passers-by)
     if (z !== w.z) { w.z = z; if (!sprite) w.el.style.zIndex = String(z); }
     if (w.glPerformer && w.nm) w.nm.style.opacity = w.nameOn ? '1' : '0';
-    const out = w.v > 9.1 || w.u > 13.15;   // (the alley beside the cinema is outside too)
+    const out = outdoors(w);
     if (out !== w.out) {
       // stepping in under the roof: the umbrella folds in their hand (attached, hops along), then it's gone
       if (w.out && !out && w.umbColor && UMB?.fold?.[w.umbColor]) {
@@ -5440,7 +5444,7 @@
     stepStaffWork(dt, performance.now());
     for (const w of figures) {
       if (w.gone || w.staff && w.v < 9.15) continue;
-      const out = (w.v > 9.15 || w.u > 13.15) && !w.ride && !(w.stand < -4) && w.alpha > 0.9 && !w.eventIndoors;
+      const out = outdoors(w) && !w.ride && !(w.stand < -4) && w.alpha > 0.9 && !w.eventIndoors;
       if (out) {
         w.coldT = (w.coldT || 0) + dt;
         w.breathT = (w.breathT ?? rand(0.3, 2.5)) - dt;
@@ -5470,7 +5474,7 @@
       if (job) {
         job.t += dt;
         const p = job.t / job.s;
-        if (p >= 1) { w.job = null; [w.u, w.v] = home; w.wipe = 0; if (job.turned) SB.faceEmote(w.em, w.emName, -job.turned); w.workT = rand(4, 11); continue; }
+        if (p >= 1) { w.job = null; [w.u, w.v] = home; w.wipe = 0; if (job.turned) faceStaff(role, w); w.workT = rand(4, 11); continue; }
         if (job.kind === 'step') {
           const k = Math.min(1, p / 0.16, (1 - p) / 0.16), e = k * k * (3 - 2 * k) * job.d;
           if (/^cashier/.test(role)) w.v = home[1] + e; else w.u = home[0] + e;
@@ -5493,11 +5497,14 @@
   }
   // A new sub, a gifted one or a donation (chat's own events; until 22 Dec 2026 nothing listened to them): the chatter gets the
   // premiere treatment, camera flashes and confetti, and everybody near them hops.
+  let lastCheer = -1e9;
   const CHEERS = { SUBSCRIPTION: 'NEW SUB!', GIFTSUB: 'GIFTED A SUB!', MASSGIFT: 'GIFT BOMB!', DONATION: 'DONATED!' };
   function celebrate(kind, nick) {
     const key = String(nick || '').trim().toLowerCase(), w = [...figures].find((x) => x.key === key && !x.gone);
     smallLife.cheers++;
-    if (!w || hall?.active || !standsFree(w)) return false;
+    const now = performance.now();
+    if (!w || hall?.active || !standsFree(w) || now - lastCheer < 900 || now - (w.cheerAt ?? -1e9) < 6000) return false;   // (a gift bomb can bring dozens at once)
+    lastCheer = w.cheerAt = now;
     // (over everything: the moment must be seen even behind the glass or the claw machine)
     const cry = floatAt(w, CHEERS[kind] || 'THANK YOU!', '#ffd75a', true);
     if (cry && 'ms' in cry) { cry.announcement = true; cry.ms = 2400; }
@@ -5556,7 +5563,7 @@
       if (hall?.active || !standsFree(a) || !standsFree(b)) return;
       if (!a.moving) turnTo(a, b);
       if (!b.moving) { turnTo(b, a); b.bounce = Math.max(b.bounce, 0.6); }
-      const now = performance.now(), far = Math.hypot(a.u - b.u, a.v - b.v), outA = a.v > 9.15, outB = b.v > 9.15;
+      const now = performance.now(), far = Math.hypot(a.u - b.u, a.v - b.v), outA = outdoors(a), outB = outdoors(b);
       if (now < nextThrow || outA !== outB || (outA && !WINTER) || far < 0.9 || far > (outA ? 9 : 6) || lobbyEvents?.status?.().event) return;
       nextThrow = now + 6000;
       fling(a, b, outA);
@@ -7676,7 +7683,7 @@ void main() {
     return !!w && (!ownsAmbientTrip(w.ambientTrip) || (w.ambientTrip.kind === 'group' && w.arrived)) && !w.el.dataset.eventWalk && !w.el.dataset.infinityWalk && !w.quitting && !w.waitingBus && !w.reFreeze && !PROPS.dance?.includes(w)
       && !w.gone && !w.removing && !w.entering && !w.ride && !w.inQueue && !w.snack && !w.staff && !w.jan
       && !w.doorBound && !w.hurry && !w.stall && wcBusy !== w && wcWait !== w && benchBusy !== w && PROPS.clawBusy !== w && !w.dancing
-      && !gateLine.includes(w) && !windows.some((x) => x.cur === w) && w.alpha > 0.9 && w.v < 8.9 && !w.fighting;
+      && !gateLine.includes(w) && !windows.some((x) => x.cur === w) && w.alpha > 0.9 && w.v < 8.9 && !outdoors(w) && !w.fighting;
   }
   function startGag(a, b) {
     const R = RESTROOM;
@@ -8628,7 +8635,7 @@ void main() {
   function statusOf(w) {
     if (w.entering) return 'going in';
     if (w.ride) return w.ride.type === 'bus' ? 'on the bus' : 'in a taxi';
-    if (w.v > 9.1) return 'street';
+    if (outdoors(w)) return 'street';
     if (w.inQueue) return 'ticket line';
     if (windows.some((x) => x.cur === w)) return 'buying a ticket';
     if (w.snack) return 'snack bar';
@@ -8886,7 +8893,8 @@ void main() {
             if (ev.why === 'out') { removeWalker(w); continue; }
             w.hurry = true;
             w.alphaT = 1;
-            w.plan = [...(w.v < 3 ? [{to: GATE_OUT}, {to: G}] : []),
+            const alley = w.u > IN_ALLEY && w.v < 9;   // out the way they came: down the alley
+            w.plan = alley ? [{to: [13.8, 9.35]}, {to: [15.5, 10.1]}, {call: x => { x.alphaT = 0; }}, {alpha: 0}, {call: removeWalker}] : [...(w.v < 3 ? [{to: GATE_OUT}, {to: G}] : []),
               ...(w.v < 9 ? [{to: [9.5, 8.6]}, {to: [9.5, 9.6]}] : []), {to: w.v < 9 || w.u > 9.5 ? [14.5, 10.1] : [2.5, 10.1]}, {call: x => { x.alphaT = 0; }}, {alpha: 0}, {call: removeWalker}];
           }
         } else if (ev.why !== 'left' && ev.why !== 'home' && ev.why !== 'kicked') removeNick(key);

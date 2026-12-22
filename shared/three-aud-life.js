@@ -1673,7 +1673,7 @@
     if (!duty && performance.now() - j.lastMsg > JAN_IDLE) { janLeave(j); return; }
     if (Math.random() < 0.6 && takeCart(j)) return;
     // the panel's Janny area (auto: around the screen while a show mode is on, else the front floor)
-    const spots = janSpots(janArea()).filter((p) => p.zone !== 'front' || Math.abs(p.u - cart.u) > 1.25);
+    const spots = janSpots(janArea()).filter((p) => p.zone !== 'front' || p.u < Math.min(cart.u, cart.by ? cart.to : cart.u) - 1.25 || p.u > Math.max(cart.u, cart.by ? cart.to : cart.u) + 1.25);
     const taken = new Set([...jannies.values()].filter((o) => o !== j && !o.leaving).map((o) => o.spot));
     const free = spots.filter((p) => p.id !== j.spot && !taken.has(p.id));
     const pick = free.length ? free[Math.floor(Math.random() * free.length)] : spots.find((p) => p.id === j.spot) || spots[0];
@@ -1757,7 +1757,7 @@
   // the next one. Everyone else walks round it on the seats' side. three-aud.js moves the model. ?cart=0: it stands still.
   const CART_ON = q.get('cart') !== '0' && q.get('props108') !== '0';
   const CART_STOPS = [3.07, 5.6, 8.2, 10.8, 13.2], REACH = 1.12;
-  const cart = window.__cart = { u: 3.07, by: null, rolling: false, dir: 1, rest: 0, trips: 0 };
+  const cart = window.__cart = { u: 3.07, by: null, to: 3.07, rolling: false, dir: 1, rest: 0, trips: 0, who: () => [...jannies.values()].map((j) => [j.nick, j.zone, ...j.pos]) };
   // along the front floor from a to b (without b): behind the cart where it stands between them
   function laneTo(a, b, zf) {
     const dir = b[0] < a[0] ? -1 : 1, lo = Math.min(a[0], b[0]), hi = Math.max(a[0], b[0]);
@@ -1771,19 +1771,23 @@
   // true when this janny goes for the cart now
   function takeCart(j) {
     if (!CART_ON || cart.by || performance.now() < cart.rest || j.task || !L) return false;
+    if ([...jannies.values()].some((o) => o !== j && o.task)) return false;   // someone is on an errand past the cart and comes back the same way
+    const inShot = janArea() === 'screen';   // on screen duty the janny must end up where the Film shot shows them
     const zf = rows[0]?.z ?? 24;
     const others = [...jannies.values()].filter((o) => o !== j && o.zone === 'front' && !o.leaving);
-    const stops = CART_STOPS.filter((t) => Math.abs(t - cart.u) > 2 &&
+    const stops = CART_STOPS.filter((t) => Math.abs(t - cart.u) > 2 && (!inShot || (t - Math.sign(t - cart.u) * REACH > 3.8 && t - Math.sign(t - cart.u) * REACH < 10)) &&
       !others.some((o) => { const p = o.path.at(-1) || o.pos; return [o.pos[0], p[0]].some((u) => u > Math.min(t, cart.u) - 2 && u < Math.max(t, cart.u) + 2); }));
     if (!stops.length) return false;
     const to = stops[Math.floor(Math.random() * stops.length)], dir = Math.sign(to - cart.u);
     const grip = [cart.u - dir * REACH, 1.64, zf];
     const onFloor = j.zone === 'front' && j.spot != null && j.pos[1] < janCrossV() - 0.5;
     cart.by = j;
+    cart.to = to;
     j.pushing = true;
     j.mopUntil = 0;
+    const way = onFloor ? [...laneTo(j.pos, grip, zf), grip] : [[...j.pos], ...janToJ(j), [3.475, 2.9, zf], ...roundCart(grip, zf), grip];   // (reads the way back it came by)
     j.back = null;
-    go(j, onFloor ? [...laneTo(j.pos, grip, zf), grip] : [[...j.pos], ...janToJ(j), [3.475, 2.9, zf], ...roundCart(grip, zf), grip], (x) => {
+    go(j, way, (x) => {
       if (cart.by !== x) { janNext(x); return; }
       cart.dir = dir;
       cart.rolling = true;
@@ -1817,7 +1821,7 @@
   function janToJ(j) {
     const Jp = L.walk_route.rear_portal_to_cross_aisle.at(-1);
     if (Math.hypot(j.pos[0] - Jp[0], j.pos[1] - Jp[1]) < 0.6) return [];
-    if (j.back && j.backFrom && Math.hypot(j.pos[0] - j.backFrom[0], j.pos[1] - j.backFrom[1]) < 0.8) return j.back.map((x) => [...x]);
+    if (!(j.zone === 'front' && j.pos[1] < janCrossV() - 0.5) && j.back && j.backFrom && Math.hypot(j.pos[0] - j.backFrom[0], j.pos[1] - j.backFrom[1]) < 0.8) return j.back.map((x) => [...x]);
     const zf = rows[0]?.z ?? 24;
     if (j.pos[1] < janCrossV() - 0.5) return [...roundCart(j.pos, zf).reverse(), [3.475, 2.9, zf], [...Jp]];
     return [[...Jp]];
@@ -1967,7 +1971,7 @@
   const SEATS_ON = q.get('seats') !== '0';
   const calm = (w) => !!w && walkers.get(w.key) === w && w.sitting && !!w.seat && !w.dozing && !w.out && !w.leaving && !w.jan && !w.usher && !w.crew && !w.reeducating;
   const tosses = [];
-  let nextGesture = 0, nextToss = 0, nextStir = 0;
+  let nextGesture = 0, nextToss = 0, nextStir = 0, cheerAt = -1e9;
   const seatLife = window.__seatLife = { gestures: 0, stirs: 0, waves: [], whispers: 0, tosses: 0,
     throwOne() { const p = [...walkers.values()].filter(calm), a = p[0], b = p.at(-1); if (a && a !== b) toss(a, b); return [a?.nick, b?.nick]; } };   // test read-out
   function gesture(w, kind, ms, dir = 1, delay = 0) { w.act = { kind, at: performance.now() + delay, ms, dir }; seatLife.gestures++; }
@@ -1992,6 +1996,7 @@
   }
   function stepSeatLife(now) {
     if (!SEATS_ON) return;
+    while (tosses.length && spent(tosses[0], now)) tosses.shift();   // (the hall isn't drawn while the lobby is on air)
     if (now > nextStir) {   // the sleepers: one of them turns over, or jumps half awake and sinks back
       const asleep = [...walkers.values()].filter((w) => w.sitting && w.dozing && w.seat && !w.out && !w.leaving && !w.act);
       nextStir = now + rand(1500, 3500) * clamp(30 / Math.max(1, asleep.length), 0.5, 4);
@@ -2024,6 +2029,7 @@
       if (!back && calm(a) && Math.random() < 0.35) setTimeout(() => { if (calm(a) && calm(b)) toss(b, a, true); }, 900);
     }, 160 + ms);
   }
+  const spent = (f, now) => now - f.at > f.ms * 1.12;
   function drawTosses(list, now) {
     for (let i = tosses.length - 1; i >= 0; i--) {
       const f = tosses[i], p = (now - f.at) / f.ms;
@@ -2066,9 +2072,10 @@
   SB.on('support', ({ kind, nick }) => {
     if (!SEATS_ON) return;
     const w = walkers.get(String(nick || '').trim().toLowerCase());
-    reactAt = -1e9;
-    crowdReact('clap');
-    if (!w || w.out || w.jan) return;
+    const now = performance.now();
+    if (now - cheerAt > 5000) { cheerAt = now; reactAt = -1e9; crowdReact('clap'); }   // (a gift bomb can bring dozens at once)
+    if (!w || w.out || w.jan || now - (w.cheerAt ?? -1e9) < 6000) return;
+    w.cheerAt = now;
     if (calm(w)) w.bounce = 1;
     floatAt(w, `\u{1F389} ${{ SUBSCRIPTION: 'NEW SUB!', GIFTSUB: 'GIFTED A SUB!', MASSGIFT: 'GIFT BOMB!', DONATION: 'DONATED!' }[kind] || 'THANK YOU!'}`, '#ffd75a', 26);
   });
