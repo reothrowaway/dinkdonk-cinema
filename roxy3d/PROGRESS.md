@@ -6711,3 +6711,6 @@ screen door 1. He saw a drawing first, then said "You can start", and picked opt
 - GPU per frame, objects shown / hidden in the same page at 2560x1440, uncapped: lobby 9.7 / 9.8 ms, auditorium 8.9 / 8.8 ms, so no
   measurable cost. About 130 MB more graphics memory (PNG maps; KTX-Software isn't on this PC).
 - Seen, not changed: when Destiny.gg's emote stylesheet misses the first load, emotes look stretched until the page's 30 s retry.
+- Shipped: main 285ff707 (backups/props128-22dec2026/), hosted deployed and all 1,770 files match by SHA-256, zip rebuilt (sha256
+  7447735710f066e4...) and smoke-tested from a fresh extraction on 18771 (both rooms, seats reached, no errors). 18770 was off. Jannies
+  seen walking round the cart with the lights down.

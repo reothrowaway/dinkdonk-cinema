@@ -771,3 +771,4 @@ onto real walls; ripples read as ring outlines in a still - check they stay soft
     Claude's branch astra/job108 has the page code (shared/three-props.js: baked props, hole in the paving, arrivals from the
     left come up the stairs), tested with real chat in both rooms, uncommitted. Not done: BC7/KTX2 copies, room-cut and
     room-wide rebuild, performance, night weathers, lights down. Owner, 22 Dec 2026: "Your both" = Claude's versions go into the rooms, with the review's fixes first.
+    DONE 22 Dec 2026 (Claude): both LIVE everywhere (main 285ff707). Astra: cart PASS, subway PASS in the second round.
