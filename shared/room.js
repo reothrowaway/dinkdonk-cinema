@@ -513,7 +513,8 @@ function createRoom({ file = null, layoutFile = null, emoteNames = () => new Set
       const e = find(page, key);
       // the MOPPING look (the cpMOP penguin) in the auditorium is a janny, like a mod's (owner, 16 Nov 2026): no seat,
       // in even when the hall is full, mopping instead of sitting (three-aud-life.js onModMessage)
-      if (page === 'auditorium' && (own[0] === 'MOPPING' || e?.emote === 'MOPPING')) {
+      // (also on a line without an emote: MOPPING is still their look, so they stay a janny instead of taking a seat)
+      if (page === 'auditorium' && ((own[0] || (!e && before[0])) === 'MOPPING' || e?.emote === 'MOPPING')) {
         forgetOut(key);
         if (e) removeEntry(page, key, 'panel');
         emit(page, { t: 'janny', nick, d: slim });
@@ -634,9 +635,14 @@ function createRoom({ file = null, layoutFile = null, emoteNames = () => new Set
       case 'every': { const v = num(c.value, 30, 1800); if (v != null) d.every = v; break; }
       case 'zoom': { const v = num(c.value, 1.2, 3); if (v != null) d.zoom = v; break; }
       case 'next': d.wantNext = true; break;
-      case 'wide': d.wantNext = false; break;
+      case 'wide':
+        d.wantNext = false;
+        // off the cinema screen too (Film's push in, or Push to the screen): otherwise it counted as held and no one was followed
+        // (and not at once: the wait for the next follow stood still meanwhile)
+        if (page === 'auditorium' && holdsScreen(P.show)) { P.show.shot = 'outro'; d.nextAt = Math.max(d.nextAt, Date.now() + d.every * 1000); }
+        break;
       case 'random': {
-        const list = page === 'auditorium' ? P.roster.filter((e) => e.seat && !e.steppedOut) : P.roster;
+        const list = page === 'auditorium' ? P.roster.filter((e) => e.seat && !e.steppedOut && !e.hold) : P.roster;   // (hold: still in the lobby)
         const pick = list[Math.floor(Math.random() * list.length)];
         if (pick) emit(page, { t: 'follow', nick: pick.nick });
         break;
@@ -659,6 +665,12 @@ function createRoom({ file = null, layoutFile = null, emoteNames = () => new Set
           removeEntry(page, key, 'left');
           if (page === 'lobby') hallFromLobby(key, Number.isInteger(c.door) ? c.door : undefined);
         }
+        break;
+      // the leading auditorium screen's crew has swept the floor: the litter clock starts again with the next full house
+      case 'swept':
+        if (page !== 'auditorium' || !c.screen || c.screen !== lead.auditorium || !P.show.fullAt) return;
+        P.show.fullAt = 0;
+        emitShow();
         break;
       case 'castStall': {
         if (page !== 'lobby' || !c.screen || c.screen !== lead.lobby || !subs.lobby.get(lead.lobby)?.caps.has('timedstall')) break;

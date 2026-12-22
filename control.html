@@ -665,6 +665,7 @@
     $('notice-preview').classList.toggle('long', text.length > 56);
     $('notice-project').disabled = !text;
   };
+  addEventListener('pageshow', () => $('notice-draft').oninput());   // a draft the browser kept over a reload
   $('notice-project').onclick = () => aud({cmd:'houseNotice', text:HouseNotice.text($('notice-draft').value)});
   $('notice-withdraw').onclick = () => aud({cmd:'houseNotice', withdraw:true});
   function showNoticeState(show, onBreak) {
@@ -1105,7 +1106,10 @@
   $('next').onclick = () => send({ cmd: 'next' });
   $('random').onclick = () => send({ cmd: 'random' });
   $('auto').onclick = () => send({ cmd: 'director', on: !(dir && dir.on) });
-  $('every').onchange = (e) => send({ cmd: 'every', value: Number(e.target.value) });
+  $('every').onchange = (e) => {
+    if (!(Number(e.target.value) > 0)) { e.target.value = dir?.every ?? ''; return; }   // emptied: as it was
+    send({ cmd: 'every', value: Number(e.target.value) });
+  };
   $('zoom').oninput = (e) => { $('zoomv').textContent = Number(e.target.value).toFixed(2); };
   $('zoom').onchange = (e) => send({ cmd: 'zoom', value: Number(e.target.value) });
   $('addform').onsubmit = (e) => {
@@ -1152,7 +1156,10 @@
     const screens = all.filter((s) => (s.page || 'lobby') === page);
     const blocked = page === 'auditorium' && controlVersion < 2;
     for (const el of document.querySelectorAll('button:not([data-run-event]), input:not([data-timed-events])')) {
-      if(!el.closest('#cue-desk'))el.disabled=blocked;
+      // only what this turned off comes back on: buttons that are off for a reason of their own stay off
+      if(el.closest('#cue-desk'))continue;
+      if(blocked){if(!el.disabled){el.disabled=true;el._blocked=true;}}
+      else if(el._blocked){el.disabled=false;el._blocked=false;}
     }
     $('screens').textContent = screens.length ? `${screens.length} screen${screens.length > 1 ? 's' : ''} open (${screens.map((s) => s.size.join('×')).join(', ')}) - commands go to all of them`
       : 'No screen is open: start the standby screen (or the OBS source) first.';

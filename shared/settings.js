@@ -91,8 +91,6 @@ const SCHEMA = {
     pick('morerain', 'Snowfall', [[2, 'Snow'], [4, 'Snowstorm'], [6, 'Blizzard']], 2, 'Weather'),
     num('moreraingain', 'Snow brightness', 0.1, 4, 0.1, 1, 'Weather'),
     num('rainspeed', 'Snow fall speed', 0, 2, 0.02, 0, 'Weather', '0 = set by the weather'),
-    num('rainfps', 'Extra-rain animation rate', 0, 120, 1, 24, 'Weather', 'steps per second; lower is lighter on the PC; 0 = every frame'),
-    num('weather', 'Weather clock speed', 0.1, 100, 0.1, 1, 'Weather', 'for testing: 1 = normal, 10 = the weather changes 10 times faster'),
     pick('mist', 'Splash mist', [[0, 'Off'], [1, 'Sparkle'], [2, 'Edge spray'], [3, 'Lamp-lit mist'], [4, 'Wind sheets']], 0, 'Weather'),
     num('mistgain', 'Mist brightness', 0.1, 4, 0.1, 1, 'Weather'),
   ],
@@ -151,13 +149,22 @@ function createSettings({ file = null, log = () => {} } = {}) {
       }
     } catch { /* first start, or a broken file: no overrides */ }
   }
+  let again = null, wait = 0;
   const save = () => {
+    clearTimeout(again);
     if (!file) return;
     try {
       fs.mkdirSync(path.dirname(file), { recursive: true });
       fs.writeFileSync(`${file}.tmp`, JSON.stringify(values));
       fs.renameSync(`${file}.tmp`, file);
-    } catch (e) { log(`settings: not saved (${e.message})`); }
+      wait = 0;
+    } catch (e) {
+      // Windows: a virus scanner can hold the file for a moment
+      if (!wait) log(`settings: not saved (${e.message}), trying again`);
+      wait = Math.min(60000, wait * 2 || 3000);
+      again = setTimeout(save, wait);
+      again.unref?.();
+    }
   };
   return {
     schema: SCHEMA,
@@ -167,7 +174,8 @@ function createSettings({ file = null, log = () => {} } = {}) {
     command(c) {
       const page = c.page === 'auditorium' ? 'auditorium' : 'lobby';
       if (c.cmd === 'settingsReset') {
-        values[page] = {};
+        // the Scene settings card only: the frame rate, filters, timed events and City view have their own places
+        for (const def of SCHEMA[page]) if (!def.card) delete values[page][def.key];
         save();
         log(`settings: ${page} back to the screen links`);
         return true;

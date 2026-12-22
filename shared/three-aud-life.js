@@ -1541,7 +1541,9 @@
   const seatById = (id) => seats.find((s) => `${s.row.name}:${s.block}:${s.u}` === id) || null;
 
   // on the way out for good (not a popcorn run, not a re-entry pass)
-  const goingAway = (w) => !w.jan && !w.usher && !w.passStage && (w.out || w.exiting);
+  // (pendingOut: the room has let them go, they get up once they are back in their seat; stepDuty)
+  const goingAway = (w) => !w.jan && !w.usher && (!!w.pendingOut || (!w.passStage && (w.out || w.exiting)));
+  const dropArrival = (key) => { for (let i = arrivals.length - 1; i >= 0; i--) if (arrivals[i].nick.toLowerCase() === key) arrivals.splice(i, 1); };
   function queueArrival(m) {
     const key = m.nick.toLowerCase(), queued = arrivals.find((a) => a.nick.toLowerCase() === key), now = performance.now();
     if (!queued) {
@@ -1785,8 +1787,10 @@
     dutyCheck = now + 1000;
     // a "Yee to the front" move that came while they were walking or on a snack run: now that they sit, they go
     for (const w of walkers.values()) {
-      if (!w.pendingSeat || !w.sitting || hall.snacker === w) continue;
+      if (!w.sitting || hall.snacker === w) continue;
+      if (w.pendingOut && !w.out) { w.outWhy = w.pendingOut; goingOut(w, w.pendingOut === 'home' ? '💤 heading home' : '🔦 kicked'); standUp(w); continue; }
       const s = w.pendingSeat;
+      if (!s || (s.taken && [...walkers.values()].some((o) => o !== w && o.seat === s && goingAway(o)))) continue;   // free in a moment
       w.pendingSeat = null;
       if (s !== w.seat && !s.taken) moveSeat(w, s);
     }
@@ -2424,6 +2428,11 @@
       ? (x) => { floatAt(x, 'DINK DONK!', '#ffe27a'); go(x, [[...x.pos], [15.0, cross[1], 24], [...cross]], crewOut); }
       : (x) => { x.bounce = 1; floatAt(x, '\u{1F3AC} roll it!', '#ffe27a'); hold(x, 2.5, crewOut); };
   }
+  // a clean floor: the litter clock starts again at the next 60% full house (a shared room keeps the clock)
+  function floorSwept() {
+    if (!inRoom()) show.fullAt = 0;
+    else if (Cinema.room.lead) tellRoom('swept', undefined, undefined, { screen: Cinema.room.id });
+  }
   let cleanupGeneration = 0;
   function startCleanup() {
     const generation = ++cleanupGeneration;
@@ -2441,7 +2450,7 @@
         pts.push([...cross]);
         go(x, pts, (y) => {
           // whatever is left (on the steps, in the side blocks) goes with the last pass
-          if (![...crewSet].some((o) => o !== y && o.mopping)) { for (const el of litterEls) { el.swept = true; el.style.opacity = '0'; } hall.cleaning = false; }
+          if (![...crewSet].some((o) => o !== y && o.mopping)) { for (const el of litterEls) { el.swept = true; el.style.opacity = '0'; } hall.cleaning = false; floorSwept(); }
           y.mopping = false;
           crewOut(y);
         });
@@ -3645,11 +3654,18 @@
   }
   function reeduMove(w, plan) {
     const s = plan && seatById(plan.seat);
-    if (!s || !walkers.has(w.key) || !w.sitting || w.out || w.leaving || w.seat === s) return;
-    const v = plan.kick ? walkers.get(plan.kick.toLowerCase()) : null;
+    const v = plan?.kick ? walkers.get(plan.kick.toLowerCase()) : null;
+    if (plan?.kick) dropArrival(plan.kick.toLowerCase());
+    // The room has moved them both already. Whoever can't play it now (a popcorn run, still walking in) follows once
+    // they sit: else the one kicked stayed here for good, in a seat the room gives to someone else.
+    const later = () => {
+      if (v && !v.jan && !v.usher && !goingAway(v)) v.pendingOut = 'kicked';
+      if (s && walkers.get(w.key) === w && !goingAway(w) && w.seat !== s) w.pendingSeat = s;
+    };
+    if (!s || !walkers.has(w.key) || !w.sitting || w.out || w.leaving || w.seat === s) { later(); return; }
     const victim = v && v.seat === s && v.sitting && !v.out && !v.leaving ? v : null;
     if (victim) s.taken = false;   // (moveSeat wants it free; the victim keeps a copy of it to walk out from)
-    if (s.taken || !moveSeat(w, s)) { if (victim) s.taken = true; return; }
+    if (s.taken || !moveSeat(w, s)) { if (victim) s.taken = true; later(); return; }
     startFollow(w, true);   // the camera goes along
     if (director.follow) director.follow.reeduWalk = true;
     const held = () => director.follow?.w === w && director.follow.reeduWalk;
@@ -3851,16 +3867,24 @@
     sendScreen();
     applyArtRes();
   }
-  // keys work while the page has focus (OBS: right-click the source -> Interact)
+  // back to the default view, off the cinema screen too (as the room does): follows can go on
+  function wideShot() {
+    director.wantNext = false; director.screenAt = 0; director.outro = false; endFollow();
+    if (show.shot === 'screen' || (show.phase === 'film' && show.shot === 'push')) { show.shot = 'outro'; applyPhase(); }
+  }
+  // keys work while the page has focus (OBS: right-click the source -> Interact); in a shared room the room picks who is
+  // followed next and every screen gets the same
   addEventListener('keydown', (e) => {
+    if (e.ctrlKey || e.metaKey || e.altKey || e.repeat) return;   // the browser's own shortcuts (these reach every screen)
     const k = e.key.toLowerCase();
-    if (k === 'f') director.wantNext = true;
+    if (k === 'f') { if (inRoom()) tellRoom('next'); else director.wantNext = true; }
     else if (k === 'r') followSomeone();
     else if (k === 'w' || k === 'escape') {
       if (usher?.task === 'phone-check' || preshowEvents?.camera()) preshowEvents.interrupt();
-      director.wantNext = false; director.screenAt = 0; director.outro = false; endFollow();
+      wideShot();
+      if (k === 'w') tellRoom('wide');
     }
-    else if (k === 'd') director.on = !director.on;
+    else if (k === 'd') { director.on = !director.on; tellRoom('director', undefined, undefined, { on: director.on }); }
   });
 
   // ---------- control panel (control.html) through the standby server ----------
@@ -3868,7 +3892,7 @@
     if (w.passStage) return ({leaving:'stepping out', outside:'outside on re-entry pass', returning:'returning to seat'})[w.passStage];
     if (w.usher) return w.task === 'kick' ? 'usher, kicking someone out' : w.task === 'spot' ? 'usher, going to a talker' : w.leaving ? 'usher, leaving' : 'usher';
     if (w.jan) return w.task === 'escort' ? 'janny, escorting' : w.task === 'shush' ? 'janny, shushing' : w.leaving ? 'janny, clocking off' : 'janny';
-    if (w.out) return w.outWhy === 'kicked' ? 'kicked by the usher' : w.sitting ? 'banned/muted, waiting for a janny' : 'banned/muted, leaving';
+    if (w.out) return w.outWhy === 'kicked' ? 'kicked by the usher' : w.outWhy === 'home' ? 'heading home' : w.sitting ? 'banned/muted, waiting for a janny' : 'banned/muted, leaving';
     return w.sitting ? `seat ${w.seat.row.name}${w.dozing ? ', dozing' : ''}` : w.leaving ? (hall.snacker === w ? 'getting popcorn' : 'leaving') : w.seen === false ? 'tunnel' : 'walking in';
   }
   // ---------- panel settings (control.html "Scene settings", shared/settings.js; 7 Nov 2026) ----------
@@ -3996,7 +4020,7 @@
       case 'follow': followSomeone(key); break;
       case 'random': if (!inRoom()) followSomeone(); break;   // the room picks one nick for every screen
       case 'next': if (!inRoom()) director.wantNext = true; break;   // the room flags the next arrival
-      case 'wide': director.wantNext = false; director.screenAt = 0; director.outro = false; endFollow(); break;
+      case 'wide': wideShot(); break;
       case 'director': director.on = !!c.on; if (director.on) director.next = Math.min(director.next, now + 20000); break;
       case 'every': if (Number.isFinite(+c.value)) director.every = clamp(+c.value, 30, 1800); break;
       case 'zoom': if (Number.isFinite(+c.value)) director.zoom = clamp(+c.value, 1.2, 3); break;
@@ -4047,10 +4071,10 @@
   // (on load and after every reconnect) puts everyone straight into their seat; this screen's own extras (jannies,
   // the usher) stay its own.
   const inRoom = () => !!Cinema.room?.page && Cinema.room.live;
-  function tellRoom(cmd, nick, why) {
+  function tellRoom(cmd, nick, why, more) {
     if (!inRoom()) return;
     fetch('/ctl/cmd', { method: 'POST', headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ cmd, page: 'auditorium', nick, why }), signal: AbortSignal.timeout(3500) }).catch(() => {});
+      body: JSON.stringify({ cmd, page: 'auditorium', nick, why, ...more }), signal: AbortSignal.timeout(3500) }).catch(() => {});
   }
   const shortMsg = (m) => ({ ...m, tokens: shortTokens(m.tokens) });
   // someone already seated in the room: in their seat at once, no walk in
@@ -4171,7 +4195,7 @@
           // someone still walking to their seat or out on a snack run moves once they are back in it (owner, 15 Nov:
           // before, the room moved them and this screen left them in the old seat)
           const w = walkers.get(key), s = seatById(ev.seat);
-          if (!moveSeat(w, s) && s && !w.leaving && !w.out) w.pendingSeat = s;
+          if (!moveSeat(w, s) && s && !goingAway(w)) w.pendingSeat = s;
         }
         break;
       }
@@ -4197,10 +4221,13 @@
         }
         if (w?.passStage || w?.passWanted) { removeNick(key); break; }
         // the leading screen's usher kicked them (or they went home): the same exit here, without the usher
+        if (ev.why === 'kicked' || ev.why === 'home') dropArrival(key);
         if ((ev.why === 'kicked' || ev.why === 'home') && w && w.sitting && !w.out) {
+          w.outWhy = ev.why;
           goingOut(w, ev.why === 'kicked' ? '🔦 kicked' : '💤 heading home');
           standUp(w);
-        } else if (ev.why !== 'kicked' && ev.why !== 'home') removeNick(key);
+        } else if ((ev.why === 'kicked' || ev.why === 'home') && w && !w.jan && !w.usher && !goingAway(w)) w.pendingOut = ev.why;   // here they are still on the way to their seat
+        else if (ev.why !== 'kicked' && ev.why !== 'home') removeNick(key);
         break;
       }
       default: break;
@@ -4213,7 +4240,7 @@
     let es;
     // an answer other than 200 (the server restarting behind its proxy) closes an EventSource for good: open a new one
     const openEvents = () => {
-      es = new EventSource(((p) => { const h = location.hostname, alt = h === '127.0.0.1' ? 'localhost' : h === 'localhost' ? '127.0.0.1' : null; return alt && location.protocol === 'http:' && new URLSearchParams(location.search).get('streamhost') !== '0' ? `http://${alt}:${location.port}${p}` : p; })(`/ctl/events?page=auditorium&id=${pageId}`))   /* streams on the other loopback name: QA 83 */;
+      es = new EventSource(((p) => { const h = location.hostname, alt = h === '127.0.0.1' ? 'localhost' : h === 'localhost' ? '127.0.0.1' : null; return alt && !window.DD_WEB && location.protocol === 'http:' && new URLSearchParams(location.search).get('streamhost') !== '0' ? `http://${alt}:${location.port}${p}` : p; })(`/ctl/events?page=auditorium&id=${pageId}`))   /* streams on the other loopback name: QA 83 */;
       es.onmessage = (e) => { try { control(JSON.parse(e.data)); } catch (error) { console.error('[auditorium] control', error); } };
       es.onerror = () => { if (alive && es.readyState === EventSource.CLOSED) setTimeout(() => { if (alive) openEvents(); }, 10000); };
     };
