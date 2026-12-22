@@ -1,7 +1,7 @@
 # Running an Astra (Codex) job
 
 Claude orchestrates: it writes the brief, starts the job, checks the result, gets the review and ships. Which work goes to
-Astra, the model and the 90% rule are in [AGENTS.md](../../AGENTS.md).
+Astra, the model and the 90% rules are in [AGENTS.md](../../AGENTS.md). A review is a job too: report only, no edits, new session.
 
 ## 1. Before you start
 

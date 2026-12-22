@@ -326,7 +326,7 @@ async function controlRoute(req, res, pathname) {
     try { room?.command(cmd); } catch (e) { console.error('Room:', e); }
     // the lobby's roll-up poll screen: remembered here, so a reload or a second viewer sees it the same way
     if (cmd.cmd === 'pollscreen' && page === 'lobby') pollDraft.setScreen(!!cmd.on);
-    if (cmd.cmd === 'who' || cmd.cmd === 'kicked' || cmd.cmd === 'left') { send(res, 200, TYPES['.json'], '{"screens":0}'); return true; }   // room only
+    if (cmd.cmd === 'who' || cmd.cmd === 'kicked' || cmd.cmd === 'left' || cmd.cmd === 'swept') { send(res, 200, TYPES['.json'], '{"screens":0}'); return true; }   // room only
     // a scene setting: remembered here, and every screen of the scene gets all of that scene's settings
     const out = settings.command({ ...cmd, page }) ? { ...settings.message(page), ...(cmd.id ? { id: cmd.id } : {}) } : cmd;
     const line = `data: ${JSON.stringify(out)}\n\n`;

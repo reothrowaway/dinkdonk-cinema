@@ -6674,6 +6674,26 @@ screen door 1. He saw a drawing first, then said "You can start", and picked opt
   Independent code review: no must-fix, seven small points, all done. Not tested in the owner's OBS.
 - Shipped: main d1b31e60 (backups/review-22dec2026/), hosted deployed and all 1,754 files match by SHA-256, zip rebuilt
   (sha256 f8f2545a946a936a...) and smoke-tested from a fresh extraction on 18771 (both rooms, 17 seated, no errors). 18770 was off.
-- Open: the smaller review findings (Wide shot after Push to the screen, F and D keys in the shared room, "Undo all scene settings"
-  scope, blank door posters, passing in the lobby, MOPPING and its seat, Santa's gift spots, `!rate` and `!watched` without a match,
-  the hosted domain change, 2D leftovers).
+- Open: 2D leftovers. The smaller review findings are in the next entry.
+
+## 22 Dec 2026 - Claude: the smaller review findings (owner: "fix the confirmed ones, then check the others")
+
+- The 14 confirmed ones. Panel: Wide shot takes the camera off the cinema screen, so follows go on; "Undo every change made here" keeps the
+  frame rate, filters, timed events and City view; buttons that are off for a reason stay off; an emptied "Follow someone every" is put
+  back; two weather settings that did nothing in 3D are gone. Rooms: the F, D and W keys go through the shared room; door posters and
+  late pictures are asked for again instead of staying blank or reloading the page; chatters keep stepping round each other; Santa's gifts
+  rotate their spots; a MOPPING chatter stays a janny. Other: `!rate` without a number, `!watched` without a match, `FORCE_SETUP`
+  in `deploy.sh`, a zip build that stopped halfway.
+- The 15 others, checked: 13 fixed. A kick or a Reeducate swap that finds someone away from their seat is played once they sit
+  (`pendingOut` in `three-aud-life.js`), the same for Yee to the front; the litter clock starts again after a sweep (`swept`); Follow
+  someone now skips people still in the lobby; a banned chatter's stand-in goes too; a golden bus doesn't end Zoom to the poll; lettering
+  is repainted when its font arrives; emote uploads can't pick up another texture's flip (a precaution, never seen); saves try again when
+  Windows holds the file; the reload back-off only clears after 2 minutes; hosted streams have a backlog limit; the hosted Local test works.
+- Not changed: a mod on screen duty doesn't walk out the person they banned (on purpose, the jannies stay at the screen), and the old
+  emote sheet is freed after all.
+- Checked: logic tests that fail on the version before, `web/test` 8 of 8, and in headless Edge with real chat: keys, Wide shot, posters
+  with a dead host and back, a kick during a popcorn run, a full Everyone leaves with clean-up, the panel, the hosted Local test. Independent
+  code review: one must-fix (browser shortcuts such as Ctrl+D reached every screen) and seven small points, all fixed.
+- Shipped: main 5ffc40cb (backups/review-22dec2026/, the first batch's in -part1), hosted deployed and all 1,754 files match by SHA-256,
+  zip rebuilt (sha256 8e2c6801f0d4c67e...) and smoke-tested from a fresh extraction on 18776 (chatters come through the lobby and sit
+  down, no errors). 18770 was off. Not tested in the owner's OBS.

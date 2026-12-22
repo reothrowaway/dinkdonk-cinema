@@ -179,7 +179,7 @@ in [auditorium.md](auditorium.md#control-commands); the lobby's in [lobby.md](lo
 **Scene settings** (`shared/settings.js`, 7 Nov 2026; live since 7 Nov). The show options that used to be
 URL-only (bubble look, rain/mist, janitor, crowd, doze, …; the list with ranges is `SCHEMA` in that file) can be
 changed live from the panel's "Scene settings" card. `{cmd: 'setting', page, key, value}` stores one (value `null` =
-back to the screen's URL value), `{cmd: 'settingsReset', page}` clears the page's. The server remembers them in
+back to the screen's URL value), `{cmd: 'settingsReset', page}` clears the page's Scene settings (not the ones with their own place in the panel: frame rate, filters, timed events, City view). The server remembers them in
 `cache/ctl-settings.json` (`ctl-settings-<port>.json` off 18770) and sends `{cmd: 'settings', page, values}` with
 every override to all screens of that page, after each change and right after a screen connects to `/ctl/events`,
 so a reload keeps them. Pages apply `values` over their own URL values and report `settings` and `urlSettings` in
@@ -522,7 +522,7 @@ invite key (`DATA/room-state/<key>.json`).
   events to `Cinema.onRoom`: `snapshot`, `seat`, `remove`, `follow`, `lead`, `clear`. Unreachable for 10 s: the page
   decides walk-ins itself again.
 - `/ctl/cmd` commands are applied to the room, then forwarded to the screens as before. Room-only commands: `who`
-  (`value` tag|everyone, `nick`), `kicked` (the leading auditorium screen's usher kick or a dozer going home).
+  (`value` tag|everyone, `nick`), `kicked` (the leading auditorium screen's usher kick or a dozer going home), `swept` (`screen`: the leading auditorium screen's crew has finished; the litter clock starts again at the next 60% full house).
   `reset` with `page: 'lobby'` clears the lobby.
 - `GET /ctl/room-state`: the room's counts for the panel. The leading screen (the OBS one, else the oldest) reports
   places and the pre-show state through its `/ctl/state` posts (its id is `Cinema.room.id`).

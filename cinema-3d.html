@@ -757,7 +757,8 @@
         observer.observe(card.parentNode, {childList:true});
       }
     }
-    try { sessionStorage.removeItem('cinema-3d:retries:' + location.pathname + location.search); } catch {}
+    // only a room that keeps running clears the count: one that breaks right after it opens waits longer each time
+    setTimeout(() => { if (!glFailed) try { sessionStorage.removeItem('cinema-3d:retries:' + location.pathname + location.search); } catch {} }, 120000);
     panelHint();
   }
   function revealPartial() {
@@ -2672,7 +2673,7 @@
         { to: [door[0], lane] },
         { call: () => { veh.riders.delete(w); w.ride = null; } },
         ...walkIn];
-      if (goldBus && director.on) startFollow(w);
+      if (goldBus && director.on && !director.spot?.poll) startFollow(w);   // (Zoom to the poll holds, as for other arrivals)
     };
     if (ride) board(ride);
     else if (goldBus) {
@@ -2837,6 +2838,7 @@
   Cinema.onPurge((nick) => {
     const key = nick.toLowerCase();
     forgetSeatSpeaker(seatSpeakers.get(key));
+    releasePairedDouble(pairedDoubles.get(key));   // their stand-in in a show too
     for (const w of [...figures]) if (w.key === key) removeWalker(w);
   });
   Cinema.onCombo(({ emote }) => {   // everyone wearing the combo emote jumps (no floating badge)
@@ -4008,7 +4010,7 @@
           break;
         }
         w.holdT = 0;
-        if (w.passT <= 0) w.dodgeOff = 0;
+        if (!(w.passT > 0)) w.dodgeOff = 0;
         walkStats.walking += dt;
         if (d <= sp) { w.u = tu; w.v = tv; w.plan.shift(); moving = d > 0.001; } else { w.u += (du / d) * sp; w.v += (dv / d) * sp; moving = true; }
         if (moving) SB.faceEmote(w.em, w.emName, du - dv);   // looks the way it walks (screen x = u - v)
@@ -5472,7 +5474,7 @@
       list[i] = { at: m.to, route };
     }
   }
-  const xmasLife = { treeT: rand(40, 90), santaT: rand(240, 420), trip: null, gifts: [] };
+  const xmasLife = { treeT: rand(40, 90), santaT: rand(240, 420), trip: null, gifts: [], dropped: 0 };
   function xmasFree(w) { return gagFree(w) && !w.npc && w.key !== '#turtle' && w.nick !== 'Aristortle' && !w.group?.janitor && w.v > 2.9 && w.v < 8.6; }
   function xmasPick(near) {
     const free = [...walkers.values()].filter(xmasFree);
@@ -5493,7 +5495,7 @@
     ]);
   }
   function dropGift() {
-    const [u, v] = XMAS_TREE.gifts[xmasLife.gifts.length % XMAS_TREE.gifts.length];
+    const [u, v] = XMAS_TREE.gifts[xmasLife.dropped++ % XMAS_TREE.gifts.length];   // (once full, the oldest gift's spot)
     if (xmasLife.gifts.length >= XMAS_TREE.gifts.length) {
       const old = xmasLife.gifts.shift();
       old.animate([{ opacity: 1 }, { opacity: 0 }], { duration: 600 }).finished.then(() => old.remove(), () => old.remove());
@@ -8341,13 +8343,16 @@ void main() {
   }
   // keys work while the page has focus (OBS: right-click the source -> Interact)
   addEventListener('keydown', (e) => {
+    if (e.ctrlKey || e.metaKey || e.altKey || e.repeat) return;   // the browser's own shortcuts (these reach every screen)
     const k = e.key.toLowerCase();
     if (modelRoom && q.get('view') === 'free' && ['w','d','escape'].includes(k)) return;
     if (['w','escape','f','r','d','t'].includes(k)) lobbyEvents?.interrupt('keyboard ' + k);
-    if (k === 'f') director.wantNext = true;
+    // in a shared room the room picks who is followed next, and every screen gets the same
+    const tell = (body) => { if (inRoom()) fetch('/ctl/cmd', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ page: 'lobby', ...body }), signal: AbortSignal.timeout(3500) }).catch(() => {}); };
+    if (k === 'f') { if (inRoom()) tell({ cmd: 'next' }); else director.wantNext = true; }
     else if (k === 'r') followSomeone();
-    else if (k === 'w' || k === 'escape') { director.wantNext = false; endFollow(); }
-    else if (k === 'd') director.on = !director.on;
+    else if (k === 'w' || k === 'escape') { director.wantNext = false; endFollow(); if (k === 'w') tell({ cmd: 'wide' }); }
+    else if (k === 'd') { director.on = !director.on; tell({ cmd: 'director', on: director.on }); }
   });
 
   // ---------- control panel (control.html) through the standby server ----------
@@ -8629,7 +8634,7 @@ void main() {
     let es;
     // an answer other than 200 (the server restarting behind its proxy) closes an EventSource for good: open a new one
     const openEvents = () => {
-      es = new EventSource(((p) => { const h = location.hostname, alt = h === '127.0.0.1' ? 'localhost' : h === 'localhost' ? '127.0.0.1' : null; return alt && location.protocol === 'http:' && new URLSearchParams(location.search).get('streamhost') !== '0' ? `http://${alt}:${location.port}${p}` : p; })(`/ctl/events?page=lobby&id=${pageId}`))   /* streams on the other loopback name: QA 83 */;
+      es = new EventSource(((p) => { const h = location.hostname, alt = h === '127.0.0.1' ? 'localhost' : h === 'localhost' ? '127.0.0.1' : null; return alt && !window.DD_WEB && location.protocol === 'http:' && new URLSearchParams(location.search).get('streamhost') !== '0' ? `http://${alt}:${location.port}${p}` : p; })(`/ctl/events?page=lobby&id=${pageId}`))   /* streams on the other loopback name: QA 83 */;
       es.onmessage = (e) => { try { control(JSON.parse(e.data)); } catch (error) { console.error('[lobby] control', error); } };
       es.onerror = () => { if (alive && es.readyState === EventSource.CLOSED) setTimeout(() => { if (alive) openEvents(); }, 10000); };
     };

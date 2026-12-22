@@ -94,6 +94,8 @@ export async function createScenery(gl,state,fail,room){
   const blank=upload({},new OffscreenCanvas(1,1)).handle;
   const maxSize=gl.getParameter(gl.MAX_TEXTURE_SIZE);
   let boardDensity=3,pollDensity=2;
+  // lettering painted before its font arrived is painted again
+  document.fonts?.addEventListener?.('loadingdone',()=>{for(const tex of canvases.values())tex.version=null});
   function paint(key,version,w,h,draw,density=2){
     let tex=canvases.get(key);
     if(tex&&tex.version===version&&tex.density===density)return tex;
@@ -176,7 +178,12 @@ export async function createScenery(gl,state,fail,room){
   function sheet(s,x,y,z,k=0,alpha=1,plus=false,pose=null){
     if(!s||alpha<=0)return;
     const entry=assets.get(s);
-    if(!entry){prepare(s)?.catch(fail);return}
+    // one picture that doesn't load is left out and asked for again, the room goes on
+    if(!entry){prepare(s).catch(error=>{
+      console.warn('[cinema-3d] picture',String(error));
+      textures.delete(s.url||dir+(s.file_2x||s.file));
+      setTimeout(()=>assets.delete(s),15000);
+    });return}
     const tex=entry.tex;
     if(!tex)return;
     const w=s.w||s.frame_width,h=s.h||s.frame_height;
@@ -337,7 +344,13 @@ export async function createScenery(gl,state,fail,room){
               s.crop=f>1?{u0:.5-.5/f,u1:.5+.5/f,v0:0,v1:1}:{u0:0,u1:1,v0:.5-.5*f,v1:.5+.5*f};
               s.ready=true;state.posterReady(s,true);
             }finally{b.close()}
-          }).catch(()=>{if(s.src===src)state.posterReady(s,false)});
+          }).catch(()=>{
+            if(s.src!==src)return;
+            state.posterReady(s,false);
+            // a slow poster host: ask again, less often each time (up to 10 min)
+            s.again=s.againFor===src?Math.min(600000,s.again*2):30000;s.againFor=src;
+            setTimeout(()=>{if(s.src===src&&!s.ready)s.texSrc=null},s.again);
+          });
       }
       if(s.ready){
         wall=s.surface;

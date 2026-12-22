@@ -373,6 +373,12 @@
     posePrograms.set(gl, made);
     return made;
   }
+  // Emotes are uploaded between frames too: never with the flip another texture's upload may have left on (put back after)
+  function unflipped(gl, upload) {
+    const flip = gl.getParameter(gl.UNPACK_FLIP_Y_WEBGL);
+    if (flip) gl.pixelStorei(gl.UNPACK_FLIP_Y_WEBGL, false);
+    try { upload(); } finally { if (flip) gl.pixelStorei(gl.UNPACK_FLIP_Y_WEBGL, true); }
+  }
   function poseDrawer(gl, tex, side) {
     const at = poseProgram(gl);
     if (!at) return null;
@@ -432,7 +438,7 @@
           data.set(p.mx, n + 8); data.set(p.my, n + 11); data.set(p.clip, n + 14); data[n + 18] = p.op;
           n += POSE_FLOATS; x += w; row = Math.max(row, h);
         }
-        gl.texSubImage2D(gl.TEXTURE_2D, 0, 0, 0, SHEET_W, y + row, gl.RGBA, gl.UNSIGNED_BYTE, pixels.subarray(0, SHEET_W * (y + row) * 4));
+        unflipped(gl, () => gl.texSubImage2D(gl.TEXTURE_2D, 0, 0, 0, SHEET_W, y + row, gl.RGBA, gl.UNSIGNED_BYTE, pixels.subarray(0, SHEET_W * (y + row) * 4)));
         gl.bufferData(gl.ARRAY_BUFFER, data.subarray(0, n), gl.STREAM_DRAW);
         for (let l = 0; l <= LEVELS; l++) {
           gl.bindFramebuffer(gl.DRAW_FRAMEBUFFER, targets[l]);
@@ -508,6 +514,13 @@
       const at = [ax + GUT, ay + GUT];
       ax += w; rowH = Math.max(rowH, h);
       return at;
+    }
+    function put(x, y, pixels) {
+      unflipped(gl, () => {
+        gl.pixelStorei(gl.UNPACK_PREMULTIPLY_ALPHA_WEBGL, true);
+        try { gl.texSubImage2D(gl.TEXTURE_2D, 0, x, y, gl.RGBA, gl.UNSIGNED_BYTE, pixels); }
+        finally { gl.pixelStorei(gl.UNPACK_PREMULTIPLY_ALPHA_WEBGL, false); }
+      });
     }
     function enqueue(key, run) {
       if (dead) return;
@@ -722,9 +735,7 @@
           if (!dynamic) {
             const pixels = raster(pose);
             api?.onPaint?.(info, index, pixels.data, width, 0, 0, false);
-            gl.pixelStorei(gl.UNPACK_PREMULTIPLY_ALPHA_WEBGL, true);
-            try { gl.texSubImage2D(gl.TEXTURE_2D, 0, slot.x, slot.y, gl.RGBA, gl.UNSIGNED_BYTE, pixels); }
-            finally { gl.pixelStorei(gl.UNPACK_PREMULTIPLY_ALPHA_WEBGL, false); }
+            put(slot.x, slot.y, pixels);
             return;
           }
           let levels = cache.get(pose);
@@ -736,10 +747,12 @@
           }
           if (!job.seek && !retain()) cache.set(pose, levels);
           api?.onPaint?.(info, index, levels[0], width, pad, pad, true);
-          for (let l = 0; l <= LEVELS; l++) {
-            gl.texSubImage2D(gl.TEXTURE_2D, l, (slot.x - pad) >> l, (slot.y - pad) >> l,
-              width >> l, heightPx >> l, gl.RGBA, gl.UNSIGNED_BYTE, levels[l]);
-          }
+          unflipped(gl, () => {
+            for (let l = 0; l <= LEVELS; l++) {
+              gl.texSubImage2D(gl.TEXTURE_2D, l, (slot.x - pad) >> l, (slot.y - pad) >> l,
+                width >> l, heightPx >> l, gl.RGBA, gl.UNSIGNED_BYTE, levels[l]);
+            }
+          });
         }
         const first = allocate();
         if (!first) { infos.set(key, null); return; }
@@ -821,9 +834,7 @@
       try { draw(ctx); } finally { ctx.restore(); }
       const pixels = ctx.getImageData(0, 0, cw, ch);
       gl.bindTexture(gl.TEXTURE_2D, tex);
-      gl.pixelStorei(gl.UNPACK_PREMULTIPLY_ALPHA_WEBGL, true);
-      gl.texSubImage2D(gl.TEXTURE_2D, 0, cx, cy, gl.RGBA, gl.UNSIGNED_BYTE, pixels);
-      gl.pixelStorei(gl.UNPACK_PREMULTIPLY_ALPHA_WEBGL, false);
+      put(cx, cy, pixels);
       mipDirty = true;
       const inf = { mx: 0, mt: 0, w, h, total: 1000,
         frames: [{ u0: (cx + 0.5) / ATLAS, v0: (cy + 0.5) / ATLAS, u1: (cx + cw - 0.5) / ATLAS, v1: (cy + ch - 0.5) / ATLAS, ms: 1000 }] };

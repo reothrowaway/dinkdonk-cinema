@@ -464,6 +464,13 @@ function screenStateIn(st) {
 }
 const SSE_HEADERS = {'Content-Type': 'text/event-stream', 'Cache-Control': 'no-store, no-transform', 'Content-Encoding': 'identity',
   Connection: 'keep-alive', 'X-Accel-Buffering': 'no' };
+// a viewer too slow to take its events is cut off at 1 MB and opens a new stream (as standby-server.js)
+function sseWrite(res, text) {
+  if (res.destroyed) return false;
+  if (res.writableLength > 1 << 20) { res.destroy(); return false; }
+  res.write(text);
+  return true;
+}
 async function controlRoute(req, res, pathname, key) {
   if (foreignOrigin(req)) return send(res, 403, 'text/plain', 'Forbidden');
   if (req.method === 'POST' && !/^application\/json\b/.test(req.headers['content-type'] || '')) return send(res, 415, 'text/plain', 'JSON only');
@@ -476,7 +483,7 @@ async function controlRoute(req, res, pathname, key) {
     const page = url.searchParams.get('page') === 'auditorium' ? 'auditorium' : 'lobby';
     room.screens.set(res, { page, id: url.searchParams.get('id') || '' });
     res.write(`data: ${JSON.stringify(roomSettings(key).message(page))}\n\n`);   // the panel's settings at once
-    const ping = setInterval(() => res.write(': ping\n\n'), 20000);
+    const ping = setInterval(() => sseWrite(res, ': ping\n\n'), 20000);
     req.on('close', () => { clearInterval(ping); room.screens.delete(res); });
     return;
   }
@@ -490,9 +497,9 @@ async function controlRoute(req, res, pathname, key) {
     res.writeHead(200, SSE_HEADERS);
     res.write('retry: 3000\n\n');
     const who = url.searchParams.has('who') ? url.searchParams.get('who').replace(/[^A-Za-z0-9_]/g, '').slice(0, 25) || null : undefined;
-    const off = r.subscribe(page, id, (line) => res.write(`data: ${line}\n\n`), { obs: url.searchParams.get('obs') === '1', who, caps: String(url.searchParams.get('caps') || '').split(',').filter((c) => /^[a-z]{1,12}$/.test(c)).slice(0, 8) });
+    const off = r.subscribe(page, id, (line) => sseWrite(res, `data: ${line}\n\n`), { obs: url.searchParams.get('obs') === '1', who, caps: String(url.searchParams.get('caps') || '').split(',').filter((c) => /^[a-z]{1,12}$/.test(c)).slice(0, 8) });
     room.roomSubs = (room.roomSubs || 0) + 1;
-    const ping = setInterval(() => res.write(': ping\n\n'), 20000);
+    const ping = setInterval(() => sseWrite(res, ': ping\n\n'), 20000);
     req.on('close', () => { clearInterval(ping); off(); room.roomSubs -= 1; roomScreenClosed(key); });
     return;
   }
@@ -523,7 +530,7 @@ async function controlRoute(req, res, pathname, key) {
     try { ensureRoom(key).command(cmd); } catch (e) { log(`room: ${e.message}`); }
     // the room's roll-up poll screen: remembered here, so a reload or a second viewer of this room sees it the same way
     if (cmd.cmd === 'pollscreen' && page === 'lobby') pollDraft.setScreen(!!cmd.on, key);
-    if (cmd.cmd === 'who' || cmd.cmd === 'kicked' || cmd.cmd === 'left') return json(res, 200, { screens: 0 });   // room only
+    if (cmd.cmd === 'who' || cmd.cmd === 'kicked' || cmd.cmd === 'left' || cmd.cmd === 'swept') return json(res, 200, { screens: 0 });   // room only
     // a scene setting: remembered for this room, and every screen of the scene gets all of that scene's settings
     const sets = roomSettings(key);
     const out = sets.command({ ...cmd, page }) ? { ...sets.message(page), ...(cmd.id ? { id: cmd.id } : {}) } : cmd;
@@ -531,8 +538,7 @@ async function controlRoute(req, res, pathname, key) {
     let count = 0;
     for (const [s, target] of room.screens) {
       if (target.page !== page || (cmd.id && cmd.id !== target.id)) continue;
-      s.write(line);
-      count++;
+      if (sseWrite(s, line)) count++;
     }
     return json(res, 200, { screens: count });
   }

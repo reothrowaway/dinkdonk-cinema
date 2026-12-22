@@ -1,6 +1,7 @@
 # Design workflow: tweaks, objects, layouts, scenes, events
 
-For both rooms. Astra does the visual work and Claude briefs, checks and ships it (models: [AGENTS.md](../../AGENTS.md)).
+For both rooms. Claude models in Blender, wires it in and ships it. Astra makes the ImageGen concepts, the looks drawn by the
+page, and judges the result. Who does what, and what happens when usage runs out: [AGENTS.md](../../AGENTS.md).
 
 ## 1. Pick the size
 
@@ -65,7 +66,7 @@ Example: the [Buddy claw comparison](../../concepts/buddy-claw/three-stage-revie
   and temporary costumes or performers. Standalone timed skits stay in the director's rotation. Black Hole cries,
   Infinity Foyer and poster remarks use the lobby's normal chat message path and speech queue.
 - New events go into the QA room `concepts/cinema-mods/events.html` first. Say which ones run on the timer.
-- A second reviewer checks the full recorded action at stream size: where people stand and whether their reactions can
+- Astra checks the full recorded action, with its sound, at stream size: where people stand and whether their reactions can
   be read. Show the owner stills of the key moments.
 - **Filters** are drawn in the page and are **off by default**, with "change automatically" off (17 Dec 2026). When it is
   on, the look changes every 30 seconds. After changing them, test manual selection, each room's own setting and the

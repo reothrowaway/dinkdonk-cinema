@@ -652,7 +652,7 @@
     if (!rateTarget) return;
     const raw = (args[0] || '').replace(',', '.').replace(/\/5$/, '');
     const v = Number(raw);
-    if (!Number.isFinite(v) || v < 0 || v > 5) return;
+    if (!raw || !Number.isFinite(v) || v < 0 || v > 5) return;
     rateVotes.set(nick, Math.round(v * 2) / 2);
     saveRates();
     renderCorner();
@@ -684,7 +684,7 @@
         : h('div', { class: 'a no' }, 'Never logged on DinkDonk — poll it!');
       box.replaceChildren(h('div', { class: 'q' }, `${nick} asks: have we watched “${query}”?`), answer,
         list.length ? h('ul', {}, list.slice(0, 4).map((e) => h('li', {}, h('span', { class: 'mono' }, e.watchedTs ? dateLong(e.watchedTs) : ''),
-          h('span', { class: 'tt' }, `${e.title}${e.year ? ` (${e.year})` : ''}`), h('span', { class: 'mono', style: 'width:auto' }, method(e.method)), scoreBadge(e.rating)))) : null);
+          h('span', { class: 'tt' }, `${e.title}${e.year ? ` (${e.year})` : ''}`), h('span', { class: 'mono', style: 'width:auto' }, method(e.method)), scoreBadge(e.rating)))) : '');
       box.classList.add('show');
       clearTimeout(askTimer);
       askTimer = setTimeout(() => box.classList.remove('show'), 10_000);

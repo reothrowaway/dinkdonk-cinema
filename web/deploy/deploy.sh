@@ -17,7 +17,7 @@ echo "uploading to $HOST (about $(du -sh "$OUT" | cut -f1))..."
 tar -C "$OUT" -cf - . | "${SSH[@]}" 'set -e; rm -rf /opt/dinkdonk-cinema/next; mkdir -p /opt/dinkdonk-cinema/next; tar -xf - -C /opt/dinkdonk-cinema/next --no-same-owner'
 
 "${SSH[@]}" "set -e
-  if [ ! -f /etc/systemd/system/dinkdonk-cinema.service ] || [ \"\${FORCE_SETUP:-}\" = 1 ]; then bash /opt/dinkdonk-cinema/next/deploy/setup-server.sh '$DOMAIN'; fi
+  if [ ! -f /etc/systemd/system/dinkdonk-cinema.service ] || [ '${FORCE_SETUP:-}' = 1 ]; then bash /opt/dinkdonk-cinema/next/deploy/setup-server.sh '$DOMAIN'; fi
   cd /opt/dinkdonk-cinema
   rm -rf previous; [ -d current ] && mv current previous
   mv next current

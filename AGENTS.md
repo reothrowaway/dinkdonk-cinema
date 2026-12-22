@@ -31,17 +31,26 @@ that name another model mean the one in this table.
 
 | Work | Who | Runs on |
 |---|---|---|
-| Design, Blender, renders, art packs, visual and performance work on how the rooms look | Astra (Codex) | `gpt-6.3-astra`, high effort |
+| 3D modelling: Blender models, materials, bakes, renders, art packs | Claude | newest Claude Opus (Opus 5.6 since 21 Dec 2026) |
+| Judging how things look and sound: reviews of drafts and builds, comparisons, motion in recordings, sound and music | Astra (Codex), in a session that didn't build the thing | `gpt-6.3-astra`, high effort |
 | QA passes (report only) | Astra, in a new session that didn't build the thing | `gpt-6.3-astra`, high effort |
-| Mainly-code jobs: features, removals, clean-ups, server, packaging, docs, wiring approved art into the pages | Claude | newest Claude Opus (Opus 5.6 since 21 Dec 2026) |
+| ImageGen concepts and their photo research | Astra | `gpt-6.3-astra`, high effort |
+| Looks drawn by the page (filters, weather, light, shaders) and visual performance work | Astra | `gpt-6.3-astra`, high effort |
+| Mainly-code jobs: features, removals, clean-ups, server, packaging, docs, wiring approved art into the pages | Claude | newest Claude Opus |
 | Planning, briefs, checking results, shipping | Claude | newest Claude Opus |
-| Independent visual review | A separate read-only Claude agent that didn't do the work | newest Claude Opus |
 
-- **90% rule** (owner, 10 Dec 2026). Every Codex job stops at a clean point once 90% of the Codex weekly usage is used.
-  From then until the reset, Claude does Astra's work from the same brief and workflow, and a different read-only
-  Claude agent still reviews it. Below 90%, Claude doesn't do design or Blender work itself.
+- **Claude models, Astra judges** (owner, 22 Dec 2026, "for now"; it replaces "all design and Blender work goes to Astra").
+  Astra can see and hear, so its verdict on looks and sound counts. Claude can look at stills but can't hear: it never
+  signs off sound itself. Whoever built a thing doesn't judge it.
+- **When Claude's usage is almost up** (90% or more of its weekly limit), Astra does the modelling too, from the same brief
+  and workflow, until Claude's limit resets. A different Astra session judges it. Check Claude's usage before a modelling
+  job and between its steps (the app's usage card, `get_usage` in the desktop app), and tell the owner when it switches.
+- **90% rule for Codex** (owner, 10 Dec 2026). Every Codex job stops at a clean point once 90% of the Codex weekly usage is
+  used. From then until the reset, Claude does Astra's work, and a separate read-only Claude agent (`visual-critic`)
+  judges the looks. Sound waits for Astra or the owner.
   **Tell the owner as soon as 90% is reached:** the owner has usage resets and may use one, and then Astra carries on.
   Check at least once per working session, before a job and while one runs (`bash roxy3d/tools/codex-usage.sh`).
+- If both are at 90% or more, stop at a clean point and tell the owner.
 - **Split the work so both weekly usages are spent evenly** (owner, 28 Nov 2026). Before a large job, compare both and
   hand self-contained parts to the side with more room, along the lines of the table.
 - Both agents are full collaborators and can pick up, review or finish each other's work. Stay inside the area you were

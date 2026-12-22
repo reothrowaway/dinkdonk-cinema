@@ -57,10 +57,13 @@ function patch(file, from, to) {
 
 // ---------- 0. clean ----------
 if (fs.existsSync(OUT)) {
-  if (!fs.existsSync(path.join(OUT, 'START.bat'))) fail(`${OUT} exists and does not look like an earlier build; not touching it`);
-  fs.rmSync(OUT, { recursive: true, force: true });
+  // (UNFINISHED: a build that stopped halfway)
+  if (!fs.existsSync(path.join(OUT, 'START.bat')) && !fs.existsSync(path.join(OUT, 'UNFINISHED'))) fail(`${OUT} exists and does not look like an earlier build; not touching it`);
+  fs.writeFileSync(path.join(OUT, 'UNFINISHED'), '');
+  for (const f of fs.readdirSync(OUT)) if (f !== 'UNFINISHED') fs.rmSync(path.join(OUT, f), { recursive: true, force: true });   // (a locked file: the marker stays)
 }
 fs.mkdirSync(SCREENS, { recursive: true });
+fs.writeFileSync(path.join(OUT, 'UNFINISHED'), '');
 
 // ---------- 1. pages, server, bridge ----------
 // (poll-draft.js: the server requires it since 7 Nov; the userscript is what the server hands out for the poll builder)
@@ -160,6 +163,7 @@ for (const [w, h] of [[1920, 1080], [2560, 1440], [3840, 2160]]) {
 // ---------- 5. launcher + readme ----------
 copy(path.join(__dirname, 'START.bat'), path.join(OUT, 'START.bat'));
 copy(path.join(__dirname, 'README.txt'), path.join(OUT, 'README.txt'));
+fs.rmSync(path.join(OUT, 'UNFINISHED'));
 
 log(`package: ${OUT} (${(bytes / 1048576).toFixed(0)} MB)`);
 

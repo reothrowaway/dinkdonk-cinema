@@ -150,6 +150,7 @@ function createMovieSuggest({ file = null, historySearch = null, log = () => {},
   }
   let rev = 1;
   let loginUntil = 0;
+  let saveWait = 300;
   let saveTimer = null;
   // written to a temp file and renamed over: a crash halfway through the write can't leave half a file (F11)
   function writeFile() {
@@ -162,8 +163,9 @@ function createMovieSuggest({ file = null, historySearch = null, log = () => {},
     if (!file || saveTimer) return;
     saveTimer = setTimeout(() => {
       saveTimer = null;
-      try { writeFile(); } catch (e) { log(`Movie suggestions: ${e.message}`); }
-    }, 300);
+      // (Windows can hold the file for a moment: again a little later, less and less often)
+      try { writeFile(); saveWait = 300; } catch (e) { if (saveWait === 300) log(`Movie suggestions: ${e.message}`); saveWait = Math.min(60000, saveWait * 8); save(); }
+    }, saveWait);
     saveTimer.unref?.();
   }
   function flush() { if (saveTimer) { clearTimeout(saveTimer); saveTimer = null; } if (file) try { writeFile(); } catch { /* ignore */ } }
