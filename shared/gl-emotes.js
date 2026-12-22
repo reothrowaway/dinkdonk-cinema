@@ -501,7 +501,9 @@
     }
     function drain() {
       if (dead) return;
-      const deadline = performance.now() + budget;
+      // Behind the loading card nobody sees a long step: use most of the frame, so the reveal waits less for faces.
+      const covered = window.RoomLoading && !window.RoomLoading.stats.readyAt && document.getElementById('room-loading');
+      const deadline = performance.now() + (covered ? Math.max(budget, 24) : budget);
       do {
         const { key, run } = jobs[0];
         try { if (run.next().done) jobs.shift(); }

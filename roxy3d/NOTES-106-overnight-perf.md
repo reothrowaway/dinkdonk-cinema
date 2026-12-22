@@ -104,3 +104,15 @@ Switches for comparing: `?cut=0`, `?emotegpu=0`, `?carwarm=0`.
 | Curved CRT / Neon rain | 20.5 / 18.7 | 17.4 / 15.8 | 17.0 / 15.2 |
 
 No console errors in any section. Lobby and auditorium events are within run-to-run noise of round 1.
+
+## Start of the page (branch)
+
+Warm start in a normal browser at the 30 fps cap, navigation to reveal, back to back: **7.1 -> 4.7-5.1 s**. A cold start (new browser, no
+shader cache) varies between 8.2 and 10.7 s, before and after: it waits for shader compiling.
+
+- The BC7 textures are downloaded and unpacked in two background threads (`shared/ktx2-worker.js`, `?ktxworker=0` = on the page): 0.9-1.3 s.
+  All 179 textures have identical bytes and settings either way. If a worker fails, the page unpacks as before.
+- Faces get up to 24 ms per frame while the loading card covers the page, instead of 3.5 (`shared/gl-emotes.js`): 1.3 s. Unchanged after
+  the reveal.
+- Dropped: skipping three.js's shader log round trips (no gain); compiling the lobby's shaders while its textures load (the
+  graphics process does both on one thread, so the textures waited instead).

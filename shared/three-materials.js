@@ -140,6 +140,40 @@ export function materialLibrary(renderer,glbUrl){
   const nativeIndex=renderer.extensions.has('EXT_texture_compression_bptc') ?
     fetch(new URL('index.json',nativeBase),{cache:'no-store',signal:AbortSignal.timeout(4000)})
       .then(r=>r.ok?r.json():null).then(m=>m?.version===1?m.maps:null).catch(()=>null) : null;
+  // Two background threads download and unpack them (ktx2-worker.js, perf 22 Dec 2026: about a second of the page's own
+  // thread per start). They close after ten idle seconds. ?ktxworker=0 = unpack on the page as before.
+  const crew=[],calls=new Map();
+  let crewOff=typeof Worker==='undefined'||new URLSearchParams(location.search).get('ktxworker')==='0',call=0,rest;
+  function dismiss(off){
+    crewOff||=off;
+    for(const w of crew.splice(0))w.terminate();
+    for(const done of calls.values())done(null);
+    calls.clear();
+  }
+  function unpack(href){
+    if(crewOff)return null;
+    clearTimeout(rest);
+    try{
+      while(crew.length<2){
+        const w=new Worker(new URL('./ktx2-worker.js',import.meta.url),{type:'module'});
+        w.jobs=0;
+        w.onmessage=({data})=>{
+          w.jobs--;
+          if(data.error)console.warn('Unpacking on the page:',data.error);
+          calls.get(data.id)?.(data.buffer||null);
+          calls.delete(data.id);
+          if(!calls.size)rest=setTimeout(()=>dismiss(false),10000);
+        };
+        w.onerror=e=>{e.preventDefault?.();dismiss(true);};
+        crew.push(w);
+      }
+    }catch{dismiss(true);return null;}
+    return new Promise(done=>{
+      const w=crew[0].jobs<=crew[1].jobs?crew[0]:crew[1],id=++call;
+      w.jobs++;calls.set(id,done);
+      w.postMessage({id,url:href});
+    });
+  }
   async function sidecar(url,space,packed){
     if(!url.startsWith(base))return null;
     const key=url.slice(base.length),entry=(await index)?.[key];
@@ -149,9 +183,13 @@ export function materialLibrary(renderer,glbUrl){
     const native=(await nativeIndex)?.[entry.sha256];
     if(typeof native==='string'&&/^[a-f0-9]{64}\.ktx2$/.test(native)){
       try{
-        const res=await fetch(new URL(native,nativeBase),{signal:AbortSignal.timeout(15000)});
-        if(!res.ok)throw Error('Missing native texture');
-        const buffer=await res.arrayBuffer();
+        const file=new URL(native,nativeBase);
+        let buffer=await unpack(file.href);
+        if(!buffer){
+          const res=await fetch(file,{signal:AbortSignal.timeout(15000)});
+          if(!res.ok)throw Error('Missing native texture');
+          buffer=await res.arrayBuffer();
+        }
         const tex=await new Promise((resolve,reject)=>ktx.parse(buffer,resolve,reject));
         if(matches(tex)&&tex.format===T.RGBA_BPTC_Format&&
            tex.mipmaps.every(m=>m.data.byteLength===16*Math.ceil(m.width/4)*Math.ceil(m.height/4)))return tex;
@@ -170,7 +208,7 @@ export function materialLibrary(renderer,glbUrl){
     }
   }
   async function upload(url,loader,space,channel,packed,repeat,root){
-    if(active>=3)await new Promise(resolve=>queue.push(resolve));
+    if(active>=(crewOff?3:6))await new Promise(resolve=>queue.push(resolve));
     active++;
     try{
       let tex=loader===png?await sidecar(url,space,packed):await loader.loadAsync(url);
