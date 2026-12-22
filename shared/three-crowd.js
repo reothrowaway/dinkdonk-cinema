@@ -504,6 +504,37 @@ export async function createLobbyWorld({room,art,world,lights,attach,held,grip,f
     items.push({texture:tex.handle,uv:unit,anchor:[e.x,e.feet],stand:e.stand,x:e.x-w/2,y:e.y-h*(beam?1:.5),
       w,h,z:1801,plus:true,alpha:(1-t)*(bell?1:Math.min(1,t*10))});
   }
+  // Small things in the air (cinema-3d.html, "small life of the chatters"): breath in the cold, snow shaken off, a thrown
+  // snowball or some popcorn. Soft pictures painted once, drawn among the people with the room's depth.
+  const AIRBORNE={
+    breath:c=>{const g=c.createRadialGradient(0,0,0,0,0,62);g.addColorStop(0,'rgba(240,246,255,.95)');g.addColorStop(.5,'rgba(226,236,255,.5)');g.addColorStop(1,'rgba(214,226,250,0)');c.fillStyle=g;for(const [x,y,r] of [[-14,4,.72],[12,-6,.8],[4,14,.62]]){c.save();c.translate(x,y);c.scale(r,r);c.fillRect(-64,-64,128,128);c.restore();}},
+    snowball:c=>{const g=c.createRadialGradient(-14,-16,4,0,0,46);g.addColorStop(0,'#ffffff');g.addColorStop(.6,'#dfe8f8');g.addColorStop(1,'#9fb2d6');c.fillStyle=g;c.beginPath();c.arc(0,0,44,0,7);c.fill();},
+    kernels:c=>{for(const [x,y,r] of [[-14,-8,17],[13,-11,16],[0,14,18]]){c.fillStyle='#b98a3e';c.beginPath();c.arc(x,y,r+3,0,7);c.fill();}for(const [x,y,r] of [[-14,-10,16],[13,-13,15],[0,11,17]]){c.fillStyle='#fff4d2';c.beginPath();c.arc(x,y,r,0,7);c.fill();}},
+    flakes:c=>{c.fillStyle='#f4f8ff';for(let i=0;i<26;i++){const a=i*2.4,r=8+(i*37)%50;c.beginPath();c.arc(Math.cos(a)*r,Math.sin(a)*r*.8,2.2+(i*7)%4,0,7);c.fill();}}
+  };
+  AIRBORNE.snowpuff=AIRBORNE.flakes;
+  function airborne(e,t){
+    let tex=bursts.get(e.shape);
+    if(!tex){
+      const cv=new OffscreenCanvas(128,128),c=cv.getContext('2d');
+      c.translate(64,64);AIRBORNE[e.shape](c);
+      tex=scenery.upload({},cv,true);bursts.set(e.shape,tex);
+    }
+    const put=(x,y,size,alpha,feet=e.feet,h=size)=>items.push({texture:tex.handle,uv:unit,anchor:[x,feet],stand:e.stand,x:x-size/2,y:y-h/2,w:size,h,z:(e.z||0)+1,alpha});
+    if(e.shape==='breath'){
+      const p=1-(1-t)*(1-t);
+      put(e.x+e.dx*p,e.y-11*p,e.k*(16+30*p),.8*Math.min(1,t*8)*(1-t)**1.2);
+    }else if(e.shape==='flakes')put(e.x,e.y-34+30*t*t,30+16*t,(1-t)*.95,e.feet,40+8*t);
+    else if(e.shape==='snowpuff')put(e.x,e.y+9*t*t,14+34*(1-(1-t)*(1-t)),1-t);
+    else{
+      for(let n=0;n<(e.shape==='kernels'?3:1);n++){
+        const p=t-n*.05;
+        if(p<=0)continue;
+        const x=e.x+(e.toX-e.x)*p+n*4,feet=e.feet+(e.toFeet-e.feet)*p,y=e.y+(e.toY-e.y)*p-4*e.arc*p*(1-p)+n*3;
+        put(x,y,e.shape==='kernels'?11:12,1,feet);
+      }
+    }
+  }
   // Simulation time continues while the hall owns the shared canvas.
   function expire(now){
     for(let i=scene.effects.length-1;i>=0;i--){
@@ -526,6 +557,7 @@ export async function createLobbyWorld({room,art,world,lights,attach,held,grip,f
       const e=scene.effects[i];
       if(stamp<e.at)continue;
       const t=(stamp-e.at)/e.ms,ticket=e.ms===650;
+      if(AIRBORNE[e.shape]){if(t<1)airborne(e,t);continue;}
       if(e.shape){burst(e,t);continue;}
       const p=curve(t,ticket ? .42 : 0,.58),k=Math.min(1,p*2),j=Math.max(0,p*2-1);
       const x=ticket?e.x+(e.toX-e.x)*p:e.x;

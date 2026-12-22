@@ -4164,6 +4164,7 @@
       lift = s * 12;
       bouncing = w.idle > 0;
     }
+    if (w.shakeT > 0) { w.shakeT = Math.max(0, w.shakeT - dt); tilt += Math.sin(w.shakeT * 46) * 9 * Math.min(1, w.shakeT * 3); }   // shaking the snow off
     let sq = bouncing && s < 0.2 ? 0.9 : 1;
     // a crawler with gait.stretch pulls itself along: longer and flatter, then shorter and taller, once per step
     let st = moving && w.gait?.stretch ? Math.sin(w.phase * 2) * w.gait.stretch : 0;
@@ -5365,7 +5366,98 @@
     'aristortle': {automatic: LOBBYLIFE_ON, minCast: 0, maxCast: 0, duration: 180,
       anchor: () => [8.5, 5.6], start: sendTurtle}
   };
+  // ---------- small life of the chatters (22 Dec 2026; owner: "what else you can add to give more life") ----------
+  // Outside in the cold every breath shows. Whoever stood in the snow for a while shakes it off just inside the door. Whoever
+  // names another chatter turns to them: outside a snowball flies, inside some popcorn (at most one throw every 6 s), and
+  // the two join the same talk group later (hangOut). A wave (shared/core.js: three chatters in the same mood within 20 s)
+  // moves the whole lobby. Drawn by three-crowd.js (AIRBORNE). This screen's own. ?small=0: none of it.
+  const SMALL_ON = modelRoom && q.get('small') !== '0';
+  const smallLife = window.__smallLife = { breaths: 0, shakes: 0, throws: 0, waves: [],
+    throwOne(out = true) { const p = [...figures].filter((w) => standsFree(w) && (w.v > 9.15) === out); return p.length > 1 && fling(p[0], p.at(-1), out) && [p[0].nick, p.at(-1).nick]; } };   // test read-out
+  let nextThrow = 0;
+  const air = (shape, w, ms, more) => { if (!threeWorld?.flight?.row && !hall?.active) glEffects.push({ shape, x: w.x, y: w.y - w.lift, feet: w.y, stand: w.stand || 0, z: w.z, at: performance.now(), ms, ...more }); };
+  const standsFree = (w) => !w.gone && !w.staff && !w.removing && !w.entering && !w.ride && !w.thru && !w.reFreeze && !w.glRole && w.alpha > 0.9 && onScreen(w);
+  const facing = (w) => (w.em?.dataset.flip === 'true' ? -1 : 1);
+  function turnTo(w, to) { SB.faceEmote(w.em, w.emName, (to.u - w.u) - (to.v - w.v)); }
+  function stepSmallLife(dt) {
+    if (!SMALL_ON || hall?.active || cam.z < 0.8) return;
+    for (const w of figures) {
+      if (w.gone || w.staff && w.v < 9.15) continue;
+      const out = w.v > 9.15 && !w.ride && !(w.stand < -4) && w.alpha > 0.9 && !w.eventIndoors;
+      if (out) {
+        w.coldT = (w.coldT || 0) + dt;
+        w.breathT = (w.breathT ?? rand(0.3, 2.5)) - dt;
+        if (w.breathT <= 0 && WINTER) {
+          w.breathT = w.moving ? rand(1.5, 2.4) : rand(2.6, 4.4);
+          if (onScreen(w) && !w.glRole) { const d = facing(w); air('breath', w, 1700, { x: w.x + d * 20, y: w.y - w.lift - 24, dx: d * 22, k: rand(0.85, 1.2) }); smallLife.breaths++; }
+        }
+      } else if (w.coldT > 6 && w.v < 8.95 && w.v > 5 && w.alpha > 0.9 && standsFree(w)) {
+        w.coldT = 0;
+        if (!WINTER) continue;
+        w.shakeT = 0.75;
+        air('flakes', w, 900, {});
+        smallLife.shakes++;
+      } else if (w.v < 8.9) w.coldT = 0;
+    }
+  }
+  function fling(a, b, out) {
+    const far = Math.hypot(a.u - b.u, a.v - b.v), ms = 380 + 70 * far;
+    turnTo(a, b);
+    a.bounce = Math.max(a.bounce, 0.7);
+    air(out ? 'snowball' : 'kernels', a, ms, { at: performance.now() + 140, y: a.y - 30, toX: b.x, toY: b.y - 26, toFeet: b.y, arc: 20 + 9 * far });
+    smallLife.throws++;
+    setTimeout(() => {
+      if (!standsFree(b)) return;
+      b.bounce = 1;
+      if (!b.moving) turnTo(b, a);
+      if (out) air('snowpuff', b, 620, { y: b.y - 28 });
+    }, 140 + ms);
+    return true;
+  }
+  if (SMALL_ON) {
+    SB.on('msg', (m) => {
+      const me = String(m.nick || '').trim().toLowerCase();
+      const words = new Set(String(m.text || '').toLowerCase().split(/[^a-z0-9_]+/).filter((x) => x.length > 2 && x !== me));
+      if (!words.size) return;
+      let a = null, b = null;
+      for (const w of figures) { if (w.gone || w.staff) continue; if (w.key === me) a = w; else if (!b && words.has(w.key)) b = w; }
+      if (!a || !b) return;
+      (a.knows ||= new Set()).add(b.key);
+      if (hall?.active || !standsFree(a) || !standsFree(b)) return;
+      if (!a.moving) turnTo(a, b);
+      if (!b.moving) { turnTo(b, a); b.bounce = Math.max(b.bounce, 0.6); }
+      const now = performance.now(), far = Math.hypot(a.u - b.u, a.v - b.v), outA = a.v > 9.15, outB = b.v > 9.15;
+      if (now < nextThrow || outA !== outB || (outA && !WINTER) || far < 0.9 || far > (outA ? 9 : 6) || lobbyEvents?.status?.().event) return;
+      nextThrow = now + 6000;
+      fling(a, b, outA);
+    });
+    SB.on('wave', ({ mood, emote, nicks }) => {
+      if (smallLife.waves.push(mood || emote) > 50) smallLife.waves.shift();
+      if (hall?.active) return;
+      const now = performance.now(), here = [...figures].filter((w) => !w.gone && !w.removing && !w.entering && !w.reFreeze && !w.glRole && w.alpha > 0.9);
+      if (mood === 'bell' && CHATFX_ON && now - fxAt.bell > 2500) { fxAt.bell = now; ringBell(); setTimeout(ringBell, 520); breakingNews(); return; }
+      if (mood === 'siren' && CHATFX_ON && now - fxAt.siren > 60000 && VEH) { fxAt.siren = now; callSiren(); return; }
+      if (mood === 'cat' && CHATFX_ON && now - fxAt.cat > 20000 && petCat()) { fxAt.cat = now; return; }
+      const mark = { cinema: '\u{1F64C}', clap: '\u{1F44F}', shock: '\u{1F62E}', jam: '\u266A' }[mood];
+      const hop = (w, k = 1) => { if (!w.gone && !w.glRole) w.bounce = Math.max(w.bounce, k); };
+      if (mood) {
+        // everyone in sight joins in: laughs and claps ripple through and go on a little, a shock hits all at once
+        let marks = 0;
+        for (const w of here) {
+          const first = mood === 'shock' ? 0 : rand(0, 700), times = mood === 'jam' ? 6 : mood === 'laugh' || mood === 'clap' ? 3 : mood === 'nod' ? 2 : 1;
+          for (let k = 0; k < times; k++) setTimeout(() => hop(w, mood === 'nod' || mood === 'sad' ? 0.45 : 1), (mood === 'jam' ? (Math.round(w.u) % 2) * 280 : first) + k * (mood === 'jam' ? 560 : 430));
+          if (mark && marks < 5 && onScreen(w) && Math.random() < 0.3) { marks++; setTimeout(() => { if (!w.gone && onScreen(w)) floatAt(w, mark, '#ffe2a8'); }, first + 120); }
+        }
+        return;
+      }
+      combo = { emote, start: now, until: now + 1800 };   // everyone wearing it jumps, as in a combo
+      const posted = new Set(nicks.map((n) => n.trim().toLowerCase()));
+      for (const w of here) if (posted.has(w.key) && w.emName !== emote) for (let k = 0; k < 3; k++) setTimeout(() => hop(w), k * 440);
+    });
+  }
+
   function stepLobbyLife(dt) {
+    stepSmallLife(dt);
     if (!LOBBYLIFE_ON) return;
     lobbyLife.checkT -= dt;
     if (lobbyLife.checkT > 0) return;
@@ -7150,7 +7242,9 @@ void main() {
     if (kind === 'lobby' && PROPS.on && (w.gait?.dance || DANCE_TEST) && goDance(w)) return;   // dance emotes: to the jukebox
     const [pTalk, pQuiet] = HANG_P[kind];
     if (roll(w, kind) > (w.lines?.length ? pTalk : pQuiet)) return;   // some just go in
-    let g = groups.find((x) => x.kind === kind && !x.janitor && x.members.length < 4);
+    // people they named in chat first, then any group with room
+    const open = (x) => x.kind === kind && !x.janitor && x.members.length < 4;
+    let g = groups.find((x) => open(x) && x.members.some((m) => w.knows?.has(m.key) || m.knows?.has(w.key))) || groups.find(open);
     if (!g) {
       const s = SPOTS[kind].find((s0) => !groups.some((x) => x.spot === s0));
       if (!s) return;
