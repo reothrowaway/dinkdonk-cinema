@@ -200,7 +200,7 @@ function blueHour(lights) {
           if(position.y>0.)vertex.xz*=.86;
           // Parked cars share the opaque block draw. Fade their projected
           // area to zero around the base, keeping the tires on the road.
-          float scale=sqrt(streetDetail);
+          float scale=sqrt(mix(.72,1.,streetDetail));
           vertex.xz*=scale;
           vertex.y=(vertex.y+.5)*scale-.5;
         }
@@ -811,6 +811,34 @@ function streetLife(boxes,surface) {
       vehicle(junction,z+.61*dir,dir,0,t+offset+delay,false,3.45,i%3===1 && offset<8?'taxi':null,n+Math.floor(offset));
     }
   }
+  // Every other street had no traffic at all (owner, 22 Dec 2026: "check some streets that dont seem to have any cars").
+  // Five cars each way every 144 s, start times worked out beforehand (roxy3d/tools/city-traffic.cjs) so that no two cars meet
+  // on a crossing: at least 1.1 s apart. [runs along x, its middle, starts toward -, starts toward +]
+  const QUIET=[
+    [0,-156.25,[27.1,50.6,74.8,98.7,2.6],[4.2,46.8,76.6,94.3,127.9]],
+    [0,-128.25,[20.5,45.9,69.8,117.8,141.8],[14.9,39,68.4,110.9,134.9]],
+    [0,-100.25,[18.7,43.6,67.3,115.8,140.1],[16.1,53.2,63.6,88,135.5]],
+    [0,-72.25,[12,60.5,74.4,97.9,1.8],[7.9,31.9,79.9,103.9,127.8]],
+    [0,-44.25,[25.8,62.3,73.9,118,139.6],[6.7,30.3,78.3,86.7,126.1]],
+    [0,26.8,[30.6,54.6,77.5,102.1,126.2],[3.3,51.5,75.5,99.4,123.4]],
+    [0,54.8,[29.9,48.8,77.9,111.1,0.8],[0.8,48.8,63.9,96.9,120.1]],
+    [0,82.8,[14,39.9,85.4,112.4,134.2],[18.5,42.5,66.5,90.6,138.5]],
+    [0,110.8,[18.5,43,90.6,115.7,138.7],[19.1,42.2,66.6,91.3,138.3]],
+    [0,138.8,[25.1,56.8,74.3,97.1,1.6],[2.5,49.3,73.2,98.4,122.3]],
+    [1,-148.25,[9.5,59.3,83.9,106.4,125.2],[24.4,32.9,72.1,105.5,130.2]],
+    [1,-126.25,[25.8,50.1,73.8,99,129.4],[24.5,48.9,72.3,106,120.9]],
+    [1,-104.25,[24,47.2,71.6,95.6,144],[13,45.7,63.9,94.5,117.5]],
+    [1,-82.25,[13.1,38.3,87.7,108.9,134.9],[13.6,38.5,61.7,109.7,133.6]],
+    [1,12.05,[25.4,59.4,81.9,120.1,129.9],[23.4,34.1,73.3,97.1,120.6]],
+    [1,56.25,[29.3,47.2,76.5,119.9,143.2],[23.1,47.6,60.6,95.2,132.6]],
+    [1,100.25,[20.2,43.4,84.7,115.5,132.7],[18.8,47.1,66.8,91.3,119.1]],
+    [1,122.25,[17.1,49.2,89.4,97.4,136.7],[16.6,48.4,65,97.9,120.7]],
+    [1,144.25,[9.1,42.1,90.6,114.4,126.9],[6.7,40.9,64.7,104.7,127.2]]];
+  QUIET.forEach(([alongX,c,...ways],s)=>ways.forEach((starts,w)=>starts.forEach((start,k)=>{
+    const dir=w?1:-1,n=s*7+k*3+w,type=n%11===4?'taxi':n%17===6?'truck':n%23===9?'plow':n%29===12?'bus':null;
+    if(alongX)vehicle(junction,c+.61*dir,dir,0,start,false,3.45,type,n);
+    else vehicle(c-.61*dir,avenue,0,dir,start,false,3.45,type,n);
+  })));
   for(const s of [-1,1]){
     const corner=place(junction+s*1.65,avenue+s*2.88,1,0,[0,0,0,0]);
     corner(0,1.29,0,.12,2.37,.12,dark);
@@ -892,10 +920,16 @@ function streetLife(boxes,surface) {
         vec4 p=instanceMatrix*vec4(v,1.);
         float t=clock-travel.y;
         if(travel.x==1. || travel.x==2.){
-          opacity=streetDetail;
+          // (the far zoom used to hide every car; they stay, slightly dimmed: owner, 22 Dec 2026)
+          opacity=mix(.72,1.,streetDetail);
           t=mod(t+72.,144.)-72.;
           float d=travel.x==1.?travel.z*t:travel.z*(ramp(t)-ramp(-5.-t))-3.8;
           p.xyz+=normalize(instanceMatrix[0].xyz)*d;
+          // The cinema's own street has the lobby's cars between the ends of the set. These take over outside it.
+          vec2 lot=instanceMatrix[3].xz+normalize(instanceMatrix[0].xz)*d;
+          if(abs(instanceMatrix[3].z-12.05)<2. && abs(instanceMatrix[0].x)>abs(instanceMatrix[0].z))opacity*=smoothstep(14.5,18.5,abs(lot.x-6.));
+          // The block between 31 and 52 covers this street: in and out of its garage.
+          if(abs(instanceMatrix[3].z-56.25)<2. && abs(instanceMatrix[0].x)>abs(instanceMatrix[0].z))opacity*=smoothstep(11.5,14.5,abs(lot.x-41.4));
           if(paint.a==3.)tint.rgb*=1.1+3.1*pow(max(0.,cos(t*6.)),4.);
           if(paint.a==14. || paint.a==15.)
             tint.rgb*=.14+6.*smoothstep(.18,.83,sin(t*11.)*(paint.a==14.?1.:-1.));
@@ -1012,11 +1046,12 @@ function airTraffic(surface){
       parts.push([m,[...color,id],[kind,sweep,rake]]);
     };
   }
-  for(let id=0;id<3;id++){
-    const add=craft(id), trim=[[.017,.33,.41],[.75,.12,.026],[.047,.17,.51]][id];
+  // Five airliners: ids 0-2, and 5 and 6 (owner, 22 Dec 2026: half as many planes and helicopters again).
+  for(const id of [0,1,2,5,6]){
+    const add=craft(id), trim={0:[.017,.33,.41],1:[.75,.12,.026],2:[.047,.17,.51],5:[.66,.36,.03],6:[.03,.38,.17]}[id];
     // The high pass has no depth buffer. Paint the far wing first, then
-    // the hull and the near wing. Only the second route faces left.
-    const near=id===1?-1:1;
+    // the hull and the near wing. Routes 1 and 5 face left.
+    const near=id===1 || id===5?-1:1;
     function wing(s){
       add(-.42,-.01,2.27*s,2.09,.29,5.16,[.32,.42,.55],0,-2.61*s);
       add(-1.43,.004,4.35*s,1.07,.31,.89,trim,0,-.42*s);
@@ -1074,12 +1109,12 @@ function airTraffic(surface){
     add(0,0,0,1,1,1,color,9);
   }
   const shader={
-    uniforms:{...surface.uniforms,skyTime:{value:0},visit:{value:-1},passTime:{value:0}},
+    uniforms:{...surface.uniforms,skyTime:{value:0},visit:{value:-1},passTime:{value:0},passSide:{value:0}},
     transparent:true,
     vertexShader:`
       attribute vec4 livery;
       attribute vec3 profile;
-      uniform float skyTime,visit,zoom,storm,blizzard,passTime;
+      uniform float skyTime,visit,zoom,storm,blizzard,passTime,passSide;
       varying vec3 colorAir;
       varying float opacity,mode;
       varying vec3 localPos;
@@ -1090,30 +1125,36 @@ function airTraffic(surface){
         float id=livery.w;
         mode=profile.x;
         float t=skyTime;
+        bool jet=id<3. || id>4.5;
         opacity=1.-smoothstep(.225,.32,zoom);
-        if(id<4.)opacity*=(1.-.62*storm)*(1.-blizzard);
+        if(id<4. || jet)opacity*=(1.-.62*storm)*(1.-blizzard);
         float height,heading;
         vec2 center;
         vec3 p=(instanceMatrix*vec4(position,1.)).xyz;
         localPos=position;
         if(mode==0.)p.x+=dot(position.zy,profile.yz);
-        if(id<3.){
+        if(jet){
           // Project high flight paths onto the ground along the camera
           // axis. The interval wraps beyond both edges even at 0.08.
-          float period=id==0.?40.:id==1.?51.:63.;
-          float mid=id==0.?5.:id==1.?19.:33.;
-          float d=(mod(t-mid+.5*period,period)-.5*period)*(id==0.?9.6:id==1.?7.8:6.4);
-          heading=id==0.?-.51:id==1.?2.09:-.97;
-          height=46.+id*3.;
-          float up=id==0.?21.:id==1.?30.:14.;
+          // Seconds between passes, when it is mid-picture, speed, how far up the picture, scale.
+          // The two added routes pass every 66 s each: half as many flights again as 40, 51 and 63 s give.
+          float period=40.,mid=5.,speed=9.6,up=21.,size=.4;
+          heading=-.51;height=46.;
+          if(id==1.){period=51.;mid=19.;speed=7.8;up=30.;size=.356;heading=2.09;height=49.;}
+          if(id==2.){period=63.;mid=33.;speed=6.4;up=14.;size=.312;heading=-.97;height=52.;}
+          if(id==5.){period=66.;mid=44.;speed=6.6;up=41.;size=.33;heading=2.62;height=55.;}
+          if(id==6.){period=66.;mid=12.;speed=7.2;up=-29.;size=.37;heading=-.76;height=43.;}
+          float d=(mod(t-mid+.5*period,period)-.5*period)*speed;
           center=vec2(3.66,2.66)+1.224745*height-1.414214*up+turn(vec2(d,0.),heading);
-          p*=.4*(1.-.11*id);
+          p*=size;
         }else if(id==3.){
           float pass=passTime;
           opacity*=smoothstep(0.,2.,pass)*(1.-smoothstep(25.,28.,pass));
           height=13.7+.26*sin(t*1.72);
-          heading=1.57+.24*sin(pass*.52);
-          center=vec2(-44.25+1.9*sin(pass*.37),-23.+pass*2.7);
+          // Down the street west of the cinema, or on every other pass up the one to the east.
+          float way=passSide>.5?-1.:1.;
+          heading=way*1.57+.24*sin(pass*.52);
+          center=vec2((way>0.?-44.25:54.8)+1.9*sin(pass*.37),way>0.?-23.+pass*2.7:52.6-pass*2.7);
           if(mode==4.)p.xz=turn(p.xz,profile.y+t*31.);
           if(mode==5.)p.xy=turn(p.xy-instanceMatrix[3].xy,t*39.)+instanceMatrix[3].xy;
         }else{
@@ -1135,16 +1176,16 @@ function airTraffic(surface){
           n.xz=turn(n.xz,heading);
           colorAir*=.29+.79*max(0.,dot(n,vec3(-.44,.87,.21)));
         }
-        if(id<3. && mode!=2. && mode!=3.){
+        if(jet && mode!=2. && mode!=3.){
           float gray=dot(colorAir,vec3(.21,.72,.07));
           colorAir=mix(mix(colorAir,vec3(gray),.21),vec3(.13,.2,.32),.19);
         }
-        if(mode==2.)colorAir*=(id<3.?.026:.21)+1.44*smoothstep(.04,.8,sin(5.2*t+id));
+        if(mode==2.)colorAir*=(jet?.026:.21)+1.44*smoothstep(.04,.8,sin(5.2*t+id));
         if(mode==3.)colorAir*=.02+2.7*smoothstep(.89,.99,cos(t*4.8+id));
         if(mode==7.)colorAir*=.42+1.32*smoothstep(-.4,.91,cos(3.*profile.y-t*4.));
         if(mode==8. || mode==9.){
           bool police=id==3.;
-          vec2 target=police?vec2(-44.25-center.x,3.8+5.4*sin(t*.93)):vec2(0.);
+          vec2 target=police?vec2((passSide>.5?54.8:-44.25)-center.x,(passSide>.5?-1.:1.)*(3.8+5.4*sin(t*.93))):vec2(0.);
           vec2 source=police?turn(vec2(1.02,0.),heading):vec2(0.);
           float radius=police?1.84:2.86;
           float floorY=police?.11:.26;
@@ -1165,7 +1206,7 @@ function airTraffic(surface){
         }
         gl_Position=projectionMatrix*modelViewMatrix*vec4(p+vec3(center.x,height,center.y),1.);
         // Keep the overlay in clip space even during the pull-out.
-        if(id<3.)gl_Position.z=0.;
+        if(jet)gl_Position.z=0.;
       }`,
     fragmentShader:`
       varying vec3 colorAir,localPos;
@@ -2272,7 +2313,7 @@ async function district(lights,pause) {
     }
   }
   // Park in the two snow banks, keeping clear of the junctions.
-  const parked=[-99,-86,-84,-65,-59,-36,-34,-27,-7,7,9,17,38,47,63,76];
+  const parked=[-95,-86,-84,-65,-59,-36,-34,-27,-7,7,9,17,38,47,63,76];
   for(const [i,x] of parked.entries()){
     detail(x,-38.25+(i%3?-1.92:1.92),1.7+.25*sample(),.77,.07,.59,16);
   }
@@ -2611,7 +2652,9 @@ function skyClock(city,force){
     mesh.visible=on && zoom<.32;
     if(!on)return;
     u.skyTime.value+=dt;
-    u.passTime.value=(u.skyTime.value+7)%93;
+    // A helicopter pass every 62 s (it was 93), by turns west and east of the cinema.
+    u.passTime.value=(u.skyTime.value+7)%62;
+    u.passSide.value=Math.floor((u.skyTime.value+7)/62)%2;
     if(u.visit.value<0){
       wait-=dt;
       if(wait<=0 && zoom<=.16)u.visit.value=0;
