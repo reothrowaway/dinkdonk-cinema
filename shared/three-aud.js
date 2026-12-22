@@ -1,5 +1,6 @@
 import * as T from 'three';
 import {auditoriumCards} from './three-aud-cards.js';
+import {beamDust} from './three-aud-dust.js';
 
 // Two independent sets of globals, CSS, room subscriptions and settings. The
 // embedded document owns only the live UI and simulation. The same canvas,
@@ -60,7 +61,7 @@ export async function connectAuditorium(world,q,{recovery,onAir,worldState,settl
   const canvas = renderer.domElement, lobby = canvas.parentElement, home = canvas.nextSibling;
   const root = audRoot.getObjectByName('audRoot'), screen = root.getObjectByName('Screen');
   const doors = ['DoorL','DoorR'].map(name => root.getObjectByName(name));
-  const cards = auditoriumCards(renderer,window.GLEmotes,root);
+  const cards = auditoriumCards(renderer,window.GLEmotes,root), dust = beamDust(renderer);
   let target = recovery || (['aud','auditorium'].includes(q.get('room')) ? 'aud' : null);
   let travelling = false, mounted = false, commanded = !!target;
   // A recovering hall must never expose default Seating while Film is
@@ -196,6 +197,8 @@ export async function connectAuditorium(world,q,{recovery,onAir,worldState,settl
       try { renderer.render(aperture,camera); } finally { renderer.autoClear=clear; }
     }
     cards.draw(api.state,camera,Math.min(1,2**flight.stops),{sort:flight.part!=='aud'});
+    // (like the page's light layers, only over the parked room view: not in a flight, a free camera or a screen shot)
+    if (api.film && !stage.classList.contains('travelling') && !window.DD_SHOTS?.active?.()) dust(api.state.dust,api.state.cam);
   }
   return {api,win,prepare,draw,cut,fly,ready,room,status,
     reveal:()=>!target || (!recovery && !!(api.layoutError || flight.hallError)),get active(){return mounted;}};

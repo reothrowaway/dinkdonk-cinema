@@ -1019,6 +1019,8 @@ export async function createThreeWorld({canvas,q,fail,art,shots,traffic,sirens,w
     if(canvas.width!==w||canvas.height!==h)renderer.setSize(w,h,false);
     if(aud){pass(scene,camera,true,uniforms.down.value);return;}
     lights?.update(t,camera);
+    // The hidden room stands still: three.js would still compose every matrix in it on every frame.
+    for(const root of [lobbyRoot,audRoot])root.matrixWorldAutoUpdate=root.visible;
     // Both every frame: around the doorway a flight draws both rooms, from a camera that turns.
     const still=!!flight&&!flight.direction&&!flight.approach;
     const front=still&&flight.part==='lobby'&&along(camera,axes.lobby),near=front&&cam.z>=.995,far=front&&cam.z<.6;

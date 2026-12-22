@@ -4351,12 +4351,32 @@
       for (const st of $('pbg').children) st.setAttribute('stop-color', `rgb(${tint})`);
       for (const st of $('pport').children) st.setAttribute('stop-color', `rgb(${tint})`);
       $('pbeam').style.opacity = on ? (0.45 + lum * 0.55).toFixed(3) : '0';
-      $('pdust').style.opacity = on ? (0.5 + lum * 0.5).toFixed(3) : '0';
+      if (dustGL) aimDust(on ? 0.5 + lum * 0.5 : 0);
+      else $('pdust').style.opacity = on ? (0.5 + lum * 0.5).toFixed(3) : '0';
       if (on !== dustOn) { dustOn = on; for (const a of dustAnims) on ? a.play() : a.pause(); }
     }
   }
   let dustOn = false;
   const dustAnims = [];
+  // The dust is drawn in the canvas (three-aud-dust.js): its clock runs while it is on, its level follows like the page
+  // element's 1.5 s CSS transition did.
+  let dustGL = null;
+  const dustAt = { clock: 0, seen: 0, from: 0, to: 0, at: -1e9 };
+  const cssEase = (x) => { let t = x; for (let i = 0; i < 6; i++) { const u = 1 - t, v = 3 * u * u * t * 0.25 + 3 * u * t * t * 0.25 + t * t * t - x, d = 3 * u * u * 0.25 + 3 * t * t * 0.75;
+    t = clamp(t - v / Math.max(0.05, d), 0, 1); } const u = 1 - t; return 3 * u * u * t * 0.1 + 3 * u * t * t + t * t * t; };
+  const dustLevel = (now) => dustAt.from + (dustAt.to - dustAt.from) * cssEase(clamp((now - dustAt.at) / 1500, 0, 1));
+  function aimDust(to) {
+    if (Math.abs(to - dustAt.to) < 0.0005) return;
+    const now = performance.now();
+    dustAt.from = dustLevel(now); dustAt.to = to; dustAt.at = now;
+  }
+  function readDust() {
+    if (!dustGL) return null;
+    const now = performance.now();
+    if (dustOn) dustAt.clock += Math.min(250, now - dustAt.seen);
+    dustAt.seen = now;
+    return Object.assign(dustGL, { clock: dustAt.clock, level: dustLevel(now) });
+  }
   setInterval(stepGlow, 120);
 
   // ---------- aisle lights (queue 61, A2) ----------
@@ -4430,6 +4450,7 @@
     // dust: points inside the beam, between a tenth of the way out and the screen
     const dust = $('pdust');
     dust.style.clipPath = `polygon(${[apex, TL, TR, BR, BL].map((p) => `${p[0].toFixed(1)}px ${p[1].toFixed(1)}px`).join(', ')})`;
+    if (q.get('dust') !== 'dom') dustGL = { motes: [], hull: [apex, TL, TR, BR, BL], film: screenPoly, clock: 0, level: 0 };
     let seed = 0x5eed;
     const rnd = () => { seed = (seed * 1103515245 + 12345) >>> 0; return seed / 4294967296; };
     for (let i = 0; i < 48; i++) {
@@ -4437,10 +4458,11 @@
       const top = [TL[0] + (TR[0] - TL[0]) * a, TL[1] + (TR[1] - TL[1]) * a], bot = [BL[0] + (BR[0] - BL[0]) * a, BL[1] + (BR[1] - BL[1]) * a];
       const s = [top[0] + (bot[0] - top[0]) * b2, top[1] + (bot[1] - top[1]) * b2];
       const x = apex[0] + (s[0] - apex[0]) * t, y = apex[1] + (s[1] - apex[1]) * t, sz = 1.2 + rnd() * 1.8;
-      const el = document.createElement('i');
-      Object.assign(el.style, { left: `${x.toFixed(1)}px`, top: `${y.toFixed(1)}px`, width: `${sz.toFixed(1)}px`, height: `${sz.toFixed(1)}px` });
       // (same draws from rnd() in the same order as the old CSS version, so every mote keeps its path)
       const d = 7 + rnd() * 9, o = 0.45 + rnd() * 0.5, dx = (rnd() - 0.5) * 40, dy = (rnd() - 0.6) * 30, delay = -rnd() * 10;
+      if (dustGL) { dustGL.motes.push({ x: +x.toFixed(1), y: +y.toFixed(1), size: +sz.toFixed(1), dx: +dx.toFixed(1), dy: +dy.toFixed(1), peak: +o.toFixed(2), duration: Math.round(d * 10) * 100, delay: Math.round(delay * 10) * 100 }); continue; }
+      const el = document.createElement('i');
+      Object.assign(el.style, { left: `${x.toFixed(1)}px`, top: `${y.toFixed(1)}px`, width: `${sz.toFixed(1)}px`, height: `${sz.toFixed(1)}px` });
       dust.append(el);
       const anim = el.animate([{ transform: 'translate(0px, 0px)', opacity: 0.15 }, { opacity: +o.toFixed(2), offset: 0.5 },
         { transform: `translate(${dx.toFixed(1)}px, ${dy.toFixed(1)}px)`, opacity: 0.2 }],
@@ -4903,6 +4925,6 @@
     const z = +cam.z.toFixed(4), tx = +(960-cam.x*cam.z).toFixed(2), ty = +(540-cam.y*cam.z).toFixed(2);
     return {cam:{x:(960-tx)/z, y:(540-ty)/z, z}, fade:dimFade.level, film:filmOnScreen(),
       door:doorAngle(), hinges:door?.geometry, sprites:glBuildFast(performance.now()),
-      layout:L, missing:glMiss.size};
+      layout:L, missing:glMiss.size, dust:readDust()};
   };
 })();

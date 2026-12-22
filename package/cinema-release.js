@@ -15,6 +15,7 @@ const sharedFiles = [
   'three-materials.js', 'three-model.js', 'three-poll.js', 'three-post.js',
   'three-preshow.js', 'three-scenery.js', 'three-shots.js', 'three-snow.js',
   'three-traffic.js', 'three-winter.js', 'three-cut.js', 'room-cut.bin',
+  'three-aud-dust.js',
 ].map(file => 'shared/' + file);
 
 const base = 'concepts/cinema-mods/';
