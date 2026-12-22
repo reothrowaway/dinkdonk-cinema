@@ -6672,6 +6672,8 @@ screen door 1. He saw a drawing first, then said "You can start", and picked opt
   and the setup page against a stand-in OBS, both rooms in headless Edge with real chat: Everyone leaves with 44 seated, ended
   early (31 kept their seats, page and room equal) and in full (30 waiting outside, all seated at Seating), one clean-up round 144 s.
   Independent code review: no must-fix, seven small points, all done. Not tested in the owner's OBS.
+- Shipped: main d1b31e60 (backups/review-22dec2026/), hosted deployed and all 1,754 files match by SHA-256, zip rebuilt
+  (sha256 f8f2545a946a936a...) and smoke-tested from a fresh extraction on 18771 (both rooms, 17 seated, no errors). 18770 was off.
 - Open: the smaller review findings (Wide shot after Push to the screen, F and D keys in the shared room, "Undo all scene settings"
   scope, blank door posters, passing in the lobby, MOPPING and its seat, Santa's gift spots, `!rate` and `!watched` without a match,
   the hosted domain change, 2D leftovers).
