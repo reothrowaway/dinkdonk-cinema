@@ -2062,6 +2062,16 @@
     nextToss = now + 5000;
     toss(a, b);
   });
+  // a new sub, a gifted one or a donation: the house applauds, the guest gets some confetti
+  SB.on('support', ({ kind, nick }) => {
+    if (!SEATS_ON) return;
+    const w = walkers.get(String(nick || '').trim().toLowerCase());
+    reactAt = -1e9;
+    crowdReact('clap');
+    if (!w || w.out || w.jan) return;
+    if (calm(w)) w.bounce = 1;
+    floatAt(w, `\u{1F389} ${{ SUBSCRIPTION: 'NEW SUB!', GIFTSUB: 'GIFTED A SUB!', MASSGIFT: 'GIFT BOMB!', DONATION: 'DONATED!' }[kind] || 'THANK YOU!'}`, '#ffd75a', 26);
+  });
   SB.on('wave', ({ mood, emote, nicks }) => {
     if (!SEATS_ON) return;
     if (seatLife.waves.push(mood || emote) > 50) seatLife.waves.shift();

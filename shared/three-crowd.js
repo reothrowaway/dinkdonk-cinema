@@ -513,6 +513,9 @@ export async function createLobbyWorld({room,art,world,lights,attach,held,grip,f
     flakes:c=>{c.fillStyle='#f4f8ff';for(let i=0;i<26;i++){const a=i*2.4,r=8+(i*37)%50;c.beginPath();c.arc(Math.cos(a)*r,Math.sin(a)*r*.8,2.2+(i*7)%4,0,7);c.fill();}}
   };
   AIRBORNE.snowpuff=AIRBORNE.dribble=AIRBORNE.flakes;
+  AIRBORNE.pop=c=>{c.fillStyle='#c79a4c';c.beginPath();c.arc(-12,8,30,0,7);c.arc(18,-6,30,0,7);c.fill();c.fillStyle='#fff6da';c.beginPath();c.arc(-12,4,26,0,7);c.fill();c.beginPath();c.arc(18,-10,26,0,7);c.fill();};
+  AIRBORNE.flash=c=>{const g=c.createRadialGradient(0,0,0,0,0,63);g.addColorStop(0,'rgba(255,255,255,1)');g.addColorStop(.16,'rgba(240,247,255,.9)');g.addColorStop(1,'rgba(190,215,255,0)');c.fillStyle=g;c.fillRect(-64,-64,128,128);c.fillStyle='#fff';for(let i=0;i<4;i++){c.rotate(Math.PI/2);c.beginPath();c.moveTo(-4,0);c.lineTo(0,-60);c.lineTo(4,0);c.fill();}};
+  AIRBORNE.confetti=c=>{const ink=['#ff5fae','#ffd75a','#62e6ff','#8dff9a','#ff8a5a','#c79bff'];for(let i=0;i<34;i++){const a=i*2.4,r=6+(i*41)%54;c.save();c.translate(Math.cos(a)*r,Math.sin(a)*r);c.rotate(i*1.7);c.fillStyle=ink[i%6];c.fillRect(-4,-2.2,8,4.4);c.restore();}};
   AIRBORNE.clump=c=>{for(const [x,y,r] of [[-20,4,24],[10,-8,28],[26,10,18],[-4,18,20],[-30,-12,13]]){const g=c.createRadialGradient(x-r*.3,y-r*.4,2,x,y,r);g.addColorStop(0,'#fbfdff');g.addColorStop(.7,'#d5e0f2');g.addColorStop(1,'#a3b4d4');c.fillStyle=g;c.beginPath();c.arc(x,y,r,0,7);c.fill();}};
   function airborne(e,t){
     let tex=bursts.get(e.shape);
@@ -521,12 +524,15 @@ export async function createLobbyWorld({room,art,world,lights,attach,held,grip,f
       c.translate(64,64);AIRBORNE[e.shape](c);
       tex=scenery.upload({},cv,true);bursts.set(e.shape,tex);
     }
-    const put=(x,y,size,alpha,feet=e.feet,h=size)=>items.push({texture:tex.handle,uv:unit,anchor:[x,feet],stand:e.stand,x:x-size/2,y:y-h/2,w:size,h,z:(e.z||0)+1,alpha});
+    const put=(x,y,size,alpha,feet=e.feet,h=size)=>items.push({texture:tex.handle,uv:unit,anchor:[x,feet],stand:e.stand,announcement:e.announcement,x:x-size/2,y:y-h/2,w:size,h,z:(e.z||0)+1,alpha});
     if(e.shape==='breath'){
       const p=1-(1-t)*(1-t);
       put(e.x+e.dx*p,e.y-11*p,e.k*(16+30*p),.8*Math.min(1,t*8)*(1-t)**1.2);
     }else if(e.shape==='flakes')put(e.x,e.y-34+30*t*t,30+16*t,(1-t)*.95,e.feet,40+8*t);
     else if(e.shape==='snowpuff')put(e.x,e.y+9*t*t,(e.k||1)*(14+34*(1-(1-t)*(1-t))),1-t);
+    else if(e.shape==='pop'){const y=e.y-4*e.high*t*(1-t),x=e.x+e.dx*t;items.push({texture:tex.handle,uv:unit,anchor:[e.x,e.y],stand:e.stand,x:x-3,y:y-3,w:6,h:6,z:2,alpha:Math.min(1,(1-t)*4)});}
+    else if(e.shape==='flash')put(e.x,e.y,e.k*62*(.6+.4*t),1-t*t);
+    else if(e.shape==='confetti')put(e.x+6*Math.sin(t*9),e.y+74*t*t+6*t,46+96*Math.sqrt(t),Math.min(1,(1-t)*3));
     else if(e.shape==='clump'||e.shape==='dribble'){
       // at its height above the ground point (x, y): the anchor climbs with it, so roofs and walls hide it correctly
       const drop=e.shape==='clump',h=e.high*(drop?1-t*t:1-.4*t*t),size=e.k*(drop?26:20);
