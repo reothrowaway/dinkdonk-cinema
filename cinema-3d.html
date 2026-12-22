@@ -2721,6 +2721,13 @@
         const { bottom, mouth } = threeWorld.subway;
         [w.u, w.v] = bottom;
         w.plan = [{ wait: 0.9 * k }, { to: mouth, stairs: true }, { to: [-1.3, lane] }, ...walkIn];
+      } else if (side === 'r' && SMALL_ON && roll(w, 'alley') < 0.5) {
+        // (22 Dec 2026) half of those from the right come through the alley between the cinema and the next house: round the
+        // back corner by the EXIT lamp, down along the wall and out onto the sidewalk
+        [w.u, w.v] = [15.3, 0.25];
+        w.alpha = 0;
+        w.plan = [{ wait: 1.1 * k }, { to: [13.75, 0.6] }, { to: [13.72, 4.6] }, { to: [13.9, 9.35] }, ...walkIn];
+        smallLife.alley++;
       }
     }
     walkers.set(key, w);
@@ -4302,7 +4309,7 @@
       + (XMAS && w.fighting && fight?.fightAt ? 300 : 0));   // (in a doorway: stepThru says; snowball fighters in front of passers-by)
     if (z !== w.z) { w.z = z; if (!sprite) w.el.style.zIndex = String(z); }
     if (w.glPerformer && w.nm) w.nm.style.opacity = w.nameOn ? '1' : '0';
-    const out = w.v > 9.1;
+    const out = w.v > 9.1 || w.u > 13.15;   // (the alley beside the cinema is outside too)
     if (out !== w.out) {
       // stepping in under the roof: the umbrella folds in their hand (attached, hops along), then it's gone
       if (w.out && !out && w.umbColor && UMB?.fold?.[w.umbColor]) {
@@ -5372,7 +5379,7 @@
   // the two join the same talk group later (hangOut). A wave (shared/core.js: three chatters in the same mood within 20 s)
   // moves the whole lobby. Drawn by three-crowd.js (AIRBORNE). This screen's own. ?small=0: none of it.
   const SMALL_ON = modelRoom && q.get('small') !== '0';
-  const smallLife = window.__smallLife = { breaths: 0, shakes: 0, throws: 0, waves: [],
+  const smallLife = window.__smallLife = { breaths: 0, shakes: 0, throws: 0, slides: 0, alley: 0, waves: [],
     throwOne(out = true) { const p = [...figures].filter((w) => standsFree(w) && (w.v > 9.15) === out); return p.length > 1 && fling(p[0], p.at(-1), out) && [p[0].nick, p.at(-1).nick]; } };   // test read-out
   let nextThrow = 0;
   const air = (shape, w, ms, more) => { if (!threeWorld?.flight?.row && !hall?.active) glEffects.push({ shape, x: w.x, y: w.y - w.lift, feet: w.y, stand: w.stand || 0, z: w.z, at: performance.now(), ms, ...more }); };
@@ -5381,9 +5388,10 @@
   function turnTo(w, to) { SB.faceEmote(w.em, w.emName, (to.u - w.u) - (to.v - w.v)); }
   function stepSmallLife(dt) {
     if (!SMALL_ON || hall?.active || cam.z < 0.8) return;
+    stepRoofSnow(performance.now());
     for (const w of figures) {
       if (w.gone || w.staff && w.v < 9.15) continue;
-      const out = w.v > 9.15 && !w.ride && !(w.stand < -4) && w.alpha > 0.9 && !w.eventIndoors;
+      const out = (w.v > 9.15 || w.u > 13.15) && !w.ride && !(w.stand < -4) && w.alpha > 0.9 && !w.eventIndoors;
       if (out) {
         w.coldT = (w.coldT || 0) + dt;
         w.breathT = (w.breathT ?? rand(0.3, 2.5)) - dt;
@@ -5399,6 +5407,29 @@
         smallLife.shakes++;
       } else if (w.v < 8.9) w.coldT = 0;
     }
+  }
+  // Snow that lets go of a roof edge: some dribbles first, then a lump falls and bursts on the ground. Whoever stands right
+  // there gets it on the head and shakes it off. Edges: [u from, u to, v on the ground, height in stage px].
+  const EAVES = [[13.4, 13.5, 0.2, 226], [-4.6, -0.6, 9.4, 232], [0.2, 2.8, 10.35, 112], [6.6, 10.4, 10.05, 150], [13.35, 13.45, 2.4, 226]];
+  let nextSlide = 0;
+  function stepRoofSnow(now) {
+    if (!WINTER || now < nextSlide) return;
+    const first = !nextSlide;
+    nextSlide = now + rand(9000, 21000);
+    if (first || threeWorld?.flight?.row || hall?.active) return;
+    const [u0, u1, v, high] = EAVES[Math.floor(Math.random() * EAVES.length)], u = rand(u0, u1), [x, y] = P(u, v), at = performance.now();
+    const k = rand(0.8, 1.3), ms = Math.sqrt(2 * high / 950) * 1000;
+    glEffects.push({ shape: 'dribble', x, y, high, k, z: 1, at, ms: 900 },
+      { shape: 'clump', x, y, high, k, z: 1, at: at + 550, ms },
+      { shape: 'snowpuff', x, y: y - 6, feet: y, stand: 0, z: 2, k: 1.5 * k, at: at + 550 + ms, ms: 700 });
+    smallLife.slides++;
+    setTimeout(() => {
+      for (const w of figures) {
+        if (!standsFree(w) || Math.hypot(w.u - u, w.v - v) > 0.5) continue;
+        w.bounce = 1; w.shakeT = 0.75;
+        air('snowpuff', w, 620, { y: w.y - 34 });
+      }
+    }, 550 + ms * 0.85);
   }
   function fling(a, b, out) {
     const far = Math.hypot(a.u - b.u, a.v - b.v), ms = 380 + 70 * far;

@@ -512,7 +512,8 @@ export async function createLobbyWorld({room,art,world,lights,attach,held,grip,f
     kernels:c=>{for(const [x,y,r] of [[-14,-8,17],[13,-11,16],[0,14,18]]){c.fillStyle='#b98a3e';c.beginPath();c.arc(x,y,r+3,0,7);c.fill();}for(const [x,y,r] of [[-14,-10,16],[13,-13,15],[0,11,17]]){c.fillStyle='#fff4d2';c.beginPath();c.arc(x,y,r,0,7);c.fill();}},
     flakes:c=>{c.fillStyle='#f4f8ff';for(let i=0;i<26;i++){const a=i*2.4,r=8+(i*37)%50;c.beginPath();c.arc(Math.cos(a)*r,Math.sin(a)*r*.8,2.2+(i*7)%4,0,7);c.fill();}}
   };
-  AIRBORNE.snowpuff=AIRBORNE.flakes;
+  AIRBORNE.snowpuff=AIRBORNE.dribble=AIRBORNE.flakes;
+  AIRBORNE.clump=c=>{for(const [x,y,r] of [[-20,4,24],[10,-8,28],[26,10,18],[-4,18,20],[-30,-12,13]]){const g=c.createRadialGradient(x-r*.3,y-r*.4,2,x,y,r);g.addColorStop(0,'#fbfdff');g.addColorStop(.7,'#d5e0f2');g.addColorStop(1,'#a3b4d4');c.fillStyle=g;c.beginPath();c.arc(x,y,r,0,7);c.fill();}};
   function airborne(e,t){
     let tex=bursts.get(e.shape);
     if(!tex){
@@ -525,7 +526,12 @@ export async function createLobbyWorld({room,art,world,lights,attach,held,grip,f
       const p=1-(1-t)*(1-t);
       put(e.x+e.dx*p,e.y-11*p,e.k*(16+30*p),.8*Math.min(1,t*8)*(1-t)**1.2);
     }else if(e.shape==='flakes')put(e.x,e.y-34+30*t*t,30+16*t,(1-t)*.95,e.feet,40+8*t);
-    else if(e.shape==='snowpuff')put(e.x,e.y+9*t*t,14+34*(1-(1-t)*(1-t)),1-t);
+    else if(e.shape==='snowpuff')put(e.x,e.y+9*t*t,(e.k||1)*(14+34*(1-(1-t)*(1-t))),1-t);
+    else if(e.shape==='clump'||e.shape==='dribble'){
+      // at its height above the ground point (x, y): the anchor climbs with it, so roofs and walls hide it correctly
+      const drop=e.shape==='clump',h=e.high*(drop?1-t*t:1-.4*t*t),size=e.k*(drop?26:20);
+      items.push({texture:tex.handle,uv:unit,anchor:[e.x,e.y-h],stand:h,x:e.x-size/2,y:e.y-h-size/2,w:size,h:size*(drop?1:1.5),z:e.z,alpha:drop?1:.8*Math.min(1,t*5)*(1-t)});
+    }
     else{
       for(let n=0;n<(e.shape==='kernels'?3:1);n++){
         const p=t-n*.05;
