@@ -836,7 +836,7 @@
       if (bothRooms) {
         worldQuery.delete('room'); // start the dual-root rig even on a direct auditorium link
         // Establish the alpha-capable framebuffer before the opaque lobby requests its context.
-        $('three-room').getContext('webgl2',{alpha:true,premultipliedAlpha:true,antialias:true,depth:true,powerPreference:'high-performance'});
+        $('three-room').getContext('webgl2',{alpha:true,premultipliedAlpha:true,antialias:q.get('aa')==='1',depth:true,powerPreference:'high-performance'});
       }
       const scene = { art, dir:ART, pack:ART_DIR, winter:XA, gifts:xmasLife.gifts, loops:propLoops, npcs, shots, front:FRONT, box:FRONT_BOX, frontHeight:FRONT_Z,
         depth, P, marks:glMarks, lights:glPropAlpha, neon:()=>glNeon, lamps:glLamps,

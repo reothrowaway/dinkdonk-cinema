@@ -674,7 +674,7 @@ export async function createThreeWorld({canvas,q,fail,art,shots,traffic,sirens,w
   stage.insertBefore(canvas,document.getElementById('cam'));
   stage.classList.add('model-room');
   stage.classList.toggle('game-camera',q.get('view')==='free');
-  const renderer=new T.WebGLRenderer({canvas,alpha:false,depth:true,antialias:true,powerPreference:'high-performance'});
+  const renderer=new T.WebGLRenderer({canvas,alpha:false,depth:true,antialias:q.get('model')==='p1'||q.get('aa')==='1',powerPreference:'high-performance'});
   renderer.debug.onShaderError=(gl,p,vs,fs)=>fail(gl.getProgramInfoLog(p)||gl.getShaderInfoLog(vs)||gl.getShaderInfoLog(fs)||'room shader');
   let lost=false,timer;
   canvas.addEventListener('webglcontextlost',event=>{

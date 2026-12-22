@@ -87,11 +87,24 @@ export async function connectAuditorium(world,q,{recovery,onAir,worldState,settl
   // Screen triangles with premultiplied transparent black AFTER bloom, before
   // the depth-tested foreground cards. No color key or rectangular CSS mask.
   const aperture = new T.Scene();
-  const hole = new T.Mesh(screen.geometry,new T.ShaderMaterial({
-    side:T.DoubleSide, blending:T.NoBlending, depthWrite:false,
+  // The canvas has no multisampling of its own (perf 22 Dec 2026: the room is smoothed in its HDR buffer, and this was
+  // the only hard edge drawn after it). The quad reaches a little past the screen and fades by the share of each pixel
+  // that the screen covers.
+  screen.geometry.computeBoundingBox();
+  const {min:low,max:high} = screen.geometry.boundingBox, wide = high.x-low.x+.2, tall = high.y-low.y+.2;
+  const opening = new T.PlaneGeometry(wide,tall).translate((low.x+high.x)/2,(low.y+high.y)/2,(low.z+high.z)/2);
+  const hole = new T.Mesh(opening,new T.ShaderMaterial({
+    side:T.DoubleSide, depthWrite:false, transparent:true,
+    blending:T.CustomBlending, blendSrc:T.ZeroFactor, blendDst:T.OneMinusSrcAlphaFactor,
     polygonOffset:true, polygonOffsetUnits:-4, polygonOffsetFactor:-1,
-    vertexShader:'void main(){gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}',
-    fragmentShader:'void main(){gl_FragColor=vec4(0.);}'
+    uniforms:{box:{value:new T.Vector4(low.x,low.y,high.x,high.y)}},
+    vertexShader:'varying vec2 at;void main(){at=position.xy;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}',
+    fragmentShader:`varying vec2 at;uniform vec4 box;
+      void main(){
+        vec2 pixel=max(fwidth(at),1e-6);
+        vec2 inside=clamp((at-box.xy)/pixel+.5,0.,1.)*clamp((box.zw-at)/pixel+.5,0.,1.);
+        gl_FragColor=vec4(0.,0.,0.,inside.x*inside.y);
+      }`
   }));
   hole.matrixAutoUpdate=false;
   aperture.add(hole);
