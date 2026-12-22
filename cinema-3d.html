@@ -3937,9 +3937,12 @@
       // to the handle: past the cart on the carpet's side when it stands in between
       const round = (j.u - cart.u) * (grip[0] - cart.u) < 0 ? [{ to: [cart.u + dir * CART_REACH, 1.25] }, { to: [grip[0], 1.25] }] : [];
       let t0 = 0;
-      const dur = rand(9, 15) * 1000;
+      const dur = rand(4, 8) * 1000;
       return [...round, { to: grip }, { wait: 0.4, start: () => { cart.dir = dir; } }, { to: [to - dir * CART_REACH, CART_V] },
-        { call: (x) => { cart.dir = 0; if (cart.by === x) { cart.u = to; cart.trips++; } x.mopping = true; t0 = performance.now(); } },
+        { call: (x) => { cart.dir = 0; if (cart.by === x) { cart.u = to; cart.trips++; } } },
+        // away from the cart and over the carpet beside it, up and down, then some more where they stand
+        ...[0, 1].flatMap(() => [[1.9, 1.95], [1.9, 1.6], [0.5, 1.6], [0.5, 1.95]].map(([d, v]) => ({ to: [clamp(to - dir * (CART_REACH + d), 5, 12.9), v] }))),
+        { call: (x) => { x.mopping = true; t0 = performance.now(); } },
         { until: () => performance.now() - t0 > dur }, { call: (x) => { x.mopping = false; } }];
     };
     const back = [{ call: (x) => { letGoCart(x); } }, { to: [5.4, 1.5] }, { to: GATE_OUT }, { to: G }, { to: L.gateIn || G },
@@ -5431,7 +5434,7 @@
   // the two join the same talk group later (hangOut). A wave (shared/core.js: three chatters in the same mood within 20 s)
   // moves the whole lobby. Drawn by three-crowd.js (AIRBORNE). This screen's own. ?small=0: none of it.
   const SMALL_ON = modelRoom && q.get('small') !== '0';
-  const smallLife = window.__smallLife = { breaths: 0, shakes: 0, throws: 0, slides: 0, alley: 0, jobs: 0, cheers: 0, waves: [], cheer: (nick) => celebrate('SUBSCRIPTION', nick || [...figures].find((w) => standsFree(w) && (w.v > 9.3 || w.u > 11))?.nick),
+  const smallLife = window.__smallLife = { breaths: 0, shakes: 0, throws: 0, slides: 0, alley: 0, jobs: 0, cheers: 0, flocks: 0, waves: [], cheer: (nick) => celebrate('SUBSCRIPTION', nick || [...figures].find((w) => standsFree(w) && (w.v > 9.3 || w.u > 11))?.nick),
     throwOne(out = true) { const p = [...figures].filter((w) => standsFree(w) && (w.v > 9.15) === out); return p.length > 1 && fling(p[0], p.at(-1), out) && [p[0].nick, p.at(-1).nick]; } };   // test read-out
   let nextThrow = 0;
   const air = (shape, w, ms, more) => { if (!threeWorld?.flight?.row && !hall?.active) glEffects.push({ shape, x: w.x, y: w.y - w.lift, feet: w.y, stand: w.stand || 0, z: w.z, at: performance.now(), ms, ...more }); };
@@ -5560,11 +5563,12 @@
       for (const w of figures) { if (w.gone || w.staff) continue; if (w.key === me) a = w; else if (!b && words.has(w.key)) b = w; }
       if (!a || !b) return;
       (a.knows ||= new Set()).add(b.key);
+      const seen = (w) => !glWorld?.visible || glWorld.visible(w);   // (not behind the marquee, the tree or a counter)
       if (hall?.active || !standsFree(a) || !standsFree(b)) return;
       if (!a.moving) turnTo(a, b);
       if (!b.moving) { turnTo(b, a); b.bounce = Math.max(b.bounce, 0.6); }
       const now = performance.now(), far = Math.hypot(a.u - b.u, a.v - b.v), outA = outdoors(a), outB = outdoors(b);
-      if (now < nextThrow || outA !== outB || (outA && !WINTER) || far < 0.9 || far > (outA ? 9 : 6) || lobbyEvents?.status?.().event) return;
+      if (now < nextThrow || outA !== outB || (outA && !WINTER) || far < 0.9 || far > (outA ? 9 : 6) || !seen(a) || !seen(b) || lobbyEvents?.status?.().event) return;
       nextThrow = now + 6000;
       fling(a, b, outA);
     });
@@ -6443,6 +6447,34 @@
   // Figures and timing here are this screen's own (like the cat and the traffic). ?street2=0: none of it.
   const STREET2_ON = q.get('street2') !== '0';
   const street2 = { gustT: 0, paperAt: 0, busStopped: false, pigeons: [], dog: null };
+  // Where the pigeons sit, stage px and height: the two billboards, the left roof, the low roof in front and the house beside it.
+  const PERCHES = [[448, 152, 376], [467, 145, 374], [561, 99, 372], [760, 51, 333], [252, 162, 254], [330, 127, 254],
+    [1330, 972, 78], [1356, 961, 78], [1580, 870, 78], [1622, 870, 208], [1790, 800, 210]];
+  let nextFlock = 0;
+  function stepPigeons(now) {
+    const flock = street2.pigeons;
+    if (!flock.length || now < nextFlock) return;
+    nextFlock = now + rand(1500, 4000);
+    const idle = flock.filter((b) => !(b.trip && now - b.trip.at < b.trip.ms) && !(b.start && now - b.start < 7500));
+    if (!idle.length) return;
+    if (now - (street2.flockAt || now - 9000) > 16000 && Math.random() < 0.5) {
+      // two or three go together to other free perches
+      street2.flockAt = now;
+      if (modelRoom) smallLife.flocks++;
+      const free = PERCHES.filter((p) => !flock.some((b) => b.x === p[0] && b.y === p[1]));
+      for (const b of idle.sort(() => Math.random() - 0.5).slice(0, 1 + Math.floor(Math.random() * 3))) {
+        const [to] = free.splice(Math.floor(Math.random() * free.length), 1);
+        if (!to) break;
+        const far = Math.hypot(to[0] - b.x, to[1] - b.y);
+        b.trip = { x: b.x, y: b.y, stand: b.stand, at: now + rand(0, 500), ms: 900 + far * 2.6, high: 40 + far * 0.1 };
+        [b.x, b.y, b.stand] = to;
+      }
+      return;
+    }
+    street2.flockAt ??= now;
+    const b = idle[Math.floor(Math.random() * idle.length)];
+    if (Math.random() < 0.6) b.peckAt = now; else b.side = -(b.side || 1);
+  }
   function puddleSplash(u) {
     if (WINTER && !SPLASH96) return;   // snow: no puddle to splash (the snowy pack has no slush spray yet)
     if (SPLASH96) {
@@ -6472,13 +6504,14 @@
   }
   if (STREET2_ON) {
     // pigeons: [x, y] on the top edges of the wcat and the eatfresh billboards (stage px, from the ad quads)
-    for (const [x, y] of [[448, 153], [467, 144], [561, 97], [760, 48]]) {
+    // (22 Dec 2026: seven of them, each at the height of its perch, moving between the billboards and the roofs: stepPigeons)
+    for (const [x, y, stand] of [PERCHES[0], PERCHES[1], PERCHES[2], PERCHES[3], PERCHES[6], PERCHES[7], PERCHES[9]]) {
       const el = h('div', 'pigeon');
       el.append(h('i'));
       el.style.transform = `translate(${x}px, ${y}px)`;
       el.style.zIndex = '120';
       world.append(el);
-      street2.pigeons.push({ el, x, y });
+      street2.pigeons.push({ el, x, y, stand });
     }
     // the dog: a dark head with two ears at the bottom of the blue window (wall plane, like the snarkers)
     const d = h('div', 'wdog');
@@ -6544,6 +6577,7 @@
       });
     }
     street2.busStopped = busStopped;
+    stepPigeons(performance.now());
     // gusts
     const gust = typeof weather === 'object' && weather.name === 'curtains';
     if (wantWorld) glGust = gust;

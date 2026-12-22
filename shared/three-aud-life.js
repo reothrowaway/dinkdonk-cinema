@@ -1793,9 +1793,16 @@
       cart.rolling = true;
       x.pace = 0.6;
       go(x, [[...x.pos], [to - dir * REACH, 1.64, zf]], (y) => {
-        if (cart.by === y) { cart.u = to; cart.trips++; letGo(); }
-        y.mopUntil = performance.now() + rand(10, 18) * 1000;
-        SB.faceEmote(y.em, y.emName, Math.random() < 0.5 ? 1 : -1);
+        if (cart.by === y) { cart.u = to; cart.trips++; cart.rolling = false; }
+        // away from the cart and over the floor beside it, twice up and down, then back to the handle (Astra job 120)
+        const h = to - dir * REACH, a = clamp(h - dir * 1.7, 0.9, 14.6), b = h - dir * 0.35, sweep = [];
+        for (let k = 0; k < 2; k++) sweep.push([a, 1.85, zf], [a, 1.4, zf], [b, 1.4, zf], [b, 1.85, zf]);
+        y.pace = 0.5;
+        go(y, [[...y.pos], ...sweep, [h, 1.64, zf]], (z) => {
+          if (cart.by === z) letGo(); else z.pace = undefined;
+          z.mopUntil = performance.now() + rand(3, 6) * 1000;
+          SB.faceEmote(z.em, z.emName, Math.random() < 0.5 ? 1 : -1);
+        });
       });
     });
     j.zone = 'front';
@@ -1981,9 +1988,9 @@
     if (t >= a.ms || w.dozing || !w.sitting) { w.act = null; return null; }
     if (t < 0) return null;
     const p = t / a.ms, s = t / 1000, k = Math.min(1, p / 0.18, (1 - p) / 0.18), e = k * k * (3 - 2 * k);
-    if (a.kind === 'munch') { const b = Math.sin(s * 16); return { lift: 1.8 * K * e * Math.max(0, b), tilt: 3 * e, sq: 1 - 0.05 * e * (0.5 + 0.5 * b) }; }
-    if (a.kind === 'whisper') return { lift: 0, tilt: a.dir * e * (10 + 1.5 * Math.sin(s * 7)), sq: 1 };
-    if (a.kind === 'nod') { const b = Math.abs(Math.sin(Math.PI * p * 3)); return { lift: -3 * K * b, tilt: 3 * b, sq: 1 - 0.05 * b }; }
+    if (a.kind === 'munch') { const b = Math.sin(s * 16); return { lift: 3 * K * e * Math.max(0, b), tilt: 5 * e, sq: 1 - 0.08 * e * (0.5 + 0.5 * b) }; }
+    if (a.kind === 'whisper') return { lift: 0, tilt: a.dir * e * (15 + 2 * Math.sin(s * 7)), sq: 1 };
+    if (a.kind === 'nod') { const b = Math.abs(Math.sin(Math.PI * p * 3)); return { lift: -5 * K * b, tilt: 5 * b, sq: 1 - 0.09 * b }; }
     if (a.kind === 'sad') return { lift: -2.5 * K * e, tilt: 8 * e, sq: 1 - 0.07 * e };
     return { lift: 5 * K * Math.sin(Math.PI * p), tilt: 6 * Math.sin(2 * Math.PI * p) * (1 - p), sq: 1 };   // sits up
   }
@@ -2020,7 +2027,7 @@
     const ms = 520 + 65 * far;
     lookAt(a, b, 2.5);
     a.bounce = Math.max(a.bounce, 0.7);
-    tosses.push({ a, b, at: performance.now() + 160, ms, turn: rand(0, 6) });
+    tosses.push({ a, b, at: performance.now() + 160, ms, turn: rand(0, 6), bits: Array.from({ length: 3 + Math.floor(Math.random() * 3) }, (_, n) => [n * rand(0.02, 0.06), rand(-7, 9), rand(-6, 8), rand(0.75, 1.15)]) });
     seatLife.tosses++;
     setTimeout(() => {
       if (!calm(b)) return;
@@ -2038,11 +2045,11 @@
         c.fillStyle = '#fff4d2'; for (const [x, y, r] of [[4.4, 4.4, 2.8], [7.7, 4.2, 2.6], [6, 7.4, 2.9]]) { c.beginPath(); c.arc(x, y, r, 0, 7); c.fill(); } });
       const at = (w) => [w.g.x, w.g.y, w.emH * SIT_SCALE * 0.75];
       const [ax, ay, ah] = at(f.a), [bx, by, bh] = at(f.b);
-      for (let n = 0; n < 4; n++) {
-        const t = p - n * 0.035;
+      for (const [n, [late, dx, dy, size]] of f.bits.entries()) {
+        const t = p - late;
         if (t <= 0 || t >= 1) continue;
-        const x = ax + (bx - ax) * t, foot = ay + (by - ay) * t, y = foot - ah - (bh - ah) * t - (46 + f.ms * 0.05) * 4 * t * (1 - t) + n * 3 - 4;
-        const s = glBox(pic, new DOMMatrix(), x - 6 + n * 4 - 6, y - 6, 12, 12, `rotate(${(f.turn + t * 9 + n) * 57}deg)`, 0.5, 0.5, (px, py) => [px, py], { z: 1e5, alpha: 1, foreground: true });
+        const x = ax + (bx - ax) * t, foot = ay + (by - ay) * t, y = foot - ah - (bh - ah) * t - (46 + f.ms * 0.05) * size * 4 * t * (1 - t) + dy;
+        const s = glBox(pic, new DOMMatrix(), x - 6 + dx, y - 6, 12 * size, 12 * size, `rotate(${(f.turn + t * 9 + n) * 57}deg)`, 0.5, 0.5, (px, py) => [px, py], { z: 1e5, alpha: 1, foreground: true, bright: 1 - 0.55 * emoFade.level });
         if (!s) continue;
         s.anchor = [...f.a.pos.map((v, k) => v + (f.b.pos[k] - v) * t), x, foot];
         s.loose = true;   // (not a person for the filters' mask)
@@ -2065,7 +2072,7 @@
     if (nextTo(a, b)) { whisper(a, b, 3600); return; }
     lookAt(a, b, 3); lookAt(b, a, 3);
     if (now < nextToss || preshowEvents?.playing?.()) return;
-    nextToss = now + 5000;
+    nextToss = now + (dark() ? rand(25000, 45000) : 5000);   // (seldom during a film)
     toss(a, b);
   });
   // a new sub, a gifted one or a donation: the house applauds, the guest gets some confetti

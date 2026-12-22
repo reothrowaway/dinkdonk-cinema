@@ -543,7 +543,7 @@ export async function createLobbyWorld({room,art,world,lights,attach,held,grip,f
         const p=t-n*.05;
         if(p<=0)continue;
         const x=e.x+(e.toX-e.x)*p+n*4,feet=e.feet+(e.toFeet-e.feet)*p,y=e.y+(e.toY-e.y)*p-4*e.arc*p*(1-p)+n*3;
-        put(x,y,e.shape==='kernels'?11:12,1,feet);
+        put(x,y,e.shape==='kernels'?12:15,1,feet);
       }
     }
   }

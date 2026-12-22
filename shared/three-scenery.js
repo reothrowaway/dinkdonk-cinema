@@ -265,7 +265,18 @@ export async function createScenery(gl,state,fail,room){
     anchor=null;
     const fly=layers['pigeon-fly'];
     for(const [i,b] of state.birds.entries()){
-      const duration=animation.pigeons.bus_flight_ms[i],ms=stamp-(b.start??-Infinity);
+      // on their way to another roof (cinema-3d.html stepPigeons): up, across in an arc and down
+      const trip=b.trip,gone=trip?(stamp-trip.at)/trip.ms:1;
+      if(trip&&gone>=0&&gone<1){
+        const p=ease(gone),up=trip.high*4*p*(1-p),x=trip.x+(b.x-trip.x)*p,y=trip.y+(b.y-trip.y)*p-up;
+        const ms=gone*trip.ms,left=trip.ms-ms,pose=ms<180?Math.floor(ms/45):left<180?Math.min(4,Math.floor(left/36)):4+Math.floor(ms*.03)%6;
+        stand=trip.stand+(b.stand-trip.stand)*p+up;anchor=[x,y];
+        sprite(assets.get(fly).tex,-16,-25,32,34,120,1,false,{u0:pose/10,u1:(pose+1)/10,v0:(i%4)/4,v1:(i%4+1)/4},
+          {x,y,sx:b.x<trip.x?-1:1,c:Math.cos(.16*Math.sin(ms*.004)),s:Math.sin(.16*Math.sin(ms*.004))});
+        stand=0;
+        continue;
+      }
+      const duration=animation.pigeons.bus_flight_ms[i%4],ms=stamp-(b.start??-Infinity);
       const pose=!(ms>=0&&ms<duration)?0:ms<180?Math.floor(ms/45)
         :ms>duration-180?Math.min(4,Math.floor((duration-ms)/36)):4+Math.floor((ms-180)*.03)%6;
       const t=ms>=0&&ms<duration?ms/duration:0;
@@ -273,10 +284,15 @@ export async function createScenery(gl,state,fail,room){
       const progress=ease(t),j=path.findIndex(k=>k[0]>progress);
       const l=path[j-1],r=path[j],u=(progress-l[0])/(r[0]-l[0]);
       const at=n=>l[n]+u*(r[n]-l[n]),a=at(3)*Math.PI/180;
-      anchor=[b.x,b.y];
+      // (22 Dec 2026: stand is the height of the perch. Without it they sat on the ground behind the building, never to be seen.)
+      stand=(b.stand||0)-at(2);
+      anchor=[b.x+at(1),b.y+at(2)];
+      // sitting: a peck or a look to the other side now and then
+      const still=!t&&!pose,peck=still&&b.peckAt>stamp-420?Math.sin((stamp-b.peckAt)/420*Math.PI*3)*.22:0;
       sprite(assets.get(fly).tex,-16,-25,32,34,120,1,false,
-        {u0:pose/10,u1:(pose+1)/10,v0:i/4,v1:(i+1)/4},
-        {x:b.x+at(1),y:b.y+at(2),c:Math.cos(a),s:Math.sin(a)});
+        {u0:pose/10,u1:(pose+1)/10,v0:(i%4)/4,v1:(i%4+1)/4},
+        {x:b.x+at(1),y:b.y+at(2),sx:b.side||1,c:Math.cos(a+peck),s:Math.sin(a+peck)});
+      stand=0;
     }
   }
   // CSS ease-in-out cubic bezier for the bus-triggered flight.
