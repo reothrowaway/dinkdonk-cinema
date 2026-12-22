@@ -6797,3 +6797,21 @@ screen door 1. He saw a drawing first, then said "You can start", and picked opt
 - `three-aud-life.js`, `cinema-3d.html`, `cinema.js`: people a local screen sends away run instead of walking, and go straight through the lobby to the street.
 - Checked on a test port with real chat: 37 people ran out, the first newcomer came after the 10 s, normal arrivals work as before.
 - Local (needs a server restart) and GitHub. Nothing in the hosted edition or the zip can start a rush; they get the code with the next build.
+
+## 22 Dec 2026 - Claude: the club's twelve filters replace the old thirteen, busier street in front of the cinema
+
+- Owner: "remove all the old filters from dinkdonk and add these"; "Can we also get more vehicles that go though the road in front of the cinema".
+- `shared/three-looks.js` (from `../mrmouton/club/3d-looks.js`): Neon lines, Comic book, Heat camera, Pocket console, Rave trails, Security camera,
+  Code rain, Starry night, Stained glass, Flooded cinema, Banknote, Silent film. Each redraws the finished 3D picture. Names, captions and bubbles
+  are drawn on top afterwards. The chatters come as a mask drawn from their own cards. The film's opening stays see-through (same pixel counts by
+  alpha as without a filter). The dark hall is read brighter; Comic has a red ink of its own here.
+- Gone: the SVG looks, `obs-look-director.js`, the OBS shader and its guide, `assets/cinema-filters`. Old saved choices fall back to Off. Old OBS shader filters in
+  old collections are still switched off (`old-obs-looks.js`). In a flight the first room's filter stays until landing.
+- Street: a car every 3-8 s instead of 6-16, sometimes two close together, nine colors instead of two; a bus blocked at the start tries again.
+- Cost at 2560x1440: 1.0-2.8 ms of GPU per frame, depending on the filter. Off costs nothing.
+- Checked with real chat: all twelve in both rooms, five with the film opening, Blizzard, City view, a whole flight (mask in all 1,339 frames), the timed change.
+  Code review: two must-fixes (hosted server wouldn't start, mask missing in part of the flight), done. Astra job 118 (session
+  01a29fb5-d52c-7cb2-8d1c-ba48c15612ec): PASS WITH FIXES, three filter points done; overlapping bubbles are the owner's setting.
+- Shipped: main 9acb8dc1 (backups/review-22dec2026/, the review's own backups are now -part1 and -part2), hosted deployed and all 1,766 files match by
+  SHA-256, zip rebuilt (sha256 7acf1e1cc25abc82...) and run from a fresh extraction. 18770 was off. Not tested: OBS, speed at 4K.
+- Astra job 119 draws twelve concepts for new vehicle shapes; the owner picks.
