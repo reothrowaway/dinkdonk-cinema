@@ -6767,3 +6767,11 @@ screen door 1. He saw a drawing first, then said "You can start", and picked opt
   tested in the owner's OBS.
 - Open: at 30 fps Astra's headless browser ran at about 27 (the limiter in `fps-cap.js` rounds to whole display refreshes); not checked in
   the owner's browser. Worktrees that can go once the owner agrees: standby-props108, standby-astra109, standby-perf133, standby-bliz131.
+
+## 22 Dec 2026 (Claude): emote atlas, one cache for two kinds of upload
+
+- `shared/gl-emotes.js`: `native()` (the pose's own pixels) and `paint()` (mip levels) keep different things under the same cache key. With
+  the optional `onPaint` hook set after an animated emote was already cached, `paint()` read the wrong kind and threw. Each now drops
+  what the other left and makes its own.
+- Checked on a test port with real chat, both rooms, hook on and off again: no errors.
+- Local and GitHub only. Nothing in the hosted edition or the zip sets the hook, so they behave the same; they get it with the next build.

@@ -688,6 +688,7 @@
           }
           const key = job.seek ? `${sx},${sy},${sw},${sh}` : fr, store = job.seek ? (info.natives ||= new Map()) : cache;
           let n = store.get(key);
+          if (Array.isArray(n)) { drop(key, n); n = null; }   // paint() kept its mip levels here
           if (n) { if (store === cache) cache.delete(key); }
           else {
             fit(sw, sh);
@@ -710,6 +711,11 @@
           const px = -bx * kx - ox - e, py = -by * ky - oy - f, ux = sw / w, uy = sh / h;
           return { native: n, op: fr.op ?? 1, clip: [pad, pad, pad + cellW, pad + cellHt],
             mx: [ia * kx * ux, ic * ky * ux, (ia * px + ic * py + ox) * ux], my: [ib * kx * uy, id * ky * uy, (ib * px + id * py + oy) * uy] };
+        }
+        // Both ways to upload a pose share the cache but keep different things: forget the other one's.
+        function drop(key, v) {
+          for (const bytes of v.bytes ? [v] : v) cachedBytes -= bytes.byteLength;
+          cache.delete(key);
         }
         function trim() {
           while (cachedBytes > maxBytes && cache.size) {
@@ -739,6 +745,7 @@
             return;
           }
           let levels = cache.get(pose);
+          if (levels?.bytes) { drop(pose, levels); levels = null; }   // native() kept the pose's own pixels here
           if (levels) cache.delete(pose);
           else {
             levels = raster(pose);
