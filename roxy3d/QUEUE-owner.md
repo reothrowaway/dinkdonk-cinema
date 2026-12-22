@@ -782,3 +782,8 @@ onto real walls; ripples read as ring outlines in a still - check they stay soft
 130. Owner 22 Dec 2026: "Also queue up a review by you of the snow that's on top of the marquee". Claude looks at the snow on the street
     marquee (CanopySnow, CanopyDrift, WinterCanopy; `shared/three-winter.js`) in Snow, Snowstorm and Blizzard, wide and close, and
     tells the owner what it would change and why. Review only: no change to the snow until the owner says so. After 129. Not started.
+
+131. Owner 22 Dec 2026, on Blizzard: "changing how the snow switches from fast to slower on the blizzard weather effect, it's kinda too
+    abrupt, if it changes at all it should be WAY more subtle". The falling snow's speed (gusts and lulls, from queue 123,
+    `shared/three-snow.js`): make the change far smaller and slower, or keep one steady speed. Never a visible switch. Weather is
+    Astra's area (AGENTS.md); Astra also judges the motion. After 130. Not started.
