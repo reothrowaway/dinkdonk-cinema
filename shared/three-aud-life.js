@@ -1671,7 +1671,7 @@
     const duty = dutyActive();
     if (j.auto && !j.spoke && !duty) { janLeave(j); return; }   // a duty mod who never spoke goes when the duty ends
     if (!duty && performance.now() - j.lastMsg > JAN_IDLE) { janLeave(j); return; }
-    if (Math.random() < 0.6 && takeCart(j)) return;
+    if (Math.random() < 0.75 && takeCart(j)) return;
     // the panel's Janny area (auto: around the screen while a show mode is on, else the front floor)
     const spots = janSpots(janArea()).filter((p) => p.zone !== 'front' || p.u < Math.min(cart.u, cart.by ? cart.to : cart.u) - 1.25 || p.u > Math.max(cart.u, cart.by ? cart.to : cart.u) + 1.25);
     const taken = new Set([...jannies.values()].filter((o) => o !== j && !o.leaving).map((o) => o.spot));
@@ -1927,15 +1927,17 @@
     if (!REACT_ON || now - reactAt < 4000) return;
     if (kind === 'sing') { singAlong(now); return; }
     reactAt = now;
+    const night = dark();   // in the dark: spread out, and only a few marks, dimmer
     const mark = { cinema: '\u{1F64C}', clap: '\u{1F44F}', shock: '\u{1F62E}' }[kind];
     let marks = 0;
     for (const w of walkers.values()) {
       if (!w.sitting || w.dozing || w.out || w.jan || w.usher || w.leaving || !w.seat) continue;
-      const delay = kind === 'shock' ? 0 : rows.indexOf(w.seat.row) * 110 + Math.random() * 160;
+      if (night && Math.random() < 0.45) continue;
+      const delay = kind === 'shock' ? (night ? Math.random() * 350 : 0) : (rows.indexOf(w.seat.row) * 110 + Math.random() * 160) * (night ? 2.4 : 1);
       const hop = () => { if (walkers.get(w.key) === w && w.sitting && !w.dozing) w.bounce = 1; };
       setTimeout(() => {
         hop();
-        if (mark && marks < 14 && walkers.get(w.key) === w && w.sitting && Math.random() < (kind === 'cinema' ? 0.6 : 0.4)) { marks++; floatAt(w, mark, '#ffe2a8', 30); }
+        if (mark && marks < (night ? 4 : 14) && walkers.get(w.key) === w && w.sitting && Math.random() < (kind === 'cinema' ? 0.6 : 0.4)) { marks++; const el = floatAt(w, mark, '#ffe2a8', night ? 22 : 30); if (night) el.style.filter = 'brightness(.6)'; }
       }, delay);
       if (kind === 'laugh' || kind === 'clap') setTimeout(hop, delay + 520);   // laughing and clapping go on a little
     }
@@ -1997,7 +1999,7 @@
   const sideOf = (from, to) => Math.sign(P(...to.pos)[0] - P(...from.pos)[0]) || 1;
   function lookAt(w, to, secs) { SB.faceEmote(w.em, w.emName, sideOf(w, to)); w.lookT = Math.max(w.lookT || 0, secs); }
   const nextTo = (a, b) => a.seat.row === b.seat.row && a.seat.block === b.seat.block && Math.abs(a.seat.u - b.seat.u) < 1.7;
-  function whisper(a, b, ms = rand(2600, 4600)) {
+  function whisper(a, b, ms = rand(3600, 6500)) {
     for (const [w, to] of [[a, b], [b, a]]) { gesture(w, 'whisper', ms, sideOf(w, to), w === b ? 220 : 0); lookAt(w, to, ms / 1000); }
     seatLife.whispers++;
   }
@@ -2016,8 +2018,8 @@
     nextGesture = now + rand(600, 1500) * clamp(22 / Math.max(1, pool.length), 0.35, 3) * (dark() ? 2.2 : 1);
     if (!pool.length) return;
     const w = pool[Math.floor(Math.random() * pool.length)], r = Math.random();
-    if (r < 0.45 && w.item && /popcorn|soda|cocoa/.test(w.item.dataset.item || '')) { gesture(w, 'munch', rand(1700, 3000)); return; }
-    if (r < 0.72) { const b = pool.find((o) => o !== w && nextTo(w, o)); if (b) { whisper(w, b); return; } }
+    if (r < 0.4 && w.item && /popcorn|soda|cocoa/.test(w.item.dataset.item || '')) { gesture(w, 'munch', rand(1700, 3000)); return; }
+    if (r < 0.78) { const b = pool.find((o) => o !== w && nextTo(w, o)); if (b) { whisper(w, b); return; } }
     if (r < 0.88) { SB.faceEmote(w.em, w.emName, -1); w.lookT = rand(1.2, 2.8); seatLife.gestures++; return; }
     gesture(w, 'shift', 1100);
   }
@@ -3412,7 +3414,7 @@
     if (w.sitting || w.heldNow) w.stillT = 0;
     else { const p = w.pos, o = w.stillAt ||= [NaN, NaN, NaN]; w.stillT = p[0] === o[0] && p[1] === o[1] && p[2] === o[2] ? (w.stillT || 0) + dt : 0; o[0] = p[0]; o[1] = p[1]; o[2] = p[2]; }
     w.heldNow = false;
-    if (w.reeducating) w.bounce = 0;
+    if (w.reeducating || (w.jan && (w.pushing || w.mopUntil))) w.bounce = 0;   // (a janny's mop and bucket stay on the floor)
     if (w.sitting && w.bounce > 0) {
       // seated: a small bounce in the seat when they say something
       w.bounce = Math.max(0, w.bounce - dt * 2.4);
