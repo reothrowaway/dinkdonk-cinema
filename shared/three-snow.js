@@ -163,9 +163,23 @@ export const windCarving=`${wovenRelief}
 // A shallow displaced sheet above the wet road. Only the Blizzard pass
 // draws it. The walking surface, lane positions and parked set stay put.
 function packedSnow(lights,wind){
-  const grid=new T.PlaneGeometry(35,4.9,840,148);
-  grid.rotateX(-Math.PI/2);
-  grid.translate(5.5,0,11.61);
+  // 35 x 4.9 on the ground around (5.5, 11.61). Written directly: PlaneGeometry with its turn, normals and uvs, which the
+  // shader never reads, took 35 ms in the background of a fresh page (perf 22 Dec 2026).
+  const nx=840,nz=148,wide=nx+1,place=new Float32Array(wide*(nz+1)*3),cells=new Uint32Array(nx*nz*6);
+  for(let j=0,k=0;j<=nz;j++)for(let i=0;i<=nx;i++,k+=3){
+    place[k]=Math.fround(i*(35/nx)-17.5)+5.5;
+    place[k+2]=Math.fround(j*(4.9/nz)-2.45)+11.61;
+  }
+  for(let j=0,k=0;j<nz;j++)for(let i=0;i<nx;i++){
+    const a=i+wide*j,b=a+wide;
+    cells[k++]=a;cells[k++]=b;cells[k++]=a+1;
+    cells[k++]=b;cells[k++]=b+1;cells[k++]=a+1;
+  }
+  const grid=new T.BufferGeometry();
+  grid.setAttribute('position',new T.BufferAttribute(place,3));
+  grid.setIndex(new T.BufferAttribute(cells,1));
+  grid.boundingBox=new T.Box3(new T.Vector3(-12,0,9.16),new T.Vector3(23,0,14.06));
+  grid.boundingSphere=new T.Sphere(new T.Vector3(5.5,0,11.61),Math.hypot(17.5,2.45)+.001);
   const road=new T.Mesh(grid,new T.ShaderMaterial({
     uniforms:{...lights.uniforms,wind,fixture:{value:0}},
     defines:{FINISH_walksnow:1},transparent:true,depthWrite:true,
@@ -708,8 +722,11 @@ export function snowfall(weather,root,lights){
     // Build the storm in the background, so the first switch to Blizzard compiles and uploads nothing on screen.
     async warm(renderer,camera,warm){
       await Promise.all([renderer.compileAsync(scene,camera),renderer.compileAsync(fogScene,camera)]);
+      // building, uploading and the rest each get a page frame of their own
+      const frame=()=>new Promise(r=>requestAnimationFrame(r));
+      await frame();
       pave();
-      if(road)for(const part of [road,...road.children])await warm(part);
+      if(road)for(const part of [road,...road.children]){await frame();await warm(part);}
     },
     prepare(renderer,camera,depth){
       if(!haze.visible&&!air.visible)return;

@@ -135,6 +135,9 @@ shader cache) varies between 8.2 and 10.7 s, before and after: it waits for shad
   card is up), decoded emote frames share 8 ms per page frame (`decodeTurn` in `shared/gl-emotes.js`), the corridor is trimmed over several
   frames, and texture memory goes back at once (`ArrayBuffer.transfer`). First 50 s after the reveal in OBS: 30 fps, longest frame 50-65 ms, the
   same as before the night (45-67).
+- The Blizzard road's grid is written directly instead of through `PlaneGeometry` (41 -> 6 ms, every x, z and index identical), and background parts are
+  compiled in parallel before their first hidden draw. One 65 ms frame about 5 s after the reveal stays in some starts: the driver's own work at the
+  road's first draw, the same in the live version.
 - Dropped: skipping three.js's shader log round trips (no gain); compiling the lobby's shaders while its textures load (the
   graphics process does both on one thread, so the textures waited instead).
 

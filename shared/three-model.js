@@ -905,6 +905,11 @@ export async function createThreeWorld({canvas,q,fail,art,shots,traffic,sirens,w
     for(const item of items){
       if(lost)return;
       const [o,geometry]=Array.isArray(item)?item:[item,null];
+      // A part nobody compiled yet would link inside the draw. Let the driver do it in parallel first.
+      if(pass.warm&&[o.material].flat().some(m=>m&&!renderer.properties.get(m).currentProgram)){
+        await pass.warm(scene,camera,o);
+        if(lost)return;
+      }
       const was=[o.visible,o.frustumCulled,o.geometry],target=renderer.getRenderTarget();
       o.visible=true;o.frustumCulled=false;
       if(geometry)o.geometry=geometry;
