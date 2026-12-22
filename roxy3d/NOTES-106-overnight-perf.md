@@ -74,7 +74,7 @@ Switches for comparing: `?cut=0`, `?emotegpu=0`, `?carwarm=0`.
   brightness at a fixed clock. Not drawn in flights, free camera and T1-T3, like the page layers. No other endless animation costs
   anything measurable in the lobby or the seated auditorium.
 - The hidden room's matrices are no longer composed every frame (not measured alone).
-- Soak, 42 minutes at 30 fps with real chat, events, director, flights, film and all three snowfalls: heap 34-56 MB, 99 programs,
+- Soak (first one, early in the night), 42 minutes at 30 fps with real chat, events, director, flights, film and all three snowfalls: heap 34-56 MB, 99 programs,
   201-203 textures, 838-841 geometries at the end, VRAM flat at 3.3-3.95 GB board-wide, no errors, longest frame 64 ms.
 - First event of a page inside OBS: longest frame 32 ms. The 150 ms hitch is Edge only.
 - Full Blizzard: surfaces wholly under the drifts skip their shading (`buried` in `shared/three-materials.js`). 13.6 -> 12.2 ms,
@@ -159,3 +159,12 @@ test server, and each step's room, weather and film state was read back from the
 | Page start | 8.8 s | 9.1 s | 5.8-6.0 s |
 
 Every scene of the branch stays at the card's low 1,492 MHz step. Before, Snow, Blizzard and the film pushed it to 1,800-1,900 MHz.
+
+## Last checks of the branch (06:00-06:50)
+
+- Soak of the final code, 30 minutes at 30 fps with chat, events, all snowfalls, City, flights and film: 47,600 frames, page memory 31-57 MB,
+  no growth in textures or programs, no errors. 25 frames over 50 ms, the longest 170 ms, all in headless Edge, which builds its own drawing pipelines
+  at first uses. The same steps in OBS stay under 61 ms.
+- Portable OBS: start, Blizzard, City out and back, both flights, film, all at 30.0 fps.
+- Trial builds of the zip copy and the hosted edition in a scratch folder: new files byte-identical, both open and run, workers and indexes active.
+- Six read-only code reviews in total. Every point was fixed or measured, and the last one found nothing.
