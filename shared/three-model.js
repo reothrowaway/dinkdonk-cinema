@@ -865,7 +865,12 @@ export async function createThreeWorld({canvas,q,fail,art,shots,traffic,sirens,w
     .catch(error=>{console.warn('[three-props] no subway entrance',error);return null;}):null;
   // (after the start: it is a small thing at the far end of the corridor)
   let trolley=null;
-  if(props&&!aud&&q.get('cart')!=='0')setTimeout(()=>addProp('cart',{root:lobbyRoot,...propTools,lobby:true}).then(g=>{g.visible=false;trolley=g;})
+  if(props&&!aud&&q.get('cart')!=='0')setTimeout(()=>addProp('cart',{root:lobbyRoot,...propTools,lobby:true}).then(async g=>{
+    g.visible=false;
+    const parts=[];g.traverse(o=>{if(o.isMesh)parts.push(o);});
+    await prime(parts).catch(()=>{});   // uploaded and compiled before it is first drawn
+    trolley=g;
+  })
     .catch(error=>console.warn('[three-props] no lobby cart',error)),4000);
   const paving=aud?()=>0:heightField(lobbyRoot);
   const groundHeight=entrance?(x,z)=>subway.height(x,z)??paving(x,z):paving;

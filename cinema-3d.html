@@ -3922,8 +3922,8 @@
   // carpet, clear of the way to the doors. A janny goes in past the usher, pushes it to another part of the corridor, mops
   // there, perhaps once more, and comes back to the lobby. ?cart=0: none.
   const CART_ON = modelRoom && q.get('cart') !== '0';
-  const CART_V = 2.02, CART_REACH = 1.12, CART_STOPS = [6.9, 8.9, 10.9, 12.2];
-  const cart = window.__lobbyCart = { u: 10.9, by: null, dir: 0, trips: 0, rest: 0 };
+  const CART_V = 2.02, CART_REACH = 1.12, CART_STOPS = [6.9, 8.5, 10.1, 11.7];   // (11.7 + the reach of a janny stays inside the side wall at 12.99)
+  const cart = window.__lobbyCart = { u: 10.1, by: null, dir: 0, trips: 0, rest: 0 };
   function letGoCart(j) { if (cart.by === j) { cart.by = null; cart.dir = 0; cart.rest = performance.now() + rand(15, 40) * 1000; } }
   function cartTrip(j, from) {
     const zone = [GATE_OUT, [5.4, CART_V]];
@@ -6609,7 +6609,8 @@
     if (busStopped && !street2.busStopped) {
       street2.pigeons.forEach(({ el, x, y }, i) => {
         const tr = (dx, dy, r = 0) => `translate(${x + dx}px, ${y + dy}px) rotate(${r}deg)`;
-        if (wantWorld) street2.pigeons[i].start=now+i*140;
+        const b = street2.pigeons[i];
+        if (wantWorld && !(b.trip && now - b.trip.at < b.trip.ms)) b.start=now+i*140;   // (not one on its way to another roof)
         if (bodiesInGL()) return;
         street2.pigeons[i].flight = el.animate([{ transform: tr(0, 0) }, { transform: tr(-18, -46, -20), offset: 0.08 }, { transform: tr(14, -84, 12), offset: 0.3 },
           { transform: tr(-10, -70, -14), offset: 0.6 }, { transform: tr(6, -26, 8), offset: 0.9 }, { transform: tr(0, 0) }],

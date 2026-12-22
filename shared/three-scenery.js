@@ -267,9 +267,9 @@ export async function createScenery(gl,state,fail,room){
     for(const [i,b] of state.birds.entries()){
       // on their way to another roof (cinema-3d.html stepPigeons): up, across in an arc and down
       const trip=b.trip,gone=trip?(stamp-trip.at)/trip.ms:1;
-      if(trip&&gone>=0&&gone<1){
-        const p=ease(gone),up=trip.high*4*p*(1-p),x=trip.x+(b.x-trip.x)*p,y=trip.y+(b.y-trip.y)*p-up;
-        const ms=gone*trip.ms,left=trip.ms-ms,pose=ms<180?Math.floor(ms/45):left<180?Math.min(4,Math.floor(left/36)):4+Math.floor(ms*.03)%6;
+      if(trip&&gone<1){   // (before it leaves it still sits where it was)
+        const p=gone<0?0:ease(gone),up=trip.high*4*p*(1-p),x=trip.x+(b.x-trip.x)*p,y=trip.y+(b.y-trip.y)*p-up;
+        const ms=Math.max(0,gone*trip.ms),left=trip.ms-ms,pose=gone<0?0:ms<180?Math.floor(ms/45):left<180?Math.min(4,Math.floor(left/36)):4+Math.floor(ms*.03)%6;
         stand=trip.stand+(b.stand-trip.stand)*p+up;anchor=[x,y];
         sprite(assets.get(fly).tex,-16,-25,32,34,120,1,false,{u0:pose/10,u1:(pose+1)/10,v0:(i%4)/4,v1:(i%4+1)/4},
           {x,y,sx:b.x<trip.x?-1:1,c:Math.cos(.16*Math.sin(ms*.004)),s:Math.sin(.16*Math.sin(ms*.004))});
