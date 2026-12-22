@@ -5,7 +5,7 @@ import {materialLibrary,retryAsset} from './three-materials.js';
 import {snowfall} from './three-snow.js';
 import {roomPass} from './three-post.js';
 import {vehicles} from './three-traffic.js';
-import {roomCut,along} from './three-cut.js';
+import {roomCut,wideFile,along} from './three-cut.js';
 // Christmas lobby. Coordinates are glTF (u, height, v), in Blender units.
 import * as T from 'three';
 import {GLTFLoader} from 'three/addons/loaders/GLTFLoader.js';
@@ -966,14 +966,16 @@ export async function createThreeWorld({canvas,q,fail,art,shots,traffic,sirens,w
     const later=()=>new Promise(r=>setTimeout(r,500)),url=new URL('shared/room-cut.bin',document.baseURI);
     while(!lost&&!lobbyRoot.getObjectByName('Cloud shell'))await later();
     if(lost)return;
-    cuts.lobby=roomCut(lobbyRoot,'lobby',url,()=>lost,prime);
+    const wide=q.get('lod')==='0'||q.get('view')==='free'?null:
+      {canvas,read:wideFile(renderer,new URL('shared/room-wide.bin',document.baseURI))};
+    cuts.lobby=roomCut(lobbyRoot,'lobby',url,()=>lost,prime,wide);
     while(!lost&&flight&&!flight.hallReady)await later();
     await hallWarm;
     const room=audRoot.getObjectByName('RoomCamera');
     if(lost||!room||!flight)return;
     audRoot.updateMatrixWorld(true);
     axes.aud=room.matrixWorld.clone();
-    cuts.aud=roomCut(audRoot,'aud',url,()=>lost,prime);
+    cuts.aud=roomCut(audRoot,'aud',url,()=>lost,prime,wide);
     // City view's module builds its index in the background once it is mounted.
     while(!lost&&!lobbyRoot.userData.cityCut)await later();
     if(!lost)cuts.city=roomCut(lobbyRoot,'city',url,()=>lost,prime);
@@ -1024,8 +1026,9 @@ export async function createThreeWorld({canvas,q,fail,art,shots,traffic,sirens,w
     const front=still&&flight.part==='lobby'&&along(camera,axes.lobby),near=front&&cam.z>=.995,far=front&&cam.z<.6;
     if(!near)cuts.lobby?.set(false);
     cuts.city?.set(far);
-    if(near)cuts.lobby?.set(true);
-    cuts.aud?.set(still&&flight.part==='aud'&&along(camera,axes.aud));
+    // snow.update runs below. Use this frame's weather weight, including the first frame of a fade.
+    if(near)cuts.lobby?.set(true,controls.manual?null:camera,weather.weights?.[6]);
+    cuts.aud?.set(still&&flight.part==='aud'&&along(camera,axes.aud),camera);
     if(flight?.inHall){
       pass(scene,camera,true,uniforms.down.value,flight.stops,flight.part);
       return;
