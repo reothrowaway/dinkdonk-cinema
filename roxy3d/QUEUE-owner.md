@@ -772,3 +772,9 @@ onto real walls; ripples read as ring outlines in a still - check they stay soft
     left come up the stairs), tested with real chat in both rooms, uncommitted. Not done: BC7/KTX2 copies, room-cut and
     room-wide rebuild, performance, night weathers, lights down. Owner, 22 Dec 2026: "Your both" = Claude's versions go into the rooms, with the review's fixes first.
     DONE 22 Dec 2026 (Claude): both LIVE everywhere (main 285ff707). Astra: cart PASS, subway PASS in the second round.
+
+129. Owner 22 Dec 2026, on the City view zoom ("would you rework this or think it's fine?" -> "queue it"): rework only the shape of the
+    move. Now a damped move in log zoom: fastest at ~1.2 s and 80% done at ~3.7 s of the 8 s Move time, then a long creep. Instead ease
+    in, peak halfway, ease out, and arrive exactly at Move time. Keep the proportional (log) zoom, both panel settings, the smooth
+    turnaround when switched off halfway, and the hand-over to the room's own zoom near 1. `stepCamera` in cinema-3d.html. Test copy
+    first, stills or numbers to the owner. Claude. Not started.
