@@ -1770,7 +1770,7 @@
   function letGo() { if (cart.by) cart.by.pace = cart.by.pushing = undefined; cart.by = null; cart.rolling = false; cart.rest = performance.now() + rand(6, 14) * 1000; }
   // true when this janny goes for the cart now
   function takeCart(j) {
-    if (!CART_ON || cart.by || performance.now() < cart.rest || j.task || !L) return false;
+    if (!CART_ON || cart.by || performance.now() < cart.rest || j.task || !L || houseOut || hall.cleaning) return false;   // (not in the clean-up crew's way)
     if ([...jannies.values()].some((o) => o !== j && o.task)) return false;   // someone is on an errand past the cart and comes back the same way
     const inShot = janArea() === 'screen';   // on screen duty the janny must end up where the Film shot shows them
     const zf = rows[0]?.z ?? 24;
