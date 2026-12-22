@@ -88,7 +88,7 @@ export function roomPass(renderer,agx=null,lights=null){
   const grade=new T.ShaderMaterial({
    depthFunc:T.AlwaysDepth,depthWrite:true,
    uniforms:{house:{value:false},agx:{value:agx},lobby:{value:false},core:{value:core.texture},halo:{value:pong.texture},src:{value:hdr.texture},bg:{value:new T.Color()},strength:{value:.26},
-    depthMap:{value:hdr.depthTexture},inv:{value:new T.Matrix4()},occlusion:{value:1},haze:{value:1},
+    depthMap:{value:hdr.depthTexture},inv:{value:new T.Matrix4()},occlusion:{value:1},haze:{value:1},toHall:{value:0},
     wallMotion:{value:0},viewToHall:{value:new T.Matrix4()}},
    vertexShader:`varying vec2 coord;
    void main(){coord=uv;gl_Position=vec4(position.xy,0.,1.);}`,
@@ -97,7 +97,7 @@ export function roomPass(renderer,agx=null,lights=null){
    uniform bool lobby,house;
    uniform vec3 bg;
    uniform float strength;
-   uniform float occlusion,haze,wallMotion;
+   uniform float occlusion,haze,wallMotion,toHall;
    uniform mat4 viewToHall;
    uniform sampler2D depthMap;
    uniform mat4 inv;
@@ -238,6 +238,16 @@ export function roomPass(renderer,agx=null,lights=null){
     gl_FragDepth=texture2D(depthMap,coord).x;
     vec4 pixel=textureLod(src,coord,0.);
     vec3 p=pointAt(coord);
+    // A flight through screen door 1 eases from the lobby's display transform into the hall's, contact shadows included,
+    // so the doors and walls ahead look the same before and after the change of room (queue 132). The hall's half of the
+    // flight starts .2 stops darker (three-flight.js), so its look is taken at that level here.
+    vec3 hallLook=vec3(0.);
+    if(lobby&&toHall>0.){
+      vec3 g=.36*(.24*gather(2.)+.34*gather(3.)+.26*gather(4.)+.16*gather(5.))+texture2D(core,coord).rgb*2.35+texture2D(halo,coord).rgb*.53;
+      gl_FragColor=vec4((shadedSurface(p,pixel.rgb)+g*.26)*exp2(-.2),1.);
+      #include <tonemapping_fragment>
+      hallLook=gl_FragColor.rgb;
+    }
     pixel.rgb=lobby?wideResolve(pixel.rgb):shadedSurface(p,pixel.rgb);
     vec3 glow=lobby
       ? lobbyGlow()
@@ -256,6 +266,7 @@ export function roomPass(renderer,agx=null,lights=null){
      vec4 low=textureLod(agx,st,0.);
      vec4 high=textureLod(agx,st+vec2(0.,1./64.),0.);
      gl_FragColor.rgb=sRGBTransferEOTF(mix(low,high,fract(q.b))).rgb;
+     if(toHall>0.)gl_FragColor.rgb=mix(gl_FragColor.rgb,hallLook,toHall);
     }else{
      #include <tonemapping_fragment>
     }
@@ -291,12 +302,13 @@ export function roomPass(renderer,agx=null,lights=null){
     u.wallMotion.value=1-t*t*t*(10+t*(6*t-15));
     if(u.wallMotion.value)u.viewToHall.value.copy(hall.matrixWorld).invert().multiply(camera.matrixWorld);
   }
-  const draw=(scene,camera,aud,down,stops=0,part='',ghost=null)=>{
+  const draw=(scene,camera,aud,down,stops=0,part='',ghost=null,toHall=0)=>{
     const lobby=!!agx&&!aud;
     const house=aud;
     grade.uniforms.haze.value=1-T.MathUtils.smoothstep(camera.position.y,28,40);
     grade.uniforms.house.value=house;
     grade.uniforms.lobby.value=lobby;
+    grade.uniforms.toHall.value=toHall;
     renderer.toneMappingExposure=2**(stops+(lobby ? .25 : 0));
     hdr.setSize(renderer.domElement.width,renderer.domElement.height);
     grade.uniforms.bg.value.setHex(aud?0x0c0d10:0x090a10).lerp(dark,aud?down:0);
@@ -311,7 +323,7 @@ export function roomPass(renderer,agx=null,lights=null){
     renderer.setRenderTarget(hdr);
     // Only the auditorium's gather() reads the HDR mip chain: skip building it for lobby frames (~0.8 ms, Claude,
     // 17 Dec 2026; ?lobbymips=1). Toggled around the draw only, so the target is still allocated with its mips.
-    const skipMips=lobby&&!lobbyMips;
+    const skipMips=lobby&&!lobbyMips&&!toHall;
     if(skipMips)hdr.texture.generateMipmaps=false;
     renderer.render(scene,camera);
     if(skipMips)hdr.texture.generateMipmaps=true;

@@ -127,7 +127,7 @@ function lining(root,panels,down){
         vec3 base=mix(vec3(.011,.052,.040),vec3(.205,.118,.036),upper);
         base=mix(base,vec3(.30,.20,.06),cap);
         if(p.y<.1)base=vec3(.012,.030,.027);
-        if(p.y>=2.6)base=vec3(.045,.040,.022);
+        if(p.y>2.59)base=vec3(.045,.040,.022);   // a hair under the ceiling itself: exactly 2.6 flickered
         float lamp=0.;
         for(int i=0;i<2;i++){
           vec3 d=p-vec3(.44,1.83,17.2+2.1*float(i));
@@ -204,6 +204,19 @@ function rigDoors(lobby,hall,split,treeFade,joined){
     });
     lobby.add(backing);
   }
+  // With that board lifted, the hall's walls showed in slits past the outer edges of the parted folds. Two dark boards close them.
+  const slits=new T.Group();
+  slits.name='Corridor boards';slits.visible=false;
+  if(joined){
+    const black=new T.MeshBasicMaterial({color:0x030204});
+    for(const [x,X] of [[3.45,4.25],[5.35,6.15]]){
+      const board=new T.Mesh(new T.BoxGeometry(X-x,2.3,.012),black);
+      board.name='Corridor board';
+      board.position.set((x+X)/2,1.15,-.72);
+      slits.add(board);
+    }
+    lobby.add(slits);
+  }
   // The nearly parallel opening camera starts outside the 150-unit
   // sky shell. The post pass supplies its own night background.
   const shell=new T.Group();
@@ -225,6 +238,7 @@ function rigDoors(lobby,hall,split,treeFade,joined){
     folds[0].position.x=-spread;folds[1].position.x=spread;
     trap.visible=partA&&row>1019;
     backing.visible=!(row>bothFrom&&row<bothTo);
+    slits.visible=!backing.visible;
     shell.visible=!partA;
     for(const prop of winter)prop.visible=partA;
     // Ease the fir and its glows out at the lens, before the camera
@@ -438,6 +452,7 @@ export function flightRig({url,library,hall,audUrl,lobbyRoot,stage,camera,contro
     controls.viewProjection.multiplyMatrices(camera.projectionMatrix,camera.matrixWorldInverse);
     flight.stops=frames[offset+39];
     flight.lens=frames[offset+40]?0:1;
+    flight.toHall=join&&part==='A'?T.MathUtils.smoothstep(row,1062,1097):0;   // the picture's look, lobby to hall (three-post.js)
     flight.approach=part==='A'?tracks.approach[row-1]:null;
     doors(row,tracks);
     walls.visible=part==='B'&&row<1260||join&&row>bothFrom&&row<=cut;
@@ -448,7 +463,7 @@ export function flightRig({url,library,hall,audUrl,lobbyRoot,stage,camera,contro
     }
   }
   const flight={play,park,update,ready,hallReady:false,hallError:'',error:'',destination:null,
-    get loading(){return !!flight.destination&&!flight.direction;},row:0,part:'lobby',direction:0,stops:0,inHall:false,seats:[],
+    get loading(){return !!flight.destination&&!flight.direction;},row:0,part:'lobby',direction:0,stops:0,toHall:0,inHall:false,seats:[],
     async seek(row){
       if(!screen||!Number.isFinite(row))throw Error('Start flight before seeking');
       generation++;
