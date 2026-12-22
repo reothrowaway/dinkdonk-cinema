@@ -355,6 +355,22 @@ function wheelPowder(uniforms){
 }
 
 
+// One eight-second lull per 66 s, offset by up to 12 s either way.
+// Vary the phase quadratically to avoid a beat. Use the same clock as
+// Snowstorm so joining or interrupting a fade never restarts the wind.
+function snowGust(t,blizzard){
+  let gust=0;
+  if(blizzard){
+    const seconds=t*.001,slot=Math.floor(seconds/66);
+    const center=slot*66+33+12*Math.sin(1.7*slot*slot);
+    // Gust .84 to 1 gives wind 5.224 to 5.8, easing for 4 s each way.
+    gust=.84+.16*T.MathUtils.smoothstep(Math.abs(seconds-center),0,4);
+    if(blizzard===1)return gust;
+  }
+  const storm=.5+.32*Math.sin(t*.0017)+.18*Math.sin(t*.0039);
+  return blizzard?storm+(gust-storm)*blizzard:storm;
+}
+
 export function snowfall(weather,root,lights){
   // Composite the outdoor air behind the cards. Physical flakes follow
   // the cards and test their depth. DOM speech is above both passes.
@@ -693,7 +709,8 @@ export function snowfall(weather,root,lights){
     air.visible=streaks.visible=blizzard>0;
     haze.visible=flakes.visible&&w[3]*outside>blizzard;
     if(!flakes.visible)return;
-    const gust=.5+.32*Math.sin(t*.0017)+.18*Math.sin(t*.0039);
+    // Blend by weather alone. Crossing the glass fades visibility, not speed.
+    const gust=snowGust(t,w[6]);
     flakes.visible=blizzard<1;
     geo.setDrawRange(0,w[3]>0?count*2:count);
     uniforms.weights.value.fromArray(w);
