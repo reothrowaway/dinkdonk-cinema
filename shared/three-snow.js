@@ -39,7 +39,30 @@ export const snowRelief=`
     return .011+.061*(channels(uv)-.45);
   }
 `;
-export const windCarving=`${snowRelief}
+// The carving asks for ten to fifteen noise values a pixel. Pixel shaders read the same lattice of hashes from a texture
+// woven once (weave below), a quarter of the noise cost (perf, 22 Dec 2026). Exact for cells within 1024 of the origin, which holds
+// every drift and groove; the finest dust repeats beyond that.
+export const snowLattice={value:null};
+const LATTICE=2048;
+const woven=snowRelief.replace(/float snowNoise\(vec2 p\)\{[^]*?f\.y\);\n  \}/,`float snowNoise(vec2 p){
+   vec2 cell=floor(p),f=p-cell;
+   f=f*f*(3.-2.*f);
+   return textureLod(snowLattice,(cell+f+.5)/${LATTICE}.,0.).r;
+  }`);
+function weave(renderer){
+  const target=new T.WebGLRenderTarget(LATTICE,LATTICE,{type:T.HalfFloatType,format:T.RedFormat,depthBuffer:false,
+    generateMipmaps:false,minFilter:T.LinearFilter,magFilter:T.LinearFilter,wrapS:T.RepeatWrapping,wrapT:T.RepeatWrapping});
+  const quad=new T.Mesh(new T.PlaneGeometry(2,2),new T.ShaderMaterial({depthTest:false,depthWrite:false,toneMapped:false,blending:T.NoBlending,
+    vertexShader:'void main(){gl_Position=vec4(position.xy,0.,1.);}',
+    fragmentShader:snowRelief+`void main(){vec2 cell=floor(gl_FragCoord.xy);cell-=${LATTICE}.*step(${LATTICE/2}.,cell);gl_FragColor=vec4(snowHash(cell));}`}));
+  quad.frustumCulled=false;
+  const was=renderer.getRenderTarget();
+  try{renderer.setRenderTarget(target);renderer.render(quad,new T.Camera());}finally{renderer.setRenderTarget(was);}
+  quad.geometry.dispose();quad.material.dispose();
+  snowLattice.value=target.texture;
+}
+export const windCarving=`uniform highp sampler2D snowLattice;
+${woven}
   uniform float blizzard;
   const float snowLit=${LIT};
   // Bare oval at the footing. The split wind deposits a tapering
@@ -333,7 +356,7 @@ export function snowfall(weather,root,lights){
   const geo=new T.BufferGeometry();
   geo.setAttribute('position',new T.BufferAttribute(xyz.subarray(0,count*2*3),3));
   const uniforms={time:{value:0},weights:{value:new T.Vector4()},gain:{value:1},pixels:{value:540},
-    wind:{value:0},gust:{value:0},wet:{value:0},blizzard:lights?.uniforms.blizzard??{value:0},
+    wind:{value:0},gust:{value:0},wet:{value:0},blizzard:lights?.uniforms.blizzard??{value:0},snowLattice,
     roomView:{value:1},roomDepth:{value:null},worldFromClip:{value:new T.Matrix4()}};
   // Only the exterior composite needs the resolved room surface. Flakes live in world
   // space, including the air in front of the glass when it fades away.
@@ -679,6 +702,7 @@ export function snowfall(weather,root,lights){
   }
   return {update,get visible(){return flakes.visible||streaks.visible;},
     get blizzard(){return uniforms.blizzard.value;},
+    weave,
     // Build the storm in the background, so the first switch to Blizzard compiles and uploads nothing on screen.
     async warm(renderer,camera,warm){
       await Promise.all([renderer.compileAsync(scene,camera),renderer.compileAsync(fogScene,camera)]);

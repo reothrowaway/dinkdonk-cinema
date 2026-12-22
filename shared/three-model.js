@@ -2,7 +2,7 @@ import {winterDetails} from './three-winter.js';
 import {lobbyLights,driftMaterial} from './three-lights.js';
 import {flightRig} from './three-flight.js';
 import {materialLibrary,retryAsset} from './three-materials.js';
-import {snowfall} from './three-snow.js';
+import {snowfall,snowLattice} from './three-snow.js';
 import {roomPass} from './three-post.js';
 import {vehicles} from './three-traffic.js';
 import {roomCut,along} from './three-cut.js';
@@ -746,6 +746,7 @@ export async function createThreeWorld({canvas,q,fail,art,shots,traffic,sirens,w
   const lights=!aud&&!preview?lobbyLights(lobbyRoot,q,art):null;
   if(lights){
     lights.uniforms.blizzard={value:0};
+    lights.uniforms.snowLattice=snowLattice;
     const map=await retryAsset(()=>new T.TextureLoader().loadAsync(url('p72/practicals.png').href));
     map.flipY=false;
     lights.uniforms.practicals={value:map};
@@ -859,6 +860,7 @@ export async function createThreeWorld({canvas,q,fail,art,shots,traffic,sirens,w
   const vehiclesModel=await extras;
   const driveTraffic=vehiclesModel?vehicles(lobbyRoot,vehiclesModel.scene,traffic,sirens,groundHeight,preview,lights):null;
   const snow=aud?null:snowfall(weather,lobbyRoot,lights);
+  snow?.weave(renderer);
   const stepDoors=aud?null:doorRig(lobbyRoot,art,shots);
   if(preview){
     const key=new T.DirectionalLight(0xffe6d6,2.1);

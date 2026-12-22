@@ -1,5 +1,5 @@
 import * as T from 'three';
-import {windCarving} from './three-snow.js';
+import {windCarving,snowLattice} from './three-snow.js';
 
 // Only the foot and lower shaft of the cafe streetlight survived in
 // HouseLights. Continue that shaft to the original square lantern.
@@ -140,7 +140,7 @@ async function snowRolls(root,marquee,url,fade,{rimSpill,blizzard}){
     const canopy=strip===0;
     const mat=new T.ShaderMaterial({
       transparent:canopy,side:T.DoubleSide,
-      uniforms:{rimSpill,blizzard,strip:{value:strip},wrap:{value:map},alpha:{value:1},canopy:{value:canopy}},
+      uniforms:{rimSpill,blizzard,snowLattice,strip:{value:strip},wrap:{value:map},alpha:{value:1},canopy:{value:canopy}},
       vertexShader:`
         uniform float blizzard;
         uniform int strip;
