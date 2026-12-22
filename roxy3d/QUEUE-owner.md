@@ -778,3 +778,7 @@ onto real walls; ripples read as ring outlines in a still - check they stay soft
     in, peak halfway, ease out, and arrive exactly at Move time. Keep the proportional (log) zoom, both panel settings, the smooth
     turnaround when switched off halfway, and the hand-over to the room's own zoom near 1. `stepCamera` in cinema-3d.html. Test copy
     first, stills or numbers to the owner. Claude. Not started.
+
+130. Owner 22 Dec 2026: "Also queue up a review by you of the snow that's on top of the marquee". Claude looks at the snow on the street
+    marquee (CanopySnow, CanopyDrift, WinterCanopy; `shared/three-winter.js`) in Snow, Snowstorm and Blizzard, wide and close, and
+    tells the owner what it would change and why. Review only: no change to the snow until the owner says so. After 129. Not started.
