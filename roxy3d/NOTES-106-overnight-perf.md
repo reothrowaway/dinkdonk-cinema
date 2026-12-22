@@ -138,8 +138,10 @@ shader cache) varies between 8.2 and 10.7 s, before and after: it waits for shad
 - The Blizzard road's grid is written directly instead of through `PlaneGeometry` (41 -> 6 ms, every x, z and index identical), and background parts are
   compiled in parallel before their first hidden draw. One 65 ms frame about 5 s after the reveal stays in some starts: the driver's own work at the
   road's first draw, the same in the live version.
+- Splitting meshes at load asks once per corner instead of once per triangle corner (identical in 30 test meshes, 40 % less work).
 - Dropped: skipping three.js's shader log round trips (no gain); compiling the lobby's shaders while its textures load (the
-  graphics process does both on one thread, so the textures waited instead).
+  graphics process does both on one thread, so the textures waited instead); unpacking the models in background
+  threads (0.1 s). No shaders are compiled twice under different names: 47 large ones on a fresh page, all different.
 
 ## First uses in OBS
 
@@ -176,3 +178,5 @@ The panel's 60 fps option, same setup, OBS at 60, before the night -> branch: Sn
 - Portable OBS: start, Blizzard, City out and back, both flights, film, all at 30.0 fps.
 - Trial builds of the zip copy and the hosted edition in a scratch folder: new files byte-identical, both open and run, workers and indexes active.
 - Seven read-only code reviews in total, follow-ups included. Every point was fixed or measured, and the last one found nothing.
+- 07:00-07:45, after two more small commits: soak 25 minutes, 39,600 frames, 13 over 50 ms, no errors. OBS tour (start, Blizzard, City, both
+  flights, film) at 30.0 fps, longest frame 46 ms, none over 50 ms in the first 15 s of the page.
