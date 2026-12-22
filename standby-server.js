@@ -313,6 +313,16 @@ async function controlRoute(req, res, pathname) {
     send(res, 200, TYPES['.json'], JSON.stringify({ applied: list.map(room.depart) }));
     return true;
   }
+  // ... and a local screen's "people are running": nobody new comes in for a while (shared/room.js rush)
+  if (pathname === '/ctl/room-rush' && req.method === 'POST') {
+    if (req.socket.remoteAddress !== HOST || !req.headers.origin || req.headers['sec-fetch-site'] !== 'same-origin' ||
+        req.headers.forwarded || req.headers['x-forwarded-for']) {
+      send(res, 403, 'text/plain', 'Forbidden'); return true;
+    }
+    room?.rush();
+    send(res, 204, 'text/plain', '');
+    return true;
+  }
   if (pathname === '/ctl/cmd' && req.method === 'POST') {
     const cmd = await readJson(req);
     if (!cmd || typeof cmd.cmd !== 'string') { send(res, 400, TYPES['.json'], '{"error":"no cmd"}'); return true; }

@@ -6789,3 +6789,11 @@ screen door 1. He saw a drawing first, then said "You can start", and picked opt
   with their corners in the room, for a view that draws the lobby scene itself while `holdDraw` is on.
 - Checked on a test port with real chat: the normal lobby looks the same before and after, no errors. Not seen with a poll running.
 - Local and GitHub only. Nothing in the hosted edition or the zip calls it; they get it with the next build.
+
+## 22 Dec 2026 (Claude): a rush out of the rooms
+
+- `shared/room.js` `rush()`, `standby-server.js` `POST /ctl/room-rush` (this PC's own pages only): nobody new comes in, in either room, until
+  10 s after the last call; whoever writes meanwhile comes in afterwards, one a second. People still walking in turn round.
+- `three-aud-life.js`, `cinema-3d.html`, `cinema.js`: people a local screen sends away run instead of walking, and go straight through the lobby to the street.
+- Checked on a test port with real chat: 37 people ran out, the first newcomer came after the 10 s, normal arrivals work as before.
+- Local (needs a server restart) and GitHub. Nothing in the hosted edition or the zip can start a rush; they get the code with the next build.

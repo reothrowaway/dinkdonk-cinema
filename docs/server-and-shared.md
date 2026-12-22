@@ -524,6 +524,10 @@ invite key (`DATA/room-state/<key>.json`).
 - `/ctl/cmd` commands are applied to the room, then forwarded to the screens as before. Room-only commands: `who`
   (`value` tag|everyone, `nick`), `kicked` (the leading auditorium screen's usher kick or a dozer going home), `swept` (`screen`: the leading auditorium screen's crew has finished; the litter clock starts again at the next 60% full house).
   `reset` with `page: 'lobby'` clears the lobby.
+- **A rush** (`rush()` in `shared/room.js`, 22 Dec 2026): when a local screen sends people away (`/ctl/room-depart`) or says so itself
+  (`POST /ctl/room-rush`, both only from this PC's own pages), those people run out of both rooms and nobody new comes in until
+  10 s after the last call. People who were still walking in turn round. Whoever writes meanwhile comes in afterwards, one a second.
+  The hosted edition has neither route.
 - `GET /ctl/room-state`: the room's counts for the panel. The leading screen (the OBS one, else the oldest) reports
   places and the pre-show state through its `/ctl/state` posts (its id is `Cinema.room.id`).
 - The experimental auditorium roster advertises `reentryPasses`. The panel sends `reentryPass` with the chatter's

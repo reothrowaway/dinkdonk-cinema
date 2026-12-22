@@ -1924,6 +1924,12 @@
     const v = path.at(-1)[1];
     return [...path, ...CORRIDOR.map((x) => [...x]).reverse().filter((x) => x[1] > v + 0.05)];
   }
+  // a rush: up within two seconds of each other and out at a run
+  function hurryOut(w) {
+    w.pace = rand(2, 2.7);
+    w.rush = true;
+    w.wait = w.sitting ? 0 : rand(0, 2);
+  }
   function goOut(w, path, next) { go(w, outVia(path), next); w.exiting = true; }
   function hold(w, secs, next) { go(w, [[...w.pos], [...w.pos]], next); w.wait = secs; }
   // from the cross-aisle, up the stair aisle of that block (the right one for the right edge block) to the row's
@@ -3183,7 +3189,7 @@
         if (w.t >= 1) { w.seg += 1; w.t = 0; w.pos = [...b]; if (w.doorAt != null && w.seg >= w.doorAt) { w.doorAt = null; if (door) { playDoor(); w.wait = DOOR_WAIT; } } if (w.late && !w.sorry && w.seg === w.path.length - 2) { w.sorry = true; floatAt(w, 'sorry... sorry...', '#cfd6e6'); } } else w.pos = a.map((c, i) => c + (b[i] - c) * w.t);
         SB.faceEmote(w.em, w.emName, (b[0] - a[0]) - (b[1] - a[1]));   // looks the way it walks (screen x = u - v)
         // the lobby's walk: one lazy hop every ~0.8 s, waddling along in between, a little squash on landing
-        if (travel > .00001) w.phase += dt * 3.9;
+        if (travel > .00001) w.phase += dt * (w.rush ? 7 : 3.9);
         const c = (w.phase / Math.PI) % 1;
         const s = c < 0.5 ? Math.sin((c / 0.5) * Math.PI) : 0;
         lift = travel > .00001 ? s * 13 * K : 0;
@@ -4226,7 +4232,17 @@
             doze(w, false);
             dropBubble(w);
             standUp(w);
-          } else removeNick(key);
+            hurryOut(w);
+          } else if (ev.why === 'depart' && w && !w.sitting && w.path?.length && !goingAway(w) && !w.jan && !w.usher && !w.passStage && w.pos) {
+            // still on their way in: round and back the way they came
+            w.departing = w.out = true;
+            dropBubble(w);
+            w.doorAt = null;
+            if (w.seat) { w.seat.taken = false; }
+            go(w, [[...w.pos], ...w.path.slice(0, w.seg + 1).reverse()], removeWalker);
+            w.exiting = true;
+            hurryOut(w);
+          } else if (!w?.departing) removeNick(key);
           break;
         }
         if (w?.passStage || w?.passWanted) { removeNick(key); break; }

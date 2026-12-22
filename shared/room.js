@@ -381,17 +381,49 @@ function createRoom({ file = null, layoutFile = null, emoteNames = () => new Set
     return free[cum.findIndex((x) => x >= r)].id;
   }
   // people waiting outside get free seats, oldest first
-  function seatQueue() {
+  function seatQueue(most = Infinity) {
     const A = state.pages.auditorium;
     if (A.show.houseOut) return;
+    if (rushing()) { refill = true; return; }
     for (const e of A.roster) {
+      if (most <= 0) { refill = true; return; }
       if (e.seat) continue;
       const seat = chooseSeat(e, e.d?.data);
       if (!seat) continue;   // a non-Yee can't take a front seat, but a Yee further back in the queue still can
       e.seat = seat;
       emit('auditorium', { t: 'seat', nick: e.nick, seat });
+      most--;
       changed();
     }
+  }
+
+  // A rush: people run out of a room (depart, or a local screen's /ctl/room-rush). Nobody new comes in, in either room,
+  // until RUSH_MS after the last of it. Whoever writes meanwhile comes in afterwards, one a second.
+  const RUSH_MS = 10000, ON_THE_WAY_MS = 25000, LATE_MAX = 80;
+  const late = new Map();   // key -> their latest chat message
+  let calmAt = 0, refill = false;
+  const rushing = () => Date.now() < calmAt;
+  function rush() {
+    const first = !rushing();
+    calmAt = Date.now() + RUSH_MS;
+    if (!first) return;
+    // those still on their way in turn round (and come back later)
+    const now = Date.now();
+    for (const page of PAGES) for (const e of [...state.pages[page].roster]) {
+      if (e.hold || (page === 'auditorium' && !e.seat) || e.place === 'from hall' || now - (e.inAt || e.at || 0) > ON_THE_WAY_MS) continue;
+      const other = find(page === 'lobby' ? 'auditorium' : 'lobby', e.key);
+      if (page === 'lobby' && other?.hold) removeEntry('auditorium', e.key, 'depart');
+      if (e.d) wait(e.key, e.d);
+      // remembered like any departure, so a later 'out' for the same visit still counts
+      state.away = (state.away || []).filter(x => x.key !== e.key || x.page !== page);
+      state.away.push({key:e.key, page, seed:e.seed, mode:'leave', at:now});
+      removeEntry(page, e.key, 'depart');
+    }
+  }
+  function wait(key, d) {
+    late.delete(key);
+    late.set(key, d);
+    if (late.size > LATE_MAX) late.delete(late.keys().next().value);
   }
 
   // "Everyone leaves": who had a seat when it started. The screens walk them out one by one, so ending it early finds
@@ -462,6 +494,8 @@ function createRoom({ file = null, layoutFile = null, emoteNames = () => new Set
     state.away = (state.away || []).filter(a => a.key !== key || (mode === 'leave' && a.page !== page));
     state.away.push({key, page, seed, mode, at:Date.now()});
     trimAway();
+    late.delete(key);
+    rush();
     if (mode === 'out') {
       for (const p of PAGES) {
         if (!removeEntry(p, key, 'out')) emit(p, {t:'remove', nick, why:'out'});
@@ -469,6 +503,7 @@ function createRoom({ file = null, layoutFile = null, emoteNames = () => new Set
     } else {
       removeEntry(page, key, 'depart');
       if (page === 'auditorium') {
+        // straight on through the lobby and out: the screens show it, the room is done with them
         const lobby = state.pages.lobby.roster;
         const old = find('lobby', key);
         if (old) lobby.splice(lobby.indexOf(old), 1);
@@ -476,9 +511,7 @@ function createRoom({ file = null, layoutFile = null, emoteNames = () => new Set
         delete arrival.seat;
         delete arrival.steppedOut;
         delete arrival.hold;
-        lobby.push(arrival);
-        emit('lobby', {t:'walk', e:arrival, again:false, fromHall:true});
-        if (lobby.length > LOBBY.HARD_CAP) removeEntry('lobby', lobby[0].key, 'cap');
+        emit('lobby', {t:'walk', e:arrival, again:false, fromHall:true, rush:true});
       }
     }
     changed();
@@ -498,6 +531,8 @@ function createRoom({ file = null, layoutFile = null, emoteNames = () => new Set
     const before = lastEmotes.get(key) || [];
     if (own.length) remember(lastEmotes, key, [...new Set([...own, ...before])].slice(0, 4));
     if (!force && Array.isArray(d.features) && d.features.includes('moderator')) return;   // mods are jannies
+    const newcomer = rushing() && !force && !say;
+    if (newcomer && !find('auditorium', key) && !find('lobby', key)) { wait(key, d); return; }
     const walks = tagMatcher(state.settings.tag);
     const returning = state.away?.some(a => a.key === key);
     if (returning) {
@@ -533,6 +568,7 @@ function createRoom({ file = null, layoutFile = null, emoteNames = () => new Set
         changed();
         continue;
       }
+      if (newcomer) continue;   // in one room already: the other one waits
       if (page === 'lobby' && !returning && !force && crowdSkip(nick)) continue;
       if (page === 'auditorium' && !force && Date.now() - (kickedAt.get(key) || 0) < 60000) continue;
       const alt = [...new Set([...own, ...before])];
@@ -574,8 +610,9 @@ function createRoom({ file = null, layoutFile = null, emoteNames = () => new Set
 
   // a held auditorium entry comes down the corridor now (shared/cinema.js holds back walks with e.hold)
   function letIn(e, why) {
-    if (!e?.hold) return;
+    if (!e?.hold || rushing()) return;   // (a rush: the once-a-second check lets them in afterwards)
     delete e.hold;
+    e.inAt = Date.now();
     const lobby = find('lobby', e.key);
     if (lobby?.hall) delete lobby.hall;
     emit('auditorium', { t: 'walk', e, again: false, follow: wantFollow('auditorium'), say: false });
@@ -594,6 +631,7 @@ function createRoom({ file = null, layoutFile = null, emoteNames = () => new Set
     const key = String(nick || '').trim().toLowerCase();
     if (!key) return;
     discussion.purge(key);
+    late.delete(key);
     forgetOut(key);
     for (const page of PAGES) {
       // the pages run their own exit (a janny escort, a fade): the room only forgets them
@@ -865,6 +903,11 @@ function createRoom({ file = null, layoutFile = null, emoteNames = () => new Set
     trimAway();
     const A = state.pages.auditorium;
     checkFull();
+    if (!rushing()) {
+      if (refill) { refill = false; seatQueue(1); }
+      const next = late.entries().next().value;
+      if (next) { late.delete(next[0]); onMessage(next[1]); }
+    }
     if (subs.lobby.size && !stallGag()) peek();   // (only while a lobby screen is watching: nobody would see it otherwise)
     for (const e of [...A.roster]) if (!e.seat && Date.now() - e.last > AUD.QUEUE_QUIET_MS) removeEntry('auditorium', e.key, 'quiet');
     // held for the lobby walk: in once their walker is gone another way, no lobby screen is open, or it took too long
@@ -892,7 +935,7 @@ function createRoom({ file = null, layoutFile = null, emoteNames = () => new Set
   }
 
   return {
-    chatFrame, command, depart, screenState, subscribe, snapshot, summary,
+    chatFrame, command, depart, rush, screenState, subscribe, snapshot, summary,
     discussionAction: c => c.page==='auditorium' ? discussion.act(c,state.pages.auditorium.show) : 'Choose the auditorium.',
     flush: () => { dirty = true; save(); },
     close: () => { clearInterval(timer); save(); },

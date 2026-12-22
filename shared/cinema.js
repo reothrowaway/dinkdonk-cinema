@@ -167,7 +167,7 @@
     return { nick: e.nick, emote, tokens: m.tokens, text: m.text, color: m.color, rainbow: m.rainbow, sub: m.sub,
       ts: e.last || Date.now(), roomIndex: e.roomIndex ?? 0, detour: e.detour ?? null, features: m.features,
       seed: e.seed >>> 0, seat: e.seat ?? null, steppedOut: e.steppedOut === true, place: e.place ?? null, at: e.at, follow: !!ev.follow,
-      fromHall: !!ev.fromHall, again: !!ev.again, say: !!ev.say, room: true };
+      fromHall: !!ev.fromHall, rush: !!ev.rush, again: !!ev.again, say: !!ev.say, room: true };
   }
   function roomEvent(ev) {
     if (ev.page !== ROOM_PAGE) return;

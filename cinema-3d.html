@@ -2615,8 +2615,18 @@
       [w.u, w.v] = [GATE_OUT[0] + pick.dx[0], GATE_OUT[1]];
       w.detour = null;
       afterTicket(w);
-      // Meter the return through the narrow gate and spread out on the lobby floor.
       const now = performance.now();
+      if (wi.rush) {   // running: through the gate one close behind the other, and straight out to the street
+        nextFromHall = Math.max(now, nextFromHall) + 170;
+        w.alpha = w.alphaT = 0;
+        w.hurry = true;
+        const side = pick.at < .5;
+        w.plan = [{wait: (nextFromHall - now) / 1000, end: x => { x.alphaT = 1; }},
+          {to: G}, {to: [4.1 + pick.dx[0], 5.2]}, {to: [9.5 + pick.dx[0] * .5, 8.6]}, {to: [9.5, 9.6]}, {to: side ? [2.5, 10.1] : [14.5, 10.1]},
+          {call: x => { retire(x); x.removing = true; x.alphaT = 0; }}, {alpha: 0}, {call: removeWalker}];
+        return;
+      }
+      // Meter the return through the narrow gate and spread out on the lobby floor.
       nextFromHall = Math.max(now, nextFromHall) + 360;
       w.alpha = w.alphaT = 0;
       w.plan.unshift({wait: (nextFromHall - now) / 1000, end: x => { x.alphaT = 1; }},
@@ -8632,7 +8642,7 @@ void main() {
             w.hurry = true;
             w.alphaT = 1;
             w.plan = [...(w.v < 3 ? [{to: GATE_OUT}, {to: G}] : []),
-              {to: [9.5, 8.6]}, {to: [9.5, 9.6]}, {to: [14.5, 10.1]}, {call: x => { x.alphaT = 0; }}, {alpha: 0}, {call: removeWalker}];
+              ...(w.v < 9 ? [{to: [9.5, 8.6]}, {to: [9.5, 9.6]}] : []), {to: w.v < 9 || w.u > 9.5 ? [14.5, 10.1] : [2.5, 10.1]}, {call: x => { x.alphaT = 0; }}, {alpha: 0}, {call: removeWalker}];
           }
         } else if (ev.why !== 'left' && ev.why !== 'home' && ev.why !== 'kicked') removeNick(key);
         break;
