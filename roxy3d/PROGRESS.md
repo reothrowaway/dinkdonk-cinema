@@ -6749,3 +6749,21 @@ screen door 1. He saw a drawing first, then said "You can start", and picked opt
   wait about 35 ms for the GPU, the others 6-7 ms (rows ~1280-1540, more than half the frames).
 - Seen, not looked into: when a flight starts right after the page loads, the console says "[three-cut] aud / city drawn in full"
   (6 of 40 and 15 of 243 meshes differ), so that page draws more than it needs to.
+
+## 22 Dec 2026 - Claude: frame drops near the seats, busier City view (queue 133, 134)
+
+- Frame drops: the flight's house screen shows one still "Next movie coming up" (the loading slide if the panel holds that one). The
+  auditorium lands on the same slide, keeps it at least 5 s, then rotates as before. The scrolling names had repainted and reloaded the
+  whole screen up to 15 times a second: 35 ms of GPU per repaint, 7 ms without (Astra job 113, `../standby-perf133/roxy3d/NOTES-113-*`,
+  local). Now: no repaint and no gap over 42 ms in rows 1200-1600. Judged by Astra (job 116): PASS, the round 1 pauses did not repeat.
+- City view (`three-city.js`): cars and parked cars stay at 72% strength at zoom 0.08 (they used to fade out between 0.10 and 0.08);
+  ten cars per 144 s on each of 19 streets that had none, start times from `roxy3d/tools/city-traffic.cjs` (at least 1.1 s apart on every
+  crossing); on the cinema's own street they fade out where the lobby's cars take over; five airliner routes instead of three (half as many
+  passes again); a helicopter pass every 62 s instead of 93, by turns west and east of the cinema.
+- GPU per City frame, old and new: 14.9 / 14.1 ms at 0.14, 14.2 / 14.2 at 0.08. Judged by Astra (job 117, session
+  01a29e7e-f0d1-7fb1-be63-e5d54fa0ad31): PASS after one fix (vehicles faded part by part).
+- Shipped: main 287596d2 (backups/flight-slide-22dec2026/, backups/city-traffic-22dec2026/), hosted deployed and all 1,770 files match by
+  SHA-256, zip rebuilt (sha256 1cdd291064a667ff...) and tested from a fresh extraction: both rooms, City view at 0.08. 18770 was off. Not
+  tested in the owner's OBS.
+- Open: at 30 fps Astra's headless browser ran at about 27 (the limiter in `fps-cap.js` rounds to whole display refreshes); not checked in
+  the owner's browser. Worktrees that can go once the owner agrees: standby-props108, standby-astra109, standby-perf133, standby-bliz131.

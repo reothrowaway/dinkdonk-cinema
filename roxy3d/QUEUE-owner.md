@@ -811,4 +811,10 @@ onto real walls; ripples read as ring outlines in a still - check they stay soft
     three-model.js `draw`), so all 1.13 million hall triangles draw instead of 0.57; also the seated crowd's cards, the exposure
     and grade change, and the handover itself. Owner: seen in a browser, not
     OBS, and "it did happen on the later ones too i think", so not only a first-flight load: test repeated flights in a normal browser.
-    Visual performance is Astra's area. After 132. Not started.
+    Visual performance is Astra's area. After 132.
+    Cause (Astra job 113 and Claude agree): the "In the audience" slide repainted the 1920x1080 house screen up to 15 times a second. Owner:
+    "can we just not display those names while the transition is going?" **DONE 22 Dec 2026**, live everywhere (923762b4).
+
+134. Owner 22 Dec 2026, on the City view at zoom 0.08: "on this zoom out distance, they don't show at all" (the cars); show them slightly
+    dimmed; "also check some streets that dont seem to have any cars at all, also increase by 50% the amount of planes and helis".
+    **DONE 22 Dec 2026**, live everywhere (287596d2).
