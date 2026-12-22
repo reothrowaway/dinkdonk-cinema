@@ -123,6 +123,7 @@ export function materialLibrary(renderer,glbUrl){
   let active=0,bytes=0;
   // Only the close tile needs an explicit residency toggle.
   const records=new Map();
+  const released=new Uint8Array(0);
   function makeResident(tex,record){
     tex.needsUpdate=true;
     renderer.initTexture(tex);
@@ -238,6 +239,12 @@ export function materialLibrary(renderer,glbUrl){
       }
       const record={bytes:size,resident:false};
       records.set(tex,record);
+      // Once uploaded only the graphics card needs a room texture: let its unpacked copy go, about 1.1 GB for both rooms
+      // (perf 22 Dec 2026). A lost context reloads the page. The close detail map comes and goes, so it keeps its own.
+      if((root==='lobby'||root==='aud')&&tex.isCompressedTexture)tex.onUpdate=()=>{
+        tex.onUpdate=null;
+        for(const mip of tex.mipmaps)mip.data=released;
+      };
       if(root==='lobby'||root==='aud')makeResident(tex,record);
       return tex;
     }finally{active--;queue.shift()?.();}

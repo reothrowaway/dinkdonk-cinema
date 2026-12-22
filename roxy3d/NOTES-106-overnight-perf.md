@@ -110,6 +110,8 @@ No console errors in any section. Lobby and auditorium events are within run-to-
   Blizzard 10.8 -> 9.9, auditorium 0.1-0.3 less, about 120 MB less graphics memory by size. One frozen frame drawn both ways, crowd and flakes included:
   0.02-0.1 % of the pixels differ by more than 4 levels in Snow, close up, auditorium, film and T3, 0.1 % in Blizzard.
 
+- Room textures drop their unpacked copy in RAM after the upload (`tex.onUpdate` in `shared/three-materials.js`): page process 2,380 -> 1,160 MB.
+
 ## Start of the page (branch)
 
 Warm start in a normal browser at the 30 fps cap, navigation to reveal, back to back: **7.1 -> 4.7-5.1 s**. A cold start (new browser, no
