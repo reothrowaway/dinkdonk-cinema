@@ -175,6 +175,8 @@ async function snowRolls(root,marquee,url,fade,{rimSpill,blizzard}){
             curl=vec3(arc,t,lobe);
             if(strip==0){
               p.y+=blizzard*canopyDrift(p.xz)*smoothstep(-.05,.6,n.y);
+              // The far right corner overhangs the end trim. Let only its outer rim hang lower, over the gap behind the last bulb.
+              p.y-=blizzard*.09*smoothstep(11.82,11.90,p.x)*(1.-smoothstep(9.25,9.6,p.z));
             }else{
               float front=smoothstep(.33,1.,t);
               float over=-.81+1.018*sin(1.97*t)+(.129+wave)*lobe*front;
