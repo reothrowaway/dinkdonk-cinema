@@ -941,7 +941,7 @@
       }
       // the room that owns the canvas picks the filter
       const inRoom = hall?.active ? hall.win.document.getElementById('stage') : $('stage');
-      const look = looks?.begin(inRoom.dataset.cinemaFilter, hall?.active ? 'hall' : cam.z < .6 ? 'city' : 'lobby') ? looks : null;
+      const look = looks?.begin(inRoom.dataset.cinemaFilter, hall?.active || threeWorld.flight?.inHall ? 'hall' : cam.z < .6 ? 'city' : 'lobby') ? looks : null;
       if (inHall) hall.draw(look);
       else if (!threeWorld.aud) glWorld.draw({actors,cam,scale,t,standee:glStandee,looks:look});
       if (look) {

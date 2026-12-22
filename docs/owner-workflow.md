@@ -49,11 +49,7 @@ filters and rotation off. When enabled, rotation defaults to 30 seconds per look
 For the same controls directly in a scene, use OBS **Interact**, then press **Shift+F**. Close the menu with Escape.
 You can also open a separate browser view of that room with `filtercontrols=1` in its URL. The filter redraws the room and the chatters in every browser; names and speech bubbles stay on top, unchanged. The auditorium keeps the film's opening see-through, so the film itself is never filtered. Off restores the original picture.
 
-The fly-through keeps its colors at the cut (7 Dec 2026). During the flight the lobby holds the look it had when the
-flight started. The auditorium shows that same look at the lobby's strength from the start of the flight until 15 to
-45 seconds after the cut, then fades back to its own look in 3 seconds. This applies whether a room's look was picked
-by hand or by the director. The lobby's lens bend (Curved CRT, Neon rain) is left out while the auditorium screen shows
-the film.
+During a fly-through the room it started in keeps its filter until the camera has landed, then the other room's own filter shows.
 
 ### Cinema events
 

@@ -967,13 +967,13 @@ export async function createLobbyWorld({room,art,world,lights,attach,held,grip,f
       };
       cards(false);
       probeLabels();
-      looks?.crowd(()=>{
-        if(ahead)ahead.cards.cover();
-        bind();gl.uniform1i(cover,1);
-        cards(false);
-        gl.uniform1i(cover,0);
-      });
       if(looks){
+        looks.crowd(()=>{
+          if(ahead)ahead.cards.cover();
+          bind();gl.uniform1i(cover,1);
+          cards(false);
+          gl.uniform1i(cover,0);
+        });
         bind();
         again=()=>{bind();gl.uniform1i(words,2);cards(false);gl.uniform1i(words,0);};
       }
@@ -987,7 +987,7 @@ export async function createLobbyWorld({room,art,world,lights,attach,held,grip,f
         gl.colorMask(true,true,true,true);
       }
       gl.activeTexture(gl.TEXTURE0);
-    }
+    }else if(looks)looks.crowd(()=>{if(ahead)ahead.cards.cover();});   // (the hall's half of a flight while nobody speaks)
     gl.bindVertexArray(null);
     renderer.resetState();
     if(snow)room.drawSnow();

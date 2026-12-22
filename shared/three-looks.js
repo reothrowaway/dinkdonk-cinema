@@ -11,10 +11,10 @@ const W = 1920, H = 1080;
 const VS = 'varying vec2 st; void main() { st = uv; gl_Position = vec4(position.xy, 0., 1.); }';
 // s = a point in stage pixels, from the top left
 const HEAD = `varying vec2 st;
-  uniform sampler2D pic, folk, buf, hud; uniform float t, beat, dt, masked, dim;
+  uniform sampler2D pic, folk, buf, hud; uniform float t, beat, dt, masked, lift;   // lift: the dark of the auditorium read brighter, bright parts as they are (0 in the lobby)
   #define STAGE vec2(st.x * 1920., (1. - st.y) * 1080.)
   vec2 uvOf(vec2 s) { return vec2(s.x / 1920., 1. - s.y / 1080.); }
-  vec3 P(vec2 s) { return textureLod(pic, uvOf(s), 0.).rgb; }
+  vec3 P(vec2 s) { vec3 c = textureLod(pic, uvOf(s), 0.).rgb; return c * (1. + lift) / (1. + lift * max(c.r, max(c.g, c.b))); }
   vec3 soft(vec2 s, float r) { return .25 * (P(s + vec2(-r, -r)) + P(s + vec2(r, -r)) + P(s + vec2(-r, r)) + P(s + vec2(r, r))); }
   float down(float lo, float hi, float x) { return 1. - smoothstep(lo, hi, x); }
   float luma(vec3 c) { return dot(c, vec3(.299, .587, .114)); }
@@ -69,7 +69,7 @@ const NEON = shader(`
     float far = length((s - vec2(620., 700.)) * vec2(1., 1.5));
     float wave = exp(-pow((far - fract(beat / 4.) * 2100.) / 150., 2.));
     float who = body(s);
-    vec3 c = vec3(.010, .005, .030) + P(s) * mix(vec3(.055, .045, .085), vec3(.42), who);
+    vec3 c = vec3(.010, .005, .030) + P(s) * mix(vec3(.055, .045, .085), vec3(.72), who);
     c += e.rgb * mix(.85 + 1.0 * wave, 2.1, who) + vec3(.30 * e.a * e.a) * (.6 + wave);
     c += g.rgb * (.95 + 1.6 * wave) * mix(1., .25, who);
     gl_FragColor = vec4(c, 1.);
@@ -158,16 +158,19 @@ const POCKET = shader(`
     return (4. * lo + hi + .5) / 16.;
   }
   ${BODY}
+  // a cold white tube on dark: the letters of the cinema's sign
+  float tube(vec2 s) { vec3 c = P(s); return step(.52, c.g) * step(c.r * 1.12, c.b) * step(c.r * 1.08, c.g) * step(.24, luma(c) - luma(soft(s, 13.))); }
   float who(vec2 m) { return .25 * (body(m + vec2(-1., -1.)) + body(m + vec2(1., -1.)) + body(m + vec2(-1., 1.)) + body(m + vec2(1., 1.))); }
   void main() {
     vec2 s = STAGE, cell = floor(s / 4.), mid = cell * 4. + 2.;
     vec3 c = soft(mid, 1.);
     float v = .62 * luma(c) + .38 * max(c.r, max(c.g, c.b));
-    v = clamp((v - .10 + .05 * dim) * 1.32, 0., 1.); v = mix(v, sqrt(v) * .92, dim);   // (the auditorium is far darker than the lobby)
+    v = clamp((v - .10) * 1.32, 0., 1.);
     // the room keeps to the darker shades; the lightest one belongs to the chatters, who aren't dithered: light with dark
     // features and a dark outline (without their mask: all four shades for everything)
     float m = step(.5, who(mid)), near = max(max(who(mid + vec2(4., 0.)), who(mid - vec2(4., 0.))), max(who(mid + vec2(0., 4.)), who(mid - vec2(0., 4.))));
-    float room = masked > .5 ? min(2., floor(clamp((v - .13) * 2.7 + .1 + bayer(cell) * .55, 0., 2.9))) : floor(clamp(v * 3. + bayer(cell) * .8, 0., 3.));
+    float room = masked > .5 ? min(2., floor(clamp((v - .13 + .05 * min(lift, 1.5)) * 2.7 + .1 + bayer(cell) * .55, 0., 2.9))) : floor(clamp(v * 3. + bayer(cell) * .8, 0., 3.));
+    if (masked > .5) room = max(room, 2. * max(tube(mid - vec2(1., 0.)), max(tube(mid + vec2(1., 0.)), tube(mid + vec2(0., 1.)))));   // the sign's thin letters keep their strokes
     float k = luma(c), cut = length(vec2(luma(soft(mid + vec2(4., 0.), 1.)) - luma(soft(mid - vec2(4., 0.), 1.)), luma(soft(mid + vec2(0., 4.), 1.)) - luma(soft(mid - vec2(0., 4.), 1.))));
     float y = .5 * k + .5 * v, man = y > .47 ? 3. : y > .27 ? 2. : y > .14 ? 1. : 0.;
     man = max(0., man - step(.46, cut));
@@ -386,8 +389,9 @@ const MONEY = shader(`
     ink = max(ink, cut((q.x + q.y * .95) / n, (dark - .76) * 1.8));
     vec3 gx = soft(s + vec2(1.8, 0.), .8) - soft(s - vec2(1.8, 0.), .8), gy = soft(s + vec2(0., 1.8), .8) - soft(s - vec2(0., 1.8), .8);
     ink = max(ink, smoothstep(.34, .62, sqrt(dot(gx, gx) + dot(gy, gy))) * mix(.75, .95, m));
-    float ring = 0.; for (int i = 0; i < 8; i++) { float a = float(i) * .7854; ring = max(ring, body(s + 4.5 * vec2(cos(a), sin(a)))); }
-    ink *= 1. - .95 * lit; ink *= 1. - (1. - m) * step(.5, ring);   // bare paper round every chatter
+    float ring = 0., rim = 0.; for (int i = 0; i < 8; i++) { float a = float(i) * .7854; vec2 o = vec2(cos(a), sin(a)); ring = max(ring, body(s + 5.5 * o)); rim = max(rim, body(s + 2.2 * o)); }
+    ink *= 1. - .95 * lit; ink *= 1. - (1. - m) * step(.5, ring);   // bare paper round every chatter,
+    ink = max(ink, (1. - m) * step(.5, rim));   // and a dark line next to them
     vec3 paper = vec3(.905, .925, .800) - .035 * hash(floor(s / 3.)) - .05 * smoothstep(.1, .5, dot(st - .5, st - .5));
     paper = mix(paper, vec3(.80, .88, .70), .5 * (1. - m) * smoothstep(.0, .5, dark));
     vec3 green = mix(vec3(.05, .235, .15), vec3(.035, .11, .10), m);
@@ -419,9 +423,9 @@ const SILENT = shader(`
   }`);
 
 // roomDepth: the room's depth as a texture (three-post.js), so a chatter behind the counter isn't in the mask
-export function makeLooks({ renderer, roomDepth }) {
+export function makeLooks({ renderer, roomDepth, uniforms: house }) {
   const gl = renderer.getContext(), cam = new THREE.Camera(), quad = new THREE.PlaneGeometry(2, 2), size = new THREE.Vector2();
-  const U = { pic: { value: null }, folk: { value: null }, buf: { value: null }, glow: { value: null }, hud: { value: null }, t: { value: 0 }, beat: { value: 0 }, dt: { value: 0 }, masked: { value: 0 }, dim: { value: 0 } };   // dim: 1 in the auditorium
+  const U = { pic: { value: null }, folk: { value: null }, buf: { value: null }, glow: { value: null }, hud: { value: null }, t: { value: 0 }, beat: { value: 0 }, dt: { value: 0 }, masked: { value: 0 }, lift: { value: 0 } };
 
   const pass = (fragmentShader) => { const m = new THREE.Mesh(quad, new THREE.ShaderMaterial({ uniforms: U, vertexShader: VS, fragmentShader, depthTest: false, depthWrite: false, toneMapped: false })); m.frustumCulled = false; return m; };
   const target = (w, h) => new THREE.WebGLRenderTarget(w, h, { depthBuffer: false });
@@ -434,7 +438,7 @@ export function makeLooks({ renderer, roomDepth }) {
     return old;
   };
   const draw = (mesh, to) => { renderer.setRenderTarget(to || null); renderer.render(mesh, cam); renderer.setRenderTarget(null); };
-  let full = null, before = 0, fresh = true;
+  let full = null, before = 0, fresh = true, turned = false;
 
   const looks = {
     neon: () => {
@@ -499,6 +503,9 @@ export function makeLooks({ renderer, roomDepth }) {
       const done = renderer.compileAsync(mesh, cam);
       renderer.setRenderTarget(null);
       await done;
+      // (checked here: at its first use the world would take a broken program for its own and reload the page)
+      const program = renderer.properties.get(mesh.material).currentProgram?.program;
+      if (program && !gl.getProgramParameter(program, gl.LINK_STATUS)) throw Error(gl.getProgramInfoLog(program) || 'filter shader');
     }
     L.built = true;
   }
@@ -515,11 +522,11 @@ export function makeLooks({ renderer, roomDepth }) {
     (L.ready ||= build(L)).then(() => { if (want === next) show(next); }).catch((e) => { console.warn('filter', next, e); if (want === next) show('off'); });
   }
   // the chatters' mask: a picture of its own, drawn with the room's depth in front of it
-  const mask = { tex: new THREE.ExternalTexture(), fbo: null, picture: null, depth: null, w: 0, h: 0 };
+  const mask = { tex: new THREE.ExternalTexture(), fbo: null, picture: null, depth: null, w: 0, h: 0, good: false };
   function maskReady() {
     const depth = renderer.properties.get(roomDepth).__webglTexture, w = gl.drawingBufferWidth, h = gl.drawingBufferHeight;
     if (!depth) return false;
-    if (mask.fbo && mask.depth === depth && mask.w === w && mask.h === h) return true;
+    if (mask.depth === depth && mask.w === w && mask.h === h) return mask.good;
     if (mask.picture) gl.deleteTexture(mask.picture);
     mask.fbo ||= gl.createFramebuffer();
     mask.picture = gl.createTexture();
@@ -531,9 +538,9 @@ export function makeLooks({ renderer, roomDepth }) {
     gl.framebufferTexture2D(gl.FRAMEBUFFER, gl.DEPTH_ATTACHMENT, gl.TEXTURE_2D, depth, 0);
     const good = gl.checkFramebufferStatus(gl.FRAMEBUFFER) === gl.FRAMEBUFFER_COMPLETE;
     gl.bindFramebuffer(gl.FRAMEBUFFER, null);
-    Object.assign(mask, { depth, w, h });
+    Object.assign(mask, { depth, w, h, good });
     mask.tex.sourceTexture = mask.picture;
-    if (!good) { console.warn('filters: no mask of the chatters'); gl.deleteFramebuffer(mask.fbo); mask.fbo = null; }
+    if (!good) { console.warn('filters: no mask of the chatters'); }
     return good;
   }
   U.folk.value = mask.tex;
@@ -543,8 +550,9 @@ export function makeLooks({ renderer, roomDepth }) {
     // True when a filter will be drawn: the lobby then leaves its names out until present() is done.
     begin(look, where) {
       pick(look);
-      if (where !== place) { place = where; fresh = true; }   // (no trails from one room in the other)
-      U.masked.value = 0; U.dim.value = where === 'hall' ? 1 : 0;
+      if ((where === 'hall') !== (place === 'hall')) fresh = turned = true;
+      place = where;   // (no trails from one room in the other)
+      U.masked.value = 0;
       return !!on;
     },
     // draw(): the people's cards once more, their cover in red (three-crowd.js, three-aud-cards.js)
@@ -563,6 +571,8 @@ export function makeLooks({ renderer, roomDepth }) {
     present(now) {
       if (!on) return;
       U.dt.value = fresh ? 0 : Math.min(0.1, (now - before) / 1000); before = now;
+      const dark = place === 'hall' ? .7 + 2.3 * (house?.down?.value || 0) : 0;   // (house.down: 1 with the lights down)
+      U.lift.value = fresh && !turned ? dark : U.lift.value + (dark - U.lift.value) * (1 - Math.exp(-1.6 * U.dt.value)); turned = false;
       U.t.value = (now / 1000) % 3600; U.beat.value = (now / 500) % 4096;   // a steady 120 beats a minute
       U.pic.value = full = grab(full);
       const auto = renderer.autoClear; renderer.autoClear = false;   // (every pass covers its whole picture; the canvas keeps its depth)

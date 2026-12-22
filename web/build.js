@@ -49,6 +49,7 @@ copy(path.join(STANDBY, 'shared', 'room.js'), path.join(OUT, 'room.js'));   // s
 copy(path.join(STANDBY, 'shared', 'house-notice.js'), path.join(OUT, 'house-notice.js'));
 copy(path.join(STANDBY, 'shared', 'discussion.js'), path.join(OUT, 'discussion.js'));
 copy(path.join(STANDBY, 'shared', 'settings.js'), path.join(OUT, 'settings.js'));   // the panel's scene settings (per room)
+copy(path.join(STANDBY, 'shared', 'look-director.js'), path.join(OUT, 'look-director.js'));   // the filters' names, for settings.js
 copyTree(path.join(WEB, 'node_modules'), path.join(OUT, 'node_modules'));
 copyTree(path.join(WEB, 'deploy'), path.join(OUT, 'deploy'));
 // they run on Linux: no CRLF from a Windows checkout
