@@ -167,4 +167,4 @@ Every scene of the branch stays at the card's low 1,492 MHz step. Before, Snow, 
   at first uses. The same steps in OBS stay under 61 ms.
 - Portable OBS: start, Blizzard, City out and back, both flights, film, all at 30.0 fps.
 - Trial builds of the zip copy and the hosted edition in a scratch folder: new files byte-identical, both open and run, workers and indexes active.
-- Six read-only code reviews in total. Every point was fixed or measured, and the last one found nothing.
+- Seven read-only code reviews in total, follow-ups included. Every point was fixed or measured, and the last one found nothing.
