@@ -16,7 +16,8 @@ perf-pass-2026-12-21, perf-tests-also-unlimited-fps, gpu-free-before-timing.
 - Lobby cart: 28,912 more triangles, always drawn; not in the triangle cut (`LOOSE` in `three-cut.js`).
 - Filters: Pocket console and Comic book sample the picture most. The mask redraws all cards once more. `Rave trails` and `Starry night` keep extra targets.
 - Traffic: each car is its own clone with several meshes and draw calls; two on the road on average, up to four or five.
-- Endurance run of 22 Dec (`endur.log` figures in PROGRESS or NOTES-121): JS heap grew from 684 to about 800 MB in 22 minutes in steps. Find out what the steps are.
+- Memory is not a lead: side by side for 8 minutes main and the life branch both swing between 684 and 790 MB and come back; allocation sampling shows
+  about 1 MB kept in either. 31 minutes in the hall leveled off at 800 MB.
 
 **Rules that matter here:** uncapped only (`?fps=0`), short separate tests, GPU ms per frame, real chat only (test pages need `&relay=127.0.0.1:<port>`), nothing
 else on the GPU (`WORKING-ON.md`, `nvidia-smi`, `cache/gpu.lock`), own ports 18771-18779, never touch 18770, 18765, 18790 or the owner's OBS. Never lower
