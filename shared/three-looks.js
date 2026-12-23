@@ -25,7 +25,10 @@ const shader = (body) => `${HEAD}${body}`;
 const last = (code) => code.replace('void main()', 'void look()') + `
   void main() { look(); float a = textureLod(pic, st, 0.).a; gl_FragColor = vec4(clamp(gl_FragColor.rgb, 0., 1.) * a, a); }`;
 // how much of a chatter is at a point (0 everywhere when their mask is missing)
-const BODY = `float body(vec2 s) { return masked * textureLod(folk, uvOf(s), 0.).r; }`;
+const BODY = `float body(vec2 s) { return masked * textureLod(folk, uvOf(s), 0.).r; }
+  // nobody within 16 screen pixels: a search for a chatter's outline round this point would find nothing (perf, 23 Dec 2026)
+  uniform sampler2D near;
+  bool quiet() { return masked < .5 || texelFetch(near, ivec2(st * vec2(textureSize(folk, 0))) / 16, 0).r < .5; }`;
 // 1 where the picture has a neon tube (its nearly white core too) or a small coloured light such as the screen's letters
 const LAMP = `float lamp(vec2 s) {
     vec3 c = .4 * P(s) + .6 * soft(s, 1.6), w = .5 * soft(s, 3.) + .5 * soft(s, 6.);
@@ -79,7 +82,7 @@ const NEON = shader(`
 const COMIC = shader(`
   ${BODY}
   float dots(vec2 s, float size) { vec2 h = mat2(.7071, -.7071, .7071, .7071) * s / 8.; return down(size - .07, size + .07, length(fract(h) - .5)); }
-  float ring(vec2 s, float r) { float m = 0.; for (int i = 0; i < 8; i++) { float a = float(i) * .7854; m = max(m, body(s + r * vec2(cos(a), sin(a)))); } return m; }
+  float ring(vec2 s, float r) { float m = 0.; if (!quiet()) for (int i = 0; i < 8; i++) { float a = float(i) * .7854; m = max(m, body(s + r * vec2(cos(a), sin(a)))); } return m; }
   void main() {
     vec2 s = STAGE;
     vec3 c = .4 * P(s) + .6 * soft(s, 2.2);
@@ -138,7 +141,7 @@ const HEAT = shader(`
   void main() {
     vec2 s = STAGE;
     float m = 0.;
-    if (masked > .5) {
+    if (!quiet()) {
       m = body(s) * 2.;
       for (int i = 0; i < 8; i++) { float a = float(i) * .7854; m += body(s + 3.5 * vec2(cos(a), sin(a))); }
       m = smoothstep(.12, .62, m / 10.);
@@ -331,7 +334,7 @@ const GLASS = shader(`
     c = pow(c, vec3(.74)); float L = luma(c); c = max(vec3(0.), mix(vec3(L), c, 1.6));
     float shine = .84 + .32 * hash(floor(v.xy)) + .16 * sin(t * .5 + v.x * .01) * sin(v.y * .013 - t * .3);
     c *= mix(shine, 1.12, m); c += .05 * c * hash(floor(s / 2.));
-    float edge = 0.; for (int i = 0; i < 8; i++) { float a = float(i) * .7854; edge = max(edge, abs(step(.5, body(s + 2.4 * vec2(cos(a), sin(a)))) - m)); }
+    float edge = 0.; if (!quiet()) for (int i = 0; i < 8; i++) { float a = float(i) * .7854; edge = max(edge, abs(step(.5, body(s + 2.4 * vec2(cos(a), sin(a)))) - m)); }
     float lead = max((1. - m) * (1. - smoothstep(1.0, 2.2, v.z)), edge);
     vec3 gx = soft(s + vec2(2.5, 0.), 1.2) - soft(s - vec2(2.5, 0.), 1.2), gy = soft(s + vec2(0., 2.5), 1.2) - soft(s - vec2(0., 2.5), 1.2);
     lead = max(lead * (m > .5 ? 1. : .86), (1. - m) * smoothstep(.42, .72, sqrt(dot(gx, gx) + dot(gy, gy))) * .9) * (1. - .85 * lit);
@@ -395,7 +398,7 @@ const MONEY = shader(`
     ink = max(ink, cut((q.x + q.y * .95) / n, (dark - .76) * 1.8));
     vec3 gx = soft(s + vec2(1.8, 0.), .8) - soft(s - vec2(1.8, 0.), .8), gy = soft(s + vec2(0., 1.8), .8) - soft(s - vec2(0., 1.8), .8);
     ink = max(ink, smoothstep(.34, .62, sqrt(dot(gx, gx) + dot(gy, gy))) * mix(.75, .95, m));
-    float ring = 0., rim = 0.; for (int i = 0; i < 8; i++) { float a = float(i) * .7854; vec2 o = vec2(cos(a), sin(a)); ring = max(ring, body(s + 5.5 * o)); rim = max(rim, body(s + 2.2 * o)); }
+    float ring = 0., rim = 0.; if (!quiet()) for (int i = 0; i < 8; i++) { float a = float(i) * .7854; vec2 o = vec2(cos(a), sin(a)); ring = max(ring, body(s + 5.5 * o)); rim = max(rim, body(s + 2.2 * o)); }
     ink *= 1. - .95 * lit; ink *= 1. - (1. - m) * step(.5, ring);   // bare paper round every chatter,
     ink = max(ink, (1. - m) * step(.5, rim));   // and a dark line next to them
     vec3 paper = vec3(.905, .925, .800) - .035 * hash(floor(s / 3.)) - .05 * smoothstep(.1, .5, dot(st - .5, st - .5));
@@ -412,7 +415,7 @@ const SILENT = shader(`
     vec2 s = STAGE + vec2(hash(vec2(f, 1.)) - .5, hash(vec2(f, 2.)) - .5) * 1.6;
     vec3 c = .6 * P(s) + .4 * soft(s, 1.6), h = .5 * soft(s, 6.) + .5 * soft(s, 11.); float m = body(s);
     float L = dot(c, vec3(.18, .62, .20)), H = luma(h);
-    float ring = 0.; for (int i = 0; i < 8; i++) { float a = float(i) * .7854; ring = max(ring, body(s + 3.2 * vec2(cos(a), sin(a)))); }
+    float ring = 0.; if (!quiet()) for (int i = 0; i < 8; i++) { float a = float(i) * .7854; ring = max(ring, body(s + 3.2 * vec2(cos(a), sin(a)))); }
     L = mix(pow(clamp(L * 1.5, 0., 1.), .95) * mix(1., .60, masked), clamp(L * 1.25 + .16, 0., 1.), m) + .24 * H * H * (1. - m);
     L *= 1. - .82 * (1. - smoothstep(.2, .6, m)) * smoothstep(.35, .65, ring);
     L = clamp((L - .46) * 1.18 + .48, 0., 1.);
@@ -431,7 +434,7 @@ const SILENT = shader(`
 // roomDepth: the room's depth as a texture (three-post.js), so a chatter behind the counter isn't in the mask
 export function makeLooks({ renderer, roomDepth, uniforms: house }) {
   const gl = renderer.getContext(), cam = new THREE.Camera(), quad = new THREE.PlaneGeometry(2, 2), size = new THREE.Vector2();
-  const U = { pic: { value: null }, folk: { value: null }, buf: { value: null }, glow: { value: null }, hud: { value: null }, t: { value: 0 }, beat: { value: 0 }, dt: { value: 0 }, masked: { value: 0 }, lift: { value: 0 } };
+  const U = { pic: { value: null }, folk: { value: null }, buf: { value: null }, glow: { value: null }, hud: { value: null }, near: { value: null }, t: { value: 0 }, beat: { value: 0 }, dt: { value: 0 }, masked: { value: 0 }, lift: { value: 0 } };
 
   const pass = (fragmentShader) => { const m = new THREE.Mesh(quad, new THREE.ShaderMaterial({ uniforms: U, vertexShader: VS, fragmentShader, depthTest: false, depthWrite: false, toneMapped: false })); m.frustumCulled = false; return m; };
   const target = (w, h) => new THREE.WebGLRenderTarget(w, h, { depthBuffer: false });
@@ -445,6 +448,20 @@ export function makeLooks({ renderer, roomDepth, uniforms: house }) {
   };
   const draw = (mesh, to) => { renderer.setRenderTarget(to || null); renderer.render(mesh, cam); renderer.setRenderTarget(null); };
   let full = null, before = 0, fresh = true, turned = false;
+  // Which tiles of 16 x 16 screen pixels have a chatter in them or next door (quiet() above). Every search reaches 6 stage
+  // pixels at most, 12 of the screen at 4K.
+  const spot = (body) => pass(`uniform sampler2D from; void main() { ivec2 at = ivec2(gl_FragCoord.xy), end = textureSize(from, 0) - 1; float hit = 0.; ${body} gl_FragColor = vec4(hit); }`);
+  const tiles = () => new THREE.WebGLRenderTarget(1, 1, { depthBuffer: false, minFilter: THREE.NearestFilter, magFilter: THREE.NearestFilter });
+  const here = tiles(), near = tiles();
+  const find = spot('for (int i = 0; i < 256; i++) if (texelFetch(from, min(at * 16 + ivec2(i % 16, i / 16), end), 0).r > 0.) { hit = 1.; break; }');
+  const widen = spot('for (int i = 0; i < 9; i++) hit = max(hit, texelFetch(from, clamp(at + ivec2(i % 3 - 1, i / 3 - 1), ivec2(0), end), 0).r);');
+  find.material.uniforms = { from: { value: null } }; widen.material.uniforms = { from: { value: here.texture } };
+  U.near.value = near.texture;
+  function findPeople() {
+    const w = Math.ceil(size.x / 16), h = Math.ceil(size.y / 16);
+    here.setSize(w, h); near.setSize(w, h);
+    draw(find, here); draw(widen, near);
+  }
 
   const looks = {
     neon: () => {
@@ -454,8 +471,8 @@ export function makeLooks({ renderer, roomDepth, uniforms: house }) {
         U.buf.value = A.texture; U.glow.value = C.texture; draw(end);
       } };
     },
-    comic: () => { const end = pass(last(COMIC)); return { parts: [[end]], draw: () => draw(end) }; },
-    heat: () => { const end = pass(last(HEAT)); return { parts: [[end]], draw: () => draw(end) }; },
+    comic: () => { const end = pass(last(COMIC)); return { seeks: true, parts: [[find, here], [widen, near], [end]], draw: () => draw(end) }; },
+    heat: () => { const end = pass(last(HEAT)); return { seeks: true, parts: [[find, here], [widen, near], [end]], draw: () => draw(end) }; },
     pocket: () => {
       const cells = pass(POCKET), end = pass(last(CELLS)), A = target(480, 270);
       return { parts: [[cells, A], [end]], targets: [A], draw() { draw(cells, A); U.buf.value = A.texture; draw(end); } };
@@ -485,8 +502,8 @@ export function makeLooks({ renderer, roomDepth, uniforms: house }) {
       } };
     },
   };
-  const plain = (code) => () => { const end = pass(last(code)); return { parts: [[end]], draw: () => draw(end) }; };
-  Object.assign(looks, { glass: plain(GLASS), flood: plain(FLOOD), money: plain(MONEY), silent: plain(SILENT),
+  const plain = (code, seeks) => () => { const end = pass(last(code)); return { seeks, parts: seeks ? [[find, here], [widen, near], [end]] : [[end]], draw: () => draw(end) }; };
+  Object.assign(looks, { glass: plain(GLASS, true), flood: plain(FLOOD), money: plain(MONEY, true), silent: plain(SILENT, true),
     code: () => {   // 64 characters in 16 x 4 cells
       const end = pass(last(CODE)), cv = document.createElement('canvas'); cv.width = 16 * 20; cv.height = 4 * 32;
       const g = cv.getContext('2d'), tex = new THREE.CanvasTexture(cv); tex.generateMipmaps = false; tex.minFilter = THREE.LinearFilter;
@@ -552,7 +569,7 @@ export function makeLooks({ renderer, roomDepth, uniforms: house }) {
     if (!good) { console.warn('filters: no mask of the chatters'); }
     return good;
   }
-  U.folk.value = mask.tex;
+  U.folk.value = find.material.uniforms.from.value = mask.tex;
   return {
     get current() { return on ? name : ''; }, names: Object.keys(looks),
     // The room is drawn, its people are not yet. look: the filter wanted now. where: 'lobby', 'city' or 'hall'.
@@ -585,7 +602,7 @@ export function makeLooks({ renderer, roomDepth, uniforms: house }) {
       U.t.value = (now / 1000) % 3600; U.beat.value = (now / 500) % 4096;   // a steady 120 beats a minute
       U.pic.value = full = grab(full);
       const auto = renderer.autoClear; renderer.autoClear = false;   // (every pass covers its whole picture; the canvas keeps its depth)
-      try { on.draw(now); } finally { renderer.autoClear = auto; }
+      try { if (U.masked.value && on.seeks) findPeople(); on.draw(now); } finally { renderer.autoClear = auto; }
       fresh = false; U.masked.value = 0;
     },
   };
