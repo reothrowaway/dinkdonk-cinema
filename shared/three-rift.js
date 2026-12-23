@@ -87,8 +87,11 @@ export const slabFall=`
  float slabDrop(float at,float t){float s=max(0.,t-at);return .11*(1.-exp(-s*7.))+(s>.42?1.75*(s-.42)*(s-.42):0.);}
 `;
 
-export function rift(u){
+// idle: gives the frame back when it has worked long enough (the room is on screen meanwhile)
+export async function rift(u,idle=async()=>{}){
+  await idle();
   const {cells,by}=pattern(),group=new T.Group();
+  await idle();
   group.name='Cataclysm rift';
   const uniforms=shared(u);
 
@@ -100,6 +103,7 @@ export function rift(u){
   const wall={pos:[],in:[]};
   const push=(a,...v)=>a.push(...v);
   for(const c of cells)if(c.falls){
+    await idle();
     const o=outline(c),n=o.length;
     const spin=[rnd()-.5,rnd()-.5],len=Math.hypot(...spin)||1,axis=[spin[0]/len,spin[1]/len],rate=(.5+rnd()*1.3)*(rnd()<.5?-1:1);
     // hanging slabs lean into the hole
@@ -213,11 +217,12 @@ export function rift(u){
   const gone=(x,z)=>{let best=null,d=1e9;for(const c of near(x,z)){const e=(c.x-x)**2+(c.z-z)**2;if(e<d){d=e;best=c;}}return best?.falls;};
   const bins=new Map();
   for(const c of cells){const k=Math.floor(c.x)+','+Math.floor(c.z);if(!bins.has(k))bins.set(k,[]);bins.get(k).push(c);}
-  function near(x,z){const out=[];for(let i=-1;i<=1;i++)for(let j=-1;j<=1;j++)out.push(...bins.get((Math.floor(x)+i)+','+(Math.floor(z)+j))||[]);return out;}
+  const around=new Map();
+  function near(x,z){const u=Math.floor(x),v=Math.floor(z),k=u*4096+v;let out=around.get(k);if(!out){out=[];for(let i=-1;i<=1;i++)for(let j=-1;j<=1;j++)out.push(...bins.get((u+i)+','+(v+j))||[]);around.set(k,out);}return out;}
   const nx=250,nz=64,x0=-15,x1=16.4,z0=9.35,z1=15.75,open=new Uint8Array((nx+1)*(nz+1)),lava={pos:[],away:[]},index=[];
-  for(let j=0;j<=nz;j++)for(let i=0;i<=nx;i++)open[j*(nx+1)+i]=gone(lerp(x0,x1,i/nx),lerp(z0,z1,j/nz))?1:0;
+  for(let j=0;j<=nz;j++,await idle())for(let i=0;i<=nx;i++)open[j*(nx+1)+i]=gone(lerp(x0,x1,i/nx),lerp(z0,z1,j/nz))?1:0;
   const dx=(x1-x0)/nx,dz=(z1-z0)/nz,R=13;
-  for(let j=0;j<=nz;j++)for(let i=0;i<=nx;i++){
+  for(let j=0;j<=nz;j++,await idle())for(let i=0;i<=nx;i++){
     const me=open[j*(nx+1)+i];let d=R*dx;
     for(let b=-R;b<=R;b++)for(let a=-R;a<=R;a++){
       const p=i+a,q=j+b;if(p<0||q<0||p>nx||q>nz)continue;
@@ -226,6 +231,7 @@ export function rift(u){
     lava.pos.push(lerp(x0,x1,i/nx),0,lerp(z0,z1,j/nz));lava.away.push(me?-d:d);
     if(i<nx&&j<nz){const k=j*(nx+1)+i;index.push(k,k+nx+1,k+1,k+1,k+nx+1,k+nx+2);}
   }
+  await idle();
   const lavaGeo=geo({position:[lava.pos,3],away:[lava.away,1]});lavaGeo.setIndex(index);
   const melt=new T.Mesh(lavaGeo,new T.ShaderMaterial({uniforms,side:T.DoubleSide,
     vertexShader:`attribute float away;uniform vec2 quakeHeat;uniform float quakeTime;varying vec3 site;varying float edge;

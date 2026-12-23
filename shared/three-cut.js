@@ -160,7 +160,9 @@ function centered(camera,view){
 }
 
 let file=null;   // both rooms are in it
-export function roomCut(root,room,url,lost,prime,wide){
+// hold: true while the room is taken apart (the cataclysm): its parts are compared with the file only when it is whole.
+export function roomCut(root,room,url,lost,prime,wide,hold){
+  const whole=async()=>{while(hold?.()&&!lost())await new Promise(r=>setTimeout(r,1000));};
   const swaps=[];
   let on=false,state='loading',mode=0,view=null,wideState=wide?'loading':'off';
   // Mode 1 is the resting room. Mode 2 is Blizzard and its fades: the drifts rise, so they stay whole and hide nothing.
@@ -184,6 +186,7 @@ export function roomCut(root,room,url,lost,prime,wide){
     while(!wide.sized()){await new Promise(r=>setTimeout(r,200));if(lost())return;}
     if(![1920,2560].includes(wide.canvas.width)||wide.canvas.height!==wide.canvas.width*9/16)return;
     const file=await wide.read();
+    await whole();
     if(!file||lost())return;
     const {head,bits}=file,{width:w,height:h}=wide.canvas;
     const data=head[room][w];
@@ -235,6 +238,7 @@ export function roomCut(root,room,url,lost,prime,wide){
     const data=await file,size=new DataView(data).getUint32(0,true);
     const {version,[room]:meshes}=JSON.parse(new TextDecoder().decode(new Uint8Array(data,4,size))),bits=new Uint8Array(data,4+size);
     if(version!==2)throw Error('version '+version);
+    await whole();
     root.updateMatrixWorld(true);
     const list=candidates(root,room),byKey=new Map(meshes.map(m=>[m.key,m]));
     const pairs=list.map(o=>[o,byKey.get(signature(o,root)),o.userData.fullGeometry||o.geometry]);

@@ -168,7 +168,7 @@ export async function hallRuins({root,idle}){
     else{for(const r of rest)r.o.geometry=r.full;crown.scale.setScalar(1);crown.rotation.set(0,0,0);crown.position.set(16.8,.52,.55);crown.updateMatrixWorld(true);home.attach(tree);curtain.visible=true;}
   }
   root.add(group);group.updateMatrixWorld(true);
-  return {group,apart,
+  return {group,apart,swaps:rest.map(r=>[r.o,r.rest]),
     beams(list){const n=Math.min(MAX,list.length);for(let i=0;i<n;i++){const [x,y,z,tx,ty,tz,p,w]=list[i];from.setXYZW(i,x,y,z,p);to.setXYZW(i,tx,ty,tz,w);}from.needsUpdate=to.needsUpdate=true;bg.instanceCount=n;},
     step(m){
       const t=m.t,wreck=m.wreck;

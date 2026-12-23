@@ -372,7 +372,7 @@ export async function ruins({root,u,idle}){
     }
   }
   apart(true);apart(false);
-  return {group,apart,lane:groups.lane.children,
+  return {group,apart,lane:groups.lane.children,swaps:rest.map(r=>[r.o,r.rest]),
     step(m){
       const t=m.t,wreck=m.wreck;
       group.visible=wreck;apart(wreck&&t>.5);

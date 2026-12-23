@@ -908,7 +908,12 @@ export async function createThreeWorld({canvas,q,fail,art,shots,traffic,sirens,w
   // The lobby draws into HDR. Warming the screen variants instead makes
   // the first HDR draw link the same materials again, one at a time.
   if(!aud)prepare?.(lights);
-  const quake=lights&&q.get('cataclysm')!=='0'?cataclysm({lobbyRoot,lights,warm:async root=>{if(pass.warm)await pass.warm(scene,camera,root);},
+  const quake=lights&&q.get('cataclysm')!=='0'?cataclysm({lobbyRoot,lights,warm:async(root,swaps=[])=>{   // compiled and uploaded piece by piece while the room is on screen
+      if(!pass.warm)return;
+      await pass.warm(scene,camera,root);
+      const parts=[];root.traverse(o=>{if(o.isMesh)parts.push(o);});
+      await prime([...parts,...swaps],30000);
+    },
     hall:()=>flight?.hallReady&&audRoot.getObjectByName('audRoot')||null}):null;
   const park=!aud&&q.get('carwarm')!=='0'?driveTraffic?.showcase?.():null;   // ?carwarm=0 = off
   if(!aud&&pass.warm)await pass.warm(scene,camera,lobbyRoot);
@@ -1008,17 +1013,17 @@ export async function createThreeWorld({canvas,q,fail,art,shots,traffic,sirens,w
     if(lost)return;
     const wide=q.get('lod')==='0'||q.get('view')==='free'?null:
       {canvas,sized:()=>sized,read:wideFile(renderer,new URL('shared/room-wide.bin',document.baseURI))};
-    cuts.lobby=roomCut(lobbyRoot,'lobby',url,()=>lost,prime,wide);
+    cuts.lobby=roomCut(lobbyRoot,'lobby',url,()=>lost,prime,wide,()=>quake?.active);
     while(!lost&&flight&&!flight.hallReady)await later();
     await hallWarm;
     const room=audRoot.getObjectByName('RoomCamera');
     if(lost||!room||!flight)return;
     audRoot.updateMatrixWorld(true);
     axes.aud=room.matrixWorld.clone();
-    cuts.aud=roomCut(audRoot,'aud',url,()=>lost,prime,wide);
+    cuts.aud=roomCut(audRoot,'aud',url,()=>lost,prime,wide,()=>quake?.active);
     // City view's module builds its index in the background once it is mounted.
     while(!lost&&!lobbyRoot.userData.cityCut)await later();
-    if(!lost)cuts.city=roomCut(lobbyRoot,'city',url,()=>lost,prime);
+    if(!lost)cuts.city=roomCut(lobbyRoot,'city',url,()=>lost,prime,null,()=>quake?.active);
   })();
   // The flight's own data waits for all of that: its trimmed corridor builds on the hall's final geometry.
   if(flight)(async()=>{
@@ -1100,12 +1105,12 @@ export async function createThreeWorld({canvas,q,fail,art,shots,traffic,sirens,w
     lights?.update(t,camera);
     // Both every frame: around the doorway a flight draws both rooms, from a camera that turns.
     const still=!!flight&&!flight.direction&&!flight.approach;
-    const front=still&&flight.part==='lobby'&&along(camera,axes.lobby),near=front&&cam.z>=.995&&!quake?.active,far=front&&!controls.manual&&cam.z<.6;
+    const front=still&&flight.part==='lobby'&&along(camera,axes.lobby),near=front&&cam.z>=.995&&!quake?.active,far=front&&!controls.manual&&cam.z<.6&&!quake?.active;
     if(!near)cuts.lobby?.set(false);
     cuts.city?.set(far);
     // snow.update runs below. Use this frame's weather weight, including the first frame of a fade.
     if(near)cuts.lobby?.set(true,controls.manual?null:camera,weather.weights?.[6]);
-    cuts.aud?.set(still&&flight.part==='aud'&&along(camera,axes.aud),camera);
+    cuts.aud?.set(still&&flight.part==='aud'&&along(camera,axes.aud)&&!quake?.active,camera);
     if(flight?.inHall){
       settle();
       cuts.aud?.settle(false);

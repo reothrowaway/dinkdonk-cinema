@@ -169,33 +169,33 @@ export function cataclysm({lobbyRoot,lights,warm,hall}){
   function make(){
     return making??=(async()=>{
       const {rift:create}=await import('./three-rift.js');
-      const r=create(u);
-      lobbyRoot.traverse(o=>{
-        if(!o.isMesh)return;
+      let from=performance.now();
+      const idle=async()=>{if(performance.now()-from<5)return;await new Promise(n=>requestAnimationFrame(n));from=performance.now();};
+      const r=await create(u,idle),ground=[];
+      lobbyRoot.traverse(o=>{if(o.isMesh)ground.push(o);});
+      for(const o of ground){
         if(/^Walk_/.test(o.name)||/^Walk_/.test(o.parent?.name||''))holed(o,1);
         const loose=o.geometry.attributes.loose;
-        if(loose){const p=o.geometry.attributes.position;for(let i=0;i<p.count;i++)loose.array[i]=r.leaves(p.getX(i),p.getZ(i));loose.needsUpdate=true;
+        if(loose){const p=o.geometry.attributes.position;for(let i=0;i<p.count;i++){loose.array[i]=r.leaves(p.getX(i),p.getZ(i));if(!(i&1023))await idle();}loose.needsUpdate=true;
           // a second index without the snow that spans two slabs: it breaks there once the road goes
           const ix=o.geometry.index.array,keep=[];for(let i=0;i<ix.length;i+=3)if(loose.array[ix[i]]===loose.array[ix[i+1]]&&loose.array[ix[i]]===loose.array[ix[i+2]])keep.push(ix[i],ix[i+1],ix[i+2]);
-          const g=new T.BufferGeometry();for(const [k,a] of Object.entries(o.geometry.attributes))g.setAttribute(k,a);g.setIndex(new T.BufferAttribute(new Uint32Array(keep),1));banks.push({o,whole:o.geometry,broken:g});}
-      });
+          const g=new T.BufferGeometry();for(const [k,a] of Object.entries(o.geometry.attributes))g.setAttribute(k,a);g.setIndex(new T.BufferAttribute(new Uint32Array(keep),1));banks.push({o,whole:o.geometry,broken:g});await idle();}
+      }
       r.group.visible=false;
       const {embers}=await import('./three-embers.js'),a=embers(u);
       r.group.add(a.group);
-      const ground=r.step;r.step=m=>{ground(m);a.step(m);};
+      const street=r.step;r.step=m=>{street(m);a.step(m);};
       lobbyRoot.add(r.group);
-      await warm(r.group);
+      await warm(r.group,banks.map(b=>[b.o,b.broken]));
       rift=r;
       // The rest takes longer: thousands of triangles are looked through, a little each frame.
-      let from=performance.now();
-      const idle=async()=>{if(performance.now()-from<5)return;await new Promise(n=>requestAnimationFrame(n));from=performance.now();};
       const {ruins}=await import('./three-ruins.js');
       const w=await ruins({root:lobbyRoot,u,idle});
       w.group.visible=false;
       for(const o of w.lane)holed(o,1);
       lobbyRoot.traverse(o=>{if(o.isMesh&&!/^Cataclysm/.test(o.name)&&!/^Walk_/.test(o.name)&&!/^Walk_/.test(o.parent?.name||''))holed(o,o.parent?.name==='Static'&&o.material.name==='doors-22-solid'?3:2);});
       lobbyRoot.add(w.group);
-      await warm(w.group);
+      await warm(w.group,w.swaps);
       wreck=w;
       // The auditorium, once it has its own materials.
       let aud;
@@ -204,7 +204,7 @@ export function cataclysm({lobbyRoot,lights,warm,hall}){
       const h=await hallRuins({root:aud,idle});
       h.group.visible=false;
       aud.traverse(o=>{if(o.isMesh&&!/^Cataclysm/.test(o.name)&&o.name!=='Screen')holed(o,2);});
-      await warm(h.group);
+      await warm(h.group,h.swaps);
       house=h;
     })().catch(e=>{console.error('[cataclysm]',e);});
   }
