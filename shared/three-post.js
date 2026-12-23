@@ -67,71 +67,21 @@ export function roomPass(renderer,agx=null,lights=null){
     }`
   });
   glare.add(new T.Mesh(new T.PlaneGeometry(2,2),blurMaterial));
-  // The full-resolution core is black everywhere but within a few pixels of a lit lamp. Find the tiles of 16 x 16 pixels
-  // that hold one, add their neighbours (the four passes reach 6 pixels) and blur only those: the same pixels for a
-  // fraction of the work (perf, 23 Dec 2026; ?glowtiles=0 = the whole screen as before).
-  const TILE=16,tiled=query.get('glowtiles')!=='0';
-  const small=()=>new T.WebGLRenderTarget(1,1,{depthBuffer:false,minFilter:T.NearestFilter,magFilter:T.NearestFilter});
-  const lamps=small(),near=small(),find=new T.Scene();
-  const finder=new T.ShaderMaterial({depthTest:false,depthWrite:false,toneMapped:false,
-   uniforms:{image:{value:null},spread:{value:false}},
-   vertexShader:'void main(){gl_Position=vec4(position.xy,0.,1.);}',
-   fragmentShader:`uniform sampler2D image;
-    uniform bool spread;
-    void main(){
-     ivec2 at=ivec2(gl_FragCoord.xy),end=textureSize(image,0)-1;
-     bool lit=false;
-     if(spread){
-      for(int i=0;i<9;i++)lit=lit||texelFetch(image,clamp(at+ivec2(i%3-1,i/3-1),ivec2(0),end),0).r>.5;
-     }else for(int i=0;i<${TILE*TILE};i++){
-      vec4 c=texelFetch(image,min(at*${TILE}+ivec2(i%${TILE},i/${TILE}),end),0);
-      // (the threshold in blurMaterial: nothing below this gets through)
-      if(c.a>1.&&max(c.r,max(c.g,c.b))>1.45){lit=true;break;}
-     }
-     gl_FragColor=vec4(lit?1.:0.);
-    }`});
-  find.add(new T.Mesh(new T.PlaneGeometry(2,2),finder));
-  const spots=new T.InstancedBufferGeometry().copy(new T.PlaneGeometry(1,1));
-  const spotMaterial=new T.ShaderMaterial({depthTest:false,depthWrite:false,toneMapped:false,
-   uniforms:{...blurMaterial.uniforms,near:{value:near.texture},size:{value:new T.Vector2()}},
-   vertexShader:`uniform sampler2D near;
-    uniform vec2 size;
-    varying vec2 coord;
-    void main(){
-     int across=textureSize(near,0).x;
-     ivec2 tile=ivec2(gl_InstanceID%across,gl_InstanceID/across);
-     coord=(vec2(tile)+position.xy+.5)*${TILE}./size;
-     gl_Position=texelFetch(near,tile,0).r>.5?vec4(coord*2.-1.,0.,1.):vec4(2.,2.,2.,1.);
-    }`,
-   fragmentShader:blurMaterial.fragmentShader});
-  const spotScene=new T.Scene(),spotMesh=new T.Mesh(spots,spotMaterial);
-  spotMesh.frustumCulled=false;spotScene.add(spotMesh);
-  function findLamps(w,h){
-    const across=Math.ceil(w/TILE),up=Math.ceil(h/TILE);
-    lamps.setSize(across,up);near.setSize(across,up);
-    spots.instanceCount=across*up;spotMaterial.uniforms.size.value.set(w,h);
-    finder.uniforms.image.value=source;finder.uniforms.spread.value=false;
-    renderer.setRenderTarget(lamps);renderer.render(find,flat);
-    finder.uniforms.image.value=lamps.texture;finder.uniforms.spread.value=true;
-    renderer.setRenderTarget(near);renderer.render(find,flat);
-  }
   function blur(){
     const {width:w,height:h}=hdr;
     const hw=halfGlow?Math.max(1,w>>1):w,hh=halfGlow?Math.max(1,h>>1):h;
     core.setSize(w,h);ping.setSize(w,h);pongF.setSize(w,h);pingH.setSize(hw,hh);pong.setSize(hw,hh);
     const u=blurMaterial.uniforms;
-    if(tiled)findLamps(w,h);
     for(const radius of [1,2,4,8,16,32]){
-      const what=tiled&&radius<4?spotScene:glare;
       // (stepUV is in texture coordinates, so the tap spacing on screen is the same at either size)
       const across=radius<4?ping:pingH;
       u.image.value=radius===1?source:radius===2?pongF.texture:radius===4?core.texture:pong.texture;
       u.threshold.value=radius===1;
       u.stepUV.value.set(radius/w,0);
-      renderer.setRenderTarget(across);renderer.render(what,flat);
+      renderer.setRenderTarget(across);renderer.render(glare,flat);
       u.image.value=across.texture;u.threshold.value=false;
       u.stepUV.value.set(0,radius/h);
-      renderer.setRenderTarget(radius===1?pongF:radius===2?core:pong);renderer.render(what,flat);
+      renderer.setRenderTarget(radius===1?pongF:radius===2?core:pong);renderer.render(glare,flat);
     }
   }
 
