@@ -298,8 +298,11 @@ function createRoom({ file = null, layoutFile = null, emoteNames = () => new Set
 
   // the camera on the cinema screen holds it: Film's push in, or the panel's Camera: Push to the screen (shot 'screen')
   const holdsScreen = (show) => show.shot === 'screen' || (show.phase === 'film' && show.shot === 'push');
+  // While it happens the lobby's camera stays wide (the page holds its own director too).
+  const quaking = () => { const c = quake(); return !!c && !c.repair && Date.now() - c.at < 96000; };
   function wantFollow(page) {
     const d = state.pages[page].director;
+    if (page === 'lobby' && quaking()) return false;
     if (d.wantNext) { d.wantNext = false; return true; }
     if (!d.on || Date.now() < d.nextAt) return false;
     // the auditorium's film push-in holds the screen: no automatic follows meanwhile
@@ -314,6 +317,7 @@ function createRoom({ file = null, layoutFile = null, emoteNames = () => new Set
   const VOTE_RE = /vote/i;
   function voteFollow(page, text) {
     const d = state.pages[page].director;
+    if (page === 'lobby' && quaking()) return false;
     if (!d.on || !can(page, 'vote') || !VOTE_RE.test(String(text || ''))) return false;
     const show = state.pages.auditorium.show;
     if (page === 'auditorium' && holdsScreen(show)) return false;
@@ -331,6 +335,7 @@ function createRoom({ file = null, layoutFile = null, emoteNames = () => new Set
   let peekFor = 0;
   function peek(force = null) {
     const d = state.pages.lobby.director;
+    if (!force && quaking()) return false;
     if (!force && (!d.on || !can('lobby', 'peek') || Date.now() < d.nextAt || peekFor === d.nextAt)) return false;
     peekFor = d.nextAt;
     if (!force && Math.random() > PEEK.P) return false;
@@ -350,6 +355,7 @@ function createRoom({ file = null, layoutFile = null, emoteNames = () => new Set
   function stallGag(force = false) {
     const L = state.pages.lobby;
     const d = L.director;
+    if (!force && quake()) return false;
     if (!force && (subs.lobby.get(lead.lobby)?.caps.has('timedstall') || !d.on || !can('lobby', 'gag') || Date.now() < gagAt || Date.now() < d.nextAt - d.every * 1000 * 0.6)) return false;
     const free = L.roster.filter((e) => GAG.FREE.has(e.place));
     if (free.length < (force ? 2 : 6)) { if (!force) gagAt = Date.now() + 60000; return false; }

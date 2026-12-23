@@ -1,7 +1,7 @@
 // The rift in the street (queue 140): one break pattern (Voronoi cells, fixed seed) makes the cracks before, the slabs that
 // drop, the edge, the rock walls below and the way the lava spreads, so every step grows out of the one before.
 import * as T from 'three';
-import {quakeShader,quakeUniforms} from './three-cataclysm.js';
+import {quakeShader,quakeUniforms,veil} from './three-cataclysm.js';
 
 let seed=140;
 const rnd=()=>{seed=(seed*1664525+1013904223)>>>0;return seed/4294967296;};
@@ -286,7 +286,7 @@ export async function rift(u,idle=async()=>{}){
     const from=Math.min(Math.abs(mz-middle(mx))/1.3,3),road=mz>10.62&&mz<13.5,both=c.falls&&to.falls,rim=c.falls!==to.falls;
     // on the road nearly every joint, on the sidewalks a few that run away from it
     if(!(both?rnd()<.62:rim?rnd()<.8:rnd()<(road?.5:.34-.09*from)))continue;
-    const when=8.3+from*2.6+Math.max(0,Math.abs(mx-1.5)-2)*.42+rnd()*1.6+(both||rim?0:3),wide=(both?.052:rim?.060:.032)*(1-.18*from)*(.7+.6*rnd());
+    const when=8.3+from*2.6+Math.max(0,Math.abs(mx-1.5)-2)*.42+rnd()*1.6+(both||rim?0:3),wide=(both?.072:rim?.080:.042)*(1-.18*from)*(.7+.6*rnd());
     const line=jag(a,b,7,.075);
     for(let s=0;s<line.length-1;s++){
       const p=line[s],q=line[s+1],ex=q[0]-p[0],ez=q[1]-p[1],l=Math.hypot(ex,ez)||1,sx=-ez/l,sz=ex/l;
@@ -296,7 +296,7 @@ export async function rift(u,idle=async()=>{}){
       for(const [v,sd,ww,tt] of P){push(crack.pos,v[0],0,v[1]);push(crack.side,sx*sd*ww,sz*sd*ww,sd);crack.when.push(tt);}
     }
   }
-  const cracks=new T.Mesh(geo({position:[crack.pos,3],side:[crack.side,3],when:[crack.when,1]}),new T.ShaderMaterial({uniforms,transparent:true,depthWrite:false,side:T.DoubleSide,
+  const cracks=new T.Mesh(geo({position:[crack.pos,3],side:[crack.side,3],when:[crack.when,1]}),new T.ShaderMaterial({uniforms,transparent:true,...veil,depthWrite:false,side:T.DoubleSide,
     stencilWrite:true,stencilRef:1,stencilFuncMask:1,stencilFunc:T.NotEqualStencilFunc,polygonOffset:true,polygonOffsetFactor:-2,polygonOffsetUnits:-8,
     vertexShader:`attribute vec3 side;attribute float when;uniform float quakeTime;varying float across,grown;varying vec3 site;
       void main(){grown=clamp((quakeTime-when)*1.1,0.,1.);across=side.z;

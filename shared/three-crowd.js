@@ -6,6 +6,7 @@ import {floor} from './three-model.js';
 import {faceBank} from './three-faces.js';
 import {createLobbyAtlas} from './gl-lobby-emotes.js';
 import {createScenery,prepareScenery} from './three-scenery.js';
+import {dusk} from './three-cataclysm.js';
 
 // Fetch and decode while the HDR programs compile. No GL calls or atlas
 // writes until createLobbyWorld owns the context again.
@@ -117,11 +118,11 @@ export async function createLobbyWorld({room,art,world,lights,attach,held,grip,f
         if(layer.y>2.5&&distance(p,vec3(5.65,.75,3.53))<.55)lit=vec3(1.);   // the TV has its own battery (or doesn't care)
         else if(layer.y>10.5)lit=vec3(mains);   // glows (3 + the eight moving textures)
         else{
-          float front=house?1.:smoothstep(11.6,9.,p.z)*step(-.3,p.x)*step(p.x,13.6);
+          float front=house?1.:(1.-smoothstep(9.,11.6,p.z))*step(-.3,p.x)*step(p.x,13.6);
           vec3 dark=vec3(.20,.25,.40)*(house?.72:1.25)+quakeMix.y*front*mix(vec3(.42,.16,.12),vec3(.60,.34,.27),house?1.:.6);   // (own colors first: a red room, not pink people)
           float d=abs(p.z-12.),rise=clamp((quakeRise.x+2.)*.5,0.,1.);
           dark+=quakeMix.z*vec3(1.,.36,.09)*exp(-max(0.,d-1.3)*.62)*mix(.38,.85,rise)*(.93+.07*sin(quakeRise.y*6.+p.x*2.))*(house?.3:1.);
-          lit=mix(dark,vec3(1.),mains);
+          lit=mix(dark,vec3(1.),mains)*quakeMix.x;
         }
       }
       if(words>0&&(layer.y<0.||layer.w==2.||(layer.y>2.5&&layer.x>8.))!=(words==2))gl_Position=vec4(2.,2.,2.,1.);
@@ -801,7 +802,7 @@ export async function createLobbyWorld({room,art,world,lights,attach,held,grip,f
     gl.uniform1i(travelling,away);
     gl.uniform1f(blizzard,hall?0:room.blizzard);
     {const q=!hall&&room.quake?.active&&room.lights.uniforms;
-    if(q){gl.uniform4fv(quakePower,q.quakePower.value.toArray());gl.uniform3f(quakeMix,1,q.quakeRed.value,q.quakeHeat.value.x);gl.uniform2f(quakeRise,q.quakeHeat.value.y,q.quakeTime.value);}
+    if(q){gl.uniform4fv(quakePower,q.quakePower.value.toArray());gl.uniform3f(quakeMix,dusk.value,q.quakeRed.value,q.quakeHeat.value.x);gl.uniform2f(quakeRise,q.quakeHeat.value.y,q.quakeTime.value);}
     else gl.uniform3f(quakeMix,0,0,0);}
     gl.uniform1f(exposure,away?Math.min(1,2**route.stops):1);
     if(!hall)repack(actors,cam);

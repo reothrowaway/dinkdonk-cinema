@@ -151,9 +151,11 @@ export function vehicles(scene,models,traffic,sirens,groundHeight,lights){
         if(s>0){
           const e=1-Math.exp(-s*2.1),wob=Math.exp(-s*.9)*Math.sin(s*7.5);
           let pitch=0,roll=0,y=0,x=0,z=0;
-          if(v.fall.end==='nose'){pitch=-1.02*e+.05*wob;y=-.62*e;roll=.16*e;x=.18*e;z=.12*e;
+          // (every hard jolt lets it slip a little deeper between the ledge and the wall)
+          const slip=[36,41,46.5,55].reduce((n,at)=>n+T.MathUtils.smoothstep(road.quakeTime.value,at,at+.5),0);
+          if(v.fall.end==='nose'){pitch=-1.02*e+.05*wob-.035*slip+.010*Math.sin(s*1.3)*e;y=-.70*e-.055*slip;roll=.16*e+.03*slip;x=.18*e+.02*slip;z=.12*e;
             pitch+=(.60)*melt;y+=.40*melt-.10*Math.min(1,late/160);roll+=.12*melt;}
-          else if(v.fall.end==='hang'){pitch=-.36*e+.035*wob+.012*Math.sin(s*1.7);y=-.13*e;roll=-.07*e;x=.10*e;
+          else if(v.fall.end==='hang'){pitch=-.36*e+.035*wob+.012*Math.sin(s*1.7)-.05*slip;y=-.15*e-.045*slip;roll=-.07*e-.03*slip;x=.10*e+.03*slip;
             pitch-=.05*melt;y-=.12*melt+.10*Math.min(1,late/160);}
           else{const f=Math.max(0,s-.25);y=-.05*Math.min(1,s*3)-2.9*f*f;pitch=-.9*Math.min(1.4,f*1.3);roll=.5*f*v.sign;root.visible=y>-2.4;}
           root.position.x+=v.sign*x;root.position.y+=y;root.position.z+=z;

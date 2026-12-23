@@ -1,4 +1,5 @@
 import * as T from 'three';
+import {dusk} from './three-cataclysm.js';
 
 // Resolve the HDR scene and its depth before drawing display-referred cards.
 export function roomPass(renderer,agx=null,lights=null){
@@ -9,7 +10,7 @@ export function roomPass(renderer,agx=null,lights=null){
   }
   // Gather only the model's light. The screen-space pass has no reference inputs.
   const hdr=new T.WebGLRenderTarget(1920,1080,{type:T.HalfFloatType,samples:4,
-   depthTexture:Object.assign(new T.DepthTexture(1920,1080),{type:T.UnsignedInt248Type,format:T.DepthStencilFormat}),stencilBuffer:true,   // (stencil: the cataclysm's holes)
+   depthTexture:Object.assign(new T.DepthTexture(1920,1080),{type:T.UnsignedInt248Type,format:T.DepthStencilFormat}),stencilBuffer:true,resolveStencilBuffer:false,   // (stencil: the cataclysm's holes, never read afterwards: resolving it goes through the CPU on D3D)
    generateMipmaps:true,minFilter:T.LinearMipmapLinearFilter});
   const post=new T.Scene(),flat=new T.OrthographicCamera(-1,1,1,-1,0,1);
   // The six separable passes double their tap spacing and retain the compact filament core.
@@ -88,7 +89,7 @@ export function roomPass(renderer,agx=null,lights=null){
   const grade=new T.ShaderMaterial({
    depthFunc:T.AlwaysDepth,depthWrite:true,
    uniforms:{house:{value:false},agx:{value:agx},lobby:{value:false},core:{value:core.texture},halo:{value:pong.texture},src:{value:hdr.texture},bg:{value:new T.Color()},strength:{value:.26},
-    depthMap:{value:hdr.depthTexture},inv:{value:new T.Matrix4()},occlusion:{value:1},haze:{value:1},toHall:{value:0},
+    depthMap:{value:hdr.depthTexture},inv:{value:new T.Matrix4()},occlusion:{value:1},haze:{value:1},toHall:{value:0},dusk,
     wallMotion:{value:0},viewToHall:{value:new T.Matrix4()}},
    vertexShader:`varying vec2 coord;
    void main(){coord=uv;gl_Position=vec4(position.xy,0.,1.);}`,
@@ -97,7 +98,7 @@ export function roomPass(renderer,agx=null,lights=null){
    uniform bool lobby,house;
    uniform vec3 bg;
    uniform float strength;
-   uniform float occlusion,haze,wallMotion,toHall;
+   uniform float occlusion,haze,wallMotion,toHall,dusk;
    uniform mat4 viewToHall;
    uniform sampler2D depthMap;
    uniform mat4 inv;
@@ -257,7 +258,7 @@ export function roomPass(renderer,agx=null,lights=null){
       // of the old broad fill for bounce on the fabrics.
       glow=.36*glow+texture2D(core,coord).rgb*2.35+texture2D(halo,coord).rgb*.53;
     }
-    gl_FragColor=vec4(pixel.rgb+glow*strength,1.);
+    gl_FragColor=vec4((pixel.rgb+glow*strength)*dusk,1.);
     if(lobby){
      // Blender 5.2.3 display transform sampled on a 64^3 RGB lattice.
      // Each blue slice occupies 64 rows. Interpolate between adjacent slices.

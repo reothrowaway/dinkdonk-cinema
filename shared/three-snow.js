@@ -291,7 +291,9 @@ function packedSnow(lights,wind){
         color+=vec3(1.05,1.19,1.56)*smoothstep(.21,.56,veil);
         // (stairwell: the subway entrance's opening, three-props.js; no storm snow lies across the steps)
         if(cover<=0.||site.x>stairwell.x&&site.x<stairwell.y&&site.z>stairwell.z&&site.z<stairwell.w)discard;
-        gl_FragColor=vec4(color*${LIT},blizzard*cover);
+        vec3 shown=color*${LIT};
+        if(quake>0.)shown=quakeLight(shown,vec3(.60,.65,.75),site,parallelView);
+        gl_FragColor=vec4(shown,blizzard*cover);
       }`
   }));
   road.name='BlizzardRoad';

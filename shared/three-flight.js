@@ -1,6 +1,7 @@
 import * as T from 'three';
 import {retryAsset} from './three-materials.js';
 import {houseScreen} from './three-preshow.js';
+import {hallQuake,hallShader} from './three-cataclysm.js';
 
 // A and B now identify camera spans, never additional room models.
 // The two resident rooms are already registered in the production world.
@@ -110,13 +111,13 @@ function lining(root,panels,down){
   const lining=new T.Group();
   lining.name='Corridor lining';
   const surface=new T.ShaderMaterial({
-    uniforms:{down},side:T.DoubleSide,
+    uniforms:{...hallQuake,down},side:T.DoubleSide,
     vertexShader:`varying vec3 site;
       void main(){
         site=position;
         gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);
       }`,
-    fragmentShader:`varying vec3 site;
+    fragmentShader:hallShader+`varying vec3 site;
       uniform float down;
       void main(){
         // The room side of the hallway is open in the auditorium's own view, so these walls only exist for the flight. They
@@ -138,6 +139,7 @@ function lining(root,panels,down){
         float grain=fract(52.982*fract(dot(gl_FragCoord.xy,vec2(.06711,.00584))));
         vec3 light=vec3(.055,.058,.050)*(1.-.7*down)+lamp*vec3(1.,.80,.50)*mix(.62,.20,down);
         gl_FragColor=vec4(base*light*(.94+.12*grain)*(.72+.28*corner)*(.55+.45*smoothstep(0.,.22,edge)),1.);
+        if(quake>0.)gl_FragColor.rgb=hallLight(gl_FragColor.rgb,base,site);
       }`
   });
   for(const [x,y,z,X,Y,Z] of panels){
@@ -240,7 +242,7 @@ function rigDoors(lobby,hall,split,treeFade,joined){
     backing.visible=!(row>bothFrom&&row<bothTo);
     slits.visible=!backing.visible;
     shell.visible=!partA;
-    for(const prop of winter)prop.visible=partA;
+    for(const prop of winter)prop.visible=partA&&!lobby.userData.wrecked;   // (the snowman fell in, Santa has left)
     // Ease the fir and its glows out at the lens, before the camera
     // passes inside the branches. Bring it back only once behind us.
     treeFade.value=1-T.MathUtils.smoothstep(row,716,744)+T.MathUtils.smoothstep(row,806,820);

@@ -42,7 +42,7 @@ export function moment(event, now) {
   }
   if (!mended && t > 1.5 && t < TIMES.jolt) shake += .10 * ramp(t, 1.5, 7);   // felt before it is seen
   // the ground never quite rests until it is over, and grumbles now and then after that
-  if (!mended && t > TIMES.jolt) shake += t < TIMES.calm ? .11 : .025;
+  if (!mended && t > TIMES.jolt && t < TIMES.calm) shake += .11;   // (then still, so that a room nobody moves in can rest)
   if (!mended && t > TIMES.calm) { const k = Math.floor(t / 47), at = k * 47 + hash(k) * 30, x = (t - at) / 2.2; if (x > 0 && x < 1) shake += .28 * Math.sin(x * Math.PI); }
   if (r >= 0 && !mended) shake += .35 * Math.sin(clamp(r / TIMES.swap) * Math.PI);
   m.shake = shake;
@@ -53,6 +53,7 @@ export function moment(event, now) {
   m.lava = mended ? 0 : ramp(t, TIMES.lava, TIMES.lavaDone);
   m.heat = mended ? 0 : ramp(t, TIMES.open + 1, TIMES.opened + 1);
   m.smoke = mended ? 0 : ramp(t, TIMES.open + 3, TIMES.lava);
+  m.dusk = r < 0 ? 1 : 1 - .965 * ramp(r, .2, 1.15) * (1 - ramp(r, 2.15, 2.9));   // Repair: even the lava's light goes, nothing is seen while things are put back
   m.alarm = !mended && t >= TIMES.red - .6 && r < 0;
   return m;
 }

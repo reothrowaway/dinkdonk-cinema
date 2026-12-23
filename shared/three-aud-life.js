@@ -4280,6 +4280,7 @@
     hall.cleaning = false;
     preshowEvents?.interrupt();
     houseOut = false;
+    quakeHall.guests.length = 0; quakeHall.sweeper = null; quakeHall.next = 0;   // (the refugees go with everybody else and come back in their places)
     show.fullAt = 0;   // a reset also sweeps the litter (the room does the same)
     director.wantNext = false;
     endFollow();
@@ -4497,7 +4498,7 @@
         jannies: L ? { area: janArea(), setting: JAN_AREA, duty: dutyActive(), count: [...jannies.values()].filter((j) => !j.leaving).length } : null,
         director: { on: director.on, every: director.every, zoom: director.zoom, wantNext: director.wantNext,
           following: f?.w.nick || null, nextIn: Math.max(0, Math.round((director.next - performance.now()) / 1000)) },
-        chatters: [...walkers.values()].map((w) => ({ nick: w.nick, emote: w.emName, status: statusOf(w), followed: f?.w === w }))
+        chatters: [...walkers.values()].filter((w) => !String(w.key).startsWith('#quake-')).map((w) => ({ nick: w.nick, emote: w.emName, status: statusOf(w), followed: f?.w === w }))
           .concat(arrivals.map((m) => ({ nick: m.nick, emote: m.emote, status: 'waiting outside', followed: false }))) };
       // Do not write the default Seating phase over a saved Film record
       // while the first room snapshot is still in transit.
@@ -5121,7 +5122,7 @@
       under.home = [slides.parentNode, slides.nextSibling];
       $('stage').prepend(under);
       under.append(slides);
-      slides.style.boxShadow = '0 0 0 6px #08090b';
+      slides.style.boxShadow = '0 0 0 60px #08090b';   // (the opening in the canvas shakes over it: no gap may show)
     } else if (!on && under) {
       under.home[0].insertBefore(slides, under.home[1]?.parentNode === under.home[0] ? under.home[1] : null);
       under.remove();
@@ -5162,7 +5163,11 @@
         if (H.sweeper) { crewSet.delete(H.sweeper); removeWalker(H.sweeper); H.sweeper = null; }
         H.guests.length = 0;
         slidesUnder(false);
-        for (const w of walkers.values()) if (w.quakePhone) { w.quakePhone = false; w.phone?.classList.remove('on'); w.phoneT = rand(20, 60); }
+        for (const w of walkers.values()) if (w.quakePhone) {
+          w.quakePhone = false; w.phone?.classList.remove('on'); w.phoneT = rand(20, 60);
+          if (w.quakeOwnPhone && !w.checkPhone) { w.phone?.remove(); w.phone = null; w.texting = false; }   // (it was only for the light)
+          w.quakeOwnPhone = false;
+        }
         quakeParent()?.__threeRoom?.quake?.hall?.beams([]);
       }
       return;
@@ -5173,7 +5178,7 @@
     if (m.t > 8.1 && !H.jumped) { H.jumped = true; if (m.t < 14) for (const w of walkers.values()) if (w.sitting) setTimeout(() => { if (walkers.get(w.key) === w) { w.bounce = 1; w.dozing && doze(w, false); } }, Math.random() * 1600); }
     if (m.t > 31.5 && !H.lights) {   // the lamps are gone: every second one looks for the light in their pocket
       H.lights = true;
-      for (const w of walkers.values()) if (w.sitting && !w.crew && Math.random() < 0.42) { w.phone ||= w.bod.appendChild(h('div', 'phone')); w.phone.classList.add('on'); w.phoneT = rand(50, 240); w.quakePhone = true; placeItem(w); }
+      for (const w of walkers.values()) if (w.sitting && !w.crew && Math.random() < 0.42) { w.quakeOwnPhone = !w.phone; w.phone ||= w.bod.appendChild(h('div', 'phone')); w.phone.classList.add('on'); w.phoneT = rand(50, 240); w.quakePhone = true; placeItem(w); }
     }
     if (m.shake > 0.45 && Math.random() < 0.12) { const all = [...walkers.values()].filter((w) => w.sitting || w.quakeStands), w = all[Math.floor(Math.random() * all.length)]; if (w && !(w.bounce > 0)) w.bounce = 1; }
     if (L && m.t > 40) {
@@ -5185,11 +5190,11 @@
       }
     }
     // the lights: each points somewhere in the room and wanders; what they hit is for three-hall-quake.js
-    const beams = [];
+    const beams = [], time = Math.min(m.t, 150) * 1000;   // (after a while they hold still, and the parked room may rest)
     for (const w of H.guests) if (w.light && w.alpha > 0.5) {
-      w.aim += Math.sin(now / 1000 * w.sweep + w.phase) * 0.012;
+      if (m.t < 150) w.aim += Math.sin(now / 1000 * w.sweep + w.phase) * 0.012;
       const x = w.pos[0], z = w.pos[1], y = 0.33 + 0.42, far = 1.5 + 0.9 * (0.5 + 0.5 * Math.sin(w.phase * 3)), a = w.aim;
-      beams.push([x + 0.16 * Math.cos(a), y, z + 0.16 * Math.sin(a), x + far * Math.cos(a), Math.max(0.36, y - 0.18 + 0.55 * Math.sin(w.phase * 5 + now / 2600 * w.sweep)), Math.max(0.12, z + far * Math.sin(a)), w.alpha, 0.36]);
+      beams.push([x + 0.16 * Math.cos(a), y, z + 0.16 * Math.sin(a), x + far * Math.cos(a), Math.max(0.36, y - 0.18 + 0.55 * Math.sin(w.phase * 5 + time / 2600 * w.sweep)), Math.max(0.12, z + far * Math.sin(a)), w.alpha, 0.36]);
     }
     // and some of the seated ones shine theirs over the rows in front
     let lit = 0;
@@ -5197,10 +5202,12 @@
       if (lit >= 16) break;
       if (!w.quakePhone || !w.sitting || w.crew || w.alpha < 0.5) continue;
       lit++;
-      const z = w.pos[1], y = (z < 5.9 ? 0.6 : 0.98 + 0.1089 * Math.floor((z - 5.9) / 0.7)) + 0.5, a = -1.57 + 0.9 * Math.sin(now / 1000 * 0.31 + w.phase * 4), far = 1.3 + 0.5 * Math.sin(w.phase * 3);
-      beams.push([w.pos[0], y, z - 0.1, w.pos[0] + far * Math.cos(a), y + 0.25 + 0.4 * Math.sin(now / 2300 + w.phase * 5), Math.max(0.12, z + far * Math.sin(a)), 0.42 * w.alpha, 0.30]);
+      const z = w.pos[1], y = (z < 5.9 ? 0.6 : 0.98 + 0.1089 * Math.floor((z - 5.9) / 0.7)) + 0.5, a = -1.57 + 0.9 * Math.sin(time / 1000 * 0.31 + w.phase * 4), far = 1.3 + 0.5 * Math.sin(w.phase * 3);
+      beams.push([w.pos[0], y, z - 0.1, w.pos[0] + far * Math.cos(a), y + 0.25 + 0.4 * Math.sin(time / 2300 + w.phase * 5), Math.max(0.12, z + far * Math.sin(a)), 0.42 * w.alpha, 0.30]);
     }
-    quakeParent()?.__threeRoom?.quake?.hall?.beams(beams);
+    const key = m.t > 150 ? beams.map((b) => b.map((v) => v.toFixed(2)).join()).join(';') : null;
+    if (!key || key !== H.beamKey) quakeParent()?.__threeRoom?.quake?.hall?.beams(beams);
+    H.beamKey = key;
     const k = quakeParent()?.__quakeTremor?.(m, QUAKE_SHAKE_HALL * (filmOnScreen() ? 0.4 : 0.8)) || [0, 0];
     H.shift = k;
   }

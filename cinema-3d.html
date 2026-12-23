@@ -2477,7 +2477,7 @@
   }
   function waitBus(w) {
     // art without a bus: they walk off along the sidewalk instead of waiting at the shelter for good
-    if (!VEH?.bus?.['+u']) { w.plan = [{ to: [-7, w.v] }, { call: (x) => { x.alphaT = 0; dropBubble(x); } }, { alpha: 0 }, { call: (x) => { leftRoom(x); removeWalker(x); } }]; return; }
+    if (!VEH?.bus?.['+u'] || quakeNow) { w.plan = [{ to: [-7, w.v] }, { call: (x) => { x.alphaT = 0; dropBubble(x); } }, { alpha: 0 }, { call: (x) => { leftRoom(x); removeWalker(x); } }]; return; }
     if (!activeBus()) nextBus = Math.min(nextBus, performance.now() + rand(6000, 14000));
     w.waitingBus = true;   // the bus waits for them (stepTraffic): they only board the frame after the last rider is off
     w.plan = [{ until: () => { const b = activeBus(); return !!b && b.state === 'stopped' && !b.riders.size; } }, { call: boardBus }];
@@ -2683,7 +2683,7 @@
     // is on its way or still at the stop, or calls one (goldRide). While no bus can be had (one is just leaving, the
     // lane is not clear) it waits out of sight at the stop. The follow starts with the ride, so the camera comes in
     // with the bus, and it replaces whatever the director was looking at. ?goldbus=0: arrives like everyone else.
-    const goldBus = GOLD_BUS && w.gold && !!VEH;
+    const goldBus = GOLD_BUS && w.gold && !!VEH && !quakeNow;
     const ride = goldBus ? goldRide() : pickRide();
     const board = (ride) => {
       // arrives by bus / taxi: hidden until the vehicle has stopped, then steps out of its door
@@ -9013,7 +9013,7 @@ void main() {
       case 'cataclysm': quakeSet(ev); break;
       case 'follow': if (!director.spot && !director.follow?.reedu) followSomeone(key); break;   // the room's director waits while the camera is on the poll (or a reeducation)
       case 'reeducate': reeducate(key, typeof ev.to === 'string' ? ev.to : null); break;   // the panel's Reeducate, on every screen
-      case 'peek': startPeek(String(ev.spot || '')); break;   // the room's director: a look at something, max 7 s
+      case 'peek': if (!(quakeNow?.wreck && quakeNow.t < 96)) startPeek(String(ev.spot || '')); break;   // the room's director: a look at something, max 7 s
       case 'gag':
         if (ev.kind === 'stall' && (!ev.from || ev.from !== Cinema.room.id)) {
           if (lobbyEvents) void lobbyEvents.play('restroom-gag', ev).catch(console.error);
@@ -9057,7 +9057,7 @@ void main() {
     openEvents();
     // the panel's Run event line: what is playing, the requested cue, and in plain words why a cue is still waiting
     const PHASE_NAMES = { seating: 'Seating', dim: 'Pre-show', film: 'Film', up: 'After the film' };
-    const BLOCK_WHY = { 'room loading': 'the lobby is still loading', 'director follow': 'the camera is following someone',
+    const BLOCK_WHY = { cataclysm: 'the cataclysm is on (press Repair everything first)', 'room loading': 'the lobby is still loading', 'director follow': 'the camera is following someone',
       'director spot': 'the camera is zoomed in on a spot or the poll screen', 'director next': 'the camera is waiting to follow the next arrival',
       'restroom gag': 'the restroom gag is playing', fight: 'a fight is playing', 'poll open': 'the poll screen is open' };
     const eventShowState = (st) => {
@@ -9132,7 +9132,8 @@ void main() {
     }
     for (const v of [...traffic]) {
       if (v.open) v.open = false;
-      if (v.fall) { v.lightMode = 'brake'; v.signalling = true; if (v.quakeEnd !== 'nose' && v.quakeEnd !== 'hang' && m.t - v.fall.at > 5) removeVehicle(v); continue; }
+      if (v.fall) { const dead = m.t > 31 + (v.quakeEnd === 'nose' ? 3 : 0) && !(m.t < 44 && Math.sin(m.t * 7) > 0.93); v.lightMode = dead ? 'off' : 'brake'; v.signalling = !dead;   // the batteries give up
+        if (v.quakeEnd !== 'nose' && v.quakeEnd !== 'hang' && m.t - v.fall.at > 5) removeVehicle(v); continue; }
       const jolt = m.t >= 8;
       let target = jolt ? 0 : v.cruise;
       if (v.quakeAt != null) { const d = (v.quakeAt - v.u) * v.sign; target = d <= 0.02 ? 0 : Math.min(v.cruise, Math.max(0.5, d * 2.2)); if (d <= 0.02) v.cur = 0; }
@@ -9188,8 +9189,8 @@ void main() {
       return [wait, ...insideSteps(w), { to: [9.5 + (nickRoll(w, 6) - 0.5), 8.55] }, { to: [9.5 + (nickRoll(w, 7) - 0.5), 9.55] }, { to: [x, 9.95] }, { call: () => cry(w, 1) }, { wait: 0.9 + 1.4 * nickRoll(w, 13) },
         { call: () => cry(w, 2) }, { to: [9.5 + (nickRoll(w, 14) - 0.5), 9.6] }, { to: [9.5 + (nickRoll(w, 15) - 0.5) * 0.9, 8.5] }, ...mill(2), ...huddle];
     }
-    if (r < 0.52) return [wait, { call: () => cry(w) }, ...insideSteps(w), ...mill(1), { to: GATE_OUT }, { call: (x) => { x.room = Math.floor(nickRoll(x, 2) * 3); x.plan.unshift(...doorSteps(x)); } }];   // into the auditorium
-    if (r < 0.72) {
+    if (r < 0.60) return [wait, { call: () => cry(w) }, ...insideSteps(w), ...(r < 0.48 ? [] : mill(1)), { to: GATE_OUT }, { call: (x) => { x.room = Math.floor(nickRoll(x, 2) * 3); x.plan.unshift(...doorSteps(x)); } }];   // into the auditorium
+    if (r < 0.76) {
       const at = QUAKE_HIDE[Math.floor(nickRoll(w, 33) * QUAKE_HIDE.length)];
       return [wait, { call: () => cry(w) }, ...insideSteps(w), { to: [at[0] + (nickRoll(w, 34) - 0.5) * 0.3, at[1]] }, { call: (x) => { x.cower = true; } }, { until: panicLeft }, { call: (x) => { x.cower = false; } }];
     }
@@ -9232,7 +9233,7 @@ void main() {
     if (!wreck) {   // everything back
       quakeActors.on = false;
       if (XA.snow) { XA.snow.key = null; for (const el of Object.values(XA.snow.els)) el.style.visibility = 'hidden'; XA.snow.state = 'up'; xaShow(XA.snow, 'up'); xaPlace(XA.snow.el, XA.snow.spec, XA.snow.x, XA.snow.y); XA.snow.shadow.style.visibility = ''; }
-      if (XA.roof) { for (const d of XA.roof.deer) { xaPlace(d.el, d.spec, d.home[0], d.home[1]); d.el.style.visibility = ''; } const S = XA.roof.santa; if (S) { S.el.style.visibility = ''; santaAt(S, S.d); S.shadow.style.visibility = ''; } for (const s of XA.shadows) if (s.quakeHid) { s.quakeHid = false; s.el.style.visibility = ''; } }
+      if (XA.roof) { for (const d of XA.roof.deer) { xaPlace(d.el, d.spec, d.home[0], d.home[1]); d.el.style.visibility = ''; } const S = XA.roof.santa; if (S) { S.state = 'idle'; S.t = 0; S.hold = rand(6, 14); S.quakeFrom = null; santaSheet(S, 'idle'); santaAt(S, 0); S.el.style.visibility = ''; S.shadow.style.visibility = ''; } for (const s of XA.shadows) if (s.quakeHid) { s.quakeHid = false; s.el.style.visibility = ''; } }
       for (const i of XA.ice?.list || []) if (i.el) i.el.style.visibility = '';
       return;
     }
@@ -9263,10 +9264,20 @@ void main() {
     if (R?.santa && m.t < 12) { R.santa.quakeFrom = null; R.santa.el.style.visibility = ''; }
     if (m.t > 8.4) for (const i of XA.ice?.list || []) if (i.el) i.el.style.visibility = 'hidden';
   }
+  // over: back to what a cinema evening is for, by the light of the emergency lamps
+  function quakeRelease() {
+    for (const w of figures) {
+      w.quakeFroze = false; w.cower = false;
+      if (!w.quakeRole) continue;
+      w.quakeRole = false; w.hurry = false;
+      if (w.removing || w.entering || w.gone) continue;
+      w.plan = [{ wait: 1 + 14 * nickRoll(w, 23) }, ...insideSteps(w), { call: (x) => { giveStub(x); afterTicket(x); } }];
+    }
+  }
   function stepQuake(dt) {
     const m = quakeNow;
-    if (!m) {
-      if (quakeWas) { quakeWas = false; quakePanicking = false; quakeCars.sent = {}; for (const w of figures) w.cower = false; }
+    if (!m) {   // (also straight out of the panic: a tab that slept through the repair)
+      if (quakeWas) { quakeWas = false; quakePanicking = false; quakeCars.sent = {}; quakeRelease(); }
       return;
     }
     if (!quakeWas) { quakeWas = true; lobbyEvents?.interrupt('cataclysm'); director.wantNext = false; director.spot = null; endFollow(); }
@@ -9286,12 +9297,7 @@ void main() {
       freeFromLife(w);
       w.plan = quakePlan(w, m.t);
     }
-    if (quakePanicking && !panic) for (const w of figures) if (w.quakeRole) {
-      // over: back to what a cinema evening is for, by the light of the emergency lamps
-      w.quakeRole = false; w.hurry = false; w.cower = false; w.quakeFroze = false;
-      if (w.removing || w.entering || w.gone) continue;
-      w.plan = [{ wait: 1 + 14 * nickRoll(w, 23) }, ...insideSteps(w), { call: (x) => { giveStub(x); afterTicket(x); } }];
-    }
+    if (quakePanicking && !panic) quakeRelease();
     quakePanicking = panic;
     const k = tremor?.(m, QUAKE_SHAKE) || [0, 0];
     quakeShift = [k[0] / cam.z, k[1] / cam.z];
@@ -11004,7 +11010,7 @@ void main() {
       };
       lobbyEvents = createLobbyEvents({
         world, project: P, toScreen, depth, walkers, incidents, readHouse, preview: q.get('event'), timed, enabled: timedEventsEnabled,
-        blocked: lobbyBlock = label => onAir('lobby') || (!lobbyReady ? 'room loading' : director.follow && !incidents[label]?.ownsFollow?.() ? 'director follow' : director.spot ? 'director spot' :
+        blocked: lobbyBlock = label => onAir('lobby') || (quakeNow ? 'cataclysm' : !lobbyReady ? 'room loading' : director.follow && !incidents[label]?.ownsFollow?.() ? 'director follow' : director.spot ? 'director spot' :
           director.wantNext ? 'director next' : gag && label !== 'restroom-gag' ? 'restroom gag' : fight && label !== 'yee-vs-pepe' ? 'fight' : POLLSCREEN && pollScreen.open ? 'poll open' : null),
         anchors: () => ({
           injectChatterMessage,

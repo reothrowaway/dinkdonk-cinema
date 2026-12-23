@@ -1121,6 +1121,7 @@ export async function createThreeWorld({canvas,q,fail,art,shots,traffic,sirens,w
     }
     const approach=flight?.approach;
     const opacity=approach||controls.manual?1:cam.mqa??1;
+    quake?.view(flight?.direction?flight.row||0:0,opacity);
     live(t,h,opacity,approach);
     ghost=null;
     if(marqueeGhost){
