@@ -155,7 +155,7 @@ export function cataclysm({lobbyRoot,lights,warm,hall}){
   // The ground leaves out the pixels of the rift's mask (stencil bit 1). Set around each draw: the materials are shared.
   const holed=(o,bit)=>{
     const before=o.onBeforeRender,after=o.onAfterRender;
-    o.onBeforeRender=(...a)=>{before.apply(o,a);if(!on)return;const m=o.material;m.stencilWrite=true;m.stencilRef=bit;m.stencilFuncMask=bit;m.stencilWriteMask=0;m.stencilFunc=T.NotEqualStencilFunc;};
+    o.onBeforeRender=(...a)=>{before.apply(o,a);if(!on)return;const m=o.material;m.stencilWrite=true;m.stencilRef=0;m.stencilFuncMask=bit;m.stencilWriteMask=0;m.stencilFunc=T.EqualStencilFunc;};
     o.onAfterRender=(...a)=>{after.apply(o,a);o.material.stencilWrite=false;};
   };
   let making=null;
@@ -183,7 +183,7 @@ export function cataclysm({lobbyRoot,lights,warm,hall}){
       const {ruins}=await import('./three-ruins.js');
       const w=await ruins({root:lobbyRoot,u,idle});
       w.group.visible=false;
-      lobbyRoot.traverse(o=>{if(o.isMesh&&!/^Cataclysm/.test(o.name)&&!/^Walk_/.test(o.name)&&!/^Walk_/.test(o.parent?.name||''))holed(o,2);});
+      lobbyRoot.traverse(o=>{if(o.isMesh&&!/^Cataclysm/.test(o.name)&&!/^Walk_/.test(o.name)&&!/^Walk_/.test(o.parent?.name||''))holed(o,o.parent?.name==='Static'&&o.material.name==='doors-22-solid'?3:2);});
       lobbyRoot.add(w.group);
       await warm(w.group);
       wreck=w;

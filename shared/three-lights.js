@@ -699,7 +699,7 @@ export function driftMaterial(lights){
         }
         // what lies on a slab goes down with it (three-rift.js)
         sunk=0.;
-        if(quake>0.&&loose>0.){float s=max(0.,quakeTime-loose);sunk=.045*min(s*3.,1.)+(s>.55?2.6*(s-.55)*(s-.55):0.);point.y-=sunk;}
+        if(quake>0.&&loose>0.){float s=max(0.,quakeTime-loose);sunk=.11*(1.-exp(-s*7.))+(s>.42?1.75*(s-.42)*(s-.42):0.);point.y-=sunk;}
         gl_Position=projectionMatrix*modelViewMatrix*vec4(point,1.);
       }`,
     fragmentShader:nightShader+`

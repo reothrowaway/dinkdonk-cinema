@@ -12,13 +12,16 @@ export function embers(u){
   // a: x y z start | b: drift x, rise, drift z, life | c: size from, size to, kind, end
   const put=(s,at,start,move,life,size,kind,end=1e9)=>{s.a.push(...at,start);s.b.push(...move,life);s.c.push(size[0],size[1],kind,end);};
   // kinds soft: 0 white steam, 1 dark smoke, 2 plaster dust, 3 powder snow   hot: 0 fire, 1 spark that flies, 2 electric spark
-  for(let i=0;i<34;i++){const x=span(-6,12.4),z=middle(x)+span(-1.2,1.2);for(let k=0;k<4;k++)put(soft,[x+span(-.03,.03),.02,z],span(8.8,15.5)+k*.35,[span(-.05,.12),span(.9,1.7),0],span(1.2,2.),[.045,span(.2,.36)],0,span(26,34));}
+  for(let i=0;i<34;i++){const x=span(-6,12.4),z=middle(x)+span(-1.2,1.2);for(let k=0;k<4;k++)put(soft,[x+span(-.03,.03),.02,z],span(8.8,15.5)+k*.35,[span(-.05,.12),span(.9,1.7),0],span(1.2,2.),[.045,span(.2,.36)],0,span(18.6,21.5));}
   for(let i=0;i<120;i++){const x=span(-7,12.8),z=middle(x)+span(-.9,.7);put(soft,[x,span(-1.5,-.5),z],span(19,27)+Math.max(0,x+4)*.2,[span(.05,.5),span(1.3,2.6),span(-.3,.1)],span(3.2,5.6),[span(.18,.3),span(.6,1.15)],1);}
   for(let i=0;i<60;i++){const x=span(-9,-3.2),z=span(10.6,13.2);put(soft,[x,span(-.3,.1),z],span(53,62),[span(.2,.8),span(2.6,4.4),span(-.5,.1)],span(4.5,7.5),[span(.3,.5),span(1.1,1.9)],1);}
   const burst=(x,z,y,rx,rz,t,n,kind=2)=>{for(let i=0;i<n;i++)put(soft,[x+span(-rx,rx),y+span(0,.5),z+span(-rz,rz)],t+rnd()*1.1,[span(-.5,.5),span(.15,.7),span(-.1,.7)],span(2.2,4.2),[span(.14,.3),span(.5,1.)],kind,t+4.6);};
   burst(-1.7,9.0,.9,1.4,.4,36.4,34);burst(-2.7,5.2,3.4,1.2,1.4,37.2,30);burst(-2.6,.6,3.4,1.1,1.1,41.3,26);burst(15.7,.3,1.,1.1,.4,41.7,26);burst(19.8,6.4,2.,1.1,.6,46.9,30);burst(1.3,9.9,.4,1.5,.3,37.0,20);
   burst(9.,1.,.1,.9,.4,42.8,14);burst(9.,5.4,.2,.7,.5,48.3,14);burst(8.,.3,2.9,4.6,.2,18.6,16);burst(8.,.3,2.9,4.6,.2,36.3,16);
   for(let i=0;i<150;i++){const k=i%4;put(soft,k===0?[span(.2,12.8),3.3,.25]:k===1?[span(7.3,11.8),2.7,10.4]:k===2?[span(-6,-.4),3.1,9.2]:[span(3.6,12.8),5.6,-.4],span(8.2,15),[span(-.1,.1),span(-1.2,-.5),span(.05,.25)],span(1.1,2.2),[.12,span(.35,.75)],3,18);}
+  // the road breaking: a wall of dust runs along with it, chips of asphalt jump out of the joint
+  for(let i=0;i<110;i++){const x=span(-7,13),t=18.25+Math.max(0,(x+6)/19)*2.5+rnd()*1.7;put(soft,[x,.03,middle(x)+span(-1.3,1.3)],t,[span(-.2,.5),span(.6,1.5),span(-.35,.35)],span(1.3,2.7),[span(.12,.22),span(.55,1.05)],2,t+1.2);}
+  for(let i=0;i<150;i++){const x=span(-7,13),t=18.2+Math.max(0,(x+6)/19)*2.5+rnd()*1.3;put(hot,[x,.03,middle(x)+span(-1.2,1.2)],t,[span(-.8,.8),span(1.3,3.),span(-.7,.7)],span(.8,1.3),[span(.018,.05),.018],3,t+.2);}
   // fire at the curbs once the lava reaches them, out of the rift before
   for(let i=0;i<130;i++){const x=span(-7,12.6),near=rnd()<.6,z=near?10.62+span(-.05,.12):13.5+span(-.1,.1);put(hot,[x,.03,z],span(61,72),[span(-.05,.08),span(.35,.8),0],span(.45,.95),[span(.10,.17),.02],0);}
   for(let i=0;i<80;i++){const x=span(-6.5,12.6);put(hot,[x,span(-1.6,-.6),middle(x)+span(-.9,.9)],span(20,30),[span(-.3,.5),span(1.6,3.4),span(-.4,.3)],span(1.4,3.2),[.018,.006],1);}
@@ -41,12 +44,12 @@ export function embers(u){
           p.x+=(h1(id+turn*1.7)-.5)*.35*step(turn,1e6)*step(.5,turn);
           float k=age*b.w;
           ${name==='soft'?'p+=vec3(b.x*k,b.y*(1.-exp(-k*.85))/.85,b.z*k);p.x+=.10*sin(k*1.7+id)*k;':
-            'if(kind==2.){p+=vec3(b.x,0.,b.z)*k;p.y+=b.y*k-2.9*k*k;}else{p+=b.xyz*k;p.x+=.12*sin(k*4.+id)*k;}'}
+            'if(kind>=2.){p+=vec3(b.x,0.,b.z)*k;p.y+=b.y*k-2.9*k*k;}else{p+=b.xyz*k;p.x+=.12*sin(k*4.+id)*k;}'}
           float size=mix(c.x,c.y,${name==='soft'?'sqrt(age)':'age'});
           vec3 right=vec3(viewMatrix[0][0],viewMatrix[1][0],viewMatrix[2][0]),up=vec3(viewMatrix[0][1],viewMatrix[1][1],viewMatrix[2][1]);
           float w=mine*6.28+age*(mine-.5)*2.2,cs=${name==='soft'?'cos(w)':'1.'},sn=${name==='soft'?'sin(w)':'0.'};
           vec2 q=mat2(cs,-sn,sn,cs)*position.xy;st=position.xy;
-          ${name==='soft'?'':'if(kind==0.)q.y=q.y*1.9+.9;if(kind==2.)q.y*=2.2;'}
+          ${name==='soft'?'if(kind==0.)q=position.xy*vec2(.62,2.3);':'if(kind==0.)q.y=q.y*1.9+.9;if(kind==2.)q.y*=2.2;if(kind==3.)q*=.7+.6*mine;'}
           site=p+(right*q.x+up*q.y)*size;
           gl_Position=off?vec4(2.,2.,2.,1.):projectionMatrix*viewMatrix*vec4(site,1.);
         }`,
@@ -64,8 +67,8 @@ export function embers(u){
     float up=site.y-quakeHeat.y,glow=quakeHeat.x*exp(-max(up,0.)*.85);
     float day=quakePower.z;
     vec3 col;float dense;
-    if(kind==0.){col=vec3(.16,.19,.26)+vec3(.34,.25,.16)*day;dense=.62;}
-    else if(kind==1.){col=vec3(.011,.011,.015)+vec3(.05,.045,.045)*day*.5+vec3(.55,.075,.004)*glow*(.35+.65*f);dense=.80;}
+    if(kind==0.){col=vec3(.13,.16,.23)+vec3(.30,.24,.17)*day;dense=.26;}
+    else if(kind==1.){col=vec3(.011,.011,.015)+vec3(.05,.045,.045)*day*.3+vec3(.55,.075,.004)*glow*(.35+.65*f);dense=mix(.80,.42,day);}
     else if(kind==2.){col=vec3(.075,.074,.085)+vec3(.20,.14,.09)*day+vec3(.20,.05,.01)*glow;dense=.72;}
     else{col=vec3(.22,.27,.38)+vec3(.42,.36,.32)*day;dense=.55;}
     gl_FragColor=vec4(col*(.75+.5*f),a*dense);`,'soft',8);
@@ -76,7 +79,8 @@ export function embers(u){
       float f=n(vec2(st.x*2.3+mine*30.,st.y*1.6-age*3.4+mine*11.)),body=1.-smoothstep(.15,.95,abs(st.x)*(1.15+.9*max(0.,st.y))+max(0.,st.y)*.55+.7*(.5-f));
       a=body*smoothstep(0.,.15,age)*(1.-age);col=mix(vec3(1.25,.16,.006),vec3(1.7,.72,.08),smoothstep(.35,.9,body*f*1.6))*1.1;
     }else if(kind==1.){a=smoothstep(1.,.1,r)*(1.-age)*step(.25,fract(mine*7.+age*5.));col=vec3(3.2,.85,.08)*quakeHeat.x;}
-    else{a=smoothstep(1.,.05,r)*(1.-age);col=mix(vec3(5.,6.2,8.),vec3(6.,2.6,.5),age);}
+    else if(kind==2.){a=smoothstep(1.,.05,r)*(1.-age);col=mix(vec3(5.,6.2,8.),vec3(6.,2.6,.5),age);}
+    else{a=step(abs(st.x)+abs(st.y)*.8,.8)*smoothstep(1.,.8,age);col=vec3(.10,.085,.07)*(.35+quakePower.z)+vec3(.18,.04,.004)*quakeHeat.x;}
     if(a<.004)discard;
     gl_FragColor=vec4(col*a,${'0.'});`,'hot',9);
   const group=new T.Group();group.name='Cataclysm air';group.add(cloud,fire);

@@ -42,7 +42,7 @@ function pattern(){
     const off=(c.z-middle(c.x))/Math.max(.01,half(c.x));
     c.falls=Math.abs(off)<1&&half(c.x)>.2&&c.z>10.6&&c.z<13.62;
     // it tears open from the café side towards the entrance, the middle first
-    c.at=c.falls?18.15+Math.max(0,(c.x+6)/19)*4.6+Math.abs(off)*1.9+rnd()*.9:0;
+    c.at=c.falls?18.15+Math.max(0,(c.x+6)/19)*2.5+Math.abs(off)*1.5+rnd()*.7:0;
     c.hangs=false;
   }
   const by=new Map(cells.map(c=>[c.n,c]));
@@ -84,7 +84,7 @@ export const eventLight=`
 `;
 // How a loose piece falls: held, sinking and tilting, then gone. Also used by the snowbanks lying on it.
 export const slabFall=`
- float slabDrop(float at,float t){float s=max(0.,t-at);return .045*min(s*3.,1.)+(s>.55?2.6*(s-.55)*(s-.55):0.);}
+ float slabDrop(float at,float t){float s=max(0.,t-at);return .11*(1.-exp(-s*7.))+(s>.42?1.75*(s-.42)*(s-.42):0.);}
 `;
 
 export function rift(u){
@@ -155,7 +155,7 @@ export function rift(u){
         vec3 axis=normalize(vec3(turn.x,0.,turn.y));
         float drop,angle;
         if(mid.w>.5){float e=1.-exp(-s*1.9);drop=.10*e+.02*sin(quakeTime*3.+mid.x)*exp(-s*.2);angle=(.30+.22*fract(mid.x*3.7))*e;}
-        else{drop=slabDrop(mid.z,quakeTime);angle=turn.z*(.10*min(s*2.,1.)+max(0.,s-.5)*1.1);}
+        else{drop=slabDrop(mid.z,quakeTime);angle=turn.z*(.17*(1.-exp(-s*6.))+max(0.,s-.42)*1.25);}
         vec3 p=roll(position,axis,angle);
         facing=roll(normal,axis,angle);face=kind;
         rest=vec3(position.x+mid.x,position.y,position.z+mid.y);
@@ -190,6 +190,7 @@ export function rift(u){
       varying vec3 site;
       void main(){
         vec3 n=normalize(cross(dFdx(site),dFdy(site)));
+        n=normalize(mix(n,vec3(-.12,.22,1.),.5));   // (the facets of the outline would show as curtains)
         float d=-site.y,g=qf(site*vec3(9.,13.,9.)),big=qf(site*vec3(2.3,4.1,2.3)+5.);
         // asphalt, its bed, gravel, brown earth, dark rock
         vec3 dye=d<.092?vec3(.06,.057,.06)*(.7+.7*g):d<.15?vec3(.30,.27,.235)*(.6+.8*g):
