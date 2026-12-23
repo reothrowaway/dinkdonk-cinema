@@ -6877,3 +6877,15 @@ screen door 1. He saw a drawing first, then said "You can start", and picked opt
 - Measured with real chat at 1 / 0.5 / 2: lobby 2.0 / 1.0 / 3.7 tiles per second, auditorium while everyone leaves 1.0 / 0.6 / 2.3 (stairs and waiting mixed in).
 - An empty crowd limit fell back to 14 on the page; now 40 like the default. Test read-outs: `__walkStats.who()`, `__audWalkStats.who()`.
 - Shipped to all four copies. Not tested: OBS.
+
+## 23 Dec 2026 - Claude: the lobby's resting shot draws only what shows
+
+- Owner: "queue up another perf optimization run, you know the drill, no changes in quality if possible"; after the summary and a picture check at 4x: "Ship it". Brief 139, numbers and dead ends in `NOTES-139-perf-round3.md`.
+- **Wide-shot lists across meshes** (`three-cut.js`, `room-wide.mjs`, `room-wide.bin`; `?lod=0` = off): at rest every triangle that some other still part certainly covers is left out. Lamps, plow drifts, door leaves and see-through
+  parts have lists too, each used only while it stands where it was measured. Blizzard has its own list.
+- **Room shaders** (`three-materials.js`): the lookup for packed maps only where a map is packed.
+- At 2560x1440, median GPU ms, old against new, two rounds: lobby Snow 9.00 / 8.78 -> 8.27 / 8.04, Blizzard 10.03 / 10.04 -> 9.32 / 9.54, auditorium close-up about 1 ms less. **Lobby at 30 fps: 18-19 -> 14 W.**
+- Checked on frozen frames with real chat: never more than one step of 255 apart, in as many pixels as two old drawings, in all weathers, wide, 3x, 4x, poll zoom, with a filter; four pixels at the neon sign flicker by up to 3 steps in
+  the old version as well. Doors, City view, the flight both ways. One independent code review, its one defect fixed. Web tests 8 of 8.
+- Shipped: main 88c69392 (backups/perf-round3-23dec/), hosted deployed and all 1,768 files match by SHA-256, zip rebuilt (sha256 d0b68744db8ad337...) and run from a fresh extraction, both rooms, seats filled, no errors.
+  18770 was off. Not tested: OBS, 4K output, a run of several hours. Timings taken during the zip check were about 1-2 ms higher in the zip and the normal copy alike: something else was using the graphics card.
