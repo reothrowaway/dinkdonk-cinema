@@ -23,7 +23,7 @@ export function candidates(root,room){
   const visit=o=>{
     if(!o.visible||o.isLight||LOOSE.test(o.name)||/-front$/.test(o.name))return;
     const m=o.material;
-    if(o.isMesh&&!o.isInstancedMesh&&o.geometry.index&&m.isShaderMaterial&&!m.transparent&&m.depthWrite&&m.defines?.[kind])list.push(o);
+    if(o.isMesh&&!o.isInstancedMesh&&(o.userData.fullGeometry||o.geometry).index&&m.isShaderMaterial&&!m.transparent&&m.depthWrite&&m.defines?.[kind])list.push(o);
     o.children.forEach(visit);
   };
   root.children.forEach(visit);
