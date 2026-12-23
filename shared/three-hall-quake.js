@@ -120,12 +120,12 @@ export async function hallRuins({root,idle}){
   const torn=new T.Mesh(geo({position:[K.built.crack.pos,3],side:[K.built.crack.side,2]}),lineMat(true));torn.name='Cataclysm screen cracks';torn.renderOrder=4;
   // dust: streams from the ceiling with every jolt, the cloud when the wall goes, and a haze that stays
   const d={a:[],b:[],c:[]},put=(x,y,z,t,mx,my,mz,life,s0,s1,kind,end)=>{d.a.push(x,y,z,t);d.b.push(mx,my,mz,life);d.c.push(s0,s1,kind,end);};
-  for(const t of [8.2,18.4,30.3,36.3,41.2,46.7,55.2,66.2])for(let i=0;i<16;i++)put(span(.8,16.5),6.7,span(.5,14),t+rnd()*2,0,span(1.1,1.9),0,span(1.5,2.1),.10,span(.24,.42),1,t+3.4);
+  for(const t of [8.2,18.4,30.3,36.3,41.2,46.7,55.2,66.2])for(let i=0;i<30;i++)put(span(.8,16.5),6.7,span(.5,14),t+rnd()*2.4,0,span(1.1,1.9),0,span(1.5,2.1),.10,span(.24,.46),1,t+3.9);
   for(let i=0;i<70;i++)put(span(.2,1.8),span(1.2,4.6),span(5.8,9.8),36.45+rnd()*.9,span(.4,2.3),span(-.42,.16),span(-.6,.5),span(2.4,4.6),span(.3,.5),span(1.1,2.2),0,39.2);
   for(let i=0;i<46;i++)put(span(1,16.4),span(.5,1.5),span(.5,4.6),span(37,42),span(-.10,.16),.03,span(-.05,.05),span(6,11),span(.7,1.),span(1.5,2.4),2,1e9);
   const dust=soft(u,d,`float r=length(st),f=.6*qn(vec3(st*2.2+mine*31.,1.))+.4*qn(vec3(st*5.1+mine*7.,age*2.));float a=(1.-smoothstep(.1,1.,r+.5*(.5-f)))*smoothstep(0.,.18,age)*(1.-age);
       vec3 c=vec3(.085,.078,.080)+vec3(.30,.20,.12)*quakePower.y+vec3(.115,.008,.006)*quakeRed*exp(-site.x*.16);
-      gl_FragColor=vec4(c,a*(kind==1.?.34:kind==0.?.46:.085));`,'hall dust',8);
+      gl_FragColor=vec4(c,a*(kind==1.?.50:kind==0.?.46:.085));`,'hall dust',8);
   // phone and flash lights: cones that the dust makes visible. The page says where (three-aud-life.js).
   const MAX=44,bg=new T.InstancedBufferGeometry();bg.setAttribute('position',new T.Float32BufferAttribute([0,-1,0,1,-1,0,1,1,0,0,1,0],3));bg.setIndex([0,1,2,0,2,3]);
   const from=new T.InstancedBufferAttribute(new Float32Array(MAX*4),4),to=new T.InstancedBufferAttribute(new Float32Array(MAX*4),4);from.setUsage(T.DynamicDrawUsage);to.setUsage(T.DynamicDrawUsage);
@@ -177,8 +177,9 @@ export async function hallRuins({root,idle}){
       const live=Math.min(1,m.shake),tremble=(k,a)=>a*live*Math.sin(t*k);
       maskMesh.visible=built.visible=t>20;
       curtain.visible=t<41.55;
-      const g=topple(t,36.6,.9);pivots.garland.position.y=5.-5.2*g+tremble(11,.03);pivots.garland.rotation.x=.06*g+tremble(9,.012);pivots.garland.visible=g<1;
-      const f=topple(t,46.9,1.5);crown.rotation.set(.02*f,0,.86*f+tremble(8,.02)*(1-f));crown.position.set(16.8-1.0*f,.52+.24*f,.55+.16*f);crown.scale.setScalar(1+.26*f);   // (it comes toward us)
+      const g=topple(t,36.6,.9);pivots.garland.position.y=5.-5.2*g+tremble(11,.03);pivots.garland.rotation.x=.06*g+tremble(9,.012);
+      const sway=m.sway*(.3+1.2*live)*(1-g);pivots.garland.rotation.z=.010*sway*Math.sin(t*2.9);pivots.garland.position.y+=.035*sway*Math.sin(t*3.7);pivots.garland.position.z=7+.10*sway*Math.sin(t*2.3);   // it swings along the wall long before it fallspivots.garland.visible=g<1;
+      const f=topple(t,46.9,1.5);crown.rotation.set(.02*f+.022*sway*Math.sin(t*3.1),0,.86*f+(tremble(8,.02)+.045*m.sway*(.3+live)*Math.sin(t*2.6))*(1-f));crown.position.set(16.8-1.0*f,.52+.24*f,.55+.16*f);crown.scale.setScalar(1+.26*f);   // (it comes toward us)
       // seat backs: one hangs backwards, one lies on its seat, one has come off altogether; the pair on the right is off its feet
       const part=(name,at,x,z,dy=0,dz=0)=>{const k=topple(t,at,.55),q=pivots[name],h=q.userData.home??=q.position.clone();q.rotation.set(x*k+tremble(17,.03)*(1-k),0,z*k);q.position.set(h.x,h.y+dy*k,h.z+dz*k);};
       part('seatA',36.9,1.75,.12);part('seatB',41.6,-1.05,-.10,.03);part('seatC',47.1,1.52,-.35,-.26,.42);part('seatD',41.9,.05,.17);

@@ -337,3 +337,100 @@ Add the refugees to this exact frame. Preserve the entire existing hall, cracked
 ```
 
 STATUS 140b · Nine concepts ready for review. No implementation or commit.
+
+## Round 3
+
+23 Dec 2026 · [Nine corrected PNGs](cataclysm140/round3/) · Local 3D build references
+
+I treated the specific L1 shelter request as the sole exception to copying L1. L6 and H1 are exact copies. The lobby chain starts at round 2 L1 and uses each corrected frame as the next edit target. H2 starts at round 2 H2 and feeds H3. The other round 2 frames supply the approved staging and the pixels outside each correction. I applied feathered masks at native resolution. Emote cutouts use whole-pixel offsets without scaling.
+
+| Frame | ImageGen passes | Pixels changed from round 2 | What changed and where the edit drifted |
+| --- | ---: | ---: | --- |
+| [L1](cataclysm140/round3/L1-first-jolt.png) | 2 | 39083 | Restored the shelter from the lobby reference. The first roof held its snow. The retry exposed dark metal and dropped a slab above the taxi. Only the shelter and falling snow changed. |
+| [L2](cataclysm140/round3/L2-street-opens.png) | 1 | 91681 | Kept the original running crowd, rift, cars, snowman, lights and subway. Took only the leaning shelter and airborne sleigh with its powder trail. The generated full frame had changed the subway and the rift. |
+| [L3](cataclysm140/round3/L3-lights-out.png) | 2 | 112460 | The first edit hid the snowman and filled in the entrance. Used its dark canopy detail, the retry’s right-facing group, glass and distant sleigh, and the original street. The group’s turn reads from the profiles and the empty stretch by the car. The small sleigh is easiest to see against the top edge. |
+| [L4](cataclysm140/round3/L4-neighbors-break.png) | 1 | 141121 | Took the low crushed roof, empty sky, helpers at the broken door, cleared panes, crowd behind the counter and three faces under it. Restored the original building damage, popcorn, tree and road around them. The helping hands are small at half size. |
+| [L5](cataclysm140/round3/L5-lava-rises.png) | 2 | 157128 | The first edit put fire in the doorway and moved the shelter. Used its retreating crowd and cleared floor only. A second edit of L4 cleared just the doorway. Reused the L4 roof, sky and cleared lower glass at the same coordinates. The original lava, curb and cars remain. |
+| [L6](cataclysm140/round3/L6-counter-close.png) | 0 | 0 | Unchanged copy, including the alert TV. |
+| [H1](cataclysm140/round3/H1-first-jolt.png) | 0 | 0 | Unchanged copy, including the unobstructed film. |
+| [H2](cataclysm140/round3/H2-damage.png) | 1 | 51956 | Took only the tipped four-seat assembly with its exposed feet at left and the damaged front row. Four backs have broken away from the silver uprights. Some loose cushions remain elsewhere. |
+| [H3](cataclysm140/round3/H3-refuge.png) | 1 | 84283 | The full edit lost the chair geometry and moved flashlights. Reused H2’s damaged row and four breaks. Replaced the arrival heads with 23 native-size cutouts, including six from L1 and six from the H2 audience. The rest came from the H3 edit. Restored the open door, janitor, seated crowd and haze from round 2, using small local beam patches near the new faces. Some cutouts have abrupt lower edges where the original seats cropped them. |
+
+### Checks
+
+I compared the sequence at half size and inspected local crops at full size or larger. Reloading all seven masked PNGs found zero changed pixels outside their masks. SHA-256 matched round 2 for both copies. Pixel comparisons between L4 and L5 matched across the crushed canopy sample. H2 and H3 matched in samples of the tilted row and each of the four snapped backs.
+
+H2 and H3 match their round 2 counterparts and one another in all 80,736 pixels of the same 348 × 232 film sample. The round 2 estimate of 7–8% decoration overlap still applies. The middle and subtitle area stay clear. These are still-image checks for owner review.
+
+### ImageGen prompts
+
+The first input in each pass is the edit target. The following text preceded every prompt.
+
+```text
+Precise local edit of the FIRST image. Single full-frame same-size 16:9 PNG at maximum resolution. Lock the camera, zoom, crop, orthographic projection and lighting pixel-for-pixel. Keep the miniature 3D cinema and flat pixel emote heads. No new text, labels, bubbles, humans, injury or UI. Do not repair or move any existing damage, cars, broken snow edges or decorations. Nothing outside the specified regions changes.
+```
+
+**L1 pass 1** · `round2/L1-first-jolt.png` · `base/LOBBY.png`
+
+```text
+Restore ONE missing small bus shelter in the first image using the second image as an exact shape and placement reference ONLY. It is RIGHT BEHIND THE YELLOW TAXI, beside the tiny white bus stop pole just LEFT of the cinema glass doors against the dark wall below the restroom stalls. The canopy spans x=240 to 460 around y=490 in the 1672px wide shot. As in image 2 it has a long slim rectangular flat roof parallel to the street, black narrow metal posts at each end, dark bench visible underneath, clear back. Existing white stop sign stays visible in front of the right support. Warm light under the canopy subtly silhouettes the dark bench. Roof still up, with a snow slab hanging off the leading edge and powder falling. Do not change the separate subway entrance on the extreme left. Do not restore snow on any other roof. Keep taxi and road cracks, steam, emotes, all lights and sign exactly as in image ONE.
+```
+
+**L1 pass 2** · `L1 pass 1`
+
+```text
+ONLY on the snow covered BUS SHELTER roof just ABOVE THE YELLOW TAXI, at x=260..455 and y=450..550, show the white snow sliding OFF. Make the left half of this little shelter roof BARE DARK METAL with a single big WHITE SNOW SLAB curling down and falling off it over its left end in a spray of white powder next to the thin black support post. Keep the bench clear and the white sign. No change anywhere else. Preserve cracks in road, falling snow elsewhere and taxi.
+```
+
+**L2 pass 1** · `round3/L1-first-jolt.png` · `round2/L2-street-opens.png`
+
+```text
+Advance image 1 to the exact moment in image 2: the cracks become that same long gaping rift, those cars nose down and the snowman tips, same people in Santa hats rushing in AND out, same flickering lights and sparks. Copy the timing and positions in image 2. TWO important differences. Keep the newly exposed dark-roofed BUS SHELTER LEFT of the glass entry, above the yellow taxi from image 1. Its snow has fallen off, black metal posts now lean visibly to the left 20 degrees, roof canted, but still STANDING on the near lip, dark bench and white pole sign. At TOP RIGHT over the neon panel Santa is now seated IN his red sleigh, taking off pulled by two airborne galloping reindeer, hooves high. Keep them entirely in frame against the blue above sign, separated from rooftop by a dramatic curling cloud of windblown white snow trailing behind the sleigh, flying up-left.
+```
+
+**L3 pass 1** · `round3/L2-street-opens.png` · `round2/L3-lights-out.png`
+
+```text
+Image 1 one second later. Power goes out, red emergency lights like image 2. Keep the rift, both cars, snowman, steam, same TILTED DARK BUS SHELTER AND BENCH near taxi, road damage exactly. Santa and BOTH reindeer are much higher and further away than in image 1, now a TINY silhouette in red and gold, a third of their previous width, very near the upper edge centered at x=1360 y=27 against blue. Whirl of powder dissipated. No Santa on roof. IMPORTANT: people on the sidewalk about-face and scramble back INTO THE LOBBY away from the rift. Clear the stretch of sidewalk next to the light car. A few turning faces in profile looking UP and RIGHT toward the glass doors, some seen from BEHIND (back of red hats WITH white pom-poms facing us) stampede tightly together through entry left of marquee, motion streaks trailing down toward the road. Flat varied emotes only, same size. No human bodies. Keep the marquee and facade absolutely fixed. Preserve the intact tree, nutcrackers, walls, roof, sign and neighbors from image 1.
+```
+
+**L3 pass 2** · `round3/L2-street-opens.png` · `round2/L3-lights-out.png`
+
+```text
+A moment after image 1, match lighting in image 2: power out and emergency lamps on. Keep EXACTLY same tilted bus shelter above taxi, tipped snowman, both cars, rift, broken street, building, tree, decorations, walls, lettering. Same glass doors. Make Santa sleigh and reindeer much smaller and higher in blue sky at very top. Change ONLY people at the glass doors along the pavement. THEY HAVE TURNED THEIR BACKS on the street and are FLEEING INTO THE LOBBY. Show 8 or 9 clearly defined emotes turned away, running into cinema with their backs to camera: large red Santa hats white pom poms, backs of differently colored heads, several seen in scared right-facing profile. Concentrate most of the crowd near the left entrance BETWEEN BUS STOP AND MARQUEE with only two people still going through the glass under the marquee. Just heads, no bodies. Do not blur. KEEP SEE THROUGH GLASS entryway and posts below the marquee, bright red floor seen through glass sliding doors unchanged. Do NOT remove the snowman or snow. All of the layout and existing damage must stay the same as image 1.
+```
+
+**L4 pass 1** · `round3/L3-lights-out.png` · `round2/L4-neighbors-break.png`
+
+```text
+Advance image 1 to the structural damage of reference 2. Existing rift, cars, broken street, snowman and power outage remain fixed. Copy the broken neighboring buildings, hanging sign, shattered glass, crooked posters, fallen nutcracker, tilted tree, spilled popcorn and dark red lighting EXACTLY from reference 2. ONLY THREE changes from reference 2:
+1. Santa, reindeer and sleigh completely GONE. Empty blue snowy rooftop above sign.
+2. The leaning dark bus shelter in image 1 above yellow taxi has COLLAPSED: black rectangular ribbed canopy fallen down diagonally DIRECTLY ONTO BENCH at knee height, mangled thin black poles bent out sideways, white stop sign tilted. Keep the low crushed structure plainly visible amid light rubble.
+3. People have MOVED INSIDE. Pavement EMPTY except at the doorway just LEFT of marquee, where a pair of scared Santa-hatted emotes on the inside reach tiny gloved hands out to PULL another emote across jagged broken glass at the threshold. Faces cluster on both sides of that doorway with visible helping hands. No people below marquee. A big crush of screaming varied flat pixel emote head cutouts huddles INSIDE on red floor in front of ticket booth and at back doors. A few green frogs and cat faces in Santa hats PEEK FROM UNDER the RIGHT END of the long concession counter hiding at floor level under the lip. No motion blur. Same scale as image 1. No bodies or humans.
+```
+
+**L5 pass 1** · `round3/L4-neighbors-break.png` · `round2/L5-lava-rises.png`
+
+```text
+Image 1 moments later. The lava rises just as in reference 2, both cars half submerged, smoke, crust and fire. Keep all of image 1's damage exactly: shattered glass and door frames, cracked neighboring ruins, sagging sign, EMPTY sky, crushed bus shelter, snowman, tilted tree, cracks, nutcracker on floor, popcorn. The crowd retreats DEEP inside, the pavement along the ENTIRE glass facade including the left entry MUST BE COMPLETELY EMPTY of people. Remove all three helpers and cat in left doorway leaving visible broken panes, shards and bare dark red carpet through glass doors. NOBODY at any window. Instead a very dense press of 30 assorted original flat pixel emote head cutouts now huddles tightly at the BACK along the red wall between doors, behind the concession bar and just around the bend by the restroom corridor. Some green frogs, dogs, cats and pixel photo faces in red Santa hats peering OVER THE COUNTER from the back looking down-left at lava. Clear all emotes from under the front counter too. All are small same scale as image 1, no bodies.
+```
+
+**L5 pass 2** · `round3/L4-neighbors-break.png`
+
+```text
+ONE small edit to image 1: REMOVE THE THREE HEADS AND HANDS IN AND JUST OUTSIDE THE LEFT BROKEN GLASS DOOR between marquee and bus stop, including the little orange cat. The doorway at x=475..587 y=560..686 of this 1672px image is now EMPTY, the last three people have already gone indoors. Show a clear gap open to dark red carpet between those broken glass panels and gray stone paving with a few scattered silver glass shards. Keep the whole sidewalk, broken glass, snowman, crushed bus shelter, rift, cars, broken buildings, fallen nutcracker, tilted tree, all interior people and the sky identical. No fire anywhere on pavement. No other change.
+```
+
+**H2 pass 1** · `round2/H2-damage.png`
+
+```text
+Seat damage only. Make the damage unmistakably structural at half size. At far LEFT below the pile of insulation and fallen white panels, the short row of four empty red theater seats must be visibly RIPPED out of the floor and tipped over as ONE assembly at 45 degrees. Expose a diagonal metal underframe, bolts, empty sockets and black bent anchor feet pointing into the air. In addition, along the front row of red chairs between audience and screen, at THREE or FOUR separated vacant places break the upright red upholstered backrests off, visibly snapped metal uprights sticking out of the seat bases. One red back hangs upside down by one side bracket, two long red backs lie at different angles with strips of pale foam coming out and silver brackets sticking out. Match the size and fabric of real chair backs. Replace the loose square cushions on the floor with these conspicuously broken chair backs. Keep most of the front chairs upright with blue wheelchair symbols. Keep every seated face and the colors, red lighting, wall damage, curtain, rubble, tree, garland, film, and janitor cart exactly where they are. No changes whatsoever to the screen or upper room.
+```
+
+**H3 pass 1** · `round3/H2-damage.png` · `round2/H3-refuge.png` · `round2/L1-first-jolt.png`
+
+```text
+Advance image 1 to the moment of image 2, using its placement of open red doorway, incoming people, janny penguin with broom at cart, thick dusty haze and many flashlight beams on the front floor ONLY. IMPORTANT DIFFERENCE: each arrival is a DIRECT COPY of one of the existing little seated audience head icons from image 1 or the lobby emotes in image 3. Small, rough flat pixelated photo cutouts of wildly different shapes and sizes in Santa hats: green frogs, absurd screaming human face memes, laughing dogs, white bird, duck, purple face, crying cats, sunglasses. NO circular cartoon heads or outlines. Make them feel pasted in from the audience. Preserve ALL snapped chair backs and exposed silver supports across the front row, tilted row on left, rubble, cracked walls, garland, tree, torn curtain and film of image ONE unchanged. People behind the chairs, no covering the screen. No change anywhere else.
+```
+
+STATUS 140c · Nine round 3 concepts ready for owner review. No implementation or commit by Astra.
