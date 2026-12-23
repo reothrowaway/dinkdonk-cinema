@@ -915,12 +915,13 @@ export async function createThreeWorld({canvas,q,fail,art,shots,traffic,sirens,w
   if(gl.getError()!==gl.NO_ERROR)throw Error('room warm-up failed');
   // Joined rooms (20 Dec 2026): the flight shows the hall from the lobby's doorway on, so it must not upload the hall's
   // buffers on screen. prime() draws each given mesh once into a 1x1 target, one mesh per frame, while it is hidden.
-  // An item is a mesh or [mesh, geometry] (a geometry it swaps to later).
+  // An item is a mesh or [mesh, geometry] (a geometry it swaps to later). With a batch size small ones share a page frame.
   const tiny=new T.WebGLRenderTarget(1,1,{type:T.HalfFloatType});
   // three.js compiles a program per light setup. Drawn on its own a part has no sky light, so it linked a second
   // program nothing else uses (20 of them right after the reveal). Give it the scene's light count for the draw.
   const sky=new T.HemisphereLight(0,0,0);
-  async function prime(items){
+  async function prime(items,batch=0){
+    let sent=0;
     for(const item of items){
       if(lost)return;
       const [o,geometry]=Array.isArray(item)?item:[item,null];
@@ -935,6 +936,9 @@ export async function createThreeWorld({canvas,q,fail,art,shots,traffic,sirens,w
       o.add(sky);
       try{renderer.setRenderTarget(tiny);renderer.render(o,camera);}
       finally{o.remove(sky);renderer.setRenderTarget(target);[o.visible,o.frustumCulled,o.geometry]=was;}
+      sent+=(geometry||o.geometry).index?.count||Infinity;
+      if(sent<batch)continue;
+      sent=0;
       await new Promise(r=>requestAnimationFrame(r));
     }
   }
@@ -1114,6 +1118,7 @@ export async function createThreeWorld({canvas,q,fail,art,shots,traffic,sirens,w
       if(opacity>0&&opacity<1){marqueeGhost.opacity=opacity;ghost=marqueeGhost;}
     }
     settle();
+    cuts.lobby?.settle(!!ghost);
     pass(scene,camera,false,0,flight?.stops,approach?'A':'',ghost,approach?flight.toHall:0);
     snow.prepare(renderer,camera,pass.roomDepth);
   }
