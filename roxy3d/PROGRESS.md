@@ -6832,3 +6832,18 @@ screen door 1. He saw a drawing first, then said "You can start", and picked opt
   10.1 / 10.4 against 10.1 / 10.0, auditorium 5.1 / 5.0 against 4.8 / 5.4. Eight vehicles at once: about 0.2-0.3 ms more (measured apart).
 - Shipped: main c4861af5 (backups/life-vehicles-23dec2026/), hosted deployed and all 1,766 files match by SHA-256, zip rebuilt (sha256 cc26b23833673e91...) and run from a fresh
   extraction, both rooms and the flight. Not tested: OBS, 4K, page CPU.
+
+## 23 Dec 2026 - Claude: steady storms, no more flipping emotes, gliding window reflections, a new Buddy, crowd limit 40
+
+- Owner: "i still don't like how the blizzard and snowstorm snow kinda fluctuates in speed"; "emotes go back and forth like 200 times a second if they are near other emotes"; "some of
+  the reflections on the vehicles windows and stuff kinda stutter and dont look right"; Buddy: "don't like how they look on an user, try to remake it using pictures of the original
+  plushie"; "the default value for crowd limit outside should be 40".
+- **Snow** (`three-snow.js`): one wind per weather, Snowstorm 4.0 (its old average), Blizzard 5.8 (its old top). Queue 131 had steadied only the Blizzard's wind number; each streak also rode a
+  front that sped whole areas up and down. Measured over the street for a minute (`roxy3d/snow137/speed.mjs`): Blizzard -29 / +25 % before, -3 / +2 % now; Snowstorm wind -44 / +44 % before, 0 now.
+- **Walking** (`cinema-3d.html` `faceWay`, `dodge`): looking towards the sidestep in one frame and the goal in the next made emotes flip. They keep looking where they are going, keep the side they
+  chose, turn at most every 0.45 s. 58 s of real chat: 16 people, 59 turns, none back within 0.3 s.
+- **Glass** (`three-traffic.js`): the light spots were pinned to the street and jumped more than half a cell a frame. Now one row of bulbs that slides at 12 % of the vehicle's speed.
+- **Buddy** (`roxy3d/buddy138/buddy.py`, Blender 5.2.3, from the store's front, side and back photos): fur, fringe, cheeks, arms, heart; 160x192 picture, drawn 40x48. The item sheet
+  (`three-crowd.js`) has two smaller copies now, so it doesn't shimmer in the wide shot.
+- **Crowd limit outside**: default 40 in `settings.js`, `room.js` and the page (14 before). A value saved in a panel still wins. The lobby's own cap of 40 people in all still thins arrivals.
+@@SHIP@@
