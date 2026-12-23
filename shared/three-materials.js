@@ -338,8 +338,11 @@ export function materialLibrary(renderer,glbUrl){
         texture(dim.glossy,space,1,true),texture(dim.emissive,space,1,true)
       ]):[];
       const sampler=t=>({value:t||black});
+      // Only a map packed by compactBake (the PNG fallback) needs the lookup. The compressed ones are plain, and asking four to
+      // eight times a pixel cost the lobby about 0.3 ms a frame (perf, 23 Dec 2026).
+      const packedBake=[base,light,gloss,emit,dimBase,dimLight,dimGloss,dimEmit].some(t=>t&&t.image.width%66===0&&[32,64].includes(t.image.height%66));
       return new T.ShaderMaterial({...flags,toneMapped:true,
-        defines:{...(data.phaseZero?{LINKED_LOBBY:1}:{}),
+        defines:{...(packedBake?{COMPACT_BAKES:1}:{}),...(data.phaseZero?{LINKED_LOBBY:1}:{}),
           ...(name==='doors-23-solid'?{RESTROOM_TYPE:1}:{}),
           ...(name==='doors-24-solid'?{LOBBY_CARPET:1}:{}),
           ...(/^doors-(20|21|7|8)-solid$/.test(name)?{ROOF_BOARDS:1}:{}),
@@ -460,6 +463,7 @@ export function materialLibrary(renderer,glbUrl){
           ${windCarving}
          #endif
          vec3 decodeMap(sampler2D t,vec2 coord){
+          #ifdef COMPACT_BAKES
           ivec2 size=textureSize(t,0);
           // Compact bakes are a whole number of 66-pixel columns plus
           // 32 or 64 lookup rows. The original bakes are square powers of two.
@@ -472,6 +476,7 @@ export function materialLibrary(renderer,glbUrl){
            vec2 origin=round(address.rg*255.)*66.+vec2(1.,float(side)+1.);
            coord=(origin+(pixel-vec2(tile*64)))/vec2(size);
           }
+          #endif
           vec3 x=texture2D(t,coord).rgb;
           return x*x;
          }

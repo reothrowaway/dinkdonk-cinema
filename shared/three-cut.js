@@ -94,8 +94,9 @@ function hash(values,h=2166136261){
 export function wideKey(o,cut,place=o.matrixWorld.elements){
   const p=cut.attributes.position;
   if(!(p.array instanceof Float32Array)||p.itemSize!==3)throw Error('position format');
+  // (How a map is stored doesn't change what is covered: COMPACT_BAKES.)
   // Claw interleaves position and UV. Include its attribute layout as well as the entire underlying array.
-  const text=JSON.stringify([p.data?.stride,p.offset,place,o.material.defines,o.material.vertexShader,o.material.fragmentShader]);
+  const text=JSON.stringify([p.data?.stride,p.offset,place,{...o.material.defines,COMPACT_BAKES:undefined},o.material.vertexShader,o.material.fragmentShader]);
   const h=hash(new Uint32Array(p.array.buffer,p.array.byteOffset,p.array.length),cut.index?hash(cut.index.array):2166136261);
   return hash(new TextEncoder().encode(text),h);
 }
