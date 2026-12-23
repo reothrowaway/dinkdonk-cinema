@@ -140,7 +140,7 @@ function follow(root,u){
           if(quake>0.){
             float mains=quakeMains(quakeAt);
             ${beam?'gl_FragColor.rgb*=mains;':`
-            bool lamp=max(gl_FragColor.r,max(gl_FragColor.g,gl_FragColor.b))>1.6||gl_FragColor.a>1.;
+            bool lamp=${loose?'false':'max(gl_FragColor.r,max(gl_FragColor.g,gl_FragColor.b))>1.6||gl_FragColor.a>1.'};   // (brightly lit snow is not a lamp)
             gl_FragColor.rgb=lamp?gl_FragColor.rgb*mains+vec3(.02):quakeLight(gl_FragColor.rgb,min(gl_FragColor.rgb*1.5,vec3(.85)),quakeAt,1.);`}
             ${m.transparent?(beam?'':'if(max(gl_FragColor.r,gl_FragColor.g)>1.)gl_FragColor.a*=mains;'):'gl_FragColor.a=1.+(gl_FragColor.a-1.)*mains;'}
           }
