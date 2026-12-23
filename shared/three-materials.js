@@ -1104,5 +1104,7 @@ export function materialLibrary(renderer,glbUrl){
     for(const [mesh,material] of bindings)mesh.material=material;
     return fade;
   }
-  return {ktx,bind,uniforms,zoomDetail,get textureBytes(){return bytes;}};
+  // What all materials share, as plain values: the picture is the same while these are (three-post.js draw.still).
+  const look=()=>[...Object.values(uniforms).map(u=>u.value),closeAmount.value,closeMap.value?.id];
+  return {ktx,bind,uniforms,look,zoomDetail,get textureBytes(){return bytes;}};
 }

@@ -281,7 +281,7 @@ export function roomPass(renderer,agx=null,lights=null){
   renderer.setClearColor(0,0);
   const corridor=new T.Color(0x0a0d10);
   const lastView=new T.Matrix4(),lastProjection=new T.Matrix4();
-  let hall,tracking=false,lastMove=0;
+  let hall,tracking=false,lastMove=0,kept=false;
   function wallMotion(scene,camera,aud){
     const u=grade.uniforms;
     u.wallMotion.value=0;
@@ -303,6 +303,7 @@ export function roomPass(renderer,agx=null,lights=null){
     if(u.wallMotion.value)u.viewToHall.value.copy(hall.matrixWorld).invert().multiply(camera.matrixWorld);
   }
   const draw=(scene,camera,aud,down,stops=0,part='',ghost=null,toHall=0)=>{
+    kept=false;   // (the kept auditorium's depth is in the buffer drawn over here)
     const lobby=!!agx&&!aud;
     const house=aud;
     grade.uniforms.haze.value=1-T.MathUtils.smoothstep(camera.position.y,28,40);
@@ -345,6 +346,66 @@ export function roomPass(renderer,agx=null,lights=null){
     if(lobby||house)blur();
     renderer.setRenderTarget(null);
     renderer.render(post,flat);
+  };
+  // The auditorium behind its people stands still for minutes: nothing in the room moves by itself, and its light, glow and
+  // contact shadows are the same picture every frame (perf, 23 Dec 2026). While the camera, the light level, the doors,
+  // the cart and everything else the room is drawn from stay exactly as they were, its finished picture is kept and laid
+  // back pixel for pixel, with the room's depth for the people. ?still=0 = drawn afresh every frame as before.
+  const stillOn=query.get('still')!=='0';
+  const copy=new T.ShaderMaterial({
+   depthFunc:T.AlwaysDepth,depthWrite:true,toneMapped:false,
+   uniforms:{picture:{value:null},depthMap:{value:hdr.depthTexture}},
+   vertexShader:`void main(){gl_Position=vec4(position.xy,0.,1.);}`,
+   fragmentShader:`uniform sampler2D picture;
+   uniform highp sampler2D depthMap;
+   void main(){
+    ivec2 at=ivec2(gl_FragCoord.xy);
+    gl_FragDepth=texelFetch(depthMap,at,0).x;
+    gl_FragColor=texelFetch(picture,at,0);
+   }`});
+  const again=new T.Scene();
+  again.add(new T.Mesh(new T.PlaneGeometry(2,2),copy));
+  let warmed=false,same=0,keptAt=0,picture=null,was=[],length=0;
+  // Everything the room is drawn from, compared with the frame before.
+  function unchanged(root,camera,values){
+    const {width,height}=renderer.domElement;
+    let n=0,equal=true;
+    const put=v=>{if(was[n]!==v){was[n]=v;equal=false;}n++;};
+    put(width);put(height);
+    for(const v of values)put(v);
+    for(const m of [camera.projectionMatrix,camera.matrixWorld])for(const v of m.elements)put(v);
+    root.traverseVisible(o=>{
+      put(o.id);
+      if(!o.isMesh)return;
+      put(o.geometry.id);
+      const e=o.matrixWorld.elements;
+      for(let i=0;i<16;i++)put(e[i]);
+      if(Array.isArray(o.material))for(const m of o.material)material(m,put);
+      else material(o.material,put);
+    });
+    if(n!==length){length=n;equal=false;}
+    return equal;
+  }
+  function material(m,put){put(m.id);put(m.version);put(m.visible);put(m.opacity);put(m.map?.version);}
+  draw.still=(root,values,scene,camera,...rest)=>{
+    if(!stillOn){draw(scene,camera,...rest);return;}
+    if(!warmed){warmed=true;renderer.compileAsync(again,flat).catch(()=>{});}
+    same=unchanged(root,camera,values)?same+1:0;
+    if(!same)kept=false;
+    const now=performance.now();
+    // (drawn once more every few seconds all the same)
+    if(kept&&now-keptAt<5000){renderer.setRenderTarget(null);renderer.render(again,flat);return;}
+    draw(scene,camera,...rest);
+    // The wall's grooves settle for a second after the camera stops.
+    if(same<3||grade.uniforms.wallMotion.value)return;
+    const {width,height}=hdr;
+    if(picture?.image.width!==width||picture.image.height!==height){
+      picture?.dispose();
+      picture=copy.uniforms.picture.value=new T.FramebufferTexture(width,height);
+      picture.generateMipmaps=false;
+    }
+    renderer.copyFramebufferToTexture(picture);
+    kept=true;keptAt=now;
   };
   // Compile a hidden part's programs as this pass draws them (into the HDR target), without drawing anything.
   // compileAsync collects the objects synchronously, so the part is only "visible" for that call.
