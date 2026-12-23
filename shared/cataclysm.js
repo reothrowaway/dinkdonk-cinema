@@ -53,7 +53,7 @@ export function moment(event, now) {
   m.lava = mended ? 0 : ramp(t, TIMES.lava, TIMES.lavaDone);
   m.heat = mended ? 0 : ramp(t, TIMES.open + 1, TIMES.opened + 1);
   m.smoke = mended ? 0 : ramp(t, TIMES.open + 3, TIMES.lava);
-  m.dusk = r < 0 ? 1 : 1 - .965 * ramp(r, .2, 1.15) * (1 - ramp(r, 2.15, 2.9));   // Repair: even the lava's light goes, nothing is seen while things are put back
+  m.dusk = r < 0 ? 1 : 1 - .997 * ramp(r, .15, 1.1) * (1 - ramp(r, 1.95, 2.9));   // Repair: even the lava's light goes, nothing is seen while things are put back
   m.alarm = !mended && t >= TIMES.red - .6 && r < 0;
   return m;
 }

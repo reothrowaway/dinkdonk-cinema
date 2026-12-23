@@ -9125,13 +9125,19 @@ void main() {
       if (m.t < when || quakeCars.sent[id]) continue;
       quakeCars.sent[id] = true;
       let v = addVehicle(type, dir, { cruise: 4.4 });
-      if (!v) { const lane = traffic.find((o) => o.dir === dir && !o.quakeEnd && o.type !== 'bus'); if (lane) v = lane; }
+      if (!v) { const lane = traffic.find((o) => o.dir === dir && !o.quakeEnd && o.type !== 'bus' && o.type !== 'courier'); if (lane) v = lane; }
       if (!v) continue;
       v.quakeAt = at; v.quakeEnd = end; v.stopAt = null; v.dwell = 1e9;
       if (m.t > 9.5) { v.u = at; v.cur = 0; }   // this screen came late
     }
     for (const v of [...traffic]) {
       if (v.open) v.open = false;
+      if (v.type === 'courier') {   // the only one with somebody on it: off between the stopped cars at the first jolt, never into the hole
+        if (m.t > 7.8) { v.lane += clamp(12 - v.lane, -dt * 0.9, dt * 0.9); v.cur += Math.min(dt * 9, 8.5 - v.cur); } else v.cur += clamp(v.cruise - v.cur, -dt * 4, dt * 3);
+        v.u += v.sign * v.cur * dt; v.lightMode = 'normal';
+        if (v.u > 22 || v.u < -10 || m.t > 16) removeVehicle(v);
+        continue;
+      }
       if (v.fall) { const dead = m.t > 31 + (v.quakeEnd === 'nose' ? 3 : 0) && !(m.t < 44 && Math.sin(m.t * 7) > 0.93); v.lightMode = dead ? 'off' : 'brake'; v.signalling = !dead;   // the batteries give up
         if (v.quakeEnd !== 'nose' && v.quakeEnd !== 'hang' && m.t - v.fall.at > 5) removeVehicle(v); continue; }
       const jolt = m.t >= 8;

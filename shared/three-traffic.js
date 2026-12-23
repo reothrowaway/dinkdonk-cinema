@@ -34,6 +34,7 @@ const vertexShader=`
     else if(kind==15.)glow=c*.62;
     else if(kind==17.)glow=c*.95;
     else if(kind==18.)glow=c*.16;
+    if(brake<0.)glow=kind==6.?vec3(.09,.003,.002):kind==5.?vec3(.05,.045,.04):glow*.1;   // (the cataclysm: the battery is dead)
     else if(kind==1.||kind==16.)glow=c*.035;   // paint keeps its hue under the blue night light
     shade3=c;
     vec4 at=modelMatrix*vec4(p,1.);
@@ -176,7 +177,7 @@ export function vehicles(scene,models,traffic,sirens,groundHeight,lights){
       if(name==='pocketcar'){root.position.y+=.007*Math.abs(Math.sin(roll*5.3));root.rotation.z=.012*Math.sin(roll*5.3);}
       const brake=v.lightMode==='brake',blink=(v.signalling||v.lightMode==='ind')&&Math.floor(t/400)%2===0;
       const fast=Math.floor(t/250)%2,slow=Math.sin(s*7);
-      u.time.value=s%1000;u.brake.value=brake?1:0;u.blink.value=blink?1:0;
+      u.time.value=s%1000;u.brake.value=v.lightMode==='off'?-1:brake?1:0;u.blink.value=blink?1:0;
       if(chase)u.beacon.value.set(fast,1-fast);else u.beacon.value.set(Math.max(0,slow)**2,Math.max(0,-slow)**2);
       if(road&&road.motorCount.value<8){
         const i=road.motorCount.value++,motors=road.motorists.value,flash=road.signals.value;

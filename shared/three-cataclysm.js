@@ -223,7 +223,7 @@ export function cataclysm({lobbyRoot,lights,warm,hall}){
     view(row,front=1){
       if(!on)return;
       if(wreck){if(row>=450&&row<1150)wreck.mask.visible=false;wreck.fade(front);}
-      if(house&&row>=1001&&row<=1240)house.mask.visible=false;
+      if(house){if(row>=1001&&row<=1240)house.mask.visible=false;house.under(row>=1100&&row<1400);}
     },
     make,get rift(){return rift;},get hall(){return house;},get wreck(){return wreck;},
     get active(){return on;},

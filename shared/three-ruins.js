@@ -141,10 +141,11 @@ function houses(){
   rubble([-1.65,.0,9.38],[1.15,.36],.34,64,A+.9,[BRICK,BRICK,PLASTER,WOOD]);
   // --- roof caved in behind the second billboard ---
   stage=B+.3;
-  hole([[-3.3,1.9],[-1.35,1.75],[-1.15,.4],[-1.6,-.9],[-3.0,-1.1],[-4.1,.2]],(u,v)=>[u,3.43,v],[0,-1,0],.2,STONE,B,.17,{ground:2.14,skin:SNOWY});
-  room({x0:-4.3,x1:-1.05,y0:2.1,y1:3.3,z0:-1.4,z1:2.0,wall:[.19,.155,.135],floor:[.12,.095,.08],open:.75});
-  for(let i=0;i<11;i++){const x=span(-3.9,-1.4),z=span(-1.,1.7);beam([x,2.12,z],[x+span(-.9,.9),span(2.5,3.42),z+span(-.7,.7)],.036,WOOD.map(k=>k*span(.8,1.3)),.8);}
-  rubble([-2.6,2.12,.5],[1.0,.9],.32,38,B+.5);
+  hole([[-3.3,1.9],[-1.35,1.75],[-1.15,.4],[-1.2,-1.6],[-1.5,-3.3],[-2.9,-4.0],[-4.5,-3.0],[-4.9,-.9],[-4.4,.7]],(u,v)=>[u,3.43,v],[0,-1,0],.2,STONE,B,.17,{ground:2.14,skin:SNOWY});
+  room({x0:-5.1,x1:-1.05,y0:2.1,y1:3.3,z0:-4.3,z1:2.0,wall:[.19,.155,.135],floor:[.12,.095,.08],open:.75});
+  for(let i=0;i<8;i++){const z=-3.6+i*.66;beam([-5.0,3.24,z],[-5.0+span(.7,1.9),3.24-span(.05,.5),z+span(-.12,.12)],.045,WOOD,.85);}
+  for(let i=0;i<18;i++){const x=span(-4.5,-1.4),z=span(-3.6,1.7);beam([x,2.12,z],[x+span(-.9,.9),span(2.5,3.42),z+span(-.7,.7)],.036,WOOD.map(k=>k*span(.8,1.3)),.8);}
+  rubble([-2.6,2.12,.5],[1.0,.9],.32,38,B+.5);rubble([-3.2,2.12,-2.4],[1.1,1.1],.36,44,B+.7);
   // --- the house behind the alley, right of the cinema ---
   stage=B+.7;
   hole([[14.75,.55],[15.6,.42],[16.7,.7],[16.95,1.6],[16.5,2.45],[15.5,2.62],[14.8,2.2],[14.55,1.3]],(u,v)=>[u,v,-.02],[0,0,-1],.26,[.17,.16,.17],B+.4,.15,{skin:[.09,.09,.10]});
@@ -191,7 +192,7 @@ function cracksAll(){
 function litter(uniforms){
   const from=[],fall=[],look=[];   // x y z when | dx dz ground spin | size kind tone stretch
   const add=(x,y,z,when,dx,dz,ground,size,kind,stretch=1)=>{from.push(x,y,z,when);fall.push(dx,dz,ground,rnd()*6.283);look.push(size,kind,rnd(),stretch);};
-  const line=(x0,z0,x1,z1,y,ground,n,t0,t1,out,scale=1)=>{n=Math.round(n*1.5);for(let i=0;i<n;i++){const k=rnd(),s=(span(.05,.13)+(rnd()<.35?span(.04,.17):0))*scale;add(x0+(x1-x0)*k+span(-.05,.05),y+span(-.05,.12),z0+(z1-z0)*k,span(t0,t1),out[0]*span(.4,1.5)+span(-.1,.1),out[1]*span(.4,1.5)+span(-.1,.1),ground,s,0,span(1,2.3));}};
+  const line=(x0,z0,x1,z1,y,ground,n,t0,t1,out,scale=1)=>{n=Math.round(n*2.3);for(let i=0;i<n;i++){const k=rnd(),s=(span(.028,.085)+(rnd()<.22?span(.02,.09):0))*scale;add(x0+(x1-x0)*k+span(-.05,.05),y+span(-.05,.12),z0+(z1-z0)*k,span(t0,t1),out[0]*span(.4,1.5)+span(-.1,.1),out[1]*span(.4,1.5)+span(-.1,.1),ground,s,0,span(1,1.5));}};
   // back wall and left wall of the house (inside: it lands on the carpet), the marquee, the shelter, the café, the right-hand roofs
   line(.1,.08,13.,.08,3.45,.0,64,8.2,17,[0,.55],.5);line(.08,.2,.08,8.6,3.42,.0,40,8.4,17,[.5,0],.5);   // (mostly it slides off to the outside)
   line(7.2,10.35,11.9,10.35,3.02,.0,70,8.3,14,[0,.22]);line(7.2,9.1,7.2,10.3,3.02,.0,18,8.3,14,[-.22,0]);line(11.9,9.1,11.9,10.3,3.02,.0,18,8.3,14,[.22,0]);

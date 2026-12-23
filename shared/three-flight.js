@@ -139,7 +139,7 @@ function lining(root,panels,down){
         float grain=fract(52.982*fract(dot(gl_FragCoord.xy,vec2(.06711,.00584))));
         vec3 light=vec3(.055,.058,.050)*(1.-.7*down)+lamp*vec3(1.,.80,.50)*mix(.62,.20,down);
         gl_FragColor=vec4(base*light*(.94+.12*grain)*(.72+.28*corner)*(.55+.45*smoothstep(0.,.22,edge)),1.);
-        if(quake>0.)gl_FragColor.rgb=hallLight(gl_FragColor.rgb,base,site);
+        if(quake>0.)gl_FragColor.rgb=hallLight(gl_FragColor.rgb,mix(base,vec3(.20,.040,.045),upper),site);
       }`
   });
   for(const [x,y,z,X,Y,Z] of panels){

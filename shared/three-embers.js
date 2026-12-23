@@ -18,6 +18,8 @@ export function embers(u){
   const burst=(x,z,y,rx,rz,t,n,kind=2)=>{for(let i=0;i<n;i++)put(soft,[x+span(-rx,rx),y+span(0,.5),z+span(-rz,rz)],t+rnd()*1.1,[span(-.5,.5),span(.15,.7),span(-.1,.7)],span(2.2,4.2),[span(.14,.3),span(.5,1.)],kind,t+4.6);};
   burst(-1.7,9.0,.9,1.4,.4,36.4,34);burst(-2.7,5.2,3.4,1.2,1.4,37.2,30);burst(-2.6,.6,3.4,1.1,1.1,41.3,26);burst(15.7,.3,1.,1.1,.4,41.7,26);burst(19.8,6.4,2.,1.1,.6,46.9,30);burst(1.3,9.9,.4,1.5,.3,37.0,20);
   burst(9.,1.,.1,.9,.4,42.8,14);burst(9.,5.4,.2,.7,.5,48.3,14);burst(8.,.3,2.9,4.6,.2,18.6,16);burst(8.,.3,2.9,4.6,.2,36.3,16);
+  for(let i=0;i<46;i++)put(soft,[span(-.3,3.1),1.6,10.35],span(8.5,15),[span(-.12,.12),span(-.9,-.35),span(.05,.22)],span(.9,1.7),[.09,span(.24,.5)],3,18);
+  burst(-3.0,-2.4,3.4,1.2,1.2,41.5,24);
   for(let i=0;i<150;i++){const k=i%4;put(soft,k===0?[span(.2,12.8),3.3,.25]:k===1?[span(7.3,11.8),2.7,10.4]:k===2?[span(-6,-.4),3.1,9.2]:[span(3.6,12.8),5.6,-.4],span(8.2,15),[span(-.1,.1),span(-1.2,-.5),span(.05,.25)],span(1.1,2.2),[.12,span(.35,.75)],3,18);}
   // the road breaking: a wall of dust runs along with it, chips of asphalt jump out of the joint
   for(let i=0;i<110;i++){const x=span(-7,13),t=18.25+Math.max(0,(x+6)/19)*2.5+rnd()*1.7;put(soft,[x,.03,middle(x)+span(-1.3,1.3)],t,[span(-.2,.5),span(.6,1.5),span(-.35,.35)],span(1.3,2.7),[span(.12,.22),span(.55,1.05)],2,t+1.2);}

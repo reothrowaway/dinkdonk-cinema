@@ -5108,7 +5108,7 @@
   const QUAKE_REFUGE = 24;
   const quakeSpotHall = (i) => {   // three loose rows in front of the first seats, clear of the cart and the fallen tree
     const h = (n) => { const x = Math.sin(n * 91.7 + 3.1) * 43758.5453; return x - Math.floor(x); };
-    const u = 4.7 + (i % 8) * 1.18 + (h(i) - 0.5) * 0.7, v = [2.15, 1.45, 0.85][Math.floor(i / 8) % 3] + (h(i + 40) - 0.5) * 0.36;
+    const u = 5.35 + (i % 8) * 1.09 + (h(i) - 0.5) * 0.7, v = [2.15, 1.45, 0.85][Math.floor(i / 8) % 3] + (h(i + 40) - 0.5) * 0.36;
     return [u > 13.1 && v < 1.3 ? 12.6 - h(i + 9) : u, v, 24];
   };
   // The slides normally lie over the picture. While things hang in front of the screen they go behind it, and the screen is
@@ -5143,13 +5143,13 @@
     const at = quakeSpotHall(i), path = [[0.12, 1.65, 24], [1.05, 1.95 + 0.3 * Math.random(), 24], [2.1, 2.42, 24], [Math.max(4.1, at[0] - 0.7), 2.42, 24], at];
     go(w, late ? [at, at] : path, (x) => { x.rush = false; x.quakeStands = true; SB.faceEmote(x.em, x.emName, Math.random() < 0.7 ? 1 : -1); });
     w.pos = [...(late ? at : path[0])];
-    w.light = i % 4 !== 3; w.aim = Math.random() * 6.28; w.sweep = rand(0.25, 0.7);
+    w.light = i % 4 !== 3 && i !== 0; w.aim = Math.random() * 6.28; w.sweep = rand(0.25, 0.7);
     walkers.set(w.key, w);
     crewSet.add(w);
     quakeHall.guests.push(w);
   }
   function quakeSweep(w) {
-    const spots = [[3.35, 2.3, 24], [4.35, 2.2, 24], [4.9, 1.1, 24], [2.0, 2.45, 24]];
+    const spots = [[3.2, 1.75, 24], [4.0, 2.05, 24], [3.5, 1.2, 24], [2.5, 2.2, 24]];   // (between the exit and the first of the crowd)
     w.sweepAt = ((w.sweepAt ?? -1) + 1) % spots.length;
     go(w, [[...w.pos], spots[w.sweepAt]], (x) => { hold(x, rand(2.5, 5), quakeSweep); });
   }
@@ -5196,6 +5196,9 @@
       const x = w.pos[0], z = w.pos[1], y = 0.33 + 0.42, far = 1.5 + 0.9 * (0.5 + 0.5 * Math.sin(w.phase * 3)), a = w.aim;
       beams.push([x + 0.16 * Math.cos(a), y, z + 0.16 * Math.sin(a), x + far * Math.cos(a), Math.max(0.36, y - 0.18 + 0.55 * Math.sin(w.phase * 5 + time / 2600 * w.sweep)), Math.max(0.12, z + far * Math.sin(a)), w.alpha, 0.36]);
     }
+    // one of the newcomers holds the light for the janny
+    const helper = H.guests[0], j = H.sweeper;
+    if (helper?.quakeStands && helper.alpha > 0.5 && j && j.alpha > 0.5) beams.push([helper.pos[0] - 0.12, 0.78, helper.pos[1], j.pos[0] + 0.1, 0.4, j.pos[1], helper.alpha, 0.5]);
     // and some of the seated ones shine theirs over the rows in front
     let lit = 0;
     for (const w of walkers.values()) {

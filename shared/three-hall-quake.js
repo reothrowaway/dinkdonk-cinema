@@ -64,8 +64,8 @@ function build(){
   split((u,v)=>[u,v,.09],[0,0,1],[2.5,5.9],-1.2,3.2,.05,B,0,[.2,4.7,.6,6.6]);split((u,v)=>[u,v,.09],[0,0,1],[16.4,6.4],-1.9,2.8,.05,C,0,[14.1,17.3,.6,6.6]);
   // --- the garland across the upper left corner of the picture, its other end on the floor under the wall ---
   garland([[4.25,6.55,.16],[4.75,5.78,.2],[5.55,5.28,.22],[6.45,5.42,.2],[7.15,6.02,.18],[7.45,6.6,.14]],.15,A+.5);garland([[4.75,5.78,.2],[4.68,5.1,.2],[4.78,4.45,.2]],.12,A+.5);
-  bow(5.55,5.22,.40,A+.5,1.5);
-  garland([[.45,.95,5.7],[.55,.62,4.9],[.42,.48,4.2],[.72,.44,3.5],[.5,.44,2.9]],.17,A+.6);garland([[.6,.5,3.6],[1.2,.46,3.2],[1.7,.44,3.35]],.15,A+.6);bow(.75,.62,3.9,A+.6,1.3);
+  bow(5.55,5.22,.40,A+.5+.28,1.5);
+  garland([[.45,.95,5.7],[.55,.62,4.9],[.42,.48,4.2],[.72,.44,3.5],[.5,.44,2.9]],.17,A+.6);garland([[.6,.5,3.6],[1.2,.46,3.2],[1.7,.44,3.35]],.15,A+.6);bow(.75,.62,3.9,A+.6+.45,1.3);
   // --- the left curtain has let go of its rail: one corner still holds ---
   const R=26,W=20,P=(i,j)=>{const s=i/R,w=j/W-.5,wide=.22+.95*Math.sin(Math.min(1,s*1.15)*1.9)*.62+.30*s,cx=4.42-1.02*s-.32*Math.sin(s*3.1),y=6.42-5.98*s-.42*Math.abs(w)*(1-s)*(w<0?1.6:.3);
     return [cx+w*wide*1.55,Math.max(.36+.05*Math.sin(j*2.1),y),.16+.10*Math.sin(j*1.55+s*2.4)*(.5+.6*s)+.36*s*s];};
@@ -75,9 +75,9 @@ function build(){
     drape.pos.push(...P(a,b));drape.from.push(...hang(a,b));drape.look.push(.42+.58*(.5+.5*Math.cos(b*1.55+a/R*2.4)),.42+.58*(.5+.5*Math.cos(b/W*Math.PI*14)),b/W,a/R);}
   // --- torn-off seat backs and cushions, thrown to the front ---
   for(const [x,z,yaw,tip,lean,back,at] of [[5.6,1.9,.5,1.35,.1,1,A],[7.2,2.35,-.7,.12,.2,0,A],[8.6,1.55,1.2,1.25,-.2,1,B],[10.4,2.2,.2,-.15,.12,0,B],[11.7,1.35,-.4,1.45,.15,1,B],[13.3,2.3,.9,.2,-.25,0,C],[14.2,1.6,-.9,1.3,.2,1,C],[4.6,1.25,.3,.1,.1,0,C]]){
-    const red=[.40,.014,.026].map(k=>k*span(.85,1.15));
-    if(back){box([x,.44,z],[.30,.37,.065],red,.9,{yaw,tip,lean,at:at+.25,base:99});box([x+.02,.40,z+.03],[.31,.38,.03],[.03,.028,.03],.8,{yaw,tip,lean,at:at+.25,base:99});}
-    else{box([x,.42,z],[.29,.07,.27],red,.9,{yaw,tip,lean,at:at+.25,base:99});box([x,.36,z],[.27,.02,.25],[.03,.028,.03],.8,{yaw,tip,lean,at:at+.25,base:99});}
+    const red=[.20,.009,.014].map(k=>k*span(.85,1.15));
+    if(back){box([x,.42,z],[.22,.27,.05],red,.9,{yaw,tip,lean,at:at+.2,base:98});box([x+.015,.39,z+.025],[.225,.275,.025],[.03,.028,.03],.8,{yaw,tip,lean,at:at+.2,base:98});}
+    else{box([x,.41,z],[.21,.055,.20],red,.9,{yaw,tip,lean,at:at+.2,base:98});box([x,.365,z],[.195,.015,.185],[.03,.028,.03],.8,{yaw,tip,lean,at:at+.2,base:98});}
   }
   for(let i=0;i<40;i++){const a=rnd()*6.283,r=Math.sqrt(rnd());box([3.25+Math.cos(a)*r*.85,.40+.20*(1-r),.72+Math.sin(a)*r*.32],[span(.10,.24),span(.03,.09),span(.05,.12)],VELVET.map(k=>k*span(.5,1.5)),.8,{yaw:rnd()*6,tip:span(-.4,.4),lean:span(-.4,.4),at:B+.7,base:99});}
   // --- the emergency exit stands open: red light and a passage behind it ---
@@ -113,14 +113,16 @@ export async function hallRuins({root,idle}){
   const {kit,mask,crack,bits}=K.built,geo=attrs=>{const g=new T.BufferGeometry();for(const [k,[a,n]] of Object.entries(attrs))g.setAttribute(k,new T.Float32BufferAttribute(a,n));return g;};
   const built=new T.Mesh(geo({position:[kit.pos,3],normal:[kit.nor,3],tint:[kit.col,3],more:[kit.more,3]}),new T.ShaderMaterial({uniforms:u,side:T.DoubleSide,
     vertexShader:`attribute vec3 tint,more;uniform float quakeTime;varying vec3 site,facing,dye;varying float sky;
-      void main(){vec3 p=position;float s=quakeTime-more.y;if(more.y>0.){if(more.z<90.)p.y=mix(more.z,p.y,smoothstep(0.,.45,s));else if(more.z<99.5)p.y=min(p.y+max(0.,.32-s)*3.4,max(p.y,6.55));}   // (nothing comes from above the ceiling)
+      void main(){vec3 p=position;float s=quakeTime-more.y;if(more.y>0.){if(more.z<90.)p.y=mix(more.z,p.y,smoothstep(0.,.45,s));else if(more.z<98.5){float k=clamp(s/.62,0.,1.);p.z+=(1.-k)*(3.05-p.z)*.85;p.y+=(1.-k)*.42+.95*k*(1.-k);}   // (off the seats of the front row, in an arc)
+        else if(more.z<99.5)p.y=min(p.y+max(0.,.32-s)*3.4,max(p.y,6.55));}   // (nothing comes from above the ceiling)
         site=p;facing=normal;dye=tint;sky=more.x;gl_Position=more.y>0.&&s<=0.?vec4(2.,2.,2.,1.):projectionMatrix*modelViewMatrix*vec4(p,1.);}`,
-    fragmentShader:`${light}varying vec3 site,facing,dye;varying float sky;
-      void main(){vec3 n=normalize(facing);float g=qn(site*vec3(23.,27.,23.)),big=qn(site*5.1);vec3 c=dye*(.66+.62*g)*(.8+.35*big);
+    fragmentShader:`${light}uniform float below;varying vec3 site,facing,dye;varying float sky;
+      void main(){if(below>0.&&site.x<3.1&&site.z>4.6&&site.y>.62&&site.y<3.)discard;vec3 n=normalize(facing);float g=qn(site*vec3(23.,27.,23.)),big=qn(site*5.1);vec3 c=dye*(.66+.62*g)*(.8+.35*big);
         vec3 rgb=sky>1.?c*(.10+.62*quakeRed)*(.7+.3*n.y):eventLight(site,n,c)*mix(.45,1.15,min(1.,sky));
         gl_FragColor=vec4(rgb,1.);}`}));
   built.name='Cataclysm hall damage';
-  const pieces=chunkMesh(bits,u,light);
+  const below={value:0},pieces=chunkMesh(bits,u,light);
+  built.material.uniforms.below=below;
   const cloth=new T.Mesh(geo({position:[drape.pos,3],from:[drape.from,3],look:[drape.look,4]}),new T.ShaderMaterial({uniforms:u,side:T.DoubleSide,
     vertexShader:`attribute vec3 from;attribute vec4 look;uniform float quakeTime;varying vec3 site;varying float fold;
       void main(){float s=quakeTime-41.35-.62*look.z,k=clamp(s/.85,0.,1.);k=k*k*(3.-2.*k);
@@ -191,7 +193,7 @@ export async function hallRuins({root,idle}){
     else{for(const r of rest)if(!r.o.userData.trimmed)r.o.geometry=r.full;crown.scale.setScalar(1);crown.rotation.set(0,0,0);crown.position.set(16.8,.52,.55);crown.updateMatrixWorld(true);home.attach(tree);curtain.visible=true;}
   }
   root.add(group);group.updateMatrixWorld(true);
-  return {group,apart,mask:maskMesh,swaps:rest.map(r=>[r.o,r.rest]),
+  return {group,apart,mask:maskMesh,under(on){below.value=on?1:0;pieces.visible&&=!on;},swaps:rest.map(r=>[r.o,r.rest]),
     beams(list){const n=Math.min(MAX,list.length);for(let i=0;i<n;i++){const [x,y,z,tx,ty,tz,p,w]=list[i];from.setXYZW(i,x,y,z,p);to.setXYZW(i,tx,ty,tz,w);}from.needsUpdate=to.needsUpdate=true;bg.instanceCount=n;moved.value=(moved.value+1)%1e6;},
     step(m){
       const t=m.t,wreck=m.wreck;
@@ -204,7 +206,7 @@ export async function hallRuins({root,idle}){
       const g=topple(t,36.6,.9);pivots.garland.position.y=5.-5.2*g+tremble(11,.03);pivots.garland.rotation.x=.06*g+tremble(9,.012);
       const sway=m.sway*(.3+1.2*live)*(1-g);pivots.garland.rotation.z=.010*sway*Math.sin(t*2.9);pivots.garland.position.y+=.035*sway*Math.sin(t*3.7);pivots.garland.position.z=7+.10*sway*Math.sin(t*2.3);   // it swings along the wall long before it falls
       if(t>36.6+.9*1.46)pivots.garland.visible=false;else pivots.garland.visible=true;
-      const f=topple(t,46.9,1.5);crown.rotation.set(.02*f+.022*sway*Math.sin(t*3.1),0,.86*f+(tremble(8,.02)+.045*m.sway*(.3+live)*Math.sin(t*2.6))*(1-f));crown.position.set(16.8-1.0*f,.52+.24*f,.55+.16*f);crown.scale.setScalar(1+.26*f);   // (it comes toward us)
+      const f=topple(t,46.9,1.5);crown.rotation.set(.02*f+.022*sway*Math.sin(t*3.1),0,.67*f+(tremble(8,.02)+.045*m.sway*(.3+live)*Math.sin(t*2.6))*(1-f));crown.position.set(16.8-.72*f,.52+.20*f,.55+.16*f);crown.scale.setScalar(1+.26*f);   // (it comes toward us)
       // seat backs: one hangs backwards, one lies on its seat, one has come off altogether; the pair on the right is off its feet
       const part=(name,at,x,z,dy=0,dz=0)=>{const k=topple(t,at,.55),q=pivots[name],h=q.userData.home??=q.position.clone();q.rotation.set(x*k+tremble(17,.03)*(1-k),0,z*k);q.position.set(h.x,h.y+dy*k,h.z+dz*k);};
       part('seatA',36.9,1.75,.12);part('seatB',41.6,-1.05,-.10,.03);part('seatC',47.1,1.52,-.35,-.26,.42);part('seatD',41.9,.05,.17);
