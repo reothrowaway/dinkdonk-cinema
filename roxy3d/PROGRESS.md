@@ -6846,5 +6846,7 @@ screen door 1. He saw a drawing first, then said "You can start", and picked opt
 - **Buddy** (`roxy3d/buddy138/buddy.py`, Blender 5.2.3, from the store's front, side and back photos): fur, fringe, cheeks, arms, heart; 160x192 picture, drawn 28x34 at the carrier's side. The item sheet
   (`three-crowd.js`) has two smaller copies now, so it doesn't shimmer in the wide shot.
 - **Crowd limit outside**: default 40 in `settings.js`, `room.js` and the page (14 before). A value saved in a panel still wins. The lobby's own cap of 40 people in all still thins arrivals.
-- Astra job 138 (`NOTES-138-review.md`): PASS WITH FIXES; snow, glass and walking yes, Buddy a third smaller and lower (done, checked by Claude). **The new Buddy is not switched on yet: it waits for the owner's OK (branch `buddy/138`).**
-@@SHIP@@
+- Astra job 138 (`NOTES-138-review.md`): PASS WITH FIXES; snow, glass and walking yes, Buddy a third smaller and lower (done, checked by Claude).
+- Shipped: snow, walking, glass and crowd limit as main 817c3731 (backups/steady-snow-23dec2026/): hosted, all 1,768 files match by SHA-256, zip sha256 f26aa72b65334374... The Buddy followed in the
+  next commit after the owner saw it ("Yes, switch it on"). It is main 998065ec: hosted, all 1,768 files match, zip sha256 fe1696c43c3a740c..., run from a fresh
+  extraction. 18770 was off. Not tested: OBS, 4K.
