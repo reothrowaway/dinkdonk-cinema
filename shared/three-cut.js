@@ -225,7 +225,8 @@ export function roomCut(root,room,url,lost,prime,wide){
     if(lost())return;
     for(const [s,g,storm] of ready){
       s.wide=g;s.storm=storm;s.layers=s.o.layers.mask;s.gone=false;
-      if(s.rest){movers.push(s);swaps.push(s);}
+      // (the flight's corridor trim and City view's backdrop ask for the whole mesh by this name)
+      if(s.rest){s.o.userData.fullGeometry=s.full;movers.push(s);swaps.push(s);}
     }
     view=data;
   }

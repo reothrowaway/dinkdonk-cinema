@@ -930,12 +930,12 @@ export async function createThreeWorld({canvas,q,fail,art,shots,traffic,sirens,w
         await pass.warm(scene,camera,o);
         if(lost)return;
       }
-      const was=[o.visible,o.frustumCulled,o.geometry],target=renderer.getRenderTarget();
-      o.visible=true;o.frustumCulled=false;
+      const was=[o.visible,o.frustumCulled,o.geometry],mask=o.layers.mask,target=renderer.getRenderTarget();
+      o.visible=true;o.frustumCulled=false;o.layers.enable(0);
       if(geometry)o.geometry=geometry;
       o.add(sky);
       try{renderer.setRenderTarget(tiny);renderer.render(o,camera);}
-      finally{o.remove(sky);renderer.setRenderTarget(target);[o.visible,o.frustumCulled,o.geometry]=was;}
+      finally{o.remove(sky);renderer.setRenderTarget(target);[o.visible,o.frustumCulled,o.geometry]=was;o.layers.mask=mask;}
       sent+=(geometry||o.geometry).index?.count||Infinity;
       if(sent<batch)continue;
       sent=0;
