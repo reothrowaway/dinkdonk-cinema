@@ -28,3 +28,6 @@ open steps (four tries, stills) didn't help. The code is in commit e0b4db94.
 **Third review (job 124, `NOTES-124-life-review.md`):** PASS WITH FIXES. The slip in the lobby lies above the pavement now and starts only away from the snowbank, the
 entrance and a speech bubble.
 **Clean-up after Everyone leaves:** 145 s, like live (143 s). Longer times (165-210 s) came from a test tab in the background. The hall cart stays parked during it.
+
+**Hall motion, live and branch in turn (fixed wide shot, 135 seated, 100 s each, 23 Dec):** share of the seating area where nothing moves: live 32 %, branch 25 % and 15 %. One live run was thrown
+out because the Reeducate event zoomed in. The whole picture: 82-84 % live, 75-82 % branch. Earlier figures taken with the automatic camera on (72.7 %, 25.2 %) don't count.
