@@ -222,7 +222,7 @@ export function cataclysm({lobbyRoot,lights,warm,hall}){
     // the walls in front of them, so there they close where nobody looks at them (row = the flight's row, 0 = no flight).
     view(row,front=1){
       if(!on)return;
-      if(wreck){if(row>=450&&row<=1100)wreck.mask.visible=false;wreck.fade(front);}
+      if(wreck){if(row>=450&&row<1150)wreck.mask.visible=false;wreck.fade(front);}
       if(house&&row>=1001&&row<=1240)house.mask.visible=false;
     },
     make,get rift(){return rift;},get hall(){return house;},get wreck(){return wreck;},

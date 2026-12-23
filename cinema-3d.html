@@ -9233,7 +9233,7 @@ void main() {
     if (!wreck) {   // everything back
       quakeActors.on = false;
       if (XA.snow) { XA.snow.key = null; for (const el of Object.values(XA.snow.els)) el.style.visibility = 'hidden'; XA.snow.state = 'up'; xaShow(XA.snow, 'up'); xaPlace(XA.snow.el, XA.snow.spec, XA.snow.x, XA.snow.y); XA.snow.shadow.style.visibility = ''; }
-      if (XA.roof) { for (const d of XA.roof.deer) { xaPlace(d.el, d.spec, d.home[0], d.home[1]); d.el.style.visibility = ''; } const S = XA.roof.santa; if (S) { S.state = 'idle'; S.t = 0; S.hold = rand(6, 14); S.quakeFrom = null; santaSheet(S, 'idle'); santaAt(S, 0); S.el.style.visibility = ''; S.shadow.style.visibility = ''; } for (const s of XA.shadows) if (s.quakeHid) { s.quakeHid = false; s.el.style.visibility = ''; } }
+      if (XA.roof) { for (const d of XA.roof.deer) { if (d.home) xaPlace(d.el, d.spec, d.home[0], d.home[1]); d.el.style.visibility = ''; } const S = XA.roof.santa; if (S) { S.state = 'idle'; S.t = 0; S.hold = rand(6, 14); S.quakeFrom = null; santaSheet(S, 'idle'); santaAt(S, 0); S.el.style.visibility = ''; S.shadow.style.visibility = ''; } for (const s of XA.shadows) if (s.quakeHid) { s.quakeHid = false; s.el.style.visibility = ''; } }
       for (const i of XA.ice?.list || []) if (i.el) i.el.style.visibility = '';
       return;
     }

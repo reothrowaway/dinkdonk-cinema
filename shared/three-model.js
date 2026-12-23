@@ -1111,6 +1111,7 @@ export async function createThreeWorld({canvas,q,fail,art,shots,traffic,sirens,w
     // snow.update runs below. Use this frame's weather weight, including the first frame of a fade.
     if(near)cuts.lobby?.set(true,controls.manual?null:camera,weather.weights?.[6]);
     cuts.aud?.set(still&&flight.part==='aud'&&along(camera,axes.aud)&&!quake?.active,camera);
+    quake?.view(flight?.direction?flight.row||0:0,flight?.inHall||flight?.approach||controls.manual?1:cam.mqa??1);
     if(flight?.inHall){
       settle();
       cuts.aud?.settle(false);
@@ -1121,7 +1122,6 @@ export async function createThreeWorld({canvas,q,fail,art,shots,traffic,sirens,w
     }
     const approach=flight?.approach;
     const opacity=approach||controls.manual?1:cam.mqa??1;
-    quake?.view(flight?.direction?flight.row||0:0,opacity);
     live(t,h,opacity,approach);
     ghost=null;
     if(marqueeGhost){

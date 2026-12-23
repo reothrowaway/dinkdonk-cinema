@@ -187,8 +187,8 @@ export async function hallRuins({root,idle}){
   let out=false,home=null;
   function apart(on){
     if(on===out)return;out=on;
-    if(on){for(const r of rest){r.o.userData.fullGeometry??=r.full;r.o.geometry=r.rest;}home=tree.parent;crown.scale.setScalar(1);crown.rotation.set(0,0,0);crown.position.set(16.8,.52,.55);crown.updateMatrixWorld(true);crown.attach(tree);}
-    else{for(const r of rest)r.o.geometry=r.full;crown.scale.setScalar(1);crown.rotation.set(0,0,0);crown.position.set(16.8,.52,.55);crown.updateMatrixWorld(true);home.attach(tree);curtain.visible=true;}
+    if(on){for(const r of rest){r.o.userData.fullGeometry??=r.full;if(!r.o.userData.trimmed)r.o.geometry=r.rest;}home=tree.parent;crown.scale.setScalar(1);crown.rotation.set(0,0,0);crown.position.set(16.8,.52,.55);crown.updateMatrixWorld(true);crown.attach(tree);}
+    else{for(const r of rest)if(!r.o.userData.trimmed)r.o.geometry=r.full;crown.scale.setScalar(1);crown.rotation.set(0,0,0);crown.position.set(16.8,.52,.55);crown.updateMatrixWorld(true);home.attach(tree);curtain.visible=true;}
   }
   root.add(group);group.updateMatrixWorld(true);
   return {group,apart,mask:maskMesh,swaps:rest.map(r=>[r.o,r.rest]),

@@ -97,7 +97,7 @@ async function stubTrim(root,worldZ){
     if(value===on)return;
     on=value;
     for(const [o,full,trimmed,patch] of list){
-      o.geometry=on?trimmed:full;
+      o.geometry=on?trimmed:full;o.userData.trimmed=on;   // (three-hall-quake.js leaves it alone meanwhile)
       if(patch)patch.visible=on;
     }
   };

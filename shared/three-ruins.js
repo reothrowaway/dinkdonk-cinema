@@ -293,7 +293,7 @@ export async function lift(root,idle,LIST=LOOSE){
   const names=Object.keys(LIST),boxes=names.map(k=>LIST[k].box),groups=Object.fromEntries(names.map(k=>[k,new T.Group()])),rest=[],v=new T.Vector3(),bb=new T.Box3(),meshes=[];
   root.traverse(o=>{
     if(!o.isMesh||o.isInstancedMesh||/^Cataclysm/.test(o.name))return;
-    for(let n=o;n&&n!==root;n=n.parent)if(!n.visible||/^(Car |Cataclysm|City|Prop108|Snowfall|BlizzardRoad)/.test(n.name))return;
+    for(let n=o;n&&n!==root;n=n.parent)if(!n.visible&&n.name!=='Marquee'||/^(Car |Cataclysm|City|Prop108|Snowfall|BlizzardRoad)/.test(n.name))return;
     meshes.push(o);
   });
   for(const o of meshes){
@@ -422,7 +422,8 @@ export async function ruins({root,u,idle}){
       for(const {g,list} of own){const home=g.userData.home;g.position.copy(home);g.rotation.set(0,0,0);g.updateMatrixWorld(true);for(const e of list){e.home.add(e.o);e.m.decompose(e.o.position,e.o.quaternion,e.o.scale);e.o.updateMatrix();}group.remove(g);}
     }
   }
-  apart(true);apart(false);
+  // (once there and back, so that everything knows its place; what was mounted stays mounted)
+  const mounted=rest.map(r=>r.o.geometry);apart(true);apart(false);rest.forEach((r,i)=>{r.o.geometry=mounted[i];});
   return {group,apart,mask:maskMesh,fade:shards.fade,lane:groups.lane.children,swaps:rest.map(r=>[r.o,r.rest]),
     step(m){
       const t=m.t,wreck=m.wreck;

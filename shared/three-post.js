@@ -245,7 +245,7 @@ export function roomPass(renderer,agx=null,lights=null){
     vec3 hallLook=vec3(0.);
     if(lobby&&toHall>0.){
       vec3 g=.36*(.24*gather(2.)+.34*gather(3.)+.26*gather(4.)+.16*gather(5.))+texture2D(core,coord).rgb*2.35+texture2D(halo,coord).rgb*.53;
-      gl_FragColor=vec4((shadedSurface(p,pixel.rgb)+g*.26)*exp2(-.2),1.);
+      gl_FragColor=vec4((shadedSurface(p,pixel.rgb)+g*.26)*exp2(-.2)*dusk,1.);
       #include <tonemapping_fragment>
       hallLook=gl_FragColor.rgb;
     }

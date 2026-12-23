@@ -5158,7 +5158,7 @@
     H.shift = [0, 0];
     if (!m || !m.wreck) {
       if (H.on) {
-        H.on = H.jumped = H.lights = false; H.pool = null;
+        H.on = H.jumped = H.lights = false; H.pool = H.beamKey = null;
         for (const w of H.guests) { crewSet.delete(w); removeWalker(w); }
         if (H.sweeper) { crewSet.delete(H.sweeper); removeWalker(H.sweeper); H.sweeper = null; }
         H.guests.length = 0;
@@ -5206,8 +5206,8 @@
       beams.push([w.pos[0], y, z - 0.1, w.pos[0] + far * Math.cos(a), y + 0.25 + 0.4 * Math.sin(time / 2300 + w.phase * 5), Math.max(0.12, z + far * Math.sin(a)), 0.42 * w.alpha, 0.30]);
     }
     const key = m.t > 150 ? beams.map((b) => b.map((v) => v.toFixed(2)).join()).join(';') : null;
-    if (!key || key !== H.beamKey) quakeParent()?.__threeRoom?.quake?.hall?.beams(beams);
-    H.beamKey = key;
+    const damage = quakeParent()?.__threeRoom?.quake?.hall;   // (built a few seconds after a late start)
+    if (damage && (!key || key !== H.beamKey)) { damage.beams(beams); H.beamKey = key; }
     const k = quakeParent()?.__quakeTremor?.(m, QUAKE_SHAKE_HALL * (filmOnScreen() ? 0.4 : 0.8)) || [0, 0];
     H.shift = k;
   }
