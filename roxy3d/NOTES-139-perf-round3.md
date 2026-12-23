@@ -33,7 +33,7 @@ A dummy job of 20 ms in front of the timed part gives the same numbers, so the t
 
 **1. A stricter list for the resting wide shot** (`shared/three-cut.js`, `roxy3d/tools/room-wide.mjs`, `shared/room-wide.bin` 0.7 -> 2.0 MB; `?lod=0` = off as before). The old list only let a mesh hide itself. Now a triangle goes
 when every sample it could touch is covered by any still, solid mesh. Lamps without an index, plow drifts, door leaves and see-through parts have lists too, each used only while the mesh stands exactly where it was measured
-(checked every frame), the marquee's only while it doesn't fade. Blizzard has its own list (its drifts rise: they stay whole and hide nothing). Drawn triangles, lobby: 4.08 -> 1.67 million against the zoom list.
+(checked every frame), the marquee's only while it doesn't fade. Blizzard has its own list (its drifts rise: they stay whole and hide nothing). Drawn triangles, lobby: 4.08 million with the zoom list, 1.67 with the new one (solid parts alone, old wide list to new: 2.36 -> about 1.33).
 The margin is 0.008 px, so the list waits until the camera is within 0.002 px of its place. With the old 0.05 px margin half of the gain was lost: the room is full of triangles under a third of a pixel.
 
 **2. The packed-map lookup only where a map is packed** (`three-materials.js`, `COMPACT_BAKES`). Every surface asked four to eight times a pixel whether its map is in the old packed form. The compressed ones never are. About 0.3 ms in the lobby.
@@ -45,6 +45,9 @@ The margin is 0.008 px, so the list waits until the camera is within 0.002 px of
 The same frozen frame drawn with old lists and old shaders, new ones, and the old twice as a control. Lobby in Snow, Snowstorm and Blizzard, each fading in, wide, close (3x) and zooming out, plus one filter (in the very last run the Blizzard close-up did not zoom; it passed in the run before, and only list bookkeeping changed since): never more than one step of 255,
 in as many pixels (300 to 1,100 of 3.7 million) as between two old drawings. Auditorium lights up, down, fading, close, moving: nothing beyond the page's own flicker between two results (up to 4 steps, sometimes 13, new against new as well).
 Compare shaders inside the same material: copies get new numbers, three.js sorts by them, and surfaces at exactly the same depth swap.
+
+At 4x (held over the bus stop, street, marquee solid and cleared, tree and counter, neon sign, roof billboards; Snow, Snowstorm, Blizzard; two frames each) and at the page's own poll zoom (6.2x): the same result. Only the
+neon sign shows 4 pixels off by up to 3 steps, old against old as well.
 
 Doors: over 3,000 moved parts seen in both rooms, none drawn from its short list. The flight there and back: 41.5 s each way, no errors.
 
