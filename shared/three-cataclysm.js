@@ -223,11 +223,11 @@ export function cataclysm({lobbyRoot,lights,warm,hall}){
       wreck?.step(m);
       house?.step(m);
       hallQuake.quakePower.value.fromArray(m.power);hallQuake.quakeRed.value=m.red;
-      hallQuake.quakeTime.value=m.repair<0?Math.min(m.t,150):m.t;   // (once it is quiet the hall may keep its finished picture, three-post.js)
+      hallQuake.quakeTime.value=m.mended?0:m.repair<0?Math.min(m.t,150):m.t;   // (once it is quiet the hall may keep its finished picture, three-post.js)
       u.quakePower.value.fromArray(m.power);
       u.quakeRed.value=m.red;
       u.quakeHeat.value.set(m.heat,-1.9+2*m.lava);
-      u.quakeTime.value=m.t;
+      u.quakeTime.value=m.mended?0:m.t;   // (repaired: the snow lies whole again before the lights are back)
       for(const [mat,color] of plain)mat.color.copy(color).multiplyScalar(.05+.95*m.power[3]);
     }
   };
