@@ -32,7 +32,7 @@ const path = require('node:path');
 const HouseNotice = require('./house-notice');
 const {createDesk} = require('./discussion');
 
-const LOBBY = { CAP: 40, HARD_CAP: 55, CROWD: 14 };              // lobby.html CAP, HARD_CAP, CROWD
+const LOBBY = { CAP: 40, HARD_CAP: 55, CROWD: 40 };              // lobby.html CAP, HARD_CAP, CROWD
 const AUD = { MAX_QUEUE: 270, QUEUE_QUIET_MS: 10 * 60000 };       // auditorium.html MAX_QUEUE, QUEUE_QUIET_MS
 // 14 Nov 2026 (owner): with no lobby screen open nobody in the lobby moves, so the room kept 40 chatters "at the
 // usher gate" for up to 73 min (crowd thinning held new arrivals back meanwhile) and the next screen to open sent

@@ -2743,7 +2743,7 @@
   // Crowd control: once the street and the ticket line fill up (CROWD people outside or in line), only every 2nd new
   // chatter walks in, every 3rd from 1.5x CROWD and every 5th from 2x CROWD or a full house (CAP). Chatters already
   // on screen keep talking and the host always walks in. ?crowd=<n> sets the threshold, ?crowd=0 lets everyone in.
-  let CROWD = q.get('crowd') === '0' ? 0 : clamp(Number(q.get('crowd')) || 14, 4, 60);   // (the panel's crowd setting goes to the server room too)
+  let CROWD = q.get('crowd') === '0' ? 0 : clamp(Number(q.get('crowd')) || 40, 4, 60);   // (the panel's crowd setting goes to the server room too)
   let crowdN = 0;
   function crowdEvery() {
     let outside = 0;
@@ -4061,7 +4061,8 @@
       if (along <= 0.05 || along >= d) continue;   // behind, or beyond where this one is going
       // (queue 106: with walkfix, in the way = inside a walking lane 0.56 tile wide; before, anyone whose sprite would
       // overlap on screen, up to 0.57 tile to the side, so no step round could ever clear them)
-      if (WALKFIX ? Math.abs(ru * ev - rv * eu) < 0.28 : Math.abs((ru - rv) * 60) < 34 && Math.abs((ru + rv) * 30) < 30) return o;
+      // (whoever is already stepping round this one goes on until there is some room to spare: no in and out of the lane)
+      if (WALKFIX ? Math.abs(ru * ev - rv * eu) < (w.dodging === o ? 0.38 : 0.28) : Math.abs((ru - rv) * 60) < 34 && Math.abs((ru + rv) * 30) < 30) return o;
     }
     return null;
   }
@@ -4071,6 +4072,17 @@
   // tile off its line and only where the straight walk on to its target stays clear of every fixture. A queue still
   // waits its turn. ?walkfix=0: the old stop-and-wait, for comparisons. window.__walkStats: seconds spent held.
   const WALKFIX = q.get('walkfix') !== '0';
+  // Which way a walker looks. The step aside and the way on point to different sides, frame by frame, and straight up or down the
+  // picture has no side at all: both made emotes flip to and fro (owner, 23 Dec 2026). So: a clear side only, and a turn at most every 0.45 s.
+  function faceWay(w, x) {
+    if (Math.abs(x) < 0.12) return;
+    const dir = Math.sign(x), now = performance.now();
+    if (dir !== w.faceDir) {
+      if (now - (w.faceAt || 0) < 450) return;
+      w.faceDir = dir; w.faceAt = now;
+    }
+    SB.faceEmote(w.em, w.emName, dir);
+  }
   const walkStats = window.__walkStats = { held: 0, dodged: 0, passes: 0, walking: 0, longest: 0, why: {} };
   function dodge(w, o, du, dv, d, sp, dt, target) {
     const no = (why) => { walkStats.why[why] = (walkStats.why[why] || 0) + dt; return false; };
@@ -4082,7 +4094,8 @@
     const anchors = routeObstacles ? { layout: 3, obstacles: routeObstacles } : { layout: 3 };
     const eu = du / d, ev = dv / d;
     const cross = eu * (o.v - w.v) - ev * (o.u - w.u);   // > 0: they are on the left of the line
-    for (const side of Math.abs(cross) < 0.02 ? [1, -1] : cross > 0 ? [1, -1] : [-1, 1]) {
+    const first = w.dodging === o ? w.dodgeSide : Math.abs(cross) < 0.02 || cross > 0 ? 1 : -1;   // the side once chosen stays
+    for (const side of [first, -first]) {
       const pu = ev * side, pv = -eu * side;   // side 1: to the right of the walking direction
       let mu = eu * 0.55 + pu * 0.85, mv = ev * 0.55 + pv * 0.85;
       const m = Math.hypot(mu, mv); mu /= m; mv /= m;
@@ -4099,7 +4112,8 @@
       w.u = nu; w.v = nv;
       w.dodgeOff = (w.dodgeOff || 0) + Math.abs(pu * mu + pv * mv) * sp;
       walkStats.dodged += dt;
-      SB.faceEmote(w.em, w.emName, mu - mv);
+      w.dodging = o; w.dodgeSide = side; w.dodgeT = 0.6;
+      faceWay(w, eu - ev);   // on towards where they are going
       return true;
     }
     return false;
@@ -4116,6 +4130,7 @@
     let moving = false;
     let guard = 8;
     if (w.passT > 0) w.passT -= dt;
+    if (w.dodging && (w.dodgeT -= dt) <= 0) w.dodging = null;
     while (w.plan.length && guard--) {
       const s = w.plan[0];
       if (s.to) {
@@ -4137,7 +4152,7 @@
         if (!(w.passT > 0)) w.dodgeOff = 0;
         walkStats.walking += dt;
         if (d <= sp) { w.u = tu; w.v = tv; w.plan.shift(); moving = d > 0.001; } else { w.u += (du / d) * sp; w.v += (dv / d) * sp; moving = true; }
-        if (moving) SB.faceEmote(w.em, w.emName, du - dv);   // looks the way it walks (screen x = u - v)
+        if (moving && d > 0.001) faceWay(w, (du - dv) / d);   // looks the way it walks (screen x = u - v)
         break;
       }
       if (s.wait != null) {
@@ -9808,6 +9823,8 @@ void main() {
     }
     if (m.umbrella?.open && m.umbrella?.fold) UMB = m.umbrella;
     if (m.items && typeof m.items === 'object') ITEMS = m.items;
+    // the plush a winner carries, remodeled from the store's photos (owner, 23 Dec 2026: "don't like how they look on an user"; roxy3d/buddy138/buddy.py)
+    if (ITEMS?.buddy) Object.assign(ITEMS.buddy, { file: '../buddy138/buddy.png', file_2x: '../buddy138/buddy@2x.png', w: 20, h: 24, anchor: [10, 22] });
     if (XMAS) setXmasTree(m.xmas?.tree);
     if (XMAS && m.xmas) {
       closeHiddenRegisters(m.xmas.register_coverage);

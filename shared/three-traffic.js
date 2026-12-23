@@ -9,7 +9,7 @@ import * as T from 'three';
 const vertexShader=`
   attribute vec4 _facing,_tint;
   varying vec3 site,facing,offset,shade3,glow;
-  varying float coat;
+  varying float coat,mirrored;
   flat varying float kind;
   uniform float time,brake,blink,tall;
   uniform vec2 beacon;
@@ -37,6 +37,9 @@ const vertexShader=`
     shade3=c;
     vec4 at=modelMatrix*vec4(p,1.);
     site=at.xyz;
+    vec3 here=modelMatrix[3].xyz;
+    mirrored=(site.x-here.x)+.9*(site.z-here.z)+.12*here.x;   // (pinned to the street it jumped half a bulb a frame)
+
     facing=mat3(modelMatrix)*_facing.xyz;
     offset=mat3(modelMatrix)*(position*(tall>.6?vec3(.1,0.,.46):vec3(.37,0.,.86)));
     gl_Position=projectionMatrix*viewMatrix*at;
@@ -44,7 +47,7 @@ const vertexShader=`
 // The lit cinema front, the shops and the street lamp reach the bodywork by where the vehicle is, and slide over it as it passes.
 const fragmentShader=`
   varying vec3 site,facing,offset,shade3,glow;
-  varying float coat;
+  varying float coat,mirrored;
   flat varying float kind;
   uniform float parallelView,tall;
   float shine(vec3 ray,vec3 source){return pow(max(0.,dot(ray,normalize(source))),5.);}
@@ -80,10 +83,11 @@ const fragmentShader=`
     vec3 surface=shade3*light+gloss*env;
     if(kind==3.){
       surface=vec3(.009,.013,.024)+env*(.34+.8*fresnel);
-      // the street's warm bulbs in the glass: they stay where they are while the vehicle drives past them
-      vec2 q=vec2(site.x*4.6+site.z*2.1,site.y*13.+site.x*1.1),k=fract(q)-.5;
-      float on=step(.42,fract(sin(dot(floor(q),vec2(12.9,78.2)))*43758.5));
-      surface+=warm*on*.42*exp(-dot(k*vec2(5.,3.4),k*vec2(5.,3.4)))*(.35+gate+.7*shop+pole)*(1.-top);
+      // The bulbs strung along the street, mirrored in the glass: one soft row that glides back slowly as the vehicle drives on.
+      float cell=mirrored/.17,near=(fract(cell)-.5)*.17,row=site.y-tall*.85-.010*sin(cell*.9);
+      vec2 q=vec2(near/.020,row/.015);
+      float bulbs=exp(-dot(q,q))+.16*exp(-.09*dot(q,q));
+      surface+=warm*bulbs*(.30+.34*gate+.24*shop+.3*pole)*(1.-top);
     }
     float peak=max(glow.r,max(glow.g,glow.b));
     gl_FragColor=vec4(surface+glow,1.+smoothstep(2.,3.,peak));

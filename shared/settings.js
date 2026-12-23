@@ -78,7 +78,7 @@ const SCHEMA = {
     // owner, 15 Nov 2026: "zoom in into the poll screen a little bit more" (cinema-3d.html pollZoom; 1 = as before)
     num('pollzoomx', 'Poll screen zoom', 0.5, 2.5, 0.05, 1, 'Look', 'how close "Zoom to the poll" goes, on top of the camera Zoom: 1 = normal, 2 = twice as close'),
     names('always'),
-    num('crowd', 'Crowd limit outside', 0, 60, 1, 14, 'People', 'once this many people are outside or in the ticket line, fewer new chatters walk in; 0 = no limit'),
+    num('crowd', 'Crowd limit outside', 0, 60, 1, 40, 'People', 'once this many people are outside or in the ticket line, fewer new chatters walk in; 0 = no limit'),
     num('quit', 'Chance to give up in the ticket line', 0, 1, 0.01, 0.06, 'People', '0 = nobody, 1 = everyone; 0.06 = about 6 in 100 who join the line walk off'),
     pick('janitor', 'Who mops the lobby', [['none', 'Only mods (jannies)'], ['always', 'Always the cpMOP penguin'], ['3d', 'The 3D janitor']], 'none', 'People'),
     JANIDLE,

@@ -41,6 +41,8 @@ function artFiles(standby, fail = message => { throw Error(message); }) {
   add('out10x9m/marquee.json');
   add('out10x9l/leader.json');
   add('out10x9ps/props.json');
+  add('buddy138/buddy.png');   // the plush a claw winner carries
+  add('buddy138/buddy@2x.png');
   for (const pass of ['catch','height','rim','light']) add(pack + '/' + pass + '.png');
   for (const key of ['scene_light','items','vehicles','cat','janitor','door_anims','restroom','wc_indicator',
     'wet_floor_sign','police_bar','steam','tv_yule','claw']) sprites(pack, m[key]);
