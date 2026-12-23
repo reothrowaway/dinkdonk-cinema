@@ -6815,3 +6815,17 @@ screen door 1. He saw a drawing first, then said "You can start", and picked opt
 - Shipped: main 9acb8dc1 (backups/review-22dec2026/, the review's own backups are now -part1 and -part2), hosted deployed and all 1,766 files match by
   SHA-256, zip rebuilt (sha256 7acf1e1cc25abc82...) and run from a fresh extraction. 18770 was off. Not tested: OBS, speed at 4K.
 - Astra job 119 draws twelve concepts for new vehicle shapes; the owner picks.
+
+## 23 Dec 2026 - Claude: more life in both rooms, twelve new street vehicles, today's cars and bus remade
+
+- Owner: "seeing what else you can add to give more life, more dynamicsm, to the scene" (22 Dec); of the vehicle concepts "start all", "I also want you to rework the
+  current vehicles" (23 Dec); go-live on 23 Dec once the performance numbers were in ("Yes, wait for numbers").
+- **Life** (`NOTES-121-life.md`): lobby and auditorium react when three chatters share a mood within 20 s; breath, snowballs, popcorn, slips on the ice, alley arrivals, roof
+  snow, pigeons, staff jobs, seat gestures, sleepers turning over, applause for subs and donations; jannies push a cleaning cart in both rooms (queue 135).
+  `?small=0`, `?seats=0`, `?cart=0` switch the parts off.
+- **Vehicles** (`NOTES-125-street-vehicles.md`): seventeen models in one file, one material per vehicle, 3-5 draw calls each. The specials are about a third of the passing cars, all twelve
+  before one repeats (`?specials=0` = none). The bus went from about 170,000 triangles to 8,600. Vehicles keep driving when the flight starts. `lobby/extras.glb` left the pack.
+- Checked with real chat: 70 minutes of room changes, filters and film phases without a reload (life, before the vehicles were added); 100 s of only specials, all twelve, no jam, no errors.
+  A soak test found a crash (a janny without a free spot beside the cart reloaded the page): fixed. Astra jobs 120, 122, 124 (life) and 126 (vehicles): PASS WITH FIXES each,
+  points done; the last vehicle fixes (flutter, scarf, bus sign) were checked by Claude on stills only. No part of a vehicle floats (measured).
+@@SHIP@@

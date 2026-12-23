@@ -825,3 +825,7 @@ onto real walls; ripples read as ring outlines in a still - check they stay soft
     the auditorium (part of the 3D hall, `three-props.js`; `roundCart` and one keep-out in `three-aud-life.js` steer jannies round it), the
     lobby has none, and MOPPING chatters (jannies) mop on their own in both rooms. To settle first: one cart per room, or one that
     travels through screen door 1; who pushes when nobody wears MOPPING.
+    **DONE 23 Dec 2026**: one cart per room, pushed by the jannies (mods who write in chat); nobody pushes when no janny is in.
+
+136. Owner 22 Dec 2026: "Can we also get more vehicles that go though the road in front of the cinema"; 23 Dec, of the twelve concepts: "start all", and "I also want you
+    to rework the current vehicles". **DONE 23 Dec 2026** (Brief 125, Astra job 126).
