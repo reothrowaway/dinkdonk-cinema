@@ -274,7 +274,12 @@ export async function lift(root,idle,LIST=LOOSE){
     }
     if(!any)continue;
     const copy=list=>{const q=new T.BufferGeometry();for(const [k,a] of Object.entries(g.attributes))q.setAttribute(k,a);q.setIndex(new T.BufferAttribute(p.count>65535?new Uint32Array(list):new Uint16Array(list),1));q.boundingSphere=g.boundingSphere;q.boundingBox=g.boundingBox;return q;};
-    rest.push({o,full:g,rest:copy(keep)});
+    // The same for City view (three-city.js draws without the wide shot's backdrop): made when it is first needed.
+    let far;
+    rest.push({o,full:g,rest:copy(keep),get far(){
+      const city=g.userData.cityIndex?.array;if(!city)return this.rest;
+      if(!far){const list=[];for(let i=0;i<city.length;i+=3)if(!(inside[city[i]]&inside[city[i+1]]&inside[city[i+2]]))list.push(city[i],city[i+1],city[i+2]);far=copy(list);}
+      return far;}});
     take.forEach((list,k)=>{
       if(!list.length)return;
       const piece=new T.Mesh(copy(list),o.material);piece.name='Cataclysm piece';piece.frustumCulled=false;piece.renderOrder=o.renderOrder;
@@ -360,11 +365,13 @@ export async function ruins({root,u,idle}){
   };
   const nut1=hold(['Dressing6994'],3.6,0,.32),nut2=hold(['Dressing6995'],7.36,0,.32),tree=hold(['Tree','Dressing6993'],9.55,.02,5.62);
   let out=false;
+  for(const r of rest){r.far;await idle();}
+  root.userData.citySwap=on=>{if(out)for(const r of rest)r.o.geometry=on?r.far:r.rest;};   // around each draw of City view
   // Take the loose things out of the still room, or give them back.
   function apart(on){
     if(on===out)return;out=on;
     if(on){
-      for(const r of rest){r.was=r.o.geometry;r.o.geometry=r.rest;}
+      for(const r of rest){r.o.userData.fullGeometry??=r.full;r.o.geometry=r.rest;}   // (City view and three-cut.js always work from the full one)
       for(const {g,list} of own){group.add(g);g.rotation.set(0,0,0);const home=g.userData.home??=g.position.clone();g.position.copy(home);g.updateMatrixWorld(true);for(const e of list)g.attach(e.o);}
     }else{
       for(const r of rest)r.o.geometry=r.full;
@@ -375,7 +382,8 @@ export async function ruins({root,u,idle}){
   return {group,apart,lane:groups.lane.children,swaps:rest.map(r=>[r.o,r.rest]),
     step(m){
       const t=m.t,wreck=m.wreck;
-      group.visible=wreck;apart(wreck&&t>.5);
+      group.visible=wreck;
+      apart(wreck&&t>.5);
       if(!wreck)return;
       maskMesh.visible=built.visible=t>36;
       const live=Math.min(1,m.shake),tremble=(k,a)=>a*live*Math.sin(t*k);

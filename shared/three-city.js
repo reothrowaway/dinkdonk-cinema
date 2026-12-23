@@ -51,6 +51,7 @@ function* backdrop(root) {
   }
   root.userData.cityCut = true;
   return on => {
+    root.userData.citySwap?.(on);   // (three-ruins.js: a room taken apart by the cataclysm keeps a second index as well)
     for (const {g, original, city} of swaps) g.setIndex(on ? city : original);
   };
 }
@@ -1629,7 +1630,7 @@ function skyline(plans,extras){
 
 // One transparent draw. Draw the shell first so the fittings can fade
 // against solid snow without showing through into the lobby.
-function cinemaRoof(surface){
+function cinemaRoof(surface,lights){
   const parts=[];
   function part(id,x,z,y,w,d,h){parts.push([id,x,z,y,w,d,h]);}
   const deck=3.45, rear=3.565;
@@ -1659,8 +1660,10 @@ function cinemaRoof(surface){
   part(2,-2.315,-.39,rear,3.47,.2,.13);
   part(2,14.135,-.39,rear,1.83,.2,.13);
   for(const x of [-3.95,14.95])part(2,x,-4.97,rear,.2,8.96,.13);
+  // (the cataclysm takes the house's mains here too: dark windows and bulbs, red light under the lantern)
+  const {quake,quakePower,quakeRed}=lights.uniforms;
   const geo=new T.BoxGeometry(), mat=new T.ShaderMaterial({
-    uniforms:surface.uniforms,transparent:true,depthWrite:true,
+    uniforms:{...surface.uniforms,quake,quakePower,quakeRed},transparent:true,depthWrite:true,
     vertexShader:`
       attribute float detail;
       varying vec3 site,face,st;
@@ -1677,7 +1680,8 @@ function cinemaRoof(surface){
     fragmentShader:wovenRelief+cityAir+livingRooms+`
       varying vec3 site,face,st;
       varying float kind;
-      uniform float zoom,clock;
+      uniform float zoom,clock,quake,quakeRed;
+      uniform vec4 quakePower;
       const float trimGain=1.2;
       float line(float d,float w){return 1.-smoothstep(w-.035,w+.035,abs(d));}
       float falloff(vec2 p,vec2 span){
@@ -1705,9 +1709,10 @@ function cinemaRoof(surface){
         float frame=max(line(d.x,.024),line(uv.y-.651,.028));
         float glow=bay.y<1.?.43:seed<.25?.023:.24;
         room*=glow*(.59+.69*seed)*(1.-.84*frame)*(1.-.5*blizzard);
-        vec3 c=mix(wall,room,opening*step(y,2.86));
+        float mains=quake>0.?quakePower.y:1.;
+        vec3 c=mix(wall,room*mains,opening*step(y,2.86));
         c*=smoothstep(0.,.45,end)*(.37+.63*smoothstep(0.,.58,y));
-        c+=amber*(trimGain*.59*line(y-1.446,.053)+.098*line(y-.22,.13))*(1.-.56*blizzard);
+        c+=mains*amber*(trimGain*.59*line(y-1.446,.053)+.098*line(y-.22,.13))*(1.-.56*blizzard);
         return c;
       }
       void main(){
@@ -1724,7 +1729,8 @@ function cinemaRoof(surface){
           opacity/=coverage;
         }
         vec2 p=site.xz;
-        vec3 warm=vec3(1.,.43,.133)*(1.-.52*blizzard);
+        vec3 warm=vec3(1.,.43,.133)*(1.-.52*blizzard),lantern=warm;
+        if(quake>0.){warm*=quakePower.y;lantern=warm+vec3(.62,.030,.020)*quakeRed;}
         vec3 snow=vec3(.078,.121,.24)*(.68+.39*snowNoise(p*.82)+.18*snowNoise(p*4.));
         if(blizzard>0.)snow=mix(snow,vec3(.146,.246,.487)*(.13+2.2*channels(combSpace(p))),blizzard);
         vec3 brass=vec3(.135,.057,.027);
@@ -1781,7 +1787,7 @@ function cinemaRoof(surface){
           float bar=max(line(fract(st.x*7.)-.5,.086),line(st.z-.5,.037));
           vec2 d=min(st.xz,1.-st.xz)*vec2(4.24,1.94);
           float edge=min(d.x,d.y);
-          c=face.y>.5?mix(warm*(1.68-.45*st.z)*(1.-.88*bar),snow,line(edge,.146)):brass*.53;
+          c=face.y>.5?mix(lantern*(1.68-.45*st.z)*(1.-.88*bar),snow,line(edge,.146)):brass*.53;
         }else if(kind<4.5){
           vec2 q=vec2(fract(st.x*2.)-.5,st.z-.5);
           float r=length(q);
@@ -2394,7 +2400,7 @@ async function district(lights,pause) {
   city.add(signs);
   await pause();
   city.add(contacts(boxes,material));
-  city.add(cinemaRoof(material));
+  city.add(cinemaRoof(material,lights));
   await pause();
   city.add(...airTraffic(material));
   city.name = 'City blocks';
