@@ -566,6 +566,9 @@
   let SIT_SCALE = clamp(Number(q.get('sitscale')) || 1.2, 0.5, 2);   // owner picked 1.2x + backrest cut (04 Nov)
   const SPEED = 1.35;          // tiles per second on the flat
   const STAIR_SPEED = 0.85;    // climbing
+  // the panel's Walking speed (owner, 23 Dec 2026); a rush never gets slower than normal
+  let WALK = clamp(Number(q.get('walkspeed')) || 1, 0.5, 2);
+  const walkOf = (w) => w.rush ? Math.max(1, WALK) : WALK;
 
   let L = null;                 // the layout JSON
   let rows = [];                // { name, v, z, flat }
@@ -3383,7 +3386,7 @@
       } else {
         const len = Math.hypot(b[0] - a[0], b[1] - a[1], (b[2] - a[2]) / 60) || 0.01;
         const climbing = Math.abs(b[2] - a[2]) > 0.5;
-        const want = dt * (climbing ? STAIR_SPEED : SPEED) * (w.pace || 1);
+        const want = dt * (climbing ? STAIR_SPEED : SPEED) * (w.pace || 1) * walkOf(w);
         const travel = blockedAhead(w, want, ahead);
         w.heldNow = travel < want * 0.25;
         if (w.heldNow) { w.heldT = (w.heldT || 0) + dt; walkStats.held += dt; walkStats.longest = Math.max(walkStats.longest, w.heldT); } else w.heldT = 0;
@@ -3392,7 +3395,7 @@
         if (w.t >= 1) { w.seg += 1; w.t = 0; w.pos = [...b]; if (w.doorAt != null && w.seg >= w.doorAt) { w.doorAt = null; if (door) { playDoor(); w.wait = DOOR_WAIT; } } if (w.late && !w.sorry && w.seg === w.path.length - 2) { w.sorry = true; floatAt(w, 'sorry... sorry...', '#cfd6e6'); } } else w.pos = a.map((c, i) => c + (b[i] - c) * w.t);
         SB.faceEmote(w.em, w.emName, (b[0] - a[0]) - (b[1] - a[1]));   // looks the way it walks (screen x = u - v)
         // the lobby's walk: one lazy hop every ~0.8 s, waddling along in between, a little squash on landing
-        if (travel > .00001) w.phase += dt * (w.rush ? 7 : 3.9);
+        if (travel > .00001) w.phase += dt * (w.rush ? 7 : 3.9) * walkOf(w);
         const c = (w.phase / Math.PI) % 1;
         const s = c < 0.5 ? Math.sin((c / 0.5) * Math.PI) : 0;
         lift = travel > .00001 ? s * 13 * K : 0;
@@ -4127,6 +4130,7 @@
     bubtime: { get: () => BUB_SECS, set: (v) => { BUB_SECS = clamp(Number(v) || 6, 2, 30); } },
     screen: { get: () => alwaysGreen, set: (v) => { alwaysGreen = !!v; applyPhase(); } },
     slidefade: { get: () => (SEQ_FADE ? 'seq' : 'cross'), set: (v) => setSeqFade(v === 'seq') },
+    walkspeed: { get: () => WALK, set: (v) => { WALK = clamp(Number(v) || 1, 0.5, 2); } },
     sitscale: { get: () => SIT_SCALE, set: (v) => { SIT_SCALE = clamp(Number(v) || 1.2, 0.5, 2); } },
     widezoom: { get: () => WIDE_Z, set: (v) => { WIDE_Z = clamp(Number(v) || 1, 1, 1.6); } },
     names: { get: () => NAMES, set: (v) => { NAMES = NAME_MODES.includes(v) ? v : 'recent'; } },

@@ -55,6 +55,8 @@ const TIMED_EVENTS = { ...bool('timedEvents', 'Timed events', true, 'Director'),
 const FPS = { ...pick('fps', 'Frame rate', [[30, '30 fps (steady, the default)'], [60, '60 fps'], [0, 'Uncapped (as fast as the PC can)']], 30,
   'Performance', 'how often the room draws; OBS\'s own browser-source fps still applies on top'), card: 'top' };
 
+// owner, 23 Dec 2026: how fast everyone walks, each room on its own
+const WALKSPEED = num('walkspeed', 'Walking speed', 0.5, 2, 0.05, 1, 'People', '1 = normal, 0.5 = half as fast, 2 = twice as fast; slow emotes such as the turtle stay slower than the rest');
 const SCHEMA = {
   lobby: [
     FPS,
@@ -79,6 +81,7 @@ const SCHEMA = {
     num('pollzoomx', 'Poll screen zoom', 0.5, 2.5, 0.05, 1, 'Look', 'how close "Zoom to the poll" goes, on top of the camera Zoom: 1 = normal, 2 = twice as close'),
     names('always'),
     num('crowd', 'Crowd limit outside', 0, 60, 1, 40, 'People', 'once this many people are outside or in the ticket line, fewer new chatters walk in; 0 = no limit'),
+    WALKSPEED,
     num('quit', 'Chance to give up in the ticket line', 0, 1, 0.01, 0.06, 'People', '0 = nobody, 1 = everyone; 0.06 = about 6 in 100 who join the line walk off'),
     pick('janitor', 'Who mops the lobby', [['none', 'Only mods (jannies)'], ['always', 'Always the cpMOP penguin'], ['3d', 'The 3D janitor']], 'none', 'People'),
     JANIDLE,
@@ -103,6 +106,7 @@ const SCHEMA = {
     num('sitz', 'Seated emote height', 0, 120, 1, 48, 'Look', 'pixels above the seat'),
     WIDEZOOM,
     names('recent'),
+    WALKSPEED,
     num('leave', 'Sleepers give up their seat when the cinema is full', 0, 240, 1, 0, 'People', 'when every seat is taken and people wait outside, someone asleep (silent) this many minutes goes home; 0 = never'),
     num('doze', 'Fall asleep after', 10, 7200, 10, 600, 'People', 'seconds without chatting (each person varies: 0.8 to 1.6 times this)'),
     num('chatty', 'Phone comes out in the dark after', 2, 20, 1, 3, 'People', 'this many chat messages within one minute'),

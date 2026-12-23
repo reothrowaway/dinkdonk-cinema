@@ -183,7 +183,7 @@ back to the screen's URL value), `{cmd: 'settingsReset', page}` clears the page'
 `cache/ctl-settings.json` (`ctl-settings-<port>.json` off 18770) and sends `{cmd: 'settings', page, values}` with
 every override to all screens of that page, after each change and right after a screen connects to `/ctl/events`,
 so a reload keeps them. Pages apply `values` over their own URL values and report `settings` and `urlSettings` in
-their state. `GET /ctl/settings` → `{schema, values: {lobby, auditorium}}` for the panel. The lobby's `crowd` also
+their state. `GET /ctl/settings` → `{schema, values: {lobby, auditorium}}` for the panel. `walkspeed` (both rooms, 0.5 to 2) scales everyone's walk except scripted scenes. The lobby's `crowd` also
 reaches the shared room (`createRoom({crowd})`). Setup options that need a reload (`artdir`, `maxres`, `draft`,
 `layout`, `fit`, `ctl`, `room`, `bridge`, `relay`, …) stay URL-only. Setting kinds: `num`, `select`, `bool` and
 (10 Nov 2026) `text`: free text up to `max` characters, control characters removed; an empty field clears it. The
