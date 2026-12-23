@@ -104,6 +104,7 @@ def sign(s, x, h, size, m, d, stretch=1.0, tilt=.36, font=None):
     c = bpy.data.curves.new('t', 'FONT')
     c.body, c.size, c.align_x, c.resolution_u = s, size, 'CENTER', 3
     c.font = bpy.data.fonts.load(font or kit.ARIAL, check_existing=True)
+    c.space_character = 1.14 if font else 1
     o = bpy.data.objects.new('t', c)
     kit.COL.objects.link(o)
     me = bpy.data.meshes.new_from_object(o.evaluated_get(bpy.context.evaluated_depsgraph_get()))

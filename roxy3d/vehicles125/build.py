@@ -19,7 +19,7 @@ for n in names:
 dep = bpy.context.evaluated_depsgraph_get()
 
 
-SWAY = {'limo': lambda x, s, h: (1.196 - x) / .17, 'treewagon': lambda x, s, h: ((.30 - x) / 1.35) ** 2, 'pickup': lambda x, s, h: (.62 - h) / .16}   # how far a flag, fir or scarf end moves
+SWAY = {'limo': lambda x, s, h: (1.196 - x) / .17, 'treewagon': lambda x, s, h: ((.30 - x) / 1.35) ** 2, 'pickup': lambda x, s, h: (math.hypot(x + .52, s) - .092) / .12}   # how far a flag, fir or scarf end moves
 
 
 def pieces(col):

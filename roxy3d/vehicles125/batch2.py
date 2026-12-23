@@ -152,10 +152,9 @@ def pickup():
         m = tuple(a[i] + (b[i] - a[i]) * .72 for i in range(3))
         rod(m, at(k * 2.1, .5, .73, .107), .005, mat('4a3222'), seg=4)
         rod(m, at(k * 2.3, .1, .62, .107), .005, mat('4a3222'), seg=4)
-    e = at(-.35, 1.0, .615, .107)                                                 # scarf end, blows to the back: the pivot is its top
-    kit.COL['flagat'] = (e[0], e[2])
+    # the scarf's loose end, clear of the body, blown to his side; it moves more the further out (build.py SWAY)
     bm = bmesh.new()
-    rows = [[bm.verts.new(V(e[0] - .012 * i + d * .02, e[1] + d * .02 + .004, e[2] - .026 * i)) for d in (-1, 1)] for i in range(6)]
+    rows = [[bm.verts.new(V(*at(-.30 - .22 * i, .78 + .035 * i, .630 - .010 * i + d * (.021 + .001 * i), .107))) for d in (-1, 1)] for i in range(8)]
     for u, v in zip(rows, rows[1:]):
         bm.faces.new((u[0], v[0], v[1], u[1]))
     bmo(bm, mat('2f9a3c', 'flag'), smooth=True)

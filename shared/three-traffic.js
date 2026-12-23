@@ -17,9 +17,9 @@ const vertexShader=`
   void main(){
     kind=_tint.w;
     vec3 c=pow(_tint.rgb/255.,vec3(2.2)),p=position;
-    float w=_facing.w/127.;
-    if(kind==13.){p.z+=sin(time*9.-w*4.5)*.085*w;p.y+=(sin(time*6.7-w*3.)*.032+.012)*w;}
-    if(kind==14.){p.z+=sin(time*11.)*.034*w;p.y+=sin(time*14.+1.)*.026*w;}
+    float w=max(0.,_facing.w);   // how loose this point is, 0 to 1 (the attribute is already normalized)
+    if(kind==13.){p.z+=sin(time*9.-w*4.5)*.06*w;p.y+=(sin(time*6.7-w*3.)*.022+.008)*w;}
+    if(kind==14.){p.z+=sin(time*8.)*.045*w;p.y+=(sin(time*10.+1.)*.03+.006)*w;}
     if(kind==16.)c=livery;
     coat=kind==1.||kind==16.?.52:kind==2.?.95:kind==3.?.68:kind==12.?.26:.035;
     glow=vec3(0.);

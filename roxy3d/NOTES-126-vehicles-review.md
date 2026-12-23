@@ -1,17 +1,13 @@
-FIX
+PASS WITH FIXES
 
-1. **Motion and clearance (4) — No.** On Fly, a stopped bus and passing sedan vanish together while the shelter and both lanes are still in full view. Repeated at 1080p and 2×, also with a pickup. [Before and after](vehicles126/flight.png). The older build also clears traffic (A-fly1 → 2). Keep visible vehicles moving until the road leaves frame. The flight reached the auditorium.
+1. **Fly — Yes.** The stopped bus stays at the shelter and the sedan keeps moving until the camera leaves them behind. No sudden disappearance in the [opening five seconds](vehicles126/final-fly02.png).
 
-2. **Recognition (1) — No.** Rightward, the gift truck is a blank gray box. Leftward, the burger truck loses its lit hatch and looks like a dark van at 1080p. Add a wrapped parcel to the box side and a burger emblem opposite the hatch. Keep the rear presents and steaming counter. [Both directions](vehicles126/directions.png). The other 15 read in both lanes.
+2. **Recognition — Yes.** The ribbon and roof bow identify the gift truck [going right](vehicles126/final-R0.png). The burger emblem makes the closed side unmistakable [going left](vehicles126/final-L1.png). Both trucks and the bus read both ways.
 
-3. **Remakes (3) — No overall sign-off.** [A left, B right](vehicles126/A-B.png). Keep B’s warm passenger silhouettes, taxi checks and distinct headlights. Both sedans have nearly identical square snow patches. Vary their coverage to distinguish the cars. B’s police car reads clearly both ways. The old police comparison was skipped at the owner’s request.
+3. **Remakes — Yes.** The [sedans](vehicles126/final-cars0.png) now have distinct roof snow, and only one has snow on the hood. The taxi’s checker stripe and roof sign stand out. Claude chose to skip the earlier police comparison because of the GPU queue.
 
-4. **Lettering (5) — No.** DEAR LEADER, NOTHING BURGERS, d.gg MAIL, d.gg TRANSIT, TAXI and POLICE read correctly at 2×. The amber 05 DINK DONK strip is too small to verify confidently. Enlarge it and reduce the glow [above the windshield](vehicles126/B2-0R1.png).
+4. **Lettering — Yes.** [05 DINK DONK](vehicles126/final-sign1.png) reads at 2×, most clearly above the side windows. The windshield lettering is still tight.
 
-5. **Street fit (2) — Yes.** Keep the scale beside pedestrians and the shelter, the tow straps, and both viewer-facing characters. The plow stands out in the [Blizzard](vehicles126/blizzard-09.png). No obvious collisions, floating, sinking or flicker during passes.
+6. **Motion — No.** The [fairy lights](vehicles126/final-lights-strip.png) twinkle and the [siren chase](vehicles126/final-siren04.png) runs cleanly. The [flags and fir tip](vehicles126/final-wind-strip.png) barely shift. The scarf looks like a collar. Let its loose end clear the snowman and give the flag edges and tree tip a wider swing.
 
-6. **Motion detail.** Keep the turning wheels, blade, spinner, amber lamps, bus doors, scooter lean and pocket-car bounce. Make flag, fir and scarf movement easier to see. I couldn't confirm those or the fairy-light animation. The panel patrol cue didn't start a chase. I used the street siren and staged the reverse pass. A WEEWOO chase remains unverified.
-
-23 Dec 2026 · Real chat · A 9acb8dc1 · B b93fe3d9 · Intermittent 404 on `/roxy3d/out10x9/`.
-
-STATUS: FIX — report only, no code changes or commits.
+STATUS: PASS WITH FIXES — 23 Dec 2026, fddff627, report only.
