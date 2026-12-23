@@ -4,7 +4,7 @@ Read AGENTS.md and docs/workflows/review-and-qa.md ("Visual review"). You did no
 Don't read NOTES-140, BRIEF-140 or the git log before your verdict is written.
 
 What to judge (folder `roxy3d/cataclysm140/`):
-- `review1/lobby.mp4` (seconds 0-100 of the event) and `review1/hall.mp4` (0-85), real time, recorded from the page. Decode frames densely (at least 5 per second around 8, 18-24, 30-32, 36-50, 52-75 s) and look at the motion between them.
+- `review1/lobby/` and `review1/hall/`: every frame of a real-time recording of the page, about 11 a second; the file name is the second of the event (`t0036.45.jpg`). Look at them densely around 8, 18-24, 30-32, 36-50, 52-75 s (contact sheets, differences between neighbors) and judge the motion.
 - For a closer look the live page: `node standby-server.js` in this worktree on a port from 18780-18789 with a relay of your own (AGENTS.md, "Run and check"), headless, muted, `/cinema-3d.html?everyone=1`.
   `window.__quake.jump(t)` sets the second, `window.__quake.jump(t, r)` = r seconds after Repair. Wait until `await window.__threeRoom.quake.make()` is done. No timing runs.
 - The approved pictures: `round3/L1..L6` and `H1..H3`. The room without the event: `base/`.
