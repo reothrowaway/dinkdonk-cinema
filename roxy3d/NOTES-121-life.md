@@ -35,3 +35,8 @@ out because the Reeducate event zoomed in. The whole picture: 82-84 % live, 75-8
 **Crash found and fixed by the soak test (23 Dec):** during the film the jannies only have the spots in the screen shot. While one pushed the cart past all of them, another found
 no spot and `janNext` read `undefined.u`: the page reloaded (once in 9 minutes of soak). Forced on the old code: reload within 1 s. With the fix (the janny mops on and looks again after
 2-4 s): 66 s in the same situation, no error. `retryWorld` in `cinema-3d.html` now logs where an error happened, not only its text.
+
+**Long soak on 8b09a57c (23 Dec, 01:35-02:47):** 70 min of real chat, room changes every 35-70 s, film and seating phases, all twelve filters: no reload, longest wait 1.6 s,
+62 cart trips in the lobby, 58 in the hall, heap 740 to 874 MB. `emote atlas full` twice (same code on main; it repacks).
+**Builds:** `web/test` 8 of 8, zip and hosted build made in a scratch folder hold every changed file, the hosted build ran on a local port with its own room, no errors.
+**Not checked:** OBS, 4K, GPU cost (Brief 123).

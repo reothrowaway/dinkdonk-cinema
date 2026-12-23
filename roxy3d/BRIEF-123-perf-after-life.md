@@ -18,6 +18,7 @@ perf-pass-2026-12-21, perf-tests-also-unlimited-fps, gpu-free-before-timing.
 - Traffic: each car is its own clone with several meshes and draw calls; two on the road on average, up to four or five.
 - Memory is not a lead: side by side for 8 minutes main and the life branch both swing between 684 and 790 MB and come back; allocation sampling shows
   about 1 MB kept in either. 31 minutes in the hall leveled off at 800 MB.
+  A 70-minute soak with room changes and filters went from 740 to 874 MB with a peak near 950, so a run of several hours is still worth a look.
 - After about 25 minutes of quick room changes the lobby logged `emote atlas full` once (`gl-emotes.js`, same code on main). `three-crowd.js` repacks it and shows a stand-in
   face meanwhile. Check what the repack costs and how long the stand-in stays.
 - Branch tip to compare: `life/lobby-cart`. Keep the tab you time in front: a background tab runs the simulation 40 % slower.
