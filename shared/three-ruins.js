@@ -2,7 +2,7 @@
 // cinema's own loose things (roof sign, billboards, nutcrackers, tree, bus stop). The baked rooms stay as they are: holes are
 // stencil masks lying on their surfaces (bit 2), and what falls is lifted out of the merged model as extra pieces.
 import * as T from 'three';
-import {quakeShader,quakeUniforms} from './three-cataclysm.js';
+import {quakeShader,quakeUniforms,LAMPS} from './three-cataclysm.js';
 import {eventLight} from './three-rift.js';
 
 let seed=77;
@@ -55,6 +55,9 @@ function hole(points,plane,inward,thick,color,at,rough){
     mask.pos.push(...push(mid,-.012),...push(a,-.012),...push(b,-.012));mask.at.push(at,at,at);
     const t=thick*span(.9,1.1),c=span(.75,1.05);
     quad(push(a,.016),push(b,.016),push(b,t),push(a,t),color.map(k=>k*c*.62),.45,at,99);
+    // the raw break around it: plaster and split brick, paler than the weathered face
+    const wide=i=>{const h=Math.sin(i*2.399+points[0][0]*7.)*.5+.5;return h<.38?.012:.02+.15*(h-.38)*(1.2+.8*Math.sin(i*5.1));},w=wide(i),w2=wide((i+1)%line.length),out=(p,d)=>{const l=Math.hypot(p[0]-mid[0],p[1]-mid[1])||1;return [p[0]+(p[0]-mid[0])/l*d,p[1]+(p[1]-mid[1])/l*d];};
+    quad(push(a,-.014),push(b,-.014),push(out(b,w2),-.014),push(out(a,w),-.014),(rnd()<.3?PLASTER.map(k=>k*.62):color.map(k=>k*1.25)).map(k=>k*c),.62,at,99);
   }
 }
 function rubble([x,y,z],[rx,rz],height,n,at,colors=[BRICK,PLASTER,STONE,WOOD]){
@@ -304,7 +307,8 @@ export async function ruins({root,u,idle}){
         vec3 n=normalize(facing);float g=qf(site*vec3(17.,19.,17.)),big=qn(site*4.3);
         vec3 c=dye*(.62+.72*g)*(.8+.35*big);
         // these rooms have no light of their own: the sky through the hole, dust, and the rift's glow from the street
-        vec3 rgb=c*(vec3(.115,.165,.30)*(.26+.74*max(0.,n.y))*sky*1.25+vec3(.020,.022,.034));
+        float moon=max(0.,dot(n,vec3(-.46,.72,.52)));
+        vec3 rgb=c*(vec3(.20,.265,.42)*(.20+.30*max(0.,n.y)+1.05*moon)*sky*1.45+vec3(.026,.028,.042));
         float street=smoothstep(4.6,9.2,site.z)*(1.-smoothstep(12.5,17.,site.x));
         rgb+=c*vec3(.95,.17,.014)*quakeHeat.x*street*exp(-max(0.,site.y)*.42)*(.3+.7*max(0.,n.z))*mix(.32,.95,clamp((quakeHeat.y+2.)*.5,0.,1.));
         // snow finds its way in
@@ -332,6 +336,18 @@ export async function ruins({root,u,idle}){
   const pivot=(name,x,y,z)=>{const g=new T.Group();g.name='Cataclysm '+name;g.position.set(x,y,z);const inner=groups[name];inner.position.set(-x,-y,-z);g.add(inner);group.add(g);pivots[name]=g;return g;};
   pivot('sign',3.7,3.5,-.62);pivot('letterK',11.55,5.72,-.6);pivot('letterS',10.95,4.45,-.6);pivots.sign.add(pivots.letterK,pivots.letterS);
   pivots.letterK.position.sub(pivots.sign.position);pivots.letterS.position.sub(pivots.sign.position);pivot('boardA',-1.05,3.42,5.6);pivot('boardB',-1.0,3.42,1.7);pivot('shelterRoof',1.3,1.45,9.9);pivot('shelter',1.3,.02,9.9);pivot('sleigh',7.6,3.5,-5.7);
+  // the emergency lamps: a small wired box with a hot core and its halo
+  const lampBox=[],lampSide=[],lampAt=[];
+  LAMPS.slice(0,6).forEach(([x,y,z],i)=>{
+    const wall=i<4?[1,0,0,0,0,1]:[0,0,-1,1,0,0],R=new T.Vector3(...wall.slice(0,3)),O=new T.Vector3(...wall.slice(3)),base=new T.Vector3(i<4?x:.03,y,i<4?.03:z);
+    const face=(w,h,d,k)=>{const c=base.clone().addScaledVector(O,d),q=(a,b)=>c.clone().addScaledVector(R,a*w).add(new T.Vector3(0,b*h,0));for(const [a,b] of [[-1,-1],[1,-1],[1,1],[-1,-1],[1,1],[-1,1]]){lampBox.push(...q(a,b).toArray());lampSide.push(a,b);lampAt.push(k);}};
+    face(.075,.055,.085,1);face(.34,.34,.10,2);
+  });
+  const lampGeo=new T.BufferGeometry();lampGeo.setAttribute('position',new T.Float32BufferAttribute(lampBox,3));lampGeo.setAttribute('at',new T.Float32BufferAttribute(lampSide,2));lampGeo.setAttribute('kind',new T.Float32BufferAttribute(lampAt,1));
+  const lamps=new T.Mesh(lampGeo,new T.ShaderMaterial({uniforms,transparent:true,depthWrite:false,side:T.DoubleSide,blending:T.CustomBlending,blendSrc:T.OneFactor,blendDst:T.OneFactor,blendSrcAlpha:T.ZeroFactor,blendDstAlpha:T.OneFactor,
+    vertexShader:'attribute vec2 at;attribute float kind;varying vec2 st;varying float k;void main(){st=at;k=kind;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}',
+    fragmentShader:'uniform float quakeRed;varying vec2 st;varying float k;void main(){float r=length(st);vec3 c=k<1.5?mix(vec3(3.,.11,.07),vec3(5.,.95,.62),smoothstep(.9,.1,length(st*vec2(.8,1.1)))):vec3(1.05,.045,.028)*pow(max(0.,1.-r),2.4);gl_FragColor=vec4(c*quakeRed,0.);}'}));
+  lamps.name='Cataclysm lamps';lamps.frustumCulled=false;lamps.renderOrder=7;group.add(lamps);
   const shards=windows(uniforms);group.add(shards,groups.panes);
   pivot('poster0',5.60,1.50,.07);pivot('poster1',9.72,1.50,.07);pivot('poster2',12.0,1.50,.07);
   pivot('baubles',8.7,2.06,3.86);HANG.forEach((x,i)=>pivot('hang'+i,x,2.97,.2));

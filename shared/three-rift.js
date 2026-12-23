@@ -264,7 +264,7 @@ export function rift(u){
         vec3 crust=vec3(.026,.018,.018)*(.35+1.5*qn(vec3(q*19.,1.)));
         vec3 n=normalize(vec3((qn(vec3(q*7.+vec2(.13,0.),2.))-qn(vec3(q*7.,2.)))*3.,1.,(qn(vec3(q*7.+vec2(0.,.13),2.))-qn(vec3(q*7.,2.)))*3.));
         vec3 rgb=eventLight(site,n,crust*1.8)*.55;
-        rgb+=(vec3(.50,.030,.0008)*heat+vec3(1.55,.36,.012)*seam+vec3(.9,.62,.10)*seam*seam*seam*(.4+.6*c))*pulse*mix(1.25,1.,full);
+        rgb+=(vec3(.50,.030,.0008)*heat+vec3(1.60,.285,.008)*seam+vec3(.75,.36,.035)*seam*seam*seam*(.3+.7*c))*pulse*mix(1.25,1.,full);
         float peak=max(rgb.r,rgb.g);
         gl_FragColor=vec4(rgb*quakeHeat.x,1.+.6*smoothstep(1.5,3.2,peak));
       }`}));

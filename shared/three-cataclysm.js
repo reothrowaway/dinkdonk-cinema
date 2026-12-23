@@ -31,7 +31,7 @@ export const quakeShader=`
    float m=.60*qsN(p.xz*.95+3.7)+.28*qsN(p.xz*2.7)+.12*qsN(p.xz*7.);
    float eave=min(min(abs(p.x+.1),abs(p.z+.1)),min(abs(p.z-9.05),abs(p.z-10.3)));
    float limit=mix(.40,.665,smoothstep(.10,.95,eave));
-   if(p.x>6.9&&p.x<12.2&&p.z>8.8&&p.z<10.6)limit=.50;
+   if(p.x>6.9&&p.x<12.2&&p.z>8.8&&p.z<10.6)limit=.575;
    float at=8.25+7.2*qsN(p.xz*.55+17.);
    return m>mix(.95,limit,smoothstep(at,at+1.3,quakeTime));
  }
