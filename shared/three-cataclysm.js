@@ -84,6 +84,8 @@ export const quakeShader=`
 
 // The whole picture's light (three-post.js), and the people's: 1 but for the seconds of the repair.
 export const dusk={value:1};
+// The room's picture has a stencil buffer (three-post.js) while this is on.
+export const holes={on:false};
 // Smoke, dust, glass and cracks must leave the alpha of the picture alone: it carries the bloom mask, and the flight's sky.
 export const veil={blending:T.CustomBlending,blendSrc:T.SrcAlphaFactor,blendDst:T.OneMinusSrcAlphaFactor,blendSrcAlpha:T.ZeroFactor,blendDstAlpha:T.OneFactor};
 
@@ -228,7 +230,7 @@ export function cataclysm({lobbyRoot,lights,warm,hall}){
     // m: the clock's moment, or null
     step(m){
       if(!!m!==on&&!m)for(const [mat,color] of plain)mat.color.copy(color);
-      on=!!m;
+      on=!!m;holes.on=on;
       u.quake.value=on?1:0;
       if(rift)rift.group.visible=on;
       hallQuake.quake.value=on?1:0;

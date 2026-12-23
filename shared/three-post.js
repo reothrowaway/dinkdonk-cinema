@@ -1,5 +1,5 @@
 import * as T from 'three';
-import {dusk} from './three-cataclysm.js';
+import {dusk,holes} from './three-cataclysm.js';
 
 // Resolve the HDR scene and its depth before drawing display-referred cards.
 export function roomPass(renderer,agx=null,lights=null){
@@ -10,7 +10,7 @@ export function roomPass(renderer,agx=null,lights=null){
   }
   // Gather only the model's light. The screen-space pass has no reference inputs.
   const hdr=new T.WebGLRenderTarget(1920,1080,{type:T.HalfFloatType,samples:4,
-   depthTexture:Object.assign(new T.DepthTexture(1920,1080),{type:T.UnsignedInt248Type,format:T.DepthStencilFormat}),stencilBuffer:true,resolveStencilBuffer:false,   // (stencil: the cataclysm's holes, never read afterwards: resolving it goes through the CPU on D3D)
+   depthTexture:new T.DepthTexture(1920,1080),resolveStencilBuffer:false,
    generateMipmaps:true,minFilter:T.LinearMipmapLinearFilter});
   const post=new T.Scene(),flat=new T.OrthographicCamera(-1,1,1,-1,0,1);
   // The six separable passes double their tap spacing and retain the compact filament core.
@@ -303,7 +303,17 @@ export function roomPass(renderer,agx=null,lights=null){
     u.wallMotion.value=1-t*t*t*(10+t*(6*t-15));
     if(u.wallMotion.value)u.viewToHall.value.copy(hall.matrixWorld).invert().multiply(camera.matrixWorld);
   }
+  // The cataclysm's holes need a stencil. Only then: it makes every frame a little dearer. (Never read afterwards: resolving it
+  // would go through the CPU on D3D.)
+  function stencil(on){
+    if(hdr.stencilBuffer===on)return;
+    const d=hdr.depthTexture;
+    hdr.stencilBuffer=on;
+    d.type=on?T.UnsignedInt248Type:T.UnsignedIntType;d.format=on?T.DepthStencilFormat:T.DepthFormat;
+    hdr.dispose();d.dispose();d.needsUpdate=true;
+  }
   const draw=(scene,camera,aud,down,stops=0,part='',ghost=null,toHall=0)=>{
+    stencil(holes.on);
     kept=false;   // (the kept auditorium's depth is in the buffer drawn over here)
     const lobby=!!agx&&!aud;
     const house=aud;

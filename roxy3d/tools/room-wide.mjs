@@ -117,8 +117,9 @@ try{
         const own=m.isShaderMaterial?[...m.vertexShader.matchAll(/uniform\s+\w+\s+([^;]+);/g)].flatMap(x=>x[1].split(',').map(y=>y.trim().replace(/\[.*/,''))):[];
         const room=!!d[hall?'THEATER':'LINKED_LOBBY'],drift=room&&(d.FINISH_ridge||d.FINISH_snow||d.FINISH_sculpt);
         // Data of its own per corner (an event number, a phase) can move it as well.
-        const data=m.isShaderMaterial?[...m.vertexShader.matchAll(/attribute\s+\w+\s+(\w+)/g)].map(x=>x[1]).filter(n=>!/^(uv[123]?|color|shelter)$/.test(n)):[];
-        const free=!data.length&&own.every(u=>room&&['blizzard','snowLattice'].includes(u))&&!drift;
+        const data=m.isShaderMaterial?[...m.vertexShader.matchAll(/attribute\s+\w+\s+(\w+)/g)].map(x=>x[1]).filter(n=>!/^(uv[123]?|color|shelter|loose)$/.test(n)):[];
+        // (quake, quakeTime and loose move things in the cataclysm only, and then the masks are off: three-model.js, quake.active)
+        const free=!data.length&&own.every(u=>/^quake(Time)?$/.test(u)||room&&['blizzard','snowLattice'].includes(u))&&!drift;
         if(!free||!m.isShaderMaterial&&m.onBeforeCompile!==T.Material.prototype.onBeforeCompile){console.log('[wide] whole:',key,own.join(' '),data.join(' '));continue;}
         console.log('[extra]',key,m.type,m.transparent?'see-through':'solid');
         list.push({o,cut:o.geometry,key,extra:true});
