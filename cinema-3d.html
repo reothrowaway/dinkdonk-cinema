@@ -2980,12 +2980,11 @@
   // Cars pass both ways; a bus stops at the shelter now and then and a taxi can bring a chatter to the
   // door. Road light sprites (headlights on the wet road) are additive and sit under bodies and walkers.
   let VEH = null;
-  // The street's special vehicles (Brief 125, 23 Dec 2026; the owner picked all twelve): 3D only (three-traffic.js). len and wide in
-  // tiles; dir: the side worth seeing faces the camera only that way round (the burger hatch, the open back full of presents).
+  // The street's special vehicles (Brief 125, 23 Dec 2026; the owner picked all twelve): 3D only (three-traffic.js). len and wide in tiles.
   const SPECIALS = {
-    snowplow: { len: 2.3, wide: 0.95, cruise: [2.3, 2.8] }, gifttruck: { len: 2.25, wide: 0.95, cruise: [3, 3.8], dir: '-u' }, treewagon: { len: 2.1, wide: 0.8, cruise: [3.2, 4] },
+    snowplow: { len: 2.3, wide: 0.95, cruise: [2.3, 2.8] }, gifttruck: { len: 2.25, wide: 0.95, cruise: [3, 3.8] }, treewagon: { len: 2.1, wide: 0.8, cruise: [3.2, 4] },
     pickup: { len: 1.98, wide: 0.85, cruise: [3.4, 4.4] }, pocketcar: { len: 1.28, wide: 0.62, cruise: [3.4, 4.6] }, lastcone: { len: 2.02, wide: 0.95, cruise: [2.6, 3.2] },
-    limo: { len: 2.92, wide: 0.82, cruise: [2.6, 3.2] }, snowtow: { len: 2.66, wide: 0.98, cruise: [2.8, 3.4] }, burgers: { len: 2.18, wide: 1, cruise: [2.7, 3.3], dir: '+u' },
+    limo: { len: 2.92, wide: 0.82, cruise: [2.6, 3.2] }, snowtow: { len: 2.66, wide: 0.98, cruise: [2.8, 3.4] }, burgers: { len: 2.18, wide: 1, cruise: [2.7, 3.3] },
     mailvan: { len: 2.48, wide: 0.92, cruise: [3.2, 4.2] }, courier: { len: 1.15, wide: 0.44, cruise: [3.8, 4.8] }, garbage: { len: 2.92, wide: 1.05, cruise: [2.3, 2.8] },
   };
   for (const s of Object.values(SPECIALS)) Object.assign(s, { length_tiles: s.len, width_tiles: s.wide, anchor: [0, 0], w: 1, h: 1, slices: [], light: '' });
@@ -2996,7 +2995,7 @@
   function sendSpecial(name) {
     if (!name && !specialDeck.length) for (const n of Object.keys(SPECIALS)) specialDeck.splice(Math.floor(Math.random() * (specialDeck.length + 1)), 0, n);
     const type = name || specialDeck.at(-1), s = SPECIALS[type];
-    const v = s && addVehicle(type, s.dir || (Math.random() < 0.5 ? '+u' : '-u'), { cruise: rand(...s.cruise) });
+    const v = s && addVehicle(type, Math.random() < 0.5 ? '+u' : '-u', { cruise: rand(...s.cruise) });
     if (v && !name) specialDeck.pop();   // (no room in its lane yet: it stays next)
     return v;
   }
@@ -3126,7 +3125,7 @@
   function setLight(v, mode) {
     if (v.lightMode === mode) return;
     v.lightMode = mode;
-    if (bodiesInGL()) return;
+    if (bodiesInGL() || !v.spec.light) return;
     const [f, f2] = v.lights[mode];
     setImg(v.light, f, f2, dpr() > 1.3);
   }
@@ -3212,7 +3211,8 @@
     if ((v.steamT = (v.steamT ?? 0) - dt) > 0) return;
     v.steamT = rand(0.1, 0.2);
     if (threeWorld?.flight?.row || hall?.active || v.u < -5 || v.u > 17) return;
-    const u = v.u - 0.48 + rand(-0.14, 0.14), [x, feet] = P(u, v.lane + 0.62), high = (P(1, 0)[0] - P(0, 0)[0]) * 1.2247;   // px of one tile of height
+    const u = v.u - v.sign * 0.48 + rand(-0.14, 0.14), [x, feet] = P(u, v.lane + v.sign * 0.62),   // (the hatch is on its right side)
+       high = (P(1, 0)[0] - P(0, 0)[0]) * 1.2247;   // px of one tile of height
     const ms = rand(1000, 1500), way = v.sign * v.cur * ms / 1000 * 0.93;
     glEffects.push({ shape: 'steam', x, y: feet - high * 0.66, feet, stand: 0, z: 0, at: performance.now(), ms, dx: way * 60, dy: way * 30, high: high * rand(0.5, 0.75), k: rand(0.8, 1.15) });
   }

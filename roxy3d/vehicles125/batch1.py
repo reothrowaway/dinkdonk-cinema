@@ -291,6 +291,20 @@ def burgers():
         rod((x, s + .01, H[2] + .12), (x, s + .16, H[3] + .055), .005, chrome, seg=5)
     for k, word, h in ((0, 'NOTHING', .66), (1, 'BURGERS', .51)):
         text(word, .165, h, f(0, .55), .165, mat('efe2c4', 'lit'), font=IMPACT, stretch=1.0)
+    # a big burger on the closed side, where the hatch isn't
+    k, X, Z = -1, -.50, .585
+    bun, dark, leaf, chz, tom, seed = mat('d98a35', 'lit'), mat('5a2a12', 'lit'), mat('5fae3a', 'lit'), mat('f5b52b', 'lit'), mat('cf3323', 'lit'), mat('f6e3b4', 'lit')
+    S = lambda h, o: k * (f(0, h) + o)
+    disc = lambda pts, m, o: poly([(X + a, S(.55, o), Z + b) for a, b in pts], m)
+    wave = lambda n, a, h, y: [(-a + 2 * a * i / n, y + (h if i % 2 else 0)) for i in range(n + 1)]
+    disc([(.215 * math.cos(t), .02 + .125 * math.sin(t)) for t in [math.pi * i / 14 for i in range(15)]], bun, .006)
+    disc([(-.225, .02), (.225, .02), (.225, .0), (-.225, .0)], tom, .008)
+    disc(wave(14, .235, -.022, -.002)[::-1] + [(-.235, .016), (.235, .016)], leaf, .010)
+    disc([(-.22, -.022), (.22, -.022), (.22, -.062), (-.22, -.062)], dark, .007)
+    disc([(-.21, -.018), (.21, -.018), (.17, -.034), (.12, -.022), (.05, -.052), (-.02, -.022), (-.10, -.044), (-.16, -.022)], chz, .009)
+    disc([(-.215, -.062), (.215, -.062), (.20, -.105), (-.20, -.105)], bun, .006)
+    for a, b in ((-.11, .075), (-.05, .115), (.015, .085), (.075, .118), (.125, .07), (-.155, .045), (.045, .055)):
+        disc([(a + .013 * math.cos(t), b + .007 * math.sin(t)) for t in [math.pi * i / 3 for i in range(6)]], seed, .0075)
     snow(x0 + .02, x1 - .36, -w + .015, w - .015, roof, .026, 3, n=(26, 12))
     snow(x1 - .15, x1 - .02, -w + .05, w - .05, lambda x: .46 - .46 * (x - x1 + .15), .014, 5, n=(6, 12))
     box(-.42, -.22, -.12, .12, roof, roof + .10, mat('8d949d', 'satin'), bevel=.008)                         # cowl

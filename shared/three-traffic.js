@@ -18,8 +18,8 @@ const vertexShader=`
     kind=_tint.w;
     vec3 c=pow(_tint.rgb/255.,vec3(2.2)),p=position;
     float w=_facing.w/127.;
-    if(kind==13.){p.z+=sin(time*10.-w*4.)*.05*w;p.y+=sin(time*7.3-w*3.)*.014*w;}
-    if(kind==14.){p.z+=sin(time*15.)*.016*w;p.y+=sin(time*19.+1.)*.010*w;}
+    if(kind==13.){p.z+=sin(time*9.-w*4.5)*.085*w;p.y+=(sin(time*6.7-w*3.)*.032+.012)*w;}
+    if(kind==14.){p.z+=sin(time*11.)*.034*w;p.y+=sin(time*14.+1.)*.026*w;}
     if(kind==16.)c=livery;
     coat=kind==1.||kind==16.?.52:kind==2.?.95:kind==3.?.68:kind==12.?.26:.035;
     glow=vec3(0.);
@@ -28,11 +28,12 @@ const vertexShader=`
     else if(kind==7.)glow=c*mix(.5,8.,blink);
     else if(kind==8.)glow=c*mix(.3,11.,beacon.x);
     else if(kind==9.)glow=c*mix(.3,11.,beacon.y);
-    else if(kind==10.)glow=c*3.4;
-    else if(kind==11.)glow=c*(2.2+3.4*smoothstep(-.2,.9,sin(time*2.6+position.x*61.+position.z*47.)));
+    else if(kind==10.)glow=c*2.1;
+    else if(kind==11.)glow=c*(.5+6.5*smoothstep(-.1,.5,sin(time*3.4+position.x*61.+position.z*47.)));
     else if(kind==15.)glow=c*.62;
     else if(kind==17.)glow=c*.95;
     else if(kind==18.)glow=c*.16;
+    else if(kind==1.||kind==16.)glow=c*.035;   // paint keeps its hue under the blue night light
     shade3=c;
     vec4 at=modelMatrix*vec4(p,1.);
     site=at.xyz;
@@ -119,19 +120,11 @@ export function vehicles(scene,models,traffic,sirens,groundHeight,lights){
   }
   const take=name=>(idle.get(name)||[]).pop()||instance(name);
   const give=car=>{scene.remove(car.root);if(!idle.has(car.name))idle.set(car.name,[]);idle.get(car.name).push(car);};
-  // Reuse the same lit fleet, axles and road reflections. Route vehicles
-  // have stable identities and never enter the live traffic simulation.
-  const convoy=[{type:'bus',sign:1},{type:'sedan_a',sign:-1}];
-  const drive=(t,approach)=>{
-    const fleet=approach?convoy:traffic;
-    if(approach){
-      const [x,z,yaw,u,v]=approach;
-      convoy[0].u=x;convoy[0].lane=z;convoy[0].yaw=yaw;
-      convoy[1].u=u;convoy[1].lane=v;
-    }
+  // The live traffic, also while the camera flies in: nobody vanishes from the road (Astra job 126).
+  const drive=t=>{
     if(road)road.motorCount.value=0;
-    for(const [v,car] of active)if(v.gone||!fleet.includes(v)){give(car);active.delete(v);}
-    for(const v of fleet){
+    for(const [v,car] of active)if(v.gone||!traffic.includes(v)){give(car);active.delete(v);}
+    for(const v of traffic){
       if(v.gone)continue;
       const chase=sirens.some(s=>s.v===v),name=chase?'patrol':FLEET[v.type]?v.type:'sedan_a';
       let car=active.get(v);
@@ -143,7 +136,7 @@ export function vehicles(scene,models,traffic,sirens,groundHeight,lights){
       }
       const {root,uniforms:u,spec}=car,s=t/1000,roll=v.u;
       root.position.set(v.u,groundHeight(v.u,v.lane)+.008,v.lane);
-      root.rotation.set(0,v.sign<0?Math.PI:approach?v.yaw:0,0);
+      root.rotation.set(0,v.sign<0?Math.PI:0,0);
       for(const axle of car.axles)axle.rotation.z=-v.sign*roll/axle.position.y;
       if(car.doorF){
         car.doorAt=(car.doorAt||0)+((v.open?1:0)-(car.doorAt||0))*.16;

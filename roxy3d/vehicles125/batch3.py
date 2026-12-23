@@ -65,20 +65,22 @@ def car(paint, top='sedan', roof=None, lamps='box'):
 def sedan_a():
     begin('sedan_a')
     car(mat('b9bec4', 'coat'))
-    snow(-.40, .06, -.24, .24, .463, .016, 71, n=(12, 8), ragged=.04)
+    snow(-.84, -.60, -.27, .27, .300, .022, 71, n=(9, 12), ragged=.03)                    # on the trunk and one side of the roof only
+    snow(-.38, .07, -.255, -.02, .463, .020, 72, n=(14, 6), ragged=.05)
 
 
 def sedan_b():
     begin('sedan_b')
     car(mat('b9bec4', 'coat'), 'hatch', lamps='round')
-    snow(-.60, .02, -.25, .25, .471, .018, 73, n=(14, 8), ragged=.04)
+    snow(-.60, -.16, -.25, .25, .471, .026, 73, n=(12, 10), ragged=.05)
+    snow(.46, .80, -.27, .27, lambda x: .307 - .058 * max(0, x - .34), .018, 74, n=(12, 12), ragged=.05)
     for k in (1, -1):                                                          # roof rails
         rod((-.56, k * .27, .482), (.0, k * .27, .482), .008, mat('2a2d32', 'satin'), seg=6)
 
 
 def taxi():
     begin('taxi')
-    yel, dark = mat('f2a90c', 'paint'), mat('15161a', 'satin')
+    yel, dark = mat('ff9c12', 'paint'), mat('15161a', 'satin')
     f, g = car(yel)
     n = 0
     for a, b in ((-.40, .405), ):                                                # checker band along the doors
@@ -97,11 +99,11 @@ def taxi():
     snow(-.02, .06, -.22, .22, .464, .012, 75, n=(5, 8), ragged=.02)
 
 
-def sign(s, x, h, size, m, d, stretch=1.0, tilt=.36, half=0):
+def sign(s, x, h, size, m, d, stretch=1.0, tilt=.36, font=None):
     """lettering across the vehicle, read from the front (d = 1) or the back (d = -1)"""
     c = bpy.data.curves.new('t', 'FONT')
     c.body, c.size, c.align_x, c.resolution_u = s, size, 'CENTER', 3
-    c.font = bpy.data.fonts.load(kit.ARIAL, check_existing=True)
+    c.font = bpy.data.fonts.load(font or kit.ARIAL, check_existing=True)
     o = bpy.data.objects.new('t', c)
     kit.COL.objects.link(o)
     me = bpy.data.meshes.new_from_object(o.evaluated_get(bpy.context.evaluated_depsgraph_get()))
@@ -177,11 +179,10 @@ def bus():
         poly([(X + .006, s0, .485), (X + .006, s1, .485), (X - .022, s1 * .98, .755), (X - .022, s0 * .98, .755)], mat('1b2430', 'glass'))
     for s in (-.2, .2):
         rod((X + .012, s, .49), (X - .002, s - .13, .60), .0045, dark, seg=4)
-    box(X - .03, X + .004, -.33, .33, .775, .865, dark, bevel=.006)                  # destination, front and side
-    sign('05 DINK DONK', X - .001, .82, .062, mat('ffab3d', 'warm'), 1, tilt=0, stretch=.86)
-    box(.42, .98, S(.8) - .01, S(.8) + .010, .795, .86, dark, bevel=.004)
-    poly([(.44, S(.8) + .0105, .80), (.96, S(.8) + .0105, .80), (.96, S(.8) + .0105, .855), (.44, S(.8) + .0105, .855)], dark)
-    text('05 DINK DONK', .70, .8275, S(.8) + .006, .050, mat('ffab3d', 'warm'), off=.007, stretch=1.0)
+    box(X - .03, X + .004, -.40, .40, .762, .872, dark, bevel=.006)                  # destination, front and side
+    sign('05 DINK DONK', X - .001, .818, .098, mat('ffab3d', 'warm'), 1, tilt=0, stretch=.80, font=kit.IMPACT)
+    box(.30, 1.02, S(.8) - .01, S(.8) + .010, .782, .872, dark, bevel=.004)
+    text('05 DINK DONK', .66, .827, S(.8) + .006, .098, mat('ffab3d', 'warm'), font=IMPACT, off=.007, stretch=1.0)
     box(x0 - .004, x0 + .02, -.36, .36, .50, .77, mat('1b2430', 'glass'), bevel=.006)      # back window, number
     sign('05', x0 + .0, .845, .07, mat('ffab3d', 'warm'), -1, tilt=0)
     text('d.gg TRANSIT', -.12, .325, f(0, .3), .135, mat('efe9d6', 'lit'), off=.004, stretch=1.02)

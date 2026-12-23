@@ -62,6 +62,26 @@ def gifts():
     lamp(x0 - .004, .39, .222, .05, .022, 'tail', 'c81a14')
     snow(x0 + .01, x1 - .01, -w + .005, w - .005, h1, .035, 23, n=(26, 14))
     pair(-.28, .42, .28, .40, .13, .21, mat('2a2d32', 'satin'), bevel=.01)
+    # the whole box is a present: a red ribbon round it both ways, and a bow on the roof
+    rib, edge = mat('d21f24', 'bright'), mat('f0c65a', 'bright')
+    c = -.26
+    for a, b, m, e in ((c - .062, c + .062, edge, .004), (c - .050, c + .050, rib, .008)):
+        for k in (1, -1):
+            s = k * (w + .001)
+            box(a, b, min(s, s + k * e), max(s, s + k * e), h0 + .012, h1 - .03, m, bevel=0)
+        box(a, b, -w - .012, w + .012, h1 + .008, h1 + .046 + e, m, bevel=.004)
+    m0 = (h0 + h1) / 2 - .02
+    for d, m, e in ((.062, edge, .0035), (.050, rib, .0075)):
+        for k in (1, -1):
+            s = k * (w + .001)
+            box(x0 + .03, x1 - .03, min(s, s + k * e), max(s, s + k * e), m0 - d, m0 + d, m, bevel=0)
+    top = h1 + .05
+    for q in (.55, 2.6, 3.7, 5.75):                                              # four loops, two tails, a knot
+        dx, ds = math.cos(q), math.sin(q)
+        loop = [(c + dx * R + 0, ds * R, top + z) for R, z in ((.02, .012), (.09, .075), (.165, .105), (.205, .07), (.165, .025), (.09, .012), (.02, .006))]
+        for o in (-.030, -.015, 0, .015, .030):
+            tube([(p[0] - ds * o, p[1] + dx * o, p[2]) for p in loop], .0125, rib, seg=5)
+    ball((c, 0, top + .025), .046, rib, seg=10, rows=7, squash=(1, 1, .85))
     axle('axle0', .80, r, .42)
     axle('axle1', -.62, r, .43, tw=.11)
     fender(-.62, r, .44, dark, t=.01)
