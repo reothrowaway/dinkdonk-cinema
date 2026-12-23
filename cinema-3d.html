@@ -9823,6 +9823,8 @@ void main() {
     }
     if (m.umbrella?.open && m.umbrella?.fold) UMB = m.umbrella;
     if (m.items && typeof m.items === 'object') ITEMS = m.items;
+    // the plush a winner carries, remodeled from the store's photos (owner, 23 Dec 2026: "don't like how they look on an user"; roxy3d/buddy138/buddy.py)
+    if (ITEMS?.buddy) Object.assign(ITEMS.buddy, { file: '../buddy138/buddy.png', file_2x: '../buddy138/buddy@2x.png', w: 14, h: 16.8, anchor: [5, 14.3] });   // two thirds as tall as an emote, held low at the side, clear of the face
     if (XMAS) setXmasTree(m.xmas?.tree);
     if (XMAS && m.xmas) {
       closeHiddenRegisters(m.xmas.register_coverage);
