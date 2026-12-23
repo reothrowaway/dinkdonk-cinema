@@ -6850,3 +6850,17 @@ screen door 1. He saw a drawing first, then said "You can start", and picked opt
 - Shipped: snow, walking, glass and crowd limit as main 817c3731 (backups/steady-snow-23dec2026/): hosted, all 1,768 files match by SHA-256, zip sha256 f26aa72b65334374... The Buddy followed in the
   next commit after the owner saw it ("Yes, switch it on"). It is main 998065ec: hosted, all 1,768 files match, zip sha256 fe1696c43c3a740c..., run from a fresh
   extraction. 18770 was off. Not tested: OBS, 4K.
+
+## 23 Dec 2026 - Claude: the auditorium keeps its picture while nothing moves, cheaper Pocket console
+
+- Owner (22 Dec): "spawn another session that will be in charge of profiling and making perf optimizations"; go-live 23 Dec: "ship it only after your parent session is done and be careful of the
+  changes it makes".
+- **Auditorium** (`three-post.js` `draw.still`, `?still=0` = as before): with the camera at rest nothing in the room changes, so its finished picture is kept and laid back with the room's depth. People,
+  film opening and dust are drawn on top as before. Any change of camera, light, doors, cart, parts or materials draws the room again at once, and every 5 s it is drawn again anyway.
+  A hall prop that moves by its own shader arrays or rewritten vertices must pass its value in (comment at `unchanged()`).
+- **Pocket console** (`three-looks.js`): one shade per cell worked out once per cell.
+- Cost at 2560x1440 against main 817c3731, average GPU time per frame, two rounds: auditorium wide 5.0 / 5.1 -> 1.9 / 1.9 ms, 73 -> 16 W. Lobby unchanged (9.4 / 9.3 -> 9.4 / 9.1). Film at rest about
+  5.2 -> 2.3-3.6 ms (before the last merges). Pocket console adds 0.5 ms instead of 1.5. Nothing is gained during camera moves, fades and short close-ups.
+- Dropped, with numbers in `NOTES-123-perf-after-life.md`: a kept picture for the lobby (WebGL can't copy into a multisampled target), glow and filter outlines in tiles (slower).
+- Checked on the final combination with real chat: kept against freshly drawn picture with lights up, down and during a film (0 of 14.7 million values differ), all three weathers, new vehicles, Buddies, Pocket
+  console, the flight there and back, web tests 8 of 8, no errors. Two independent code reviews of the first version, no findings.
