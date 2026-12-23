@@ -434,3 +434,18 @@ Advance image 1 to the moment of image 2, using its placement of open red doorwa
 ```
 
 STATUS 140c · Nine round 3 concepts ready for owner review. No implementation or commit by Astra.
+
+## The build, night of 23-24 Dec 2026 (Claude)
+
+How it works and which file does what: [docs/cataclysm.md](../docs/cataclysm.md). Nothing is live; branch `event/cataclysm`.
+
+- **Look, against round 3:** dark and crisp instead of all red (red only pools at the lamps, brick, tile, plaster and emotes keep their colors), snow stays on flat roofs and goes along the eaves, crusted lava with thin seams,
+  walls and roofs break out chunk by chunk, front windows crack at the second jolt and fall, crooked posters, the taxi rests on a ledge and slips with every jolt, the torn curtain leaves its rail hook by hook, tree and wreath stand fall together.
+- **Repair:** the picture goes black for about a second (`dusk`), everything is swapped in the dark, the sign comes back first.
+- **City view and flight** show the wreck too: the city keeps its own index for the taken-apart room, the flight closes the hole masks where they would cut through walls in front of them.
+- **Reviews:** Astra 140d (motion, FIX: single-frame swaps, hovering taxi, Repair in plain view, tree without its stand; all done), code review by four readers with skeptics (24 findings, 22 confirmed, all fixed: the dearest one was a stencil resolve
+  through the CPU in every lobby frame, the oddest that Santa never walked again after an event).
+- **Cost at 2560x1440 (RTX 3050), room's own draw, fastest of nine rounds of 40:** lobby without the event 8.29 ms against 8.09 on main while the stencil was always there; it now exists only during the event. With the event about 15 ms a frame
+  (all of the event's parts together 2.6 ms, the rest is the room without its triangle lists and the event's light), auditorium 7.9 ms, after 150 s at rest about 1.2 ms. Cold start: worst frame 79 ms while it is built, no page task over 55 ms.
+- **Still pictures without the event** are the same as on main, pixel by pixel, but for what moves (headlights, the TV, doors, the train, the janny's cart).
+- **Tried and left:** using the room's triangle lists during the event (-1.6 ms): what falls uncovers triangles that are not in them.
