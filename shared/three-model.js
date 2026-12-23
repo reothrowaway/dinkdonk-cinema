@@ -1104,6 +1104,7 @@ export async function createThreeWorld({canvas,q,fail,art,shots,traffic,sirens,w
     cuts.aud?.set(still&&flight.part==='aud'&&along(camera,axes.aud),camera);
     if(flight?.inHall){
       settle();
+      cuts.aud?.settle(false);
       const args=[scene,camera,true,uniforms.down.value,flight.stops,flight.part];
       if(still&&flight.part==='aud'&&pass.still)pass.still(audRoot,[...args.slice(3,5),...library.look()],...args);
       else pass(...args);
