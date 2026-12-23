@@ -40,7 +40,7 @@ the front and in the aisles. The room stands.
 - The camera shake needs a strength setting: strong shaking looks bad in a compressed stream and can make viewers sick. Flicker stays slower than three flashes a second.
 - What gets broken must be removable without a reload.
 
-## Photo references (all looked at, 23 Dec 2026)
+## Photo references (searched worldwide 23 Dec 2026; most seen as search previews only, open them before relying on a detail)
 
 - **Cars going in:** Aomori, Japan, van tipping on a tilted slab (image search 地震 道路 陥没 車 転落, Jiji) · Florence, a row of cars in a trench along the river
   https://www.ideal.es/fotos/sociedad/201605/25/socavon-metros-traga-coches-30132484688538-mm.html · Madrid at night https://www.autobild.es/noticias/socavon-traga-dos-coches-ciudad-lineal-madrid-372083 ·
