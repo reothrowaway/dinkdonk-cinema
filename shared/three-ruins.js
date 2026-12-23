@@ -146,9 +146,9 @@ function cracksAll(){
 function litter(uniforms){
   const from=[],fall=[],look=[];   // x y z when | dx dz ground spin | size kind tone stretch
   const add=(x,y,z,when,dx,dz,ground,size,kind,stretch=1)=>{from.push(x,y,z,when);fall.push(dx,dz,ground,rnd()*6.283);look.push(size,kind,rnd(),stretch);};
-  const line=(x0,z0,x1,z1,y,ground,n,t0,t1,out)=>{n=Math.round(n*1.5);for(let i=0;i<n;i++){const k=rnd(),s=span(.05,.13)+(rnd()<.35?span(.04,.17):0);add(x0+(x1-x0)*k+span(-.05,.05),y+span(-.05,.12),z0+(z1-z0)*k,span(t0,t1),out[0]*span(.4,1.5)+span(-.1,.1),out[1]*span(.4,1.5)+span(-.1,.1),ground,s,0,span(1,2.3));}};
+  const line=(x0,z0,x1,z1,y,ground,n,t0,t1,out,scale=1)=>{n=Math.round(n*1.5);for(let i=0;i<n;i++){const k=rnd(),s=(span(.05,.13)+(rnd()<.35?span(.04,.17):0))*scale;add(x0+(x1-x0)*k+span(-.05,.05),y+span(-.05,.12),z0+(z1-z0)*k,span(t0,t1),out[0]*span(.4,1.5)+span(-.1,.1),out[1]*span(.4,1.5)+span(-.1,.1),ground,s,0,span(1,2.3));}};
   // back wall and left wall of the house (inside: it lands on the carpet), the marquee, the shelter, the café, the right-hand roofs
-  line(.1,.08,13.,.08,3.45,.0,120,8.2,17,[0,.42]);line(.08,.2,.08,8.6,3.42,.0,60,8.4,17,[.4,0]);
+  line(.1,.08,13.,.08,3.45,.0,64,8.2,17,[0,.55],.5);line(.08,.2,.08,8.6,3.42,.0,40,8.4,17,[.5,0],.5);   // (mostly it slides off to the outside)
   line(7.2,10.35,11.9,10.35,3.02,.0,70,8.3,14,[0,.22]);line(7.2,9.1,7.2,10.3,3.02,.0,18,8.3,14,[-.22,0]);line(11.9,9.1,11.9,10.3,3.02,.0,18,8.3,14,[.22,0]);
   line(-.3,10.35,3.1,10.35,1.62,.0,46,8.6,15,[0,.16]);line(-6.4,9.05,-.3,9.05,3.4,.0,80,8.3,18,[0,.5]);
   line(3.4,-.55,12.9,-.55,5.95,3.45,70,8.2,16,[0,.1]);line(-.75,3.5,-.75,7.6,5.05,3.45,36,8.5,15,[.12,0]);line(-.75,.4,-.75,3.1,4.75,3.45,24,8.5,15,[.12,0]);
@@ -158,7 +158,7 @@ function litter(uniforms){
   // plaster off the ceiling edge and the walls
   for(let i=0;i<110;i++)add(span(.3,12.8),span(1.8,3.1),span(.05,.25),[8.6,18.7,30.4,36.5,41.4,46.9][i%6]+rnd()*1.8,span(-.1,.1),span(.1,1.3),.0,span(.018,.06),1,span(.7,1.7));
   // popcorn: from the machine and out of people's hands
-  for(let i=0;i<240;i++){const spot=[[6.3,3.6],[8.2,3.7],[7.6,5.6],[10.9,5.9],[11.7,2.2],[9.9,1.9],[12.2,1.6],[6.2,6.3]][i%8];add(spot[0]+span(-.3,.3),span(.7,1.15),spot[1]+span(-.3,.3),[8.4,18.5,36.3][i%3]+rnd()*2.5,span(-.7,.7),span(-.6,.6),.012,span(.018,.030),2,1);}
+  for(let i=0;i<460;i++){const spot=[[6.3,3.6],[8.2,3.7],[7.6,5.6],[10.9,5.9],[11.7,2.2],[9.9,1.9],[12.2,1.6],[6.2,6.3]][i%8];add(spot[0]+span(-.3,.3),span(.7,1.15),spot[1]+span(-.3,.3),[8.4,18.5,36.3][i%3]+rnd()*2.5,span(-1.,1.),span(-.8,.8),.012,span(.024,.042),2,1);}
   const chip=new T.IcosahedronGeometry(1,1),p=chip.attributes.position;
   for(let i=0;i<p.count;i++){const v=new T.Vector3().fromBufferAttribute(p,i),k=.72+.42*Math.abs(Math.sin(v.x*7.1+v.y*5.3)*Math.cos(v.z*6.7+v.x*3.1));p.setXYZ(i,v.x*k,v.y*k*.8,v.z*k);}
   const g=new T.InstancedBufferGeometry();g.setAttribute('position',p);if(chip.index)g.setIndex(chip.index);
@@ -198,6 +198,45 @@ const LOOSE={
   shelter:{box:[-.62,3.3,.045,1.22,9.17,10.55],skip:/^Marquee\/(?!CanopyDetail)|front|CurbBanks|Drifts/},
   sleigh:{box:[6.7,8.6,3.46,4.9,-6.6,-4.8],skip:/drift|parapet|ridge/}
 };
+// The front windows: cracked by the big jolt, down when the house takes its worst hits. Jagged rims stay in the frames.
+LOOSE.panes={box:[2.95,13.05,.04,2.,8.97,9.03],only:/^Marquee\/CanopyDetail.*pane/};
+[5.55,8.95,11.95].forEach((x,i)=>{LOOSE['poster'+i]={box:[x-.14,x+.95,.13,1.61,.035,.175],only:/^(Static|Glass|HouseLights|doorsRoot)\//};});
+function windows(uniforms){
+  const pos=[],from=[],to=[],when=[],edge=[],one=[[1,0,0],[0,1,0],[0,0,1]];
+  const panel=(x0,x1,crackAt,breakAt)=>{
+    const nx=3,ny=5,y0=.07,y1=1.97,grid=[];
+    for(let j=0;j<=ny;j++)for(let i=0;i<=nx;i++)grid.push([x0+(x1-x0)*(i+(i&&i<nx?span(-.36,.36):0))/nx,y0+(y1-y0)*(j+(j&&j<ny?span(-.36,.36):0))/ny]);
+    for(let j=0;j<ny;j++)for(let i=0;i<nx;i++){
+      const a=grid[j*(nx+1)+i],b=grid[j*(nx+1)+i+1],c=grid[(j+1)*(nx+1)+i+1],d=grid[(j+1)*(nx+1)+i];
+      for(const tri of rnd()<.5?[[a,b,c],[a,c,d]]:[[a,b,d],[b,c,d]]){
+        const cx=(tri[0][0]+tri[1][0]+tri[2][0])/3,cy=(tri[0][1]+tri[1][1]+tri[2][1])/3,rim=Math.min(cx-x0,x1-cx,(cy-y0)*.8,(y1-cy)*.8);
+        const stays=rim<.10+rnd()*.14,t=stays?999:breakAt+rnd()**2*.9,dx=span(-.25,.25),dz=rnd()<.6?span(.05,.75):span(-.6,-.05),spin=span(-7,7);
+        tri.forEach((q,k)=>{pos.push(q[0]-cx,q[1]-cy,0);from.push(cx,cy,9);to.push(dx,dz,spin);when.push(crackAt,t);edge.push(...one[k]);});
+      }
+    }
+  };
+  for(let i=0;i<6;i++)panel(3.02+i*.9,3.02+i*.9+.87,18.3+(i*7%5)*.12,[36.3,41.3,36.5,46.8,36.4,41.5][i]);
+  for(let i=0;i<3;i++)panel(10.62+i*.8,10.62+i*.8+.77,18.4+i*.15,[41.4,36.6,46.9][i]);
+  const g=new T.BufferGeometry();for(const [k,a,n] of [['position',pos,3],['from',from,3],['to',to,3],['when',when,2],['edge',edge,3]])g.setAttribute(k,new T.Float32BufferAttribute(a,n));
+  const m=new T.Mesh(g,new T.ShaderMaterial({uniforms,transparent:true,depthWrite:false,side:T.DoubleSide,vertexShader:`attribute vec3 from,to,edge;attribute vec2 when;uniform float quakeTime;varying vec3 site,bary;varying float down;
+    void main(){
+      float s=max(0.,quakeTime-when.y),air=sqrt(from.y/3.6),k=clamp(s/air,0.,1.),a=to.z*k;
+      vec3 p=position;p.xz=vec2(p.x*cos(a*.35),p.x*sin(a*.35));
+      vec3 flat_=vec3(position.x*cos(to.z)-position.y*sin(to.z),.0,position.x*sin(to.z)+position.y*cos(to.z));
+      p=mix(p,flat_,smoothstep(.35,1.,k));
+      site=from+vec3(to.x*k,-from.y*k*k+.014*k,to.y*k)+p;bary=edge;down=k;
+      gl_Position=quakeTime<when.x?vec4(2.,2.,2.,1.):projectionMatrix*modelViewMatrix*vec4(site,1.);
+    }`,fragmentShader:`${quakeShader}varying vec3 site,bary;varying float down;
+    void main(){
+      float e=min(bary.x,min(bary.y,bary.z)),w=fwidth(e),line=1.-smoothstep(w*.2,w*1.1,e);line*=.35+.65*step(.45,qsH(floor(site.xy*2.7)));
+      float glint=pow(qsH(floor(site.xz*3.+site.y*5.)),3.);
+      vec3 cold=vec3(.050,.072,.125)*(.6+1.4*glint),hot=vec3(.26,.040,.022)*quakeRed*(.25+glint)+vec3(.50,.13,.015)*quakeHeat.x*(.12+.7*glint);
+      vec3 rgb=cold+hot*.5+vec3(.55,.46,.36)*quakePower.y*(.4+.6*glint);
+      gl_FragColor=vec4(rgb*(.8+1.2*line+1.6*glint*down),mix(.07,.24,down)+line*mix(.20,.30,down));
+    }`}));
+  m.name='Cataclysm windows';m.frustumCulled=false;m.renderOrder=6;
+  return m;
+}
 const HANG=[3.03,4.17,5.87,7.17,8.97,10.17,11.9];   // stars and flakes on their wires, x along the back wall
 LOOSE.baubles={box:[4.9,12.5,1.30,2.08,3.62,4.10],only:/^(Static|Glass|HouseLights|doorsRoot)\//};
 HANG.forEach((x,i)=>{LOOSE['hang'+i]={box:[x-.36,x+.36,2.12,2.97,.085,.42],only:/^(Static|Glass|HouseLights|Neon|doorsRoot)\//};});
@@ -293,6 +332,8 @@ export async function ruins({root,u,idle}){
   const pivot=(name,x,y,z)=>{const g=new T.Group();g.name='Cataclysm '+name;g.position.set(x,y,z);const inner=groups[name];inner.position.set(-x,-y,-z);g.add(inner);group.add(g);pivots[name]=g;return g;};
   pivot('sign',3.7,3.5,-.62);pivot('letterK',11.55,5.72,-.6);pivot('letterS',10.95,4.45,-.6);pivots.sign.add(pivots.letterK,pivots.letterS);
   pivots.letterK.position.sub(pivots.sign.position);pivots.letterS.position.sub(pivots.sign.position);pivot('boardA',-1.05,3.42,5.6);pivot('boardB',-1.0,3.42,1.7);pivot('shelterRoof',1.3,1.45,9.9);pivot('shelter',1.3,.02,9.9);pivot('sleigh',7.6,3.5,-5.7);
+  const shards=windows(uniforms);group.add(shards,groups.panes);
+  pivot('poster0',5.60,1.50,.07);pivot('poster1',9.72,1.50,.07);pivot('poster2',12.0,1.50,.07);
   pivot('baubles',8.7,2.06,3.86);HANG.forEach((x,i)=>pivot('hang'+i,x,2.97,.2));
   // parts that are already on their own
   const own=[],hold=(names,x,y,z)=>{
@@ -339,6 +380,9 @@ export async function ruins({root,u,idle}){
         if(i===2){g.position.y=2.97-2.1*drop;g.position.z=.2+.75*drop;g.rotation.x-=1.35*drop;}
         if(i===5){g.position.y=2.97-2.1*drop2;g.position.z=.2+.55*drop2;g.rotation.x-=1.4*drop2;g.rotation.z+=.6*drop2;}
         if(i===4)g.rotation.z+=.55*settle(t,41.4,1.2,4.2);if(i===0)g.rotation.z-=.4*settle(t,36.7,1.2,4.4);});
+      groups.panes.visible=t<18.3;
+      // one nail left: the posters swing round it and stay crooked
+      pivots.poster0.rotation.z=-.30*settle(t,36.7,1.5,5.2);pivots.poster1.rotation.z=.21*settle(t,41.3,1.5,5.6);pivots.poster2.rotation.z=-.52*settle(t,46.8,1.3,4.8);
       // Santa doesn't wait for the end: the page flies him and the reindeer, the sleigh keeps up with them (stage pixels)
       const [sx,sy]=flight(t);pivots.sleigh.position.set(7.6+sx/120,3.5-sy/73.485,-5.7-sx/120);pivots.sleigh.rotation.z=-.16*ease(t,20,22);pivots.sleigh.visible=sy>-900;
       if(nut1)nut1.rotation.set(tremble(15,.03),0,-.075*settle(t,36.5,1.2,4.4)+tremble(12,.03));
