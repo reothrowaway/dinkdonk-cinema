@@ -69,3 +69,8 @@ the front and in the aisles. The room stands.
 - **8** cracks yes. **9** A, B, C and D all stay (hole with pipes, rubble, torn curtain, tipped tree). **10** yes: people pour in through the emergency exit, stand around because seats are broken, most with
   flashlights or phone lights, the light shows the dust, the janny still sweeps.
 - **Method:** damage is additive. Each picture is made from the picture before it.
+
+## Owner's verdict on round 2 (23 Dec 2026)
+
+"I like it. At the end of the day, I will need to see the finished product to actually make some changes, but this is a good first pass. If you think that [...] you like to fix some things, so also do that, and yeah, let's keep going."
+Approved as the direction for the build. Round 3 only corrects our own list (Astra 140c). The build starts alongside.
