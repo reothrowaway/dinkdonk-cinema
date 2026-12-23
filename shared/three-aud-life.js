@@ -1779,7 +1779,8 @@
       !others.some((o) => { const p = o.path.at(-1) || o.pos; return [o.pos[0], p[0]].some((u) => u > Math.min(t, cart.u) - 2 && u < Math.max(t, cart.u) + 2); }));
     if (!stops.length) return false;
     const to = stops[Math.floor(Math.random() * stops.length)], dir = Math.sign(to - cart.u);
-    const grip = [cart.u - dir * REACH, 1.64, zf];
+    // (at v 1.5 and nearer the screen a janny is clear of the people and the clean-up crew walking along row B, v 2.45)
+    const grip = [cart.u - dir * REACH, 1.5, zf];
     const onFloor = j.zone === 'front' && j.spot != null && j.pos[1] < janCrossV() - 0.5;
     cart.by = j;
     cart.to = to;
@@ -1792,13 +1793,13 @@
       cart.dir = dir;
       cart.rolling = true;
       x.pace = 0.6;
-      go(x, [[...x.pos], [to - dir * REACH, 1.64, zf]], (y) => {
+      go(x, [[...x.pos], [to - dir * REACH, 1.5, zf]], (y) => {
         if (cart.by === y) { cart.u = to; cart.trips++; cart.rolling = false; }
         // away from the cart and over the floor beside it, twice up and down, then back to the handle (Astra job 120)
         const h = to - dir * REACH, a = clamp(h - dir * 1.7, 0.9, 14.6), b = h - dir * 0.35, sweep = [];
-        for (let k = 0; k < 2; k++) sweep.push([a, 1.85, zf], [a, 1.4, zf], [b, 1.4, zf], [b, 1.85, zf]);
+        for (let k = 0; k < 2; k++) sweep.push([a, 1.52, zf], [a, 1.22, zf], [b, 1.22, zf], [b, 1.52, zf]);
         y.pace = 0.5;
-        go(y, [[...y.pos], ...sweep, [h, 1.64, zf]], (z) => {
+        go(y, [[...y.pos], ...sweep, [h, 1.5, zf]], (z) => {
           if (cart.by === z) letGo(); else z.pace = undefined;
           z.mopUntil = performance.now() + rand(3, 6) * 1000;
           SB.faceEmote(z.em, z.emName, Math.random() < 0.5 ? 1 : -1);
@@ -2780,7 +2781,7 @@
     hall.conductorAt = now;
     sendConductor(true);
   });
-  window.__hall = { snackRun, sendVendor, sendConductor, startCleanup, state: hall };   // test hooks
+  window.__hall = { snackRun, sendVendor, sendConductor, startCleanup, state: hall, crew: () => [...crewSet].map((w) => [w.key, ...w.pos, +(w.heldT || 0).toFixed(1), w.pace || 1]) };   // test hooks
 
   function stepHouseOut(now) {
     if (!houseOut || now < nextLeaver) return;
