@@ -529,7 +529,7 @@ export async function createLobbyWorld({room,art,world,lights,attach,held,grip,f
     if(e.shape==='breath'){
       const p=1-(1-t)*(1-t);
       put(e.x+e.dx*p,e.y-11*p,e.k*(16+30*p),.8*Math.min(1,t*8)*(1-t)**1.2);
-    }else if(e.shape==='steam')put(e.x+e.dx*t+5*Math.sin(t*5+e.k*40),e.y-e.high*(1-(1-t)*(1-t)),e.k*(13+34*t),.62*Math.min(1,t*7)*(1-t)**1.1);
+    }else if(e.shape==='steam')put(e.x+e.dx*t+5*Math.sin(t*5+e.k*40),e.y+e.dy*t-e.high*(1-(1-t)*(1-t)),e.k*(13+34*t),.62*Math.min(1,t*7)*(1-t)**1.1,e.feet+e.dy*t);
     else if(e.shape==='flakes')put(e.x,e.y-34+30*t*t,30+16*t,(1-t)*.95,e.feet,40+8*t);
     else if(e.shape==='snowpuff')put(e.x,e.y+9*t*t,(e.k||1)*(14+34*(1-(1-t)*(1-t))),1-t);
     else if(e.shape==='pop'){const y=e.y-4*e.high*t*(1-t),x=e.x+e.dx*t;items.push({texture:tex.handle,uv:unit,anchor:[e.x,e.y],stand:e.stand,x:x-3,y:y-3,w:6,h:6,z:2,alpha:Math.min(1,(1-t)*4)});}

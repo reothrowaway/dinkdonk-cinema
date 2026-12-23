@@ -253,6 +253,7 @@ def axle(name, x, r, track, tw=.075, cap='chrome', white=False, holes=5):
     old = PART
     part(name)
     rub, rim = mat('17181b'), mat('b9bec6', 'chrome') if cap == 'chrome' else mat(cap, 'satin')
+    rod((x, -track + .02, r), (x, track - .02, r), .016, mat('26282d'), seg=6)
     for k in (1, -1):
         s = k * track
         prof = [(r * .55, -tw), (r * .9, -tw), (r, -tw * .75), (r, -tw * .25), (r * .9, 0), (r * .66, 0), (r * .62, -.012)]

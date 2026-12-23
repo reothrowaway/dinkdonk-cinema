@@ -48,11 +48,13 @@ def plow():
     box(.8, .87, -.41, .41, .19, .27, mat('2a2d32', 'satin'), bevel=.01)           # bumper
     mirrors(.72, .4, .62, dark)
     fender(.55, r, .43, dark)
+    for x in (.55, -.5):                                                        # springs between frame and axles
+        pair(x - .06, x + .06, .14, .19, .115, .17, dark, bevel=.004)
     axle('axle0', .55, r, .43)
     axle('axle1', -.5, r, .43, tw=.12)
     fender(-.5, r, .43, dark)
     pair(-.24, .12, .2, .37, .14, .3, mat('2b2e33', 'satin'), bevel=.012)            # tanks and steps
-    pair(.14, .24, .3, .41, .12, .16, steel)
+    pair(.14, .24, .19, .41, .12, .16, steel)
     # hopper: an open V-shaped tub
     rim, foot, x0, x1 = .40, .2, -.95, .19
     b0, b1, h0, h1 = x0 + .12, x1 - .05, .34, .80
@@ -78,6 +80,7 @@ def plow():
             x = -.96 + i * .24
             box(x, x + .12, min(k * .35, k * .359), max(k * .35, k * .359), .302, .343, mat('c3201c', 'satin'), bevel=0)
     box(-1.08, -.95, -.13, .13, .25, .52, orange, bevel=.012)                        # chute
+    box(-1.0, -.96, -.35, .35, .27, .335, dark, bevel=.004)
     lamp(-1.0, .3, .3, .035, .028, 'tail', 'c81a14', bezel=False)
     part('spinner')
     lathe((-1.04, 0, .15), [(0, .022), (.03, .02), (.115, .004), (.115, 0), (0, 0)], steel, seg=16)

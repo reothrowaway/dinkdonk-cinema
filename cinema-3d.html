@@ -2991,7 +2991,7 @@
   for (const s of Object.values(SPECIALS)) Object.assign(s, { length_tiles: s.len, width_tiles: s.wide, anchor: [0, 0], w: 1, h: 1, slices: [], light: '' });
   const SPECIAL_SHARE = q.get('specials') === '0' ? 0 : Math.min(1, Number(q.get('specials')) || 0.36);   // of the passing cars; ?specials=0 = none, 1 = only these
   const specialDeck = [];
-  const street = window.__street = { hold: false, get traffic() { return traffic; }, send: (n) => sendSpecial(n), add: (...a) => addVehicle(...a), names: Object.keys(SPECIALS) };   // test read-out; hold = no new cars
+  const street = window.__street = { hold: false, get traffic() { return traffic; }, send: (n) => sendSpecial(n), siren: () => callSiren(), add: (...a) => addVehicle(...a), names: Object.keys(SPECIALS) };   // test read-out; hold = no new cars
   // The next one off a shuffled deck: all twelve pass before one comes again.
   function sendSpecial(name) {
     if (!name && !specialDeck.length) for (const n of Object.keys(SPECIALS)) specialDeck.splice(Math.floor(Math.random() * (specialDeck.length + 1)), 0, n);
@@ -3207,13 +3207,14 @@
     return bus ? { veh: bus, door: STOPS.bus.door_ground } : null;
   }
 
-  // the griddle's steam: it comes out of the open hatch and stays behind as the truck drives on
+  // the griddle's steam: it comes out of the open hatch, goes along with the truck and falls back a little
   function hatchSteam(v, dt) {
     if ((v.steamT = (v.steamT ?? 0) - dt) > 0) return;
     v.steamT = rand(0.16, 0.3);
     if (threeWorld?.flight?.row || hall?.active || v.u < -5 || v.u > 17) return;
     const u = v.u - 0.48 + rand(-0.14, 0.14), [x, feet] = P(u, v.lane + 0.62), high = (P(1, 0)[0] - P(0, 0)[0]) * 1.2247;   // px of one tile of height
-    glEffects.push({ shape: 'steam', x, y: feet - high * 0.66, feet, stand: 0, z: 0, at: performance.now(), ms: rand(1300, 1900), dx: v.sign * v.cur * 4, high: high * rand(0.5, 0.75), k: rand(0.8, 1.15) });
+    const ms = rand(1000, 1500), way = v.sign * v.cur * ms / 1000 * 0.78;
+    glEffects.push({ shape: 'steam', x, y: feet - high * 0.66, feet, stand: 0, z: 0, at: performance.now(), ms, dx: way * 60, dy: way * 30, high: high * rand(0.5, 0.75), k: rand(0.8, 1.15) });
   }
 
   function stepTraffic(dt, nowMs) {
