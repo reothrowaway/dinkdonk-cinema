@@ -142,7 +142,7 @@ function cracksAll(){
 function litter(uniforms){
   const from=[],fall=[],look=[];   // x y z when | dx dz ground spin | size kind tone stretch
   const add=(x,y,z,when,dx,dz,ground,size,kind,stretch=1)=>{from.push(x,y,z,when);fall.push(dx,dz,ground,rnd()*6.283);look.push(size,kind,rnd(),stretch);};
-  const line=(x0,z0,x1,z1,y,ground,n,t0,t1,out)=>{for(let i=0;i<n;i++){const k=rnd(),s=span(.05,.17);add(x0+(x1-x0)*k+span(-.05,.05),y+span(-.05,.12),z0+(z1-z0)*k,span(t0,t1),out[0]*span(.4,1.5)+span(-.1,.1),out[1]*span(.4,1.5)+span(-.1,.1),ground,s,0,span(1,2.3));}};
+  const line=(x0,z0,x1,z1,y,ground,n,t0,t1,out)=>{n=Math.round(n*1.5);for(let i=0;i<n;i++){const k=rnd(),s=span(.05,.13)+(rnd()<.35?span(.04,.17):0);add(x0+(x1-x0)*k+span(-.05,.05),y+span(-.05,.12),z0+(z1-z0)*k,span(t0,t1),out[0]*span(.4,1.5)+span(-.1,.1),out[1]*span(.4,1.5)+span(-.1,.1),ground,s,0,span(1,2.3));}};
   // back wall and left wall of the house (inside: it lands on the carpet), the marquee, the shelter, the café, the right-hand roofs
   line(.1,.08,13.,.08,3.45,.0,120,8.2,17,[0,.42]);line(.08,.2,.08,8.6,3.42,.0,60,8.4,17,[.4,0]);
   line(7.2,10.35,11.9,10.35,3.02,.0,70,8.3,14,[0,.22]);line(7.2,9.1,7.2,10.3,3.02,.0,18,8.3,14,[-.22,0]);line(11.9,9.1,11.9,10.3,3.02,.0,18,8.3,14,[.22,0]);
@@ -174,7 +174,7 @@ function litter(uniforms){
       gl_Position=s<0.?vec4(2.,2.,2.,1.):projectionMatrix*modelViewMatrix*vec4(site,1.);
     }`,fragmentShader:`${quakeShader}${eventLight}varying vec3 site,tone;
     void main(){vec3 n=normalize(cross(dFdx(site),dFdy(site)));bool house=site.x>0.&&site.x<13.&&site.z>0.&&site.z<9.&&site.y<3.4;
-      vec3 rgb=eventLight(site,n,tone);if(house)rgb+=tone*vec3(.62,.36,.19)*(.35+.65*max(0.,n.y))*quakePower.y*.55;gl_FragColor=vec4(rgb,1.);}`}));
+      vec3 rgb=eventLight(site,n,tone);if(site.x>-1.&&site.x<13.4&&site.z>-.4&&site.z<10.6)rgb+=tone*vec3(.86,.60,.40)*(.42+.58*max(0.,n.y))*quakePower.y*(site.y<3.6?.95:.35);gl_FragColor=vec4(rgb,1.);}`}));
   m.name='Cataclysm litter';m.frustumCulled=false;
   return m;
 }

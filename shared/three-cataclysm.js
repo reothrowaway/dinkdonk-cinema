@@ -23,6 +23,18 @@ export const quakeShader=`
    if(p.x>-.2&&p.x<13.2&&p.z>-.25&&p.z<9.1)return quakePower.y;
    return quakePower.w;
  }
+ // Snow that has come loose: patches tear open from their middles and grow, most along the eaves.
+ float qsH(vec2 p){vec3 a=fract(p.xyx*vec3(.1031,.103,.0973));a+=dot(a,a.yzx+33.33);return fract((a.x+a.y)*a.z);}
+ float qsN(vec2 p){vec2 i=floor(p),f=fract(p);f=f*f*(3.-2.*f);return mix(mix(qsH(i),qsH(i+vec2(1.,0.)),f.x),mix(qsH(i+vec2(0.,1.)),qsH(i+1.),f.x),f.y);}
+ bool quakeShed(vec3 p){
+   if(quakeTime<8.2)return false;
+   float m=.60*qsN(p.xz*.95+3.7)+.28*qsN(p.xz*2.7)+.12*qsN(p.xz*7.);
+   float eave=min(min(abs(p.x+.1),abs(p.z+.1)),min(abs(p.z-9.05),abs(p.z-10.3)));
+   float limit=mix(.40,.545,smoothstep(.15,1.1,eave));
+   if(p.x>6.9&&p.x<12.2&&p.z>8.8&&p.z<10.6)limit=.50;
+   float at=8.25+7.2*qsN(p.xz*.55+17.);
+   return m>mix(.95,limit,smoothstep(at,at+1.3,quakeTime));
+ }
  // Distance on the ground to the middle line of the rift.
  float quakeRift(vec2 p){
    vec2 a=vec2(-12.,11.75),b=vec2(13.4,12.2),d=b-a;
@@ -108,7 +120,7 @@ function follow(root,u){
       if(m.isMeshBasicMaterial){plain.push([m,m.color.clone(),o]);continue;}
       if(!m.isShaderMaterial||!/void main\(\)\s*\{/.test(m.vertexShader)||!/void main\(\)\s*\{/.test(m.fragmentShader))continue;
       for(const k of keys)m.uniforms[k]=u[k];
-      const beam=m.blending===T.AdditiveBlending;
+      const beam=m.blending===T.AdditiveBlending,loose=/powder|cornice|ice/i.test(o.name);
       m.vertexShader=m.vertexShader.replace(/void main\(\)\s*\{/,'varying vec3 quakeAt;\nvoid quakeBody(){')+`
         void main(){
           quakeBody();
@@ -120,6 +132,7 @@ function follow(root,u){
         }`;
       m.fragmentShader=quakeShader+m.fragmentShader.replace(/void main\(\)\s*\{/,'varying vec3 quakeAt;\nvoid quakeBody(){')+`
         void main(){
+          ${loose?'if(quake>0.&&quakeShed(quakeAt))discard;':''}
           quakeBody();
           if(quake>0.){
             float mains=quakeMains(quakeAt);

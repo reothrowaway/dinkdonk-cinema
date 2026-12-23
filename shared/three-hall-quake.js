@@ -54,10 +54,10 @@ function build(){
   // crumbs on the front floor and in the aisle, more with every aftershock
   for(let i=0;i<150;i++){const t=[36.8,41.5,47.2][i%3]+rnd()*.7,aisle=i%5===0,x=aisle?span(3.1,3.8):span(1.2,16.5),z=aisle?span(5.9,13.5):span(.5,2.5),y=aisle?(z<5.9?.6:.98+.1089*Math.floor((z-5.9)/.7)):.336;box([x,y+.02,z],[span(.02,.06),span(.012,.03),span(.02,.05)],PLASTER.map(k=>k*span(.5,1.)),.8,{yaw:rnd()*6,at:t,base:99});}
   // --- cracks: the side wall, the stage wall beside the screen ---
-  const N=[1,0,0];
-  split(wall,N,[9.9,4.4],.35,5.2,0.074,8.8,0,[.15,14.85,.9,6.66]);split(wall,N,[6.2,4.6],2.75,5.4,0.074,18.7,0,[.15,14.85,.9,6.66]);split(wall,N,[8.6,3.5],-1.9,2.6,0.061,A,0,[.15,14.85,.9,6.66]);split(wall,N,[13.9,6.5],-1.9,3.2,0.057,B,0,[.15,14.85,.9,6.66]);
-  split(wall,N,[3.2,6.6],-1.2,2.6,0.049,B+.2,0,[.15,14.85,.9,6.66]);split(wall,N,[11.6,4.7],1.1,2.0,0.046,C,0,[.15,14.85,.9,6.66]);split(wall,N,[5.2,4.2],-2.4,2.2,0.049,C+.2,0,[.15,14.85,.9,6.66]);
-  split((u,v)=>[u,v,.05],[0,0,1],[2.5,5.9],-1.2,3.2,.05,B,0,[.2,4.7,.6,6.6]);split((u,v)=>[u,v,.05],[0,0,1],[16.4,6.4],-1.9,2.8,.05,C,0,[14.1,17.3,.6,6.6]);
+  const N=[1,0,0],skin=(z,y)=>[.085,y,z];
+  split(skin,N,[9.9,4.4],.35,5.2,0.074,8.8,0,[.15,14.85,.9,6.66]);split(skin,N,[6.2,4.6],2.75,5.4,0.074,18.7,0,[.15,14.85,.9,6.66]);split(skin,N,[8.6,3.5],-1.9,2.6,0.061,A,0,[.15,14.85,.9,6.66]);split(skin,N,[13.9,6.5],-1.9,3.2,0.057,B,0,[.15,14.85,.9,6.66]);
+  split(skin,N,[3.2,6.6],-1.2,2.6,0.049,B+.2,0,[.15,14.85,.9,6.66]);split(skin,N,[11.6,4.7],1.1,2.0,0.046,C,0,[.15,14.85,.9,6.66]);split(skin,N,[5.2,4.2],-2.4,2.2,0.049,C+.2,0,[.15,14.85,.9,6.66]);
+  split((u,v)=>[u,v,.09],[0,0,1],[2.5,5.9],-1.2,3.2,.05,B,0,[.2,4.7,.6,6.6]);split((u,v)=>[u,v,.09],[0,0,1],[16.4,6.4],-1.9,2.8,.05,C,0,[14.1,17.3,.6,6.6]);
   // --- the garland across the upper left corner of the picture, its other end on the floor under the wall ---
   garland([[4.25,6.55,.16],[4.75,5.78,.2],[5.55,5.28,.22],[6.45,5.42,.2],[7.15,6.02,.18],[7.45,6.6,.14]],.15,A+.5);garland([[4.75,5.78,.2],[4.68,5.1,.2],[4.78,4.45,.2]],.12,A+.5);
   bow(5.55,5.22,.40,A+.5,1.5);
@@ -116,16 +116,16 @@ export async function hallRuins({root,idle}){
   const lines=new T.Mesh(geo({position:[crack.pos,3],side:[crack.side,2]}),lineMat(false));lines.name='Cataclysm hall cracks';lines.renderOrder=3;
   // the picture itself: cracks from two corners. They write depth, so the film's opening leaves them out.
   K.start();
-  const pic=(x,y)=>[x,y,.03];split(pic,[0,0,1],[13.86,1.27],2.35,2.9,.042,41.5,0,[4.95,13.88,1.24,6.28]);split(pic,[0,0,1],[13.86,1.27],1.75,1.7,.032,41.6,0,[4.95,13.88,1.24,6.28]);split(pic,[0,0,1],[4.97,6.23],-.62,2.3,.036,18.8,0,[4.95,13.88,1.24,6.28]);split(pic,[0,0,1],[4.97,1.27],.95,1.5,.032,46.9,0,[4.95,13.88,1.24,6.28]);
+  const pic=(x,y)=>[x,y,.075];split(pic,[0,0,1],[13.86,1.27],2.35,2.9,.042,41.5,0,[4.95,13.88,1.24,6.28]);split(pic,[0,0,1],[13.86,1.27],1.75,1.7,.032,41.6,0,[4.95,13.88,1.24,6.28]);split(pic,[0,0,1],[4.97,6.23],-.62,2.3,.036,18.8,0,[4.95,13.88,1.24,6.28]);split(pic,[0,0,1],[4.97,1.27],.95,1.5,.032,46.9,0,[4.95,13.88,1.24,6.28]);
   const torn=new T.Mesh(geo({position:[K.built.crack.pos,3],side:[K.built.crack.side,2]}),lineMat(true));torn.name='Cataclysm screen cracks';torn.renderOrder=4;
   // dust: streams from the ceiling with every jolt, the cloud when the wall goes, and a haze that stays
   const d={a:[],b:[],c:[]},put=(x,y,z,t,mx,my,mz,life,s0,s1,kind,end)=>{d.a.push(x,y,z,t);d.b.push(mx,my,mz,life);d.c.push(s0,s1,kind,end);};
   for(const t of [8.2,18.4,30.3,36.3,41.2,46.7,55.2,66.2])for(let i=0;i<16;i++)put(span(.8,16.5),6.7,span(.5,14),t+rnd()*2,0,span(1.1,1.9),0,span(1.5,2.1),.10,span(.24,.42),1,t+3.4);
-  for(let i=0;i<70;i++)put(span(.2,2.4),span(1.4,4.6),span(5.6,10),36.45+rnd()*1.2,span(.1,1.1),span(-.12,.34),span(-.5,.4),span(2.8,5.2),span(.3,.5),span(1.1,2.1),0,43);
+  for(let i=0;i<70;i++)put(span(.2,1.8),span(1.2,4.6),span(5.8,9.8),36.45+rnd()*.9,span(.4,2.3),span(-.42,.16),span(-.6,.5),span(2.4,4.6),span(.3,.5),span(1.1,2.2),0,39.2);
   for(let i=0;i<46;i++)put(span(1,16.4),span(.5,1.5),span(.5,4.6),span(37,42),span(-.10,.16),.03,span(-.05,.05),span(6,11),span(.7,1.),span(1.5,2.4),2,1e9);
   const dust=soft(u,d,`float r=length(st),f=.6*qn(vec3(st*2.2+mine*31.,1.))+.4*qn(vec3(st*5.1+mine*7.,age*2.));float a=smoothstep(1.,.1,r+.5*(.5-f))*smoothstep(0.,.18,age)*(1.-age);
       vec3 c=vec3(.085,.078,.080)+vec3(.30,.20,.12)*quakePower.y+vec3(.115,.008,.006)*quakeRed*exp(-site.x*.16);
-      gl_FragColor=vec4(c,a*(kind==1.?.34:kind==0.?.62:.085));`,'hall dust',8);
+      gl_FragColor=vec4(c,a*(kind==1.?.34:kind==0.?.46:.085));`,'hall dust',8);
   // phone and flash lights: cones that the dust makes visible. The page says where (three-aud-life.js).
   const MAX=28,bg=new T.InstancedBufferGeometry();bg.setAttribute('position',new T.Float32BufferAttribute([0,-1,0,1,-1,0,1,1,0,0,1,0],3));bg.setIndex([0,1,2,0,2,3]);
   const from=new T.InstancedBufferAttribute(new Float32Array(MAX*4),4),to=new T.InstancedBufferAttribute(new Float32Array(MAX*4),4);from.setUsage(T.DynamicDrawUsage);to.setUsage(T.DynamicDrawUsage);
@@ -133,32 +133,34 @@ export async function hallRuins({root,idle}){
   const beams=new T.Mesh(bg,new T.ShaderMaterial({uniforms:u,transparent:true,depthWrite:false,blending:T.CustomBlending,blendSrc:T.OneFactor,blendDst:T.OneFactor,blendSrcAlpha:T.ZeroFactor,blendDstAlpha:T.OneFactor,side:T.DoubleSide,
     vertexShader:`attribute vec4 from,to;varying vec2 st;varying float power;varying vec3 site;void main(){st=position.xy;power=from.w;vec3 a=from.xyz,b=to.xyz;vec4 A=modelViewMatrix*vec4(a,1.),B=modelViewMatrix*vec4(b,1.);
       vec2 d=B.xy-A.xy,n=normalize(vec2(-d.y,d.x)+1e-5);vec4 p=mix(A,B,position.x);p.xy+=n*position.y*mix(.035,to.w,position.x);site=mix(a,b,position.x);gl_Position=projectionMatrix*p;}`,
-    fragmentShader:`uniform float quakeTime;varying vec2 st;varying float power;varying vec3 site;${noise}void main(){float across=1.-smoothstep(.25,1.,abs(st.y)),along=pow(clamp(1.-st.x,0.,1.),1.35);
+    fragmentShader:`uniform float quakeTime;varying vec2 st;varying float power;varying vec3 site;${noise}void main(){float across=exp(-3.2*st.y*st.y)*(1.-smoothstep(.72,1.,abs(st.y))),along=pow(clamp(1.-st.x,0.,1.),1.35);
       float dusty=.55+.75*qn(site*vec3(2.7,2.7,2.7)+vec3(quakeTime*.10,-quakeTime*.05,0.));float core=exp(-st.x*st.x*420.);
-      gl_FragColor=vec4((vec3(.40,.47,.56)*across*along*dusty*.62+vec3(3.,3.2,3.4)*core*across)*power,0.);}`}));
+      gl_FragColor=vec4((vec3(.40,.47,.56)*across*along*dusty*.50+vec3(3.,3.2,3.4)*core*across)*power,0.);}`}));
   beams.name='Cataclysm phone beams';beams.renderOrder=9;
   for(const o of [built,maskMesh,lines,torn,dust,beams])o.frustumCulled=false;
   group.add(maskMesh,built,lines,torn,dust,beams);
 
   // the hall's loose things
-  const seat=(x,z=2.9)=>[x-.36,x+.36,.78,2.2,z-.45,z+.75];
-  const bowAt={bow1:[5.75,4.55],bow2:[3.96,4.16],bow3:[10.14,4.8],bow4:[12.0,4.5],bow5:[13.87,5.1],bow6:[.55,5.3]},bows=Object.fromEntries(Object.entries(bowAt).map(([k,[z,y]])=>[k,{box:[.10,.85,y-.62,y+(k==='bow1'||k==='bow3'||k==='bow5'?.40:.62),z-.72,z+.72],only:/Static\/mesh_0_1\/|Static\/mesh_0_6\//}]));
-  const list={...bows,dots:{box:[.26,.80,1.7,6.68,.15,14.93],only:/^HouseLights\/mesh_1_[23]\//},endA:{box:[-.05,1.5,1.3,6.4,-.15,1.0],only:/pine|bulbs|ornament/},endB:{box:[.05,.8,1.3,6.4,14.8,15.7],only:/pine|bulbs|ornament/},garland:{box:[.06,.78,1.7,6.68,.15,14.93],only:/pine|ornament|bulbs/},
+  const seat=x=>[x-.40,x+.40,.60,1.75,2.98,3.6],parts=/^Seats|Static\/mesh_0_[16]\//;
+  // bows and the string's little sockets, everywhere on the side wall except round the lamps
+  const strips=[[.15,.78],[1.62,5.2],[6.1,9.65],[10.55,13.25],[14.15,14.93]],bows={};
+  strips.forEach(([z0,z1],i)=>{bows['bow'+i]={box:[.13,.95,2.4,6.5,z0,z1],only:z0>4?/Static\/mesh_0_[16]\//:/Static\/mesh_0_1\//};bows['dot'+i]={box:[.055,.95,1.7,6.68,z0,z1],only:/^HouseLights\/mesh_1_[23]\//};});
+  for(const [i,[z0,z1]] of [[0,[.7,1.7]],[1,[5.1,6.2]],[2,[9.6,10.6]],[3,[13.2,14.2]]])bows['low'+i]={box:[.2,.95,2.4,6.5,z0-.1,z1+.1],only:/Static\/mesh_0_1\/|^HouseLights\/mesh_1_[23]\//};
+  bows.last={box:[.13,.95,3.2,5.1,3.2,4.75],only:/Static\/mesh_0_6\//};
+  const list={lights:{box:[15.9,17.6,.45,3.7,-.3,1.35],only:/^Glass/},...bows,endA:{box:[-.05,1.5,1.3,6.4,-.15,1.0],only:/pine|bulbs|ornament/},endB:{box:[.05,.8,1.3,6.4,14.8,15.7],only:/pine|bulbs|ornament/},garland:{box:[.06,.78,1.7,6.68,.15,14.93],only:/pine|ornament|bulbs/},
     ribbon:{box:[.09,.75,2.2,6.2,.2,14.8],only:/Static\/mesh_0_1\/aud-2-solid|Static\/mesh_0_6\/aud-3-solid|HouseLights/,skip:/sconce/},
-    seatA:{box:seat(6.1),only:/^Seats/},seatB:{box:seat(9.3),only:/^Seats/},seatC:{box:seat(12.5),only:/^Seats/},seatD:{box:seat(16.1),only:/^Seats/}};
+    seatA:{box:seat(6.1),only:parts},seatB:{box:seat(9.3),only:parts},seatC:{box:seat(12.5),only:parts},seatD:{box:[15.68,17.4,.345,1.75,2.45,3.6],only:parts}};
   delete list.ribbon;   // (bows and wreath rings stay on the wall, bare)
   const {groups,rest}=await lift(root,idle,list),pivots={};
   const pivot=(name,x,y,z)=>{const g=new T.Group();g.name='Cataclysm '+name;g.position.set(x,y,z);groups[name].position.set(-x,-y,-z);g.add(groups[name]);group.add(g);pivots[name]=g;};
-  pivot('garland',.1,5.,7.);for(const k of [...Object.keys(bows),'dots','endA','endB'])pivots.garland.add(groups[k]),groups[k].position.set(-.1,-5.,-7.);pivot('seatA',6.1,.80,3.0);pivot('seatB',9.3,.80,3.0);pivot('seatC',12.5,.80,3.0);pivot('seatD',16.1,.80,3.0);
+  pivot('garland',.1,5.,7.);for(const k of [...Object.keys(bows),'endA','endB'])pivots.garland.add(groups[k]),groups[k].position.set(-.1,-5.,-7.);pivot('seatA',6.1,.64,3.12);pivot('seatB',9.3,.64,3.12);pivot('seatC',12.5,.64,3.12);pivot('seatD',15.7,.34,2.9);
   const leaf=new T.Mesh(new T.BoxGeometry(.05,1.66,.80).translate(0,.83,-.40),new T.ShaderMaterial({uniforms:u,side:T.DoubleSide,vertexShader:'varying vec3 site,facing;uniform float quakeTime;void main(){vec4 a=vec4(position,1.);site=position;facing=normal;gl_Position=quakeTime<20.6?vec4(2.,2.,2.,1.):projectionMatrix*modelViewMatrix*a;}',
     fragmentShader:`${light}varying vec3 site,facing;void main(){float bar=exp(-pow((site.y-.78)*16.,2.))*step(abs(site.z+.4),.31);gl_FragColor=vec4(vec3(.075,.004,.007)*(.45+.7*quakeRed)+bar*vec3(.035,.033,.035),1.);}`}));
   leaf.name='Cataclysm exit leaf';leaf.position.set(.08,.35,2.05);leaf.frustumCulled=false;group.add(leaf);
   const own=[],tree=root.getObjectByName('Tree'),curtain=root.getObjectByName('CurtainL'),glass=[];
   root.getObjectByName('Glass')?.traverse(o=>{if(o.isMesh)glass.push(o);});
-  const treeOnly=await lift(root,idle,{lights:{box:[15.9,17.6,.45,3.7,-.3,1.35],only:/^Glass/}});
-  for(const r of treeOnly.rest)rest.push(r);
   const crown=new T.Group();crown.name='Cataclysm crown';crown.position.set(16.8,.52,.55);
-  treeOnly.groups.lights.position.set(-16.8,-.52,-.55);crown.add(treeOnly.groups.lights);group.add(crown);
+  groups.lights.position.set(-16.8,-.52,-.55);crown.add(groups.lights);group.add(crown);
   let out=false,home=null;
   function apart(on){
     if(on===out)return;out=on;
@@ -176,9 +178,10 @@ export async function hallRuins({root,idle}){
       maskMesh.visible=built.visible=t>20;
       curtain.visible=t<41.55;
       const g=topple(t,36.6,.9);pivots.garland.position.y=5.-5.2*g+tremble(11,.03);pivots.garland.rotation.x=.06*g+tremble(9,.012);pivots.garland.visible=g<1;
-      const f=topple(t,46.9,1.5);crown.rotation.set(.02*f,0,1.06*f+tremble(8,.02)*(1-f));crown.position.set(16.8-1.0*f,.52+.18*f,.55+.10*f);
-      const s=(name,at,x,z)=>{const k=topple(t,at,.6);pivots[name].rotation.set(x*k+tremble(17,.03)*(1-k),0,z*k);pivots[name].position.y=.80-.10*k;};
-      s('seatA',36.9,1.42,.10);s('seatB',41.6,-1.15,-.18);s('seatC',47.1,1.30,-.22);s('seatD',41.9,.55,.75);
+      const f=topple(t,46.9,1.5);crown.rotation.set(.02*f,0,.86*f+tremble(8,.02)*(1-f));crown.position.set(16.8-1.15*f,.52+.22*f,.55+.12*f);
+      // seat backs: one hangs backwards, one lies on its seat, one has come off altogether; the pair on the right is off its feet
+      const part=(name,at,x,z,dy=0,dz=0)=>{const k=topple(t,at,.55),q=pivots[name],h=q.userData.home??=q.position.clone();q.rotation.set(x*k+tremble(17,.03)*(1-k),0,z*k);q.position.set(h.x,h.y+dy*k,h.z+dz*k);};
+      part('seatA',36.9,1.75,.12);part('seatB',41.6,-1.05,-.10,.03);part('seatC',47.1,1.52,-.35,-.26,.42);part('seatD',41.9,.05,.17);
       leaf.rotation.y=-1.9*ease(t,20.6,21.2)+.05*Math.sin(t*2.1)*Math.min(1,m.shake*2);
       dust.visible=t<150;
     }};

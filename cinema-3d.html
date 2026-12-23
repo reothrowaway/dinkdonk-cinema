@@ -9244,7 +9244,8 @@ void main() {
         const x = from[0] + (1712 - from[0]) * k, y = from[1] + (138 - from[1]) * k - 12 * k;
         xaPlace(C.el, C.spec, x + dx, y + dy); C.el.style.visibility = gone ? 'hidden' : '';
       }
-    } else if (R?.santa) R.santa.quakeFrom = null;
+    }
+    if (R?.santa && m.t < 12) { R.santa.quakeFrom = null; R.santa.el.style.visibility = ''; }
     if (m.t > 8.4) for (const i of XA.ice?.list || []) if (i.el) i.el.style.visibility = 'hidden';
   }
   function stepQuake(dt) {

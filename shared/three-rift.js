@@ -277,7 +277,7 @@ export function rift(u){
     const from=Math.min(Math.abs(mz-middle(mx))/1.3,3),road=mz>10.62&&mz<13.5,both=c.falls&&to.falls,rim=c.falls!==to.falls;
     // on the road nearly every joint, on the sidewalks a few that run away from it
     if(!(both?rnd()<.62:rim?rnd()<.8:rnd()<(road?.5:.34-.09*from)))continue;
-    const when=8.3+from*2.6+Math.max(0,Math.abs(mx-1.5)-2)*.42+rnd()*1.6+(both||rim?0:3),wide=(both?.036:rim?.042:.022)*(1-.18*from)*(.7+.6*rnd());
+    const when=8.3+from*2.6+Math.max(0,Math.abs(mx-1.5)-2)*.42+rnd()*1.6+(both||rim?0:3),wide=(both?.052:rim?.060:.032)*(1-.18*from)*(.7+.6*rnd());
     const line=jag(a,b,7,.075);
     for(let s=0;s<line.length-1;s++){
       const p=line[s],q=line[s+1],ex=q[0]-p[0],ez=q[1]-p[1],l=Math.hypot(ex,ez)||1,sx=-ez/l,sz=ex/l;

@@ -131,7 +131,7 @@ export async function connectAuditorium(world,q,{recovery,onAir,worldState,settl
     if (on===mounted) return;
     mounted=on;
     document.documentElement.classList.toggle('hall-on',on);
-    if (on) stage.prepend(canvas);
+    if (on) stage.insertBefore(canvas,stage.querySelector('.cam-under')?.nextSibling||stage.firstChild);
     else lobby.insertBefore(canvas,home);
     frame.style.opacity=on?'1':'0';
     frame.style.pointerEvents=on?'auto':'none';
@@ -211,7 +211,7 @@ export async function connectAuditorium(world,q,{recovery,onAir,worldState,settl
   }
   // looks: the filter to be drawn over this picture (three-looks.js), or null
   function draw(looks) {
-    if (api.film) {
+    if (api.film || api.under) {
       const clear=renderer.autoClear;
       renderer.autoClear=false;
       try { renderer.render(aperture,camera); } finally { renderer.autoClear=clear; }

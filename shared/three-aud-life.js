@@ -5105,12 +5105,32 @@
   // most with a light), a janny sweeps. The refugees wear the emotes of the people in the lobby, without names.
   const quakeParent = () => { try { return window.parent; } catch { return null; } };
   const QUAKE_REFUGE = 24;
-  const QUAKE_CUT = ['polygon(31% 0, 26% 13%, 15% 26%, 6% 25%, 0 40%, 0 100%, 100% 100%, 100% 0)', 'polygon(31% 0, 26% 13%, 15% 26%, 6% 25%, 0 40%, 0 100%, 74% 100%, 80% 72%, 90% 58%, 100% 54%, 100% 0)'];
   const quakeSpotHall = (i) => {   // three loose rows in front of the first seats, clear of the cart and the fallen tree
     const h = (n) => { const x = Math.sin(n * 91.7 + 3.1) * 43758.5453; return x - Math.floor(x); };
     const u = 4.7 + (i % 8) * 1.18 + (h(i) - 0.5) * 0.7, v = [2.15, 1.45, 0.85][Math.floor(i / 8) % 3] + (h(i + 40) - 0.5) * 0.36;
     return [u > 13.1 && v < 1.3 ? 12.6 - h(i + 9) : u, v, 24];
   };
+  // The slides normally lie over the picture. While things hang in front of the screen they go behind it, and the screen is
+  // an opening as it is for the film (three-aud.js): garland, tree and cracks then cover them by depth.
+  let under = null;
+  function slidesUnder(on) {
+    const slides = $('preshow');
+    if (on && !under) {
+      under = h('div', 'cam-under');
+      Object.assign(under.style, { position: 'absolute', left: 0, top: 0, width: '1920px', height: '1080px', transformOrigin: '0 0' });
+      under.home = [slides.parentNode, slides.nextSibling];
+      $('stage').prepend(under);
+      under.append(slides);
+      slides.style.boxShadow = '0 0 0 6px #08090b';
+    } else if (!on && under) {
+      under.home[0].insertBefore(slides, under.home[1]?.parentNode === under.home[0] ? under.home[1] : null);
+      under.remove();
+      slides.style.boxShadow = '';
+      under = null;
+    }
+    if (under) { const [x, y] = quakeHall.shift; under.style.transform = `translate(${(960 - cam.x * cam.z - x).toFixed(2)}px, ${(540 - cam.y * cam.z - y).toFixed(2)}px) scale(${cam.z.toFixed(4)})`; }
+    window.worldHall.under = !!under && slides.style.display !== 'none';
+  }
   function quakeGuest(i, late) {
     const crowd = quakeParent()?.__quakeCrowd?.() || [], known = [...walkers.values()].filter((w) => !w.crew && !w.jan && !w.usher).map((w) => w.emName);
     quakeHall.pool ||= [...new Set([...crowd, ...known])].map((e) => [Math.random(), e]).sort((a, b) => a[0] - b[0]).map((e) => e[1]);
@@ -5141,16 +5161,14 @@
         for (const w of H.guests) { crewSet.delete(w); removeWalker(w); }
         if (H.sweeper) { crewSet.delete(H.sweeper); removeWalker(H.sweeper); H.sweeper = null; }
         H.guests.length = 0;
-        H.cut = ''; const slides = document.getElementById('preshow'); if (slides) slides.style.clipPath = '';
+        slidesUnder(false);
         for (const w of walkers.values()) if (w.quakePhone) { w.quakePhone = false; w.phone?.classList.remove('on'); w.phoneT = rand(20, 60); }
         quakeParent()?.__threeRoom?.quake?.hall?.beams([]);
       }
       return;
     }
     H.on = true;
-    // the slides lie over the picture: leave out the corners where the garland and the tree hang in front of it
-    const cut = m.t < 37 ? '' : m.t < 48 ? QUAKE_CUT[0] : QUAKE_CUT[1], slides = document.getElementById('preshow');
-    if (slides && H.cut !== cut) { H.cut = cut; slides.style.clipPath = cut; }
+    if (m.t > 18) slidesUnder(true);
     if (m.t < 96) { preshowEvents?.interrupt?.(); }
     if (m.t > 8.1 && !H.jumped) { H.jumped = true; if (m.t < 14) for (const w of walkers.values()) if (w.sitting) setTimeout(() => { if (walkers.get(w.key) === w) { w.bounce = 1; w.dozing && doze(w, false); } }, Math.random() * 1600); }
     if (m.t > 31.5 && !H.lights) {   // the lamps are gone: every second one looks for the light in their pocket

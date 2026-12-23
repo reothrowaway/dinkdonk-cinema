@@ -12,13 +12,13 @@ export function embers(u){
   // a: x y z start | b: drift x, rise, drift z, life | c: size from, size to, kind, end
   const put=(s,at,start,move,life,size,kind,end=1e9)=>{s.a.push(...at,start);s.b.push(...move,life);s.c.push(size[0],size[1],kind,end);};
   // kinds soft: 0 white steam, 1 dark smoke, 2 plaster dust, 3 powder snow   hot: 0 fire, 1 spark that flies, 2 electric spark
-  for(let i=0;i<70;i++){const x=span(-6,12.4),z=middle(x)+span(-1.2,1.2);put(soft,[x,.02,z],span(8.6,16),[span(-.1,.15),span(.7,1.3),0],span(1.3,2.4),[.05,span(.22,.4)],0,span(26,34));}
+  for(let i=0;i<34;i++){const x=span(-6,12.4),z=middle(x)+span(-1.2,1.2);for(let k=0;k<4;k++)put(soft,[x+span(-.03,.03),.02,z],span(8.8,15.5)+k*.35,[span(-.05,.12),span(.9,1.7),0],span(1.2,2.),[.045,span(.2,.36)],0,span(26,34));}
   for(let i=0;i<120;i++){const x=span(-7,12.8),z=middle(x)+span(-.9,.7);put(soft,[x,span(-1.5,-.5),z],span(19,27)+Math.max(0,x+4)*.2,[span(.05,.5),span(1.3,2.6),span(-.3,.1)],span(3.2,5.6),[span(.18,.3),span(.6,1.15)],1);}
   for(let i=0;i<60;i++){const x=span(-9,-3.2),z=span(10.6,13.2);put(soft,[x,span(-.3,.1),z],span(53,62),[span(.2,.8),span(2.6,4.4),span(-.5,.1)],span(4.5,7.5),[span(.3,.5),span(1.1,1.9)],1);}
   const burst=(x,z,y,rx,rz,t,n,kind=2)=>{for(let i=0;i<n;i++)put(soft,[x+span(-rx,rx),y+span(0,.5),z+span(-rz,rz)],t+rnd()*1.1,[span(-.5,.5),span(.15,.7),span(-.1,.7)],span(2.2,4.2),[span(.14,.3),span(.5,1.)],kind,t+4.6);};
   burst(-1.7,9.0,.9,1.4,.4,36.4,34);burst(-2.7,5.2,3.4,1.2,1.4,37.2,30);burst(-2.6,.6,3.4,1.1,1.1,41.3,26);burst(15.7,.3,1.,1.1,.4,41.7,26);burst(19.8,6.4,2.,1.1,.6,46.9,30);burst(1.3,9.9,.4,1.5,.3,37.0,20);
   burst(9.,1.,.1,.9,.4,42.8,14);burst(9.,5.4,.2,.7,.5,48.3,14);burst(8.,.3,2.9,4.6,.2,18.6,16);burst(8.,.3,2.9,4.6,.2,36.3,16);
-  for(let i=0;i<56;i++){const k=i%4;put(soft,k===0?[span(.2,12.8),3.3,.25]:k===1?[span(7.3,11.8),2.7,10.4]:k===2?[span(-6,-.4),3.1,9.2]:[span(3.6,12.8),5.6,-.4],span(8.2,15),[span(-.1,.1),span(-1.2,-.5),span(.05,.25)],span(1.1,2.),[.10,span(.3,.5)],3,18);}
+  for(let i=0;i<150;i++){const k=i%4;put(soft,k===0?[span(.2,12.8),3.3,.25]:k===1?[span(7.3,11.8),2.7,10.4]:k===2?[span(-6,-.4),3.1,9.2]:[span(3.6,12.8),5.6,-.4],span(8.2,15),[span(-.1,.1),span(-1.2,-.5),span(.05,.25)],span(1.1,2.2),[.12,span(.35,.75)],3,18);}
   // fire at the curbs once the lava reaches them, out of the rift before
   for(let i=0;i<130;i++){const x=span(-7,12.6),near=rnd()<.6,z=near?10.62+span(-.05,.12):13.5+span(-.1,.1);put(hot,[x,.03,z],span(61,72),[span(-.05,.08),span(.35,.8),0],span(.45,.95),[span(.10,.17),.02],0);}
   for(let i=0;i<80;i++){const x=span(-6.5,12.6);put(hot,[x,span(-1.6,-.6),middle(x)+span(-.9,.9)],span(20,30),[span(-.3,.5),span(1.6,3.4),span(-.4,.3)],span(1.4,3.2),[.018,.006],1);}
