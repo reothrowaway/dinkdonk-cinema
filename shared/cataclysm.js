@@ -15,6 +15,7 @@ const hash = n => { const x = Math.sin(n * 127.1 + 11.7) * 43758.5453; return x 
 // Failing lights: at most about two dips a second, never a strobe.
 function failing(t, section) {
   const from = TIMES.flicker + section * 1.7, end = TIMES.dark - [0, 1.6, .7, 2.6][section];
+  if (t > 4.6 && t < 5.5) return 1 - .5 * Math.sin((t - 4.6) / .9 * Math.PI);   // one dip, long before anybody worries
   if (t < from) return t > TIMES.jolt && t < TIMES.jolt + 1.4 ? 1 - .45 * Math.sin((t - TIMES.jolt) / 1.4 * Math.PI) : 1;
   if (t >= end) return Math.max(0, 1 - (t - end) * 5) * .6;
   const step = Math.floor(t * 2.1 + section * 3.7), low = hash(step + section * 31) < .2 + .55 * (t - from) / (end - from);
@@ -39,6 +40,7 @@ export function moment(event, now) {
     const x = (t - at) / length;
     shake += strength * Math.min(1, x * 14) * (1 - x) ** 1.4;
   }
+  if (!mended && t > 1.5 && t < TIMES.jolt) shake += .10 * ramp(t, 1.5, 7);   // felt before it is seen
   // the ground never quite rests until it is over, and grumbles now and then after that
   if (!mended && t > TIMES.jolt) shake += t < TIMES.calm ? .11 : .025;
   if (!mended && t > TIMES.calm) { const k = Math.floor(t / 47), at = k * 47 + hash(k) * 30, x = (t - at) / 2.2; if (x > 0 && x < 1) shake += .28 * Math.sin(x * Math.PI); }

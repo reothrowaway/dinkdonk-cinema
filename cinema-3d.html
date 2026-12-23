@@ -6554,7 +6554,7 @@
   let nextFlock = 0;
   function stepPigeons(now) {
     const flock = street2.pigeons;
-    if (!SMALL_ON || !flock.length || now < nextFlock) return;
+    if (quakeNow || !SMALL_ON || !flock.length || now < nextFlock) return;
     nextFlock = now + rand(1500, 4000);
     const idle = flock.filter((b) => !(b.trip && now - b.trip.at < b.trip.ms) && !(b.start && now - b.start < 7500));
     if (!idle.length) return;
@@ -9214,6 +9214,21 @@ void main() {
     const m = quakeNow, wreck = !!m?.wreck;
     PROPS.tvAlert = m?.alarm ? Math.floor((m.t - 30) / 3.2) % 4 : -1;
     if (!wreck && !quakeActors.on) return;
+    // the pigeons know first: all up at once and away; they come back when it is whole again
+    const birdsAway = wreck && m.t > 2.3;
+    if (birdsAway !== !!quakeActors.away) {
+      quakeActors.away = birdsAway;
+      const now = performance.now();
+      for (const b of street2.pigeons) {
+        const from = [b.x, b.y, b.stand];
+        if (birdsAway) b.home ||= from;
+        const to = birdsAway ? [b.x + rand(-420, 640), -240 - rand(0, 80), (b.stand || 0) + 330] : b.home || from;
+        b.start = null;
+        b.trip = { x: from[0], y: from[1], stand: from[2], at: now + rand(0, birdsAway ? 1100 : 5000), ms: birdsAway ? rand(1700, 2700) : 3400, high: birdsAway ? 40 : 90 };
+        [b.x, b.y, b.stand] = to;
+        if (!birdsAway) b.home = null;
+      }
+    }
     if (!wreck) {   // everything back
       quakeActors.on = false;
       if (XA.snow) { XA.snow.key = null; for (const el of Object.values(XA.snow.els)) el.style.visibility = 'hidden'; XA.snow.state = 'up'; xaShow(XA.snow, 'up'); xaPlace(XA.snow.el, XA.snow.spec, XA.snow.x, XA.snow.y); XA.snow.shadow.style.visibility = ''; }

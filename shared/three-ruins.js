@@ -153,6 +153,8 @@ function litter(uniforms){
   line(-.3,10.35,3.1,10.35,1.62,.0,46,8.6,15,[0,.16]);line(-6.4,9.05,-.3,9.05,3.4,.0,80,8.3,18,[0,.5]);
   line(3.4,-.55,12.9,-.55,5.95,3.45,70,8.2,16,[0,.1]);line(-.75,3.5,-.75,7.6,5.05,3.45,36,8.5,15,[.12,0]);line(-.75,.4,-.75,3.1,4.75,3.45,24,8.5,15,[.12,0]);
   line(13.2,-.1,17.5,-.1,2.75,.0,46,8.6,18,[0,.4]);line(16.3,6.7,21.5,6.7,2.9,.0,50,9,20,[0,.3]);
+  // a first trickle, before the jolt
+  for(let i=0;i<70;i++){const k=i%3;add(k?span(.2,12.9):.06,3.4+span(0,.1),k?.06:span(.3,8.4),span(1.8,8),k?span(-.05,.05):span(.1,.3),k?span(.1,.35):0,0,span(.02,.05),0,1.2);}
   // plaster off the ceiling edge and the walls
   for(let i=0;i<110;i++)add(span(.3,12.8),span(1.8,3.1),span(.05,.25),[8.6,18.7,30.4,36.5,41.4,46.9][i%6]+rnd()*1.8,span(-.1,.1),span(.1,1.3),.0,span(.018,.06),1,span(.7,1.7));
   // popcorn: from the machine and out of people's hands
@@ -196,6 +198,9 @@ const LOOSE={
   shelter:{box:[-.62,3.3,.045,1.22,9.17,10.55],skip:/^Marquee\/(?!CanopyDetail)|front|CurbBanks|Drifts/},
   sleigh:{box:[6.7,8.6,3.46,4.9,-6.6,-4.8],skip:/drift|parapet|ridge/}
 };
+const HANG=[3.03,4.17,5.87,7.17,8.97,10.17,11.9];   // stars and flakes on their wires, x along the back wall
+LOOSE.baubles={box:[4.9,12.5,1.30,2.08,3.62,4.10],only:/^(Static|Glass|HouseLights|doorsRoot)\//};
+HANG.forEach((x,i)=>{LOOSE['hang'+i]={box:[x-.36,x+.36,2.12,2.97,.085,.42],only:/^(Static|Glass|HouseLights|Neon|doorsRoot)\//};});
 export async function lift(root,idle,LIST=LOOSE){
   root.updateMatrixWorld(true);
   const back=root.matrixWorld.clone().invert(),place=new T.Matrix4();
@@ -288,6 +293,7 @@ export async function ruins({root,u,idle}){
   const pivot=(name,x,y,z)=>{const g=new T.Group();g.name='Cataclysm '+name;g.position.set(x,y,z);const inner=groups[name];inner.position.set(-x,-y,-z);g.add(inner);group.add(g);pivots[name]=g;return g;};
   pivot('sign',3.7,3.5,-.62);pivot('letterK',11.55,5.72,-.6);pivot('letterS',10.95,4.45,-.6);pivots.sign.add(pivots.letterK,pivots.letterS);
   pivots.letterK.position.sub(pivots.sign.position);pivots.letterS.position.sub(pivots.sign.position);pivot('boardA',-1.05,3.42,5.6);pivot('boardB',-1.0,3.42,1.7);pivot('shelterRoof',1.3,1.45,9.9);pivot('shelter',1.3,.02,9.9);pivot('sleigh',7.6,3.5,-5.7);
+  pivot('baubles',8.7,2.06,3.86);HANG.forEach((x,i)=>pivot('hang'+i,x,2.97,.2));
   // parts that are already on their own
   const own=[],hold=(names,x,y,z)=>{
     const list=names.map(n=>root.getObjectByName(n)).filter(Boolean);if(!list.length)return null;
@@ -325,6 +331,14 @@ export async function ruins({root,u,idle}){
       const b=settle(t,41.3,1.3,4.6);pivots.boardB.rotation.set(-.12*b+tremble(21,.01),0,.24*b);
       const c=topple(t,36.9,.75);pivots.shelterRoof.position.y=1.45-.86*c;pivots.shelterRoof.rotation.set(.20*c+tremble(27,.012)*(1-c),.03*c,-.13*c);
       pivots.shelter.scale.y=1-.46*c;pivots.shelter.rotation.set(0,0,-.34*c+tremble(25,.012)*(1-c));
+      // what hangs begins to swing before anybody feels anything, and never quite stops afterwards
+      const sw=m.sway*(.35+1.1*Math.min(1.2,m.shake+Math.max(0,.55-Math.abs(t-6)*.09)));
+      pivots.baubles.rotation.set(.17*sw*Math.sin(t*3.05),0,.012*sw*Math.sin(t*2.1));
+      const drop=topple(t,36.9,.7),drop2=topple(t,46.75,.7);
+      HANG.forEach((x,i)=>{const g=pivots['hang'+i];g.rotation.set(.14*sw*Math.sin(t*3.6+i),0,(.26*sw)*Math.sin(t*(3.1+.13*i)+i*1.7));
+        if(i===2){g.position.y=2.97-2.1*drop;g.position.z=.2+.75*drop;g.rotation.x-=1.35*drop;}
+        if(i===5){g.position.y=2.97-2.1*drop2;g.position.z=.2+.55*drop2;g.rotation.x-=1.4*drop2;g.rotation.z+=.6*drop2;}
+        if(i===4)g.rotation.z+=.55*settle(t,41.4,1.2,4.2);if(i===0)g.rotation.z-=.4*settle(t,36.7,1.2,4.4);});
       // Santa doesn't wait for the end: the page flies him and the reindeer, the sleigh keeps up with them (stage pixels)
       const [sx,sy]=flight(t);pivots.sleigh.position.set(7.6+sx/120,3.5-sy/73.485,-5.7-sx/120);pivots.sleigh.rotation.z=-.16*ease(t,20,22);pivots.sleigh.visible=sy>-900;
       if(nut1)nut1.rotation.set(tremble(15,.03),0,-.075*settle(t,36.5,1.2,4.4)+tremble(12,.03));
