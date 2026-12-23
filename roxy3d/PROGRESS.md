@@ -6868,3 +6868,12 @@ screen door 1. He saw a drawing first, then said "You can start", and picked opt
   extraction, both rooms, no errors. 18770 was off. Not tested: OBS, 4K, a run of several hours.
 - Not a fault, but it looked like one twice today: in a new room the hall stays empty for the first minutes while `/ctl/room-state` already says "seated". That number includes guests whose seat is
   reserved while they still walk through the lobby (`incoming`). People in the hall = seated - incoming; page and server agree on that.
+
+## 23 Dec 2026 - Claude: Walking speed in the panel
+
+- Owner: "is there a speed setting on the control panel to change the emote movement speed?", "add it". Panel > Scene settings > People > Walking speed, each room on its own, 0.5 to 2, 1 = as before
+  (`walkspeed` in `settings.js`, also `?walkspeed=`). It scales walks and hops alike, jannies, cart and clean-up crew included. Slow emotes stay slower than the rest, a rush never
+  gets slower than normal, scripted scenes keep their own timing.
+- Measured with real chat at 1 / 0.5 / 2: lobby 2.0 / 1.0 / 3.7 tiles per second, auditorium while everyone leaves 1.0 / 0.6 / 2.3 (stairs and waiting mixed in).
+- An empty crowd limit fell back to 14 on the page; now 40 like the default. Test read-outs: `__walkStats.who()`, `__audWalkStats.who()`.
+- Shipped to all four copies. Not tested: OBS.

@@ -4083,7 +4083,7 @@
     }
     SB.faceEmote(w.em, w.emName, dir);
   }
-  const walkStats = window.__walkStats = { held: 0, dodged: 0, passes: 0, walking: 0, longest: 0, why: {} };
+  const walkStats = window.__walkStats = { who: () => [...figures].filter((w) => !w.staff && w.moving && !w.hurry && !w.gait).map((w) => [w.nick, w.u, w.v, 0]), held: 0, dodged: 0, passes: 0, walking: 0, longest: 0, why: {} };
   function dodge(w, o, du, dv, d, sp, dt, target) {
     const no = (why) => { walkStats.why[why] = (walkStats.why[why] || 0) + dt; return false; };
     if (!WALKFIX || !publicWalk || L !== LAYOUTS[3]) return false;

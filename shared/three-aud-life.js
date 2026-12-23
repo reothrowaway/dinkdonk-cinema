@@ -26,7 +26,7 @@
   // waiting at a door. Someone who has stood still of their own accord for over a second no longer holds the line;
   // a queue that is moving still keeps its gaps. ?walkfix=0 = before. window.__walkStats: seconds spent held.)
   const WALKFIX = q.get('walkfix') !== '0';
-  const walkStats = window.__audWalkStats = { held: 0, walking: 0, longest: 0 };
+  const walkStats = window.__audWalkStats = { who: () => [...walkers.values()].filter((w) => !w.sitting && w.path && !w.rush && !w.late).map((w) => [w.nick || w.key, ...w.pos]), held: 0, walking: 0, longest: 0 };
   if (!WALK_REF) document.getElementById('stage')?.classList.add('emote-pause');
   let walkNow = 0;   // performance.now() once per frame for every chatter's step
   const walkT = { n: 0, ms: 0, max: 0, checked: 0, bad: 0, firstBad: null };
