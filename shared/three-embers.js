@@ -30,7 +30,7 @@ export function embers(u){
     g.setAttribute('position',new T.Float32BufferAttribute([-1,-1,0,1,-1,0,1,1,0,-1,1,0],3));g.setIndex([0,1,2,0,2,3]);
     for(const k of ['a','b','c'])g.setAttribute(k,new T.InstancedBufferAttribute(new Float32Array(s[k]),4));
     g.instanceCount=s.a.length/4;
-    const m=new T.Mesh(g,new T.ShaderMaterial({uniforms,transparent:true,depthWrite:false,blending,side:T.DoubleSide,
+    const m=new T.Mesh(g,new T.ShaderMaterial({uniforms,transparent:true,depthWrite:false,side:T.DoubleSide,...(blending===T.AdditiveBlending?{blending:T.CustomBlending,blendSrc:T.OneFactor,blendDst:T.OneFactor,blendSrcAlpha:T.ZeroFactor,blendDstAlpha:T.OneFactor}:{}),
       vertexShader:`attribute vec4 a,b,c;uniform float quakeTime;varying vec2 st;varying float age,kind,mine;varying vec3 site;
         float h1(float n){return fract(sin(n*127.1)*43758.5453);}
         void main(){

@@ -66,6 +66,37 @@ export const quakeShader=`
  }
 `;
 
+// ---------- the auditorium ----------
+export const hallQuake=quakeUniforms();
+export const HALL_LAMPS=[[.2,5.307,1.2],[.2,5.402,5.65],[.2,5.797,10.1],[.2,5.988,13.7]];
+export const hallShader=`
+ uniform float quake,quakeRed,quakeTime;
+ uniform vec2 quakeHeat;
+ uniform vec4 quakePower;
+ vec3 quakeDye=vec3(.3);
+ vec3 hallAmbient(vec3 p,vec3 n,vec3 dye){
+   vec3 light=vec3(.062,.057,.068)*(.42+.58*max(0.,n.y));
+   // the picture on the screen is the only white light left
+   vec3 s=vec3(clamp(p.x,5.,13.8),clamp(p.y,1.4,6.2),0.)-p;float r=dot(s,s);
+   if(p.z<15.)light+=vec3(.21,.23,.275)*max(.16,dot(n,normalize(s+vec3(0.,0.,-.001))))/(1.+.085*r);
+   vec3 sum=vec3(0.);
+   for(int i=0;i<4;i++){
+     vec3 at=i==0?vec3(.55,5.307,1.2):i==1?vec3(.55,5.402,5.65):i==2?vec3(.55,5.797,10.1):vec3(.55,5.988,13.7),d=at-p;
+     d.y=sign(d.y)*max(0.,abs(d.y)-.4);
+     float q=dot(d,d);sum+=(.35+.65*max(0.,dot(n,normalize(d+1e-4))))*(1./(1.+3.1*q)+.24/(1.+.032*q));
+   }
+   if(p.z>14.93){float a=min(abs(p.z-17.2),abs(p.z-19.3));sum=vec3(.18+.85*exp(-1.5*a*a-1.2*(p.y-1.8)*(p.y-1.8))+.30*exp(-.9*a*a)*step(p.y,.05));}
+   vec2 door=vec2(p.z-1.65,p.y-2.1);sum+=.5*exp(-1.6*dot(door,door))*exp(-1.4*p.x)*step(p.z,14.9);
+   light+=quakeRed*sum*vec3(1.25,.070,.048);
+   return dye*light;
+ }
+ vec3 hallLight(vec3 lit,vec3 dye,vec3 p){
+   vec3 n=cross(dFdx(p),dFdy(p));n=dot(n,n)>1.e-16?normalize(n):vec3(0.,1.,0.);
+   float mains=quakePower.y;
+   return lit*mains+hallAmbient(p,n,min(max(dye,lit*.2),vec3(.8)))*(1.-.75*mains);
+ }
+`;
+
 // Small parts with a shader of their own (halos, lamps, ice, powder, searchlights): the same light, added around their code.
 function follow(root,u){
   const keys=Object.keys(quakeUniforms()),plain=[],done=new Set();
@@ -104,10 +135,10 @@ function follow(root,u){
   return plain;
 }
 
-export function cataclysm({lobbyRoot,lights,warm}){
+export function cataclysm({lobbyRoot,lights,warm,hall}){
   const u=lights.uniforms;
   const plain=follow(lobbyRoot,u);
-  let on=false,rift=null,wreck=null;
+  let on=false,rift=null,wreck=null,house=null;
   // The ground leaves out the pixels of the rift's mask (stencil bit 1). Set around each draw: the materials are shared.
   const holed=(o,bit)=>{
     const before=o.onBeforeRender,after=o.onAfterRender;
@@ -143,10 +174,19 @@ export function cataclysm({lobbyRoot,lights,warm}){
       lobbyRoot.add(w.group);
       await warm(w.group);
       wreck=w;
+      // The auditorium, once it has its own materials.
+      let aud;
+      while(!(aud=hall?.()))await new Promise(n=>setTimeout(n,300));
+      const {hallRuins}=await import('./three-hall-quake.js');
+      const h=await hallRuins({root:aud,idle});
+      h.group.visible=false;
+      aud.traverse(o=>{if(o.isMesh&&!/^Cataclysm/.test(o.name)&&o.name!=='Screen')holed(o,2);});
+      await warm(h.group);
+      house=h;
     })().catch(e=>{console.error('[cataclysm]',e);});
   }
   return {
-    make,get rift(){return rift;},get wreck(){return wreck;},
+    make,get rift(){return rift;},get hall(){return house;},get wreck(){return wreck;},
     get active(){return on;},
     // m: the clock's moment, or null
     step(m){
@@ -154,10 +194,14 @@ export function cataclysm({lobbyRoot,lights,warm}){
       on=!!m;
       u.quake.value=on?1:0;
       if(rift)rift.group.visible=on;
-      if(!on){if(wreck){wreck.apart(false);wreck.group.visible=false;}return;}
+      hallQuake.quake.value=on?1:0;
+      if(!on){if(house){house.apart(false);house.group.visible=false;}if(wreck){wreck.apart(false);wreck.group.visible=false;}return;}
       make();
       rift?.step(m);
       wreck?.step(m);
+      house?.step(m);
+      hallQuake.quakePower.value.fromArray(m.power);hallQuake.quakeRed.value=m.red;
+      hallQuake.quakeTime.value=m.repair<0?Math.min(m.t,150):m.t;   // (once it is quiet the hall may keep its finished picture, three-post.js)
       u.quakePower.value.fromArray(m.power);
       u.quakeRed.value=m.red;
       u.quakeHeat.value.set(m.heat,-1.9+2*m.lava);

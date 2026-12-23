@@ -1,6 +1,7 @@
 import {auditoriumLight} from './three-aud-light.js';
 import {snowRelief,windCarving} from './three-snow.js';
 import {nightShader,circuit} from './three-lights.js';
+import {hallQuake,hallShader} from './three-cataclysm.js';
 import * as T from 'three';
 import {KTX2Loader} from 'three/addons/loaders/KTX2Loader.js';
 import {EXRLoader} from 'three/addons/loaders/EXRLoader.js';
@@ -353,7 +354,7 @@ export function materialLibrary(renderer,glbUrl){
           ...(data.trim63?{HOLIDAY_TRIM:1}:{}),
           ...(spec.sills?{CLEAR_SILLS:1}:{}),
           ...(ink?{PRINTED:1}:{}),...(spec.finish?{['FINISH_'+spec.finish]:1}:{}),...(dim?{THEATER:1}:{})},
-        uniforms:{...uniforms,...lights?.uniforms,closeMap,closeAmount,fixture:{value:fixture},alpha:{value:flags.opacity},base:sampler(base),light:sampler(light),gloss:sampler(gloss),
+        uniforms:{...uniforms,...lights?.uniforms,...(house?hallQuake:{}),closeMap,closeAmount,fixture:{value:fixture},alpha:{value:flags.opacity},base:sampler(base),light:sampler(light),gloss:sampler(gloss),
           emit:sampler(emit),ink:sampler(ink),dimBase:sampler(dimBase),dimLight:sampler(dimLight),
           dimGloss:sampler(dimGloss),dimEmit:sampler(dimEmit)},
         vertexShader:`
@@ -439,6 +440,7 @@ export function materialLibrary(renderer,glbUrl){
          }`,
         fragmentShader:`
          ${lights?nightShader:''}
+         ${house?hallShader:''}
          uniform sampler2D base,light,gloss,emit,ink;
          #ifdef THEATER
           uniform sampler2D dimBase,dimLight,dimGloss,dimEmit;
@@ -507,7 +509,7 @@ export function materialLibrary(renderer,glbUrl){
            }
           #endif
           vec3 color=decodeMap(albedo,albedoUV);
-          ${lights?'quakeDye=color;':''}
+          ${lights||house?'quakeDye=color;':''}
           #ifdef PRINTED
             #ifdef FINISH_billboard
              if(min(inkUV.x,1.-inkUV.x)<.009)discard;
@@ -1045,6 +1047,12 @@ export function materialLibrary(renderer,glbUrl){
           #elif defined(LINKED_LOBBY) && defined(FINISH_sculpt)
            if(blizzard>0.&&site.z>5.9)rgb=carved(rgb,site,.095);
           #endif
+          ${house?`if(quake>0.){
+            rgb=hallLight(rgb,quakeDye,local);houseMask*=quakePower.y;
+            #ifdef FINISH_sconce
+             rgb+=quakeRed*vec3(2.1,.030,.022);houseMask=max(houseMask,quakeRed*.55);
+            #endif
+          }`:''}
           ${lights?'if(quake>0.){rgb=quakeLight(rgb,quakeDye,site,parallelView);bloomMask*=quakePower.y;}':''}
           gl_FragColor=vec4(rgb,alpha);
           // Pack an emission mask in the unused HDR range of opaque samples.

@@ -908,7 +908,8 @@ export async function createThreeWorld({canvas,q,fail,art,shots,traffic,sirens,w
   // The lobby draws into HDR. Warming the screen variants instead makes
   // the first HDR draw link the same materials again, one at a time.
   if(!aud)prepare?.(lights);
-  const quake=lights&&q.get('cataclysm')!=='0'?cataclysm({lobbyRoot,lights,warm:async root=>{if(pass.warm)await pass.warm(scene,camera,root);}}):null;
+  const quake=lights&&q.get('cataclysm')!=='0'?cataclysm({lobbyRoot,lights,warm:async root=>{if(pass.warm)await pass.warm(scene,camera,root);},
+    hall:()=>flight?.hallReady&&audRoot.getObjectByName('audRoot')||null}):null;
   const park=!aud&&q.get('carwarm')!=='0'?driveTraffic?.showcase?.():null;   // ?carwarm=0 = off
   if(!aud&&pass.warm)await pass.warm(scene,camera,lobbyRoot);
   else await renderer.compileAsync(scene,camera);

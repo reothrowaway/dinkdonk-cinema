@@ -11,7 +11,7 @@ const span=(a,b)=>a+(b-a)*rnd();
 const shared=u=>Object.fromEntries(Object.keys(quakeUniforms()).map(k=>[k,u[k]]));
 
 // ---------- a little building kit: everything ends in one mesh ----------
-const kit={pos:[],nor:[],col:[],more:[]};   // more: how open to the sky (0-1), when it appears, from which height it grows
+let kit={pos:[],nor:[],col:[],more:[]};   // more: how open to the sky (0-1), when it appears, from which height it grows
 function tri(a,b,c,color,sky,at=0,base=0){
   const ux=b[0]-a[0],uy=b[1]-a[1],uz=b[2]-a[2],vx=c[0]-a[0],vy=c[1]-a[1],vz=c[2]-a[2];
   let n=[uy*vz-uz*vy,uz*vx-ux*vz,ux*vy-uy*vx];const l=Math.hypot(...n)||1;n=n.map(x=>x/l);
@@ -35,7 +35,7 @@ const beam=(a,b,r,color,sky,o={})=>{
 const BRICK=[.26,.105,.062],WOOD=[.235,.145,.080],PLASTER=[.42,.375,.31],STONE=[.215,.205,.205],PAPER=[.30,.235,.17],DARK=[.05,.042,.042],PALE=[.50,.47,.42];
 
 // ---------- holes ----------
-const mask={pos:[],at:[]};
+let mask={pos:[],at:[]};
 // Ragged outline through the given corners; `rough` = how far it wanders.
 function ragged(points,rough=.13,step=.3){
   const out=[];
@@ -114,11 +114,14 @@ function houses(){
 }
 
 // ---------- cracks in walls: a branching line on a plane ----------
-const crack={pos:[],side:[]};
-function split(plane,normal,from,dir,length,wide,at,depth=0){
+let crack={pos:[],side:[]};
+// The hall (three-hall-quake.js) builds with the same kit: a clean start, and what was built since.
+export const kitTools={start(){kit={pos:[],nor:[],col:[],more:[]};mask={pos:[],at:[]};crack={pos:[],side:[]};},get built(){return {kit,mask,crack};},
+  tri,quad,box,beam,hole,rubble,room,split,span,rnd,ragged};
+function split(plane,normal,from,dir,length,wide,at,depth=0,edge=null){
   let [x,y]=from,a=dir;const n=Math.max(3,Math.round(length/.09)),pts=[[x,y]];
-  for(let i=0;i<n;i++){a+=span(-.75,.75);a+=(dir-a)*.34;x+=Math.cos(a)*.09;y+=Math.sin(a)*.09;pts.push([x,y]);if(depth<2&&rnd()<.16)split(plane,normal,[x,y],a+(rnd()<.5?-1:1)*span(.6,1.15),length*span(.18,.42),wide*.55,at+i*.035,depth+1);}
-  for(let i=0;i<n;i++){
+  for(let i=0;i<n;i++){a+=span(-.62,.62);a+=(dir-a)*.36;if(edge&&(x<edge[0]||x>edge[1]||y<edge[2]||y>edge[3]))break;x+=Math.cos(a)*.09;y+=Math.sin(a)*.09;pts.push([x,y]);if(depth<2&&rnd()<.12)split(plane,normal,[x,y],a+(rnd()<.5?-1:1)*span(.6,1.1),length*span(.16,.36),wide*.62,at+i*.035,depth+1,edge);}
+  for(let i=0;i<pts.length-1;i++){
     const p=pts[i],q=pts[i+1],dx=q[0]-p[0],dy=q[1]-p[1],l=Math.hypot(dx,dy)||1,sx=-dy/l,sy=dx/l,w=k=>wide*(1-.85*k/n)*(.75+.5*rnd()),w0=w(i),w1=w(i+1),t=at+i*.035;
     const P=[[p,-1,w0],[q,-1,w1],[q,1,w1],[p,-1,w0],[q,1,w1],[p,1,w0]];
     for(const [v,s,ww] of P){const c=plane(v[0]+sx*s*ww,v[1]+sy*s*ww);crack.pos.push(c[0]+normal[0]*.012,c[1]+normal[1]*.012,c[2]+normal[2]*.012);crack.side.push(s,t);}
@@ -186,9 +189,10 @@ const LOOSE={
   shelter:{box:[-.62,3.3,.045,1.22,9.17,10.55],skip:/^Marquee\/(?!CanopyDetail)|front|CurbBanks|Drifts/},
   sleigh:{box:[6.7,8.6,3.46,4.9,-6.6,-4.8],skip:/drift|parapet|ridge/}
 };
-async function lift(root,idle){
+export async function lift(root,idle,LIST=LOOSE){
   root.updateMatrixWorld(true);
-  const names=Object.keys(LOOSE),boxes=names.map(k=>LOOSE[k].box),groups=Object.fromEntries(names.map(k=>[k,new T.Group()])),rest=[],v=new T.Vector3(),bb=new T.Box3(),meshes=[];
+  const back=root.matrixWorld.clone().invert(),place=new T.Matrix4();
+  const names=Object.keys(LIST),boxes=names.map(k=>LIST[k].box),groups=Object.fromEntries(names.map(k=>[k,new T.Group()])),rest=[],v=new T.Vector3(),bb=new T.Box3(),meshes=[];
   root.traverse(o=>{
     if(!o.isMesh||o.isInstancedMesh||/^Cataclysm/.test(o.name))return;
     for(let n=o;n&&n!==root;n=n.parent)if(!n.visible||/^(Car |Cataclysm|City|Prop108|Snowfall|BlizzardRoad)/.test(n.name))return;
@@ -198,12 +202,13 @@ async function lift(root,idle){
     const g=o.userData.fullGeometry||o.geometry,p=g.attributes.position,ix=g.index;
     if(!p||g.isInstancedBufferGeometry)continue;
     if(!g.boundingBox)g.computeBoundingBox();
-    bb.copy(g.boundingBox).applyMatrix4(o.matrixWorld);
-    const path=(o.parent?.name||'')+'/'+o.name,hit=boxes.map((b,i)=>!(bb.max.x<b[0]||bb.min.x>b[1]||bb.max.y<b[2]||bb.min.y>b[3]||bb.max.z<b[4]||bb.min.z>b[5])&&!LOOSE[names[i]].skip?.test(path));
+    place.multiplyMatrices(back,o.matrixWorld);
+    bb.copy(g.boundingBox).applyMatrix4(place);
+    const path=(o.parent?.name||'')+'/'+o.name,hit=boxes.map((b,i)=>!(bb.max.x<b[0]||bb.min.x>b[1]||bb.max.y<b[2]||bb.min.y>b[3]||bb.max.z<b[4]||bb.min.z>b[5])&&!LIST[names[i]].skip?.test(path)&&(!LIST[names[i]].only||LIST[names[i]].only.test(path+'/'+o.material.name)));
     if(!hit.some(Boolean))continue;
-    const inside=new Uint8Array(p.count);
+    const inside=new Uint32Array(p.count);
     for(let i=0;i<p.count;i++){
-      v.fromBufferAttribute(p,i).applyMatrix4(o.matrixWorld);let m=0;
+      v.fromBufferAttribute(p,i).applyMatrix4(place);let m=0;
       for(let k=0;k<boxes.length;k++)if(hit[k]){const b=boxes[k];if(v.x>=b[0]&&v.x<=b[1]&&v.y>=b[2]&&v.y<=b[3]&&v.z>=b[4]&&v.z<=b[5])m|=1<<k;}
       inside[i]=m;
       if(!(i&65535)&&i)await idle();
@@ -219,7 +224,7 @@ async function lift(root,idle){
     take.forEach((list,k)=>{
       if(!list.length)return;
       const piece=new T.Mesh(copy(list),o.material);piece.name='Cataclysm piece';piece.frustumCulled=false;piece.renderOrder=o.renderOrder;
-      piece.matrixAutoUpdate=false;piece.matrix.copy(o.matrixWorld);
+      piece.matrixAutoUpdate=false;piece.matrix.multiplyMatrices(back,o.matrixWorld);
       groups[names[k]].add(piece);
     });
     await idle();
@@ -227,11 +232,11 @@ async function lift(root,idle){
   return {groups,rest};
 }
 
-const ease=(t,a,b)=>{const x=T.MathUtils.clamp((t-a)/(b-a),0,1);return x*x*(3-2*x);};
+export const ease=(t,a,b)=>{const x=T.MathUtils.clamp((t-a)/(b-a),0,1);return x*x*(3-2*x);};
 // swings out like something heavy: overshoots, settles
-const settle=(t,at,quick=1.6,ring=6.5)=>t<at?0:1-Math.exp(-(t-at)*quick)*Math.cos((t-at)*ring);
+export const settle=(t,at,quick=1.6,ring=6.5)=>t<at?0:1-Math.exp(-(t-at)*quick)*Math.cos((t-at)*ring);
 // falls faster and faster, bounces once
-const topple=(t,at,time=1.1)=>{const s=(t-at)/time;if(s<=0)return 0;if(s<1)return s*s;const b=(s-1)*2.2;return b<1?1-.055*4*b*(1-b):1;};
+export const topple=(t,at,time=1.1)=>{const s=(t-at)/time;if(s<=0)return 0;if(s<1)return s*s;const b=(s-1)*2.2;return b<1?1-.055*4*b*(1-b):1;};
 
 export const flight=t=>{const s=Math.max(0,t-19.6);return [-(26*s+30*s*s),-(6*s+44*s*s)];};   // how far the sleigh has flown, stage px
 

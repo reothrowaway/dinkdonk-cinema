@@ -74,3 +74,18 @@ the front and in the aisles. The room stands.
 
 "I like it. At the end of the day, I will need to see the finished product to actually make some changes, but this is a good first pass. If you think that [...] you like to fix some things, so also do that, and yeah, let's keep going."
 Approved as the direction for the build. Round 3 only corrects our own list (Astra 140c). The build starts alongside.
+
+## Owner's order for the build (23 Dec 2026, evening; the 8 hours started at 21:24)
+
+"after you finish the first pass, just go over and over it again. [...] look at each stage, all the animations, all the different things, because [...] all of this needs to have animations [...] The animation for the street crumbling in, the
+lava coming up [...] do several passes [...] until you're satisfied. You have around 8 hours [...] When you're satisfied and you don't think you can no longer make it look better, just do a general performance run, profiling and stuff, and
+then after that you're done. [...] really thorough. It's really important. [...] remember everything that we talked about, this huge ass prompt that I gave you before. Whenever you have some doubts, go back to that one" (his verdict on round 1, above).
+
+### Checklist from his words, checked in motion on every pass
+1. First the snow lying on everything is shaken loose and falls; cracks form in the street.
+2. The street suddenly opens, all cars fall in. 3. Electricity flickers, then cuts out completely. 4. Emergency lights kick on.
+5. The damage spreads to the buildings left, right and behind; some have huge openings. 6. The sign takes damage. 7. The lobby is damaged, not destroyed: emotes stay visible, but it isn't miraculously intact.
+8. Lava comes out of the hole that is already there. 9. Everything is additive: nothing heals or jumps. 10. TV: color bars. 11. Emotes run out, others run in, general panic, some flee into the auditorium.
+12. Auditorium: cracks, hole with pipes, rubble, torn curtain, tipped tree, decorations slightly blocking the screen, broken seats. 13. People pour in through the emergency exit, stand because seats are broken, most with phone or flash lights,
+the light shows the dust, the janny still sweeps. 14. Shaking all along. 15. Everything moves: no pops.
+Then: performance run with profiling. Then done. Not live before he says so.

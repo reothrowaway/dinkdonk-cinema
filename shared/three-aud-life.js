@@ -567,6 +567,8 @@
   const SPEED = 1.35;          // tiles per second on the flat
   const STAIR_SPEED = 0.85;    // climbing
   // the panel's Walking speed (owner, 23 Dec 2026); a rush never gets slower than normal
+  let QUAKE_SHAKE_HALL = Math.min(1.5, Math.max(0, q.has('quakeshake') ? Number(q.get('quakeshake')) || 0 : 1));
+  const quakeHall = { on: false, guests: [], sweeper: null, jumped: false, next: 0, lights: false, shift: [0, 0] };
   let WALK = clamp(Number(q.get('walkspeed')) || 1, 0.5, 2);
   const walkOf = (w) => w.rush ? Math.max(1, WALK) : WALK;
 
@@ -3253,6 +3255,7 @@
     stepUsher(now);
     stepHouseOut(now);
     stepHallLife(now);
+    stepQuakeHall(now);
     stepSeatLife(performance.now());
     // guests leaving (Everyone leaves) queue among themselves and pass the ones coming in: head-on they blocked each
     // other in the aisle for good
@@ -4130,6 +4133,7 @@
     bubtime: { get: () => BUB_SECS, set: (v) => { BUB_SECS = clamp(Number(v) || 6, 2, 30); } },
     screen: { get: () => alwaysGreen, set: (v) => { alwaysGreen = !!v; applyPhase(); } },
     slidefade: { get: () => (SEQ_FADE ? 'seq' : 'cross'), set: (v) => setSeqFade(v === 'seq') },
+    quakeshake: { get: () => QUAKE_SHAKE_HALL, set: (v) => { QUAKE_SHAKE_HALL = Math.min(1.5, Math.max(0, Number.isFinite(Number(v)) ? Number(v) : 1)); } },
     walkspeed: { get: () => WALK, set: (v) => { WALK = clamp(Number(v) || 1, 0.5, 2); } },
     sitscale: { get: () => SIT_SCALE, set: (v) => { SIT_SCALE = clamp(Number(v) || 1.2, 0.5, 2); } },
     widezoom: { get: () => WIDE_Z, set: (v) => { WIDE_Z = clamp(Number(v) || 1, 1, 1.6); } },
@@ -5095,6 +5099,85 @@
     setInterval(animLayers, 500);
   })();
 
+  // ---------- CATACLYSM (queue 140, owner 23 Dec 2026) ----------
+  // The parent page has the clock and the 3D side. Here: the seated ones get a fright and take their phones out, people
+  // flee in through the emergency exit and stay standing at the front ("they cannot sit because some seats are broken",
+  // most with a light), a janny sweeps. The refugees wear the emotes of the people in the lobby, without names.
+  const quakeParent = () => { try { return window.parent; } catch { return null; } };
+  const QUAKE_REFUGE = 24;
+  const QUAKE_CUT = ['polygon(31% 0, 26% 13%, 15% 26%, 6% 25%, 0 40%, 0 100%, 100% 100%, 100% 0)', 'polygon(31% 0, 26% 13%, 15% 26%, 6% 25%, 0 40%, 0 100%, 74% 100%, 80% 72%, 90% 58%, 100% 54%, 100% 0)'];
+  const quakeSpotHall = (i) => {   // three loose rows in front of the first seats, clear of the cart and the fallen tree
+    const h = (n) => { const x = Math.sin(n * 91.7 + 3.1) * 43758.5453; return x - Math.floor(x); };
+    const u = 4.7 + (i % 8) * 1.18 + (h(i) - 0.5) * 0.7, v = [2.15, 1.45, 0.85][Math.floor(i / 8) % 3] + (h(i + 40) - 0.5) * 0.36;
+    return [u > 13.1 && v < 1.3 ? 12.6 - h(i + 9) : u, v, 24];
+  };
+  function quakeGuest(i, late) {
+    const crowd = quakeParent()?.__quakeCrowd?.() || [], known = [...walkers.values()].filter((w) => !w.crew && !w.jan && !w.usher).map((w) => w.emName);
+    quakeHall.pool ||= [...new Set([...crowd, ...known])].map((e) => [Math.random(), e]).sort((a, b) => a[0] - b[0]).map((e) => e[1]);
+    const pool = quakeHall.pool.length ? quakeHall.pool : ['PEPE'];
+    const w = makeWalker({ nick: `quake-${i}`, emote: pool[i % pool.length], color: '#fff' });
+    w.nm.style.display = 'none';
+    w.item?.remove(); w.item = null; w.phone?.remove(); w.phone = null;
+    w.key = `#quake-${i}`; w.crew = true; w.leaving = true; w.pace = rand(1.5, 2.3); w.rush = true; w.dozeAfter = Infinity;
+    const at = quakeSpotHall(i), path = [[0.12, 1.65, 24], [1.05, 1.95 + 0.3 * Math.random(), 24], [2.1, 2.42, 24], [Math.max(4.1, at[0] - 0.7), 2.42, 24], at];
+    go(w, late ? [at, at] : path, (x) => { x.rush = false; x.quakeStands = true; SB.faceEmote(x.em, x.emName, Math.random() < 0.7 ? 1 : -1); });
+    w.pos = [...(late ? at : path[0])];
+    w.light = i % 4 !== 3; w.aim = Math.random() * 6.28; w.sweep = rand(0.25, 0.7);
+    walkers.set(w.key, w);
+    crewSet.add(w);
+    quakeHall.guests.push(w);
+  }
+  function quakeSweep(w) {
+    const spots = [[3.35, 2.3, 24], [4.35, 2.2, 24], [4.9, 1.1, 24], [2.0, 2.45, 24]];
+    w.sweepAt = ((w.sweepAt ?? -1) + 1) % spots.length;
+    go(w, [[...w.pos], spots[w.sweepAt]], (x) => { hold(x, rand(2.5, 5), quakeSweep); });
+  }
+  function stepQuakeHall(now) {
+    const m = quakeParent()?.__quake?.now?.() || null, H = quakeHall;
+    H.shift = [0, 0];
+    if (!m || !m.wreck) {
+      if (H.on) {
+        H.on = H.jumped = H.lights = false; H.pool = null;
+        for (const w of H.guests) { crewSet.delete(w); removeWalker(w); }
+        if (H.sweeper) { crewSet.delete(H.sweeper); removeWalker(H.sweeper); H.sweeper = null; }
+        H.guests.length = 0;
+        H.cut = ''; const slides = document.getElementById('preshow'); if (slides) slides.style.clipPath = '';
+        for (const w of walkers.values()) if (w.quakePhone) { w.quakePhone = false; w.phone?.classList.remove('on'); w.phoneT = rand(20, 60); }
+        quakeParent()?.__threeRoom?.quake?.hall?.beams([]);
+      }
+      return;
+    }
+    H.on = true;
+    // the slides lie over the picture: leave out the corners where the garland and the tree hang in front of it
+    const cut = m.t < 37 ? '' : m.t < 48 ? QUAKE_CUT[0] : QUAKE_CUT[1], slides = document.getElementById('preshow');
+    if (slides && H.cut !== cut) { H.cut = cut; slides.style.clipPath = cut; }
+    if (m.t < 96) { preshowEvents?.interrupt?.(); }
+    if (m.t > 8.1 && !H.jumped) { H.jumped = true; if (m.t < 14) for (const w of walkers.values()) if (w.sitting) setTimeout(() => { if (walkers.get(w.key) === w) { w.bounce = 1; w.dozing && doze(w, false); } }, Math.random() * 1600); }
+    if (m.t > 31.5 && !H.lights) {   // the lamps are gone: every second one looks for the light in their pocket
+      H.lights = true;
+      for (const w of walkers.values()) if (w.sitting && !w.crew && Math.random() < 0.42) { w.phone ||= w.bod.appendChild(h('div', 'phone')); w.phone.classList.add('on'); w.phoneT = rand(50, 240); w.quakePhone = true; placeItem(w); }
+    }
+    if (m.shake > 0.45 && Math.random() < 0.12) { const all = [...walkers.values()].filter((w) => w.sitting || w.quakeStands), w = all[Math.floor(Math.random() * all.length)]; if (w && !(w.bounce > 0)) w.bounce = 1; }
+    if (L && m.t > 40) {
+      const due = Math.min(QUAKE_REFUGE, Math.floor((m.t - 40) / 1.45) + 1);
+      if (H.guests.length < due && now > H.next) { const late = m.t > 40 + 1.45 * H.guests.length + 12; quakeGuest(H.guests.length, late); H.next = late ? 0 : now + 350; }
+      if (m.t > 46 && !H.sweeper) {
+        const w = crewWalker('quake-janny', '', { mop: true, pace: 0.8 });
+        if (w) { H.sweeper = w; w.pos = [0.2, 1.65, 24]; w.alpha = 0; w.doorAt = null; go(w, [[0.2, 1.65, 24], [1.2, 2.2, 24], [2.2, 2.42, 24]], quakeSweep); if (m.t > 60) w.pos = [3.3, 2.3, 24]; }
+      }
+    }
+    // the lights: each points somewhere in the room and wanders; what they hit is for three-hall-quake.js
+    const beams = [];
+    for (const w of H.guests) if (w.light && w.alpha > 0.5) {
+      w.aim += Math.sin(now / 1000 * w.sweep + w.phase) * 0.012;
+      const x = w.pos[0], z = w.pos[1], y = 0.33 + 0.42, far = 1.5 + 0.9 * (0.5 + 0.5 * Math.sin(w.phase * 3)), a = w.aim;
+      beams.push([x + 0.16 * Math.cos(a), y, z + 0.16 * Math.sin(a), x + far * Math.cos(a), Math.max(0.36, y - 0.18 + 0.55 * Math.sin(w.phase * 5 + now / 2600 * w.sweep)), Math.max(0.12, z + far * Math.sin(a)), w.alpha, 0.36]);
+    }
+    quakeParent()?.__threeRoom?.quake?.hall?.beams(beams);
+    const k = quakeParent()?.__quakeTremor?.(m, QUAKE_SHAKE_HALL * (filmOnScreen() ? 0.4 : 0.8)) || [0, 0];
+    H.shift = k;
+  }
+
   // ---------- animated emotes on a layer of their own (perf, 24 Nov 2026; ?animlayer=0 = as before) ----------
   // A chatter wearing an animated emote (a GIF, or one of DGG's sprite animations) is repainted with every frame of
   // it, and without a layer of their own that repaint redraws the whole seat-row layer they sit in: 37 such chatters
@@ -5237,7 +5320,7 @@
   window.worldHall.cart = () => cart.u;
   window.worldHall.read = () => {
     const z = +cam.z.toFixed(4), tx = +(960-cam.x*cam.z).toFixed(2), ty = +(540-cam.y*cam.z).toFixed(2);
-    return {cam:{x:(960-tx)/z, y:(540-ty)/z, z}, fade:dimFade.level, film:filmOnScreen(),
+    return {cam:{x:(960-tx)/z+quakeHall.shift[0]/z, y:(540-ty)/z+quakeHall.shift[1]/z, z}, fade:dimFade.level, film:filmOnScreen(),
       door:doorAngle(), hinges:door?.geometry, sprites:glBuildFast(performance.now()),
       layout:L, missing:glMiss.size, dust:readDust()};
   };
