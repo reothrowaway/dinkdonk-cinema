@@ -3,7 +3,8 @@ Read AGENTS.md and docs/workflows/review-and-qa.md ("Visual review"). Report onl
 Worktree standby-vehicles, branch life/vehicles. Your ports 18780-18789. Muted headless browser. Real chat only: your own copy of the relay
 (`../dist/pkg-trim/DinkDonk-Cinema/chat-relay`) on a port of yours, the server with DGG_RELAY, and open
 `/cinema-3d.html?everyone=1&relay=127.0.0.1:<relay port>`. Stop your own processes by PID.
-**The GPU is shared:** before every recording wait until `../standby/cache/gpu.lock` is gone or older than 3 minutes, and keep recordings short (60 s or less each).
+**The GPU is shared** with a session that measures frame times. Take `../standby/cache/gpu.lock` for each recording: when it has been gone for 10 seconds, `mkdir` it (that fails if someone
+else has it), touch it every few seconds, close your cinema page and remove the folder when done, 2 minutes at most. Never keep a cinema page open without holding it.
 
 Owner's words: "Can we also get more vehicles that go though the road in front of the cinema", then of the twelve concepts
 (`../standby-fixes/roxy3d/vehicles119/sheet.jpg`): "start all", and "I also want you to rework the current vehicles".
