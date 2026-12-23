@@ -57,3 +57,15 @@ the front and in the aisles. The room stands.
   Singapore https://mustsharenews.com/shaw-nex-ceiling-collapse/ · Kumamoto, Japan, stage and screen standing https://kumanichi.com/articles/1917878 · Shiroishi / Tohoku https://www.asahi.com/articles/ASQ486SQNQ45UNHB00Z.html
 - **Damaged interiors:** Sendai Mediatheque https://recorder311.smt.jp/blog/35819/ · wall cracks after quakes in Mexico https://lopezdoriga.com/vida-y-estilo/como-analizar-las-grietas-provocadas-por-sismos/
 - **US alert screen:** black, plain capital letters, white with one red block, or blue with a thin red frame https://emergencyalertsystem.fandom.com/wiki/Civil_Danger_Warning
+
+## Owner's verdict on round 1 (23 Dec 2026)
+
+- **1** yes: "the progress should be like this". First thing to move is the snow lying on everything, shaken loose, then cracks forming in the street.
+- **2** yes, "really nice": the street suddenly opens, all the cars fall in, electricity flickers, then cuts out completely, emergency lights kick on.
+- **3** no crater: after the long rift it makes no sense. Instead the damage of 2 spreads: buildings left and right of the cinema and behind it, some destroyed, some with huge openings; the DINK DONK sign takes damage too.
+  The lobby is damaged but not destroyed, so the emotes stay visible; but not "miraculously left intact" either.
+- **4** lava yes, but out of the hole that is already there, with all the earlier damage kept.
+- **7** TV design **C** (color bars).
+- **8** cracks yes. **9** A, B, C and D all stay (hole with pipes, rubble, torn curtain, tipped tree). **10** yes: people pour in through the emergency exit, stand around because seats are broken, most with
+  flashlights or phone lights, the light shows the dust, the janny still sweeps.
+- **Method:** damage is additive. Each picture is made from the picture before it.

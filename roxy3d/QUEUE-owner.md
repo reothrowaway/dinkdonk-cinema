@@ -834,3 +834,6 @@ onto real walls; ripples read as ring outlines in a still - check they stay soft
 
 138. Owner 23 Dec 2026: Buddies "don't like how they look on an user, try to remake it using pictures of the original plushie from the internet"; emotes that flip to and fro near others; stuttering
     reflections in the vehicles' windows; default of "Crowd limit outside" 40. **DONE 23 Dec 2026.**
+
+140. Owner 23 Dec 2026: "you will make a new event, kind of a cataclysm event, everything starts shaking, fissures open on the street outside the lobby and swallow some cars, smoke and some lava [...]" (full words in
+    `cataclysm140/IDEA.md`). First our expansion and ImageGen concepts, labelled, for the owner to criticize. **Nothing is built until the owner has picked.** Astra job 140, branch event/cataclysm.
