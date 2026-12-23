@@ -201,3 +201,139 @@ Precise object edit of this exact generated image. Keep the orthographic shot, e
 ```
 
 STATUS 140 · Eleven concepts ready for owner review. Nothing built or committed.
+
+## Round 2
+
+23 Dec 2026 · Astra 140b · `standby-cataclysm` · `event/cataclysm` at `ab886c0f` · [Nine local concept PNGs](cataclysm140/round2/)
+
+### Continuity
+
+I used built-in ImageGen for 14 edits. L1 starts from the approved first jolt. Each subsequent wide lobby edit used the **finished, masked predecessor**. L6 starts separately from 06. H1 starts from the hall screenshot, H2 from the approved 09 and H3 from the finished H2. Round 1 references and research above still apply.
+
+I compared consecutive frames in registration at about half size and checked pixel differences to locate unintended changes. The masks copy pixels at identical coordinates, with soft edges and no geometric resampling. All wide outputs are 1672 × 941. Two edits came back one column short, so L3 and L5 keep the last column of their predecessors. L6 retains the counter frame's 1672 × 940 size. H1 uses the native ImageGen output because the source screenshot is 3840 × 2160.
+
+I checked a 348 × 232 pixel parallelogram inside the projection. Against 09, **88.75% of the H2 sample is pixel-identical**. Even the changed area includes shadows, the crack and feathering. I estimate **7–8% decoration overlap** by counting darkened or colored pixels in the two corners. Zero pixels changed in the middle third across the middle half of the film or the central 70% of the bottom fifth. H3 matches H2 in all 80,736 sampled pixels. H1 has no obstruction. The TV text in L6 was inspected enlarged.
+
+### What changed and what drifted
+
+- [L1-first-jolt](cataclysm140/round2/L1-first-jolt.png) — I restored the lobby interior, faces and central lettering from 01. The airborne slabs leave gaps in the roof snow. Some loose snow appears suspended across the next frames.
+- [L2-street-opens](cataclysm140/round2/L2-street-opens.png) — The trench follows 02 with the silver car tipping farther in. I kept L1's upper left roofs and ads, rooftop sleigh area, right buildings and part of the marquee snow. The snow at the curb changes as the road opens.
+- [L3-lights-out](cataclysm140/round2/L3-lights-out.png) — The relight changed surface detail, especially tiny sign lettering and emote edges. I restored the deep trench, pipe, smoke and upper right rooftop where the light allowed it. The cars, snowman and rim stay registered visually, with some pixel drift in relit areas.
+- [L4-neighbors-break](cataclysm140/round2/L4-neighbors-break.png) — The model brightened the trench and changed its texture. I restored the street including the cars, snowman, pipe and lava from L3, plus marquee snow, part of the stalls and the sleigh area. The damaged sign still reads, although its tilt is subtle. Small snow scraps shift on newly collapsed roofs.
+- [L5-lava-rises](cataclysm140/round2/L5-lava-rises.png) — Pass 1 barely submerged the cars. Pass 2 raised the flow but swallowed a foreground rooftop. I used pass 2 for the flow, blended in the near bank from pass 1 and restored the foreground roof, lobby, broken sign, surrounding ruins and most of the sidewalk from L4. The taxi sticks out a little more than half. Smoke and fire change the outside edge.
+- [L6-counter-close](cataclysm140/round2/L6-counter-close.png) — I kept only the TV face, rear wall cracks and two snow areas from the edit. The remaining counter, fallen soldier, hiding faces and debris come from 06. Design C reads EMERGENCY ALERT at native size, with no room for the rest of the bulletin. The wide and close views are separate edits, so wall cracks do not match line for line.
+- [H1-first-jolt](cataclysm140/round2/H1-first-jolt.png) — Pass 1 missed the lamp flicker. Pass 2 has alternate dark lamps and dust. No mask from the larger base. The cracks follow the two main damage zones approximately. The film, faces and some chair positions shift slightly going into H2 because the brief specifies a different starting frame.
+- [H2-damage](cataclysm140/round2/H2-damage.png) — Pass 1 hung too much greenery across the film. Pass 2 barely tipped the tree. I used the smaller upper left garland and crack from pass 2 with the stronger tree, red corridor and scattered broken cushions from pass 1. I restored the rest from 09, including the wall hole, pipes, rubble, torn curtain and film center. The loose cushions read more clearly than snapped hinges.
+- [H3-refuge](cataclysm140/round2/H3-refuge.png) — Pass 1 made the new faces small and repetitive. Pass 2 removed most front seat backs and lit the doorway amber. Pass 3 kept the red exit and gave clearer faces. I kept the door, crowd, dust, beams and sweeping penguin, then restored the screen, walls, rubble, seated audience and several front seat backs from H2. Some chairs are hidden by arrivals. The new faces are smoother than the seated ones and only some phones have obvious beams.
+
+### Prompts
+
+Every prompt starts with this common paragraph followed by a newline. Inputs are in order with the edit target first. Corrections restart from the same parent. The two H2 and two L5 generations contributed to their respective final images.
+
+```text
+Precise object edit of IMAGE ONE. Return a single maximum-resolution full-bleed 16:9 PNG. This is the next instant of the SAME isometric 3D cinema shot. Pixel-lock camera, framing, wall corners, scale, props and the original flat chat emote head sprites. Zero camera motion or zoom. Preserve all prior damage and unchanged areas exactly. No human bodies, no injuries, no new writing, captions, labels, UI, bubbles or collage.
+```
+
+#### L1-first-jolt
+
+Pass 1 · `round1/01-first-jolt.png`
+
+```text
+First jolt. Change ONLY snow and road cracks. Make the snow visibly slide off ALL the roof edges including the top of the big DINK DONK CINEMAS sign, both billboards, the neighbors to left and right, along the cinema's rear wall, the bus shelter and the entrance marquee. Many edges newly BARE and dark, torn gaps between remaining snow caps. Capture several distinct thick snow slabs mid-fall with trails of fine powder, and loose snow piled up in heaps on the pavement and below the signs. Preserve the existing road split and extend it with several easily seen branching dark cracks across and along the asphalt beside both cars with rising wisps of white steam. Still solid street, no lava. All lights remain fully ON. Keep all screaming faces, the yellow taxi, silver car, snowman and interior identical and sharp. Preserve the same skyline and Christmas scene.
+```
+
+#### L2-street-opens
+
+Pass 1 · `round2/L1-first-jolt.png` + `round1/02-long-rift.png`
+
+```text
+Edit image 1 forward ONE step. Use image 2 ONLY for the trench silhouette, pipe and car angles, never its snow or blackout. Preserve the bare roof patches, thin broken snow scraps on both ads, sign, neighbors and marquee of IMAGE 1. Loose snow settles onto heaps BELOW. Never replace missing snow. Exact same intact buildings, sign frame, both nutcrackers and upright tree. Open up the existing steaming asphalt cracks into ONE deep continuous jagged chasm with far wall of layered broken asphalt slabs and dirt exposed diagonally from left to bottom edge, bent severed drain pipe sticking out, red lava FAR down inside, dark smoke. No crater, no islands. The existing EMPTY yellow taxi goes in steeply nose first on the left, its rear wheels snagged at the lip. The existing silver sedan hangs nose down into the right part of this SAME rift, front wheels in midair. Top hat snowman tips over the edge between them. The Santa-hat emote heads run both ways at the doors. Electricity flickering, HALF of the chains of warm bulbs dark in patches, several unlit letters on the DINK DONK CINEMAS sign mixed with still brilliant cyan letters. Few electrical sparks from the sign. Half the warm lights still on, NO emergency lights yet.
+```
+
+#### L3-lights-out
+
+Pass 1 · `round2/L2-street-opens.png`
+
+```text
+Lighting change ONLY. Treat this as a relight of the exact pixels of image 1. Complete electrical failure. Turn off EVERY electric light including warm bulbs, fairy lights, streetlights, searchlights, tree, marquee, stores, signs, all letters, toilet lights, poster lights, car lights and sparks. Existing DINK DONK CINEMAS sign stays readable as outlines of unlit neon tubes, nothing emitting. Only three or four small deep-red emergency lamps come on along the cinema back wall, throwing rich pools of RED light over the interior, emotes and carpet. Keep every area legible, with faint cool blue night light in the shadows, readable snow and dull orange light coming from FAR DOWN inside the rift, exactly as before. LOCK ALL GEOMETRY AND POSITIONS, especially the deep open chasm with every jagged lip and slab, nose-down taxi, silver sedan, tipping snowman, pipe and smoke, patchy broken roof snow, bare edges, fallen piles and running emote heads. No new damage or repairs. Only illumination changes.
+```
+
+#### L4-neighbors-break
+
+Pass 1 · `round2/L3-lights-out.png` + `round1/06-lobby-panic.png`
+
+```text
+Add structural damage AROUND the cinema, no new scene. Preserve the exact bottom street and foreground from image 1 unchanged: same deep rift, angular broken lips, pipe, smoke, dim lava far below, SAME yellow cab, SAME silver car and leaning snowman at identical angles and coordinates. Never fill the rift, no flood yet. Keep all previously bare roof areas bare and the red emergency lighting with no normal lights. The central open lobby still stands and is CLEARLY VISIBLE, with ALL the flat emote faces, same fixtures and scale. Image 2 only shows the type of INTERIOR prop damage, not composition. 1. Tear away HALF the facade of the cafe and video store on the far LEFT revealing a stack of floors and joists, one section collapsed, rubble. Cave in the rooftops BEHIND both billboards, knock one billboard flat. The low blue buildings at far RIGHT have huge broken-open holes, snapped beams and wall cracks. 2. The big DINK DONK CINEMAS roof sign lists lower on its right end, support bent, small panel missing and several unlit tubes snapped and hanging down. Keep the full name legible. 3. Large diagonal cracks through the lobby brick and rear walls. One nutcracker toppled horizontally onto carpet, the Christmas tree leans hard left, garlands and unlit stars dangle by a thread, posters askew, smashed glass panels at entrance with small shards, scattered popcorn and rubble on the carpet. Keep every area readable, bright enough under red emergency lamps with all existing emotes visible. No vehicles added. No restoring any snow.
+```
+
+#### L5-lava-rises
+
+Pass 1 · `round2/L4-neighbors-break.png` + `round1/05-lava-river.png`
+
+```text
+Edit image ONE only. Change ONLY the bottom street. Image 2 is ONLY the material of lava: black wrinkled basalt crust, glowing orange seams beneath. Keep the fully damaged image 1 exactly: the destroyed cafe and exposed floors, downed billboard, caved roofs, broken right buildings, damaged tilted sign with missing panel, roof snow gaps, broken glass, tipped tree, nutcracker on floor, scattered popcorn, red emergency lamps, wall cracks and every tiny emote in place. No repairs! RAISE the lava from far below up to the lip of the same single diagonal rift. It wells over the jagged rim in a few places with narrow molten tongues following cracks toward the ruins and curb. Keep sections of the broken rim visible. NO islands. Half submerge BOTH EMPTY cars WHERE THEY ARE. Preserve the nearly vertical angle and exact position of the yellow taxi, silver car still steeply nose down at the right. Lava hides only their lower ends and the pipe. Keep the falling snowman. Dark thick smoke rolling up at the far left and flames at snowbanks. Doorway, narrow sidewalk escape route by doors and entire lobby clear, readable and unaffected. Do not straighten, shift, replace or add cars.
+```
+
+Pass 2 · `round2/L4-neighbors-break.png` + `round1/05-lava-river.png`
+
+```text
+Edit image ONE only. Change ONLY the bottom street. Image 2 is ONLY the material of lava: black wrinkled basalt crust, glowing orange seams beneath. Keep the fully damaged image 1 exactly: the destroyed cafe and exposed floors, downed billboard, caved roofs, broken right buildings, damaged tilted sign with missing panel, roof snow gaps, broken glass, tipped tree, nutcracker on floor, scattered popcorn, red emergency lamps, wall cracks and every tiny emote in place. No repairs! RAISE the lava from far below up to the lip of the same single diagonal rift. It wells over the jagged rim in a few places with narrow molten tongues following cracks toward the ruins and curb. Keep sections of the broken rim visible. NO islands. Half submerge BOTH EMPTY cars WHERE THEY ARE. Preserve the nearly vertical angle and exact position of the yellow taxi, silver car still steeply nose down at the right. Lava hides only their lower ends and the pipe. Keep the falling snowman. Dark thick smoke rolling up at the far left and flames at snowbanks. Doorway, narrow sidewalk escape route by doors and entire lobby clear, readable and unaffected. Do not straighten, shift, replace or add cars. Critical revision: the lava must surround and HIDE THE ENTIRE FRONT HALF of each existing car. Only the REAR HALF of the tilted yellow taxi sticks out, with its back wheel and rear window. Only the rear half of the gray car is still visible by the sidewalk, all the front and windshield buried. Show molten lava flowing OVER both windshields, with low waves of thick black lava piling around the roofs. Do NOT move the cars. Burn along the white snowbanks and show a rolling column of black smoke partly obscuring the left edge of the ruin.
+```
+
+#### L6-counter-close
+
+Pass 1 · `round1/06-lobby-panic.png` + `round1/07-tv-alert.png` + `round2/L4-neighbors-break.png`
+
+```text
+This is a very limited edit of the FIRST image, the original close-up of the concession counter. Keep every detail of that exact close-up. Image 2 is reference ONLY for the display on the RIGHTMOST television. Image 3 is reference ONLY for snow and wall damage. Change just THREE things. (1) On the EXISTING tiny beige CRT on the left end of the counter, WITHOUT enlarging or moving it, show bright vertical multicolor TV TEST BARS above and below a wide black center band that reads in bold white uppercase "EMERGENCY" then "ALERT" underneath it. No other TV text. Make it legible. (2) Strip away over half of the snow from the marquee in the lower left and the roof trim in the upper right, leaving patchy scraps like the third reference. (3) Add visible jagged cracks to the rear wall between and above the doorways. NO other changes. Keep the exact fallen horizontal nutcracker, leaning tree, crooked posters, red emergency lights only, all spilled cups and popcorn, emotes behind jukebox and under counter, all people fleeing through red doors identical. No extra television, no inset, no new props.
+```
+
+#### H1-first-jolt
+
+Pass 1 · `base/HALL.png` + `round1/09-hall-heavy-damage.png`
+
+```text
+First tremor, very early, NOT the collapse. Target is image 1. Use image 2 ONLY to locate the thin precursor cracks and as a precise reference for the black and white film. On the exact full screen replace ALL text with the same luminous invented black and white street movie as image 2: old shops, wet curving tram tracks, clock tower, vintage motorcar at right. No text. Entire screen clear. Remove ALL chat bubbles and user names. Preserve full seated emote crowd, some turning to look around. All chairs, curtains and tree upright, walls INTACT. A thin jagged diagonal split runs from above leftmost seats up to where pipes will eventually show between first and second wreaths, another hairline from beside the exit door to the top near the corner, just as the cracks in image 2 but thin and early. NO holes, pipes, rubble or torn fabric yet! Fine white streams of plaster dust trickling down in shafts from wall top. Wreaths and long garland swing tilted sideways, still attached. Turn off two alternating wall sconces, others still warm white, some fairy lights flickering. Preserve precise framing including black surround and lower left corridor.
+```
+
+Pass 2 · `base/HALL.png` + `round1/09-hall-heavy-damage.png`
+
+```text
+First tremor, very early, NOT the collapse. Target is image 1. Use image 2 ONLY to locate the thin precursor cracks and as a precise reference for the black and white film. On the exact full screen replace ALL text with the same luminous invented black and white street movie as image 2: old shops, wet curving tram tracks, clock tower, vintage motorcar at right. No text. Entire screen clear. Remove ALL chat bubbles and user names. Preserve full seated emote crowd, some turning to look around. All chairs, curtains and tree upright, walls INTACT. A thin jagged diagonal split runs from above leftmost seats up to where pipes will eventually show between first and second wreaths, another hairline from beside the exit door to the top near the corner, just as the cracks in image 2 but thin and early. NO holes, pipes, rubble or torn fabric yet! Fine white streams of plaster dust trickling down in shafts from wall top. Wreaths and long garland swing tilted sideways, still attached. Turn off two alternating wall sconces, others still warm white, some fairy lights flickering. Preserve precise framing including black surround and lower left corridor. HIGH PRIORITY: ONLY TWO of the four vertical white lamps on the left wall remain lit. The second and fourth lamps MUST be completely BLACK with NO glow. The first and third are ON. Preserve the tiny original exit sign.
+```
+
+#### H2-damage
+
+Pass 1 · `round1/09-hall-heavy-damage.png`
+
+```text
+Make these LOCAL ADDITIONS only. Keep the red wall lamps, exact gaping hole with vertical pipes, wall cracks, insulation and rubble, short collapsed row, torn left curtain, fallen pot and tilted tree base. Preserve the monochrome street movie at exactly the same scale, corner tear and all. Key change: visibly overlap TWO opposite corners of the projected picture by a combined 8% of its area. A thick dark green fallen pine garland with red bows hangs in a deep loose loop ACROSS the bright TOP LEFT CORNER of the film, silhouetted ON the film about a quarter of screen width in and a quarter down. Fine but visible jagged black branching crack on the white projection coming from this corner. Tip the tree at the far right further LEFT keeping its trunk base fixed, so the top third of its dark branches with unlit star and red ornaments lies visibly IN FRONT of the rightmost sixth of the film near the LOWER RIGHT. Only corners, center and central subtitle area completely clear. Keep film grayscale. Turn off ALL Christmas lights including tree and star, change the two warm bulbs in the bottom left hallway to RED emergency lamps with red spill. Add scattered snapped seat backs in a few vacant places between the rows. No crowd on the front floor yet. No moving walls, no repaired damage.
+```
+
+Pass 2 · `round1/09-hall-heavy-damage.png`
+
+```text
+Edit only the following details. Pixel-lock the holes, pipes, cracks, insulation, rubble, broken short row, curtain, fallen pot and cinema. Keep the EXACT same movie and tiny torn lower left corner, no change to cinema screen size. Hang one short slender green pine garland with one red bow on the very upper left of the MOVIE ITSELF. It comes from the torn curtain across the upper left tip of the projection. IMPORTANT: the garland fits entirely in the leftmost QUARTER of the film width, and dangles no further down than the top third of film height. Show a short fine branching black fracture from this corner. Tilt the same Christmas tree a little more to the LEFT with its base fixed. Its top should overlap only the rightmost sixth of the film in the lower right, star turned off. Total film covered about 8%, center and subtitle area entirely clear. Turn off ALL Christmas lights on tree and star. Change the two warm lamps and their light in the far lower left corridor to RED emergency like the hall. A few new broken or snapped red seatbacks in scattered spots among the middle rows, leaving the crowd and faces alone. No movement, no other changes.
+```
+
+#### H3-refuge
+
+Pass 1 · `round2/H2-damage.png` + `round1/10-hall-refuge.png`
+
+```text
+Add people and light beams ONLY to image 1. Image 2 is crowd staging reference only. Keep ALL existing damage from IMAGE ONE: the left wall hole with pipes and insulation, every crack, broken red seats, rubble, ripped curtain, tipped tree covering the lower right film edge, upper left garland and bow across the film, identical black & white projected street and small screen tear. Retain all red emergency lamps and dark tree. Do not repair, remove or move any of it. OPEN the existing red exit door by the screen. A stream of varied flat Santa-hat emote heads emerges through it and huddles in tight groups on the front floor and aisles because seats are wrecked. They are the SAME SIZE as the existing seated audience, about 40 pixels across, many different funny faces, frogs, ducks, cats, dogs, surprised pixel faces. Keep the existing seated people. Most arrivals have a phone or small flashlight. Bright cool white points cast very legible beams at different low angles through THICK swirling dust in the red gloom, below the film. Keep the screen completely clear of people and beams. One clearly visible black and white janny penguin with an orange beak is sweeping rubble with a broom right beside the yellow cart. No bodies for the head sprites.
+```
+
+Pass 2 · `round2/H2-damage.png`
+
+```text
+Add the refugees to this exact frame. Preserve the entire existing hall, cracked wall, exposed pipes, shards and rubble, broken chairs, left torn curtain, red lamps, dark tilted tree across the lower right of the screen and upper left garland EXACTLY. Keep the same black and white film. Keep every seated person. OPEN the red door under the exit sign left of the screen. A single file of Santa-hat emote heads pours through the doorway, two heads wide at most. Add about 25 BIG individual chat emote head cutouts in clusters huddled in the aisle and along the floor in front of the screen. EQUAL SIZE to the seated heads, about as wide as a seat, 40-48 pixels across. Like a copy of the seated crowd now standing in the aisle. Extremely varied, use a different face each time: big green frogs with different expressions, orange cat, a grinning dog, wide-eyed owl, yellow ducks, black and white laughing faces, purple and blue cartoon creatures, some 3D glasses. No repeating identical small icons. Most have a bright phone or small flashlight, with strong narrow white beams cutting through thick swirling dusty haze under the screen across the dim red floor and along both aisles. No beams or heads over the movie. A black and white penguin janitor busily sweeps a little pile of plaster with his broom next to the yellow cart. Do not shift the cart or repair any damage.
+```
+
+Pass 3 · `round2/H2-damage.png`
+
+```text
+Add the refugees to this exact frame. Preserve the entire existing hall, cracked wall, exposed pipes, shards and rubble, broken chairs, left torn curtain, red lamps, dark tilted tree across the lower right of the screen and upper left garland EXACTLY. Keep the same black and white film. Keep every seated person. OPEN the red door under the exit sign left of the screen. A single file of Santa-hat emote heads pours through the doorway, two heads wide at most. Add about 25 BIG individual chat emote head cutouts in clusters huddled in the aisle and along the floor in front of the screen. EQUAL SIZE to the seated heads, about as wide as a seat, 40-48 pixels across. Like a copy of the seated crowd now standing in the aisle. Extremely varied, use a different face each time: big green frogs with different expressions, orange cat, a grinning dog, wide-eyed owl, yellow ducks, black and white laughing faces, purple and blue cartoon creatures, some 3D glasses. No repeating identical small icons. Most have a bright phone or small flashlight, with strong narrow white beams cutting through thick swirling dusty haze under the screen across the dim red floor and along both aisles. No beams or heads over the movie. A black and white penguin janitor busily sweeps a little pile of plaster with his broom next to the yellow cart. Do not shift the cart or repair any damage. Critical: keep the original neat diagonal front row of red wheelchair-marked seatbacks EXACTLY IN PLACE. Add the new people on the floor BEHIND that row, in tight huddles. They must be FLAT 2D pixel sprite cutouts identical to the existing audience, not detailed 3D characters. Light through the doorway is saturated RED ONLY. Preserve the black surround. Cool flashlight cones cross the floor through really thick dusty air.
+```
+
+STATUS 140b · Nine concepts ready for review. No implementation or commit.
