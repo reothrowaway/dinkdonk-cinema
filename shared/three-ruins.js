@@ -75,6 +75,10 @@ function room({x0,x1,y0,y1,z0,z1,wall=PAPER,floor=WOOD,open=.4}){
 
 function houses(){
   const A=36.4,B=41.2,C=46.7;
+  // cables and struts torn off the roof sign
+  const cable=(pts,at)=>{const c=new T.CatmullRomCurve3(pts.map(p=>new T.Vector3(...p))),n=14;for(let i=0;i<n;i++)beam(c.getPoint(i/n).toArray(),c.getPoint((i+1)/n).toArray(),.013,[.075,.078,.088],1,{at,base:99});};
+  cable([[5.6,4.6,-.45],[5.7,4.0,-.40],[6.1,3.55,-.3],[6.5,3.42,-.1],[6.9,3.0,.10]],A);cable([[12.1,4.7,-.45],[12.25,4.1,-.38],[12.6,3.6,-.2],[12.55,2.9,.12]],B);cable([[9.0,3.8,-.45],[9.05,3.5,-.35],[9.3,3.40,-.1],[9.35,2.7,.1]],C);
+  beam([12.9,5.5,-.75],[13.85,3.5,-1.5],.045,[.10,.105,.12],1,{at:A,base:99});beam([12.7,4.6,-.9],[13.5,3.45,-.55],.04,[.10,.105,.12],1,{at:C,base:99});
   // --- the café and video store: front torn open over the shop signs, its roof gone behind the billboard ---
   hole([[-3.05,1.28],[-2.2,1.12],[-1.2,1.22],[-.38,1.75],[-.34,3.42],[-1.5,3.42],[-2.7,3.42],[-3.2,2.3]],(u,v)=>[u,v,8.93],[0,0,-1],.24,BRICK,A,.12);
   hole([[-3.5,8.95],[-.32,8.95],[-.30,7.6],[-.62,6.2],[-1.45,4.7],[-1.7,3.3],[-3.0,2.9],[-4.5,3.7],[-4.7,5.4],[-4.1,7.2]],(u,v)=>[u,3.43,v],[0,-1,0],.22,STONE,A+.35,.16);
@@ -183,6 +187,8 @@ function litter(uniforms){
 // box: x0 x1 y0 y1 z0 z1 of the triangles that belong to it; skip: parts that must stay. Lifted out in slices, off the frame.
 const LOOSE={
   sign:{box:[3.3,13.1,3.44,6.7,-1.7,-.33]},
+  letterK:{box:[11.42,12.42,4.55,5.80,-.80,-.42],only:/tube|cyan|Neon|chase/},
+  letterS:{box:[10.62,11.25,3.80,4.50,-.80,-.42],only:/tube|cyan|Neon/},
   boardA:{box:[-1.75,-.55,3.36,5.5,3.35,7.85],skip:/drift|parapet/},
   boardB:{box:[-1.75,-.5,3.34,5.3,.1,3.25],skip:/drift|parapet/},
   shelterRoof:{box:[-.62,3.3,1.22,2.05,9.17,10.62],skip:/^Marquee\/(?!CanopyDetail)|front/},
@@ -253,7 +259,7 @@ export async function ruins({root,u,idle}){
         vec3 n=normalize(facing);float g=qf(site*vec3(17.,19.,17.)),big=qn(site*4.3);
         vec3 c=dye*(.62+.72*g)*(.8+.35*big);
         // these rooms have no light of their own: the sky through the hole, dust, and the rift's glow from the street
-        vec3 rgb=c*(vec3(.075,.112,.215)*(.22+.78*max(0.,n.y))*sky*sky*1.3+vec3(.010,.011,.017));
+        vec3 rgb=c*(vec3(.115,.165,.30)*(.26+.74*max(0.,n.y))*sky*1.25+vec3(.020,.022,.034));
         float street=smoothstep(4.6,9.2,site.z)*(1.-smoothstep(12.5,17.,site.x));
         rgb+=c*vec3(.95,.17,.014)*quakeHeat.x*street*exp(-max(0.,site.y)*.42)*(.3+.7*max(0.,n.z))*mix(.32,.95,clamp((quakeHeat.y+2.)*.5,0.,1.));
         // snow finds its way in
@@ -278,7 +284,8 @@ export async function ruins({root,u,idle}){
   const {groups,rest}=await lift(root,idle);
   const pivots={};
   const pivot=(name,x,y,z)=>{const g=new T.Group();g.name='Cataclysm '+name;g.position.set(x,y,z);const inner=groups[name];inner.position.set(-x,-y,-z);g.add(inner);group.add(g);pivots[name]=g;return g;};
-  pivot('sign',3.7,3.5,-.62);pivot('boardA',-1.05,3.42,5.6);pivot('boardB',-1.0,3.42,1.7);pivot('shelterRoof',1.3,1.45,9.9);pivot('shelter',1.3,.02,9.9);pivot('sleigh',7.6,3.5,-5.7);
+  pivot('sign',3.7,3.5,-.62);pivot('letterK',11.55,5.72,-.6);pivot('letterS',10.95,4.45,-.6);pivots.sign.add(pivots.letterK,pivots.letterS);
+  pivots.letterK.position.sub(pivots.sign.position);pivots.letterS.position.sub(pivots.sign.position);pivot('boardA',-1.05,3.42,5.6);pivot('boardB',-1.0,3.42,1.7);pivot('shelterRoof',1.3,1.45,9.9);pivot('shelter',1.3,.02,9.9);pivot('sleigh',7.6,3.5,-5.7);
   // parts that are already on their own
   const own=[],hold=(names,x,y,z)=>{
     const list=names.map(n=>root.getObjectByName(n)).filter(Boolean);if(!list.length)return null;
@@ -308,7 +315,10 @@ export async function ruins({root,u,idle}){
       maskMesh.visible=built.visible=t>36;
       const live=Math.min(1,m.shake),tremble=(k,a)=>a*live*Math.sin(t*k);
       const s=pivots.sign,q=settle(t,36.2,1.5,5.2),q2=settle(t,46.6,1.8,6);
-      s.rotation.set(-.055*q-.05*q2+tremble(23,.004),0,-.020*q-.026*q2+tremble(17,.003));s.position.y=3.5-.05*q-.05*q2;
+      s.rotation.set(-.075*q-.06*q2+tremble(23,.004),0,-.030*q-.040*q2+tremble(17,.003));s.position.y=3.5-.05*q-.05*q2;
+      const k1=settle(t,38.3,1.1,5.6),fallS=Math.max(0,t-41.5);
+      pivots.letterK.rotation.z=-.62*k1+.05*Math.sin(t*1.9)*Math.exp(-Math.max(0,t-60)/40)*k1;
+      pivots.letterS.position.y=.95-Math.min(1.05,2.6*fallS*fallS);pivots.letterS.rotation.z=-1.1*Math.min(1,fallS*1.7);
       const a=topple(t,38.1,1.5);pivots.boardA.rotation.set(0,.05*a,1.43*a+tremble(19,.012)*(1-a));pivots.boardA.position.y=3.42-.12*a;
       const b=settle(t,41.3,1.3,4.6);pivots.boardB.rotation.set(-.12*b+tremble(21,.01),0,.24*b);
       const c=topple(t,36.9,.75);pivots.shelterRoof.position.y=1.45-.86*c;pivots.shelterRoof.rotation.set(.20*c+tremble(27,.012)*(1-c),.03*c,-.13*c);

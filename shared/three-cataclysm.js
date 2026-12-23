@@ -73,7 +73,10 @@ export const quakeShader=`
    n=dot(n,n)>1.e-16?normalize(n):vec3(0.,1.,0.);
    float mains=quakeMains(p);
    // Snow and pale surfaces must not turn gray-black: use at least a little of the baked picture's own color.
-   vec3 own=max(dye,lit*.22);
+   bool house=p.x>0.&&p.x<13.05&&p.z>0.&&p.z<9.&&p.y<3.3;
+   vec3 own=max(max(dye,lit*.22),house?vec3(.022,.017,.016):vec3(.050,.052,.058));
+   // The roof sign and the billboards stand against the sky: their dead tubes and boards must still be read.
+   if(p.y>3.42&&(p.z<-.3||p.x<-.45)){own=own*1.5+vec3(.020,.023,.030);if(max(lit.r,max(lit.g,lit.b))>.55)own=max(own,vec3(.62,.64,.68));}
    return lit*mains+quakeAmbient(p,n,min(own,vec3(.9)))*(1.-.72*mains);
  }
 `;
