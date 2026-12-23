@@ -923,6 +923,8 @@
   }
   // The cataclysm (queue 140): the server's clock, the same moment on every screen (shared/cataclysm.js)
   let quake = null, quakeNow = null, quakeSaid = null, tremor = null;
+  let QUAKE_SHAKE = Math.min(1.5, Math.max(0, q.has('quakeshake') ? Number(q.get('quakeshake')) || 0 : 1));
+  let quakeWas = false, quakePanicking = false, quakeShift = [0, 0];
   import('./shared/cataclysm.js').then(m => { quake = window.__quake = m.clock(); tremor = m.tremor; quake.set(quakeSaid); }).catch(e => console.error('[cataclysm]', e));
   const quakeSet = ev => { quakeSaid = ev; quake?.set(ev); };
   const drawActors = [];
@@ -937,7 +939,6 @@
     try {
       const inHall = hall?.prepare(t);
       if (threeWorld.holdDraw) return;   // a full-screen overlay covers the room: keep it running, skip drawing it
-      quakeNow = quake?.now() || null;
       threeWorld.quake?.step(quakeNow);
       threeWorld.draw(cam,scale,t);
       glDraws++;
@@ -2667,6 +2668,7 @@
     if (!wi.room && crowdSkip(wi)) return;   // the room ran the crowd rule already, once for every screen
     // someone already going through a door keeps going (still updated via `figures`); a new one walks in
     if (old) walkers.delete(key);
+    if (quakeArrive(wi, key)) return;
     const [w, pick] = newChatter(wi, key);
     giveUmbrella(w, pick.umb);
     // each arrival gets its own lane on the sidewalk (clear of the bus stop and lamp), and arrivals
@@ -2723,7 +2725,7 @@
       w.plan = walkIn;
       // now and then someone walks along the road with the traffic instead of the sidewalk; traffic doesn't stop
       // for them (stepTraffic runs them over), the rest step up to the sidewalk at the entrance
-      if (VEH && pick.jay < JAYWALK) {
+      if (VEH && pick.jay < JAYWALK && !quakeNow) {
         w.v = (side === 'l' ? LANES.near : LANES.far) + pick.jayV;
         w.plan = [{ to: [9.5 + pick.jayX, w.v] }, ...walkIn];
       } else if (side === 'l' && threeWorld?.subway) {
@@ -3189,7 +3191,7 @@
   }
   function activeBus() { return traffic.find((v) => v.type === 'bus' && v.stopAt != null && !v.gone); }
   function pickRide() {
-    if (!VEH) return null;
+    if (!VEH || quakeNow) return null;
     const bus = activeBus();
     // a bus takes at most 6 riders, and only while it can still unload them before leaving
     if (bus && bus.riders.size < 6 && (bus.state !== 'stopped' || bus.t < bus.dwell) && Math.random() < 0.65) {
@@ -3205,7 +3207,7 @@
   // the golden WEOW's bus (queue 72): the one on its way or still unloading, whatever its rider count, else a new one
   const GOLD_BUS = q.get('goldbus') !== '0';
   function goldRide() {
-    if (!VEH) return null;
+    if (!VEH || quakeNow) return null;
     let bus = activeBus();
     if (bus && bus.state === 'stopped' && bus.t >= bus.dwell) return null;   // about to leave: wait for the next
     if (!bus) bus = addVehicle('bus', '+u', { stopAt: STOPS.bus.vehicle_centre[0], dwell: 4.5, cruise: 3.2 });
@@ -3225,6 +3227,7 @@
 
   function stepTraffic(dt, nowMs) {
     if (!VEH) return;
+    if (quakeNow && (quakeNow.t > 4 || !quakeNow.wreck)) { stepQuakeTraffic(dt, nowMs); return; }
     // schedule: a passing car every 3-8 s, now and then with another close behind; a bus every 50-100 s
     // (owner, 22 Dec 2026: "more vehicles that go through the road in front of the cinema"; it was one every 6-16 s)
     if (nowMs > nextCar && !street.hold) {
@@ -8807,6 +8810,7 @@ void main() {
     cityview: { get: () => CITY, set: (v) => setCity(v) },
     cityz: { get: () => CITY_Z, set: (v) => { CITY_Z = clamp(Number(v) || 0.14, 0.08, 0.5); } },
     citytime: { get: () => CITY_T, set: (v) => { CITY_T = clamp(Number(v) || 8, 2, 20); } },
+    quakeshake: { get: () => QUAKE_SHAKE, set: (v) => { QUAKE_SHAKE = clamp(Number(v), 0, 1.5); if (!Number.isFinite(QUAKE_SHAKE)) QUAKE_SHAKE = 1; } },
     names: { get: () => NAMES, set: (v) => { NAMES = NAME_MODES.includes(v) ? v : 'always'; } },
     seethru: { get: () => MQ_FADE, set: (v) => { MQ_FADE = clamp(Number(v), 0, 1); if (!Number.isFinite(MQ_FADE)) MQ_FADE = 0.75; } },
     marquee1: { get: () => MARQ.custom[0], set: (v) => { MARQ.custom[0] = mqClean(v); showMarquee(); } },
@@ -9101,6 +9105,144 @@ void main() {
       }
     }
   }
+  // ===== CATACLYSM (queue 140, owner 23 Dec 2026) ================================================================
+  // The page's part: the street's cars, the camera's shaking, and the people. The moment comes from the server's clock
+  // (quakeNow, shared/cataclysm.js), the 3D side is shared/three-cataclysm.js. What someone does follows from their name,
+  // so every screen shows much the same panic.
+  const QUAKE_PANIC = [18.3, 96];   // from the first slab until people take up their evening again
+  const quakeCars = { taxi: null, sedan: null, van: null, sent: {} };
+  const quakeWreck = () => !!quakeNow?.wreck && quakeNow.t > 5;
+  const nickRoll = (w, salt) => { let h = 2166136261 ^ salt; for (const c of w.key) h = Math.imul(h ^ c.charCodeAt(0), 16777619); h ^= h >>> 13; h = Math.imul(h, 1274126177); return ((h ^ (h >>> 16)) >>> 0) / 4294967296; };
+  // ---- cars ----
+  // Three are always there when it happens: a taxi that goes in nose first, one that hangs over the edge, one that is gone.
+  const QUAKE_CAST = [['van', 'mailvan', '-u', 4.35, 4.4, 'gone'], ['sedan', 'sedan_a', '-u', 9.35, 5.5, 'hang'], ['taxi', 'taxi', '+u', -2.35, 6.4, 'nose']];
+  function stepQuakeTraffic(dt, nowMs) {
+    const m = quakeNow;
+    nextCar = nowMs + rand(4000, 9000); nextBus = nowMs + rand(25000, 60000);
+    if (!m.wreck) { for (const v of [...traffic]) removeVehicle(v); quakeCars.sent = {}; return true; }
+    for (const [id, type, dir, at, when, end] of QUAKE_CAST) {
+      if (m.t < when || quakeCars.sent[id]) continue;
+      quakeCars.sent[id] = true;
+      let v = addVehicle(type, dir, { cruise: 4.4 });
+      if (!v) { const lane = traffic.find((o) => o.dir === dir && !o.quakeEnd && o.type !== 'bus'); if (lane) v = lane; }
+      if (!v) continue;
+      v.quakeAt = at; v.quakeEnd = end; v.stopAt = null; v.dwell = 1e9;
+      if (m.t > 9.5) { v.u = at; v.cur = 0; }   // this screen came late
+    }
+    for (const v of [...traffic]) {
+      if (v.open) v.open = false;
+      if (v.fall) { v.lightMode = 'brake'; v.signalling = true; if (v.quakeEnd !== 'nose' && v.quakeEnd !== 'hang' && m.t - v.fall.at > 5) removeVehicle(v); continue; }
+      const jolt = m.t >= 8;
+      let target = jolt ? 0 : v.cruise;
+      if (v.quakeAt != null) { const d = (v.quakeAt - v.u) * v.sign; target = d <= 0.02 ? 0 : Math.min(v.cruise, Math.max(0.5, d * 2.2)); if (d <= 0.02) v.cur = 0; }
+      let room = Infinity;
+      for (const o of traffic) if (o !== v && o.dir === v.dir && (o.u - v.u) * v.sign > 0) room = Math.min(room, (o.u - v.u) * v.sign - (o.len + v.len) / 2 - 0.25);
+      target = Math.min(target, Math.max(0, room * 2));
+      v.cur += clamp(target - v.cur, -dt * 7, dt * 3);
+      v.u += v.sign * Math.min(v.cur * dt, Math.max(0, room));
+      if (v.u > 22 || v.u < -10) { removeVehicle(v); continue; }
+      v.lightMode = jolt || v.cur < v.prevCur ? 'brake' : 'normal';
+      v.signalling = jolt; v.prevCur = v.cur;
+      const leaves = threeWorld?.quake?.rift?.leaves;
+      if (leaves && m.t > 18) {
+        const at = leaves(v.u + v.sign * 0.2, v.lane) || leaves(v.u, v.lane + 0.5) || leaves(v.u, v.lane - 0.5);
+        if (at) v.fall = { at: at + 0.12, end: v.quakeEnd || 'gone' };
+      }
+    }
+    return true;
+  }
+  // ---- people ----
+  const QUAKE_HIDE = [[6.05, 4.05], [7.1, 4.05], [8.3, 4.05], [9.6, 4.05], [10.7, 4.05], [12.3, 3.3], [12.35, 4.7], [3.15, 1.05], [6.75, 1.0], [1.7, 4.4], [1.7, 5.5], [1.7, 6.5], [1.9, 7.4], [12.4, 8.65]];
+  const quakeSpot = (w, k) => { const r = nickRoll(w, 91 + k), s = nickRoll(w, 17 + k); return r < 0.45 ? [5.4 + 6.8 * s, 1.1 + 1.6 * nickRoll(w, 5 + k)] : r < 0.8 ? [5.3 + 3.2 * s, 5.55 + 1.2 * nickRoll(w, 7 + k)] : [10.7 + 1.5 * s, 5.3 + 1.6 * nickRoll(w, 9 + k)]; };
+  const insideSteps = (w) => w.v > 9 ? [{ to: [9.5 + (nickRoll(w, 3) - 0.5) * 1.1, 9.55] }, { to: [9.5 + (nickRoll(w, 4) - 0.5) * 0.9, 8.55] }] : w.u < 3 && w.v > 3 ? [{ to: [1.6, 3.5] }, { to: [2.2, 2.4] }] : [];
+  const QUAKE_CRIES = ['AAAAAAA', 'RUN', 'NOPE', 'WTF', 'THE GROUND', 'MY CAR', 'NOT LIKE THIS', 'HELP', 'WE ARE SO OVER', 'GET INSIDE'];
+  const cry = (w, k = 0) => { if (nickRoll(w, 40 + k) < 0.5 && w.alpha > 0.9) floatAt(w, QUAKE_CRIES[Math.floor(nickRoll(w, 50 + k) * QUAKE_CRIES.length)], '#ffb08a'); w.bounce = 1; };
+  function freeFromLife(w) {   // out of every line and slot, like a clear, but they stay
+    if (w.inQueue) leaveQueue(w);
+    if (w.snack) { w.snack.line = w.snack.line.filter((x) => x !== w); w.snack = null; w.afterSnack = null; }
+    const gi = gateLine.indexOf(w); if (gi >= 0) gateLine.splice(gi, 1);
+    for (const win of windows) if (win.cur === w) win.cur = null;
+    if (benchBusy === w) benchBusy = null;
+    if (PROPS.clawBusy === w) PROPS.clawBusy = null;
+    if (wcBusy === w) { wcBusy = null; setWC(false); }
+    if (wcWait === w) wcWait = null;
+    PROPS.dance?.forEach((x, i) => { if (x === w) PROPS.dance[i] = null; });
+    for (const g of [...groups]) { g.members = g.members?.filter?.((x) => x !== w) || g.members; }
+    w.group = null; w.dancing = false; w.waitingBus = false; w.quitting = false; w.quitAt = null; w.ambientTrip = null; w.friend = null;
+    if (w.ride) { w.ride.riders.delete(w); w.ride = null; if (w.alpha < 0.5) { w.u = 1.2 + nickRoll(w, 1); w.v = 9.95; } }
+    if (w.stall && !w.entering) { if (w.stall.busy === w) w.stall.busy = null; w.stall = null; setWC(restroomFull()); }
+    w.alphaT = 1; w.inDoor = false; w.thru = null;
+  }
+  function quakePlan(w, t) {
+    const r = nickRoll(w, 77), wait = { wait: 0.15 + 1.5 * nickRoll(w, 21) }, panicLeft = () => !quakeNow?.wreck || quakeNow.t > QUAKE_PANIC[1];
+    const mill = (n) => Array.from({ length: n }, (_, k) => [{ to: quakeSpot(w, k) }, { wait: 0.3 + 0.8 * nickRoll(w, 60 + k), start: () => cry(w, k) }]).flat();
+    const huddle = [{ to: quakeSpot(w, 30) }, { until: panicLeft }];
+    if (outdoors(w)) {
+      // caught on the sidewalk: some freeze and look first, then everybody presses in
+      return [wait, { call: () => cry(w) }, ...insideSteps(w), ...mill(2 + Math.floor(2 * nickRoll(w, 8))), ...huddle];
+    }
+    if (t < 40 && r < 0.36) {
+      // out to see, or to the car: at the curb they look down into it and run back
+      const x = 6.2 + 7.2 * nickRoll(w, 12);
+      return [wait, ...insideSteps(w), { to: [9.5 + (nickRoll(w, 6) - 0.5), 8.55] }, { to: [9.5 + (nickRoll(w, 7) - 0.5), 9.55] }, { to: [x, 9.95] }, { call: () => cry(w, 1) }, { wait: 0.9 + 1.4 * nickRoll(w, 13) },
+        { call: () => cry(w, 2) }, { to: [9.5 + (nickRoll(w, 14) - 0.5), 9.6] }, { to: [9.5 + (nickRoll(w, 15) - 0.5) * 0.9, 8.5] }, ...mill(2), ...huddle];
+    }
+    if (r < 0.52) return [wait, { call: () => cry(w) }, ...insideSteps(w), ...mill(1), { to: GATE_OUT }, { call: (x) => { x.room = Math.floor(nickRoll(x, 2) * 3); x.plan.unshift(...doorSteps(x)); } }];   // into the auditorium
+    if (r < 0.72) {
+      const at = QUAKE_HIDE[Math.floor(nickRoll(w, 33) * QUAKE_HIDE.length)];
+      return [wait, { call: () => cry(w) }, ...insideSteps(w), { to: [at[0] + (nickRoll(w, 34) - 0.5) * 0.3, at[1]] }, { call: (x) => { x.cower = true; } }, { until: panicLeft }, { call: (x) => { x.cower = false; } }];
+    }
+    return [wait, { call: () => cry(w) }, ...insideSteps(w), ...mill(4 + Math.floor(4 * nickRoll(w, 9))), ...huddle];
+  }
+  // Someone who writes in chat while it happens: they come running along the sidewalk and in.
+  function quakeArrive(wi, key) {
+    if (!quakeNow?.wreck || quakeNow.t < 8 || quakeNow.t > QUAKE_PANIC[1]) return false;
+    const [w, pick] = newChatter(wi, key);
+    walkers.set(key, w);
+    const left = pick.left;
+    w.u = left ? -5 - 2 * nickRoll(w, 2) : 16 + 2 * nickRoll(w, 2); w.v = 9.75 + 0.3 * nickRoll(w, 3);
+    w.alphaT = 1; w.hurry = true; w.quakeRole = true;
+    w.plan = [{ to: [left ? 7.5 : 11.5, w.v] }, ...insideSteps(w), ...quakePlan(w, 60)];
+    queueLine(w, wi.tokens);
+    enforceCap();
+    return true;
+  }
+  function stepQuake(dt) {
+    const m = quakeNow;
+    if (!m) {
+      if (quakeWas) { quakeWas = false; quakePanicking = false; quakeCars.sent = {}; for (const w of figures) w.cower = false; }
+      return;
+    }
+    if (!quakeWas) { quakeWas = true; lobbyEvents?.interrupt('cataclysm'); director.wantNext = false; director.spot = null; endFollow(); }
+    if (m.t < QUAKE_PANIC[1] && m.wreck) { director.next = Math.max(director.next, performance.now() + 20000); if (director.follow) endFollow(); }
+    const panic = m.wreck && m.t > QUAKE_PANIC[0] && m.t < QUAKE_PANIC[1];
+    if (m.wreck && m.t > 8 && m.t < QUAKE_PANIC[0]) for (const w of figures) {
+      // the jolt: everybody stops, hops with fright and turns to the street
+      if (w.quakeFroze || w.removing || w.entering || w.ride) continue;
+      if (m.t < 8.05 + 1.2 * nickRoll(w, 11)) continue;
+      w.quakeFroze = true; w.bounce = 1; w.glFlip = nickRoll(w, 10) < 0.5;
+      w.plan.unshift({ wait: 2.2 + 4 * nickRoll(w, 19) });
+      if (nickRoll(w, 41) < 0.3) setTimeout(() => cry(w), 400 + 900 * nickRoll(w, 42));
+    }
+    if (panic) for (const w of figures) {
+      if (w.quakeRole || w.removing || w.entering || w.gone || w.jan) continue;
+      w.quakeRole = true; w.hurry = true;
+      freeFromLife(w);
+      w.plan = quakePlan(w, m.t);
+    }
+    if (quakePanicking && !panic) for (const w of figures) if (w.quakeRole) {
+      // over: back to what a cinema evening is for, by the light of the emergency lamps
+      w.quakeRole = false; w.hurry = false; w.cower = false; w.quakeFroze = false;
+      if (w.removing || w.entering || w.gone) continue;
+      w.plan = [{ wait: 1 + 14 * nickRoll(w, 23) }, ...insideSteps(w), { call: (x) => { giveStub(x); afterTicket(x); } }];
+    }
+    quakePanicking = panic;
+    const k = tremor?.(m, QUAKE_SHAKE) || [0, 0];
+    quakeShift = [k[0] / cam.z, k[1] / cam.z];
+    cam.x += quakeShift[0]; cam.y += quakeShift[1];
+    if (k[0] || k[1]) { cam.key = `translate(${(960 - cam.x * cam.z).toFixed(2)}px, ${(540 - cam.y * cam.z).toFixed(2)}px) scale(${cam.z.toFixed(4)})`; camEl.style.transform = cam.key; }
+  }
+  // ===== end CATACLYSM ============================================================================================
   function frame(t) {
     measurePending();
     const dt = clamp((t - last) / 1000, 0, 0.1);
@@ -9108,13 +9250,18 @@ void main() {
     lastFrame = performance.now();
     glWorld?.expire?.(t);
     lobbyEvents?.step(t);
+    quakeNow = quake?.now() || null;
+    cam.x -= quakeShift[0]; cam.y -= quakeShift[1]; quakeShift = [0, 0];
     stepCamera(dt);
+    stepQuake(dt);
     threeWorld?.update?.(cam,t);
     glWorld?.collectVisibility?.();   // share the latest depth result between names and speech
-    serveQueue(dt);
-    serveSnacks(dt);
-    serveGate(dt);
-    stepGroups(dt);
+    if (!quakePanicking) {
+      serveQueue(dt);
+      serveSnacks(dt);
+      serveGate(dt);
+      stepGroups(dt);
+    }
     steerXmasTraffic(dt);
     stepTraffic(dt, t);
     stepXmasActors(dt, t);

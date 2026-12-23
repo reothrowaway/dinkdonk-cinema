@@ -681,6 +681,9 @@ export function driftMaterial(lights){
       varying vec3 site,slope;
       varying vec2 bank;
       attribute vec2 shelter;
+      attribute float loose;
+      uniform float quake,quakeTime;
+      varying float sunk;
       void main(){
         site=position;
         slope=normal;
@@ -692,13 +695,18 @@ export function driftMaterial(lights){
           float lift=bank.y<-1.5?.0018:.006;
           point.y+=lift*(1.-smoothstep(.01332,.034,site.y));
         }
+        // what lies on a slab goes down with it (three-rift.js)
+        sunk=0.;
+        if(quake>0.&&loose>0.){float s=max(0.,quakeTime-loose);sunk=.045*min(s*3.,1.)+(s>.55?2.6*(s-.55)*(s-.55):0.);point.y-=sunk;}
         gl_Position=projectionMatrix*modelViewMatrix*vec4(point,1.);
       }`,
     fragmentShader:nightShader+`
       uniform float blizzard;
       varying vec3 slope;
       varying vec2 bank;
+      varying float sunk;
       void main(){
+        if(sunk>.5||fwidth(sunk)>.012)discard;
         vec3 p=site;
         float x=p.x,z=p.z;
         float ao=bank.x;

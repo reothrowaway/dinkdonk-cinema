@@ -143,6 +143,23 @@ export function vehicles(scene,models,traffic,sirens,groundHeight,lights){
       const {root,uniforms:u,spec}=car,s=t/1000,roll=v.u;
       root.position.set(v.u,groundHeight(v.u,v.lane)+.008,v.lane);
       root.rotation.set(0,v.sign<0?Math.PI:0,0);
+      // The cataclysm: the road goes from under it. nose = stuck in the rift nose down, hang = half over the edge, gone = falls.
+      // When the lava comes up both that are left lie in it and sink a little further.
+      root.visible=true;
+      if(v.fall&&road?.quake.value>0){
+        const s=road.quakeTime.value-v.fall.at,melt=T.MathUtils.smoothstep(road.quakeHeat.value.y,-1.1,.06),late=Math.max(0,road.quakeTime.value-74);
+        if(s>0){
+          const e=1-Math.exp(-s*2.1),wob=Math.exp(-s*.9)*Math.sin(s*7.5);
+          let pitch=0,roll=0,y=0,x=0,z=0;
+          if(v.fall.end==='nose'){pitch=-1.02*e+.05*wob;y=-.62*e;roll=.16*e;x=.18*e;z=.12*e;
+            pitch+=(.60)*melt;y+=.40*melt-.10*Math.min(1,late/160);roll+=.12*melt;}
+          else if(v.fall.end==='hang'){pitch=-.36*e+.035*wob+.012*Math.sin(s*1.7);y=-.13*e;roll=-.07*e;x=.10*e;
+            pitch-=.05*melt;y-=.12*melt+.10*Math.min(1,late/160);}
+          else{const f=Math.max(0,s-.25);y=-.05*Math.min(1,s*3)-2.9*f*f;pitch=-.9*Math.min(1.4,f*1.3);roll=.5*f*v.sign;root.visible=y>-2.4;}
+          root.position.x+=v.sign*x;root.position.y+=y;root.position.z+=z;
+          root.rotation.set(roll*v.sign,v.sign<0?Math.PI:0,pitch);
+        }
+      }
       for(const axle of car.axles)axle.rotation.z=-v.sign*roll/axle.position.y;
       if(car.doorF){
         car.doorAt=(car.doorAt||0)+((v.open?1:0)-(car.doorAt||0))*.16;

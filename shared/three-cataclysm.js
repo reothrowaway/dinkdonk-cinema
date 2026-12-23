@@ -52,7 +52,7 @@ export const quakeShader=`
      float reach=exp(-max(0.,d-1.25)*mix(1.15,.52,rise))*exp(-max(0.,p.y)*mix(.75,.42,rise));
      float flick=.86+.09*sin(quakeTime*5.1+p.x*1.7)+.05*sin(quakeTime*11.3+p.x*.6+p.z);
      float blocked=inside?.42:1.;
-     light+=vec3(1.55,.40,.055)*quakeHeat.x*reach*side*flick*blocked*mix(.62,1.5,rise);
+     light+=vec3(1.15,.235,.022)*quakeHeat.x*reach*side*flick*blocked*mix(.5,1.15,rise);
    }
    return dye*light;
  }
@@ -104,22 +104,50 @@ function follow(root,u){
   return plain;
 }
 
-export function cataclysm({lobbyRoot,lights}){
+export function cataclysm({lobbyRoot,lights,warm}){
   const u=lights.uniforms;
   const plain=follow(lobbyRoot,u);
-  let on=false;
+  let on=false,rift=null;
+  // The ground leaves out the pixels of the rift's mask (stencil bit 1). Set around each draw: the materials are shared.
+  const holed=(o,bit)=>{
+    const before=o.onBeforeRender,after=o.onAfterRender;
+    o.onBeforeRender=(...a)=>{before.apply(o,a);if(!on)return;const m=o.material;m.stencilWrite=true;m.stencilRef=bit;m.stencilFuncMask=bit;m.stencilWriteMask=0;m.stencilFunc=T.NotEqualStencilFunc;};
+    o.onAfterRender=(...a)=>{after.apply(o,a);o.material.stencilWrite=false;};
+  };
+  let making=null;
+  // Built once, the first time an event is due.
+  function make(){
+    return making??=(async()=>{
+      const {rift:create}=await import('./three-rift.js');
+      const r=create(u);
+      lobbyRoot.traverse(o=>{
+        if(!o.isMesh)return;
+        if(/^Walk_/.test(o.name)||/^Walk_/.test(o.parent?.name||''))holed(o,1);
+        const loose=o.geometry.attributes.loose;
+        if(loose){const p=o.geometry.attributes.position;for(let i=0;i<p.count;i++)loose.array[i]=r.leaves(p.getX(i),p.getZ(i));loose.needsUpdate=true;}
+      });
+      r.group.visible=false;
+      lobbyRoot.add(r.group);
+      await warm(r.group);
+      rift=r;
+    })().catch(e=>{console.error('[cataclysm]',e);});
+  }
   return {
+    make,get rift(){return rift;},
     get active(){return on;},
     // m: the clock's moment, or null
     step(m){
       if(!!m!==on&&!m)for(const [mat,color] of plain)mat.color.copy(color);
       on=!!m;
       u.quake.value=on?1:0;
+      if(rift)rift.group.visible=on;
       if(!on)return;
+      make();
+      rift?.step(m);
       u.quakePower.value.fromArray(m.power);
       u.quakeRed.value=m.red;
       u.quakeHeat.value.set(m.heat,-1.9+2*m.lava);
-      u.quakeTime.value=m.t%1000;
+      u.quakeTime.value=m.t;
       for(const [mat,color] of plain)mat.color.copy(color).multiplyScalar(.05+.95*m.power[3]);
     }
   };

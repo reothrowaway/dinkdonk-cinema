@@ -114,7 +114,7 @@ export async function createLobbyWorld({room,art,world,lights,attach,held,grip,f
         vec3 p=anchor;
         bool house=p.x>-.2&&p.x<13.2&&p.z>-.25&&p.z<9.1&&p.y<3.4;
         float mains=p.y>3.42&&p.z<.4&&p.x>3.2?quakePower.x:p.z>8.72&&p.z<11.1&&p.x>-.25&&p.x<13.4?quakePower.z:house?quakePower.y:quakePower.w;
-        if(layer.y>2.5)lit=vec3(mains*.97+.03);          // printed and lit things of the room
+        if(layer.y>10.5)lit=vec3(mains);   // glows (3 + the eight moving textures)
         else{
           float front=house?1.:smoothstep(11.6,9.,p.z)*step(-.3,p.x)*step(p.x,13.6);
           vec3 dark=vec3(.20,.25,.40)*(house?.72:1.25)+quakeMix.y*front*mix(vec3(.42,.06,.05),vec3(.86,.21,.18),house?1.:.6);

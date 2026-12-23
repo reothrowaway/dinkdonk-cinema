@@ -183,6 +183,7 @@ function driftGeometry(piles,road,flecks=[]){
   const geo=new T.BufferGeometry();
   geo.setAttribute('position',new T.Float32BufferAttribute(positions,3));
   geo.setAttribute('shelter',new T.Float32BufferAttribute(occlusion,2));
+  geo.setAttribute('loose',new T.Float32BufferAttribute(new Float32Array(positions.length/3),1));
   geo.setIndex(indices);
   geo.computeVertexNormals();
   return geo;
@@ -907,7 +908,7 @@ export async function createThreeWorld({canvas,q,fail,art,shots,traffic,sirens,w
   // The lobby draws into HDR. Warming the screen variants instead makes
   // the first HDR draw link the same materials again, one at a time.
   if(!aud)prepare?.(lights);
-  const quake=lights&&q.get('cataclysm')!=='0'?cataclysm({lobbyRoot,lights}):null;
+  const quake=lights&&q.get('cataclysm')!=='0'?cataclysm({lobbyRoot,lights,warm:async root=>{if(pass.warm)await pass.warm(scene,camera,root);}}):null;
   const park=!aud&&q.get('carwarm')!=='0'?driveTraffic?.showcase?.():null;   // ?carwarm=0 = off
   if(!aud&&pass.warm)await pass.warm(scene,camera,lobbyRoot);
   else await renderer.compileAsync(scene,camera);

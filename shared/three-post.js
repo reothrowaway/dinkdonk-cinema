@@ -9,7 +9,7 @@ export function roomPass(renderer,agx=null,lights=null){
   }
   // Gather only the model's light. The screen-space pass has no reference inputs.
   const hdr=new T.WebGLRenderTarget(1920,1080,{type:T.HalfFloatType,samples:4,
-   depthTexture:new T.DepthTexture(1920,1080),
+   depthTexture:Object.assign(new T.DepthTexture(1920,1080),{type:T.UnsignedInt248Type,format:T.DepthStencilFormat}),stencilBuffer:true,   // (stencil: the cataclysm's holes)
    generateMipmaps:true,minFilter:T.LinearMipmapLinearFilter});
   const post=new T.Scene(),flat=new T.OrthographicCamera(-1,1,1,-1,0,1);
   // The six separable passes double their tap spacing and retain the compact filament core.
