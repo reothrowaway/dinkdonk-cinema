@@ -1674,6 +1674,8 @@
     if (Math.random() < 0.75 && takeCart(j)) return;
     // the panel's Janny area (auto: around the screen while a show mode is on, else the front floor)
     const spots = janSpots(janArea()).filter((p) => p.zone !== 'front' || p.u < Math.min(cart.u, cart.by ? cart.to : cart.u) - 1.25 || p.u > Math.max(cart.u, cart.by ? cart.to : cart.u) + 1.25);
+    // the cart on a long way past every spot in the shot: mop on right here and look again in a moment
+    if (!spots.length) { j.mopUntil = performance.now() + rand(2, 4) * 1000; return; }
     const taken = new Set([...jannies.values()].filter((o) => o !== j && !o.leaving).map((o) => o.spot));
     const free = spots.filter((p) => p.id !== j.spot && !taken.has(p.id));
     const pick = free.length ? free[Math.floor(Math.random() * free.length)] : spots.find((p) => p.id === j.spot) || spots[0];

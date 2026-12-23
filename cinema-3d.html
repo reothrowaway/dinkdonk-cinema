@@ -812,7 +812,7 @@
     let tries = [];
     try { tries = JSON.parse(sessionStorage.getItem(retryKey) || '[]').filter(t => Date.now() - t < 600000); } catch {}
     const wait = tries.length < 2 ? 0 : Math.min(120000, 15000 * 2 ** (tries.length - 2));
-    console.warn('[cinema-3d] reloading the 3D world in ' + Math.round(wait / 1000) + ' s', String(reason));
+    console.warn('[cinema-3d] reloading the 3D world in ' + Math.round(wait / 1000) + ' s', String(reason?.stack || reason));
     const card = $('room-loading')?.querySelector('strong');
     if (card && wait) card.textContent = 'Retrying the 3D room';
     setTimeout(() => {

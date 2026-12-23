@@ -31,3 +31,7 @@ entrance and a speech bubble.
 
 **Hall motion, live and branch in turn (fixed wide shot, 135 seated, 100 s each, 23 Dec):** share of the seating area where nothing moves: live 32 %, branch 25 % and 15 %. One live run was thrown
 out because the Reeducate event zoomed in. The whole picture: 82-84 % live, 75-82 % branch. Earlier figures taken with the automatic camera on (72.7 %, 25.2 %) don't count.
+
+**Crash found and fixed by the soak test (23 Dec):** during the film the jannies only have the spots in the screen shot. While one pushed the cart past all of them, another found
+no spot and `janNext` read `undefined.u`: the page reloaded (once in 9 minutes of soak). Forced on the old code: reload within 1 s. With the fix (the janny mops on and looks again after
+2-4 s): 66 s in the same situation, no error. `retryWorld` in `cinema-3d.html` now logs where an error happened, not only its text.
