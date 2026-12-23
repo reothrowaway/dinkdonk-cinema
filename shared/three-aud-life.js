@@ -3055,6 +3055,7 @@
     SB.renderTokens(b.appendChild(h('div', 'bt')), tokens, 22, 64);
     w.bubCol = w.rainbow ? '#ff5fd2' : (w.nm.style.color || '#9fd0ff');
     b.style.setProperty('--nc', w.bubCol);   // (always: the look can change live)
+    b.style.transform = 'translate(-9999px, -9999px)';   // (until placeBubble has put it over the head: it flashed in the corner)
     bubLayer.append(b);
     w.bub = b;
     w.bubChip = false;

@@ -12,7 +12,7 @@ const vertexShader=`
   varying vec3 site,facing,offset,shade3,glow;
   varying float coat,mirrored;
   flat varying float kind;
-  uniform float time,brake,blink,tall;
+  uniform float time,brake,blink,tall,quake,quakeTime;
   uniform vec2 beacon;
   uniform vec3 livery;
   void main(){
@@ -22,6 +22,8 @@ const vertexShader=`
     if(kind==13.){p.z+=sin(time*9.-w*4.5)*.06*w;p.y+=(sin(time*6.7-w*3.)*.022+.008)*w;}
     if(kind==14.){p.z+=sin(time*8.)*.045*w;p.y+=(sin(time*10.+1.)*.03+.006)*w;}
     if(kind==16.)c=livery;
+    // (the cataclysm: the people in the bus windows have got off before it goes in. Theirs is the only dark color of this kind.)
+    if(kind==17.&&c.r<.15&&quake>0.&&quakeTime>9.)c=vec3(.887,.474,.138);
     coat=kind==1.||kind==16.?.52:kind==2.?.95:kind==3.?.68:kind==12.?.26:.035;
     glow=vec3(0.);
     if(kind==5.)glow=vec3(10.,7.4,4.2);
@@ -158,7 +160,8 @@ export function vehicles(scene,models,traffic,sirens,groundHeight,lights){
             pitch+=(.60)*melt;y+=.40*melt-.10*Math.min(1,late/160);roll+=.12*melt;}
           else if(v.fall.end==='hang'){pitch=-.36*e+.035*wob+.012*Math.sin(s*1.7)-.05*slip;y=-.15*e-.045*slip;roll=-.07*e-.03*slip;x=.10*e+.03*slip;
             pitch-=.05*melt;y-=.12*melt+.10*Math.min(1,late/160);}
-          else{const f=Math.max(0,s-.25);y=-.05*Math.min(1,s*3)-2.9*f*f;pitch=-.9*Math.min(1.4,f*1.3);roll=.5*f*v.sign;root.visible=y>-2.4;}
+          else{const f=Math.max(0,s-.25);y=-.05*Math.min(1,s*3)-2.9*f*f;pitch=-.9*Math.min(1.4,f*1.3);z=(v.sign>0?.95:-.45)*Math.min(1,s*1.4);roll=(.25*Math.min(1,s*2.5)+.5*f)*(v.sign>0?1:-1);   // (sideways into the hole)
+            root.visible=y>-2.4;}
           root.position.x+=v.sign*x;root.position.y+=y;root.position.z+=z;
           root.rotation.set(roll*v.sign,v.sign<0?Math.PI:0,pitch);
         }

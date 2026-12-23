@@ -111,10 +111,13 @@ export async function hallRuins({root,idle}){
   const u=hallQuake,group=new T.Group();group.name='Cataclysm hall';
   build();
   const {kit,mask,crack,bits}=K.built,geo=attrs=>{const g=new T.BufferGeometry();for(const [k,[a,n]] of Object.entries(attrs))g.setAttribute(k,new T.Float32BufferAttribute(a,n));return g;};
+  // Repair, in the dark: what stands out against the bright picture (tree, garland, cracks) goes back by itself, it doesn't vanish
+  const mend={value:0};
   const built=new T.Mesh(geo({position:[kit.pos,3],normal:[kit.nor,3],tint:[kit.col,3],more:[kit.more,3]}),new T.ShaderMaterial({uniforms:u,side:T.DoubleSide,
-    vertexShader:`attribute vec3 tint,more;uniform float quakeTime;varying vec3 site,facing,dye;varying float sky;
+    vertexShader:`attribute vec3 tint,more;uniform float quakeTime,mend;varying vec3 site,facing,dye;varying float sky;
       void main(){vec3 p=position;float s=quakeTime-more.y;if(more.y>0.){if(more.z<90.)p.y=mix(more.z,p.y,smoothstep(0.,.45,s));else if(more.z<98.5){float k=clamp(s/.62,0.,1.);p.z+=(1.-k)*(3.05-p.z)*.85;p.y+=(1.-k)*.42+.95*k*(1.-k);}   // (off the seats of the front row, in an arc)
         else if(more.z<99.5)p.y=min(p.y+max(0.,.32-s)*3.4,max(p.y,6.55));}   // (nothing comes from above the ceiling)
+        if(mend>0.&&position.x>4.2&&position.x<7.8&&position.z<.5&&position.y>4.2)p.y=mix(p.y,6.62,mend);
         site=p;facing=normal;dye=tint;sky=more.x;gl_Position=more.y>0.&&s<=0.?vec4(2.,2.,2.,1.):projectionMatrix*modelViewMatrix*vec4(p,1.);}`,
     fragmentShader:`${light}uniform float below;varying vec3 site,facing,dye;varying float sky;
       void main(){if(below>0.&&site.x<3.1&&site.z>4.6&&site.y>.62&&site.y<3.)discard;vec3 n=normalize(facing);float g=qn(site*vec3(23.,27.,23.)),big=qn(site*5.1);vec3 c=dye*(.66+.62*g)*(.8+.35*big);
@@ -122,7 +125,7 @@ export async function hallRuins({root,idle}){
         gl_FragColor=vec4(rgb,1.);}`}));
   built.name='Cataclysm hall damage';
   const below={value:0},pieces=chunkMesh(bits,u,light);
-  built.material.uniforms.below=below;
+  Object.assign(built.material.uniforms,{below,mend});
   const cloth=new T.Mesh(geo({position:[drape.pos,3],from:[drape.from,3],look:[drape.look,4]}),new T.ShaderMaterial({uniforms:u,side:T.DoubleSide,
     vertexShader:`attribute vec3 from;attribute vec4 look;uniform float quakeTime;varying vec3 site;varying float fold;
       void main(){float s=quakeTime-41.35-.62*look.z,k=clamp(s/.85,0.,1.);k=k*k*(3.-2.*k);
@@ -134,9 +137,9 @@ export async function hallRuins({root,idle}){
   const maskMesh=new T.Mesh(geo({position:[mask.pos,3],at:[mask.at,1]}),new T.ShaderMaterial({uniforms:u,colorWrite:false,depthWrite:false,depthTest:false,side:T.DoubleSide,stencilWrite:true,stencilRef:2,stencilWriteMask:2,stencilFuncMask:255,stencilFunc:T.AlwaysStencilFunc,stencilZPass:T.ReplaceStencilOp,
     vertexShader:'attribute float at;uniform float quakeTime;void main(){gl_Position=quakeTime<at?vec4(2.,2.,2.,1.):projectionMatrix*modelViewMatrix*vec4(position,1.);}',fragmentShader:'void main(){gl_FragColor=vec4(0.);}'}));
   maskMesh.name='Cataclysm hall masks';maskMesh.renderOrder=-999;
-  const lineMat=write=>new T.ShaderMaterial({uniforms:u,transparent:true,...veil,depthWrite:write,side:T.DoubleSide,polygonOffset:true,polygonOffsetFactor:-3,polygonOffsetUnits:-12,
+  const lineMat=write=>new T.ShaderMaterial({uniforms:{...u,mend},transparent:true,...veil,depthWrite:write,side:T.DoubleSide,polygonOffset:true,polygonOffsetFactor:-3,polygonOffsetUnits:-12,
     vertexShader:'attribute vec2 side;uniform float quakeTime;varying float across;void main(){across=side.x;gl_Position=quakeTime<side.y?vec4(2.,2.,2.,1.):projectionMatrix*modelViewMatrix*vec4(position,1.);}',
-    fragmentShader:`uniform float quakeRed;varying float across;void main(){float a=abs(across);${write?'if(a>.8)discard;gl_FragColor=vec4(mix(vec3(.002),vec3(.16,.17,.19),smoothstep(.35,.75,a)),1.);':'gl_FragColor=vec4(mix(vec3(.001),vec3(.045,.03,.026)+vec3(.05,.002,.002)*quakeRed,smoothstep(.4,.8,a)),1.-smoothstep(.62,1.,a));'}}`});
+    fragmentShader:`uniform float quakeRed,mend;varying float across;void main(){float a=abs(across);${write?'if(a>.8-mend)discard;gl_FragColor=vec4(mix(vec3(.002),vec3(.16,.17,.19),smoothstep(.35,.75,a)),1.);':'gl_FragColor=vec4(mix(vec3(.001),vec3(.045,.03,.026)+vec3(.05,.002,.002)*quakeRed,smoothstep(.4,.8,a)),1.-smoothstep(.62,1.,a));'}}`});
   const lines=new T.Mesh(geo({position:[crack.pos,3],side:[crack.side,2]}),lineMat(false));lines.name='Cataclysm hall cracks';lines.renderOrder=3;
   // the picture itself: cracks from two corners. They write depth, so the film's opening leaves them out.
   K.start();
@@ -206,7 +209,8 @@ export async function hallRuins({root,idle}){
       const g=topple(t,36.6,.9);pivots.garland.position.y=5.-5.2*g+tremble(11,.03);pivots.garland.rotation.x=.06*g+tremble(9,.012);
       const sway=m.sway*(.3+1.2*live)*(1-g);pivots.garland.rotation.z=.010*sway*Math.sin(t*2.9);pivots.garland.position.y+=.035*sway*Math.sin(t*3.7);pivots.garland.position.z=7+.10*sway*Math.sin(t*2.3);   // it swings along the wall long before it falls
       if(t>36.6+.9*1.46)pivots.garland.visible=false;else pivots.garland.visible=true;
-      const f=topple(t,46.9,1.5);crown.rotation.set(.02*f+.022*sway*Math.sin(t*3.1),0,.67*f+(tremble(8,.02)+.045*m.sway*(.3+live)*Math.sin(t*2.6))*(1-f));crown.position.set(16.8-.72*f,.52+.20*f,.55+.16*f);crown.scale.setScalar(1+.26*f);   // (it comes toward us)
+      const back=m.repair<0?0:ease(m.repair,.35,1.4);mend.value=back;
+      const f=topple(t,46.9,1.5)*(1-back);crown.rotation.set(.02*f+.022*sway*Math.sin(t*3.1),0,.67*f+(tremble(8,.02)+.045*m.sway*(.3+live)*Math.sin(t*2.6))*(1-f));crown.position.set(16.8-.72*f,.52+.20*f,.55+.16*f);crown.scale.setScalar(1+.26*f);   // (it comes toward us)
       // seat backs: one hangs backwards, one lies on its seat, one has come off altogether; the pair on the right is off its feet
       const part=(name,at,x,z,dy=0,dz=0)=>{const k=topple(t,at,.55),q=pivots[name],h=q.userData.home??=q.position.clone();q.rotation.set(x*k+tremble(17,.03)*(1-k),0,z*k);q.position.set(h.x,h.y+dy*k,h.z+dz*k);};
       part('seatA',36.9,1.75,.12);part('seatB',41.6,-1.05,-.10,.03);part('seatC',47.1,1.52,-.35,-.26,.42);part('seatD',41.9,.05,.17);
