@@ -1,242 +1,177 @@
-// The Christmas route vehicle rigs in local coordinates (+X forward).
-// Geometry is shared. Each instance reuses a finish across like parts.
+// The street's vehicles (Brief 125, 23 Dec 2026: twelve new ones, and the sedans, taxi, police car and bus remade), modeled by
+// roxy3d/vehicles125/*.py. Local coordinates: +X forward, +Z the vehicle's right. One material draws a whole vehicle: every
+// vertex carries its color and a kind (paint, chrome, lamp, bulb...), so a vehicle is one draw for the body and one for each
+// part that moves (axles, blade, doors).
 import * as T from 'three';
 
-// The traffic export contains positions only. Reconstruct the panels'
-// normals and reflect the street in world space so the highlights travel
-// across the clear coat as the vehicle passes each lit frontage.
-function finish(source,bus,lights){
-  const {name}=source,glass=name.includes('glazing'),chrome=name==='chrome';
-  const coat=glass?.68:chrome?.95:name==='paint'?.52:name==='cream'?.26:.035;
-  const cabin=['seat','floor','interior'].includes(name);
-  const color=source.color.clone(),emissive=new T.Color(0);
-  if(name==='interior'&&bus)emissive.setRGB(3.1,1.56,.54);
-  const mat=new T.ShaderMaterial({
-    name,side:T.DoubleSide,transparent:glass,depthWrite:!glass,
-    uniforms:{coloring:{value:color},radiance:{value:emissive},coat:{value:coat},
-      cabin:{value:cabin},coach:{value:bus},glazing:{value:glass},parallelView:lights.uniforms.parallelView},
-    vertexShader:`varying vec3 site,body,offset;
-      uniform bool coach;
-      void main(){
-        site=(modelMatrix*vec4(position,1.)).xyz;
-        body=position;
-        offset=mat3(modelMatrix)*(position*(coach?vec3(.1,0.,.46):vec3(.37,0.,.86)));
-        gl_Position=projectionMatrix*viewMatrix*vec4(site,1.);
-      }`,
-    fragmentShader:`varying vec3 site,body,offset;
-      uniform vec3 coloring,radiance;
-      uniform float coat,parallelView;
-      uniform bool cabin,coach,glazing;
-      float shine(vec3 ray,vec3 source){
-        return pow(max(0.,dot(ray,normalize(source))),5.);
-      }
-      void main(){
-        vec3 n=normalize(cross(dFdx(site),dFdy(site)));
-        vec3 axis=vec3(viewMatrix[0][2],viewMatrix[1][2],viewMatrix[2][2]);
-        vec3 eye=mix(normalize(cameraPosition-site),axis,parallelView);
-        float h=body.y/(coach?.91:.42);
-        float x=site.x;
-        float gate=exp(-.29*(x-9.45)*(x-9.45));
-        float shop=exp(-.24*(x+3.72)*(x+3.72));
-        float pole=exp(-.92*(x-5.06)*(x-5.06));
-        // Bend the reflected normal around the car, including when it
-        // turns on the route. Keep the actual panel edges from the mesh.
-        float top=max(0.,n.y);
-        float shoulder=1.-smoothstep(0.,.32,abs(h-.59));
-        vec3 curve=offset;
-        curve.y=(1.-top)*(.34*shoulder-.14);
-        n=normalize(n+curve*min(1.,coat*2.));
-        vec3 ray=reflect(-eye,n);
-        float fresnel=pow(1.-clamp(dot(n,eye),0.,1.),4.);
-        // Broad sky and frontage reflections. The warm lobe follows
-        // the direction of each light, never a repeated world-space mask.
-        vec3 sky=normalize(vec3(-.34,.83,.47));
-        float key=max(0.,dot(n,sky));
-        vec3 warm=vec3(1.,.51,.21);
-        vec3 spill=warm*(.49*gate+.38*shop+.72*pole);
-        vec3 light=vec3(.046,.068,.12)+vec3(.18,.26,.45)*key+spill*(.18+.68*max(0.,n.y));
-        light*=.27+.73*smoothstep(.03,.86,h);
-        if(cabin&&coach)light+=vec3(1.22,.58,.21)*(.22+.78*key);
-        if(coach&&body.y>.86&&body.y<.89){
-          vec2 vent=max(abs(body.xz-vec2(-.3,.04))-vec2(.325,.23),0.);
-          light*=1.-.77*exp(-dot(vent,vent)*96.);
-        }
-        float skyGloss=pow(max(0.,dot(ray,normalize(vec3(-.74,.61,-.27)))),14.);
-        vec3 env=vec3(.032,.042,.071)*(.29+.52*max(0.,ray.y)+3.6*skyGloss);
-        float reflection=gate*shine(ray,vec3(9.45,2.1,8.7)-site)
-          +shop*shine(ray,vec3(-3.72,1.8,9.1)-site)
-          +pole*shine(ray,vec3(5.06,1.72,10.1)-site);
-        env+=warm*.56*reflection;
-        float gloss=coat*(.42+fresnel)*smoothstep(.04,.44,h);
-        if(!coach&&coat>.5){
-          // The cabin shades the inboard ends of the hood and trunk.
-          // Let light catch the shoulder above the darker lower doors.
-          float deck=top*(1.-smoothstep(.66,.93,h));
-          float occlusion=deck*(1.-smoothstep(.42,.73,abs(body.x)));
-          float shade=(.57+.18*top+.28*shoulder)*(1.-.57*occlusion);
-          // Local bounce from the rear lamps on the trunk and fenders.
-          light+=vec3(.28,.019,.008)*smoothstep(.57,.84,-body.x)*smoothstep(.2,.6,h);
-          light*=shade;
-          gloss*=shade;
-        }
-        vec3 surface=coloring*light+gloss*env;
-        if(glazing){
-          float pane=smoothstep(.485,.755,site.y);
-          float lamp=.63+.37*cos(body.x*14.);
-          surface=env*.22+(coach?vec3(1.,.454,.122)*(.023+1.51*pane*pane*lamp):vec3(.009,.013,.024));
-        }
-        float peak=max(radiance.r,max(radiance.g,radiance.b));
-        gl_FragColor=vec4(surface+radiance,glazing?.37+.26*fresnel:1.+smoothstep(2.,3.,peak));
-      }`
-  });
-  mat.forceSinglePass=true;
-  mat.color=color;mat.emissive=emissive;
-  return mat;
-}
+// kinds, in the order of kit.py: 0 matte 1 paint 2 chrome 3 glass 4 snow 5 headlamp 6 tail 7 indicator 8 9 beacons 10 warm sign
+// 11 fairy bulb 12 satin 13 flag 14 fir 15 lit goods 16 the car's own color 17 lit cabin window 18 bright color
+const vertexShader=`
+  attribute vec4 _facing,_tint;
+  varying vec3 site,facing,offset,shade3,glow;
+  varying float coat;
+  flat varying float kind;
+  uniform float time,brake,blink,tall;
+  uniform vec2 beacon;
+  uniform vec3 livery;
+  void main(){
+    kind=_tint.w;
+    vec3 c=pow(_tint.rgb/255.,vec3(2.2)),p=position;
+    float w=max(0.,_facing.w);   // how loose this point is, 0 to 1 (the attribute is already normalized)
+    if(kind==13.){p.z+=sin(time*9.-w*4.5)*.06*w;p.y+=(sin(time*6.7-w*3.)*.022+.008)*w;}
+    if(kind==14.){p.z+=sin(time*8.)*.045*w;p.y+=(sin(time*10.+1.)*.03+.006)*w;}
+    if(kind==16.)c=livery;
+    coat=kind==1.||kind==16.?.52:kind==2.?.95:kind==3.?.68:kind==12.?.26:.035;
+    glow=vec3(0.);
+    if(kind==5.)glow=vec3(10.,7.4,4.2);
+    else if(kind==6.)glow=mix(vec3(3.3,.027,.012),vec3(10.,.13,.012),brake);
+    else if(kind==7.)glow=c*mix(.5,8.,blink);
+    else if(kind==8.)glow=c*mix(.3,11.,beacon.x);
+    else if(kind==9.)glow=c*mix(.3,11.,beacon.y);
+    else if(kind==10.)glow=c*2.1;
+    else if(kind==11.)glow=c*(.5+6.5*smoothstep(-.1,.5,sin(time*3.4+position.x*61.+position.z*47.)));
+    else if(kind==15.)glow=c*.62;
+    else if(kind==17.)glow=c*.95;
+    else if(kind==18.)glow=c*.16;
+    else if(kind==1.||kind==16.)glow=c*.035;   // paint keeps its hue under the blue night light
+    shade3=c;
+    vec4 at=modelMatrix*vec4(p,1.);
+    site=at.xyz;
+    facing=mat3(modelMatrix)*_facing.xyz;
+    offset=mat3(modelMatrix)*(position*(tall>.6?vec3(.1,0.,.46):vec3(.37,0.,.86)));
+    gl_Position=projectionMatrix*viewMatrix*at;
+  }`;
+// The lit cinema front, the shops and the street lamp reach the bodywork by where the vehicle is, and slide over it as it passes.
+const fragmentShader=`
+  varying vec3 site,facing,offset,shade3,glow;
+  varying float coat;
+  flat varying float kind;
+  uniform float parallelView,tall;
+  float shine(vec3 ray,vec3 source){return pow(max(0.,dot(ray,normalize(source))),5.);}
+  void main(){
+    vec3 axis=vec3(viewMatrix[0][2],viewMatrix[1][2],viewMatrix[2][2]);
+    vec3 eye=mix(normalize(cameraPosition-site),axis,parallelView);
+    vec3 n=normalize(facing);
+    if(dot(n,eye)<0.)n=-n;
+    float h=site.y/tall,x=site.x;
+    float gate=exp(-.29*(x-9.45)*(x-9.45));
+    float shop=exp(-.24*(x+3.72)*(x+3.72));
+    float pole=exp(-.92*(x-5.06)*(x-5.06));
+    float top=max(0.,n.y);
+    float shoulder=1.-smoothstep(0.,.32,abs(h-.59));
+    vec3 curve=offset;
+    curve.y=(1.-top)*(.34*shoulder-.14);
+    n=normalize(n+curve*min(1.,coat*1.5)*.7);
+    vec3 ray=reflect(-eye,n);
+    float fresnel=pow(1.-clamp(dot(n,eye),0.,1.),4.);
+    float key=max(0.,dot(n,normalize(vec3(-.34,.83,.47))));
+    vec3 warm=vec3(1.,.51,.21);
+    vec3 spill=warm*(.49*gate+.38*shop+.72*pole);
+    vec3 light=vec3(.046,.068,.12)+vec3(.18,.26,.45)*key+spill*(.18+.68*max(0.,n.y));
+    light*=.27+.73*smoothstep(.03,.86,h);
+    if(kind==4.||kind==14.&&shade3.b>.6)light=light*1.35+vec3(.02,.035,.075);
+    float skyGloss=pow(max(0.,dot(ray,normalize(vec3(-.74,.61,-.27)))),14.);
+    vec3 env=vec3(.032,.042,.071)*(.29+.52*max(0.,ray.y)+3.6*skyGloss);
+    float reflection=gate*shine(ray,vec3(9.45,2.1,8.7)-site)
+      +shop*shine(ray,vec3(-3.72,1.8,9.1)-site)
+      +pole*shine(ray,vec3(5.06,1.72,10.1)-site);
+    env+=warm*.56*reflection;
+    float gloss=coat*(.42+fresnel)*smoothstep(.04,.44,h);
+    vec3 surface=shade3*light+gloss*env;
+    if(kind==3.){
+      surface=vec3(.009,.013,.024)+env*(.34+.8*fresnel);
+      // the street's warm bulbs in the glass: they stay where they are while the vehicle drives past them
+      vec2 q=vec2(site.x*4.6+site.z*2.1,site.y*13.+site.x*1.1),k=fract(q)-.5;
+      float on=step(.42,fract(sin(dot(floor(q),vec2(12.9,78.2)))*43758.5));
+      surface+=warm*on*.42*exp(-dot(k*vec2(5.,3.4),k*vec2(5.,3.4)))*(.35+gate+.7*shop+pole)*(1.-top);
+    }
+    float peak=max(glow.r,max(glow.g,glow.b));
+    gl_FragColor=vec4(surface+glow,1.+smoothstep(2.,3.,peak));
+  }`;
 
-export function vehicles(scene,extras,traffic,sirens,groundHeight,preview,lights){
-  const active=new Map(),idle=[];
-  const road=lights?.uniforms;
-  const trim=extras.getObjectByName('Trim');
-  if(preview&&trim)scene.add(trim);
-  // Share the fleet markings even when a pooled sedan changes duty.
-  const labels=new Map();
-  function sign(root,text,w,h,x,y,z,angle){
-    if(!labels.has(text)){
-      const cv=document.createElement('canvas');
-      cv.width=256;cv.height=64;
-      const ctx=cv.getContext('2d');
-      ctx.fillStyle=text==='TAXI'?'#ffcd52':text==='POLICE'?'#eeeeea':'#181918';
-      ctx.fillRect(0,0,256,64);
-      ctx.fillStyle=/TAXI|POLICE/.test(text)?'#151a22':'#ffb548';
-      ctx.font='bold 54px sans-serif';ctx.textAlign='center';
-      ctx.fillText(text,128,52,244);
-      const map=new T.CanvasTexture(cv);
-      map.colorSpace=T.SRGBColorSpace;
-      labels.set(text,new T.MeshBasicMaterial({map}));
-    }
-    const panel=new T.Mesh(new T.PlaneGeometry(w,h),labels.get(text));
-    panel.position.set(x,y,z);panel.rotation.y=angle;
-    root.add(panel);
-  }
-  function instance(bus){
-    const root=extras.getObjectByName(bus?'Bus':'Car').clone();
-    const parts={root,bus};
-    function part(id,x,y,z=0){
-      const o=extras.getObjectByName(id).clone();
-      root.add(o);o.position.set(x,y,z);
-      return o;
-    }
-    const r=bus?.115:.091;
-    parts.axles=[part(bus?'BusFront':'CarFront',bus?.82:.5376,r),
-      part(bus?'BusRear':'CarRear',bus?-.83:-.5376,r)];
-    if(bus)parts.doors=[part('BusDoorFront',1.21,0,-.415),part('BusDoorRear',.88,0,-.415)];
+const linear=hex=>new T.Color(hex);
+// half length and height for the road light and the shading; how a vehicle moves
+export const FLEET={
+  bus:{half:1.34,tall:.91},sedan_a:{half:.86,tall:.46},sedan_b:{half:.84,tall:.47},taxi:{half:.86,tall:.5},patrol:{half:.86,tall:.5},
+  snowplow:{half:1.09,tall:.86},gifttruck:{half:1.08,tall:.95},treewagon:{half:.92,tall:.6},pickup:{half:.94,tall:.55},pocketcar:{half:.59,tall:.55},
+  lastcone:{half:.97,tall:.86},limo:{half:1.41,tall:.45},snowtow:{half:1.28,tall:.84},burgers:{half:1.05,tall:.9},mailvan:{half:1.2,tall:.8},
+  courier:{half:.44,tall:.6},garbage:{half:1.4,tall:.96}
+};
+
+export function vehicles(scene,models,traffic,sirens,groundHeight,lights){
+  const active=new Map(),idle=new Map(),road=lights?.uniforms;
+  function instance(name){
+    const root=models.getObjectByName(name).clone(),spec=FLEET[name],car={root,name,spec};
+    root.name='Car '+name;   // (three-cut.js leaves parts called Car alone)
+    const mat=new T.ShaderMaterial({name:'vehicle',side:T.DoubleSide,vertexShader,fragmentShader,uniforms:{
+      time:{value:0},brake:{value:0},blink:{value:0},beacon:{value:new T.Vector2()},livery:{value:linear(0x953644)},tall:{value:spec.tall},
+      parallelView:road?.parallelView||{value:1}}});
+    mat.forceSinglePass=true;
+    car.uniforms=mat.uniforms;
+    car.axles=[];
     root.traverse(o=>{
       if(!o.isMesh)return;
-      const name=o.material.name;
-      if(lights||['paint','amber','tail','headlamp','sign'].includes(name)){
-        o.material=parts[name]??=(lights?finish(o.material,bus,lights):o.material.clone());
-        if(name==='headlamp'&&lights)o.material.emissive.setRGB(10.,7.4,4.2);
-        else if(name==='headlamp')o.material.emissive.set(0xffedc2);
-        if(name==='sign')o.material.emissive.set(0xe4a352);
-      }
+      o.material=mat;
+      const piece=o.name.replace(name,'').replace(/^[:_]+/,'');   // three.js drops the colon from node names
+      if(/^axle/.test(piece))car.axles.push(o);else car[piece]=o;
     });
-    const bar=new T.Group();
-    for(const x of [-1,1]){
-      const light=new T.Mesh(new T.BoxGeometry(.115,.055,.17),new T.MeshStandardMaterial({color:x<0?0xc51017:0x1655dc}));
-      light.position.set(0,.448,x*.093);bar.add(light);
-    }
-    root.add(bar);parts.bar=bar;
-    if(bus){
-      for(const side of [-1,1]){
-        sign(root,side>0?'05 DINK DONK':'DGG 05',.49,.083,side*1.345,.789,0,side*Math.PI/2);
-        sign(root,'d.gg TRANSIT',.92,.108,-.13,.332,side*.431,side>0?0:Math.PI);
-      }
-    }else{
-      parts.taxi=new T.Group();parts.patrol=new T.Group();
-      root.add(parts.taxi,parts.patrol);
-      const box=new T.Mesh(new T.BoxGeometry(.27,.088,.14),new T.MeshStandardMaterial({color:0xffba24}));
-      box.position.set(0,.46,0);parts.taxi.add(box);
-      for(const side of [-1,1]){
-        const yaw=side>0?0:Math.PI;
-        sign(parts.taxi,'TAXI',.266,.083,0,.46,.072*side,yaw);
-        sign(parts.patrol,'POLICE',.49,.105,0,.198,.374*side,yaw);
-      }
-    }
-    parts.color=parts.paint.color.clone();
-    return parts;
+    if(car.blade)car.blade.userData.y=car.blade.position.y;
+    return car;
   }
-  // Reuse the same lit fleet, axles and road reflections. Route vehicles
-  // have stable identities and never enter the live traffic simulation.
-  const convoy=[{type:'bus',sign:1},{type:'sedan',sign:-1}];
-  const drive=(t,approach)=>{
-    const fleet=approach?convoy:traffic;
-    if(approach){
-      const [x,z,yaw,u,v]=approach;
-      convoy[0].u=x;convoy[0].lane=z;convoy[0].yaw=yaw;
-      convoy[1].u=u;convoy[1].lane=v;
-    }
+  const take=name=>(idle.get(name)||[]).pop()||instance(name);
+  const give=car=>{scene.remove(car.root);if(!idle.has(car.name))idle.set(car.name,[]);idle.get(car.name).push(car);};
+  // The live traffic, also while the camera flies in: nobody vanishes from the road (Astra job 126).
+  const drive=t=>{
     if(road)road.motorCount.value=0;
-    for(const [v,car] of active)if(v.gone||!fleet.includes(v)){
-      scene.remove(car.root);idle.push(car);active.delete(v);
-    }
-    for(const v of fleet){
+    for(const [v,car] of active)if(v.gone||!traffic.includes(v)){give(car);active.delete(v);}
+    for(const v of traffic){
       if(v.gone)continue;
+      const chase=sirens.some(s=>s.v===v),name=chase?'patrol':FLEET[v.type]?v.type:'sedan_a';
       let car=active.get(v);
+      if(car&&car.name!==name){give(car);car=null;}
       if(!car){
-        const bus=v.type==='bus',i=idle.findIndex(c=>c.bus===bus);
-        car=i<0?instance(bus):idle.splice(i,1)[0];
+        car=take(name);
         active.set(v,car);scene.add(car.root);
-        car.variant=null;
+        car.uniforms.livery.value.set(v.paint??0x953644);
       }
-      const {root,tail,amber,bar}=car;
-      const variant=sirens.some(s=>s.v===v)?'patrol':v.type;
-      if(variant!==car.variant||v.paint!==car.ordered){
-        car.variant=variant;car.ordered=v.paint;
-        car.paint.color.copy(car.color);
-        if(variant==='taxi')car.paint.color.set(0xffb019);
-        if(v.paint!==undefined)car.paint.color.set(v.paint);
-        else if(variant==='sedan_a')car.paint.color.set(0x953644);
-        if(variant==='patrol')car.paint.color.set(0x182338);
-        if(car.taxi)car.taxi.visible=variant==='taxi';
-        if(car.patrol)car.patrol.visible=variant==='patrol';
-      }
+      const {root,uniforms:u,spec}=car,s=t/1000,roll=v.u;
       root.position.set(v.u,groundHeight(v.u,v.lane)+.008,v.lane);
-      root.rotation.y=v.sign<0?Math.PI:approach?v.yaw:0;
-      for(const axle of car.axles)axle.rotation.z=-v.sign*v.u/axle.position.y;
-      if(car.doors){
-        const angle=v.open?1.38:0;
-        car.doors[0].rotation.y=angle;
-        car.doors[1].rotation.y=-angle;
+      root.rotation.set(0,v.sign<0?Math.PI:0,0);
+      for(const axle of car.axles)axle.rotation.z=-v.sign*roll/axle.position.y;
+      if(car.doorF){
+        car.doorAt=(car.doorAt||0)+((v.open?1:0)-(car.doorAt||0))*.16;
+        car.doorF.rotation.y=-1.38*car.doorAt;
+        car.doorR.rotation.y=1.38*car.doorAt;
       }
+      // the snowman and the sad cone always look at the camera's side of the street
+      if(car.turn)car.turn.rotation.y=v.sign<0?Math.PI:0;
+      if(car.spinner)car.spinner.rotation.y=s*7;
+      if(car.blade)car.blade.rotation.z=.012+.02*Math.max(0,Math.sin(roll*2.7)+Math.sin(roll*7.1)*.6);
+      if(name==='courier')root.rotation.x=.045*Math.sin(roll*1.3)+.02*Math.sin(roll*3.1);
+      if(name==='pocketcar'){root.position.y+=.007*Math.abs(Math.sin(roll*5.3));root.rotation.z=.012*Math.sin(roll*5.3);}
       const brake=v.lightMode==='brake',blink=(v.signalling||v.lightMode==='ind')&&Math.floor(t/400)%2===0;
-      if(lights)tail.emissive.setRGB(brake?10:3.3,brake?.13:.027,.012);
-      else tail.emissive.set(brake?0xff1610:0x620606);
-      amber.emissive.set(blink?0xff9600:0x351202).multiplyScalar(lights&&blink?5:1);
-      bar.visible=variant==='patrol';
+      const fast=Math.floor(t/250)%2,slow=Math.sin(s*7);
+      u.time.value=s%1000;u.brake.value=brake?1:0;u.blink.value=blink?1:0;
+      if(chase)u.beacon.value.set(fast,1-fast);else u.beacon.value.set(Math.max(0,slow)**2,Math.max(0,-slow)**2);
       if(road&&road.motorCount.value<8){
         const i=road.motorCount.value++,motors=road.motorists.value,flash=road.signals.value;
         motors[4*i]=v.u;motors[4*i+1]=v.lane;
-        motors[4*i+2]=v.sign*(car.bus?1.34:.86);motors[4*i+3]=brake?1:0;
-        flash[2*i]=blink?1:0;flash[2*i+1]=bar.visible?(Math.floor(t/250)%2?1:-1):0;
+        motors[4*i+2]=v.sign*spec.half;motors[4*i+3]=brake?1:0;
+        flash[2*i]=blink?1:0;flash[2*i+1]=chase?(fast?1:-1):0;
       }
-      if(bar.visible)bar.children.forEach((lamp,i)=>{
-        lamp.material.emissive.copy(lamp.material.color).multiplyScalar(Math.floor(t/250)%2===i?3:.1);
-      });
     }
   };
-  // The taxi sign, siren bar and lettering have their own materials. Show one car and one bus with every part to
-  // the loading warm-up, so the first one on the street compiles nothing. Returns the call that parks them.
+  // Show one of each to the loading warm-up, so the first one on the street compiles and uploads nothing.
+  // Returns the call that parks them.
   drive.showcase=()=>{
-    const cars=[instance(false),instance(true)],drawn=[];
+    const cars=Object.keys(FLEET).map(take),drawn=[];
     for(const car of cars){
-      for(const part of [car.bar,car.taxi,car.patrol])if(part)part.visible=true;
       car.root.traverse(o=>{if(o.isMesh&&o.frustumCulled){o.frustumCulled=false;drawn.push(o);}});
       scene.add(car.root);
     }
     return ()=>{
       for(const o of drawn)o.frustumCulled=true;
-      for(const car of cars){scene.remove(car.root);car.variant=null;idle.push(car);}
+      cars.forEach(give);
     };
   };
   return drive;
