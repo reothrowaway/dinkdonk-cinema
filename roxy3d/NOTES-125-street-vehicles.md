@@ -13,3 +13,7 @@ current vehicles" (23 Dec). Branch `life/vehicles`, cut from `life/lobby-cart`.
   up-left (open back in view), the burger truck only down-right (hatch in view). `?specials=0` none, `?specials=1` only these. `__street` is the test read-out.
 - **Moves:** wheels, plow blade, salt spinner, amber lamps, bus doors, flags, fir tip, scarf, fairy lights, hatch steam, leaning scooter, bobbing small car; bulbs of the street slide
   over the windows; the cone and the snowman turn their face to the camera's side.
+- **Cost** (headless Edge, 2560x1440, uncapped, each frame finished with a pixel read, 6 s each in turn, GPU lock held): empty street 12.6-12.7 ms median, eight vehicles at once
+  12.8-13.0 ms: about 0.2-0.3 ms (2 %), 30-36 draw calls and about 64,000 triangles. The old models were not timed; by their files the same eight would have been about 390,000 triangles.
+  `vehicles.glb` is 2.24 MB (`extras.glb` was 1.07 MB, compressed). Not checked: OBS, 4K.
+- **Measured geometry** (`measure.py`): no part of the seventeen floats, all wheels stand at height 0, widest 0.63 to one side (the burger truck's open awning).
