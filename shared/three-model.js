@@ -1,4 +1,5 @@
 import {winterDetails} from './three-winter.js';
+import {cataclysm} from './three-cataclysm.js';
 import {lobbyLights,driftMaterial} from './three-lights.js';
 import {flightRig} from './three-flight.js';
 import {materialLibrary,retryAsset} from './three-materials.js';
@@ -906,6 +907,7 @@ export async function createThreeWorld({canvas,q,fail,art,shots,traffic,sirens,w
   // The lobby draws into HDR. Warming the screen variants instead makes
   // the first HDR draw link the same materials again, one at a time.
   if(!aud)prepare?.(lights);
+  const quake=lights&&q.get('cataclysm')!=='0'?cataclysm({lobbyRoot,lights}):null;
   const park=!aud&&q.get('carwarm')!=='0'?driveTraffic?.showcase?.():null;   // ?carwarm=0 = off
   if(!aud&&pass.warm)await pass.warm(scene,camera,lobbyRoot);
   else await renderer.compileAsync(scene,camera);
@@ -1096,7 +1098,7 @@ export async function createThreeWorld({canvas,q,fail,art,shots,traffic,sirens,w
     lights?.update(t,camera);
     // Both every frame: around the doorway a flight draws both rooms, from a camera that turns.
     const still=!!flight&&!flight.direction&&!flight.approach;
-    const front=still&&flight.part==='lobby'&&along(camera,axes.lobby),near=front&&cam.z>=.995,far=front&&!controls.manual&&cam.z<.6;
+    const front=still&&flight.part==='lobby'&&along(camera,axes.lobby),near=front&&cam.z>=.995&&!quake?.active,far=front&&!controls.manual&&cam.z<.6;
     if(!near)cuts.lobby?.set(false);
     cuts.city?.set(far);
     // snow.update runs below. Use this frame's weather weight, including the first frame of a fade.
@@ -1123,7 +1125,7 @@ export async function createThreeWorld({canvas,q,fail,art,shots,traffic,sirens,w
     pass(scene,camera,false,0,flight?.stops,approach?'A':'',ghost,approach?flight.toHall:0);
     snow.prepare(renderer,camera,pass.roomDepth);
   }
-  return {get trolley(){return trolley;},roomDepth:pass.roomDepth,groundHeight,subway:entrance?subway:null,lights,scene,lobbyRoot,audRoot,aud,housing,uniforms,setLights,flight,get textureBytes(){return library.textureBytes;},
+  return {quake,get trolley(){return trolley;},roomDepth:pass.roomDepth,groundHeight,subway:entrance?subway:null,lights,scene,lobbyRoot,audRoot,aud,housing,uniforms,setLights,flight,get textureBytes(){return library.textureBytes;},
     get ghost(){return ghost?pass.ghost:null;},
     get snowVisible(){return snow?.visible&&!flight?.inHall;},
     get blizzard(){return snow?.blizzard||0;},

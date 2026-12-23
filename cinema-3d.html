@@ -921,6 +921,10 @@
     new MutationObserver(sync).observe(flight,{attributes:true,attributeFilter:['style']});
     sync();
   }
+  // The cataclysm (queue 140): the server's clock, the same moment on every screen (shared/cataclysm.js)
+  let quake = null, quakeNow = null, quakeSaid = null, tremor = null;
+  import('./shared/cataclysm.js').then(m => { quake = window.__quake = m.clock(); tremor = m.tremor; quake.set(quakeSaid); }).catch(e => console.error('[cataclysm]', e));
+  const quakeSet = ev => { quakeSaid = ev; quake?.set(ev); };
   const drawActors = [];
   function drawWorld(t) {
     if (!glWorld || glFailed || glFlying || threeWorld?.lost) return;
@@ -933,6 +937,8 @@
     try {
       const inHall = hall?.prepare(t);
       if (threeWorld.holdDraw) return;   // a full-screen overlay covers the room: keep it running, skip drawing it
+      quakeNow = quake?.now() || null;
+      threeWorld.quake?.step(quakeNow);
       threeWorld.draw(cam,scale,t);
       glDraws++;
       if (glDraws === 1 && loading && !q.has('loadingdemo')) {
@@ -8998,7 +9004,8 @@ void main() {
   Cinema.onRoom((ev) => {
     const key = String(ev.nick || '').toLowerCase();
     switch (ev.t) {
-      case 'snapshot': applySnapshot(ev); break;
+      case 'snapshot': quakeSet(ev.cataclysm && { ...ev.cataclysm, now: ev.now }); applySnapshot(ev); break;
+      case 'cataclysm': quakeSet(ev); break;
       case 'follow': if (!director.spot && !director.follow?.reedu) followSomeone(key); break;   // the room's director waits while the camera is on the poll (or a reeducation)
       case 'reeducate': reeducate(key, typeof ev.to === 'string' ? ev.to : null); break;   // the panel's Reeducate, on every screen
       case 'peek': startPeek(String(ev.spot || '')); break;   // the room's director: a look at something, max 7 s

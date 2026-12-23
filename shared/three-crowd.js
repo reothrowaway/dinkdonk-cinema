@@ -69,6 +69,10 @@ export async function createLobbyWorld({room,art,world,lights,attach,held,grip,f
     uniform int words;   // a filter is on (three-looks.js): 1 leaves names and captions out, 2 draws only them
     uniform float blizzard;
     out float fog;
+    // the cataclysm (three-cataclysm.js): mains and red light where this card stands, the rift's glow on it
+    uniform vec4 quakePower;uniform vec3 quakeMix; // on, red, heat
+    uniform vec2 quakeRise; // height of the lava, seconds
+    flat out vec3 lit;
     flat out vec3 gain, offsetRGB;
     out vec2 sampleAt;
     flat out vec4 item;
@@ -105,6 +109,20 @@ export async function createLobbyWorld({room,art,world,lights,attach,held,grip,f
         // Snowstorm. The depth-tested streaks can still pass in front.
         if(layer.y>=2.5||layer.w!=0.)fog=blizzard*outside*.24;
       }
+      lit=vec3(1.);
+      if(quakeMix.x>0.&&layer.y>=0.){
+        vec3 p=anchor;
+        bool house=p.x>-.2&&p.x<13.2&&p.z>-.25&&p.z<9.1&&p.y<3.4;
+        float mains=p.y>3.42&&p.z<.4&&p.x>3.2?quakePower.x:p.z>8.72&&p.z<11.1&&p.x>-.25&&p.x<13.4?quakePower.z:house?quakePower.y:quakePower.w;
+        if(layer.y>2.5)lit=vec3(mains*.97+.03);          // printed and lit things of the room
+        else{
+          float front=house?1.:smoothstep(11.6,9.,p.z)*step(-.3,p.x)*step(p.x,13.6);
+          vec3 dark=vec3(.20,.25,.40)*(house?.72:1.25)+quakeMix.y*front*mix(vec3(.42,.06,.05),vec3(.86,.21,.18),house?1.:.6);
+          float d=abs(p.z-12.),rise=clamp((quakeRise.x+2.)*.5,0.,1.);
+          dark+=quakeMix.z*vec3(1.,.36,.09)*exp(-max(0.,d-1.3)*.62)*mix(.38,.85,rise)*(.93+.07*sin(quakeRise.y*6.+p.x*2.))*(house?.3:1.);
+          lit=mix(dark,vec3(1.),mains);
+        }
+      }
       if(words>0&&(layer.y<0.||layer.w==2.||(layer.y>2.5&&layer.x>8.))!=(words==2))gl_Position=vec4(2.,2.,2.,1.);
     }`);
   const units=[2,3,4,5,6,7,8,9];
@@ -119,7 +137,7 @@ export async function createLobbyWorld({room,art,world,lights,attach,held,grip,f
     uniform highp sampler2D ghostDepth;
     uniform float ghostAmount;
     flat in vec4 item;
-    flat in vec3 gain, offsetRGB;
+    flat in vec3 gain, offsetRGB, lit;
     out vec4 color;
     vec4 scenery(int slot,vec2 uv){
       ${units.map((_,i)=>'if(slot=='+i+')return texture(moving['+i+'],uv);').join('\n      ')}
@@ -155,6 +173,7 @@ export async function createLobbyWorld({room,art,world,lights,attach,held,grip,f
       if(c.a*item.z<.002)discard;
       if(weatherDepth&&(item.y>${units.length+2.5}||c.a*item.z<.36))discard;
       if(probe&&(c.a*item.z<.4||abs(corner.x-.5)>.15||abs(corner.y-.68)>.16))discard;
+      if(item.y>=0.)c.rgb*=lit;
       if(item.y>${units.length+2.5})c.a=0.;
       color=c*item.z;
       color.rgb=mix(color.rgb*exposure,vec3(.23,.32,.46)*color.a,fog);
@@ -173,7 +192,7 @@ export async function createLobbyWorld({room,art,world,lights,attach,held,grip,f
   const up=loc('up'),lens=loc('lens'),vp=loc('viewProjection'),right=loc('right');
   gl.uniform1i(loc('faces'),0);gl.uniform1i(loc('props'),1);
   gl.uniform1iv(loc('moving[0]'),units);
-  const travelling=loc('travelling'),exposure=loc('exposure'),blizzard=loc('blizzard');
+  const travelling=loc('travelling'),exposure=loc('exposure'),blizzard=loc('blizzard'),quakePower=loc('quakePower'),quakeMix=loc('quakeMix'),quakeRise=loc('quakeRise');
   const ghostAmount=loc('ghostAmount'),GHOST_UNIT=10;
   gl.uniform1i(loc('ghostDepth'),GHOST_UNIT);
   let seatAtlas;
@@ -780,6 +799,9 @@ export async function createLobbyWorld({room,art,world,lights,attach,held,grip,f
     stubScale=away||controls.manual ? 1 : 1-.22*T.MathUtils.smoothstep(cam.z,1.35,2.4);
     gl.uniform1i(travelling,away);
     gl.uniform1f(blizzard,hall?0:room.blizzard);
+    {const q=!hall&&room.quake?.active&&room.lights.uniforms;
+    if(q){gl.uniform4fv(quakePower,q.quakePower.value.toArray());gl.uniform3f(quakeMix,1,q.quakeRed.value,q.quakeHeat.value.x);gl.uniform2f(quakeRise,q.quakeHeat.value.y,q.quakeTime.value);}
+    else gl.uniform3f(quakeMix,0,0,0);}
     gl.uniform1f(exposure,away?Math.min(1,2**route.stops):1);
     if(!hall)repack(actors,cam);
     if(away&&!room.hall){

@@ -186,6 +186,7 @@ function createRoom({ file = null, layoutFile = null, emoteNames = () => new Set
         trimAway();
       }
       if (s.settings && typeof s.settings === 'object') Object.assign(state.settings, s.settings);
+      if (Number.isFinite(s.cataclysm?.at)) state.cataclysm = { at: s.cataclysm.at, repair: Number(s.cataclysm.repair) || 0 };
       for (const p of PAGES) {
         const src = s.pages[p];
         if (!src) continue;
@@ -205,6 +206,21 @@ function createRoom({ file = null, layoutFile = null, emoteNames = () => new Set
   const discussion = createDesk(emitShow);
   const publicShow = () => ({...state.pages.auditorium.show, discussion:discussion.projector()});
 
+  // The cataclysm (queue 140): when it began and when Repair was pressed, for both rooms (shared/cataclysm.js works out the rest)
+  const REPAIRED_MS = 7000;
+  function quake() {
+    const c = state.cataclysm;
+    if (c?.repair && Date.now() - c.repair > REPAIRED_MS) delete state.cataclysm;
+    return state.cataclysm ? { ...state.cataclysm } : null;
+  }
+  function setQuake(on) {
+    const c = quake();
+    if (on) { if (c && !c.repair) return; state.cataclysm = { at: Date.now() + 1200, repair: 0 }; }   // (a moment for every screen to hear of it)
+    else { if (!c || c.repair) return; c.repair = Date.now(); state.cataclysm = c; }
+    for (const page of PAGES) emit(page, { t: 'cataclysm', ...state.cataclysm, now: Date.now() });
+    log(`room: cataclysm ${on ? 'begins' : 'repaired'}`);
+  }
+
   // ---------- sending ----------
   function emit(page, ev) {
     const line = JSON.stringify({ page, ...ev });
@@ -220,7 +236,7 @@ function createRoom({ file = null, layoutFile = null, emoteNames = () => new Set
       director: { on: d.on, every: d.every, zoom: d.zoom, wantNext: d.wantNext },
       show: page === 'auditorium' ? publicShow() : undefined,   // (fullAt in server time: see now)
       reentryPasses: page === 'auditorium' || undefined,
-      settings: { tag: state.settings.tag || null }, lead: lead[page] };
+      cataclysm: quake(), settings: { tag: state.settings.tag || null }, lead: lead[page] };
   }
 
   function electLead(page) {
@@ -673,6 +689,7 @@ function createRoom({ file = null, layoutFile = null, emoteNames = () => new Set
       case 'every': { const v = num(c.value, 30, 1800); if (v != null) d.every = v; break; }
       case 'zoom': { const v = num(c.value, 1.2, 3); if (v != null) d.zoom = v; break; }
       case 'next': d.wantNext = true; break;
+      case 'cataclysm': setQuake(!!c.on); break;
       case 'wide':
         d.wantNext = false;
         // off the cinema screen too (Film's push in, or Push to the screen): otherwise it counted as held and no one was followed
@@ -927,7 +944,7 @@ function createRoom({ file = null, layoutFile = null, emoteNames = () => new Set
 
   function summary(withQuestions = false) {
     const A = state.pages.auditorium;
-    return { tag: state.settings.tag || null, fromPanel: !!state.settings.fromPanel,
+    return { tag: state.settings.tag || null, fromPanel: !!state.settings.fromPanel, cataclysm: quake(),
       lobby: { people: state.pages.lobby.roster.length, screens: subs.lobby.size },
       auditorium: { seated: A.roster.filter((e) => e.seat).length, incoming: A.roster.filter((e) => e.hold).length, held: A.roster.filter(e => e.seat && e.steppedOut).length, waiting: A.roster.filter((e) => !e.seat).length,
         seats: getSeats()?.length || 0, screens: subs.auditorium.size, show: publicShow(),

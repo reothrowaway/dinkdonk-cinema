@@ -507,6 +507,7 @@ export function materialLibrary(renderer,glbUrl){
            }
           #endif
           vec3 color=decodeMap(albedo,albedoUV);
+          ${lights?'quakeDye=color;':''}
           #ifdef PRINTED
             #ifdef FINISH_billboard
              if(min(inkUV.x,1.-inkUV.x)<.009)discard;
@@ -1044,6 +1045,7 @@ export function materialLibrary(renderer,glbUrl){
           #elif defined(LINKED_LOBBY) && defined(FINISH_sculpt)
            if(blizzard>0.&&site.z>5.9)rgb=carved(rgb,site,.095);
           #endif
+          ${lights?'if(quake>0.){rgb=quakeLight(rgb,quakeDye,site,parallelView);bloomMask*=quakePower.y;}':''}
           gl_FragColor=vec4(rgb,alpha);
           // Pack an emission mask in the unused HDR range of opaque samples.
           // Blended materials retain their coverage. The display pass consumes

@@ -1,5 +1,6 @@
 import * as T from 'three';
 import {livingWindows} from './three-windows.js';
+import {quakeUniforms,quakeShader} from './three-cataclysm.js';
 
 // Only the linked winter lobby has these fixtures. Keep the simulation's
 // original clocks and switches, including spontaneous dips and dance beats.
@@ -143,7 +144,7 @@ export function lobbyLights(root,q,art){
   const uniforms={rimSpill:{value:rimSpill},parallelView:{value:1},
     motorists:{value:new Float32Array(32)},signals:{value:new Float32Array(16)},motorCount:{value:0},
     nightLevel:{value:levels[night]},windows:{value:windows},posters:{value:posters},
-    bulbs:{value:bulbs},claw:{value:claw},props:{value:props},dips:{value:dips},raised:{value:0}};
+    bulbs:{value:bulbs},claw:{value:claw},props:{value:props},dips:{value:dips},raised:{value:0},...quakeUniforms()};
   const sky=q.get('sky')!=='0';
   let left,right;
   function mount(split){
@@ -208,6 +209,7 @@ export function lobbyLights(root,q,art){
 }
 
 export const nightShader=`
+ ${quakeShader}
  uniform float nightLevel,fixture,parallelView;
  uniform vec2 rimSpill;
  float canopyReturn(float x){
@@ -766,6 +768,7 @@ export function driftMaterial(lights){
           vec3 fresh=mix(vec3(.098,.18,.38),vec3(1.66,1.98,2.65),key*cap);
           color=mix(color,ao*dust*fresh+.04*color,blizzard);
         }
+        if(quake>0.)color=quakeLight(color,clump?vec3(.16,.15,.15)*ao:mix(vec3(.62,.66,.74),vec3(.16,.12,.09),.85*dirt)*ao,p,parallelView);
         gl_FragColor=vec4(color,1.);
         #include <tonemapping_fragment>
         #include <colorspace_fragment>

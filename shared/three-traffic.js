@@ -3,6 +3,7 @@
 // vertex carries its color and a kind (paint, chrome, lamp, bulb...), so a vehicle is one draw for the body and one for each
 // part that moves (axles, blade, doors).
 import * as T from 'three';
+import {quakeShader,quakeUniforms} from './three-cataclysm.js';
 
 // kinds, in the order of kit.py: 0 matte 1 paint 2 chrome 3 glass 4 snow 5 headlamp 6 tail 7 indicator 8 9 beacons 10 warm sign
 // 11 fairy bulb 12 satin 13 flag 14 fir 15 lit goods 16 the car's own color 17 lit cabin window 18 bright color
@@ -45,7 +46,7 @@ const vertexShader=`
     gl_Position=projectionMatrix*viewMatrix*at;
   }`;
 // The lit cinema front, the shops and the street lamp reach the bodywork by where the vehicle is, and slide over it as it passes.
-const fragmentShader=`
+const fragmentShader=quakeShader+`
   varying vec3 site,facing,offset,shade3,glow;
   varying float coat,mirrored;
   flat varying float kind;
@@ -90,6 +91,7 @@ const fragmentShader=`
       surface+=warm*bulbs*(.30+.34*gate+.24*shop+.3*pole)*(1.-top);
     }
     float peak=max(glow.r,max(glow.g,glow.b));
+    if(quake>0.)surface=quakeLight(surface,shade3*.85+.02,site,parallelView);
     gl_FragColor=vec4(surface+glow,1.+smoothstep(2.,3.,peak));
   }`;
 
@@ -109,7 +111,7 @@ export function vehicles(scene,models,traffic,sirens,groundHeight,lights){
     root.name='Car '+name;   // (three-cut.js leaves parts called Car alone)
     const mat=new T.ShaderMaterial({name:'vehicle',side:T.DoubleSide,vertexShader,fragmentShader,uniforms:{
       time:{value:0},brake:{value:0},blink:{value:0},beacon:{value:new T.Vector2()},livery:{value:linear(0x953644)},tall:{value:spec.tall},
-      parallelView:road?.parallelView||{value:1}}});
+      parallelView:road?.parallelView||{value:1},...(road?Object.fromEntries(Object.keys(quakeUniforms()).map(k=>[k,road[k]])):quakeUniforms())}});
     mat.forceSinglePass=true;
     car.uniforms=mat.uniforms;
     car.axles=[];

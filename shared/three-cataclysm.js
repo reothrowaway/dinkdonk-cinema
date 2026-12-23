@@ -1,0 +1,126 @@
+// The cataclysm in 3D (queue 140; plan: roxy3d/BRIEF-140-cataclysm-build.md). shared/cataclysm.js is the clock.
+// While no event runs nothing here is drawn, and every surface keeps its own light (quake = 0).
+import * as T from 'three';
+
+// ---------- light ----------
+// One set of values shared by every surface of the lobby (three-lights.js), the vehicles and the event's own models.
+export const quakeUniforms=()=>({
+  quake:{value:0},                              // 0 = off, 1 = the event owns the light
+  quakePower:{value:new T.Vector4(1,1,1,1)},    // mains: roof sign, house, front (glass, marquee, garlands), neighbors and street
+  quakeRed:{value:0},quakeHeat:{value:new T.Vector2()},   // red lamps; the rift's glow, and how high the lava stands (world y)
+  quakeTime:{value:0}
+});
+export const LAMPS=[[2.35,2.02,.16],[6.62,1.98,.16],[10.02,1.98,.16],[12.72,2.02,.16],[.16,2.02,1.3],[.16,1.62,5.5],[3.02,1.7,6.2]];
+export const quakeShader=`
+ uniform float quake,quakeRed,quakeTime;
+ uniform vec2 quakeHeat;
+ uniform vec4 quakePower;
+ vec3 quakeDye=vec3(.3);
+ // How much of the mains reaches this spot, by section.
+ float quakeMains(vec3 p){
+   if(p.y>3.42&&p.z<.4&&p.x>3.2)return quakePower.x;
+   if(p.z>8.72&&p.z<11.1&&p.x>-.25&&p.x<13.4)return quakePower.z;
+   if(p.x>-.2&&p.x<13.2&&p.z>-.25&&p.z<9.1)return quakePower.y;
+   return quakePower.w;
+ }
+ // Distance on the ground to the middle line of the rift.
+ float quakeRift(vec2 p){
+   vec2 a=vec2(-12.,11.75),b=vec2(13.4,12.2),d=b-a;
+   return length(p-a-d*clamp(dot(p-a,d)/dot(d,d),0.,1.));
+ }
+ vec3 quakeAmbient(vec3 p,vec3 n,vec3 dye){
+   bool inside=p.x>0.&&p.x<13.05&&p.z>.0&&p.z<9.&&p.y<3.2;
+   float up=max(0.,n.y);
+   // moonlit snow clouds; inside only what falls in from above
+   vec3 light=vec3(.036,.057,.118)*(.34+.66*up)*(inside?.42:1.);
+   // red emergency lamps: a hot pool on the wall under each, a thin red everywhere else in the house
+   if(quakeRed>0.&&p.x>-.3&&p.x<13.6&&p.z>-.3&&p.z<11.4&&p.y<3.4){
+     vec3 sum=vec3(0.);
+     for(int i=0;i<${LAMPS.length};i++){
+       vec3 at=i==0?vec3(${LAMPS[0].map(v=>v.toFixed(2))}):${LAMPS.slice(1).map((l,i)=>`i==${i+1}?vec3(${l.map(v=>v.toFixed(2))})`).join(':')}:vec3(0.);
+       vec3 d=at+vec3(i>3?.22:0.,-.02,i>3?0.:.22)-p;
+       float r=dot(d,d),face=.34+.66*max(0.,dot(n,normalize(d)));
+       sum+=face*(1.15/(1.+2.1*r)+.10/(1.+.12*r))*(i==5||i==6?.6:1.);
+     }
+     float room=inside?1.:smoothstep(11.4,8.9,p.z)*.55;
+     light+=quakeRed*room*(sum*vec3(1.55,.105,.062)+vec3(.085,.008,.008));
+   }
+   // the rift: from below and from the side, stronger the higher the lava stands
+   if(quakeHeat.x>0.){
+     float d=quakeRift(p.xz),rise=clamp((quakeHeat.y+2.)*.5,0.,1.);
+     float side=.30+.70*max(0.,dot(n,normalize(vec3(0.,.25-min(p.y,.6),12.-p.z))));
+     float reach=exp(-max(0.,d-1.25)*mix(1.15,.52,rise))*exp(-max(0.,p.y)*mix(.75,.42,rise));
+     float flick=.86+.09*sin(quakeTime*5.1+p.x*1.7)+.05*sin(quakeTime*11.3+p.x*.6+p.z);
+     float blocked=inside?.42:1.;
+     light+=vec3(1.55,.40,.055)*quakeHeat.x*reach*side*flick*blocked*mix(.62,1.5,rise);
+   }
+   return dye*light;
+ }
+ vec3 quakeLight(vec3 lit,vec3 dye,vec3 p,float ortho){
+   vec3 n=cross(dFdx(p),dFdy(p));
+   n=dot(n,n)>1.e-16?normalize(n):vec3(0.,1.,0.);
+   float mains=quakeMains(p);
+   // Snow and pale surfaces must not turn gray-black: use at least a little of the baked picture's own color.
+   vec3 own=max(dye,lit*.22);
+   return lit*mains+quakeAmbient(p,n,min(own,vec3(.9)))*(1.-.72*mains);
+ }
+`;
+
+// Small parts with a shader of their own (halos, lamps, ice, powder, searchlights): the same light, added around their code.
+function follow(root,u){
+  const keys=Object.keys(quakeUniforms()),plain=[],done=new Set();
+  root.traverse(o=>{
+    if(!o.isMesh&&!o.isPoints)return;
+    for(const m of [o.material].flat()){
+      if(!m||done.has(m)||m.uniforms?.quake)continue;
+      done.add(m);
+      if(m.isMeshBasicMaterial){plain.push([m,m.color.clone(),o]);continue;}
+      if(!m.isShaderMaterial||!/void main\(\)\s*\{/.test(m.vertexShader)||!/void main\(\)\s*\{/.test(m.fragmentShader))continue;
+      for(const k of keys)m.uniforms[k]=u[k];
+      const beam=m.blending===T.AdditiveBlending;
+      m.vertexShader=m.vertexShader.replace(/void main\(\)\s*\{/,'varying vec3 quakeAt;\nvoid quakeBody(){')+`
+        void main(){
+          quakeBody();
+          vec4 at=vec4(position,1.);
+          #ifdef USE_INSTANCING
+            at=instanceMatrix*at;
+          #endif
+          quakeAt=(modelMatrix*at).xyz;
+        }`;
+      m.fragmentShader=quakeShader+m.fragmentShader.replace(/void main\(\)\s*\{/,'varying vec3 quakeAt;\nvoid quakeBody(){')+`
+        void main(){
+          quakeBody();
+          if(quake>0.){
+            float mains=quakeMains(quakeAt);
+            ${beam?'gl_FragColor.rgb*=mains;':`
+            bool lamp=max(gl_FragColor.r,max(gl_FragColor.g,gl_FragColor.b))>1.6||gl_FragColor.a>1.;
+            gl_FragColor.rgb=lamp?gl_FragColor.rgb*mains+vec3(.02):quakeLight(gl_FragColor.rgb,min(gl_FragColor.rgb*1.5,vec3(.85)),quakeAt,1.);`}
+            ${m.transparent?(beam?'':'if(max(gl_FragColor.r,gl_FragColor.g)>1.)gl_FragColor.a*=mains;'):'gl_FragColor.a=1.+(gl_FragColor.a-1.)*mains;'}
+          }
+        }`;
+      m.needsUpdate=true;
+    }
+  });
+  return plain;
+}
+
+export function cataclysm({lobbyRoot,lights}){
+  const u=lights.uniforms;
+  const plain=follow(lobbyRoot,u);
+  let on=false;
+  return {
+    get active(){return on;},
+    // m: the clock's moment, or null
+    step(m){
+      if(!!m!==on&&!m)for(const [mat,color] of plain)mat.color.copy(color);
+      on=!!m;
+      u.quake.value=on?1:0;
+      if(!on)return;
+      u.quakePower.value.fromArray(m.power);
+      u.quakeRed.value=m.red;
+      u.quakeHeat.value.set(m.heat,-1.9+2*m.lava);
+      u.quakeTime.value=m.t%1000;
+      for(const [mat,color] of plain)mat.color.copy(color).multiplyScalar(.05+.95*m.power[3]);
+    }
+  };
+}
