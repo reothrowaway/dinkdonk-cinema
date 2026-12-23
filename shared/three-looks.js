@@ -174,7 +174,13 @@ const POCKET = shader(`
     float k = luma(c), cut = length(vec2(luma(soft(mid + vec2(4., 0.), 1.)) - luma(soft(mid - vec2(4., 0.), 1.)), luma(soft(mid + vec2(0., 4.), 1.)) - luma(soft(mid - vec2(0., 4.), 1.))));
     float y = .5 * k + .5 * v, man = y > .47 ? 3. : y > .27 ? 2. : y > .14 ? 1. : 0.;
     man = max(0., man - step(.46, cut));
-    float q = m > .5 ? man : near > .5 ? 0. : room;
+    gl_FragColor = vec4((m > .5 ? man : near > .5 ? 0. : room) / 3., 0., 0., 1.);
+  }`);
+// (one shade for each cell of 4 x 4 stage pixels: worked out once per cell, 23 Dec 2026, not once per screen pixel)
+const CELLS = shader(`
+  void main() {
+    vec2 s = STAGE;
+    float q = 3. * texelFetch(buf, ivec2(int(s.x / 4.), 269 - int(s.y / 4.)), 0).r;
     vec3 o = q < .5 ? vec3(.043, .125, .075) : q < 1.5 ? vec3(.153, .345, .192) : q < 2.5 ? vec3(.498, .659, .235) : vec3(.800, .878, .420);
     vec2 f = abs(fract(s / 4.) - .5);
     o *= 1. - .16 * step(.38, max(f.x, f.y));
@@ -450,7 +456,10 @@ export function makeLooks({ renderer, roomDepth, uniforms: house }) {
     },
     comic: () => { const end = pass(last(COMIC)); return { parts: [[end]], draw: () => draw(end) }; },
     heat: () => { const end = pass(last(HEAT)); return { parts: [[end]], draw: () => draw(end) }; },
-    pocket: () => { const end = pass(last(POCKET)); return { parts: [[end]], draw: () => draw(end) }; },
+    pocket: () => {
+      const cells = pass(POCKET), end = pass(last(CELLS)), A = target(480, 270);
+      return { parts: [[cells, A], [end]], targets: [A], draw() { draw(cells, A); U.buf.value = A.texture; draw(end); } };
+    },
     rave: () => {
       const trail = pass(TRAIL), end = pass(last(RAVE)); let A = target(960, 540), B = target(960, 540);
       return { parts: [[trail, A], [end]], targets: [A, B], draw() {
