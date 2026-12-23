@@ -6828,4 +6828,7 @@ screen door 1. He saw a drawing first, then said "You can start", and picked opt
 - Checked with real chat: 70 minutes of room changes, filters and film phases without a reload (life, before the vehicles were added); 100 s of only specials, all twelve, no jam, no errors.
   A soak test found a crash (a janny without a free spot beside the cart reloaded the page): fixed. Astra jobs 120, 122, 124 (life) and 126 (vehicles): PASS WITH FIXES each,
   points done; the last vehicle fixes (flutter, scarf, bus sign) were checked by Claude on stills only. No part of a vehicle floats (measured).
-@@SHIP@@
+- Cost at 2560x1440, average GPU time per frame, main 9acb8dc1 against the life branch, two rounds each (performance session, Brief 123): lobby in Snow 9.1 / 9.0 against 9.3 / 9.2 ms, in Blizzard
+  10.1 / 10.4 against 10.1 / 10.0, auditorium 5.1 / 5.0 against 4.8 / 5.4. Eight vehicles at once: about 0.2-0.3 ms more (measured apart).
+- Shipped: main c4861af5 (backups/life-vehicles-23dec2026/), hosted deployed and all 1,766 files match by SHA-256, zip rebuilt (sha256 cc26b23833673e91...) and run from a fresh
+  extraction, both rooms and the flight. Not tested: OBS, 4K, page CPU.
