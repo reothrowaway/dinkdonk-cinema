@@ -355,21 +355,9 @@ function wheelPowder(uniforms){
 }
 
 
-// One eight-second lull per 66 s, offset by up to 12 s either way.
-// Vary the phase quadratically to avoid a beat. Use the same clock as
-// Snowstorm so joining or interrupting a fade never restarts the wind.
-function snowGust(t,blizzard){
-  let gust=0;
-  if(blizzard){
-    const seconds=t*.001,slot=Math.floor(seconds/66);
-    const center=slot*66+33+12*Math.sin(1.7*slot*slot);
-    // Gust .84 to 1 gives wind 5.224 to 5.8, easing for 4 s each way.
-    gust=.84+.16*T.MathUtils.smoothstep(Math.abs(seconds-center),0,4);
-    if(blizzard===1)return gust;
-  }
-  const storm=.5+.32*Math.sin(t*.0017)+.18*Math.sin(t*.0039);
-  return blizzard?storm+(gust-storm)*blizzard:storm;
-}
+// One steady wind per weather (owner, 23 Dec 2026: "i still don't like how the blizzard and snowstorm snow kinda fluctuates
+// in speed"): Snowstorm 4.0, Blizzard 5.8, its old top. Only a change of weather moves it, over the fade.
+const snowGust=blizzard=>.5+.5*blizzard;
 
 export function snowfall(weather,root,lights){
   // Composite the outdoor air behind the cards. Physical flakes follow
@@ -502,22 +490,22 @@ export function snowfall(weather,root,lights){
         p.xz=mod((p.xz+vec2(10.,9.))*span/vec2(30.,26.)+
                  1.48*wind*speed*vec2(1.,-slope),span)-vec2(10.,9.);
         p.y=mod(1.51*p.y-time*(.76+size*.45),10.57);
-        // A fast front overtakes the flakes. A shorter rolling wave
-        // turns them up and down in pockets at different depths.
-        // Differentiate both offsets so the blur follows the actual path.
+        // A rolling wave turns the streaks up and down in pockets at
+        // different depths. It hardly pushes them along their way: a
+        // front that did made whole areas speed up and slow down.
+        // Differentiate the offset so the blur follows the actual path.
         float along=p.x-p.z;
-        float frontPhase=.10*along-.64*wind+.13*p.y;
         float curlPhase=.69*along+.8*(p.x+p.z)+1.4*p.y-.51*wind;
-        vec2 s=sin(vec2(frontPhase,curlPhase)),c=cos(vec2(frontPhase,curlPhase));
-        float surge=smoothstep(.32,1.,c.x);
+        float s=sin(curlPhase),c=cos(curlPhase);
+        // Some streaks are longer and brighter, each for good.
+        float surge=smoothstep(.32,1.,cos(6.2832*fract(origin.x*2.713+origin.z*5.171)));
         vec3 flow=vec3(1.,0.,-slope);
         vec3 velocity=1.48*speed*rates.x*flow;
         velocity.y=-rates.y*(.76+size*.45);
         float advance=velocity.x-velocity.z;
-        float frontRate=.10*advance-.64*rates.x+.13*velocity.y;
         float curlRate=.69*advance+.8*(velocity.x+velocity.z)+1.4*velocity.y-.51*rates.x;
-        p+=flow*(-1.45*s.x+.19*c.y)+vec3(.11,.38,.11)*s.y;
-        velocity+=flow*(-1.45*c.x*frontRate-.19*s.y*curlRate)+vec3(.11,.38,.11)*c.y*curlRate;
+        p+=flow*.03*c+vec3(.05,.26,.05)*s;
+        velocity+=(vec3(.05,.26,.05)*c-flow*.03*s)*curlRate;
         float outside=max(max(-p.x-.2,p.x-13.2),max(-p.z-.2,p.z-9.14));
         if(outside<=0.){
           gl_Position=vec4(2.,2.,2.,1.);return;
@@ -537,7 +525,7 @@ export function snowfall(weather,root,lights){
         st=uv*2.-1.;
         v.xy+=dir*position.x*lengthwise+vec2(-dir.y,dir.x)*position.y*width;
         gl_Position=projectionMatrix*v;
-        float sheet=sin(2.1*p.y+1.6*(p.x+p.z)+.37*wind+sin(p.z+wind));
+        float sheet=sin(2.1*origin.y+1.6*(origin.x+origin.z)+sin(origin.z));   // thicker and thinner patches travel with the wind
         // Thin the foreground above the front walk so the cutaway
         // remains clear. Do not mask flakes by the floor behind them.
         float front=smoothstep(-5.,-.2,p.x)*smoothstep(8.9,9.3,p.z);
@@ -710,7 +698,7 @@ export function snowfall(weather,root,lights){
     haze.visible=flakes.visible&&w[3]*outside>blizzard;
     if(!flakes.visible)return;
     // Blend by weather alone. Crossing the glass fades visibility, not speed.
-    const gust=snowGust(t,w[6]);
+    const gust=snowGust(w[6]||0);
     flakes.visible=blizzard<1;
     geo.setDrawRange(0,w[3]>0?count*2:count);
     uniforms.weights.value.fromArray(w);
