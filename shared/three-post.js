@@ -367,12 +367,12 @@ export function roomPass(renderer,agx=null,lights=null){
   again.add(new T.Mesh(new T.PlaneGeometry(2,2),copy));
   let warmed=false,same=0,keptAt=0,picture=null,was=[],length=0;
   // Everything the room is drawn from, compared with the frame before.
-  // It doesn't see a prop animated by a uniform of its own or by rewritten vertices: whoever adds one to the hall passes its
-  // value in through `values`, or it moves only once every five seconds.
+  // Not seen: values kept in arrays or matrices of a material's own, and rewritten vertices. A hall prop that moves by
+  // one of those passes it in through `values`, or it moves only once every five seconds.
   function unchanged(root,camera,values){
     const {width,height}=renderer.domElement;
     let n=0,equal=true;
-    const put=v=>{if(was[n]!==v){was[n]=v;equal=false;}n++;};
+    const put=v=>{if(!Object.is(was[n],v)){was[n]=v;equal=false;}n++;};
     put(width);put(height);
     for(const v of values)put(v);
     for(const m of [camera.projectionMatrix,camera.matrixWorld])for(const v of m.elements)put(v);
@@ -388,7 +388,17 @@ export function roomPass(renderer,agx=null,lights=null){
     if(n!==length){length=n;equal=false;}
     return equal;
   }
-  function material(m,put){put(m.id);put(m.version);put(m.visible);put(m.opacity);put(m.map?.version);}
+  // The material with everything its shader reads: textures by number and version, plain values and vectors as they are.
+  function material(m,put){
+    put(m.id);put(m.version);put(m.visible);put(m.opacity);put(m.map?.version);
+    for(const k in m.uniforms){
+      const v=m.uniforms[k].value;
+      if(v?.isTexture){put(v.id);put(v.version);}
+      else if(v===null||typeof v!=='object')put(v);
+      else if(v.x!==undefined){put(v.x);put(v.y);put(v.z);put(v.w);}
+      else if(v.r!==undefined){put(v.r);put(v.g);put(v.b);}
+    }
+  }
   draw.still=(root,values,scene,camera,...rest)=>{
     if(!stillOn){draw(scene,camera,...rest);return;}
     if(!warmed){warmed=true;renderer.compileAsync(again,flat).catch(()=>{});}
