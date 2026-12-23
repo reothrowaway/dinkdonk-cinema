@@ -6843,7 +6843,8 @@ screen door 1. He saw a drawing first, then said "You can start", and picked opt
 - **Walking** (`cinema-3d.html` `faceWay`, `dodge`): looking towards the sidestep in one frame and the goal in the next made emotes flip. They keep looking where they are going, keep the side they
   chose, turn at most every 0.45 s. 58 s of real chat: 16 people, 59 turns, none back within 0.3 s.
 - **Glass** (`three-traffic.js`): the light spots were pinned to the street and jumped more than half a cell a frame. Now one row of bulbs that slides at 12 % of the vehicle's speed.
-- **Buddy** (`roxy3d/buddy138/buddy.py`, Blender 5.2.3, from the store's front, side and back photos): fur, fringe, cheeks, arms, heart; 160x192 picture, drawn 40x48. The item sheet
+- **Buddy** (`roxy3d/buddy138/buddy.py`, Blender 5.2.3, from the store's front, side and back photos): fur, fringe, cheeks, arms, heart; 160x192 picture, drawn 28x34 at the carrier's side. The item sheet
   (`three-crowd.js`) has two smaller copies now, so it doesn't shimmer in the wide shot.
 - **Crowd limit outside**: default 40 in `settings.js`, `room.js` and the page (14 before). A value saved in a panel still wins. The lobby's own cap of 40 people in all still thins arrivals.
+- Astra job 138 (`NOTES-138-review.md`): PASS WITH FIXES; snow, glass and walking yes, Buddy a third smaller and lower (done, checked by Claude).
 @@SHIP@@
