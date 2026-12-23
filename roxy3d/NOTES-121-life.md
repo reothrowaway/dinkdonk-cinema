@@ -15,10 +15,16 @@ nothing listened. The billboard pigeons had been hidden behind the building sinc
 | Lobby: the same cart in the corridor of the screen doors | `cartTrip`, `stepCart`; `three-props.js` `lobby` | `?cart=0` |
 | Lobby: breath, snow shaken off, snowballs/popcorn, waves, roof snow, alley arrivals, clerks at work, popcorn popping, sub celebration | "small life of the chatters", `three-crowd.js` `AIRBORNE` | `?small=0` |
 | Slips on the icy sidewalk (one every 1-2 min), shivers while standing in the cold | `stepIce`, `slipPose` | `?small=0` |
-| Hall: somebody misses a step on the stairs with popcorn (at most one every 40 s, lights up) | `mayTrip`, `stumble` | `?seats=0` |
 | Pigeons at the height of their perch, moving between billboards and roofs | `PERCHES`, `stepPigeons`, `three-scenery.js` | `?small=0` (movement), `?street2=0` |
 
 Test read-outs: `__smallLife`, `__lobbyCart`; in the hall's frame `__seatLife`, `__cart`. Test pages need `&relay=<host:port>`, or chat reactions don't fire.
 
 **After:** still area of the lobby 55 % -> 48 %. **Reviews:** code review (11 findings, all fixed), Astra jobs 120 and 122 (both PASS WITH FIXES, points taken; "livelier without overload: yes").
 **Open:** owner's OK; GPU cost not measured; OBS. (A real donation set off a celebration on 22 Dec.)
+
+**Taken out (23 Dec 2026):** a guest stumbling on the stairs with popcorn. Astra job 124: nobody can tell who it was, the spot is the busiest in the hall. Limiting it to
+open steps (four tries, stills) didn't help. The code is in commit e0b4db94.
+
+**Third review (job 124, `NOTES-124-life-review.md`):** PASS WITH FIXES. The slip in the lobby lies above the pavement now and starts only away from the snowbank, the
+entrance and a speech bubble.
+**Clean-up after Everyone leaves:** 145 s, like live (143 s). Longer times (165-210 s) came from a test tab in the background. The hall cart stays parked during it.

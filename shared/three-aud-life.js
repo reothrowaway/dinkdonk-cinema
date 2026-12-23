@@ -1982,7 +1982,7 @@
   const calm = (w) => !!w && walkers.get(w.key) === w && w.sitting && !!w.seat && !w.dozing && !w.out && !w.leaving && !w.jan && !w.usher && !w.crew && !w.reeducating;
   const tosses = [];
   let nextGesture = 0, nextToss = 0, nextStir = 0, cheerAt = -1e9;
-  const seatLife = window.__seatLife = { gestures: 0, stirs: 0, waves: [], whispers: 0, tosses: 0, trips: 0, tripOne() { const w = [...walkers.values()].find((x) => x.seen && !x.sitting && !x.jan && !x.usher && !x.out && x.pos[1] < 9); if (w) stumble(w); return w?.nick; },
+  const seatLife = window.__seatLife = { gestures: 0, stirs: 0, waves: [], whispers: 0, tosses: 0,
     throwOne() { const p = [...walkers.values()].filter(calm), a = p[0], b = p.at(-1); if (a && a !== b) toss(a, b); return [a?.nick, b?.nick]; } };   // test read-out
   function gesture(w, kind, ms, dir = 1, delay = 0) { w.act = { kind, at: performance.now() + delay, ms, dir }; seatLife.gestures++; }
   // the pose of a gesture, 0 at both ends
@@ -2024,32 +2024,6 @@
     if (r < 0.88) { SB.faceEmote(w.em, w.emName, -1); w.lookT = rand(1.2, 2.8); seatLife.gestures++; return; }
     gesture(w, 'shift', 1100);
   }
-  // Now and then somebody misses a step on the way up with their popcorn: down on one knee, the popcorn flies, the seats around them
-  // look; they get up and go on without it. At most one every 40 s, lights up only.
-  let nextTrip = 0;
-  function mayTrip(w) {
-    if (!SEATS_ON || w.tripped !== undefined || !w.seen || w.out || w.leaving || w.jan || w.usher || w.crew || w.late || dark()) return;
-    const now = performance.now();
-    if (now < nextTrip || !/popcorn/.test(w.item?.dataset.item || '') || preshowEvents?.playing?.()) return;
-    w.tripped = Math.random() < 0.3;
-    if (w.tripped) stumble(w);
-  }
-  function stumble(w) {
-    nextTrip = performance.now() + 40000;
-    w.fall = performance.now();
-    w.wait = 1.9;
-    w.item?.remove();
-    w.item = null;
-    seatLife.trips++;
-    tosses.push({ a: w, b: w, spill: [...w.pos], at: performance.now() + 120, ms: 900, turn: rand(0, 6), bits: Array.from({ length: 11 }, () => [rand(0, 0.08), rand(-46, 46), rand(-6, 16), rand(0.6, 1.5)]) });
-    setTimeout(() => { if (walkers.get(w.key) === w) floatAt(w, ['NOOO', 'MY POPCORN', '\u{1F37F}\u{1F480}'][Math.floor(Math.random() * 3)], '#ffe2a8', 24); }, 350);
-    let n = 0;
-    for (const o of walkers.values()) {
-      if (n >= 6 || !calm(o) || Math.hypot(o.pos[0] - w.pos[0], o.pos[1] - w.pos[1]) > 4.5) continue;
-      n++;
-      setTimeout(() => { if (calm(o) && walkers.get(w.key) === w) { lookAt(o, w, 2.4); o.bounce = 0.8; } }, 300 + n * 130);
-    }
-  }
   // Popcorn thrown from one guest to another: a few kernels in an arc, drawn with the cast (glBuildFast).
   function toss(a, b, back = false) {
     const far = Math.hypot(a.pos[0] - b.pos[0], a.pos[1] - b.pos[1]);
@@ -2072,19 +2046,6 @@
       if (p >= 1.12 || !f.a.g || !f.b.g) { tosses.splice(i, 1); continue; }
       const pic = glPic('kernel', 12, 12, (c) => { c.fillStyle = '#b98a3e'; for (const [x, y, r] of [[4.4, 4.6, 3.6], [7.8, 4.4, 3.4], [6, 7.8, 3.7]]) { c.beginPath(); c.arc(x, y, r, 0, 7); c.fill(); }
         c.fillStyle = '#fff4d2'; for (const [x, y, r] of [[4.4, 4.4, 2.8], [7.7, 4.2, 2.6], [6, 7.4, 2.9]]) { c.beginPath(); c.arc(x, y, r, 0, 7); c.fill(); } });
-      if (f.spill) {   // thrown up and out over the steps
-        const [x0, y0] = P(...f.spill);
-        for (const [n, [late, dx, dy, size]] of f.bits.entries()) {
-          const t = p - late;
-          if (t <= 0 || t >= 1) continue;
-          const s = glBox(pic, new DOMMatrix(), x0 + dx * t - 6 * size, y0 - 24 - 62 * size * 4 * t * (1 - t) + (24 + dy) * t - 6, 12 * size, 12 * size, `rotate(${(f.turn + t * 11 + n) * 57}deg)`, 0.5, 0.5, (px, py) => [px, py], { z: 1e5, alpha: Math.min(1, (1 - t) * 5), foreground: true });
-          if (!s) continue;
-          s.anchor = [...f.spill, x0, y0];
-          s.loose = true;
-          list.push({ zi: 1e6, out: [s] });
-        }
-        continue;
-      }
       const at = (w) => [w.g.x, w.g.y, w.emH * SIT_SCALE * 0.75];
       const [ax, ay, ah] = at(f.a), [bx, by, bh] = at(f.b);
       for (const [n, [late, dx, dy, size]] of f.bits.entries()) {
@@ -2165,7 +2126,6 @@
   }
   // a rush: up within two seconds of each other and out at a run
   function hurryOut(w) {
-    w.fall = 0;
     w.pace = rand(2, 2.7);
     w.rush = true;
     w.wait = w.sitting ? 0 : rand(0, 2);
@@ -3422,7 +3382,6 @@
         const len = Math.hypot(b[0] - a[0], b[1] - a[1], (b[2] - a[2]) / 60) || 0.01;
         const climbing = Math.abs(b[2] - a[2]) > 0.5;
         const want = dt * (climbing ? STAIR_SPEED : SPEED) * (w.pace || 1);
-        if (climbing) mayTrip(w);
         const travel = blockedAhead(w, want, ahead);
         w.heldNow = travel < want * 0.25;
         if (w.heldNow) { w.heldT = (w.heldT || 0) + dt; walkStats.held += dt; walkStats.longest = Math.max(walkStats.longest, w.heldT); } else w.heldT = 0;
@@ -3465,10 +3424,6 @@
     if (w.sitting && w.lookT > 0) {
       w.lookT = Math.max(0, w.lookT - dt);
       if (!w.lookT) SB.faceEmote(w.em, w.emName, 1);
-    }
-    if (w.fall) {   // down on one knee and up again (1.9 s)
-      const s = (performance.now() - w.fall) / 1000, k = Math.min(1, s / 0.18) * (1 - clamp((s - 1.25) / 0.5, 0, 1));
-      if (s > 1.9) w.fall = 0; else { tilt += 46 * k; lift = 0; sq = 1 - 0.12 * k; }
     }
     if (w.act) { const g = gesturePose(w); if (g) { lift += g.lift; tilt += g.tilt; sq *= g.sq; } }
     // dozing: leans over and sinks a little into the seat, breathing slowly
