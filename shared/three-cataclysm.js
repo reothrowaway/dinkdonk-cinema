@@ -55,7 +55,7 @@ export const quakeShader=`
        float r=dot(d,d),face=.34+.66*max(0.,dot(n,normalize(d)));
        sum+=face*(1.75/(1.+2.9*r)+.11/(1.+.20*r))*(i==5||i==6?.6:1.);
      }
-     float room=inside?1.:smoothstep(11.4,8.9,p.z)*.55;
+     float room=inside?1.:(1.-smoothstep(8.9,11.4,p.z))*.55;
      light+=quakeRed*room*(sum*vec3(1.60,.135,.085)+vec3(.052,.012,.011));
    }
    // the rift: from below and from the side, stronger the higher the lava stands
@@ -91,7 +91,8 @@ export const hallShader=`
  uniform vec4 quakePower;
  vec3 quakeDye=vec3(.3);
  vec3 hallAmbient(vec3 p,vec3 n,vec3 dye){
-   vec3 light=vec3(.062,.057,.068)*(.42+.58*max(0.,n.y));
+   // dark, but with every material's own color; the red stays close to its lamps
+   vec3 light=vec3(.205,.182,.180)*(.46+.34*max(0.,n.y)+.30*max(0.,dot(n,vec3(.55,.35,.75))));
    // the picture on the screen is the only white light left
    vec3 s=vec3(clamp(p.x,5.,13.8),clamp(p.y,1.4,6.2),0.)-p;float r=dot(s,s);
    if(p.z<15.)light+=vec3(.21,.23,.275)*max(.16,dot(n,normalize(s+vec3(0.,0.,-.001))))/(1.+.085*r);
@@ -99,11 +100,11 @@ export const hallShader=`
    for(int i=0;i<4;i++){
      vec3 at=i==0?vec3(.55,5.307,1.2):i==1?vec3(.55,5.402,5.65):i==2?vec3(.55,5.797,10.1):vec3(.55,5.988,13.7),d=at-p;
      d.y=sign(d.y)*max(0.,abs(d.y)-.4);
-     float q=dot(d,d);sum+=(.35+.65*max(0.,dot(n,normalize(d+1e-4))))*(1./(1.+3.1*q)+.24/(1.+.032*q));
+     float q=dot(d,d);sum+=(.35+.65*max(0.,dot(n,normalize(d+1e-4))))*(1.25/(1.+3.3*q)+.075/(1.+.07*q));
    }
    if(p.z>14.93){float a=min(abs(p.z-17.2),abs(p.z-19.3));sum=vec3(.18+.85*exp(-1.5*a*a-1.2*(p.y-1.8)*(p.y-1.8))+.30*exp(-.9*a*a)*step(p.y,.05));}
    vec2 door=vec2(p.z-1.65,p.y-2.1);sum+=.5*exp(-1.6*dot(door,door))*exp(-1.4*p.x)*step(p.z,14.9);
-   light+=quakeRed*sum*vec3(1.25,.070,.048);
+   light+=quakeRed*(sum*vec3(1.45,.095,.062)+vec3(.022,.003,.003));
    return dye*light;
  }
  vec3 hallLight(vec3 lit,vec3 dye,vec3 p){

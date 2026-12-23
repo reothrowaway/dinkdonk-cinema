@@ -346,7 +346,7 @@ export async function ruins({root,u,idle}){
   const lampGeo=new T.BufferGeometry();lampGeo.setAttribute('position',new T.Float32BufferAttribute(lampBox,3));lampGeo.setAttribute('at',new T.Float32BufferAttribute(lampSide,2));lampGeo.setAttribute('kind',new T.Float32BufferAttribute(lampAt,1));
   const lamps=new T.Mesh(lampGeo,new T.ShaderMaterial({uniforms,transparent:true,depthWrite:false,side:T.DoubleSide,blending:T.CustomBlending,blendSrc:T.OneFactor,blendDst:T.OneFactor,blendSrcAlpha:T.ZeroFactor,blendDstAlpha:T.OneFactor,
     vertexShader:'attribute vec2 at;attribute float kind;varying vec2 st;varying float k;void main(){st=at;k=kind;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}',
-    fragmentShader:'uniform float quakeRed;varying vec2 st;varying float k;void main(){float r=length(st);vec3 c=k<1.5?mix(vec3(3.,.11,.07),vec3(5.,.95,.62),smoothstep(.9,.1,length(st*vec2(.8,1.1)))):vec3(1.05,.045,.028)*pow(max(0.,1.-r),2.4);gl_FragColor=vec4(c*quakeRed,0.);}'}));
+    fragmentShader:'uniform float quakeRed;varying vec2 st;varying float k;void main(){float r=length(st);vec3 c=k<1.5?mix(vec3(3.,.11,.07),vec3(5.,.95,.62),(1.-smoothstep(.1,.9,length(st*vec2(.8,1.1))))):vec3(1.05,.045,.028)*pow(max(0.,1.-r),2.4);gl_FragColor=vec4(c*quakeRed,0.);}'}));
   lamps.name='Cataclysm lamps';lamps.frustumCulled=false;lamps.renderOrder=7;group.add(lamps);
   const shards=windows(uniforms);group.add(shards,groups.panes);
   pivot('poster0',5.60,1.50,.07);pivot('poster1',9.72,1.50,.07);pivot('poster2',12.0,1.50,.07);

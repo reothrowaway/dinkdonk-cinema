@@ -123,11 +123,11 @@ export async function hallRuins({root,idle}){
   for(const t of [8.2,18.4,30.3,36.3,41.2,46.7,55.2,66.2])for(let i=0;i<16;i++)put(span(.8,16.5),6.7,span(.5,14),t+rnd()*2,0,span(1.1,1.9),0,span(1.5,2.1),.10,span(.24,.42),1,t+3.4);
   for(let i=0;i<70;i++)put(span(.2,1.8),span(1.2,4.6),span(5.8,9.8),36.45+rnd()*.9,span(.4,2.3),span(-.42,.16),span(-.6,.5),span(2.4,4.6),span(.3,.5),span(1.1,2.2),0,39.2);
   for(let i=0;i<46;i++)put(span(1,16.4),span(.5,1.5),span(.5,4.6),span(37,42),span(-.10,.16),.03,span(-.05,.05),span(6,11),span(.7,1.),span(1.5,2.4),2,1e9);
-  const dust=soft(u,d,`float r=length(st),f=.6*qn(vec3(st*2.2+mine*31.,1.))+.4*qn(vec3(st*5.1+mine*7.,age*2.));float a=smoothstep(1.,.1,r+.5*(.5-f))*smoothstep(0.,.18,age)*(1.-age);
+  const dust=soft(u,d,`float r=length(st),f=.6*qn(vec3(st*2.2+mine*31.,1.))+.4*qn(vec3(st*5.1+mine*7.,age*2.));float a=(1.-smoothstep(.1,1.,r+.5*(.5-f)))*smoothstep(0.,.18,age)*(1.-age);
       vec3 c=vec3(.085,.078,.080)+vec3(.30,.20,.12)*quakePower.y+vec3(.115,.008,.006)*quakeRed*exp(-site.x*.16);
       gl_FragColor=vec4(c,a*(kind==1.?.34:kind==0.?.46:.085));`,'hall dust',8);
   // phone and flash lights: cones that the dust makes visible. The page says where (three-aud-life.js).
-  const MAX=28,bg=new T.InstancedBufferGeometry();bg.setAttribute('position',new T.Float32BufferAttribute([0,-1,0,1,-1,0,1,1,0,0,1,0],3));bg.setIndex([0,1,2,0,2,3]);
+  const MAX=44,bg=new T.InstancedBufferGeometry();bg.setAttribute('position',new T.Float32BufferAttribute([0,-1,0,1,-1,0,1,1,0,0,1,0],3));bg.setIndex([0,1,2,0,2,3]);
   const from=new T.InstancedBufferAttribute(new Float32Array(MAX*4),4),to=new T.InstancedBufferAttribute(new Float32Array(MAX*4),4);from.setUsage(T.DynamicDrawUsage);to.setUsage(T.DynamicDrawUsage);
   bg.setAttribute('from',from);bg.setAttribute('to',to);bg.instanceCount=0;
   const beams=new T.Mesh(bg,new T.ShaderMaterial({uniforms:u,transparent:true,depthWrite:false,blending:T.CustomBlending,blendSrc:T.OneFactor,blendDst:T.OneFactor,blendSrcAlpha:T.ZeroFactor,blendDstAlpha:T.OneFactor,side:T.DoubleSide,
@@ -135,7 +135,7 @@ export async function hallRuins({root,idle}){
       vec2 d=B.xy-A.xy,n=normalize(vec2(-d.y,d.x)+1e-5);vec4 p=mix(A,B,position.x);p.xy+=n*position.y*mix(.035,to.w,position.x);site=mix(a,b,position.x);gl_Position=projectionMatrix*p;}`,
     fragmentShader:`uniform float quakeTime;varying vec2 st;varying float power;varying vec3 site;${noise}void main(){float across=exp(-3.2*st.y*st.y)*(1.-smoothstep(.72,1.,abs(st.y))),along=pow(clamp(1.-st.x,0.,1.),1.35);
       float dusty=.55+.75*qn(site*vec3(2.7,2.7,2.7)+vec3(quakeTime*.10,-quakeTime*.05,0.));float core=exp(-st.x*st.x*420.);
-      gl_FragColor=vec4((vec3(.40,.47,.56)*across*along*dusty*.50+vec3(3.,3.2,3.4)*core*across)*power,0.);}`}));
+      gl_FragColor=vec4((vec3(.46,.52,.60)*across*along*dusty*1.25+vec3(3.6,3.8,4.)*core*across)*power,0.);}`}));
   beams.name='Cataclysm phone beams';beams.renderOrder=9;
   for(const o of [built,maskMesh,lines,torn,dust,beams])o.frustumCulled=false;
   group.add(maskMesh,built,lines,torn,dust,beams);
@@ -164,8 +164,8 @@ export async function hallRuins({root,idle}){
   let out=false,home=null;
   function apart(on){
     if(on===out)return;out=on;
-    if(on){for(const r of rest)r.o.geometry=r.rest;home=tree.parent;crown.rotation.set(0,0,0);crown.position.set(16.8,.52,.55);crown.updateMatrixWorld(true);crown.attach(tree);}
-    else{for(const r of rest)r.o.geometry=r.full;crown.rotation.set(0,0,0);crown.position.set(16.8,.52,.55);crown.updateMatrixWorld(true);home.attach(tree);curtain.visible=true;}
+    if(on){for(const r of rest)r.o.geometry=r.rest;home=tree.parent;crown.scale.setScalar(1);crown.rotation.set(0,0,0);crown.position.set(16.8,.52,.55);crown.updateMatrixWorld(true);crown.attach(tree);}
+    else{for(const r of rest)r.o.geometry=r.full;crown.scale.setScalar(1);crown.rotation.set(0,0,0);crown.position.set(16.8,.52,.55);crown.updateMatrixWorld(true);home.attach(tree);curtain.visible=true;}
   }
   root.add(group);group.updateMatrixWorld(true);
   return {group,apart,
@@ -178,7 +178,7 @@ export async function hallRuins({root,idle}){
       maskMesh.visible=built.visible=t>20;
       curtain.visible=t<41.55;
       const g=topple(t,36.6,.9);pivots.garland.position.y=5.-5.2*g+tremble(11,.03);pivots.garland.rotation.x=.06*g+tremble(9,.012);pivots.garland.visible=g<1;
-      const f=topple(t,46.9,1.5);crown.rotation.set(.02*f,0,.86*f+tremble(8,.02)*(1-f));crown.position.set(16.8-1.15*f,.52+.22*f,.55+.12*f);
+      const f=topple(t,46.9,1.5);crown.rotation.set(.02*f,0,.86*f+tremble(8,.02)*(1-f));crown.position.set(16.8-1.0*f,.52+.24*f,.55+.16*f);crown.scale.setScalar(1+.26*f);   // (it comes toward us)
       // seat backs: one hangs backwards, one lies on its seat, one has come off altogether; the pair on the right is off its feet
       const part=(name,at,x,z,dy=0,dz=0)=>{const k=topple(t,at,.55),q=pivots[name],h=q.userData.home??=q.position.clone();q.rotation.set(x*k+tremble(17,.03)*(1-k),0,z*k);q.position.set(h.x,h.y+dy*k,h.z+dz*k);};
       part('seatA',36.9,1.75,.12);part('seatB',41.6,-1.05,-.10,.03);part('seatC',47.1,1.52,-.35,-.26,.42);part('seatD',41.9,.05,.17);

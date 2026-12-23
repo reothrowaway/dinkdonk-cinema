@@ -5191,6 +5191,15 @@
       const x = w.pos[0], z = w.pos[1], y = 0.33 + 0.42, far = 1.5 + 0.9 * (0.5 + 0.5 * Math.sin(w.phase * 3)), a = w.aim;
       beams.push([x + 0.16 * Math.cos(a), y, z + 0.16 * Math.sin(a), x + far * Math.cos(a), Math.max(0.36, y - 0.18 + 0.55 * Math.sin(w.phase * 5 + now / 2600 * w.sweep)), Math.max(0.12, z + far * Math.sin(a)), w.alpha, 0.36]);
     }
+    // and some of the seated ones shine theirs over the rows in front
+    let lit = 0;
+    for (const w of walkers.values()) {
+      if (lit >= 16) break;
+      if (!w.quakePhone || !w.sitting || w.crew || w.alpha < 0.5) continue;
+      lit++;
+      const z = w.pos[1], y = (z < 5.9 ? 0.6 : 0.98 + 0.1089 * Math.floor((z - 5.9) / 0.7)) + 0.5, a = -1.57 + 0.9 * Math.sin(now / 1000 * 0.31 + w.phase * 4), far = 1.3 + 0.5 * Math.sin(w.phase * 3);
+      beams.push([w.pos[0], y, z - 0.1, w.pos[0] + far * Math.cos(a), y + 0.25 + 0.4 * Math.sin(now / 2300 + w.phase * 5), Math.max(0.12, z + far * Math.sin(a)), 0.42 * w.alpha, 0.30]);
+    }
     quakeParent()?.__threeRoom?.quake?.hall?.beams(beams);
     const k = quakeParent()?.__quakeTremor?.(m, QUAKE_SHAKE_HALL * (filmOnScreen() ? 0.4 : 0.8)) || [0, 0];
     H.shift = k;

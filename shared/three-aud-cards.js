@@ -232,7 +232,7 @@ export function auditoriumCards(renderer,atlas,root) {
         gl.useProgram(spriteProg);
         gl.uniformMatrix4fv(spriteProg.loc.vp,false,vp.elements);
         gl.uniform1i(spriteProg.loc.uAtlas, 0);
-        {const k=hallQuake.quake.value?1-hallQuake.quakePower.value.y:0,r=hallQuake.quakeRed.value;gl.uniform3f(spriteProg.loc.uLit,1-k+k*(.30+.46*r),1-k+k*(.33+.12*r),1-k+k*(.42+.02*r));}
+        {const k=hallQuake.quake.value?1-hallQuake.quakePower.value.y:0,r=hallQuake.quakeRed.value;gl.uniform3f(spriteProg.loc.uLit,1-k+k*(.32+.30*r),1-k+k*(.34+.17*r),1-k+k*(.42+.07*r));}
         gl.bindVertexArray(spriteVao);
         gl.bindBuffer(gl.ARRAY_BUFFER, spriteBuf);
         gl.bufferData(gl.ARRAY_BUFFER, data.subarray(0, o), gl.STREAM_DRAW);

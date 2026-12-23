@@ -179,7 +179,7 @@ export function rift(u){
         if(quake>0.&&site.y<-.02&&quakeHeat.x>0.)dye+=vec3(.05,.02,.01);
         vec3 rgb=eventLight(site,n,dye);
         // near the lava its underside glows
-        rgb+=vec3(1.5,.30,.03)*quakeHeat.x*smoothstep(1.5,.0,site.y-quakeHeat.y)*(.25+.75*max(0.,-n.y))*.55;
+        rgb+=vec3(1.5,.30,.03)*quakeHeat.x*(1.-smoothstep(.0,1.5,site.y-quakeHeat.y))*(.25+.75*max(0.,-n.y))*.55;
         gl_FragColor=vec4(rgb,1.);
       }`}));
   slabs.name='Cataclysm slabs';
@@ -233,7 +233,7 @@ export function rift(u){
         edge=away;
         vec3 p=position;
         // it bulges in the middle and thins out to a rolled front
-        p.y=quakeHeat.y+.02*sin(p.x*2.3+quakeTime*.7)*sin(p.z*3.1-quakeTime*.5)+(quakeHeat.y>-.15?.05*smoothstep(.3,-.9,away):0.);
+        p.y=quakeHeat.y+.02*sin(p.x*2.3+quakeTime*.7)*sin(p.z*3.1-quakeTime*.5)+(quakeHeat.y>-.15?.05*(1.-smoothstep(-.9,.3,away)):0.);
         site=p;
         gl_Position=projectionMatrix*modelViewMatrix*vec4(p,1.);
       }`,
@@ -244,7 +244,7 @@ export function rift(u){
         if(quakeHeat.x<=0.)discard;
         // how far the front has crept over the rim: tongues, stopping at the curb
         float full=smoothstep(-.12,.1,level),creep=full*(.62+.30*qn(vec3(site.xz*1.7,3.))+.12*qn(vec3(site.xz*5.,9.)))-.10;
-        float curb=smoothstep(10.42,10.66,site.z)*smoothstep(14.02,13.7,site.z);
+        float curb=smoothstep(10.42,10.66,site.z)*(1.-smoothstep(13.7,14.02,site.z));
         float into=creep*curb-edge-(1.-curb)*.8;
         if(into<0.&&edge>-.02)discard;
         // drifting crust: large plates pulled along the street, torn by bright seams
@@ -255,7 +255,7 @@ export function rift(u){
         float a=qf(vec3(q*1.55,t*.022)),d=abs(a-.5),b=qf(vec3(q*4.3+4.,t*.035)),e=abs(b-.5),c=qn(vec3(q*.7,t*.02+3.));
         float wide=mix(3.1,1.,full)*(.55+1.1*c);
         float seam=1.-smoothstep(.006*wide,.026*wide,d);
-        seam=max(seam,(1.-smoothstep(.004,.017*wide,e))*smoothstep(.115,.03,d)*.8);
+        seam=max(seam,(1.-smoothstep(.004,.017*wide,e))*(1.-smoothstep(.03,.115,d))*.8);
         float heat=exp(-d*mix(17.,31.,full)/(.6+.8*c));
         // the front and the rim of the hole glow
         float lip=full*(1.-smoothstep(.0,.085,into))*step(-.02,edge)*curb;
@@ -298,10 +298,10 @@ export function rift(u){
         gl_Position=grown<=0.?vec4(2.,2.,2.,1.):projectionMatrix*modelViewMatrix*vec4(p,1.);}`,
     fragmentShader:`${quakeShader}${eventLight}varying float across,grown;varying vec3 site;
       void main(){
-        float a=smoothstep(1.,.45,abs(across))*grown;
+        float a=(1.-smoothstep(.45,1.,abs(across)))*grown;
         // cold and black at first, then the glow from below climbs into it
         float d=abs(quakeRift(site.xz)),hot=quakeHeat.x*smoothstep(-1.2,.05,quakeHeat.y)*exp(-max(0.,d-1.2)*1.1);
-        float core=smoothstep(.75,.0,abs(across));
+        float core=(1.-smoothstep(.0,.75,abs(across)));
         vec3 rgb=vec3(.004,.004,.006)+vec3(3.4,.55,.03)*hot*core*(.75+.25*qn(vec3(site.xz*4.,quakeTime*.5)));
         gl_FragColor=vec4(rgb,a*.93);
       }`}));

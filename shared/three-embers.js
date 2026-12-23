@@ -66,13 +66,13 @@ export function embers(u){
   };
   const cloud=mesh(soft,T.NormalBlending,`
     float r=length(st),f=.55*n(st*2.1+mine*40.)+.3*n(st*4.7+mine*17.-age)+.15*n(st*9.+mine*9.);
-    float a=smoothstep(1.,.12,r+.55*(.5-f))*smoothstep(0.,.14,age)*pow(1.-age,1.35);
+    float a=(1.-smoothstep(.12,1.,r+.55*(.5-f)))*smoothstep(0.,.14,age)*pow(1.-age,1.35);
     if(a<.004)discard;
     float up=site.y-quakeHeat.y,glow=quakeHeat.x*exp(-max(up,0.)*.85);
     float day=quakePower.z;
     vec3 col;float dense;
     if(kind==0.){col=vec3(.13,.16,.23)+vec3(.30,.24,.17)*day;dense=.26;}
-    else if(kind==1.){col=vec3(.011,.011,.015)+vec3(.05,.045,.045)*day*.3+vec3(.30,.036,.002)*glow*(.15+.85*f*f);dense=mix(.62,.40,day)*mix(1.,.55,smoothstep(-3.,-6.5,-abs(site.x+9.)));}
+    else if(kind==1.){col=vec3(.017,.016,.020)*(.6+1.5*f)+vec3(.05,.045,.045)*day*.3+vec3(.30,.036,.002)*glow*(.15+.85*f*f);dense=mix(.78,.42,day);}
     else if(kind==2.){col=vec3(.075,.074,.085)+vec3(.20,.14,.09)*day+vec3(.20,.05,.01)*glow;dense=.72;}
     else{col=vec3(.22,.27,.38)+vec3(.42,.36,.32)*day;dense=.55;}
     gl_FragColor=vec4(col*(.75+.5*f),a*dense);`,'soft',8);
@@ -82,9 +82,9 @@ export function embers(u){
       if(quakeHeat.y<-.12)discard;
       float f=n(vec2(st.x*2.3+mine*30.,st.y*1.6-age*3.4+mine*11.)),body=1.-smoothstep(.15,.95,abs(st.x)*(1.15+.9*max(0.,st.y))+max(0.,st.y)*.55+.7*(.5-f));
       a=body*smoothstep(0.,.15,age)*(1.-age)*smoothstep(-1.,-.35,st.y);col=mix(vec3(.80,.055,.001),vec3(1.35,.36,.012),smoothstep(.28,.85,body*f*1.7));
-    }else if(kind==1.){a=smoothstep(1.,.1,r)*(1.-age)*step(.25,fract(mine*7.+age*5.));col=vec3(3.2,.85,.08)*quakeHeat.x;}
-    else if(kind==2.){a=smoothstep(1.,.05,r)*(1.-age);col=mix(vec3(5.,6.2,8.),vec3(6.,2.6,.5),age);}
-    else{a=step(abs(st.x)+abs(st.y)*.8,.8)*smoothstep(1.,.8,age);col=vec3(.10,.085,.07)*(.35+quakePower.z)+vec3(.18,.04,.004)*quakeHeat.x;}
+    }else if(kind==1.){a=(1.-smoothstep(.1,1.,r))*(1.-age)*step(.25,fract(mine*7.+age*5.));col=vec3(3.2,.85,.08)*quakeHeat.x;}
+    else if(kind==2.){a=(1.-smoothstep(.05,1.,r))*(1.-age);col=mix(vec3(5.,6.2,8.),vec3(6.,2.6,.5),age);}
+    else{a=step(abs(st.x)+abs(st.y)*.8,.8)*(1.-smoothstep(.8,1.,age));col=vec3(.10,.085,.07)*(.35+quakePower.z)+vec3(.18,.04,.004)*quakeHeat.x;}
     if(a<.004)discard;
     gl_FragColor=vec4(col*a,${'0.'});`,'hot',9);
   const group=new T.Group();group.name='Cataclysm air';group.add(cloud,fire);
