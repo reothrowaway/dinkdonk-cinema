@@ -240,8 +240,8 @@ const LOOSE={
   letterS:{box:[10.62,11.25,3.80,4.50,-.80,-.42],only:/tube|cyan|Neon/},
   boardA:{box:[-1.75,-.55,3.36,5.5,3.35,7.85],skip:/drift|parapet/},
   boardB:{box:[-1.75,-.5,3.34,5.3,.1,3.25],skip:/drift|parapet/},
-  shelterRoof:{box:[-.62,3.3,1.22,2.05,9.17,10.62],skip:/^Marquee\/(?!CanopyDetail)|front/},
-  shelter:{box:[-.62,3.3,.045,1.22,9.17,10.55],skip:/^Marquee\/(?!CanopyDetail)|front|CurbBanks|Drifts/},
+  shelterRoof:{box:[-.95,3.14,1.125,1.745,9.035,10.62],skip:/^Marquee\/|front|MiniatureLenses|mesh_1_(2|5|8|9|19)$|mesh_13_4/}   /* up to the wall; the garland and the posters behind it stay */,
+  shelter:{box:[-.95,3.14,.045,1.24,9.10,10.55],skip:/^Marquee\/(?!CanopyDetail)|front|CurbBanks|Drifts/},
   sleigh:{box:[6.7,8.6,3.46,4.9,-6.6,-4.8],skip:/drift|parapet|ridge/}
 };
 // The front windows: cracked by the big jolt, down when the house takes its worst hits. Jagged rims stay in the frames.
@@ -440,8 +440,8 @@ export async function ruins({root,u,idle}){
       pivots.letterS.position.y=.95-Math.min(1.05,2.6*fallS*fallS);pivots.letterS.rotation.z=-1.1*Math.min(1,fallS*1.7);
       const a=topple(t,38.1,1.5);pivots.boardA.rotation.set(0,.05*a,1.43*a+tremble(19,.012)*(1-a));pivots.boardA.position.y=3.42-.12*a;
       const b=settle(t,41.3,1.3,4.6);pivots.boardB.rotation.set(-.12*b+tremble(21,.01),0,.24*b);
-      const c=topple(t,36.9,.75);pivots.shelterRoof.position.y=1.45-.86*c;pivots.shelterRoof.rotation.set(.20*c+tremble(27,.012)*(1-c),.03*c,-.13*c);
-      pivots.shelter.scale.y=1-.46*c;pivots.shelter.rotation.set(0,0,-.34*c+tremble(25,.012)*(1-c));
+      const c=topple(t,36.9,.75);pivots.shelterRoof.position.y=1.45-.80*c;pivots.shelterRoof.position.z=9.9+.10*c;pivots.shelterRoof.rotation.set(.17*c+tremble(27,.012)*(1-c),.05*c,-.17*c);
+      pivots.shelter.scale.y=1-.50*c;pivots.shelter.rotation.set(0,0,-.34*c+tremble(25,.012)*(1-c));
       // what hangs begins to swing before anybody feels anything, and never quite stops afterwards
       const sw=m.sway*(.35+1.1*Math.min(1.2,m.shake+Math.max(0,.55-Math.abs(t-6)*.09)));
       pivots.baubles.rotation.set(.17*sw*Math.sin(t*3.05),0,.012*sw*Math.sin(t*2.1));

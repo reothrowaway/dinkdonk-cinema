@@ -2477,7 +2477,7 @@
   }
   function waitBus(w) {
     // art without a bus: they walk off along the sidewalk instead of waiting at the shelter for good
-    if (!VEH?.bus?.['+u'] || quakeNow) { w.plan = [{ to: [-7, w.v] }, { call: (x) => { x.alphaT = 0; dropBubble(x); } }, { alpha: 0 }, { call: (x) => { leftRoom(x); removeWalker(x); } }]; return; }
+    if (!VEH?.bus?.['+u'] || quakeNow) { w.plan = [{ to: [quakeNow ? 16.5 : -7, w.v] }, { call: (x) => { x.alphaT = 0; dropBubble(x); } }, { alpha: 0 }, { call: (x) => { leftRoom(x); removeWalker(x); } }]; return; }
     if (!activeBus()) nextBus = Math.min(nextBus, performance.now() + rand(6000, 14000));
     w.waitingBus = true;   // the bus waits for them (stepTraffic): they only board the frame after the last rider is off
     w.plan = [{ until: () => { const b = activeBus(); return !!b && b.state === 'stopped' && !b.riders.size; } }, { call: boardBus }];
@@ -2716,7 +2716,7 @@
       let r = null;
       w.plan = [{ until: () => !!(r = goldRide()) || w.gone }, { call: () => { if (r) board(r); } }];
     } else {
-      const side = pick.left ? 'l' : 'r';
+      const side = pick.left && !quakeNow ? 'l' : 'r';   // (the bus stop lies across the sidewalk on the left: cataclysm)
       const now = performance.now();
       const k = (arrivals[side] = (arrivals[side] || []).filter((t) => now - t < 1500)).length;
       arrivals[side].push(now);
@@ -2734,7 +2734,7 @@
         const { bottom, mouth } = threeWorld.subway;
         [w.u, w.v] = bottom;
         w.plan = [{ wait: 0.9 * k }, { to: mouth, stairs: true }, { to: [-1.3, lane] }, ...walkIn];
-      } else if (side === 'r' && SMALL_ON && roll(w, 'alley') < 0.5) {
+      } else if (side === 'r' && SMALL_ON && !quakeNow && roll(w, 'alley') < 0.5) {
         // (22 Dec 2026) half of those from the right come through the alley between the cinema and the next house: round the
         // back corner by the EXIT lamp, down along the wall and out onto the sidewalk
         [w.u, w.v] = [15.3, 0.25];
@@ -9034,7 +9034,7 @@ void main() {
             w.alphaT = 1;
             const alley = w.u > IN_ALLEY && w.v < 9;   // out the way they came: down the alley
             w.plan = alley ? [{to: [13.8, 9.35]}, {to: [15.5, 10.1]}, {call: x => { x.alphaT = 0; }}, {alpha: 0}, {call: removeWalker}] : [...(w.v < 3 ? [{to: GATE_OUT}, {to: G}] : []),
-              ...(w.v < 9 ? [{to: [9.5, 8.6]}, {to: [9.5, 9.6]}] : []), {to: w.v < 9 || w.u > 9.5 ? [14.5, 10.1] : [2.5, 10.1]}, {call: x => { x.alphaT = 0; }}, {alpha: 0}, {call: removeWalker}];
+              ...(w.v < 9 ? [{to: [9.5, 8.6]}, {to: [9.5, 9.6]}] : []), {to: w.v < 9 || w.u > 9.5 || quakeNow ? [14.5, 10.1] : [2.5, 10.1]}, {call: x => { x.alphaT = 0; }}, {alpha: 0}, {call: removeWalker}];
           }
         } else if (ev.why !== 'left' && ev.why !== 'home' && ev.why !== 'kicked') removeNick(key);
         break;
@@ -9111,6 +9111,7 @@ void main() {
   // (quakeNow, shared/cataclysm.js), the 3D side is shared/three-cataclysm.js. What someone does follows from their name,
   // so every screen shows much the same panic.
   const QUAKE_PANIC = [18.3, 96];   // from the first slab until people take up their evening again
+  window.__quakePeople = () => [...figures].filter((w) => !w.gone && w.alpha > 0.3).map((w) => [w.nick, +w.u.toFixed(1), +w.v.toFixed(1)]);   // test read-out
   const quakeCars = { taxi: null, sedan: null, van: null, sent: {} };
   const quakeWreck = () => !!quakeNow?.wreck && quakeNow.t > 5;
   const nickRoll = (w, salt) => { let h = 2166136261 ^ salt; for (const c of w.key) h = Math.imul(h ^ c.charCodeAt(0), 16777619); h ^= h >>> 13; h = Math.imul(h, 1274126177); return ((h ^ (h >>> 16)) >>> 0) / 4294967296; };
@@ -9207,7 +9208,7 @@ void main() {
     if (!quakeNow?.wreck || quakeNow.t < 8 || quakeNow.t > QUAKE_PANIC[1]) return false;
     const [w, pick] = newChatter(wi, key);
     walkers.set(key, w);
-    const left = pick.left;
+    const left = pick.left && quakeNow.t < 29;   // (later the bus stop is about to come down over there)
     w.u = left ? -5 - 2 * nickRoll(w, 2) : 16 + 2 * nickRoll(w, 2); w.v = 9.75 + 0.3 * nickRoll(w, 3);
     w.alphaT = 1; w.hurry = true; w.quakeRole = true;
     w.plan = [{ to: [left ? 7.5 : 11.5, w.v] }, ...insideSteps(w), ...quakePlan(w, 60)];
@@ -9273,11 +9274,34 @@ void main() {
   // over: back to what a cinema evening is for, by the light of the emergency lamps
   function quakeRelease() {
     for (const w of figures) {
-      w.quakeFroze = false; w.cower = false;
+      w.quakeFroze = false; w.cower = false; w.quakeOut = null;
       if (!w.quakeRole) continue;
       w.quakeRole = false; w.hurry = false;
       if (w.removing || w.entering || w.gone) continue;
       w.plan = [{ wait: 1 + 14 * nickRoll(w, 23) }, ...insideSteps(w), { call: (x) => { giveStub(x); afterTicket(x); } }];
+    }
+  }
+  // Nobody gets hit: where something is about to come down (three-ruins.js) people run out in time, and nobody wants to go
+  // there any more. from, until (they run) | the place: u, v | where to
+  const QUAKE_FALLS = [
+    [33, 38, [-1, 3.5, 9, 10.7], (a, b) => [4.6 + 1.6 * a, 9.75 + 0.2 * b]],                      // the bus stop's roof, 36.9 s
+    [38.6, 96, [6.9, 10.6, 0, 1.75], (a, b) => [a < 0.5 ? 5.5 + 1.1 * b : 10.9 + 1.2 * b, 1.3 + 1.2 * a]],   // the nutcracker, 41.5 s
+    [44.4, 96, [6.5, 10.4, 4.5, 6.75], (a, b) => [a < 0.5 ? 5.1 + 1.1 * b : 10.9 + 1.1 * b, 5.6 + 1.2 * a]],   // the tree, 46.8 s
+  ];
+  function quakeDodge(m) {
+    for (let i = 0; i < QUAKE_FALLS.length; i++) {
+      const [from, until, [u0, u1, v0, v1], safe] = QUAKE_FALLS[i];
+      if (m.t < from || m.t > until) continue;
+      const inside = (u, v) => u > u0 && u < u1 && v > v0 && v < v1;
+      for (const w of figures) {
+        if (w.removing || w.entering || w.gone || w.staff || w.jan) continue;
+        const out = safe(nickRoll(w, 71 + i), nickRoll(w, 81 + i));
+        for (const s of w.plan) if (s.to && inside(s.to[0], s.to[1])) s.to = out;
+        if (!inside(w.u, w.v) || w.quakeOut === i) continue;
+        w.quakeOut = i; w.hurry = true; w.cower = false;
+        w.plan = [{ to: out }, ...w.plan];
+        if (nickRoll(w, 91 + i) < 0.4) cry(w, 3);
+      }
     }
   }
   function stepQuake(dt) {
@@ -9304,6 +9328,7 @@ void main() {
       w.plan = quakePlan(w, m.t);
     }
     if (quakePanicking && !panic) quakeRelease();
+    if (m.wreck) quakeDodge(m);
     quakePanicking = panic;
     const k = tremor?.(m, QUAKE_SHAKE) || [0, 0];
     quakeShift = [k[0] / cam.z, k[1] / cam.z];
