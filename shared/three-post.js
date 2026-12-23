@@ -367,6 +367,8 @@ export function roomPass(renderer,agx=null,lights=null){
   again.add(new T.Mesh(new T.PlaneGeometry(2,2),copy));
   let warmed=false,same=0,keptAt=0,picture=null,was=[],length=0;
   // Everything the room is drawn from, compared with the frame before.
+  // It doesn't see a prop animated by a uniform of its own or by rewritten vertices: whoever adds one to the hall passes its
+  // value in through `values`, or it moves only once every five seconds.
   function unchanged(root,camera,values){
     const {width,height}=renderer.domElement;
     let n=0,equal=true;
