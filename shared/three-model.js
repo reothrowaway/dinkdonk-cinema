@@ -6,7 +6,6 @@ import {snowfall,snowLattice} from './three-snow.js';
 import {roomPass} from './three-post.js';
 import {vehicles} from './three-traffic.js';
 import {roomCut,wideFile,along} from './three-cut.js';
-import {keepStill} from './three-keep.js';
 import {addProp,subway} from './three-props.js';
 // Christmas lobby. Coordinates are glTF (u, height, v), in Blender units.
 import * as T from 'three';
@@ -1021,7 +1020,6 @@ export async function createThreeWorld({canvas,q,fail,art,shots,traffic,sirens,w
       q.get('cut')!=='0'&&!cuts.aud);i++)await later();
     if(!lost)await flight.ready();
   })().catch(error=>console.warn('[three-model] flight data waits for the first flight',error.message));
-  const keep=!aud&&!preview&&lights&&q.get('keep')!=='0'&&q.get('view')!=='free'?keepStill({renderer,scene,root:lobbyRoot,lost:()=>lost,prime}):null;
   const hallScale=audRoot.getObjectByName('RoomCamera')?.projectionMatrix.elements[5];
   let previousFade;
   // The fading street marquee renders on its own (three-post.js, queue 97). isolate() hides everything else for that
@@ -1116,10 +1114,7 @@ export async function createThreeWorld({canvas,q,fail,art,shots,traffic,sirens,w
       if(opacity>0&&opacity<1){marqueeGhost.opacity=opacity;ghost=marqueeGhost;}
     }
     settle();
-    const resting=near&&!controls.manual&&!ghost&&opacity===1&&!approach&&cuts.lobby?.mode>0;
-    pass.under=keep?.under(resting,camera,()=>[lights.uniforms.blizzard.value,...library.look()])||null;
-    try{pass(scene,camera,false,0,flight?.stops,approach?'A':'',ghost,approach?flight.toHall:0);}
-    finally{pass.under=null;}
+    pass(scene,camera,false,0,flight?.stops,approach?'A':'',ghost,approach?flight.toHall:0);
     snow.prepare(renderer,camera,pass.roomDepth);
   }
   return {get trolley(){return trolley;},roomDepth:pass.roomDepth,groundHeight,subway:entrance?subway:null,lights,scene,lobbyRoot,audRoot,aud,housing,uniforms,setLights,flight,get textureBytes(){return library.textureBytes;},
@@ -1127,5 +1122,5 @@ export async function createThreeWorld({canvas,q,fail,art,shots,traffic,sirens,w
     get snowVisible(){return snow?.visible&&!flight?.inHall;},
     get blizzard(){return snow?.blizzard||0;},
     drawSnow(){snow.draw(renderer,camera);},
-    keep,camera,renderer,controls,draw,advance,hallWarm,cuts,warm:pass.warm&&warm,update:flight?.update??controls?.update,get lost(){return lost;}};
+    camera,renderer,controls,draw,advance,hallWarm,cuts,warm:pass.warm&&warm,update:flight?.update??controls?.update,get lost(){return lost;}};
 }

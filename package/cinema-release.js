@@ -14,7 +14,7 @@ const sharedFiles = [
   'three-events.js', 'three-faces.js', 'three-flight.js', 'three-lights.js', 'three-looks.js', 'three-windows.js',
   'three-materials.js', 'three-model.js', 'three-poll.js', 'three-post.js',
   'three-preshow.js', 'three-scenery.js', 'three-shots.js', 'three-snow.js',
-  'three-traffic.js', 'three-winter.js', 'three-cut.js', 'three-keep.js', 'room-cut.bin', 'room-wide.bin',
+  'three-traffic.js', 'three-winter.js', 'three-cut.js', 'room-cut.bin', 'room-wide.bin',
   'three-aud-dust.js', 'ktx2-worker.js', 'three-props.js',
 ].map(file => 'shared/' + file);
 

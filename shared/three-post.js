@@ -376,8 +376,7 @@ export function roomPass(renderer,agx=null,lights=null){
     // 17 Dec 2026; ?lobbymips=1). Toggled around the draw only, so the target is still allocated with its mips.
     const skipMips=lobby&&!lobbyMips&&!toHall;
     if(skipMips)hdr.texture.generateMipmaps=false;
-    // (draw.under: the lobby at rest starts from its still parts, three-keep.js)
-    if(!draw.under?.(camera,hdr))renderer.render(scene,camera);
+    renderer.render(scene,camera);
     if(skipMips)hdr.texture.generateMipmaps=true;
     source=hdr.texture;
     draw.ghost=null;
