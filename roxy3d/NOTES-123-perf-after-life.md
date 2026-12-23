@@ -2,7 +2,7 @@
 
 Setup: RTX 3050 laptop, headless Edge at 2560x1440, uncapped, real chat and the same saved crowd for every version (135 seated, about 40 in the lobby).
 All versions ran over one test server, the older ones straight out of git, by turns. Runs during which another session's browser drew were thrown away and repeated.
-Medians unless it says otherwise. Not tested: OBS, 4K. Scripts: `cache/night/` (local).
+Medians unless it says otherwise. Not tested: OBS, 4K, a run of several hours. Scripts: `cache/night/` (local).
 
 ## Live against life (main 9acb8dc1 and life/lobby-cart b3b1e7df, average GPU ms per frame, two rounds)
 
@@ -30,6 +30,9 @@ Main thread per frame at 30 fps, one run each: lobby 7.6 / 8.4 ms, auditorium 5.
 Filters, extra ms in the lobby on top of about 8.8: Comic 2.2, Banknote 2.0, Heat 1.9, Stained glass 1.9, Pocket about 1.9 (one disturbed run), Starry 1.6, Flooded 1.4, Silent 1.1, Code rain 1.0, Neon 0.8,
 Rave 0.7, Security 0.6.
 
+In the auditorium with the kept picture a frame costs 1.7-2.7 ms with any filter and 2.0 without; Stained glass, Banknote and Comic are the dearest (+0.5 to 0.7). Smaller differences can't be told
+apart there because the card changes its clock.
+
 ## Built
 
 **1. The auditorium keeps its finished picture** (`shared/three-post.js` `draw.still`, `?still=0` = as before). Nothing in the hall's model moves by itself, and its light, glow and contact
@@ -42,15 +45,21 @@ change of camera, light level, doors, cart, visible parts, materials or size dra
 | Film on the screen, camera at rest, two rounds | 5.2 / 5.3 ms | 2.3 / 3.6 ms |
 | Lights down, held (one run) | about 5.6 ms | 1.8 ms |
 
+**On the newest main (817c3731, with the life work, the new vehicles and the steady storms), average ms per frame, two rounds:** auditorium wide 5.0 / 5.1 -> 1.9 / 1.9 ms, 73-74 -> 15-16 W,
+gaps over 33 ms 9 and 10 -> none. Lobby wide in Snow 9.4 / 9.3 -> 9.4 / 9.1 ms (unchanged, as expected).
+
 - Gaps over 33 ms in 10 s of wide shot: 14 and 15 before, none after (uncapped runs flood the GPU, paced ones don't show them).
-- Kept against freshly drawn at the regular redraw, of 14.7 million values: lights up 0-1 differ, lights down 2, film 0, each by one step.
+- Kept against freshly drawn at the regular redraw, of 14.7 million values: lights up 0 or 1 differ, lights down 0-2, film 0-2, each by one step. Once, before the comparison also covered every
+  texture and shader value, 2,460 values differed by up to 4 steps (cause not found, a late texture is likely); not seen again in four runs of the final version.
+- The real flight there and back (41.6 / 41.5 s) runs without errors and the kept picture takes over after landing.
 - It takes over once the camera has come to rest: about 12 s after a zoom, 10 s after the lights go down, 35 s after a film starts (the slow push). During moves, fades and short close-ups nothing
   is gained. +14 MB graphics memory.
-- A hall prop animated by a uniform of its own would move only every 5 s: see the comment at `unchanged()`.
+- A hall prop animated by arrays, matrices or rewritten vertices of its own would move only every 5 s: see the comment at `unchanged()`.
 
-**2. Pocket console filter** (`three-looks.js`): one shade per 4 x 4 cell, worked out once per cell. 0 of 3.7 million pixels differ in both rooms.
+**2. Pocket console filter** (`three-looks.js`): one shade per 4 x 4 cell, worked out once per cell. 0 of 3.7 million pixels differ in both rooms. In the lobby it adds 0.5 ms
+instead of 1.5 (six measurements each on 817c3731).
 
-Two independent read-only code reviews: no defects.
+Two independent read-only code reviews: no defects. The stricter comparison (textures and shader values) came after them and was only tested.
 
 ## Tried and dropped (don't repeat)
 
