@@ -6864,3 +6864,7 @@ screen door 1. He saw a drawing first, then said "You can start", and picked opt
 - Dropped, with numbers in `NOTES-123-perf-after-life.md`: a kept picture for the lobby (WebGL can't copy into a multisampled target), glow and filter outlines in tiles (slower).
 - Checked on the final combination with real chat: kept against freshly drawn picture with lights up, down and during a film (0 of 14.7 million values differ), all three weathers, new vehicles, Buddies, Pocket
   console, the flight there and back, web tests 8 of 8, no errors. Two independent code reviews of the first version, no findings.
+- Shipped: main a6fcaf37 (backups/kept-hall-23dec2026/), hosted deployed and all 1,768 files match by SHA-256, zip rebuilt (sha256 23913455b79f0c88...) and run from a fresh
+  extraction, both rooms, no errors. 18770 was off. Not tested: OBS, 4K, a run of several hours.
+- Not a fault, but it looked like one twice today: in a new room the hall stays empty for the first minutes while `/ctl/room-state` already says "seated". That number includes guests whose seat is
+  reserved while they still walk through the lobby (`incoming`). People in the hall = seated - incoming; page and server agree on that.
