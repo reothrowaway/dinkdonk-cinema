@@ -13,7 +13,7 @@ export function embers(u){
   const put=(s,at,start,move,life,size,kind,end=1e9)=>{s.a.push(...at,start);s.b.push(...move,life);s.c.push(size[0],size[1],kind,end);};
   // kinds soft: 0 white steam, 1 dark smoke, 2 plaster dust, 3 powder snow   hot: 0 fire, 1 spark that flies, 2 electric spark
   for(let i=0;i<34;i++){const x=span(-6,12.4),z=middle(x)+span(-1.2,1.2);for(let k=0;k<4;k++)put(soft,[x+span(-.03,.03),.02,z],span(8.8,15.5)+k*.35,[span(-.05,.12),span(.9,1.7),0],span(1.2,2.),[.045,span(.2,.36)],0,span(18.6,21.5));}
-  for(let i=0;i<120;i++){const x=span(-7,12.8),z=middle(x)+span(-.9,.7);put(soft,[x,span(-1.5,-.5),z],span(19,27)+Math.max(0,x+4)*.2,[span(.05,.5),span(1.3,2.6),span(-.3,.1)],span(3.2,5.6),[span(.18,.3),span(.6,1.15)],1);}
+  for(let i=0;i<70;i++){const x=-7+19.8*rnd()**1.7,z=middle(x)+span(-.9,.7);put(soft,[x,span(-1.5,-.5),z],span(19,27)+Math.max(0,x+4)*.2,[span(.05,.5),span(1.3,2.6),span(-.3,.1)],span(3.2,5.6),[span(.18,.3),span(.6,1.15)],1);}
   for(let i=0;i<60;i++){const x=span(-9,-3.2),z=span(10.6,13.2);put(soft,[x,span(-.3,.1),z],span(53,62),[span(.2,.8),span(2.6,4.4),span(-.5,.1)],span(4.5,7.5),[span(.3,.5),span(1.1,1.9)],1);}
   const burst=(x,z,y,rx,rz,t,n,kind=2)=>{for(let i=0;i<n;i++)put(soft,[x+span(-rx,rx),y+span(0,.5),z+span(-rz,rz)],t+rnd()*1.1,[span(-.5,.5),span(.15,.7),span(-.1,.7)],span(2.2,4.2),[span(.14,.3),span(.5,1.)],kind,t+4.6);};
   burst(-1.7,9.0,.9,1.4,.4,36.4,34);burst(-2.7,5.2,3.4,1.2,1.4,37.2,30);burst(-2.6,.6,3.4,1.1,1.1,41.3,26);burst(15.7,.3,1.,1.1,.4,41.7,26);burst(19.8,6.4,2.,1.1,.6,46.9,30);burst(1.3,9.9,.4,1.5,.3,37.0,20);
@@ -72,7 +72,7 @@ export function embers(u){
     float day=quakePower.z;
     vec3 col;float dense;
     if(kind==0.){col=vec3(.13,.16,.23)+vec3(.30,.24,.17)*day;dense=.26;}
-    else if(kind==1.){col=vec3(.011,.011,.015)+vec3(.05,.045,.045)*day*.3+vec3(.55,.075,.004)*glow*(.35+.65*f);dense=mix(.80,.42,day);}
+    else if(kind==1.){col=vec3(.011,.011,.015)+vec3(.05,.045,.045)*day*.3+vec3(.30,.036,.002)*glow*(.15+.85*f*f);dense=mix(.62,.40,day)*mix(1.,.55,smoothstep(-3.,-6.5,-abs(site.x+9.)));}
     else if(kind==2.){col=vec3(.075,.074,.085)+vec3(.20,.14,.09)*day+vec3(.20,.05,.01)*glow;dense=.72;}
     else{col=vec3(.22,.27,.38)+vec3(.42,.36,.32)*day;dense=.55;}
     gl_FragColor=vec4(col*(.75+.5*f),a*dense);`,'soft',8);

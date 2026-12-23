@@ -118,7 +118,7 @@ export async function createLobbyWorld({room,art,world,lights,attach,held,grip,f
         else if(layer.y>10.5)lit=vec3(mains);   // glows (3 + the eight moving textures)
         else{
           float front=house?1.:smoothstep(11.6,9.,p.z)*step(-.3,p.x)*step(p.x,13.6);
-          vec3 dark=vec3(.20,.25,.40)*(house?.72:1.25)+quakeMix.y*front*mix(vec3(.42,.06,.05),vec3(.84,.27,.235),house?1.:.6);
+          vec3 dark=vec3(.20,.25,.40)*(house?.72:1.25)+quakeMix.y*front*mix(vec3(.42,.16,.12),vec3(.60,.34,.27),house?1.:.6);   // (own colors first: a red room, not pink people)
           float d=abs(p.z-12.),rise=clamp((quakeRise.x+2.)*.5,0.,1.);
           dark+=quakeMix.z*vec3(1.,.36,.09)*exp(-max(0.,d-1.3)*.62)*mix(.38,.85,rise)*(.93+.07*sin(quakeRise.y*6.+p.x*2.))*(house?.3:1.);
           lit=mix(dark,vec3(1.),mains);

@@ -30,7 +30,7 @@ export const quakeShader=`
    if(quakeTime<8.2)return false;
    float m=.60*qsN(p.xz*.95+3.7)+.28*qsN(p.xz*2.7)+.12*qsN(p.xz*7.);
    float eave=min(min(abs(p.x+.1),abs(p.z+.1)),min(abs(p.z-9.05),abs(p.z-10.3)));
-   float limit=mix(.40,.545,smoothstep(.15,1.1,eave));
+   float limit=mix(.40,.665,smoothstep(.10,.95,eave));
    if(p.x>6.9&&p.x<12.2&&p.z>8.8&&p.z<10.6)limit=.50;
    float at=8.25+7.2*qsN(p.xz*.55+17.);
    return m>mix(.95,limit,smoothstep(at,at+1.3,quakeTime));
@@ -44,7 +44,8 @@ export const quakeShader=`
    bool inside=p.x>0.&&p.x<13.05&&p.z>.0&&p.z<9.&&p.y<3.2;
    float up=max(0.,n.y);
    // moonlit snow clouds; inside only what falls in from above
-   vec3 light=vec3(.036,.057,.118)*(.34+.66*up)*(inside?.42:1.);
+   float moon=max(0.,dot(n,vec3(-.46,.72,.52)));
+   vec3 light=inside?vec3(.088,.078,.092)*(.45+.55*max(up,moon)):vec3(.040,.064,.130)*(.26+.42*up+.62*moon);
    // red emergency lamps: a hot pool on the wall under each, a thin red everywhere else in the house
    if(quakeRed>0.&&p.x>-.3&&p.x<13.6&&p.z>-.3&&p.z<11.4&&p.y<3.4){
      vec3 sum=vec3(0.);
@@ -52,10 +53,10 @@ export const quakeShader=`
        vec3 at=i==0?vec3(${LAMPS[0].map(v=>v.toFixed(2))}):${LAMPS.slice(1).map((l,i)=>`i==${i+1}?vec3(${l.map(v=>v.toFixed(2))})`).join(':')}:vec3(0.);
        vec3 d=at+vec3(i>3?.22:0.,-.02,i>3?0.:.22)-p;
        float r=dot(d,d),face=.34+.66*max(0.,dot(n,normalize(d)));
-       sum+=face*(1.15/(1.+2.1*r)+.15/(1.+.12*r))*(i==5||i==6?.6:1.);
+       sum+=face*(1.75/(1.+2.9*r)+.11/(1.+.20*r))*(i==5||i==6?.6:1.);
      }
      float room=inside?1.:smoothstep(11.4,8.9,p.z)*.55;
-     light+=quakeRed*room*(sum*vec3(1.55,.105,.062)+vec3(.165,.015,.013));
+     light+=quakeRed*room*(sum*vec3(1.60,.135,.085)+vec3(.052,.012,.011));
    }
    // the rift: from below and from the side, stronger the higher the lava stands
    if(quakeHeat.x>0.){
