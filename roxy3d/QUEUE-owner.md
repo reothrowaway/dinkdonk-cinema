@@ -830,7 +830,7 @@ onto real walls; ripples read as ring outlines in a still - check they stay soft
 136. Owner 22 Dec 2026: "Can we also get more vehicles that go though the road in front of the cinema"; 23 Dec, of the twelve concepts: "start all", and "I also want you
     to rework the current vehicles". **DONE 23 Dec 2026** (Brief 125, Astra job 126).
 
-137. Owner 23 Dec 2026: "i still don't like how the blizzard and snowstorm snow kinda fluctuates in speed" (after 131). Both at one steady speed.
+137. Owner 23 Dec 2026: "i still don't like how the blizzard and snowstorm snow kinda fluctuates in speed" (after 131). Both at one steady speed. **DONE 23 Dec 2026.**
 
 138. Owner 23 Dec 2026: Buddies "don't like how they look on an user, try to remake it using pictures of the original plushie from the internet"; emotes that flip to and fro near others; stuttering
-    reflections in the vehicles' windows; default of "Crowd limit outside" 40.
+    reflections in the vehicles' windows; default of "Crowd limit outside" 40. **DONE 23 Dec 2026.**
