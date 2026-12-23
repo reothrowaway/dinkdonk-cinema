@@ -2980,6 +2980,26 @@
   // Cars pass both ways; a bus stops at the shelter now and then and a taxi can bring a chatter to the
   // door. Road light sprites (headlights on the wet road) are additive and sit under bodies and walkers.
   let VEH = null;
+  // The street's special vehicles (Brief 125, 23 Dec 2026; the owner picked all twelve): 3D only (three-traffic.js). len and wide in
+  // tiles; dir: the side worth seeing faces the camera only that way round (the burger hatch, the open back full of presents).
+  const SPECIALS = {
+    snowplow: { len: 2.3, wide: 0.95, cruise: [2.3, 2.8] }, gifttruck: { len: 2.25, wide: 0.95, cruise: [3, 3.8], dir: '-u' }, treewagon: { len: 2.1, wide: 0.8, cruise: [3.2, 4] },
+    pickup: { len: 1.98, wide: 0.85, cruise: [3.4, 4.4] }, pocketcar: { len: 1.28, wide: 0.62, cruise: [3.4, 4.6] }, lastcone: { len: 2.02, wide: 0.95, cruise: [2.6, 3.2] },
+    limo: { len: 2.92, wide: 0.82, cruise: [2.6, 3.2] }, snowtow: { len: 2.66, wide: 0.98, cruise: [2.8, 3.4] }, burgers: { len: 2.18, wide: 1, cruise: [2.7, 3.3], dir: '+u' },
+    mailvan: { len: 2.48, wide: 0.92, cruise: [3.2, 4.2] }, courier: { len: 1.15, wide: 0.44, cruise: [3.8, 4.8] }, garbage: { len: 2.92, wide: 1.05, cruise: [2.3, 2.8] },
+  };
+  for (const s of Object.values(SPECIALS)) Object.assign(s, { length_tiles: s.len, width_tiles: s.wide, anchor: [0, 0], w: 1, h: 1, slices: [], light: '' });
+  const SPECIAL_SHARE = q.get('specials') === '0' ? 0 : Math.min(1, Number(q.get('specials')) || 0.36);   // of the passing cars; ?specials=0 = none, 1 = only these
+  const specialDeck = [];
+  const street = window.__street = { hold: false, get traffic() { return traffic; }, send: (n) => sendSpecial(n), add: (...a) => addVehicle(...a), names: Object.keys(SPECIALS) };   // test read-out; hold = no new cars
+  // The next one off a shuffled deck: all twelve pass before one comes again.
+  function sendSpecial(name) {
+    if (!name && !specialDeck.length) for (const n of Object.keys(SPECIALS)) specialDeck.splice(Math.floor(Math.random() * (specialDeck.length + 1)), 0, n);
+    const type = name || specialDeck.at(-1), s = SPECIALS[type];
+    const v = s && addVehicle(type, s.dir || (Math.random() < 0.5 ? '+u' : '-u'), { cruise: rand(...s.cruise) });
+    if (v && !name) specialDeck.pop();   // (no room in its lane yet: it stays next)
+    return v;
+  }
   let LANES = { near: 11, far: 12.75 };
   let STOPS = { bus: { vehicle_centre: [0.16, 11], door_ground: [1.2, 10.6] }, taxi: { vehicle_centre: [9.73, 11], door_ground: [9.5, 10.69] } };
   const traffic = [];
@@ -3039,7 +3059,7 @@
     const two = dpr() > 1.3;
     v.ax = s.anchor[0];
     v.ay = s.anchor[1];
-    const parts = Array.isArray(s.slices) && s.slices.length ? s.slices
+    const parts = SPECIALS[v.type] ? [] : Array.isArray(s.slices) && s.slices.length ? s.slices
       : [{ file: s.file, file_2x: s.file_2x, x: 0, y: 0, w: s.w, h: s.h, du: 0 }];
     const key = `${parts.map((p) => p.file).join('|')}|${two}`;
     // rendered rain on the roof (BRIEF-53): one additive loop per body slice, drawn right above its slice
@@ -3118,7 +3138,7 @@
     return paintDeck.pop();
   }
   function addVehicle(type, dir, opts = {}) {
-    const spec = VEH?.[type]?.[dir];
+    const spec = SPECIALS[type] || VEH?.[type]?.[dir];
     if (!spec) return null;
     const v = { type, dir, spec, sign: dir === '+u' ? 1 : -1, lane: dir === '+u' ? LANES.near : LANES.far,
       cruise: opts.cruise || rand(3.4, 4.8), stopAt: opts.stopAt ?? null, dwell: opts.dwell || 2.5,
@@ -3187,15 +3207,25 @@
     return bus ? { veh: bus, door: STOPS.bus.door_ground } : null;
   }
 
+  // the griddle's steam: it comes out of the open hatch and stays behind as the truck drives on
+  function hatchSteam(v, dt) {
+    if ((v.steamT = (v.steamT ?? 0) - dt) > 0) return;
+    v.steamT = rand(0.16, 0.3);
+    if (threeWorld?.flight?.row || hall?.active || v.u < -5 || v.u > 17) return;
+    const u = v.u - 0.48 + rand(-0.14, 0.14), [x, feet] = P(u, v.lane + 0.62), high = (P(1, 0)[0] - P(0, 0)[0]) * 1.2247;   // px of one tile of height
+    glEffects.push({ shape: 'steam', x, y: feet - high * 0.66, feet, stand: 0, z: 0, at: performance.now(), ms: rand(1300, 1900), dx: v.sign * v.cur * 4, high: high * rand(0.5, 0.75), k: rand(0.8, 1.15) });
+  }
+
   function stepTraffic(dt, nowMs) {
     if (!VEH) return;
     // schedule: a passing car every 3-8 s, now and then with another close behind; a bus every 50-100 s
     // (owner, 22 Dec 2026: "more vehicles that go through the road in front of the cinema"; it was one every 6-16 s)
-    if (nowMs > nextCar) {
+    if (nowMs > nextCar && !street.hold) {
       nextCar = nowMs + (Math.random() < 0.25 ? rand(900, 1800) : rand(3000, 8000));
-      addVehicle(['sedan_a', 'sedan_b', 'sedan_a', 'sedan_b', 'taxi'][Math.floor(Math.random() * 5)], Math.random() < 0.5 ? '+u' : '-u');
+      if (Math.random() < SPECIAL_SHARE) sendSpecial();
+      else addVehicle(['sedan_a', 'sedan_b', 'sedan_a', 'sedan_b', 'taxi'][Math.floor(Math.random() * 5)], Math.random() < 0.5 ? '+u' : '-u');
     }
-    if (nowMs > nextBus) {
+    if (nowMs > nextBus && !street.hold) {
       nextBus = nowMs + rand(50000, 100000);
       // (a car just setting off in that lane: try again in a moment instead of leaving the bus out)
       if (!activeBus() && !addVehicle('bus', '+u', { stopAt: STOPS.bus.vehicle_centre[0], dwell: 4.5, cruise: 3.2 })) nextBus = nowMs + 1500;
@@ -3257,6 +3287,7 @@
         setLight(v, signalling && blink ? 'ind' : braking ? 'brake' : 'normal');
       }
       v.prevCur = v.cur;
+      if (v.type === 'burgers') hatchSteam(v, dt);
       vehRain(v, nowMs);
       // spray off the rear wheel, on the ground layer under bodies and walkers (only without the rendered loops)
       if (!v.spray && v.state === 'drive' && v.cur > 2.2 && SPRAY?.[v.dir] && Math.random() < dt * 1.2) {

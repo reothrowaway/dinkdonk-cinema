@@ -705,7 +705,7 @@ export async function createThreeWorld({canvas,q,fail,art,shots,traffic,sirens,w
   // Both rooms share world coordinates. Warm the hall independently of the optional flight.
   lobbyRoot.visible=!aud;audRoot.visible=aud;
   scene.add(lobbyRoot,audRoot);
-  const extras=aud?null:loader.loadAsync(url('lobby/extras.glb').href).catch(error=>{
+  const fleet=aud?null:loader.loadAsync(url('vehicles125/vehicles-fd85226d6f4c.glb').href).catch(error=>{
     console.warn('Optional traffic unavailable',error.message);
     return null;
   });
@@ -876,8 +876,8 @@ export async function createThreeWorld({canvas,q,fail,art,shots,traffic,sirens,w
   const groundHeight=entrance?(x,z)=>subway.height(x,z)??paving(x,z):paving;
   if(lights)roundSnow(lobbyRoot,lights);
   if(lights)indexPowder(lobbyRoot);
-  const vehiclesModel=await extras;
-  const driveTraffic=vehiclesModel?vehicles(lobbyRoot,vehiclesModel.scene,traffic,sirens,groundHeight,preview,lights):null;
+  const vehiclesModel=await fleet;
+  const driveTraffic=vehiclesModel?vehicles(lobbyRoot,vehiclesModel.scene,traffic,sirens,groundHeight,lights):null;
   const snow=aud?null:snowfall(weather,lobbyRoot,lights);
   snow?.weave(renderer);
   const stepDoors=aud?null:doorRig(lobbyRoot,art,shots);

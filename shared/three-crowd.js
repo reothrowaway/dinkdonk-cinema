@@ -513,6 +513,7 @@ export async function createLobbyWorld({room,art,world,lights,attach,held,grip,f
     flakes:c=>{c.fillStyle='#f4f8ff';for(let i=0;i<26;i++){const a=i*2.4,r=8+(i*37)%50;c.beginPath();c.arc(Math.cos(a)*r,Math.sin(a)*r*.8,2.2+(i*7)%4,0,7);c.fill();}}
   };
   AIRBORNE.snowpuff=AIRBORNE.dribble=AIRBORNE.flakes;
+  AIRBORNE.steam=AIRBORNE.breath;   // out of the burger truck's hatch
   AIRBORNE.pop=c=>{c.fillStyle='#c79a4c';c.beginPath();c.arc(-12,8,30,0,7);c.arc(18,-6,30,0,7);c.fill();c.fillStyle='#fff6da';c.beginPath();c.arc(-12,4,26,0,7);c.fill();c.beginPath();c.arc(18,-10,26,0,7);c.fill();};
   AIRBORNE.flash=c=>{const g=c.createRadialGradient(0,0,0,0,0,63);g.addColorStop(0,'rgba(255,255,255,1)');g.addColorStop(.16,'rgba(240,247,255,.9)');g.addColorStop(1,'rgba(190,215,255,0)');c.fillStyle=g;c.fillRect(-64,-64,128,128);c.fillStyle='#fff';for(let i=0;i<4;i++){c.rotate(Math.PI/2);c.beginPath();c.moveTo(-4,0);c.lineTo(0,-60);c.lineTo(4,0);c.fill();}};
   AIRBORNE.confetti=c=>{const ink=['#ff5fae','#ffd75a','#62e6ff','#8dff9a','#ff8a5a','#c79bff'];for(let i=0;i<34;i++){const a=i*2.4,r=6+(i*41)%54;c.save();c.translate(Math.cos(a)*r,Math.sin(a)*r);c.rotate(i*1.7);c.fillStyle=ink[i%6];c.fillRect(-4,-2.2,8,4.4);c.restore();}};
@@ -528,7 +529,8 @@ export async function createLobbyWorld({room,art,world,lights,attach,held,grip,f
     if(e.shape==='breath'){
       const p=1-(1-t)*(1-t);
       put(e.x+e.dx*p,e.y-11*p,e.k*(16+30*p),.8*Math.min(1,t*8)*(1-t)**1.2);
-    }else if(e.shape==='flakes')put(e.x,e.y-34+30*t*t,30+16*t,(1-t)*.95,e.feet,40+8*t);
+    }else if(e.shape==='steam')put(e.x+e.dx*t+5*Math.sin(t*5+e.k*40),e.y-e.high*(1-(1-t)*(1-t)),e.k*(13+34*t),.62*Math.min(1,t*7)*(1-t)**1.1);
+    else if(e.shape==='flakes')put(e.x,e.y-34+30*t*t,30+16*t,(1-t)*.95,e.feet,40+8*t);
     else if(e.shape==='snowpuff')put(e.x,e.y+9*t*t,(e.k||1)*(14+34*(1-(1-t)*(1-t))),1-t);
     else if(e.shape==='pop'){const y=e.y-4*e.high*t*(1-t),x=e.x+e.dx*t;items.push({texture:tex.handle,uv:unit,anchor:[e.x,e.y],stand:e.stand,x:x-3,y:y-3,w:6,h:6,z:2,alpha:Math.min(1,(1-t)*4)});}
     else if(e.shape==='flash')put(e.x,e.y,e.k*62*(.6+.4*t),1-t*t);
