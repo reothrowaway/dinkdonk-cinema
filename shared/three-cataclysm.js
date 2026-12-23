@@ -161,6 +161,7 @@ export function cataclysm({lobbyRoot,lights,warm,hall}){
     o.onBeforeRender=(...a)=>{before.apply(o,a);if(!on)return;const m=o.material;m.stencilWrite=true;m.stencilRef=0;m.stencilFuncMask=bit;m.stencilWriteMask=0;m.stencilFunc=T.EqualStencilFunc;};
     o.onAfterRender=(...a)=>{after.apply(o,a);o.material.stencilWrite=false;};
   };
+  const banks=[];
   let making=null;
   // Built once, the first time an event is due.
   function make(){
@@ -171,7 +172,10 @@ export function cataclysm({lobbyRoot,lights,warm,hall}){
         if(!o.isMesh)return;
         if(/^Walk_/.test(o.name)||/^Walk_/.test(o.parent?.name||''))holed(o,1);
         const loose=o.geometry.attributes.loose;
-        if(loose){const p=o.geometry.attributes.position;for(let i=0;i<p.count;i++)loose.array[i]=r.leaves(p.getX(i),p.getZ(i));loose.needsUpdate=true;}
+        if(loose){const p=o.geometry.attributes.position;for(let i=0;i<p.count;i++)loose.array[i]=r.leaves(p.getX(i),p.getZ(i));loose.needsUpdate=true;
+          // a second index without the snow that spans two slabs: it breaks there once the road goes
+          const ix=o.geometry.index.array,keep=[];for(let i=0;i<ix.length;i+=3)if(loose.array[ix[i]]===loose.array[ix[i+1]]&&loose.array[ix[i]]===loose.array[ix[i+2]])keep.push(ix[i],ix[i+1],ix[i+2]);
+          const g=new T.BufferGeometry();for(const [k,a] of Object.entries(o.geometry.attributes))g.setAttribute(k,a);g.setIndex(new T.BufferAttribute(new Uint32Array(keep),1));banks.push({o,whole:o.geometry,broken:g});}
       });
       r.group.visible=false;
       const {embers}=await import('./three-embers.js'),a=embers(u);
@@ -186,6 +190,7 @@ export function cataclysm({lobbyRoot,lights,warm,hall}){
       const {ruins}=await import('./three-ruins.js');
       const w=await ruins({root:lobbyRoot,u,idle});
       w.group.visible=false;
+      for(const o of w.lane)holed(o,1);
       lobbyRoot.traverse(o=>{if(o.isMesh&&!/^Cataclysm/.test(o.name)&&!/^Walk_/.test(o.name)&&!/^Walk_/.test(o.parent?.name||''))holed(o,o.parent?.name==='Static'&&o.material.name==='doors-22-solid'?3:2);});
       lobbyRoot.add(w.group);
       await warm(w.group);
@@ -211,8 +216,9 @@ export function cataclysm({lobbyRoot,lights,warm,hall}){
       u.quake.value=on?1:0;
       if(rift)rift.group.visible=on;
       hallQuake.quake.value=on?1:0;
-      if(!on){if(house){house.apart(false);house.group.visible=false;}if(wreck){wreck.apart(false);wreck.group.visible=false;}return;}
+      if(!on){for(const b of banks)if(b.o.geometry===b.broken)b.o.geometry=b.whole;if(house){house.apart(false);house.group.visible=false;}if(wreck){wreck.apart(false);wreck.group.visible=false;}return;}
       make();
+      for(const b of banks)b.o.geometry=m.wreck&&m.t>18.2?b.broken:b.whole;
       rift?.step(m);
       wreck?.step(m);
       house?.step(m);

@@ -23,7 +23,11 @@ export function embers(u){
   for(let i=0;i<110;i++){const x=span(-7,13),t=18.25+Math.max(0,(x+6)/19)*2.5+rnd()*1.7;put(soft,[x,.03,middle(x)+span(-1.3,1.3)],t,[span(-.2,.5),span(.6,1.5),span(-.35,.35)],span(1.3,2.7),[span(.12,.22),span(.55,1.05)],2,t+1.2);}
   for(let i=0;i<150;i++){const x=span(-7,13),t=18.2+Math.max(0,(x+6)/19)*2.5+rnd()*1.3;put(hot,[x,.03,middle(x)+span(-1.2,1.2)],t,[span(-.8,.8),span(1.3,3.),span(-.7,.7)],span(.8,1.3),[span(.018,.05),.018],3,t+.2);}
   // fire at the curbs once the lava reaches them, out of the rift before
-  for(let i=0;i<130;i++){const x=span(-7,12.6),near=rnd()<.6,z=near?10.62+span(-.05,.12):13.5+span(-.1,.1);put(hot,[x,.03,z],span(61,72),[span(-.05,.08),span(.35,.8),0],span(.45,.95),[span(.10,.17),.02],0);}
+  for(let i=0;i<34;i++){
+    const x=span(-7,12.6),near=rnd()<.6,z=near?10.64+span(-.06,.10):13.46+span(-.1,.1),t=span(64,73),big=rnd()<.35?1.5:.8;
+    for(let k=0;k<6;k++)put(hot,[x+span(-.16,.16)*big,.02,z+span(-.05,.05)],t+rnd(),[span(-.08,.12),span(.30,.75)*big,0],span(.5,1.),[span(.13,.22)*big,.03],0);
+    for(let k=0;k<3;k++)put(soft,[x,.35*big,z],t+rnd()*2,[span(.05,.3),span(1.,1.7),span(-.2,.1)],span(2.4,4.),[.14,span(.5,.9)],1);
+  }
   for(let i=0;i<80;i++){const x=span(-6.5,12.6);put(hot,[x,span(-1.6,-.6),middle(x)+span(-.9,.9)],span(20,30),[span(-.3,.5),span(1.6,3.4),span(-.4,.3)],span(1.4,3.2),[.018,.006],1);}
   // short circuits: the roof sign, the marquee, a wall lamp, the café
   for(const [x,y,z,t] of [[4.2,5.4,-.5,22.3],[12.3,4.4,-.5,24.9],[8.1,4.1,-.5,28.1],[7.4,2.6,10.4,26.2],[11.6,2.4,10.4,28.9],[2.4,2.1,.3,27.4],[-2.1,2.3,9.1,25.3],[10.9,4.3,-.5,37.4],[-2.0,1.9,8.6,39.6],[8.1,4.1,-.5,47.2]])
@@ -49,7 +53,7 @@ export function embers(u){
           vec3 right=vec3(viewMatrix[0][0],viewMatrix[1][0],viewMatrix[2][0]),up=vec3(viewMatrix[0][1],viewMatrix[1][1],viewMatrix[2][1]);
           float w=mine*6.28+age*(mine-.5)*2.2,cs=${name==='soft'?'cos(w)':'1.'},sn=${name==='soft'?'sin(w)':'0.'};
           vec2 q=mat2(cs,-sn,sn,cs)*position.xy;st=position.xy;
-          ${name==='soft'?'if(kind==0.)q=position.xy*vec2(.62,2.3);':'if(kind==0.)q.y=q.y*1.9+.9;if(kind==2.)q.y*=2.2;if(kind==3.)q*=.7+.6*mine;'}
+          ${name==='soft'?'if(kind==0.)q=position.xy*vec2(.62,2.3);':'if(kind==0.)q=vec2(q.x*.8,q.y*1.55+.85);if(kind==2.)q.y*=2.2;if(kind==3.)q*=.7+.6*mine;'}
           site=p+(right*q.x+up*q.y)*size;
           gl_Position=off?vec4(2.,2.,2.,1.):projectionMatrix*viewMatrix*vec4(site,1.);
         }`,
@@ -77,7 +81,7 @@ export function embers(u){
     if(kind==0.){
       if(quakeHeat.y<-.12)discard;
       float f=n(vec2(st.x*2.3+mine*30.,st.y*1.6-age*3.4+mine*11.)),body=1.-smoothstep(.15,.95,abs(st.x)*(1.15+.9*max(0.,st.y))+max(0.,st.y)*.55+.7*(.5-f));
-      a=body*smoothstep(0.,.15,age)*(1.-age);col=mix(vec3(1.25,.16,.006),vec3(1.7,.72,.08),smoothstep(.35,.9,body*f*1.6))*1.1;
+      a=body*smoothstep(0.,.15,age)*(1.-age)*smoothstep(-1.,-.35,st.y);col=mix(vec3(.80,.055,.001),vec3(1.35,.36,.012),smoothstep(.28,.85,body*f*1.7));
     }else if(kind==1.){a=smoothstep(1.,.1,r)*(1.-age)*step(.25,fract(mine*7.+age*5.));col=vec3(3.2,.85,.08)*quakeHeat.x;}
     else if(kind==2.){a=smoothstep(1.,.05,r)*(1.-age);col=mix(vec3(5.,6.2,8.),vec3(6.,2.6,.5),age);}
     else{a=step(abs(st.x)+abs(st.y)*.8,.8)*smoothstep(1.,.8,age);col=vec3(.10,.085,.07)*(.35+quakePower.z)+vec3(.18,.04,.004)*quakeHeat.x;}

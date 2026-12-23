@@ -187,6 +187,7 @@ function litter(uniforms){
 // box: x0 x1 y0 y1 z0 z1 of the triangles that belong to it; skip: parts that must stay. Lifted out in slices, off the frame.
 const LOOSE={
   sign:{box:[3.3,13.1,3.44,6.7,-1.7,-.33]},
+  lane:{box:[-14,17,-.06,.07,10.62,13.56],only:/^Static\/.*doors-(7|8|15)-solid/},   // lane marks: cut out with the slabs they are painted on
   letterK:{box:[11.42,12.42,4.55,5.80,-.80,-.42],only:/tube|cyan|Neon|chase/},
   letterS:{box:[10.62,11.25,3.80,4.50,-.80,-.42],only:/tube|cyan|Neon/},
   boardA:{box:[-1.75,-.55,3.36,5.5,3.35,7.85],skip:/drift|parapet/},
@@ -283,6 +284,7 @@ export async function ruins({root,u,idle}){
 
   const {groups,rest}=await lift(root,idle);
   const pivots={};
+  group.add(groups.lane);
   const pivot=(name,x,y,z)=>{const g=new T.Group();g.name='Cataclysm '+name;g.position.set(x,y,z);const inner=groups[name];inner.position.set(-x,-y,-z);g.add(inner);group.add(g);pivots[name]=g;return g;};
   pivot('sign',3.7,3.5,-.62);pivot('letterK',11.55,5.72,-.6);pivot('letterS',10.95,4.45,-.6);pivots.sign.add(pivots.letterK,pivots.letterS);
   pivots.letterK.position.sub(pivots.sign.position);pivots.letterS.position.sub(pivots.sign.position);pivot('boardA',-1.05,3.42,5.6);pivot('boardB',-1.0,3.42,1.7);pivot('shelterRoof',1.3,1.45,9.9);pivot('shelter',1.3,.02,9.9);pivot('sleigh',7.6,3.5,-5.7);
@@ -307,7 +309,7 @@ export async function ruins({root,u,idle}){
     }
   }
   apart(true);apart(false);
-  return {group,apart,
+  return {group,apart,lane:groups.lane.children,
     step(m){
       const t=m.t,wreck=m.wreck;
       group.visible=wreck;apart(wreck&&t>.5);

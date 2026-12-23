@@ -683,10 +683,8 @@ export function driftMaterial(lights){
       attribute vec2 shelter;
       attribute float loose;
       uniform float quake,quakeTime;
-      varying float sunk,lying;
-      flat varying float block;
+      varying float sunk;
       void main(){
-        lying=block=loose;
         site=position;
         slope=normal;
         bank=shelter;
@@ -706,11 +704,9 @@ export function driftMaterial(lights){
       uniform float blizzard;
       varying vec3 slope;
       varying vec2 bank;
-      varying float sunk,lying;
-      flat varying float block;
+      varying float sunk;
       void main(){
-        // snow that spans two slabs breaks apart as soon as one of them goes
-        if(quake>0.&&(sunk>.5||abs(lying-block)>.002&&quakeTime>max(lying,block)))discard;
+        if(sunk>.5)discard;
         vec3 p=site;
         float x=p.x,z=p.z;
         float ao=bank.x;

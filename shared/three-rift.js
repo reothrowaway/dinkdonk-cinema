@@ -250,19 +250,21 @@ export function rift(u){
         // drifting crust: large plates pulled along the street, torn by bright seams
         vec2 q=vec2(site.x*.62-t*.045,site.z*1.25+.12*sin(site.x*.8+t*.05));
         vec2 w=vec2(qf(vec3(q*1.6,t*.035)),qf(vec3(q*1.6+9.,t*.03)))-.5;
-        q+=w*.8;
-        float a=qf(vec3(q*2.1,t*.03)),ridge=1.-abs(2.*a-1.),fine=1.-abs(2.*qf(vec3(q*5.3+4.,t*.05))-1.);
-        float seam=smoothstep(.865,.995,ridge)+.42*smoothstep(.90,.995,fine)*smoothstep(.62,.88,ridge);
-        float hot=mix(1.,.45,full);   // deep down it is open and bright, on the street it crusts over
-        seam=clamp(seam*mix(1.1,.9,full)+hot*.34*smoothstep(.48,.8,w.x+.5+.2*fine)*(1.-full*.8),0.,1.);
+        q+=w*mix(1.3,.75,full);
+        // black plates with thin glowing seams; deep down the skin is torn wide open
+        float a=qf(vec3(q*1.55,t*.022)),d=abs(a-.5),b=qf(vec3(q*4.3+4.,t*.035)),e=abs(b-.5),c=qn(vec3(q*.7,t*.02+3.));
+        float wide=mix(3.1,1.,full)*(.55+1.1*c);
+        float seam=1.-smoothstep(.006*wide,.026*wide,d);
+        seam=max(seam,(1.-smoothstep(.004,.017*wide,e))*smoothstep(.115,.03,d)*.8);
+        float heat=exp(-d*mix(17.,31.,full)/(.6+.8*c));
         // the front and the rim of the hole glow
-        seam=max(seam,full*(1.-smoothstep(.0,.075,into))*.85*step(-.02,edge)*curb);
-        float pulse=.88+.12*sin(t*1.3+site.x*1.1+site.z);
-        vec3 crust=vec3(.030,.021,.021)*(.4+1.4*qn(vec3(q*17.,1.)));
-        vec3 n=normalize(vec3((qf(vec3(q*6.+.12,2.))-qf(vec3(q*6.,2.)))*5.,1.,(qf(vec3(q*6.+vec2(0.,.12),2.))-qf(vec3(q*6.,2.)))*5.));
-        vec3 rgb=eventLight(site,n,crust*1.6)*.6+crust*vec3(1.4,.30,.05)*1.2;
-        float k=seam*pulse;
-        rgb+=vec3(1.15,.10,.001)*k+vec3(.85,.30,.008)*pow(k,3.)+vec3(.10,.0065,.0003)*smoothstep(.3,1.,ridge);
+        float lip=full*(1.-smoothstep(.0,.085,into))*step(-.02,edge)*curb;
+        seam=max(seam,lip*.8);heat=max(heat,lip);
+        float pulse=.86+.14*sin(t*1.3+site.x*1.1+site.z);
+        vec3 crust=vec3(.026,.018,.018)*(.35+1.5*qn(vec3(q*19.,1.)));
+        vec3 n=normalize(vec3((qn(vec3(q*7.+vec2(.13,0.),2.))-qn(vec3(q*7.,2.)))*3.,1.,(qn(vec3(q*7.+vec2(0.,.13),2.))-qn(vec3(q*7.,2.)))*3.));
+        vec3 rgb=eventLight(site,n,crust*1.8)*.55;
+        rgb+=(vec3(.50,.030,.0008)*heat+vec3(1.55,.36,.012)*seam+vec3(.9,.62,.10)*seam*seam*seam*(.4+.6*c))*pulse*mix(1.25,1.,full);
         float peak=max(rgb.r,rgb.g);
         gl_FragColor=vec4(rgb*quakeHeat.x,1.+.6*smoothstep(1.5,3.2,peak));
       }`}));
