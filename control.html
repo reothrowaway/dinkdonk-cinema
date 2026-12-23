@@ -495,6 +495,15 @@
       <section class="card" id="eventcard">
         <div class="card-h"><h2>Events</h2></div>
         <div class="grps">
+          <div class="grp" id="quake">
+            <div class="grp-l">Cataclysm (both rooms)</div>
+            <div class="btns">
+              <button type="button" id="quake-go" title="Earthquake in the lobby and the auditorium at the same time. It never starts by itself">Start the cataclysm</button>
+              <button type="button" id="quake-fix" disabled title="The power goes for two seconds, then everything is whole again">Repair everything</button>
+            </div>
+            <div class="event-info">The street opens, the power goes, people panic and flee into the auditorium. About 90 seconds, then it stays wrecked until you repair it. The film keeps playing.</div>
+            <div class="state" id="quake-state" role="status"></div>
+          </div>
           <div class="grp lobby-only">
             <div class="grp-l">Timed events</div>
             <div class="btns" data-event-controls="lobby">
@@ -789,6 +798,7 @@
     // only, owner's rule: shared/room.js chooseSeat), so "seated" says so; it read like a bug (audit 15 Nov 2026, F17)
     const div = (className, text = '', ...kids) => { const d = Object.assign(document.createElement('div'), { className, textContent: text }); d.append(...kids); return d; };
     const stat = (label, value, ...notes) => div('stat', '', div('stat-l', label), div('stat-v', value), ...notes.map((t) => div('stat-s', t)));
+    showQuake(r.cataclysm);
     $('roomstate').replaceChildren(
       div('stats', '', stat('Lobby', String(r.lobby.people), r.lobby.people === 1 ? 'person' : 'people'),
         stat('Auditorium', `${a.seated}/${a.seats}`, 'seats assigned (front row: Yee only)', `${a.waiting} waiting outside`, ...(a.held ? [`${a.held} held for re-entry`] : []))),
@@ -875,6 +885,19 @@
       'phone-check': ['An usher sweeps a row with a flashlight, and guests quietly pocket their phones one by one.', 'Lights down before the film, the usher in the room and free, a wide shot, and awake guests in two neighboring rows near one stair aisle. Once per lights-down.'],
     },
   };
+  // The cataclysm runs from the server's clock, in both rooms at once (shared/cataclysm.js)
+  function showQuake(c) {
+    const t = c?.at ? (Date.now() - c.at) / 1000 : -1, mending = !!c?.repair;
+    $('quake-go').disabled = !!c; $('quake-fix').disabled = !c || mending;
+    $('quake-state').textContent = !c ? 'Everything is in one piece.' : mending ? 'Repairing…' : t < 8 ? 'It begins…' : t < 92 ? `Running, ${Math.round(t)} s` : 'Wrecked. Repair puts everything back.';
+  }
+  const quakeCmd = async (on) => {
+    try { await fetch('/ctl/cmd', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ page: 'lobby', cmd: 'cataclysm', on }), signal: AbortSignal.timeout(3500) }); }
+    catch { $('quake-state').textContent = 'The server did not answer. Try again.'; return; }
+    showQuake(on ? { at: Date.now() } : { at: Date.now() - 1e5, repair: Date.now() });
+  };
+  $('quake-go').onclick = () => quakeCmd(true);
+  $('quake-fix').onclick = () => quakeCmd(false);
   async function sendRunEvent(page,event,requestId){
     const reply=await fetch('/ctl/cmd',{method:'POST',headers:{'Content-Type':'application/json'},
       body:JSON.stringify({page,cmd:'runEvent',event,requestId}),signal:AbortSignal.timeout(3500)});

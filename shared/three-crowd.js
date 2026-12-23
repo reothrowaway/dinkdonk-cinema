@@ -114,10 +114,11 @@ export async function createLobbyWorld({room,art,world,lights,attach,held,grip,f
         vec3 p=anchor;
         bool house=p.x>-.2&&p.x<13.2&&p.z>-.25&&p.z<9.1&&p.y<3.4;
         float mains=p.y>3.42&&p.z<.4&&p.x>3.2?quakePower.x:p.z>8.72&&p.z<11.1&&p.x>-.25&&p.x<13.4?quakePower.z:house?quakePower.y:quakePower.w;
-        if(layer.y>10.5)lit=vec3(mains);   // glows (3 + the eight moving textures)
+        if(layer.y>2.5&&distance(p,vec3(5.65,.75,3.53))<.55)lit=vec3(1.);   // the TV has its own battery (or doesn't care)
+        else if(layer.y>10.5)lit=vec3(mains);   // glows (3 + the eight moving textures)
         else{
           float front=house?1.:smoothstep(11.6,9.,p.z)*step(-.3,p.x)*step(p.x,13.6);
-          vec3 dark=vec3(.20,.25,.40)*(house?.72:1.25)+quakeMix.y*front*mix(vec3(.42,.06,.05),vec3(.86,.21,.18),house?1.:.6);
+          vec3 dark=vec3(.20,.25,.40)*(house?.72:1.25)+quakeMix.y*front*mix(vec3(.42,.06,.05),vec3(.84,.27,.235),house?1.:.6);
           float d=abs(p.z-12.),rise=clamp((quakeRise.x+2.)*.5,0.,1.);
           dark+=quakeMix.z*vec3(1.,.36,.09)*exp(-max(0.,d-1.3)*.62)*mix(.38,.85,rise)*(.93+.07*sin(quakeRise.y*6.+p.x*2.))*(house?.3:1.);
           lit=mix(dark,vec3(1.),mains);

@@ -58,7 +58,7 @@ export async function winterDetails(root,marquee,lights,url,fade,treeFade){
     geo.setAttribute('lamp',new T.BufferAttribute(new Float32Array(data),3));
     const mat=new T.ShaderMaterial({
       depthWrite:false,transparent:true,blending:T.AdditiveBlending,
-      uniforms:{pixels,treeFade,fans,firMatrix:{value:tree.matrix},rimSpill:lights.uniforms.rimSpill,bulbs:lights.uniforms.bulbs,alpha:canopy?canopyFade:{value:1}},
+      uniforms:{pixels,treeFade,fans,firMatrix:{value:tree.matrixWorld},rimSpill:lights.uniforms.rimSpill,bulbs:lights.uniforms.bulbs,alpha:canopy?canopyFade:{value:1}},
       vertexShader:`
         attribute vec3 lamp;
         uniform float pixels,bulbs[4],treeFade,fans;

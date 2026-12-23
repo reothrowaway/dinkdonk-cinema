@@ -1,0 +1,320 @@
+// What breaks around the rift (queue 140): torn-open houses, caved roofs, cracks in the walls, rubble, falling snow, and the
+// cinema's own loose things (roof sign, billboards, nutcrackers, tree, bus stop). The baked rooms stay as they are: holes are
+// stencil masks lying on their surfaces (bit 2), and what falls is lifted out of the merged model as extra pieces.
+import * as T from 'three';
+import {quakeShader,quakeUniforms} from './three-cataclysm.js';
+import {eventLight} from './three-rift.js';
+
+let seed=77;
+const rnd=()=>{seed=(seed*1664525+1013904223)>>>0;return seed/4294967296;};
+const span=(a,b)=>a+(b-a)*rnd();
+const shared=u=>Object.fromEntries(Object.keys(quakeUniforms()).map(k=>[k,u[k]]));
+
+// ---------- a little building kit: everything ends in one mesh ----------
+const kit={pos:[],nor:[],col:[],more:[]};   // more: how open to the sky (0-1), when it appears, from which height it grows
+function tri(a,b,c,color,sky,at=0,base=0){
+  const ux=b[0]-a[0],uy=b[1]-a[1],uz=b[2]-a[2],vx=c[0]-a[0],vy=c[1]-a[1],vz=c[2]-a[2];
+  let n=[uy*vz-uz*vy,uz*vx-ux*vz,ux*vy-uy*vx];const l=Math.hypot(...n)||1;n=n.map(x=>x/l);
+  // seen from the fixed camera: every face looks at it
+  if(n[0]*.6124+n[1]*.5+n[2]*.6124<0){n=n.map(x=>-x);}
+  for(const p of [a,b,c]){kit.pos.push(...p);kit.nor.push(...n);kit.col.push(...color);kit.more.push(typeof sky==='function'?sky(p):sky,at,base);}
+}
+const quad=(a,b,c,d,...r)=>{tri(a,b,c,...r);tri(a,c,d,...r);};
+// a box: middle, half sizes, turned about y, then tipped about its own x and z
+function box([x,y,z],[a,b,c],color,sky=.5,{yaw=0,tip=0,lean=0,at=0,base=0}={}){
+  const m=new T.Matrix4().makeRotationFromEuler(new T.Euler(tip,yaw,lean,'YXZ')).setPosition(x,y,z),v=(i,j,k)=>new T.Vector3(i*a,j*b,k*c).applyMatrix4(m).toArray();
+  const P=[[-1,-1,-1],[1,-1,-1],[1,1,-1],[-1,1,-1],[-1,-1,1],[1,-1,1],[1,1,1],[-1,1,1]].map(p=>v(...p));
+  for(const f of [[0,1,2,3],[4,5,6,7],[0,4,7,3],[1,5,6,2],[3,2,6,7],[0,1,5,4]])quad(P[f[0]],P[f[1]],P[f[2]],P[f[3]],color.map(k=>k*span(.86,1.14)),sky,at,base);
+}
+const beam=(a,b,r,color,sky,o={})=>{
+  const A=new T.Vector3(...a),B=new T.Vector3(...b),d=B.clone().sub(A),len=d.length(),q=new T.Quaternion().setFromUnitVectors(new T.Vector3(1,0,0),d.normalize()),mid=A.add(B).multiplyScalar(.5);
+  const m=new T.Matrix4().compose(mid,q,new T.Vector3(1,1,1)),v=(i,j,k)=>new T.Vector3(i*len/2,j*r,k*r*.8).applyMatrix4(m).toArray();
+  const P=[[-1,-1,-1],[1,-1,-1],[1,1,-1],[-1,1,-1],[-1,-1,1],[1,-1,1],[1,1,1],[-1,1,1]].map(p=>v(...p));
+  for(const f of [[0,1,2,3],[4,5,6,7],[0,4,7,3],[1,5,6,2],[3,2,6,7],[0,1,5,4]])quad(P[f[0]],P[f[1]],P[f[2]],P[f[3]],color,sky,o.at||0,o.base||0);
+};
+const BRICK=[.26,.105,.062],WOOD=[.235,.145,.080],PLASTER=[.42,.375,.31],STONE=[.215,.205,.205],PAPER=[.30,.235,.17],DARK=[.05,.042,.042],PALE=[.50,.47,.42];
+
+// ---------- holes ----------
+const mask={pos:[],at:[]};
+// Ragged outline through the given corners; `rough` = how far it wanders.
+function ragged(points,rough=.13,step=.3){
+  const out=[];
+  for(let i=0;i<points.length;i++){
+    const [a,b]=points[i],[c,d]=points[(i+1)%points.length],l=Math.hypot(c-a,d-b),n=Math.max(2,Math.round(l/step));
+    for(let k=0;k<n;k++){const t=k/n,h=(rnd()-.5)*2*rough*(k?1:.3)*(rnd()<.3?1.5:.75);out.push([a+(c-a)*t-(d-b)/l*h,b+(d-b)*t+(c-a)/l*h]);}
+  }
+  return out;
+}
+// plane: (u,v) -> world, inward: the direction into the wall. Returns nothing; adds the mask and the broken edge.
+function hole(points,plane,inward,thick,color,at,rough){
+  const line=ragged(points,rough),mid=line.reduce((s,p)=>[s[0]+p[0]/line.length,s[1]+p[1]/line.length],[0,0]);
+  const push=(p,d)=>{const q=plane(...p);return [q[0]+inward[0]*d,q[1]+inward[1]*d,q[2]+inward[2]*d];};
+  // fan from the middle (the outlines are close to convex)
+  for(let i=0;i<line.length;i++){
+    const a=line[i],b=line[(i+1)%line.length];
+    mask.pos.push(...push(mid,-.012),...push(a,-.012),...push(b,-.012));mask.at.push(at,at,at);
+    const t=thick*span(.9,1.1),c=span(.75,1.05);
+    quad(push(a,.016),push(b,.016),push(b,t),push(a,t),color.map(k=>k*c*.62),.45,at,99);
+  }
+}
+function rubble([x,y,z],[rx,rz],height,n,at,colors=[BRICK,PLASTER,STONE,WOOD]){
+  for(let i=0;i<n;i++){
+    const r=Math.sqrt(rnd()),a=rnd()*6.283,px=x+Math.cos(a)*r*rx,pz=z+Math.sin(a)*r*rz,h=height*(1-r*r)*span(.5,1.1),s=span(.03,.105)*(1-.35*r);
+    box([px,y+h*.8,pz],[s*span(.8,1.9),s*span(.45,.9),s*span(.8,1.5)],colors[Math.floor(rnd()*colors.length)],.75,{yaw:rnd()*6.3,tip:span(-.7,.7),lean:span(-.7,.7),at:at+.25+rnd()*.5,base:y-.1});
+  }
+  // the loose heap under the pieces
+  const N=12;for(let i=0;i<N;i++){const a=i/N*6.283,b=(i+1)/N*6.283,k=1.02+.1*Math.sin(i*5.);tri([x,y+height*.72,z],[x+Math.cos(a)*rx*k,y+.004,z+Math.sin(a)*rz*k],[x+Math.cos(b)*rx*k,y+.004,z+Math.sin(b)*rz*k],[.17,.135,.11],.6,at+.3,y-.1);}
+}
+function room({x0,x1,y0,y1,z0,z1,wall=PAPER,floor=WOOD,open=.4}){
+  const sky=p=>open*(.35+.65*(p[1]-y0)/(y1-y0));
+  quad([x0,y0,z0],[x1,y0,z0],[x1,y1,z0],[x0,y1,z0],wall,sky);          // back
+  quad([x0,y0,z0],[x0,y0,z1],[x0,y1,z1],[x0,y1,z0],wall.map(k=>k*.82),sky);  // left
+  for(let i=0,n=Math.ceil((x1-x0)/.16);i<n;i++){const a=x0+(x1-x0)*i/n,b=x0+(x1-x0)*(i+1)/n-.012,e=z1-span(0,.22);quad([a,y0,z0],[b,y0,z0],[b,y0,e],[a,y0,e],floor.map(k=>k*span(.7,1.2)),open*.8);
+    quad([a,y0,e],[b,y0,e],[b,y0-.07,e],[a,y0-.07,e],floor.map(k=>k*.6),open);}
+}
+
+function houses(){
+  const A=36.4,B=41.2,C=46.7;
+  // --- the café and video store: front torn open over the shop signs, its roof gone behind the billboard ---
+  hole([[-3.05,1.28],[-2.2,1.12],[-1.2,1.22],[-.38,1.75],[-.34,3.42],[-1.5,3.42],[-2.7,3.42],[-3.2,2.3]],(u,v)=>[u,v,8.93],[0,0,-1],.24,BRICK,A,.12);
+  hole([[-3.5,8.95],[-.32,8.95],[-.30,7.6],[-.62,6.2],[-1.45,4.7],[-1.7,3.3],[-3.0,2.9],[-4.5,3.7],[-4.7,5.4],[-4.1,7.2]],(u,v)=>[u,3.43,v],[0,-1,0],.22,STONE,A+.35,.16);
+  room({x0:-3.35,x1:-.26,y0:2.22,y1:3.35,z0:6.35,z1:8.86,wall:[.29,.20,.135],open:.75});
+  room({x0:-3.35,x1:-.26,y0:1.16,y1:2.14,z0:6.75,z1:8.86,wall:[.17,.20,.17],open:.42});
+  room({x0:-4.8,x1:-.3,y0:2.0,y1:3.3,z0:2.7,z1:6.35,wall:[.21,.17,.14],floor:[.13,.10,.085],open:.8});
+  // upper flat: bed, shelf, a lamp hanging by its wire
+  box([-2.75,2.34,7.05],[.36,.10,.55],[.42,.36,.33],.6);box([-2.75,2.47,6.72],[.33,.05,.13],PALE,.65);
+  box([-1.25,2.62,6.5],[.42,.38,.10],WOOD,.5);for(let i=0;i<9;i++)box([-1.58+i*.083,2.40+.25*(i%3),6.62],[.03,span(.06,.10),.04],[span(.1,.5),span(.08,.3),span(.06,.3)],.6,{lean:span(-.2,.2)});
+  box([-.72,2.36,7.7],[.20,.02,.20],WOOD,.7,{tip:.5});beam([-1.9,3.3,7.7],[-1.86,2.78,7.72],.008,DARK,.6);box([-1.86,2.74,7.72],[.07,.045,.07],PALE,.6,{lean:.4});
+  // the store below: racks of tapes, one fallen over
+  for(const [x,l] of [[-2.7,0],[-1.95,0],[-1.05,.62]]){box([x,1.52,7.35],[.30,.34,.07],[.10,.10,.115],.35,{lean:l});if(!l)for(let i=0;i<14;i++)box([x-.24+(i%7)*.08,1.40+.27*Math.floor(i/7),7.44],[.032,.055,.012],[span(.1,.6),span(.05,.35),span(.05,.4)],.42);}
+  for(let i=0;i<16;i++)box([span(-2.6,-.7),1.185,span(7.6,8.7)],[.05,.012,.03],[span(.1,.55),span(.05,.3),span(.05,.35)],.5,{yaw:rnd()*6});
+  // rafters and boards, broken every which way
+  for(let i=0;i<9;i++){const z=3.2+i*.68;beam([-4.75,3.24,z],[-4.75+span(.7,2.1),3.24-span(.05,.55),z+span(-.12,.12)],.045,WOOD,.85);if(i>4)beam([-.34,3.26,z+.2],[-.34-span(.3,1.0),3.2-span(.0,.5),z+.2],.045,WOOD,.85);}
+  for(let i=0;i<10;i++){const x=span(-4.2,-1.4),z=span(3.4,6.2);beam([x,2.04,z],[x+span(-1.,1.),span(2.4,3.35),z+span(-.8,.8)],.036,WOOD.map(k=>k*span(.8,1.3)),.8);}
+  for(let i=0;i<8;i++)box([span(-4.4,-1.),2.08+span(0,.14),span(3.2,6.2)],[span(.12,.34),.018,span(.1,.3)],[STONE,PLASTER][i%2],.8,{yaw:rnd()*6,tip:span(-.35,.35),lean:span(-.35,.35)});
+  rubble([-3.0,2.02,4.7],[1.1,1.0],.34,46,A+.6);rubble([-1.5,2.24,8.1],[.62,.42],.17,20,A+.7);rubble([-1.55,1.17,8.35],[.75,.32],.15,18,A+.8);
+  rubble([-1.65,.0,9.38],[1.15,.36],.34,64,A+.9,[BRICK,BRICK,PLASTER,WOOD]);
+  // --- roof caved in behind the second billboard ---
+  hole([[-3.3,1.9],[-1.35,1.75],[-1.15,.4],[-1.6,-.9],[-3.0,-1.1],[-4.1,.2]],(u,v)=>[u,3.43,v],[0,-1,0],.2,STONE,B,.17);
+  room({x0:-4.3,x1:-1.05,y0:2.1,y1:3.3,z0:-1.4,z1:2.0,wall:[.19,.155,.135],floor:[.12,.095,.08],open:.75});
+  for(let i=0;i<11;i++){const x=span(-3.9,-1.4),z=span(-1.,1.7);beam([x,2.12,z],[x+span(-.9,.9),span(2.5,3.42),z+span(-.7,.7)],.036,WOOD.map(k=>k*span(.8,1.3)),.8);}
+  rubble([-2.6,2.12,.5],[1.0,.9],.32,38,B+.5);
+  // --- the house behind the alley, right of the cinema ---
+  hole([[14.75,.55],[15.6,.42],[16.7,.7],[16.95,1.6],[16.5,2.45],[15.5,2.62],[14.8,2.2],[14.55,1.3]],(u,v)=>[u,v,-.02],[0,0,-1],.26,[.17,.16,.17],B+.4,.15);
+  room({x0:14.3,x1:17.3,y0:.42,y1:1.46,z0:-1.9,z1:-.1,wall:[.17,.19,.21],open:.4});room({x0:14.3,x1:17.3,y0:1.54,y1:2.8,z0:-1.6,z1:-.1,wall:[.23,.18,.16],open:.55});
+  for(let i=0;i<9;i++){const x=span(14.7,16.7);beam([x,span(.45,1.5),-.25],[x+span(-.8,.8),span(1.5,2.6),span(-1.2,-.1)],.034,WOOD.map(k=>k*span(.8,1.3)),.6);}
+  rubble([15.7,.0,.42],[1.05,.38],.32,48,B+.8,[STONE,BRICK,PLASTER,WOOD]);
+  // --- the apartment house in the front right corner: corner and roof ---
+  hole([[18.7,6.62],[20.9,6.62],[21.1,5.4],[20.3,4.35],[19.0,4.2],[18.35,5.2]],(u,v)=>[u,2.93,v],[0,-1,0],.2,STONE,C,.15);
+  hole([[18.75,1.55],[19.6,1.3],[20.6,1.6],[20.95,2.2],[20.9,2.98],[18.7,2.98],[18.5,2.2]],(u,v)=>[u,v,6.64],[0,0,-1],.22,BRICK,C+.2,.13);
+  room({x0:18.2,x1:21.2,y0:1.9,y1:2.85,z0:4.1,z1:6.58,wall:[.24,.20,.17],open:.75});room({x0:18.2,x1:21.2,y0:.9,y1:1.82,z0:4.6,z1:6.58,wall:[.18,.17,.19],open:.35});
+  for(let i=0;i<11;i++){const x=span(18.6,20.8),z=span(4.5,6.4);beam([x,1.93,z],[x+span(-.8,.8),span(2.3,3.0),z+span(-.7,.7)],.036,WOOD.map(k=>k*span(.8,1.3)),.8);}
+  box([19.3,2.05,4.8],[.34,.13,.24],[.20,.24,.28],.7);box([20.4,2.2,4.6],[.2,.28,.12],WOOD,.65,{lean:.3});
+  rubble([19.7,1.92,5.5],[.9,.7],.28,34,C+.6);
+}
+
+// ---------- cracks in walls: a branching line on a plane ----------
+const crack={pos:[],side:[]};
+function split(plane,normal,from,dir,length,wide,at,depth=0){
+  let [x,y]=from,a=dir;const n=Math.max(3,Math.round(length/.09)),pts=[[x,y]];
+  for(let i=0;i<n;i++){a+=span(-.75,.75);a+=(dir-a)*.34;x+=Math.cos(a)*.09;y+=Math.sin(a)*.09;pts.push([x,y]);if(depth<2&&rnd()<.16)split(plane,normal,[x,y],a+(rnd()<.5?-1:1)*span(.6,1.15),length*span(.18,.42),wide*.55,at+i*.035,depth+1);}
+  for(let i=0;i<n;i++){
+    const p=pts[i],q=pts[i+1],dx=q[0]-p[0],dy=q[1]-p[1],l=Math.hypot(dx,dy)||1,sx=-dy/l,sy=dx/l,w=k=>wide*(1-.85*k/n)*(.75+.5*rnd()),w0=w(i),w1=w(i+1),t=at+i*.035;
+    const P=[[p,-1,w0],[q,-1,w1],[q,1,w1],[p,-1,w0],[q,1,w1],[p,1,w0]];
+    for(const [v,s,ww] of P){const c=plane(v[0]+sx*s*ww,v[1]+sy*s*ww);crack.pos.push(c[0]+normal[0]*.012,c[1]+normal[1]*.012,c[2]+normal[2]*.012);crack.side.push(s,t);}
+  }
+}
+function cracksAll(){
+  const back=(u,v)=>[u,v,.03],left=(u,v)=>[.03,v,u],brick=(u,v)=>[-.0,v,u],floor=(u,v)=>[u,.012,v],high=(u,v)=>[u,v,.03];
+  const N=[0,0,1],L=[1,0,0],U=[0,1,0];
+  split(high,N,[1.0,3.0],-1.25,2.3,.026,18.6);split(high,N,[6.35,.25],1.35,2.5,.028,30.3);split(high,N,[10.2,2.95],-1.1,2.2,.028,36.3);split(high,N,[12.75,.3],1.9,2.2,.022,41.4);
+  split(left,L,[2.4,2.9],-1.9,2.1,.024,36.7);split(brick,L,[6.4,3.1],-1.3,1.6,.026,30.5);split(brick,L,[7.9,2.2],-1.9,1.2,.022,41.6);
+  split(floor,U,[9.4,8.8],-1.8,3.4,.024,19.4);split(floor,U,[6.3,7.4],-.7,2.6,.018,36.8);split(floor,U,[11.2,6.9],-2.4,2.6,.018,41.9);split(floor,U,[4.6,3.0],-.3,3.2,.018,46.9);
+  const roof=(u,v)=>[u,3.46,v];split(roof,U,[-1.4,2.4],2.3,1.9,.03,36.6);
+  const yard=(u,v)=>[u,.965,v];split((u,v)=>[u,v,-.02],N,[14.2,2.7],-1.1,1.6,.024,41.5);
+}
+
+// ---------- things in the air: snow slabs, powder, plaster, popcorn ----------
+// Every piece knows where it starts, when it lets go and how high the ground is where it lands. It stays there.
+function litter(uniforms){
+  const from=[],fall=[],look=[];   // x y z when | dx dz ground spin | size kind tone stretch
+  const add=(x,y,z,when,dx,dz,ground,size,kind,stretch=1)=>{from.push(x,y,z,when);fall.push(dx,dz,ground,rnd()*6.283);look.push(size,kind,rnd(),stretch);};
+  const line=(x0,z0,x1,z1,y,ground,n,t0,t1,out)=>{for(let i=0;i<n;i++){const k=rnd(),s=span(.05,.17);add(x0+(x1-x0)*k+span(-.05,.05),y+span(-.05,.12),z0+(z1-z0)*k,span(t0,t1),out[0]*span(.4,1.5)+span(-.1,.1),out[1]*span(.4,1.5)+span(-.1,.1),ground,s,0,span(1,2.3));}};
+  // back wall and left wall of the house (inside: it lands on the carpet), the marquee, the shelter, the café, the right-hand roofs
+  line(.1,.08,13.,.08,3.45,.0,120,8.2,17,[0,.42]);line(.08,.2,.08,8.6,3.42,.0,60,8.4,17,[.4,0]);
+  line(7.2,10.35,11.9,10.35,3.02,.0,70,8.3,14,[0,.22]);line(7.2,9.1,7.2,10.3,3.02,.0,18,8.3,14,[-.22,0]);line(11.9,9.1,11.9,10.3,3.02,.0,18,8.3,14,[.22,0]);
+  line(-.3,10.35,3.1,10.35,1.62,.0,46,8.6,15,[0,.16]);line(-6.4,9.05,-.3,9.05,3.4,.0,80,8.3,18,[0,.5]);
+  line(3.4,-.55,12.9,-.55,5.95,3.45,70,8.2,16,[0,.1]);line(-.75,3.5,-.75,7.6,5.05,3.45,36,8.5,15,[.12,0]);line(-.75,.4,-.75,3.1,4.75,3.45,24,8.5,15,[.12,0]);
+  line(13.2,-.1,17.5,-.1,2.75,.0,46,8.6,18,[0,.4]);line(16.3,6.7,21.5,6.7,2.9,.0,50,9,20,[0,.3]);
+  // plaster off the ceiling edge and the walls
+  for(let i=0;i<110;i++)add(span(.3,12.8),span(1.8,3.1),span(.05,.25),[8.6,18.7,30.4,36.5,41.4,46.9][i%6]+rnd()*1.8,span(-.1,.1),span(.1,1.3),.0,span(.018,.06),1,span(.7,1.7));
+  // popcorn: from the machine and out of people's hands
+  for(let i=0;i<240;i++){const spot=[[6.3,3.6],[8.2,3.7],[7.6,5.6],[10.9,5.9],[11.7,2.2],[9.9,1.9],[12.2,1.6],[6.2,6.3]][i%8];add(spot[0]+span(-.3,.3),span(.7,1.15),spot[1]+span(-.3,.3),[8.4,18.5,36.3][i%3]+rnd()*2.5,span(-.7,.7),span(-.6,.6),.012,span(.018,.030),2,1);}
+  const chip=new T.IcosahedronGeometry(1,1),p=chip.attributes.position;
+  for(let i=0;i<p.count;i++){const v=new T.Vector3().fromBufferAttribute(p,i),k=.72+.42*Math.abs(Math.sin(v.x*7.1+v.y*5.3)*Math.cos(v.z*6.7+v.x*3.1));p.setXYZ(i,v.x*k,v.y*k*.8,v.z*k);}
+  const g=new T.InstancedBufferGeometry();g.setAttribute('position',p);if(chip.index)g.setIndex(chip.index);
+  for(const [k,a] of [['from',from],['fall',fall],['look',look]])g.setAttribute(k,new T.InstancedBufferAttribute(new Float32Array(a),4));
+  g.instanceCount=from.length/4;
+  const m=new T.Mesh(g,new T.ShaderMaterial({uniforms,side:T.DoubleSide,vertexShader:`attribute vec4 from,fall,look;uniform float quakeTime;varying vec3 site;varying vec3 tone;
+    void main(){
+      float s=quakeTime-from.w,h=from.y-fall.z,air=sqrt(max(.01,h)/3.6),k=clamp(s/air,0.,1.);
+      float land=smoothstep(0.,.12,s-air);
+      vec3 p=position*look.x;p.x*=look.w;
+      float a=fall.w+k*(look.y==0.?2.2:9.),c=cos(a),d=sin(a);
+      p.xy=mat2(c,-d,d,c)*p.xy;p.xz=mat2(c,d,-d,c)*p.xz;
+      if(look.y==0.){p*=1.-.12*land;p.y*=1.-.45*land;}
+      vec3 at=from.xyz+vec3(fall.x*k,-3.6*min(s,air)*min(s,air),fall.y*k);
+      if(look.y==2.&&s<air)at.y+=.9*s*(1.-k);
+      at.y=max(at.y,fall.z)+look.x*(look.y==0.?.25:.5)*step(air,s);
+      site=at+p;
+      tone=look.y==0.?vec3(.70,.74,.82)*(.8+.3*look.z):look.y==1.?mix(vec3(.42,.37,.31),vec3(.24,.10,.07),step(.6,look.z)):vec3(.72,.60,.36)*(.8+.3*look.z);
+      gl_Position=s<0.?vec4(2.,2.,2.,1.):projectionMatrix*modelViewMatrix*vec4(site,1.);
+    }`,fragmentShader:`${quakeShader}${eventLight}varying vec3 site,tone;
+    void main(){vec3 n=normalize(cross(dFdx(site),dFdy(site)));bool house=site.x>0.&&site.x<13.&&site.z>0.&&site.z<9.&&site.y<3.4;
+      vec3 rgb=eventLight(site,n,tone);if(house)rgb+=tone*vec3(.62,.36,.19)*(.35+.65*max(0.,n.y))*quakePower.y*.55;gl_FragColor=vec4(rgb,1.);}`}));
+  m.name='Cataclysm litter';m.frustumCulled=false;
+  return m;
+}
+
+// ---------- the cinema's loose things ----------
+// box: x0 x1 y0 y1 z0 z1 of the triangles that belong to it; skip: parts that must stay. Lifted out in slices, off the frame.
+const LOOSE={
+  sign:{box:[3.3,13.1,3.44,6.7,-1.7,-.33]},
+  boardA:{box:[-1.75,-.55,3.36,5.5,3.35,7.85],skip:/drift|parapet/},
+  boardB:{box:[-1.75,-.5,3.34,5.3,.1,3.25],skip:/drift|parapet/},
+  shelterRoof:{box:[-.62,3.3,1.22,2.05,9.17,10.62],skip:/^Marquee\/(?!CanopyDetail)|front/},
+  shelter:{box:[-.62,3.3,.045,1.22,9.17,10.55],skip:/^Marquee\/(?!CanopyDetail)|front|CurbBanks|Drifts/},
+  sleigh:{box:[6.7,8.6,3.46,4.9,-6.6,-4.8],skip:/drift|parapet|ridge/}
+};
+async function lift(root,idle){
+  root.updateMatrixWorld(true);
+  const names=Object.keys(LOOSE),boxes=names.map(k=>LOOSE[k].box),groups=Object.fromEntries(names.map(k=>[k,new T.Group()])),rest=[],v=new T.Vector3(),bb=new T.Box3(),meshes=[];
+  root.traverse(o=>{
+    if(!o.isMesh||o.isInstancedMesh||/^Cataclysm/.test(o.name))return;
+    for(let n=o;n&&n!==root;n=n.parent)if(!n.visible||/^(Car |Cataclysm|City|Prop108|Snowfall|BlizzardRoad)/.test(n.name))return;
+    meshes.push(o);
+  });
+  for(const o of meshes){
+    const g=o.userData.fullGeometry||o.geometry,p=g.attributes.position,ix=g.index;
+    if(!p||g.isInstancedBufferGeometry)continue;
+    if(!g.boundingBox)g.computeBoundingBox();
+    bb.copy(g.boundingBox).applyMatrix4(o.matrixWorld);
+    const path=(o.parent?.name||'')+'/'+o.name,hit=boxes.map((b,i)=>!(bb.max.x<b[0]||bb.min.x>b[1]||bb.max.y<b[2]||bb.min.y>b[3]||bb.max.z<b[4]||bb.min.z>b[5])&&!LOOSE[names[i]].skip?.test(path));
+    if(!hit.some(Boolean))continue;
+    const inside=new Uint8Array(p.count);
+    for(let i=0;i<p.count;i++){
+      v.fromBufferAttribute(p,i).applyMatrix4(o.matrixWorld);let m=0;
+      for(let k=0;k<boxes.length;k++)if(hit[k]){const b=boxes[k];if(v.x>=b[0]&&v.x<=b[1]&&v.y>=b[2]&&v.y<=b[3]&&v.z>=b[4]&&v.z<=b[5])m|=1<<k;}
+      inside[i]=m;
+      if(!(i&65535)&&i)await idle();
+    }
+    const n=ix?ix.count:p.count,at=k=>ix?ix.getX(k):k,take=names.map(()=>[]),keep=[];let any=false;
+    for(let i=0;i<n;i+=3){
+      const a=at(i),b=at(i+1),c=at(i+2),m=inside[a]&inside[b]&inside[c];
+      if(m){take[31-Math.clz32(m)].push(a,b,c);any=true;}else keep.push(a,b,c);
+    }
+    if(!any)continue;
+    const copy=list=>{const q=new T.BufferGeometry();for(const [k,a] of Object.entries(g.attributes))q.setAttribute(k,a);q.setIndex(new T.BufferAttribute(p.count>65535?new Uint32Array(list):new Uint16Array(list),1));q.boundingSphere=g.boundingSphere;q.boundingBox=g.boundingBox;return q;};
+    rest.push({o,full:g,rest:copy(keep)});
+    take.forEach((list,k)=>{
+      if(!list.length)return;
+      const piece=new T.Mesh(copy(list),o.material);piece.name='Cataclysm piece';piece.frustumCulled=false;piece.renderOrder=o.renderOrder;
+      piece.matrixAutoUpdate=false;piece.matrix.copy(o.matrixWorld);
+      groups[names[k]].add(piece);
+    });
+    await idle();
+  }
+  return {groups,rest};
+}
+
+const ease=(t,a,b)=>{const x=T.MathUtils.clamp((t-a)/(b-a),0,1);return x*x*(3-2*x);};
+// swings out like something heavy: overshoots, settles
+const settle=(t,at,quick=1.6,ring=6.5)=>t<at?0:1-Math.exp(-(t-at)*quick)*Math.cos((t-at)*ring);
+// falls faster and faster, bounces once
+const topple=(t,at,time=1.1)=>{const s=(t-at)/time;if(s<=0)return 0;if(s<1)return s*s;const b=(s-1)*2.2;return b<1?1-.055*4*b*(1-b):1;};
+
+export const flight=t=>{const s=Math.max(0,t-19.6);return [-(26*s+30*s*s),-(6*s+44*s*s)];};   // how far the sleigh has flown, stage px
+
+export async function ruins({root,u,idle}){
+  const uniforms=shared(u),group=new T.Group();group.name='Cataclysm ruins';
+  houses();cracksAll();
+  const geo=(attrs)=>{const g=new T.BufferGeometry();for(const [k,[a,n]] of Object.entries(attrs))g.setAttribute(k,new T.Float32BufferAttribute(a,n));return g;};
+  const built=new T.Mesh(geo({position:[kit.pos,3],normal:[kit.nor,3],tint:[kit.col,3],more:[kit.more,3]}),new T.ShaderMaterial({uniforms,side:T.DoubleSide,
+    vertexShader:`attribute vec3 tint,more;uniform float quakeTime;varying vec3 site,facing,dye;varying float sky;
+      void main(){vec3 p=position;float grown=more.y<=0.?1.:smoothstep(more.y,more.y+.45,quakeTime);if(more.z<90.)p.y=mix(more.z,p.y,grown);
+        site=p;facing=normal;dye=tint;sky=more.x;gl_Position=more.y>0.&&quakeTime<=more.y?vec4(2.,2.,2.,1.):projectionMatrix*modelViewMatrix*vec4(p,1.);}`,
+    fragmentShader:`${quakeShader}${eventLight}varying vec3 site,facing,dye;varying float sky;
+      void main(){
+        vec3 n=normalize(facing);float g=qf(site*vec3(17.,19.,17.)),big=qn(site*4.3);
+        vec3 c=dye*(.62+.72*g)*(.8+.35*big);
+        // these rooms have no light of their own: the sky through the hole, dust, and the rift's glow from the street
+        vec3 rgb=c*(vec3(.075,.112,.215)*(.22+.78*max(0.,n.y))*sky*sky*1.3+vec3(.010,.011,.017));
+        float street=smoothstep(4.6,9.2,site.z)*(1.-smoothstep(12.5,17.,site.x));
+        rgb+=c*vec3(.95,.17,.014)*quakeHeat.x*street*exp(-max(0.,site.y)*.42)*(.3+.7*max(0.,n.z))*mix(.32,.95,clamp((quakeHeat.y+2.)*.5,0.,1.));
+        // snow finds its way in
+        float up=smoothstep(.72,.95,n.y)*smoothstep(.52,.72,qn(site*vec3(3.1,1.,3.1)+7.)+.18*sky)*step(.55,sky);
+        rgb=mix(rgb,vec3(.034,.053,.108)*(.7+.5*g),up*.8);
+        gl_FragColor=vec4(rgb,1.);
+      }`}));
+  built.name='Cataclysm houses';
+  const maskMesh=new T.Mesh(geo({position:[mask.pos,3],at:[mask.at,1]}),new T.ShaderMaterial({uniforms,colorWrite:false,depthWrite:false,depthTest:false,side:T.DoubleSide,
+    stencilWrite:true,stencilRef:2,stencilWriteMask:2,stencilFuncMask:255,stencilFunc:T.AlwaysStencilFunc,stencilZPass:T.ReplaceStencilOp,
+    vertexShader:'attribute float at;uniform float quakeTime;void main(){gl_Position=quakeTime<at?vec4(2.,2.,2.,1.):projectionMatrix*modelViewMatrix*vec4(position,1.);}',
+    fragmentShader:'void main(){gl_FragColor=vec4(0.);}'}));
+  maskMesh.name='Cataclysm house masks';maskMesh.renderOrder=-999;
+  const lines=new T.Mesh(geo({position:[crack.pos,3],side:[crack.side,2]}),new T.ShaderMaterial({uniforms,transparent:true,depthWrite:false,side:T.DoubleSide,polygonOffset:true,polygonOffsetFactor:-2,polygonOffsetUnits:-6,
+    vertexShader:'attribute vec2 side;uniform float quakeTime;varying float across;void main(){across=side.x;gl_Position=quakeTime<side.y?vec4(2.,2.,2.,1.):projectionMatrix*modelViewMatrix*vec4(position,1.);}',
+    fragmentShader:'varying float across;void main(){float a=abs(across);gl_FragColor=vec4(mix(vec3(.004,.003,.003),vec3(.05,.035,.03),smoothstep(.45,.9,a)),1.-smoothstep(.55,1.,a));}'}));
+  lines.name='Cataclysm wall cracks';lines.renderOrder=3;
+  const bits=litter(uniforms);
+  for(const o of [built,maskMesh,lines,bits])o.frustumCulled=false;
+  group.add(maskMesh,built,lines,bits);
+
+  const {groups,rest}=await lift(root,idle);
+  const pivots={};
+  const pivot=(name,x,y,z)=>{const g=new T.Group();g.name='Cataclysm '+name;g.position.set(x,y,z);const inner=groups[name];inner.position.set(-x,-y,-z);g.add(inner);group.add(g);pivots[name]=g;return g;};
+  pivot('sign',3.7,3.5,-.62);pivot('boardA',-1.05,3.42,5.6);pivot('boardB',-1.0,3.42,1.7);pivot('shelterRoof',1.3,1.45,9.9);pivot('shelter',1.3,.02,9.9);pivot('sleigh',7.6,3.5,-5.7);
+  // parts that are already on their own
+  const own=[],hold=(names,x,y,z)=>{
+    const list=names.map(n=>root.getObjectByName(n)).filter(Boolean);if(!list.length)return null;
+    const g=new T.Group();g.name='Cataclysm own';g.position.set(x,y,z);root.updateMatrixWorld(true);
+    own.push({g,list:list.map(o=>({o,home:o.parent,index:o.parent.children.indexOf(o),m:o.matrix.clone()}))});
+    return g;
+  };
+  const nut1=hold(['Dressing6994'],3.6,0,.32),nut2=hold(['Dressing6995'],7.36,0,.32),tree=hold(['Tree','Dressing6993'],9.55,.02,5.62);
+  let out=false;
+  // Take the loose things out of the still room, or give them back.
+  function apart(on){
+    if(on===out)return;out=on;
+    if(on){
+      for(const r of rest){r.was=r.o.geometry;r.o.geometry=r.rest;}
+      for(const {g,list} of own){group.add(g);g.rotation.set(0,0,0);const home=g.userData.home??=g.position.clone();g.position.copy(home);g.updateMatrixWorld(true);for(const e of list)g.attach(e.o);}
+    }else{
+      for(const r of rest)r.o.geometry=r.full;
+      for(const {g,list} of own){const home=g.userData.home;g.position.copy(home);g.rotation.set(0,0,0);g.updateMatrixWorld(true);for(const e of list){e.home.add(e.o);e.m.decompose(e.o.position,e.o.quaternion,e.o.scale);e.o.updateMatrix();}group.remove(g);}
+    }
+  }
+  apart(true);apart(false);
+  return {group,apart,
+    step(m){
+      const t=m.t,wreck=m.wreck;
+      group.visible=wreck;apart(wreck&&t>.5);
+      if(!wreck)return;
+      maskMesh.visible=built.visible=t>36;
+      const live=Math.min(1,m.shake),tremble=(k,a)=>a*live*Math.sin(t*k);
+      const s=pivots.sign,q=settle(t,36.2,1.5,5.2),q2=settle(t,46.6,1.8,6);
+      s.rotation.set(-.055*q-.05*q2+tremble(23,.004),0,-.020*q-.026*q2+tremble(17,.003));s.position.y=3.5-.05*q-.05*q2;
+      const a=topple(t,38.1,1.5);pivots.boardA.rotation.set(0,.05*a,1.43*a+tremble(19,.012)*(1-a));pivots.boardA.position.y=3.42-.12*a;
+      const b=settle(t,41.3,1.3,4.6);pivots.boardB.rotation.set(-.12*b+tremble(21,.01),0,.24*b);
+      const c=topple(t,36.9,.75);pivots.shelterRoof.position.y=1.45-.86*c;pivots.shelterRoof.rotation.set(.20*c+tremble(27,.012)*(1-c),.03*c,-.13*c);
+      pivots.shelter.scale.y=1-.46*c;pivots.shelter.rotation.set(0,0,-.34*c+tremble(25,.012)*(1-c));
+      // Santa doesn't wait for the end: the page flies him and the reindeer, the sleigh keeps up with them (stage pixels)
+      const [sx,sy]=flight(t);pivots.sleigh.position.set(7.6+sx/120,3.5-sy/73.485,-5.7-sx/120);pivots.sleigh.rotation.z=-.16*ease(t,20,22);pivots.sleigh.visible=sy>-900;
+      if(nut1)nut1.rotation.set(tremble(15,.03),0,-.075*settle(t,36.5,1.2,4.4)+tremble(12,.03));
+      if(nut2){
+        const f=topple(t,41.6,1.25),roll=ease(t,42.9,45.2);
+        nut2.rotation.set(0,.20*f,-1.535*f+tremble(13,.03)*(1-f));nut2.position.set(7.36+.25*f+.35*roll,.30*f,.32+.55*f+.35*roll);
+      }
+      if(tree){const f=topple(t,46.8,1.7);tree.rotation.set(-.36*f+tremble(9,.018)*(1-f),0,.98*f+tremble(7,.02)*(1-f));tree.position.set(9.55+.35*f,.02+.10*f,5.62+.12*f);}
+    }};
+}

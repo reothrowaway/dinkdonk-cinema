@@ -6441,7 +6441,7 @@
   let YULE = null;   // manifest tv_yule (Christmas): the TV shows the Yule log except during breaking news
   function breakingNews(force) {
     const now = performance.now();
-    if (!PROPS.on || !PROPS.tv || (!force && now - PROPS.tvAt < 45000)) return false;
+    if (quakeNow?.wreck || !PROPS.on || !PROPS.tv || (!force && now - PROPS.tvAt < 45000)) return false;
     PROPS.tvAt = now;
     PROPS.tvUntil = now + 8000;
     floatText(PROPS.tvPos[0], PROPS.tvPos[1] - 30, 'BREAKING NEWS', '#ff6a6a').announcement=true;
@@ -9156,7 +9156,7 @@ void main() {
   const quakeSpot = (w, k) => { const r = nickRoll(w, 91 + k), s = nickRoll(w, 17 + k); return r < 0.45 ? [5.4 + 6.8 * s, 1.1 + 1.6 * nickRoll(w, 5 + k)] : r < 0.8 ? [5.3 + 3.2 * s, 5.55 + 1.2 * nickRoll(w, 7 + k)] : [10.7 + 1.5 * s, 5.3 + 1.6 * nickRoll(w, 9 + k)]; };
   const insideSteps = (w) => w.v > 9 ? [{ to: [9.5 + (nickRoll(w, 3) - 0.5) * 1.1, 9.55] }, { to: [9.5 + (nickRoll(w, 4) - 0.5) * 0.9, 8.55] }] : w.u < 3 && w.v > 3 ? [{ to: [1.6, 3.5] }, { to: [2.2, 2.4] }] : [];
   const QUAKE_CRIES = ['AAAAAAA', 'RUN', 'NOPE', 'WTF', 'THE GROUND', 'MY CAR', 'NOT LIKE THIS', 'HELP', 'WE ARE SO OVER', 'GET INSIDE'];
-  const cry = (w, k = 0) => { if (nickRoll(w, 40 + k) < 0.5 && w.alpha > 0.9) floatAt(w, QUAKE_CRIES[Math.floor(nickRoll(w, 50 + k) * QUAKE_CRIES.length)], '#ffb08a'); w.bounce = 1; };
+  const cry = (w, k = 0) => { if (nickRoll(w, 40 + k) < 0.2 && w.alpha > 0.9) floatAt(w, QUAKE_CRIES[Math.floor(nickRoll(w, 50 + k) * QUAKE_CRIES.length)], '#ffb08a'); w.bounce = 1; };
   function freeFromLife(w) {   // out of every line and slot, like a clear, but they stay
     if (w.inQueue) leaveQueue(w);
     if (w.snack) { w.snack.line = w.snack.line.filter((x) => x !== w); w.snack = null; w.afterSnack = null; }
@@ -9206,6 +9206,45 @@ void main() {
     queueLine(w, wi.tokens);
     enforceCap();
     return true;
+  }
+  // The snowman goes in with the road, Santa leaves in time, the icicles come down, and the TV gives the alert.
+  const quakeActors = { on: false };
+  function stepQuakeActors() {
+    const m = quakeNow, wreck = !!m?.wreck;
+    PROPS.tvAlert = m?.alarm ? Math.floor((m.t - 30) / 3.2) % 4 : -1;
+    if (!wreck && !quakeActors.on) return;
+    if (!wreck) {   // everything back
+      quakeActors.on = false;
+      if (XA.snow) { XA.snow.key = null; for (const el of Object.values(XA.snow.els)) el.style.visibility = 'hidden'; XA.snow.state = 'up'; xaShow(XA.snow, 'up'); xaPlace(XA.snow.el, XA.snow.spec, XA.snow.x, XA.snow.y); XA.snow.shadow.style.visibility = ''; }
+      if (XA.roof) { for (const d of XA.roof.deer) { xaPlace(d.el, d.spec, d.home[0], d.home[1]); d.el.style.visibility = ''; } const S = XA.roof.santa; if (S) { S.el.style.visibility = ''; santaAt(S, S.d); S.shadow.style.visibility = ''; } for (const s of XA.shadows) if (s.quakeHid) { s.quakeHid = false; s.el.style.visibility = ''; } }
+      for (const i of XA.ice?.list || []) if (i.el) i.el.style.visibility = '';
+      return;
+    }
+    quakeActors.on = true;
+    const S = XA.snow;
+    if (S && m.t > 9) {
+      S.gagAt = performance.now() + 240000;
+      if (S.state !== 'up') { S.state = 'up'; xaShow(S, 'up'); }
+      const at = (threeWorld?.quake?.rift?.leaves?.(S.uv[0], S.uv[1]) || 22.4) - 0.3, s = Math.max(0, m.t - at), tip = Math.min(1, s / 1.1), f = Math.max(0, s - 0.9);
+      const wob = Math.min(1, m.shake) * 3 * Math.sin(m.t * 13);
+      S.el.style.visibility = f > 1.15 ? 'hidden' : '';
+      S.shadow.style.visibility = s > 0.3 ? 'hidden' : '';
+      if (m.t > 9) xaPlace(S.el, S.spec, S.x - 10 * tip * tip - 22 * f, S.y + 8 * tip * tip + 105 * f * f, ` rotate(${(-46 * tip * tip - 70 * f + wob * (1 - tip)).toFixed(2)}deg)`);
+    }
+    const R = XA.roof;
+    if (R && m.t > 8) {
+      const s = Math.max(0, m.t - 19.6), dx = -(26 * s + 30 * s * s), dy = -(6 * s + 44 * s * s), gone = dy < -520;   // (as flight() in three-ruins.js)
+      for (const d of R.deer) { d.home ||= [d.el.glAt.x, d.el.glAt.y]; xaPlace(d.el, d.spec, d.home[0] + dx, d.home[1] + dy, s ? ' rotate(9deg)' : ''); d.el.style.visibility = gone ? 'hidden' : ''; }
+      if (s > 0) for (const h of XA.shadows) if (h.el !== S?.shadow) { h.quakeHid = true; h.el.style.visibility = 'hidden'; }
+      const C = R.santa;
+      if (C && m.t > 12) {   // he runs to the sleigh first
+        const k = clamp((m.t - 12) / 4.5, 0, 1), from = C.quakeFrom ||= [C.el.glAt.x, C.el.glAt.y];
+        if (C.state !== 'idle') { C.state = 'idle'; } C.t = 0; C.hold = 1e9; santaSheet(C, k < 1 ? 'back' : 'idle');
+        const x = from[0] + (1712 - from[0]) * k, y = from[1] + (138 - from[1]) * k - 12 * k;
+        xaPlace(C.el, C.spec, x + dx, y + dy); C.el.style.visibility = gone ? 'hidden' : '';
+      }
+    } else if (R?.santa) R.santa.quakeFrom = null;
+    if (m.t > 8.4) for (const i of XA.ice?.list || []) if (i.el) i.el.style.visibility = 'hidden';
   }
   function stepQuake(dt) {
     const m = quakeNow;
@@ -9265,6 +9304,7 @@ void main() {
     steerXmasTraffic(dt);
     stepTraffic(dt, t);
     stepXmasActors(dt, t);
+    stepQuakeActors();
     stepPropLoops(t);
     stepLeds(t);
     stepShots(dt);

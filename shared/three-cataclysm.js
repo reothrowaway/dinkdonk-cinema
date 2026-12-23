@@ -40,10 +40,10 @@ export const quakeShader=`
        vec3 at=i==0?vec3(${LAMPS[0].map(v=>v.toFixed(2))}):${LAMPS.slice(1).map((l,i)=>`i==${i+1}?vec3(${l.map(v=>v.toFixed(2))})`).join(':')}:vec3(0.);
        vec3 d=at+vec3(i>3?.22:0.,-.02,i>3?0.:.22)-p;
        float r=dot(d,d),face=.34+.66*max(0.,dot(n,normalize(d)));
-       sum+=face*(1.15/(1.+2.1*r)+.10/(1.+.12*r))*(i==5||i==6?.6:1.);
+       sum+=face*(1.15/(1.+2.1*r)+.15/(1.+.12*r))*(i==5||i==6?.6:1.);
      }
      float room=inside?1.:smoothstep(11.4,8.9,p.z)*.55;
-     light+=quakeRed*room*(sum*vec3(1.55,.105,.062)+vec3(.085,.008,.008));
+     light+=quakeRed*room*(sum*vec3(1.55,.105,.062)+vec3(.165,.015,.013));
    }
    // the rift: from below and from the side, stronger the higher the lava stands
    if(quakeHeat.x>0.){
@@ -107,7 +107,7 @@ function follow(root,u){
 export function cataclysm({lobbyRoot,lights,warm}){
   const u=lights.uniforms;
   const plain=follow(lobbyRoot,u);
-  let on=false,rift=null;
+  let on=false,rift=null,wreck=null;
   // The ground leaves out the pixels of the rift's mask (stencil bit 1). Set around each draw: the materials are shared.
   const holed=(o,bit)=>{
     const before=o.onBeforeRender,after=o.onAfterRender;
@@ -127,13 +127,26 @@ export function cataclysm({lobbyRoot,lights,warm}){
         if(loose){const p=o.geometry.attributes.position;for(let i=0;i<p.count;i++)loose.array[i]=r.leaves(p.getX(i),p.getZ(i));loose.needsUpdate=true;}
       });
       r.group.visible=false;
+      const {embers}=await import('./three-embers.js'),a=embers(u);
+      r.group.add(a.group);
+      const ground=r.step;r.step=m=>{ground(m);a.step(m);};
       lobbyRoot.add(r.group);
       await warm(r.group);
       rift=r;
+      // The rest takes longer: thousands of triangles are looked through, a little each frame.
+      let from=performance.now();
+      const idle=async()=>{if(performance.now()-from<5)return;await new Promise(n=>requestAnimationFrame(n));from=performance.now();};
+      const {ruins}=await import('./three-ruins.js');
+      const w=await ruins({root:lobbyRoot,u,idle});
+      w.group.visible=false;
+      lobbyRoot.traverse(o=>{if(o.isMesh&&!/^Cataclysm/.test(o.name)&&!/^Walk_/.test(o.name)&&!/^Walk_/.test(o.parent?.name||''))holed(o,2);});
+      lobbyRoot.add(w.group);
+      await warm(w.group);
+      wreck=w;
     })().catch(e=>{console.error('[cataclysm]',e);});
   }
   return {
-    make,get rift(){return rift;},
+    make,get rift(){return rift;},get wreck(){return wreck;},
     get active(){return on;},
     // m: the clock's moment, or null
     step(m){
@@ -141,9 +154,10 @@ export function cataclysm({lobbyRoot,lights,warm}){
       on=!!m;
       u.quake.value=on?1:0;
       if(rift)rift.group.visible=on;
-      if(!on)return;
+      if(!on){if(wreck){wreck.apart(false);wreck.group.visible=false;}return;}
       make();
       rift?.step(m);
+      wreck?.step(m);
       u.quakePower.value.fromArray(m.power);
       u.quakeRed.value=m.red;
       u.quakeHeat.value.set(m.heat,-1.9+2*m.lava);

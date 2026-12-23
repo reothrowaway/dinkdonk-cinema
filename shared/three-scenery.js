@@ -381,7 +381,18 @@ export async function createScenery(gl,state,fail,room){
     wall=3.562;
     const p=state.props;
     hard=true;
-    if(p.quad&&p.on&&p.tvYuleOn&&art.tv_yule){
+    if(p.quad&&p.on&&p.tvAlert>=0){
+      // The cataclysm's alert (owner, 23 Dec 2026: design C, color bars). Our own words, no agency's name or seal.
+      const page=p.tvAlert,tex=paint('tv-alert',page,96,72,c=>{
+        ['#c8c8c8','#c8c400','#00c4c4','#00c400','#c400c4','#c40000','#0000c4'].forEach((k,i)=>{c.fillStyle=k;c.fillRect(i*96/7,0,96/7+.5,14);c.fillRect(i*96/7,60,96/7+.5,12);});
+        c.fillStyle='#050505';c.fillRect(0,14,96,46);
+        c.fillStyle='#fff';c.textAlign='center';
+        const lines=[['EMERGENCY','ALERT'],['THE GROUND','IS OPENING'],['REMAIN','SEATED'],['THE MOVIE','CONTINUES']][page%4];
+        c.font=`900 ${page%4?16:17}px Arial`;c.fillText(lines[0],48,34,92);c.fillText(lines[1],48,53,92);
+        c.fillStyle='rgba(0,0,0,.18)';for(let y=0;y<72;y+=3)c.fillRect(0,y,96,1);
+      },3);
+      mapped(tex,p.quad[0],p.quad[1],p.quad[3],p.tvZ);
+    }else if(p.quad&&p.on&&p.tvYuleOn&&art.tv_yule){
       const [tl,tr,,bl]=p.quad, s=art.tv_yule;
       sheet(s,0,0,p.tvZ,p.tvYuleF||0,1,false,{x:tl[0],y:tl[1],
         sx:(tr[0]-tl[0])/s.frame_width,sy:(bl[1]-tl[1])/s.frame_height,

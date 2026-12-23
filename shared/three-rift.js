@@ -201,8 +201,8 @@ export function rift(u){
         // the lava lights its walls from below, strongest just above it, and shines out of seams in the rock
         float up=site.y-quakeHeat.y;
         float flick=.86+.09*sin(quakeTime*4.7+site.x*2.1)+.05*sin(quakeTime*10.3+site.x);
-        rgb+=dye*vec3(7.5,1.15,.10)*quakeHeat.x*exp(-max(up,0.)*2.3)*(.35+.65*g)*flick;
-        rgb+=vec3(1.1,.13,.006)*quakeHeat.x*exp(-max(up,0.)*4.2)*smoothstep(.5,.72,big)*flick;
+        rgb+=dye*vec3(4.6,.60,.045)*quakeHeat.x*exp(-max(up,0.)*2.0)*(.35+.65*g)*flick;
+        rgb+=vec3(.62,.062,.002)*quakeHeat.x*exp(-max(up,0.)*4.2)*smoothstep(.5,.72,big)*flick;
         gl_FragColor=vec4(rgb,1.);
       }`}));
   walls.name='Cataclysm walls';
@@ -249,7 +249,7 @@ export function rift(u){
         // drifting crust: large plates pulled along the street, torn by bright seams
         vec2 q=vec2(site.x*.62-t*.045,site.z*1.25+.12*sin(site.x*.8+t*.05));
         vec2 w=vec2(qf(vec3(q*1.6,t*.035)),qf(vec3(q*1.6+9.,t*.03)))-.5;
-        q+=w*1.5;
+        q+=w*.8;
         float a=qf(vec3(q*2.1,t*.03)),ridge=1.-abs(2.*a-1.),fine=1.-abs(2.*qf(vec3(q*5.3+4.,t*.05))-1.);
         float seam=smoothstep(.865,.995,ridge)+.42*smoothstep(.90,.995,fine)*smoothstep(.62,.88,ridge);
         float hot=mix(1.,.45,full);   // deep down it is open and bright, on the street it crusts over
@@ -261,7 +261,7 @@ export function rift(u){
         vec3 n=normalize(vec3((qf(vec3(q*6.+.12,2.))-qf(vec3(q*6.,2.)))*5.,1.,(qf(vec3(q*6.+vec2(0.,.12),2.))-qf(vec3(q*6.,2.)))*5.));
         vec3 rgb=eventLight(site,n,crust*1.6)*.6+crust*vec3(1.4,.30,.05)*1.2;
         float k=seam*pulse;
-        rgb+=vec3(1.75,.175,.004)*k+vec3(1.5,.62,.03)*pow(k,3.)*1.15+vec3(.085,.007,.0005)*smoothstep(.35,1.,ridge);
+        rgb+=vec3(1.15,.10,.001)*k+vec3(.85,.30,.008)*pow(k,3.)+vec3(.10,.0065,.0003)*smoothstep(.3,1.,ridge);
         float peak=max(rgb.r,rgb.g);
         gl_FragColor=vec4(rgb*quakeHeat.x,1.+.6*smoothstep(1.5,3.2,peak));
       }`}));

@@ -9,7 +9,7 @@
 import * as T from 'three';
 
 // Parts that open, move, fade or come and go. They neither get cut nor hide anything.
-const LOOSE=/^(Prop108|DoorL|DoorR|Screen$|Corridor trim|Marquee|Screen\d|WC|Stall|Curtains?|Projector|Poll|LivingWindows|Bus|Car|CafeLamp|RoomCamera|BlizzardRoad|Cloud shell|Corridor|CanopySnow|CanopyDrift|WinterCanopy|SillLamps|CanopyLenses|DoorTrim|Doors$|City |Snowfall)/;
+const LOOSE=/^(Cataclysm|Prop108|DoorL|DoorR|Screen$|Corridor trim|Marquee|Screen\d|WC|Stall|Curtains?|Projector|Poll|LivingWindows|Bus|Car|CafeLamp|RoomCamera|BlizzardRoad|Cloud shell|Corridor|CanopySnow|CanopyDrift|WinterCanopy|SillLamps|CanopyLenses|DoorTrim|Doors$|City |Snowfall)/;
 
 // The triangles a view starts from: City view has taken the backdrop off (three-city.js).
 export const indexOf=(o,room)=>{
@@ -33,7 +33,7 @@ export function candidates(root,room){
 // The wide shot is one fixed picture, so its masks also cover what is not in the room cut: lamps without an index, the
 // plow drifts, door leaves, see-through parts. Each is used only while its mesh stands exactly where the mask was made,
 // and none of them hides anything else (perf, 23 Dec 2026).
-const ROVING=/^(Bus|Car|City |Snowfall|BlizzardRoad|Prop108 cart|RoomCamera|LivingWindows)/;
+const ROVING=/^(Cataclysm|Bus|Car|City |Snowfall|BlizzardRoad|Prop108 cart|RoomCamera|LivingWindows)/;
 export function extras(root,known){
   const list=[];
   const visit=o=>{
