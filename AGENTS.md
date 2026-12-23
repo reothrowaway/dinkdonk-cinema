@@ -123,6 +123,9 @@ node standby-server.js    # serves this folder on http://127.0.0.1:18770; STANDB
   stop another agent's processes. Never tree-kill (`taskkill /T`) near the live server; check 18770 a few seconds later.
 - **One GPU (RTX 3050).** Before a render, a timing run or a batch of headless browsers, check `WORKING-ON.md` and
   `nvidia-smi` for a running `blender.exe`. Timing taken while another job uses the GPU doesn't count.
+- **Folder sizes: WizTree** (23 Dec 2026), not `du`, which takes minutes here:
+  `"C:\Program Files\WizTree\WizTree64.exe" "<folder>" /export="<file>.csv" /admin=0`. Unused files go to `Y:\Angelthump-archive\` as
+  one tar per folder, compared byte for byte before the original is removed (its README has the rounds).
 - **Test browsers are muted** (`--mute-audio`), headless or not. Reuse the same portable OBS and browser paths so
   Windows shows no new network access prompts, and keep each run's settings and results outside those folders. Never flash
   a window on the owner's screen: Godot runs with `--headless` only, and its checks compare JSON, not stills.
