@@ -95,8 +95,10 @@ export async function winterDetails(root,marquee,lights,url,fade,treeFade){
     sprite.renderOrder=4;
     (canopy?marquee:root).add(sprite);
   }
+  const stands=tree.parent;
   return (height,opacity,row)=>{
     pixels.value=height*.5;canopyFade.value=opacity;
+    if(tree.parent!==stands){boughs.visible=true;fans.value=1;return;}   // (the cataclysm has it: it has fallen and lies where it fell, three-ruins.js)
     // The export has a flat side and a separate patch of trimmed front boughs.
     // Turn the full side toward the doors under cover of the marquee. Restore
     // the room pose while the fir is faded out. Both directions use the same rows.
