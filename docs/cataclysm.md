@@ -35,6 +35,7 @@ at the right second. The times are in `TIMES` and `JOLTS`.
 | `shared/three-ruins.js` | broken houses, windows, emergency lamps, litter, and `lift()`: loose things are cut out of the room model by box while the event runs |
 | `shared/three-bath.js` | the restroom: burst pipe, geysers, flood, duck |
 | `shared/three-heli.js` | the helicopter: a picture of its own, smeared along its path, and its searchlight |
+| `shared/three-dust.js` | settled dust: the picture of how thick it lies in each room (walked paths, clean cushions, its grain) and the broken ceiling panels in it |
 | `shared/three-falls.js` | dust and crumbs that still come down, both rooms |
 | `shared/three-hall-quake.js`, `three-hall-more.js` | the auditorium's damage, fires, moonbeam, hallway and phone lights; `volume()` = the coarse map of the debris for the light's shadows |
 | `cinema-3d.html` (section CATACLYSM), `three-aud-life.js` (section CATACLYSM) | what the people do |
@@ -44,6 +45,11 @@ the original geometry is in place. Holes are stencil masks (bit 1 street, bit 2 
 
 **While it is on:** the lobby's camera stays wide until second 96, timed events wait, no bus comes and arrivals use the right side only (the bus stop lies across the sidewalk on the left), except between seconds 8 and 29, when some still run in from the left. Nobody gets hit: people run out from under
 whatever is about to fall (`QUAKE_FALLS` in `cinema-3d.html`), the courier's scooter escapes at the first jolt, every other vehicle is empty. City view and the flight show the wreck, filters and all three kinds of snow work.
+
+**Dust on everything** (queue 145, draft C): it is part of the rooms' light. `powdered()` in `three-cataclysm.js` turns whatever faces up into pale plaster, as thick as the
+room's picture (`quakeDust`) says, and `settled()` sets how much has come down by each second (`quakePowder`; most with the jolts from 36 s, 0 again in the dark of Repair). A material takes dust by
+setting `quakeDusty` (1 = as the picture has it, over 1 = everywhere); snow, needles and the wet restroom don't. The paths are where people really walk, measured in the page: one scuffed lane that keeps a veil of dust,
+because bare dark red spots looked like blood. New furniture on the floor: check that no panel in `PANELS` lies under it (`roxy3d/tools/dust-place.py` places them anew).
 
 **For the picture:** `dusk` darkens everything during Repair, `holes` gives the room's picture a stencil buffer only while the event runs, `veil` is the blending for see-through parts (the picture's alpha belongs to the bloom and the flight).
 Test read-outs: `__quake.now()`, `__quakePeople()`, `__threeRoom.quake.make()`.
