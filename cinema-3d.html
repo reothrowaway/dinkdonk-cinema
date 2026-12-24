@@ -2399,6 +2399,7 @@
   // restroom: one inside, at most one waiting beside the door; anyone else holds it for later
   let wcWait = null;
   function tryWC(w) {
+    if (quakeNow?.wreck && quakeNow.t > 8) { if (wcWait === w) wcWait = null; return; }   // (flooded)
     if (wcWait?.gone) wcWait = null;
     if (!wcBusy && (!wcWait || wcWait === w)) {
       if (wcWait === w) wcWait = null;
@@ -7632,6 +7633,7 @@ void main() {
   }
   const restroomFull = () => !!RESTROOM && RESTROOM.stalls.every((s) => s.busy && !s.busy.gone);
   function tryRestroom(w) {
+    if (quakeNow?.wreck && quakeNow.t > 8) return;   // (flooded)
     const R = RESTROOM;
     R.stalls.forEach((s) => { if (s.busy?.gone) s.busy = null; });
     const stall = R.stalls.find((s) => !s.busy);
@@ -9164,7 +9166,7 @@ void main() {
     return true;
   }
   // ---- people ----
-  const QUAKE_HIDE = [[6.05, 4.05], [7.1, 4.05], [8.3, 4.05], [9.6, 4.05], [10.7, 4.05], [12.3, 3.3], [12.35, 4.7], [3.15, 1.05], [6.75, 1.0], [1.7, 4.4], [1.7, 5.5], [1.7, 6.5], [1.9, 7.4], [12.4, 8.65]];
+  const QUAKE_HIDE = [[6.05, 4.05], [7.1, 4.05], [8.3, 4.05], [9.6, 4.05], [10.7, 4.05], [12.3, 3.3], [12.35, 4.7], [3.15, 1.05], [6.75, 1.0], [1.7, 4.4], [1.7, 5.5], [12.4, 8.65]];
   const quakeSpot = (w, k) => { const r = nickRoll(w, 91 + k), s = nickRoll(w, 17 + k); return r < 0.45 ? [5.4 + 6.8 * s, 1.1 + 1.6 * nickRoll(w, 5 + k)] : r < 0.8 ? [5.3 + 3.2 * s, 5.55 + 1.2 * nickRoll(w, 7 + k)] : [10.7 + 1.5 * s, 5.3 + 1.6 * nickRoll(w, 9 + k)]; };
   // Where people end up: places a face apart, clear of the counter and of all that falls, each taken by one.
   const QUAKE_PLACES = [];
@@ -9308,6 +9310,7 @@ void main() {
   // there any more. from, until (they run) | the place: u, v | where to
   const QUAKE_FALLS = [
     [33, 38, [-1, 3.5, 9, 10.7]],        // the bus stop's roof, 36.9 s
+    [36.4, 96, [-0.1, 2.95, 3.2, 9]],    // the restroom: the pipe bursts at 37.3 s, then it floods
     [38.6, 96, [6.9, 10.6, 0, 1.75]],    // the nutcracker, 41.5 s
     [44.4, 96, [6.5, 10.4, 4.5, 6.75]],  // the tree, 46.8 s
   ];
@@ -9320,12 +9323,13 @@ void main() {
       for (const w of figures) {
         if (w.removing || w.entering || w.gone || w.staff || w.jan) continue;
         if (w.plan.some((s) => s.door)) continue;   // (on the way through a screen door: gone in a moment)
+        const wet = i === 1;
         const out = () => i ? quakePlace(w) : [4.6 + 1.6 * nickRoll(w, 71), 9.75 + 0.2 * nickRoll(w, 81)];
         for (const s of w.plan) if (s.to && inside(s.to[0], s.to[1])) s.to = out();
         if (!inside(w.u, w.v) || w.quakeOut === i) continue;
         w.quakeOut = i; w.hurry = true; w.cower = false; w.quakeAt = null;   // (the nearest way out from here)
         // from under the shelter they still have to get inside; in the lobby they stay where they ran to, until it is over
-        w.plan = i ? [{ to: out() }, { until: () => !quakeNow?.wreck || quakeNow.t > QUAKE_PANIC[1] }] : [{ to: out() }, ...w.plan];
+        w.plan = i ? [...(wet ? [{ to: [1.6, 3.5] }, { to: [2.0, 2.7] }] : []), { to: out() }, { until: () => !quakeNow?.wreck || quakeNow.t > QUAKE_PANIC[1] }] : [{ to: out() }, ...w.plan];
         if (nickRoll(w, 91 + i) < 0.4) cry(w, 3);
       }
     }
@@ -9333,7 +9337,7 @@ void main() {
   function stepQuake(dt) {
     const m = quakeNow;
     if (!m) {   // (also straight out of the panic: a tab that slept through the repair)
-      if (quakeWas) { quakeWas = false; quakePanicking = false; quakeCars.sent = {}; quakeRelease(); }
+      if (quakeWas) { quakeWas = false; quakePanicking = false; quakeCars.sent = {}; MARQ.tilt = null; quakeRelease(); }
       return;
     }
     if (!quakeWas) { quakeWas = true; lobbyEvents?.interrupt('cataclysm'); director.wantNext = false; director.spot = null; endFollow(); }
@@ -9356,6 +9360,12 @@ void main() {
     if (quakePanicking && !panic) quakeRelease();
     if (m.wreck) quakeDodge(m);
     quakePanicking = panic;
+    // the letters on the marquee hang as crooked as it does: stage px -> its front (v = 10.155) -> turned -> stage px
+    const board = m.wreck && threeWorld?.quake?.wreck?.board, M = board?.visible && (board.updateMatrix(), board.matrix.elements);
+    MARQ.tilt = !M ? null : ([x, y]) => {
+      const u = (x - OX) / 60 + 10.155, h = (OY + (u + 10.155) * 30 - y) / 73.485, a = u - 7.3, b = h - 3, c = 10.155 - 9.1;
+      return P(M[0] * a + M[4] * b + M[8] * c + M[12], M[2] * a + M[6] * b + M[10] * c + M[14], (M[1] * a + M[5] * b + M[9] * c + M[13]) * 73.485);
+    };
     const k = tremor?.(m, QUAKE_SHAKE) || [0, 0];
     quakeShift = [k[0] / cam.z, k[1] / cam.z];
     cam.x += quakeShift[0]; cam.y += quakeShift[1];

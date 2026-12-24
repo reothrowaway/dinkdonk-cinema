@@ -53,7 +53,7 @@ function searchlight(root,x,y,z,length){
 // Recover the actual 36 x 30 paths from build_pass10_final.emote and
 // build_pass10_draft6. The atlas merges both circuits with the face and
 // loses portions of the thin cores. Keep each bend lit through the joint.
-function roofEmote(root,split,raised){
+function roofEmote(root,split,raised,quakePower){
   for(const name of ['Static','Glass'])root.getObjectByName(name)?.traverse(o=>{
     if(o.isMesh&&o.visible&&/^doors-2[345]-/.test(o.material.name))
       split(o,null,null,(x,y,z)=>x>3.81&&x<5.4&&y>4.24&&y<5.61&&z>-.606&&z<-.53);
@@ -119,12 +119,14 @@ function roofEmote(root,split,raised){
   g.setAttribute('tube',new T.Float32BufferAttribute(colors,4));
   g.setIndex(indices);
   const mesh=new T.Mesh(g,new T.ShaderMaterial({
-    uniforms:{raised},
+    uniforms:{raised,quakePower},
     vertexShader:`attribute vec4 tube;
       uniform float raised;
+      uniform vec4 quakePower;
       varying vec4 power;
       void main(){
-        float on=tube.w==0.?1.:tube.w==1.?1.-raised:raised;
+        // without current (cataclysm) every tube is dead glass: nothing switches between the two arms
+        float on=(tube.w==0.?1.:tube.w==1.?1.-raised:raised)*step(.06,quakePower.x);
         power=vec4(mix(vec3(.012,.018,.021),tube.rgb,on),1.+on);
         gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);
       }`,
@@ -148,7 +150,7 @@ export function lobbyLights(root,q,art){
   const sky=q.get('sky')!=='0';
   let left,right;
   function mount(split){
-    roofEmote(root,split,uniforms.raised);
+    roofEmote(root,split,uniforms.raised,uniforms.quakePower);
     // B95 predates the deep winter parapet. Lift the buried rigs and
     // shafts together, keeping their original x/z and relative aim.
     const rigs=new T.Group();

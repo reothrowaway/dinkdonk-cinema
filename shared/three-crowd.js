@@ -72,7 +72,7 @@ export async function createLobbyWorld({room,art,world,lights,attach,held,grip,f
     out float fog;
     // the cataclysm (three-cataclysm.js): mains and red light where this card stands, the rift's glow on it
     uniform vec4 quakePower;uniform vec3 quakeMix; // on, red, heat
-    uniform vec2 quakeRise; // height of the lava, seconds
+    uniform vec3 quakeRise; // height of the lava, seconds, the marquee's own supply
     flat out vec3 lit;
     flat out vec3 gain, offsetRGB;
     out vec2 sampleAt;
@@ -115,6 +115,7 @@ export async function createLobbyWorld({room,art,world,lights,attach,held,grip,f
         vec3 p=anchor;
         bool house=p.x>-.2&&p.x<13.2&&p.z>-.25&&p.z<9.1&&p.y<3.4;
         float mains=p.y>3.42&&p.z<.4&&p.x>3.2?quakePower.x:p.z>8.72&&p.z<11.1&&p.x>-.25&&p.x<13.4?quakePower.z:house?quakePower.y:quakePower.w;
+        if(p.z>10.1&&p.z<10.27&&p.x>7.02&&p.x<12.05&&p.y>1.5&&p.y<3.2)mains=quakeRise.z;
         if(layer.y>2.5&&distance(p,vec3(5.65,.75,3.53))<.55)lit=vec3(1.);   // the TV has its own battery (or doesn't care)
         else if(layer.y>10.5)lit=vec3(mains);   // glows (3 + the eight moving textures)
         else{
@@ -802,7 +803,7 @@ export async function createLobbyWorld({room,art,world,lights,attach,held,grip,f
     gl.uniform1i(travelling,away);
     gl.uniform1f(blizzard,hall?0:room.blizzard);
     {const q=!hall&&room.quake?.active&&room.lights.uniforms;
-    if(q){gl.uniform4fv(quakePower,q.quakePower.value.toArray());gl.uniform3f(quakeMix,dusk.value,q.quakeRed.value,q.quakeHeat.value.x);gl.uniform2f(quakeRise,q.quakeHeat.value.y,q.quakeTime.value);}
+    if(q){gl.uniform4fv(quakePower,q.quakePower.value.toArray());gl.uniform3f(quakeMix,dusk.value,q.quakeRed.value,q.quakeHeat.value.x);gl.uniform3f(quakeRise,q.quakeHeat.value.y,q.quakeTime.value,q.quakeBoard.value);}
     else gl.uniform3f(quakeMix,0,0,0);}
     gl.uniform1f(exposure,away?Math.min(1,2**route.stops):1);
     if(!hall)repack(actors,cam);

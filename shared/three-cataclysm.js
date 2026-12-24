@@ -8,16 +8,25 @@ export const quakeUniforms=()=>({
   quake:{value:0},                              // 0 = off, 1 = the event owns the light
   quakePower:{value:new T.Vector4(1,1,1,1)},    // mains: roof sign, house, front (glass, marquee, garlands), neighbors and street
   quakeRed:{value:0},quakeHeat:{value:new T.Vector2()},   // red lamps; the rift's glow, and how high the lava stands (world y)
-  quakeTime:{value:0}
+  quakeTime:{value:0},
+  quakeBoard:{value:1},                         // the marquee's own supply
+  quakeSpot:{value:new T.Vector4(0,0,1,0)},     // the helicopter's searchlight on the ground: x, z, how wide, how strong
+  quakeAfter:{value:new T.Vector4(0,1e3,0,1e3)} // the last aftershock and the last trickle from above: number, seconds since
 });
 export const LAMPS=[[2.35,2.02,.16],[6.62,1.98,.16],[10.02,1.98,.16],[12.72,2.02,.16],[.16,2.02,1.3],[.16,1.62,5.5],[3.02,1.7,6.2]];
 export const quakeShader=`
  uniform float quake,quakeRed,quakeTime;
  uniform vec2 quakeHeat;
  uniform vec4 quakePower;
+ uniform float quakeBoard;
+ uniform vec4 quakeSpot;
  vec3 quakeDye=vec3(.3);
  // How much of the mains reaches this spot, by section.
  float quakeMains(vec3 p){
+   if(p.z>9.09&&p.z<10.62&&p.x>6.9&&p.x<12.42&&p.y>1.5-(p.x-7.2)*.1&&p.y<3.15){   // the marquee with its garland; its roof stays dark
+     float top=2.93-(p.x-7.2)*.1;
+     return p.y>top&&p.z<10.08&&p.x<11.62?.12*quakeBoard:quakeBoard;
+   }
    if(p.y>3.42&&p.z<.4&&p.x>3.2)return quakePower.x;
    if(p.z>8.72&&p.z<11.1&&p.x>-.25&&p.x<13.4)return quakePower.z;
    if(p.x>-.2&&p.x<13.2&&p.z>-.25&&p.z<9.1)return quakePower.y;
@@ -58,6 +67,9 @@ export const quakeShader=`
      float room=inside?1.:(1.-smoothstep(8.9,11.4,p.z))*.55;
      light+=quakeRed*room*(sum*vec3(1.60,.135,.085)+vec3(.052,.012,.011));
    }
+   // the marquee still shines on the snow and the people under it, while the front around it is dead
+   if(p.z>8.6&&p.y<2.2&&quakeBoard>quakePower.z){vec2 d=vec2(max(0.,abs(p.x-9.5)-2.),p.z-10.1);light+=vec3(.62,.36,.15)*(quakeBoard-quakePower.z)*(.3+.7*max(0.,n.y))*exp(-1.1*dot(d,d))*(inside?.4:1.);}
+   if(quakeSpot.w>0.){vec2 d=(p.xz-quakeSpot.xy)/quakeSpot.z;light+=vec3(1.5,1.7,2.0)*quakeSpot.w*exp(-1.7*dot(d,d)*dot(d,d))*(.25+.75*max(0.,n.y));}
    // the rift: from below and from the side, stronger the higher the lava stands
    if(quakeHeat.x>0.){
      float d=quakeRift(p.xz),rise=clamp((quakeHeat.y+2.)*.5,0.,1.);
@@ -88,6 +100,10 @@ export const dusk={value:1};
 export const holes={on:false};
 // Smoke, dust, glass and cracks must leave the alpha of the picture alone: it carries the bloom mask, and the flight's sky.
 export const veil={blending:T.CustomBlending,blendSrc:T.SrcAlphaFactor,blendDst:T.OneMinusSrcAlphaFactor,blendSrcAlpha:T.ZeroFactor,blendDstAlpha:T.OneFactor};
+
+// On a flight the camera goes right through all of that: it fades out before it could fill the picture and be gone from one
+// frame to the next (owner, 24 Dec 2026: "there's this smoke flicker"). The rooms' own cameras are parallel and see it all.
+export const nearby='float nearby(vec4 at,float a,float b){return projectionMatrix[3][3]>.5?1.:smoothstep(a,b,-at.z);}';
 
 // ---------- the auditorium ----------
 export const hallQuake=quakeUniforms();
@@ -161,10 +177,10 @@ function follow(root,u){
   return plain;
 }
 
-export function cataclysm({lobbyRoot,lights,warm,hall}){
+export function cataclysm({lobbyRoot,lights,warm,hall,renderer}){
   const u=lights.uniforms;
   const plain=follow(lobbyRoot,u);
-  let on=false,rift=null,wreck=null,house=null;
+  let on=false,rift=null,wreck=null,house=null,room=null,heli=null,flying=false;
   // The ground leaves out the pixels of the rift's mask (stencil bit 1). Set around each draw: the materials are shared.
   const holed=(o,bit)=>{
     const before=o.onBeforeRender,after=o.onAfterRender;
@@ -208,6 +224,10 @@ export function cataclysm({lobbyRoot,lights,warm,hall}){
       lobbyRoot.add(w.group);
       await warm(w.group,w.swaps);
       wreck=w;
+      const {bath}=await load(()=>import('./three-bath.js')),b=await bath({root:lobbyRoot,u,idle});
+      b.group.visible=false;lobbyRoot.add(b.group);await warm(b.group,[]);room=b;
+      const {helicopter}=await load(()=>import('./three-heli.js')),c=helicopter(u);
+      lobbyRoot.add(c.group);await warm(c.group,[]);c.warm(renderer);heli=c;
       // The auditorium, once it has its own materials.
       let aud;
       while(!(aud=hall?.()))await new Promise(n=>setTimeout(n,300));
@@ -223,11 +243,13 @@ export function cataclysm({lobbyRoot,lights,warm,hall}){
     // For each view: the holes are cut out of the picture as seen from the rooms' own cameras. On a flight they would show through
     // the walls in front of them, so there they close where nobody looks at them (row = the flight's row, 0 = no flight).
     view(row,front=1){
+      flying=row>0;
       if(!on)return;
       if(wreck){if(row>=450&&row<1150)wreck.mask.visible=false;wreck.fade(front);}
+      if(room)room.mask.visible=!(row>=300&&row<1150);
       if(house){if(row>=1001&&row<=1240)house.mask.visible=false;house.under(row>=1100&&row<1400);}
     },
-    make,get rift(){return rift;},get hall(){return house;},get wreck(){return wreck;},
+    make,get rift(){return rift;},get hall(){return house;},get wreck(){return wreck;},get heli(){return heli;},
     get active(){return on;},
     // m: the clock's moment, or null
     step(m){
@@ -236,11 +258,13 @@ export function cataclysm({lobbyRoot,lights,warm,hall}){
       u.quake.value=on?1:0;
       if(rift)rift.group.visible=on;
       hallQuake.quake.value=on?1:0;
-      if(!on){dusk.value=1;lobbyRoot.userData.wrecked=false;for(const b of banks)if(b.o.geometry===b.broken)b.o.geometry=b.whole;if(house){house.apart(false);house.group.visible=false;}if(wreck){wreck.apart(false);wreck.group.visible=false;}return;}
+      if(!on){dusk.value=1;lobbyRoot.userData.wrecked=false;for(const b of banks)if(b.o.geometry===b.broken)b.o.geometry=b.whole;if(house){house.apart(false);house.group.visible=false;}if(wreck){wreck.apart(false);wreck.group.visible=false;}if(room){room.step({wreck:false,t:0});}heli?.hide();return;}
       make();
       for(const b of banks)b.o.geometry=m.wreck&&m.t>18.2?b.broken:b.whole;
       rift?.step(m);
       wreck?.step(m);
+      room?.step(m);
+      heli?.step(m,renderer,!flying);
       house?.step(m);
       hallQuake.quakePower.value.fromArray(m.power);hallQuake.quakeRed.value=m.red;
       hallQuake.quakeTime.value=m.mended?0:m.repair<0?Math.min(m.t,150):m.t;   // (once it is quiet the hall may keep its finished picture, three-post.js)
@@ -249,6 +273,8 @@ export function cataclysm({lobbyRoot,lights,warm,hall}){
       dusk.value=m.dusk;lobbyRoot.userData.wrecked=m.wreck&&m.t>18.8;
       u.quakeHeat.value.set(m.heat,-1.9+2*m.lava);
       u.quakeTime.value=m.mended?0:m.t;   // (repaired: the snow lies whole again before the lights are back)
+      u.quakeBoard.value=m.board;
+      u.quakeAfter.value.set(m.after?.n??0,Math.min(m.after?.s??1e3,60),m.trickle?.n??0,Math.min(m.trickle?.s??1e3,60));
       for(const [mat,color] of plain)mat.color.copy(color).multiplyScalar(.05+.95*m.power[3]);
     }
   };

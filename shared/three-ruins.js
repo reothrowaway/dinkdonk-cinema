@@ -2,7 +2,7 @@
 // cinema's own loose things (roof sign, billboards, nutcrackers, tree, bus stop). The baked rooms stay as they are: holes are
 // stencil masks lying on their surfaces (bit 2), and what falls is lifted out of the merged model as extra pieces.
 import * as T from 'three';
-import {quakeShader,quakeUniforms,LAMPS,veil} from './three-cataclysm.js';
+import {quakeShader,quakeUniforms,LAMPS,veil,nearby} from './three-cataclysm.js';
 import {eventLight} from './three-rift.js';
 
 let seed=77;
@@ -49,11 +49,11 @@ function ragged(points,rough=.13,step=.3){
   return out;
 }
 // plane: (u,v) -> world, inward: the direction into the wall. Returns nothing; adds the mask and the broken edge.
-function hole(points,plane,inward,thick,color,at,rough,{ground=0,skin=color,fling=.55,spread=1.05}={}){
+function hole(points,plane,inward,thick,color,at,rough,{ground=0,skin=color,fling=.55,spread=1.05,step=.3}={}){
   const wild=n=>{const x=Math.sin(n*78.233+at*12.9+points[0][0]*3.7)*43758.5453;return x-Math.floor(x);};
   // it gives way in the middle first, then in chunks to the ragged edge
   const rings=rough?[0,.36,.70,1]:[0,1],gone=(i,k)=>rough?at+spread*(k===1?.05+.12*wild(1):k===2?.18+.32*wild(Math.floor(i/2)+9):.42+.58*wild(Math.floor(i/2)+40)):at;
-  const line=ragged(points,rough),mid=line.reduce((s,p)=>[s[0]+p[0]/line.length,s[1]+p[1]/line.length],[0,0]);
+  const line=ragged(points,rough,step),mid=line.reduce((s,p)=>[s[0]+p[0]/line.length,s[1]+p[1]/line.length],[0,0]);
   const push=(p,d)=>{const q=plane(...p);return [q[0]+inward[0]*d,q[1]+inward[1]*d,q[2]+inward[2]*d];};
   // fan from the middle (the outlines are close to convex)
   for(let i=0;i<line.length;i++){
@@ -242,7 +242,11 @@ const LOOSE={
   boardB:{box:[-1.75,-.5,3.34,5.3,.1,3.25],skip:/drift|parapet/},
   shelterRoof:{box:[-.95,3.14,1.125,1.745,9.035,10.62],skip:/^Marquee\/|front|MiniatureLenses|mesh_1_(2|5|8|9|19)$|mesh_13_4/}   /* up to the wall; the garland and the posters behind it stay */,
   shelter:{box:[-.95,3.14,.045,1.24,9.10,10.55],skip:/^Marquee\/(?!CanopyDetail)|front|CurbBanks|Drifts/},
-  sleigh:{box:[6.7,8.6,3.46,4.9,-6.6,-4.8],skip:/drift|parapet|ridge/}
+  sleigh:{box:[6.7,8.6,3.46,4.9,-6.6,-4.8],skip:/drift|parapet|ridge/},
+  // the marquee with its bulbs and snow, and the garland along its edge (what stands behind it, up to z 9.07, is the front itself)
+  marquee:{box:[6.93,12.13,1.55,3.72,8.8,10.6],only:/^Marquee\/(mesh_34|CanopyLenses|Marquee powder|Fir tips|HaloMarquee)|^CanopySnow\/|^doorsRoot\/Marquee(Bulbs|Board)\//},
+
+  marqueeTrim:{box:[6.93,12.42,1.55,2.9,9.07,10.6],only:/^(Glass|HouseLights)\/|^Static\/mesh_0_[89]\/|CanopyDetail|MiniatureLenses/}
 };
 // The front windows: cracked by the big jolt, down when the house takes its worst hits. Jagged rims stay in the frames.
 LOOSE.panes={box:[2.95,13.05,.04,2.,8.97,9.03],only:/^Marquee\/CanopyDetail.*pane/};
@@ -265,21 +269,24 @@ function windows(uniforms){
   for(let i=0;i<3;i++)panel(10.62+i*.8,10.62+i*.8+.77,18.4+i*.15,[41.4,36.6,46.9][i]);
   const g=new T.BufferGeometry();for(const [k,a,n] of [['position',pos,3],['from',from,3],['to',to,3],['when',when,2],['edge',edge,3]])g.setAttribute(k,new T.Float32BufferAttribute(a,n));
   const alpha={value:1};
-  const m=new T.Mesh(g,new T.ShaderMaterial({uniforms:{...uniforms,alpha},transparent:true,...veil,depthWrite:false,side:T.DoubleSide,vertexShader:`attribute vec3 from,to,edge;attribute vec2 when;uniform float quakeTime;varying vec3 site,bary;varying float down;
+  const m=new T.Mesh(g,new T.ShaderMaterial({uniforms:{...uniforms,alpha},transparent:true,...veil,depthWrite:false,side:T.DoubleSide,polygonOffset:true,polygonOffsetFactor:-2,polygonOffsetUnits:-16,vertexShader:`attribute vec3 from,to,edge;attribute vec2 when;uniform float quakeTime;varying vec3 site,bary;varying float down,glint,clear_;${nearby}
     void main(){
       float s=max(0.,quakeTime-when.y),air=sqrt(from.y/3.6),k=clamp(s/air,0.,1.),a=to.z*k;
       vec3 p=position;p.xz=vec2(p.x*cos(a*.35),p.x*sin(a*.35));
       vec3 flat_=vec3(position.x*cos(to.z)-position.y*sin(to.z),.0,position.x*sin(to.z)+position.y*cos(to.z));
       p=mix(p,flat_,smoothstep(.35,1.,k));
-      site=from+vec3(to.x*k,-from.y*k*k+.014*k,to.y*k)+p;bary=edge;down=k;
+      // each shard comes to rest at a height of its own: level with the sidewalk they flickered against it (owner, 24 Dec 2026)
+      site=from+vec3(to.x*k,-from.y*k*k+(.024+.030*fract(sin(from.x*91.7+from.y*37.3)*437.5))*k,to.y*k)+p;bary=edge;down=k;
+      glint=pow(fract(sin(from.x*12.99+from.y*78.23)*43758.5),3.);   // (one tone for the whole shard)
+      clear_=nearby(viewMatrix*modelMatrix*vec4(from+vec3(to.x*k,-from.y*k*k,to.y*k),1.),.7,1.7);
       gl_Position=quakeTime<when.x?vec4(2.,2.,2.,1.):projectionMatrix*modelViewMatrix*vec4(site,1.);
-    }`,fragmentShader:`${quakeShader}uniform float alpha;varying vec3 site,bary;varying float down;
+    }`,fragmentShader:`${quakeShader}uniform float alpha;varying vec3 site,bary;varying float down,glint,clear_;
     void main(){
       float e=min(bary.x,min(bary.y,bary.z)),w=fwidth(e),line=1.-smoothstep(w*.2,w*1.1,e);line*=.35+.65*step(.45,qsH(floor(site.xy*2.7)));
-      float glint=pow(qsH(floor(site.xz*3.+site.y*5.)),3.);
+
       vec3 cold=vec3(.050,.072,.125)*(.6+1.4*glint),hot=vec3(.26,.040,.022)*quakeRed*(.25+glint)+vec3(.50,.13,.015)*quakeHeat.x*(.12+.7*glint);
       vec3 rgb=cold+hot*.5+vec3(.55,.46,.36)*quakePower.y*(.4+.6*glint);
-      gl_FragColor=vec4(rgb*(.8+1.2*line+1.6*glint*down),(mix(.07,.24,down)+line*mix(.20,.30,down))*alpha);
+      gl_FragColor=vec4(rgb*(.8+1.2*line+1.6*glint*down),(mix(.07,.24,down)+line*mix(.20,.30,down))*alpha*clear_);
     }`}));
   m.fade=v=>{alpha.value=v;};   // (as the front it stands in, in close-ups)
   m.name='Cataclysm windows';m.frustumCulled=false;m.renderOrder=6;
@@ -401,6 +408,11 @@ export async function ruins({root,u,idle}){
   const shards=windows(uniforms);group.add(shards,groups.panes);
   pivot('poster0',5.60,1.50,.07);pivot('poster1',9.72,1.50,.07);pivot('poster2',12.0,1.50,.07);
   pivot('baubles',8.7,2.06,3.86);HANG.forEach((x,i)=>pivot('hang'+i,x,2.97,.2));
+  // The marquee hangs by its left arm. It stays in its own node, which fades and goes when the camera comes close.
+  pivot('marquee',7.3,3.0,9.1);pivots.marquee.add(groups.marqueeTrim);groups.marqueeTrim.position.copy(groups.marquee.position);
+  (root.getObjectByName('Marquee')||group).add(pivots.marquee);pivots.marquee.visible=false;
+  const glows=root.getObjectByName('HaloMarquee'),back=new T.Matrix4().makeTranslation(-7.3,-3,-9.1);   // (points: they can't be lifted out, so they are turned along)
+  if(glows)glows.matrixAutoUpdate=false;
   // parts that are already on their own
   const own=[],hold=(names,x,y,z)=>{
     const list=names.map(n=>root.getObjectByName(n)).filter(Boolean);if(!list.length)return null;
@@ -420,21 +432,27 @@ export async function ruins({root,u,idle}){
       for(const {g,list} of own){group.add(g);g.rotation.set(0,0,0);const home=g.userData.home??=g.position.clone();g.position.copy(home);g.updateMatrixWorld(true);for(const e of list)g.attach(e.o);}
     }else{
       for(const r of rest)r.o.geometry=r.full;
+      if(glows){glows.matrix.identity();glows.matrixWorldNeedsUpdate=true;}
       for(const {g,list} of own){const home=g.userData.home;g.position.copy(home);g.rotation.set(0,0,0);g.updateMatrixWorld(true);for(const e of list){e.home.add(e.o);e.m.decompose(e.o.position,e.o.quaternion,e.o.scale);e.o.updateMatrix();}group.remove(g);}
     }
   }
   // (once there and back, so that everything knows its place; what was mounted stays mounted)
   const mounted=rest.map(r=>r.o.geometry);apart(true);apart(false);rest.forEach((r,i)=>{r.o.geometry=mounted[i];});
-  return {group,apart,mask:maskMesh,fade:shards.fade,lane:groups.lane.children,swaps:rest.map(r=>[r.o,r.rest]),
+  return {group,apart,mask:maskMesh,fade:shards.fade,board:pivots.marquee,lane:groups.lane.children,swaps:rest.map(r=>[r.o,r.rest]),
     step(m){
       const t=m.t,wreck=m.wreck;
       group.visible=wreck;
-      apart(wreck&&t>.5);
+      apart(wreck&&t>.5);pivots.marquee.visible=out;
       if(!wreck)return;
       maskMesh.visible=pieces.visible=t>36;built.visible=t>20;
       const live=Math.min(1,m.shake),tremble=(k,a)=>a*live*Math.sin(t*k);
       const s=pivots.sign,q=settle(t,36.2,1.5,5.2),q2=settle(t,46.6,1.8,6);
       s.rotation.set(-.075*q-.06*q2+tremble(23,.004),0,-.030*q-.040*q2+tremble(17,.003));s.position.y=3.5-.05*q-.05*q2;
+      // "almost about to fall": first one arm tears, then it drops again; every aftershock lets it swing and sink a little
+      const sag=.052*settle(t,36.6,1.5,5.4)+.036*settle(t,46.9,1.3,5.),again=m.after,ring=again?again.strength*Math.exp(-again.s*.55)*Math.sin(again.s*4.4)*T.MathUtils.smoothstep(again.s,0,.35):0;
+      pivots.marquee.rotation.set(.020*settle(t,36.6,1.5,5)+tremble(21,.004),0,-sag-.004*Math.min(5,again?again.n+Math.min(1,again.s):0)-.017*ring-.0022*Math.sin(t*.9)*Math.min(1,sag*20)+tremble(16,.004)-.006*m.sway*Math.sin(t*2.7)*(sag?0:1));
+      pivots.marquee.position.y=3.0-.05*settle(t,36.6,1.6,6);
+      if(glows){pivots.marquee.updateMatrix();glows.matrix.multiplyMatrices(pivots.marquee.matrix,back);glows.matrixWorldNeedsUpdate=true;}
       const k1=settle(t,38.3,1.1,5.6),fallS=Math.max(0,t-41.5);
       pivots.letterK.position.y=2.22-.62*Math.min(1.12,k1);pivots.letterK.rotation.z=-.95*k1+.05*Math.sin(t*1.9)*Math.exp(-Math.max(0,t-60)/40)*k1;
       pivots.letterS.position.y=.95-Math.min(1.05,2.6*fallS*fallS);pivots.letterS.rotation.z=-1.1*Math.min(1,fallS*1.7);
@@ -445,6 +463,7 @@ export async function ruins({root,u,idle}){
       // what hangs begins to swing before anybody feels anything, and never quite stops afterwards
       const sw=m.sway*(.35+1.1*Math.min(1.2,m.shake+Math.max(0,.55-Math.abs(t-6)*.09)));
       pivots.baubles.rotation.set(.17*sw*Math.sin(t*3.05),0,.012*sw*Math.sin(t*2.1));
+
       const drop=topple(t,36.9,.7),drop2=topple(t,46.75,.7);
       HANG.forEach((x,i)=>{const g=pivots['hang'+i];g.rotation.set(.14*sw*Math.sin(t*3.6+i),0,(.26*sw)*Math.sin(t*(3.1+.13*i)+i*1.7));
         if(i===2){g.position.y=2.97-2.1*drop;g.position.z=.2+.75*drop;g.rotation.x-=1.35*drop;}

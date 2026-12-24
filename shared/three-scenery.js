@@ -334,8 +334,10 @@ export async function createScenery(gl,state,fail,room){
           c.fillText(r.text,320,y+r.size/2);y+=r.size+4;
         }
       },boardDensity);
-      wall=10.155;
-      mapped(tex,mq.quad[0],mq.quad[1],mq.quad[3],900,fade);
+      // (it hangs crooked after the cataclysm, the letters with it: three-ruins.js)
+      const q=mq.tilt?mq.quad.map(mq.tilt):mq.quad;
+      wall=mq.tilt?10.2:10.155;
+      mapped(tex,q[0],q[1],q[3],900,fade);
     }
     for(const l of state.leds){
       if(l.version!==l.key){l.version=l.key;l.tex=upload(l.tex||{},l.cv)}

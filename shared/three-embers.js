@@ -1,7 +1,7 @@
 // Steam, smoke, dust, fire and sparks of the cataclysm (queue 140): soft cards in two draws. Each one repeats its own short
 // life from the clock alone, so nothing is counted or stored, and a late screen shows the same clouds.
 import * as T from 'three';
-import {quakeUniforms,veil} from './three-cataclysm.js';
+import {quakeUniforms,veil,nearby} from './three-cataclysm.js';
 import {middle} from './three-rift.js';
 
 let seed=4242;
@@ -40,7 +40,7 @@ export function embers(u){
     for(const k of ['a','b','c'])g.setAttribute(k,new T.InstancedBufferAttribute(new Float32Array(s[k]),4));
     g.instanceCount=s.a.length/4;
     const m=new T.Mesh(g,new T.ShaderMaterial({uniforms,transparent:true,depthWrite:false,side:T.DoubleSide,...(blending===T.AdditiveBlending?{blending:T.CustomBlending,blendSrc:T.OneFactor,blendDst:T.OneFactor,blendSrcAlpha:T.ZeroFactor,blendDstAlpha:T.OneFactor}:veil),
-      vertexShader:`attribute vec4 a,b,c;uniform float quakeTime;varying vec2 st;varying float age,kind,mine;varying vec3 site;
+      vertexShader:`attribute vec4 a,b,c;uniform float quakeTime;varying vec2 st;varying float age,kind,mine,clear_;varying vec3 site;${nearby}
         float h1(float n){return fract(sin(n*127.1)*43758.5453);}
         void main(){
           float s=quakeTime-a.w,id=a.x*7.3+a.z*3.1+b.w,turn=floor(s/b.w);
@@ -57,9 +57,10 @@ export function embers(u){
           vec2 q=mat2(cs,-sn,sn,cs)*position.xy;st=position.xy;
           ${name==='soft'?'if(kind==0.)q=position.xy*vec2(.62,2.3);':'if(kind==0.)q=vec2(q.x*.8,q.y*1.55+.85);if(kind==2.)q.y*=2.2;if(kind==3.)q*=.7+.6*mine;'}
           site=p+(right*q.x+up*q.y)*size;
-          gl_Position=off?vec4(2.,2.,2.,1.):projectionMatrix*viewMatrix*vec4(site,1.);
+          clear_=nearby(viewMatrix*vec4(p,1.),${name==='soft'?'1.1+size,2.6+size*1.6':'.3,.9'});
+          gl_Position=off||clear_<=0.?vec4(2.,2.,2.,1.):projectionMatrix*viewMatrix*vec4(site,1.);
         }`,
-      fragmentShader:`uniform float quakeTime;uniform vec2 quakeHeat;uniform vec4 quakePower;varying vec2 st;varying float age,kind,mine;varying vec3 site;
+      fragmentShader:`uniform float quakeTime;uniform vec2 quakeHeat;uniform vec4 quakePower;varying vec2 st;varying float age,kind,mine,clear_;varying vec3 site;
         float h(vec2 p){return fract(sin(dot(p,vec2(127.1,311.7)))*43758.5453);}
         float n(vec2 p){vec2 i=floor(p),f=fract(p);f=f*f*(3.-2.*f);return mix(mix(h(i),h(i+vec2(1,0)),f.x),mix(h(i+vec2(0,1)),h(i+1.),f.x),f.y);}
         void main(){${fragment}}`}));
@@ -77,7 +78,7 @@ export function embers(u){
     else if(kind==1.){col=vec3(.017,.016,.020)*(.6+1.5*f)+vec3(.05,.045,.045)*day*.3+vec3(.30,.036,.002)*glow*(.15+.85*f*f);dense=mix(.78,.42,day);}
     else if(kind==2.){col=vec3(.075,.074,.085)+vec3(.20,.14,.09)*day+vec3(.20,.05,.01)*glow;dense=.72;}
     else{col=vec3(.22,.27,.38)+vec3(.42,.36,.32)*day;dense=.55;}
-    gl_FragColor=vec4(col*(.75+.5*f),a*dense);`,'soft',8);
+    gl_FragColor=vec4(col*(.75+.5*f),a*dense*clear_);`,'soft',8);
   const fire=mesh(hot,T.AdditiveBlending,`
     float r=length(st*vec2(1.,kind==0.?.8:1.)),a;vec3 col;
     if(kind==0.){
@@ -88,7 +89,7 @@ export function embers(u){
     else if(kind==2.){a=(1.-smoothstep(.05,1.,r))*(1.-age);col=mix(vec3(5.,6.2,8.),vec3(6.,2.6,.5),age);}
     else{a=step(abs(st.x)+abs(st.y)*.8,.8)*(1.-smoothstep(.8,1.,age));col=vec3(.10,.085,.07)*(.35+quakePower.z)+vec3(.18,.04,.004)*quakeHeat.x;}
     if(a<.004)discard;
-    gl_FragColor=vec4(col*a,${'0.'});`,'hot',9);
+    gl_FragColor=vec4(col*a*clear_,0.);`,'hot',9);
   const group=new T.Group();group.name='Cataclysm air';group.add(cloud,fire);
   return {group,step(m){group.visible=m.wreck&&m.t>8;}};
 }

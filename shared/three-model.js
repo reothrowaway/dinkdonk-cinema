@@ -914,7 +914,7 @@ export async function createThreeWorld({canvas,q,fail,art,shots,traffic,sirens,w
       const parts=[];root.traverse(o=>{if(o.isMesh)parts.push(o);});
       await prime([...parts,...swaps],30000);
     },
-    hall:()=>flight?.hallReady&&audRoot.getObjectByName('audRoot')||null}):null;
+    hall:()=>flight?.hallReady&&audRoot.getObjectByName('audRoot')||null,renderer}):null;
   const park=!aud&&q.get('carwarm')!=='0'?driveTraffic?.showcase?.():null;   // ?carwarm=0 = off
   if(!aud&&pass.warm)await pass.warm(scene,camera,lobbyRoot);
   else await renderer.compileAsync(scene,camera);

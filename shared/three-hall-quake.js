@@ -1,7 +1,7 @@
 // The cataclysm in the auditorium (queue 140): the room stands, but the wall is open, the curtain down, the garland and the tree
 // lie across the picture's corners. In the hall's own coordinates (x along the screen wall, z away from it).
 import * as T from 'three';
-import {hallQuake,hallShader,veil} from './three-cataclysm.js';
+import {hallQuake,hallShader,veil,nearby} from './three-cataclysm.js';
 import {kitTools as K,lift,ease,settle,topple,chunkMesh} from './three-ruins.js';
 
 const {box,beam,hole,rubble,split,span,rnd,quad,tri}=K;
@@ -97,12 +97,12 @@ const soft=(uniforms,data,fragment,name,order,blending=T.NormalBlending)=>{
   const g=new T.InstancedBufferGeometry();g.setAttribute('position',new T.Float32BufferAttribute([-1,-1,0,1,-1,0,1,1,0,-1,1,0],3));g.setIndex([0,1,2,0,2,3]);
   for(const k of ['a','b','c'])g.setAttribute(k,new T.InstancedBufferAttribute(new Float32Array(data[k]),4));g.instanceCount=data.a.length/4;
   const m=new T.Mesh(g,new T.ShaderMaterial({uniforms,transparent:true,depthWrite:false,...veil,side:T.DoubleSide,
-    vertexShader:`attribute vec4 a,b,c;uniform float quakeTime;varying vec2 st;varying float age,kind,mine;varying vec3 site;
+    vertexShader:`attribute vec4 a,b,c;uniform float quakeTime;varying vec2 st;varying float age,kind,mine,clear_;varying vec3 site;${nearby}
       void main(){float s=quakeTime-a.w;age=fract(s/b.w);kind=c.z;mine=fract(sin(a.x*12.9+a.z*78.2+floor(s/b.w)*3.7)*43758.5453);bool off=s<0.||quakeTime-age*b.w>c.w;
         vec3 p=a.xyz;float k=age*b.w;p+=kind==1.?vec3(b.x*k,-min(p.y-.4,b.y*k*k),b.z*k):b.xyz*k;
         float size=mix(c.x,c.y,sqrt(age)),w=mine*6.28+age;vec2 q=kind==1.?position.xy*vec2(.34,1.7):mat2(cos(w),-sin(w),sin(w),cos(w))*position.xy;st=position.xy;
-        vec4 at=modelViewMatrix*vec4(p,1.);at.xy+=q*size;site=p;gl_Position=off?vec4(2.,2.,2.,1.):projectionMatrix*at;}`,
-    fragmentShader:`uniform float quakeRed;uniform vec4 quakePower;varying vec2 st;varying float age,kind,mine;varying vec3 site;${noise}
+        vec4 at=modelViewMatrix*vec4(p,1.);clear_=nearby(at,1.1+size,2.6+size*1.6);at.xy+=q*size;site=p;gl_Position=off||clear_<=0.?vec4(2.,2.,2.,1.):projectionMatrix*at;}`,
+    fragmentShader:`uniform float quakeRed;uniform vec4 quakePower;varying vec2 st;varying float age,kind,mine,clear_;varying vec3 site;${noise}
       void main(){${fragment}}`}));
   m.name='Cataclysm '+name;m.frustumCulled=false;m.renderOrder=order;return m;
 };
@@ -152,14 +152,14 @@ export async function hallRuins({root,idle}){
   for(let i=0;i<46;i++)put(span(1,16.4),span(.5,1.5),span(.5,4.6),span(37,42),span(-.10,.16),.03,span(-.05,.05),span(6,11),span(.7,1.),span(1.5,2.4),2,1e9);
   const dust=soft(u,d,`float r=length(st),f=.6*qn(vec3(st*2.2+mine*31.,1.))+.4*qn(vec3(st*5.1+mine*7.,age*2.));float a=(1.-smoothstep(.1,1.,r+.5*(.5-f)))*smoothstep(0.,.18,age)*(1.-age);
       vec3 c=vec3(.085,.078,.080)+vec3(.30,.20,.12)*quakePower.y+vec3(.115,.008,.006)*quakeRed*exp(-site.x*.16);
-      gl_FragColor=vec4(c,a*(kind==1.?.50:kind==0.?.46:.13));`,'hall dust',8);
+      gl_FragColor=vec4(c,clear_*a*(kind==1.?.50:kind==0.?.46:.13));`,'hall dust',8);
   // phone and flash lights: cones that the dust makes visible. The page says where (three-aud-life.js).
   const MAX=44,bg=new T.InstancedBufferGeometry();bg.setAttribute('position',new T.Float32BufferAttribute([0,-1,0,1,-1,0,1,1,0,0,1,0],3));bg.setIndex([0,1,2,0,2,3]);
   const from=new T.InstancedBufferAttribute(new Float32Array(MAX*4),4),to=new T.InstancedBufferAttribute(new Float32Array(MAX*4),4);from.setUsage(T.DynamicDrawUsage);to.setUsage(T.DynamicDrawUsage);
   bg.setAttribute('from',from);bg.setAttribute('to',to);bg.instanceCount=0;
   const moved={value:0};   // (tells the resting picture, three-post.js, that a light has moved)
   const beams=new T.Mesh(bg,new T.ShaderMaterial({uniforms:{...u,moved},transparent:true,depthWrite:false,blending:T.CustomBlending,blendSrc:T.OneFactor,blendDst:T.OneFactor,blendSrcAlpha:T.ZeroFactor,blendDstAlpha:T.OneFactor,side:T.DoubleSide,
-    vertexShader:`attribute vec4 from,to;varying vec2 st;varying float power;varying vec3 site;void main(){st=position.xy;power=from.w;vec3 a=from.xyz,b=to.xyz;vec4 A=modelViewMatrix*vec4(a,1.),B=modelViewMatrix*vec4(b,1.);
+    vertexShader:`attribute vec4 from,to;varying vec2 st;varying float power;varying vec3 site;${nearby}void main(){st=position.xy;power=from.w;vec3 a=from.xyz,b=to.xyz;power*=nearby(modelViewMatrix*vec4(mix(a,b,.5),1.),.8,2.);vec4 A=modelViewMatrix*vec4(a,1.),B=modelViewMatrix*vec4(b,1.);
       vec2 d=B.xy-A.xy,n=normalize(vec2(-d.y,d.x)+1e-5);vec4 p=mix(A,B,position.x);p.xy+=n*position.y*mix(.035,to.w,position.x);site=mix(a,b,position.x);gl_Position=projectionMatrix*p;}`,
     fragmentShader:`uniform float quakeTime;varying vec2 st;varying float power;varying vec3 site;${noise}void main(){float across=exp(-3.2*st.y*st.y)*(1.-smoothstep(.72,1.,abs(st.y))),along=pow(clamp(1.-st.x,0.,1.),1.35);
       float dusty=.55+.75*qn(site*vec3(2.7,2.7,2.7)+vec3(quakeTime*.10,-quakeTime*.05,0.));float core=exp(-st.x*st.x*420.);
