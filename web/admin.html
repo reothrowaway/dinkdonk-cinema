@@ -1,5 +1,5 @@
 <!doctype html>
-<!-- DinkDonk Cinema, hosted edition: invite links. Needs the server's ADMIN_TOKEN (kept in this tab's sessionStorage only). -->
+<!-- DinkDonk Cinema, hosted edition: every room, invite links, and the switch for rooms people make themselves. Needs the server's ADMIN_TOKEN (kept in this tab's sessionStorage only). -->
 <html lang="en">
 <head>
 <meta charset="utf-8">
@@ -27,14 +27,15 @@
 </head>
 <body>
 <main>
-  <h1 style="margin:0 0 14px;font-size:22px">DinkDonk Cinema · invites</h1>
+  <h1 style="margin:0 0 14px;font-size:22px">DinkDonk Cinema · rooms</h1>
   <div class="card">
     <div class="row"><input id="token" type="password" placeholder="Admin token" autocomplete="off"><button id="load">Open</button></div>
     <div id="msg"></div>
   </div>
   <div class="card" id="panel" hidden>
+    <div class="row" style="margin-bottom:14px"><label><input type="checkbox" id="self" style="flex:none"> Anyone can create their own cinema on the start page</label><span id="selfn" style="color:var(--dim)"></span></div>
     <div class="row" style="margin-bottom:12px"><input id="name" placeholder="Streamer name (e.g. their DGG nick)" maxlength="40"><button id="add">Create invite link</button></div>
-    <div class="wrap"><table><thead><tr><th>Name</th><th>Invite link (send only to them)</th><th>Live</th><th></th></tr></thead><tbody id="rows"></tbody></table></div>
+    <div class="wrap"><table><thead><tr><th>Name</th><th>Private link (send only to them)</th><th>Live</th><th>Last used</th><th></th></tr></thead><tbody id="rows"></tbody></table></div>
   </div>
 </main>
 <script>
@@ -51,7 +52,9 @@
   async function load() {
     $('msg').textContent = '';
     try {
-      const { rooms } = await api('/api/admin/rooms');
+      const { rooms, self } = await api('/api/admin/rooms');
+      $('self').checked = self.open;
+      $('selfn').textContent = `${self.rooms} of ${self.max} made, ${self.perIp} per address`;
       try { sessionStorage.setItem('dd-admin', $('token').value); } catch { /* private mode */ }
       $('panel').hidden = false;
       $('rows').innerHTML = '';
@@ -59,10 +62,11 @@
         const tr = document.createElement('tr');
         if (r.revoked) tr.className = 'revoked';
         const link = `${location.origin}/setup.html?k=${r.key}`;
-        tr.innerHTML = '<td></td><td class="link"></td><td></td><td></td>';
-        tr.children[0].textContent = r.name;
+        tr.innerHTML = '<td></td><td class="link"></td><td></td><td></td><td></td>';
+        tr.children[0].textContent = r.name + (r.self ? ' (self-made)' : '');
         tr.children[1].textContent = r.revoked ? `revoked ${r.revoked.slice(0, 10)}` : link;
         tr.children[2].textContent = r.revoked ? '' : `${r.screens} screen${r.screens === 1 ? '' : 's'}`;
+        tr.children[3].textContent = r.used || '';
         if (!r.revoked) {
           const copy = document.createElement('button');
           copy.textContent = 'Copy';
@@ -70,13 +74,14 @@
           const rev = document.createElement('button');
           rev.textContent = 'Revoke';
           rev.onclick = async () => { if (rev.dataset.sure) { await api('/api/admin/revoke', { key: r.key }); load(); } else { rev.dataset.sure = 1; rev.textContent = 'Sure?'; } };
-          tr.children[3].append(copy, ' ', rev);
+          tr.children[4].append(copy, ' ', rev);
         }
         $('rows').append(tr);
       }
     } catch (e) { $('msg').textContent = e.message; $('panel').hidden = true; }
   }
   $('load').onclick = load;
+  $('self').onchange = async () => { try { await api('/api/admin/self', { open: $('self').checked }); load(); } catch (e) { $('msg').textContent = e.message; } };
   $('token').onkeydown = (e) => { if (e.key === 'Enter') load(); };
   $('add').onclick = async () => {
     const name = $('name').value.trim();

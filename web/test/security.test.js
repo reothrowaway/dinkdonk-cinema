@@ -6,6 +6,8 @@
 // and of the 22 Dec 2026 code review:
 //   4. an upgrade request with a broken address is dropped, the server stays up
 //   5. a chat connection that goes silent is replaced
+// and of 24 Dec 2026:
+//   6. rooms people make themselves: limits per address, no foreign pages, delete frees a place, the owner's switch
 // Run from web/: npm test  (node --test). Starts its own server.js on a free 127.0.0.1 port with a temporary DATA folder,
 // a random throwaway admin token and test/offline-preload.cjs, so nothing reaches the network.
 // DD_SERVER_JS=<path> runs the same tests against another copy of server.js (to see the old one fail).
@@ -301,6 +303,116 @@ test('a silent chat connection is dropped and made again', async () => {
     const gone = new Promise((r) => c.once('exit', r));
     c.kill();
     await gone;
+    fs.rmSync(dir, { recursive: true, force: true });
+  }
+});
+
+// ---------- 6. rooms people make themselves ----------
+test('visitors make their own rooms, within the limits', async () => {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'dd-self-test-'));
+  const old = key(), oldUsed = key(), gone = key();
+  const days = (n) => new Date(Date.now() - n * 86400_000).toISOString();
+  fs.writeFileSync(path.join(dir, 'rooms.json'), JSON.stringify({
+    [ROOM_A]: { name: 'Invited', created: days(30) },
+    [old]: { name: 'Never opened', created: days(8), by: 'x' },
+    [oldUsed]: { name: 'Opened once', created: days(90), used: '2026-01-01', by: 'x' },
+    [gone]: { name: 'Deleted', created: days(5), revoked: days(3), by: 'x' },
+  }));
+  const port = await freePort(), at = `http://127.0.0.1:${port}`, admin = crypto.randomBytes(24).toString('hex');
+  let log = '';
+  const c = spawn(process.execPath, ['--require', path.join(__dirname, 'offline-preload.cjs'), SERVER_JS], {
+    cwd: WEB, stdio: ['ignore', 'pipe', 'pipe'],
+    env: { ...process.env, HOST: '127.0.0.1', PORT: String(port), SITE, DATA: dir, ADMIN_TOKEN: admin, SELF_MAX: '7',
+      DINKDONK_CACHE: path.join(dir, 'dinkdonk.json'), POLL_DRAFT_FILE: path.join(dir, 'poll-draft.json') },
+  });
+  c.stdout.on('data', (d) => { log += d; });
+  c.stderr.on('data', (d) => { log += d; });
+  const saved = () => JSON.parse(fs.readFileSync(path.join(dir, 'rooms.json'), 'utf8'));
+  const post = async (p, ip, body, headers = {}) => {
+    const r = await fetch(at + p, { method: 'POST', headers: { 'Content-Type': 'application/json', 'X-Forwarded-For': ip, ...headers }, body: typeof body === 'string' ? body : JSON.stringify(body) });
+    return { status: r.status, body: await r.json().catch(() => ({})) };
+  };
+  const make = (ip, name = 'Mine', headers) => post('/api/self/rooms', ip, { name }, headers);
+  const status = async (ip) => (await fetch(`${at}/api/self`, { headers: { 'X-Forwarded-For': ip } })).json();
+  try {
+    await waitFor(() => log.includes('DinkDonk Cinema on'), 'the server', 15000);
+    // tidy at start: the never-opened one ends, the used one and the invited one stay, the deleted one is forgotten
+    assert.ok(saved()[old].revoked);
+    assert.ok(!saved()[oldUsed].revoked && !saved()[ROOM_A].revoked);
+    assert.equal(saved()[gone], undefined);
+
+    // the bare address is the start page, with a key it is still that room
+    const start = await (await fetch(`${at}/`)).text();
+    assert.match(start, /Create my cinema/);
+    assert.equal((await fetch(`${at}/?k=${ROOM_A}`, { redirect: 'manual' })).status, 302);
+
+    assert.equal((await status('203.0.113.5')).left, 2);
+    const one = await make('203.0.113.5', '  My\n\u0000 cinema  ');
+    assert.equal(one.status, 200);
+    assert.equal(one.body.name, 'My cinema');
+    assert.equal(one.body.left, 1);
+    assert.equal((await fetch(`${at}/setup.html?k=${key()}`)).status, 403);
+    assert.deepEqual(await (await fetch(`${at}/api/room?k=${one.body.key}`)).json(), { name: 'My cinema', self: true });
+    // two at the same moment for the last place: one wins
+    const race = await Promise.all([make('203.0.113.5'), make('203.0.113.5')]);
+    assert.deepEqual(race.map((r) => r.status).sort(), [200, 429]);
+    assert.equal((await status('203.0.113.5')).open, false);
+    // a made-up address in front of the one Caddy wrote doesn't help
+    assert.equal((await make('198.51.100.9, 203.0.113.5')).status, 429);
+
+    // the address itself is never written down, and the admin list doesn't show its hash
+    const text = fs.readFileSync(path.join(dir, 'rooms.json'), 'utf8');
+    assert.ok(!text.includes('203.0.113.5') && !log.includes('203.0.113.5'));
+    const list = await (await fetch(`${at}/api/admin/rooms`, { headers: { 'X-Admin-Token': admin } })).json();
+    assert.ok(list.rooms.every((r) => !('by' in r)));
+    assert.equal(list.rooms.find((r) => r.key === one.body.key).self, true);
+
+    // deleting frees a place, but only four new ones a day; an invited room can't be deleted this way
+    assert.equal((await post('/api/self/delete', '192.0.2.1', { key: ROOM_A })).status, 403);
+    assert.equal((await post('/api/self/delete', '192.0.2.1', { key: 'propertyIsEnumerable' })).status, 404);
+    assert.equal((await post('/api/self/delete', '192.0.2.1', { key: { a: 1 } })).status, 404);
+    let last = one.body.key;
+    for (let i = 0; i < 2; i++) {
+      assert.equal((await post('/api/self/delete', '203.0.113.5', { key: last })).status, 200);
+      assert.equal((await fetch(`${at}/setup.html?k=${last}`)).status, 403);
+      const next = await make('203.0.113.5');
+      assert.equal(next.status, 200);
+      last = next.body.key;
+    }
+    assert.equal((await post('/api/self/delete', '203.0.113.5', { key: last })).status, 200);
+    assert.equal((await make('203.0.113.5')).status, 429);
+
+    // a whole IPv6 /64 is one address, the next one is another
+    assert.equal((await make('2001:db8:1:2::1')).status, 200);
+    assert.equal((await make('2001:db8:1:2:ffff:1:2:3')).status, 200);
+    assert.equal((await make('2001:0db8:0001:0002::9')).status, 429);
+    assert.equal((await status('2001:db8:1:3::1')).left, 2);
+
+    // other sites, other formats, empty names, broken bodies
+    assert.equal((await make('192.0.2.7', 'x', { Origin: 'https://evil.example' })).status, 403);
+    assert.equal((await make('192.0.2.7', 'x', { 'Content-Type': 'text/plain' })).status, 415);
+    for (const name of ['', '   ', '\u200b', 5, null, { a: 1 }]) assert.equal((await make('192.0.2.7', name)).status, 400, JSON.stringify(name));
+    for (const body of ['null', '{', '5', 'x'.repeat(5000)]) {
+      const r = await post('/api/self/rooms', '192.0.2.7', body).catch(() => ({ status: 400 }));   // (too large: cut off)
+      assert.equal(r.status, 400, body.slice(0, 10));
+    }
+
+    // full: 1 opened once + 1 left of 203... + 2 on the /64 = 4 of 7
+    for (const ip of ['192.0.2.11', '192.0.2.12', '192.0.2.13']) assert.equal((await make(ip)).status, 200);
+    const full = await make('192.0.2.14');
+    assert.equal(full.status, 429);
+    assert.match(full.body.error, /taken/);
+
+    // the owner's switch, kept over a restart; without the token nothing
+    assert.equal((await post('/api/admin/self', '192.0.2.1', { open: false })).status, 403);
+    assert.equal((await post('/api/admin/self', '192.0.2.1', { open: false }, { 'X-Admin-Token': admin })).body.open, false);
+    assert.match((await status('192.0.2.99')).why, /switched off/);
+    assert.equal(JSON.parse(fs.readFileSync(path.join(dir, 'self-service.json'), 'utf8')).open, false);
+    assert.equal((await fetch(`${at}/api/room?k=${ROOM_A}`)).status, 200);
+  } finally {
+    const exited = new Promise((r) => c.once('exit', r));
+    c.kill();
+    await exited;
     fs.rmSync(dir, { recursive: true, force: true });
   }
 });

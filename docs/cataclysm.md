@@ -18,7 +18,7 @@ at the right second. The times are in `TIMES` and `JOLTS`.
 | 36-50 | café, roofs, houses and sign break, windows fall, nutcracker and tree topple | the wall bursts, seats break, the curtain and the tree fall |
 | 40-75 | some flee into the auditorium | they come in through the exit and stand at the front with phone lights |
 | 52-74 | the lava rises to the curb | |
-| 37-60 | the restroom: a pipe bursts, the toilets go off, the flood runs out into the corridor | |
+| 37-60 | the restroom: a pipe bursts, the toilets go off, its floor floods (the water stays in there) | |
 | 92 | the constant shaking ends, the wreck stays until Repair | the same |
 | from 96 | now and then: an aftershock, dust and crumbs from above, power that tries to come back, the helicopter (from 63) | the same, without the helicopter |
 | 5 s after the flight has landed, from 62 | | the hallway comes down, once; from then on everybody comes and goes by the emergency exit |
