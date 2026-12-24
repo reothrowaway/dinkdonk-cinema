@@ -8,7 +8,10 @@ Queue 141 a-q and 142, the owner's words are there. How it works: `docs/cataclys
 - **"Smoke flicker" on the flight (i):** the camera flew through the shards left in the window frames: each filled the picture and was gone in the next frame. Glass, smoke, dust and light cones fade out before they touch the camera
   (`nearby` in `three-cataclysm.js`); the rooms' own parallel cameras see no difference.
 - **Emote on the dead sign (b):** its two arms are two sets of tubes that kept switching. Without current every tube is dead glass.
-- **Screen and shaking (p):** the slides hung still until second 18 (they join in from the first jolt now). A film is placed by OBS some frames late; the corners go out ahead of time (`?quakelead=` ms). Measured: see below.
+- **Screen and shaking (p):** three things at once. The slides never shook, nor did the glow round the screen: the opening in the wall moved over a picture that stood still. And a film shook too early: OBS moves
+  its corners at once but shows this page's picture 70-95 ms later. Slides and glow follow now; the film's corners wait 75 ms (`QUAKE_LEAD`, `?quakelead=-75`) and it is up to 5 px larger while it shakes, so no gap shows.
+  Measured in the portable OBS at 1440p with a test film, second jolt, mean error of the film against the wall: 2.3 px without a wait, 2.5 px with my first idea (70 ms ahead), **0.4-0.6 px** with 75 ms of wait. Not steady at the first jolt
+  (18-22 s): there the page's own delay varied from 50 to 175 ms.
 - **Numbers in shaders:** a whole number handed from vertex to fragment shader arrives as 0.9999 in a perspective view. Smoke drew itself as sparks on flights (white blobs). They are rounded now (`kd`).
 
 ## What is new
@@ -19,6 +22,7 @@ Queue 141 a-q and 142, the owner's words are there. How it works: `docs/cataclys
 - **Auditorium (j, k)** `three-hall-more.js` and the light in `three-cataclysm.js` (`hallShader`): four red lamps, the screen, moonlight through the hole, fires; each falls off and is stopped by what lies in between. For that all debris stands
   in a 92 x 35 x 109 map (a 3D texture, one channel per round of damage).
 - **Hallway (l):** a screen that has landed asks the server (`cataclysm-hall`), the server keeps the moment (`state.cataclysm.hall`), every screen of the room shows the same. The leading screen asks after 5 s, any other one after 90 s.
+  On a flight the camera goes through its rubble: `quakeTube` keeps a way open along its path.
   Everybody then walks by the emergency exit: only the one shared route is exchanged (`quakeRoute`, `quakeRound`).
 - **Lights down (o):** `quakeLamps`, only during the event (owner). **Lines (m):** `QUAKE_LINES`; a real message always comes first.
 - **Janny cart (142):** 0.55 of its built size in both rooms (`CART_SIZE` in `three-props.js`), reach 0.8 instead of 1.12; the lobby's lane is nearer to the wall (v 1.7), or the snack bar would hide it.
@@ -26,6 +30,11 @@ Queue 141 a-q and 142, the owner's words are there. How it works: `docs/cataclys
 Helicopter: proportions from [GlobalSecurity](https://www.globalsecurity.org/military/systems/aircraft/uh-60a-specs.htm) and
 [aerospaceweb.org](https://aerospaceweb.org/aircraft/helicopter-m/uh60) (fuselage 15.3 m, rotor 16.4 m, height 5.1 m), night flights over a city: [army.mil](https://www.army.mil/article/159042/UH_60_Black_Hawk_at_night/),
 [The War Zone](https://www.twz.com/26360/amazing-video-of-blacked-out-night-stalker-helicopters-buzzing-low-over-downtown-la-street.md).
+
+## Holes on a flight
+
+A hole is a stencil mask that knows no depth. From the rooms' own cameras nothing stands before the walls; on a flight the ceiling, the steps and the doors do, and were cut open too. `guard()` in `three-hall-quake.js`: masks write
+their depth, whatever of the rooms lies in front closes them again, the depth is wiped, then the room is drawn.
 
 ## Cost at 2560x1440 (RTX 3050, GPU ms per frame, median)
 
