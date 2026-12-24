@@ -2188,7 +2188,12 @@
     w.bubAge = 0;          // fades in over its first 0.25 s
     w.bubShown = false;    // first placement snaps; later moves glide (layoutBubbles)
     bubOrder.push(w);
-    while (bubOrder.length > MAX_BUB) dropBubble(bubOrder.find((x) => x !== w && x.bub?.cry) || bubOrder[0]);   // (a cataclysm cry before a real message)
+    // one too many: a cataclysm cry goes first, else whoever has been readable longest (not whoever spoke first: that one may
+    // have waited out of sight and only just come up)
+    while (bubOrder.length > MAX_BUB) {
+      const rest = bubOrder.filter((x) => x !== w);
+      dropBubble(rest.find((x) => x.bub?.cry) || rest.reduce((a, x) => (x.bubAge > a.bubAge ? x : a)));
+    }
     return b;
   }
   // Deliver a scripted line locally through the same parser and walk-in handler as a room chat message.
@@ -2208,7 +2213,8 @@
   }
   function dropBubble(w) {
     if (!w.bub) return;
-    w.bub.remove(); w.bub = null;
+    if (+w.bubO > .05) fadeOut(w.bub); else w.bub.remove();   // (never from one frame to the next)
+    w.bub = null;
     if (w.teth) { w.teth.g.remove(); w.teth = null; }
     const i = bubOrder.indexOf(w);
     if (i >= 0) bubOrder.splice(i, 1);

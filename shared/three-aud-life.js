@@ -5186,7 +5186,7 @@
   // Where the row of backrests ends beside this seat, for the cut line in three-aud-cards.js: 0 = it goes on.
   function rowEnd(w, W, grow) {
     const seat = w.seat; if (!w.sitting || !seat) return 0;
-    return seat.end ? seat.end * (10000 + W / 2 + seat.end * 19 / grow) : 0;
+    return seat.end ? seat.end * (10000 + W / 2 + seat.end * 16.5 / grow) : 0;
   }
   // The hallway is blocked: everybody comes and goes through the emergency exit. The whole page walks along one route from
   // the entrance to the cross-aisle, so only that is exchanged.

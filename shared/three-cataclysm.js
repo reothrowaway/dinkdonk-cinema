@@ -312,14 +312,14 @@ export function cataclysm({lobbyRoot,lights,warm,hall,renderer}){
           // a second index without the snow that spans two slabs: it breaks there once the road goes
           const ix=o.geometry.index.array,keep=[],slump=[];for(let i=0;i<ix.length;i+=3)if(loose.array[ix[i]]===loose.array[ix[i+1]]&&loose.array[ix[i]]===loose.array[ix[i+2]])keep.push(ix[i],ix[i+1],ix[i+2]);
           else{const at=Math.max(loose.array[ix[i]],loose.array[ix[i+1]],loose.array[ix[i+2]]);for(let k=0;k<3;k++)if(loose.array[ix[i+k]]===0)slump.push([p.getX(ix[i+k]),p.getZ(ix[i+k]),at]);}
-          // What stays beside a slab that goes slides after it: over half a meter the bank tapers down to the break. Its edge hung in
+          // What stays beside a slab that goes slides after it: flat for half a meter beside the break, then the bank rises again. Its edge hung in
           // the air as a thin lip, across the people behind it. (loose under 0: tenths of a second, then how much of its height stays)
           if(slump.length){
-            const W=.55,bins=new Map(),key=(x,z)=>Math.floor(x/W)*4096+Math.floor(z/W);for(const e of slump){const k=key(e[0],e[1]);if(!bins.has(k))bins.set(k,[]);bins.get(k).push(e);}
+            const W=1.25,bins=new Map(),key=(x,z)=>Math.floor(x/W)*4096+Math.floor(z/W);for(const e of slump){const k=key(e[0],e[1]);if(!bins.has(k))bins.set(k,[]);bins.get(k).push(e);}
             for(let i=0;i<p.count;i++){
               if(!(i&255))await idle();if(loose.array[i]!==0)continue;
               const x=p.getX(i),z=p.getZ(i);let d=W,at=0;for(let a=-1;a<2;a++)for(let b=-1;b<2;b++)for(const e of bins.get(key(x+a*W,z+b*W))||[]){const q=Math.hypot(e[0]-x,e[1]-z);if(q<d){d=q;at=e[2];}}
-              if(at)loose.array[i]=-(Math.round(at*10)+.9*T.MathUtils.smoothstep(d,0,W));
+              if(at)loose.array[i]=-(Math.round(at*10)+.9*T.MathUtils.smoothstep(d,.5,W));
             }
           }
           const g=new T.BufferGeometry();for(const [k,a] of Object.entries(o.geometry.attributes))g.setAttribute(k,a);g.setIndex(new T.BufferAttribute(new Uint32Array(keep),1));banks.push({o,whole:o.geometry,broken:g});await idle();}
