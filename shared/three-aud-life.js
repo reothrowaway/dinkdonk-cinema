@@ -5159,7 +5159,7 @@
     H.shift = [0, 0];
     if (!m || !m.wreck) {
       if (H.on) {
-        H.on = H.jumped = H.lights = false; H.pool = H.beamKey = null;
+        H.on = H.jumped = H.lights = false; H.pool = H.beamKey = H.jannyAim = null;
         for (const w of H.guests) { crewSet.delete(w); removeWalker(w); }
         if (H.sweeper) { crewSet.delete(H.sweeper); removeWalker(H.sweeper); H.sweeper = null; }
         H.guests.length = 0;
@@ -5199,7 +5199,10 @@
     }
     // one of the newcomers holds the light for the janny
     const helper = H.guests[0], j = H.sweeper;
-    if (helper?.quakeStands && helper.alpha > 0.5 && j && j.alpha > 0.5) beams.push([helper.pos[0] - 0.12, 0.78, helper.pos[1], j.pos[0] + 0.1, 0.4, j.pos[1], helper.alpha, 0.5]);
+    if (helper?.quakeStands && helper.alpha > 0.5 && j && j.alpha > 0.5) {
+      const aim = m.t < 150 ? j.pos : (H.jannyAim ||= [...j.pos]);   // (then the light holds still, so the parked room can rest)
+      beams.push([helper.pos[0] - 0.12, 0.78, helper.pos[1], aim[0] + 0.1, 0.4, aim[1], helper.alpha, 0.5]);
+    }
     // and some of the seated ones shine theirs over the rows in front
     let lit = 0;
     for (const w of walkers.values()) {

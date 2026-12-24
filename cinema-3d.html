@@ -2473,7 +2473,7 @@
     floatAt(w, QUIT_LINES[Math.floor(Math.random() * QUIT_LINES.length)], '#ffb0b0');
     const door = STOPS.bus.door_ground;
     w.plan = [...(inLane ? [{ to: L.queueEntry }] : []), { to: [9.5 + rand(-0.4, 0.4), 8.6] }, { to: [9.5 + rand(-0.3, 0.3), 9.6] },
-      { to: [door[0] + rand(-0.25, 0.25), rand(9.85, 10.1)] }, { call: waitBus }];
+      { to: quakeNow ? [10.5, rand(9.85, 10.1)] : [door[0] + rand(-0.25, 0.25), rand(9.85, 10.1)] }, { call: waitBus }];
   }
   function waitBus(w) {
     // art without a bus: they walk off along the sidewalk instead of waiting at the shelter for good
@@ -2644,7 +2644,7 @@
         w.hurry = true;
         const side = pick.at < .5;
         w.plan = [{wait: (nextFromHall - now) / 1000, end: x => { x.alphaT = 1; }},
-          {to: G}, {to: [4.1 + pick.dx[0], 5.2]}, {to: [9.5 + pick.dx[0] * .5, 8.6]}, {to: [9.5, 9.6]}, {to: side ? [2.5, 10.1] : [14.5, 10.1]},
+          {to: G}, {to: [4.1 + pick.dx[0], 5.2]}, {to: [9.5 + pick.dx[0] * .5, 8.6]}, {to: [9.5, 9.6]}, {to: side && !quakeNow ? [2.5, 10.1] : [14.5, 10.1]},
           {call: x => { retire(x); x.removing = true; x.alphaT = 0; }}, {alpha: 0}, {call: removeWalker}];
         return;
       }
@@ -9175,11 +9175,13 @@ void main() {
     const taken = new Set([...figures].map((o) => o.quakeAt)), n = QUAKE_PLACES.length, first = Math.floor(nickRoll(w, 30) * n);
     let best = QUAKE_PLACES[first], far = Infinity;
     // the nearest free one of a dozen drawn from their name: spread over the room, and nobody runs right across it
-    for (let i = 0, seen = 0; i < n && seen < 12; i++) {
+    for (let i = 0, seen = 0; i < n && seen < 24; i++) {
       const at = QUAKE_PLACES[(first + i * 17) % n];
       if (taken.has(at)) continue;
       seen++;
-      const d = Math.hypot(at[0] - w.u, at[1] - w.v);
+      // (not one behind something that is about to fall: the way there would lead through under it)
+      let d = Math.hypot(at[0] - w.u, at[1] - w.v);
+      for (let k = 3; k <= 10; k++) if (quakeUnder(w.u + (at[0] - w.u) * k / 10, w.v + (at[1] - w.v) * k / 10)) { d += 8; break; }
       if (d < far) { far = d; best = at; }
     }
     return w.quakeAt = best;
@@ -9217,7 +9219,7 @@ void main() {
       return [wait, ...insideSteps(w), { to: [9.5 + (nickRoll(w, 6) - 0.5), 8.55] }, { to: [9.5 + (nickRoll(w, 7) - 0.5), 9.55] }, { to: [x, 9.95] }, { call: () => cry(w, 1) }, { wait: 0.9 + 1.4 * nickRoll(w, 13) },
         { call: () => cry(w, 2) }, { to: [9.5 + (nickRoll(w, 14) - 0.5), 9.6] }, { to: [9.5 + (nickRoll(w, 15) - 0.5) * 0.9, 8.5] }, ...mill(2), ...huddle];
     }
-    if (r < 0.60) return [wait, { call: () => cry(w) }, ...insideSteps(w), ...(r < 0.48 ? [] : mill(1)), { to: GATE_OUT }, { call: (x) => { x.room = Math.floor(nickRoll(x, 2) * 3); x.plan.unshift(...doorSteps(x)); } }];   // into the auditorium
+    if (r < 0.60) return [wait, { call: () => cry(w) }, ...insideSteps(w), ...(r < 0.48 ? [] : mill(1)), { to: GATE_OUT }, { call: (x) => { x.doorBound = false; x.room = (quakeNow?.t ?? 0) > 36 ? 0 : Math.floor(nickRoll(x, 2) * 3); const steps = doorSteps(x); for (const s of steps) s.door = true; x.plan.unshift(...steps); } }];   // into the auditorium
     if (r < 0.76) {
       const at = QUAKE_HIDE[Math.floor(nickRoll(w, 33) * QUAKE_HIDE.length)];
       return [wait, { call: () => cry(w) }, ...insideSteps(w), { to: [at[0] + (nickRoll(w, 34) - 0.5) * 0.3, at[1]] }, { call: (x) => { x.cower = true; } }, { until: panicLeft }, { call: (x) => { x.cower = false; } }];
@@ -9309,6 +9311,7 @@ void main() {
     [38.6, 96, [6.9, 10.6, 0, 1.75]],    // the nutcracker, 41.5 s
     [44.4, 96, [6.5, 10.4, 4.5, 6.75]],  // the tree, 46.8 s
   ];
+  const quakeUnder = (u, v) => { const t = quakeNow?.t ?? 0; return QUAKE_FALLS.some(([from, until, [u0, u1, v0, v1]]) => t > from && t < until && u > u0 && u < u1 && v > v0 && v < v1); };
   function quakeDodge(m) {
     for (let i = 0; i < QUAKE_FALLS.length; i++) {
       const [from, until, [u0, u1, v0, v1]] = QUAKE_FALLS[i];
@@ -9316,11 +9319,13 @@ void main() {
       const inside = (u, v) => u > u0 && u < u1 && v > v0 && v < v1;
       for (const w of figures) {
         if (w.removing || w.entering || w.gone || w.staff || w.jan) continue;
+        if (w.plan.some((s) => s.door)) continue;   // (on the way through a screen door: gone in a moment)
         const out = () => i ? quakePlace(w) : [4.6 + 1.6 * nickRoll(w, 71), 9.75 + 0.2 * nickRoll(w, 81)];
         for (const s of w.plan) if (s.to && inside(s.to[0], s.to[1])) s.to = out();
         if (!inside(w.u, w.v) || w.quakeOut === i) continue;
-        w.quakeOut = i; w.hurry = true; w.cower = false;
-        w.plan = [{ to: out() }, ...w.plan];
+        w.quakeOut = i; w.hurry = true; w.cower = false; w.quakeAt = null;   // (the nearest way out from here)
+        // from under the shelter they still have to get inside; in the lobby they stay where they ran to, until it is over
+        w.plan = i ? [{ to: out() }, { until: () => !quakeNow?.wreck || quakeNow.t > QUAKE_PANIC[1] }] : [{ to: out() }, ...w.plan];
         if (nickRoll(w, 91 + i) < 0.4) cry(w, 3);
       }
     }

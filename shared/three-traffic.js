@@ -177,7 +177,7 @@ export function vehicles(scene,models,traffic,sirens,groundHeight,lights){
       if(car.spinner)car.spinner.rotation.y=s*7;
       if(car.blade)car.blade.rotation.z=.012+.02*Math.max(0,Math.sin(roll*2.7)+Math.sin(roll*7.1)*.6);
       if(name==='courier')root.rotation.x=.045*Math.sin(roll*1.3)+.02*Math.sin(roll*3.1);
-      if(name==='pocketcar'){root.position.y+=.007*Math.abs(Math.sin(roll*5.3));root.rotation.z=.012*Math.sin(roll*5.3);}
+      if(name==='pocketcar'&&!v.fall){root.position.y+=.007*Math.abs(Math.sin(roll*5.3));root.rotation.z=.012*Math.sin(roll*5.3);}
       const brake=v.lightMode==='brake',blink=(v.signalling||v.lightMode==='ind')&&Math.floor(t/400)%2===0;
       const fast=Math.floor(t/250)%2,slow=Math.sin(s*7);
       u.time.value=s%1000;u.brake.value=v.lightMode==='off'?-1:brake?1:0;u.blink.value=blink?1:0;
