@@ -449,3 +449,8 @@ How it works and which file does what: [docs/cataclysm.md](../docs/cataclysm.md)
   (all of the event's parts together 2.6 ms, the rest is the room without its triangle lists and the event's light), auditorium 7.9 ms, after 150 s at rest about 1.2 ms. Cold start: worst frame 79 ms while it is built, no page task over 55 ms.
 - **Still pictures without the event** are the same as on main, pixel by pixel, but for what moves (headlights, the TV, doors, the train, the janny's cart).
 - **Tried and left:** using the room's triangle lists during the event (-1.6 ms): what falls uncovers triangles that are not in them.
+- **Second and third motion review** (Astra 140e, 140f: PASS WITH FIXES both): snow falls in clumps with powder, cushions fly off the front row, the tree's tip stays beside the words, wider rear breach, tree, garland and screen cracks go back by themselves
+  in the dark of Repair, people take places a face apart. All done, no fourth round (three at most).
+- **Nobody gets hurt, checked:** people run out from under the bus stop roof, the nutcracker and the tree in time (counted over several runs), the courier's scooter drives off at the first jolt, the bus is empty from the first jolt on, every vehicle that is
+  left goes in (one could stay standing at the curb before).
+- **Seen working:** Blizzard, three filters, City view, the flight in, a reload in the middle, Repair after three seconds. **Not tried:** OBS itself, 4K, sound (there is none), the hosted edition, a real film on the screen, a phone.

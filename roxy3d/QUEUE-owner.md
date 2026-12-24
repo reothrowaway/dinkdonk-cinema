@@ -836,4 +836,6 @@ onto real walls; ripples read as ring outlines in a still - check they stay soft
     reflections in the vehicles' windows; default of "Crowd limit outside" 40. **DONE 23 Dec 2026.**
 
 140. Owner 23 Dec 2026: "you will make a new event, kind of a cataclysm event, everything starts shaking, fissures open on the street outside the lobby and swallow some cars, smoke and some lava [...]" (full words in
-    `cataclysm140/IDEA.md`). First our expansion and ImageGen concepts, labelled, for the owner to criticize. **Nothing is built until the owner has picked.** Astra job 140, branch event/cataclysm.
+    `cataclysm140/IDEA.md`). First our expansion and ImageGen concepts, labelled, for the owner to criticize. Astra job 140, branch event/cataclysm.
+    STATUS 24 Dec 2026 (Claude): built over night after the owner's "let's keep going" and his order of 23 Dec (passes, then performance). Finished on the branch, reviewed (Astra 140d-f, three code reviews), documented in
+    `docs/cataclysm.md`, pictures in `cataclysm140/result/`. **Not live, not merged: waits for the owner's yes.**
