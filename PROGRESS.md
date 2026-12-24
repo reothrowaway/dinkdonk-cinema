@@ -44,3 +44,10 @@ Open: switching scene collections in the QA OBS crashed obs-shaderfilter (graphi
 process (PID 9220) still lingers and holds the QA OBS's CEF cache (next QA OBS start logs "CEF failed to initialize.
 Exit code: 21") and a copy of dgg-emote-text.dll in obs-portable/obs-plugins/64bit (delete it after a reboot).
 I removed two stale crash markers from obs-portable/config/obs-studio/.sentinel to get past the safe-mode prompt.
+
+## 24 Dec 2026: hosted server updates (Claude)
+Owner asked for server housekeeping and security patches. On the hosted server: Caddy 2.11.9 from Caddy's own package
+source (was Ubuntu's 2.6.2; updates by itself), Node.js 22.24.0 from NodeSource (was Ubuntu's 22.22.1), all pending
+Ubuntu updates, two reboots. In the repo: `web/` uses ws 8.23.4 (8.18.3 had known memory flaws), 79d35030; the 8 tests in
+`web/test` pass; hosted cinema deployed. Not rebuilt: the zip, whose chat relay still has ws 8.18.3 (local only).
+Open: `web/deploy/setup-server.sh` still installs Ubuntu's older Caddy and Node on a new server.
