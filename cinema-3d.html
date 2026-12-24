@@ -3965,7 +3965,8 @@
   // carpet, clear of the way to the doors. A janny goes in past the usher, pushes it to another part of the corridor, mops
   // there, perhaps once more, and comes back to the lobby. ?cart=0: none.
   const CART_ON = modelRoom && q.get('cart') !== '0';
-  const CART_V = 2.02, CART_REACH = 1.12, CART_STOPS = [6.9, 8.5, 10.1, 11.7];   // (11.7 + the reach of a janny stays inside the side wall at 12.99)
+  // (the cart is 0.55 of its built size since 24 Dec 2026: nearer to the wall, or the snack bar hides it)
+  const CART_V = 1.7, CART_REACH = 0.8, CART_STOPS = [6.9, 8.5, 10.1, 11.7];   // (11.7 + the reach of a janny stays inside the side wall at 12.99)
   const cart = window.__lobbyCart = { u: 10.1, by: null, dir: 0, trips: 0, rest: 0 };
   function letGoCart(j) { if (cart.by === j) { cart.by = null; cart.dir = 0; cart.rest = performance.now() + rand(15, 40) * 1000; } }
   function cartTrip(j, from) {

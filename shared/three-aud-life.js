@@ -1681,7 +1681,7 @@
     if (!duty && performance.now() - j.lastMsg > JAN_IDLE) { janLeave(j); return; }
     if (Math.random() < 0.75 && takeCart(j)) return;
     // the panel's Janny area (auto: around the screen while a show mode is on, else the front floor)
-    const spots = janSpots(janArea()).filter((p) => p.zone !== 'front' || p.u < Math.min(cart.u, cart.by ? cart.to : cart.u) - 1.25 || p.u > Math.max(cart.u, cart.by ? cart.to : cart.u) + 1.25);
+    const spots = janSpots(janArea()).filter((p) => p.zone !== 'front' || p.u < Math.min(cart.u, cart.by ? cart.to : cart.u) - 0.95 || p.u > Math.max(cart.u, cart.by ? cart.to : cart.u) + 0.95);
     // the cart on a long way past every spot in the shot: mop on right here and look again in a moment
     if (!spots.length) { j.mopUntil = performance.now() + rand(2, 4) * 1000; return; }
     const taken = new Set([...jannies.values()].filter((o) => o !== j && !o.leaving).map((o) => o.spot));
@@ -1766,14 +1766,14 @@
   // to v 2.03): a janny goes to its handle, pushes it to another part of the floor, mops round it there and leaves it for
   // the next one. Everyone else walks round it on the seats' side. three-aud.js moves the model. ?cart=0: it stands still.
   const CART_ON = q.get('cart') !== '0' && q.get('props108') !== '0';
-  const CART_STOPS = [3.07, 5.6, 8.2, 10.8, 13.2], REACH = 1.12;
+  const CART_STOPS = [3.07, 5.6, 8.2, 10.8, 13.2], REACH = 0.8;   // (the cart is 0.55 of its built size since 24 Dec 2026, three-props.js)
   const cart = window.__cart = { u: 3.07, by: null, to: 3.07, rolling: false, dir: 1, rest: 0, trips: 0, who: () => [...jannies.values()].map((j) => [j.nick, j.zone, ...j.pos]) };
   // along the front floor from a to b (without b): behind the cart where it stands between them
   function laneTo(a, b, zf) {
     const dir = b[0] < a[0] ? -1 : 1, lo = Math.min(a[0], b[0]), hi = Math.max(a[0], b[0]);
-    if (cart.u + 1.05 < lo || cart.u - 1.05 > hi) return [[...a]];
-    const near = dir > 0 ? Math.max(a[0], cart.u - 1.1) : Math.min(a[0], cart.u + 1.1);
-    const past = dir > 0 ? Math.min(b[0], cart.u + 1.1) : Math.max(b[0], cart.u - 1.1);
+    if (cart.u + 0.75 < lo || cart.u - 0.75 > hi) return [[...a]];
+    const near = dir > 0 ? Math.max(a[0], cart.u - 0.8) : Math.min(a[0], cart.u + 0.8);
+    const past = dir > 0 ? Math.min(b[0], cart.u + 0.8) : Math.max(b[0], cart.u - 0.8);
     return [[...a], [near, 2.35, zf], [past, 2.35, zf]];
   }
   const roundCart = (at, zf) => laneTo([3.475, 2.4, zf], at, zf);   // from the foot of the aisle

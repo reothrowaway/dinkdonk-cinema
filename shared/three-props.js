@@ -19,6 +19,9 @@ const k=Math.min(8,Math.max(0,(STAIRS.u1-.012-x)/STAIRS.run)),i=Math.min(7,Math.
 const FLOORS={subway:[-4.66,-1.80,9.16,10.10,.0025],cart:[1.95,4.25,.95,2.35,.3285]};
 // Where the cart was built in the auditorium: its middle and the height of the floor there.
 const CART={u:3.07,v:1.64,y:.3265};
+// The cart is drawn at just over half its built size (owner, 24 Dec 2026: "like 45% smaller, otherwise the emotes look way too small next
+// to it"). About its own middle, on the floor; the janny's reach in both rooms follows from it (CART_REACH, REACH).
+const CART_SIZE=.55;
 
 // Cut the paving, the settled snow and the marks on it out of the stairwell. Triangles that cross its edge are split.
 function cutHole(root){
@@ -129,12 +132,18 @@ export async function addProp(kind,{root,library,loader,url,lights,lobby=false})
   if(lobby){
     const inner=new T.Group();
     inner.add(gltf.scene,floorMap(kind,floor));
-    inner.position.set(-CART.u,-CART.y,-CART.v);
+    inner.scale.setScalar(CART_SIZE);
+    inner.position.set(-CART.u*CART_SIZE,-CART.y*CART_SIZE+.001,-CART.v*CART_SIZE);
     group.add(inner);
     root.add(group);
     return group;
   }
-  group.add(gltf.scene,floorMap(kind,floor));
+  if(aud){
+    const inner=new T.Group(),k=1-CART_SIZE;
+    inner.add(gltf.scene,floorMap(kind,floor));
+    inner.scale.setScalar(CART_SIZE);inner.position.set(CART.u*k,CART.y*k+.001,CART.v*k);
+    group.add(inner);
+  }else group.add(gltf.scene,floorMap(kind,floor));
   const holes=aud?0:cutHole(root);
   if(!aud&&lights?.uniforms.stairwell)lights.uniforms.stairwell.value.set(-4.16,-2.7,9.29,9.97);
   root.add(group);
