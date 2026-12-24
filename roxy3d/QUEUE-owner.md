@@ -840,7 +840,7 @@ onto real walls; ripples read as ring outlines in a still - check they stay soft
     STATUS 24 Dec 2026 (Claude): built over night after the owner's "let's keep going" and his order of 23 Dec (passes, then performance). Reviewed (Astra 140d-f, three code reviews), documented in
     `docs/cataclysm.md`, pictures in `cataclysm140/result/` (local only). Owner 24 Dec 2026: "Ship it everywhere". **DONE 24 Dec 2026.** It has no sound.
 
-141. Cataclysm, fixes after the owner's look at the live version (24 Dec 2026). Owner: "you can start, take your time, verify and re verify, take astras opinion too as always". **IN PROGRESS** (Claude, branch event/cataclysm-2).
+141. Cataclysm, fixes after the owner's look at the live version (24 Dec 2026). Owner: "you can start, take your time, verify and re verify, take astras opinion too as always". **DONE** 24 Dec 2026, live everywhere ("ship it everywhere, included github, also update the github landing page").
     - a. Lobby, marquee: "you could also make the marquee still be functional but kinda crooked and almost about to fall". (The showtimes sign over the entrance: still lit and changing, hanging askew.)
     - b. Lobby, DINK DONK sign: "the dinkdonk sign is not lit up but the animation of the emote there still works which shouldnt". The emote on the dead sign stands still and dark too.
     - c. Lobby lights: "every once in a while the lobby lights kinda flicker but never come back". While it stays wrecked, until Repair.
@@ -878,5 +878,5 @@ onto real walls; ripples read as ring outlines in a still - check they stay soft
       with every aftershock (e, n). The rooms are drawn without a ceiling, so it comes from above the picture's cut edge. Chunks land and stay lying; nobody gets hit (people look up or step aside).
     Stays as it was: no flicker above three a second.
 
-142. Janny cart smaller (24 Dec 2026): "also size down the janny cart overall, like 45% smaller, otherwise the emotes look way too small next to it, this is not just for the catacylsm". **IN PROGRESS, together with 141.**
+142. Janny cart smaller (24 Dec 2026): "also size down the janny cart overall, like 45% smaller, otherwise the emotes look way too small next to it, this is not just for the catacylsm". **DONE** 24 Dec 2026, live with 141.
     To 0.55 of today's size, always, in both rooms. Goes with it: where the janny stands and holds it, the things on it, its shadow, its parking places and paths, and the wrecked auditorium's cart.

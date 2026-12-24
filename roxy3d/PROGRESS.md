@@ -6902,3 +6902,16 @@ screen door 1. He saw a drawing first, then said "You can start", and picked opt
 - Shipped: main 5ac4ea8a (backups/cataclysm-24dec2026/), web tests 8 of 8, hosted build tried with two rooms (the event stays in its own room, a late screen joins at the right second, a server restart carries on), hosted deployed and all
   1,774 files match by SHA-256, zip rebuilt (sha256 e361e5dc44a873e4...) and run from a fresh extraction: both rooms, 20 in their seats, event and Repair, no errors. 18770 was off: it knows the event from its next start.
 - Not tested: OBS, 4K, a real film on the screen, a phone. The event has no sound.
+
+## 24 Dec 2026 - Claude: the cataclysm's second round, smaller janny cart, new GitHub landing page
+
+- Owner's 18 points after seeing round 1 live (queue 141 a-q, 142), then "ship it everywhere, included github, also update the github landing page". What was built and why: `NOTES-141-cataclysm-fixes.md`, how it works: `docs/cataclysm.md`.
+- Lobby: crooked marquee that still works, dead sign holds still, lights and sign that try to come back, aftershocks, falling dust, flooded restroom, fast helicopter whose searchlight lights the emotes. Auditorium: much more damage with real light on it, the
+  hallway comes down after the flight and everybody then uses the emergency exit, blackout with house lights down (only in the cataclysm), slides, glow and film shake with the wall. The janny cart is about 45 % smaller in both rooms, always.
+- Also fixed: after a flight back during the event the Christmas tree hung in the sky (it was in round 1 too). `shared/room-wide.bin` rebuilt.
+- Astra looked three times (FIX, FIX, PASS WITH FIXES, "Show the owner"); its last three points were fixed afterwards and checked by Claude only.
+- README: ten new pictures from real chat (speech bubbles hidden in most), sections for the cataclysm, filters, weather and City view, the old green-screen picture removed, file count corrected.
+- At 2560x1440, median GPU ms: lobby event 14.7-16.0 (14.4 before), auditorium event 15.7 (9.4 before), 2.6 once it rests, rooms without the event as before.
+- Shipped: main 9be22e46 (backups/cataclysm2-24dec2026/), web tests 8 of 8, hosted deployed and all 1,778 files match by SHA-256, zip sha256 06c3b253f2b70f94..., run from a fresh extraction: both rooms, event and Repair, new arrivals sit down, no errors.
+  In a new room the first guests need about 90 s to their seats, so give that check time. 18770 was off: it has the new version from its next start.
+- Open: a film is about 1 px off the wall on average while it shakes (up to 8 for a frame, differs per page load; the final wait of 80 ms is computed from recordings, not recorded). No sound. Not tried: a real film, 4K, a phone.
