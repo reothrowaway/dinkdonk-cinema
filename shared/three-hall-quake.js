@@ -222,7 +222,7 @@ export async function hallRuins({root,lobbyRoot,idle}){
         else if(kind==3.){off=quakeMoon<.05;p+=vec3((.28+.35*b.z)*k,-(.42+.30*b.w)*k,-.16*k)+.09*vec3(sin(k*1.9+die*6.),0.,cos(k*1.5+die*6.));off=off||p.y<1.;}
         else{float slot=floor(alive/4.7);off=quakeTime<38.||fract(sin(slot*7.7)*937.)>.55||fract(alive/4.7)>.16;p+=vec3((b.y-.5)*1.7*k,(b.z*.9)*k-3.4*k*k,b.w*.9*k);}
         if(kind<1.5)off=off||a.z>14.9&&quakeHallway<2.||a.z<.5&&a.y>3.5&&quakeTime<47.4;   // (the hallway's and the one in the left wall start later)
-        vec4 at=modelViewMatrix*vec4(p,1.);clear_=quakeTube>.5&&kind<1.5&&a.z<14.?nearby(at,3.4,4.8):nearby(at,.7+size,1.7+size);   // (a flight passes close by the fire on the left: gone before it fills the picture)
+        vec4 at=modelViewMatrix*vec4(p,1.);clear_=quakeTube>.5&&kind<1.5&&a.z<14.?nearby(at,11.,15.):nearby(at,.7+size,1.7+size);   // (a flight passes close by the fire on the left: it is only there while the camera is far off)
         vec2 q=position.xy*(kind==0.?vec2(.72,1.7):vec2(1.));if(kind==0.)q.y+=.8;at.xy+=q*size;site=p;
         gl_Position=off||clear_<=0.?vec4(2.,2.,2.,1.):projectionMatrix*at;}`,
     fragmentShader:`${light}${toScreen}varying vec2 st;varying float age,kind,die,clear_;varying vec3 site;void main(){float kd=floor(kind+.5);float r=length(st),a=0.;vec3 rgb=vec3(0.);

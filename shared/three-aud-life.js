@@ -569,9 +569,9 @@
   // the panel's Walking speed (owner, 23 Dec 2026); a rush never gets slower than normal
   let QUAKE_SHAKE_HALL = Math.min(1.5, Math.max(0, q.has('quakeshake') ? Number(q.get('quakeshake')) || 0 : 1));
   const quakeHall = { on: false, guests: [], sweeper: null, jumped: false, next: 0, lights: false, shift: [0, 0], lead: [0, 0], blocked: false, sayAt: 0, said: [], drops: '' };
-  // OBS moves the film at once, but shows this page's picture some 75 ms later: so while the ground shakes the film's corners
+  // OBS moves the film at once, but shows this page's picture 70 to 130 ms later: so while the ground shakes the film's corners
   // wait for the wall (measured in OBS, roxy3d/NOTES-141; ?quakelead= in ms, below 0 = later)
-  const QUAKE_LEAD = Math.min(0.3, Math.max(-0.3, q.has('quakelead') ? Number(q.get('quakelead')) / 1000 || 0 : -0.075));
+  const QUAKE_LEAD = Math.min(0.3, Math.max(-0.3, q.has('quakelead') ? Number(q.get('quakelead')) / 1000 || 0 : -0.1));
   let WALK = clamp(Number(q.get('walkspeed')) || 1, 0.5, 2);
   const walkOf = (w) => w.rush ? Math.max(1, WALK) : WALK;
 
@@ -5345,7 +5345,9 @@
   }
   function glowAlong() {
     const [x, y] = quakeHall.shift, at = x || y ? `${(-x / cam.z).toFixed(2)}px ${(-y / cam.z).toFixed(2)}px` : '';
-    if (at !== quakeHall.glow) { quakeHall.glow = at; for (const id of ['glowbloom', 'glowspill', 'pbeam']) $(id).style.translate = at; }
+    if (at !== quakeHall.glow) { quakeHall.glow = at; for (const id of ['glowbloom', 'glowspill', 'pbeam']) $(id).style.translate = at;
+      // (the opening the glow is cut out at moves too)
+      if (at) $('cam').style.setProperty('--film-clip-now', outsideScreen(screenPoly.map((p) => [+(p[0] - x / cam.z).toFixed(2), +(p[1] - y / cam.z).toFixed(2)]))); else $('cam').style.removeProperty('--film-clip-now'); }
   }
 
   // ---------- animated emotes on a layer of their own (perf, 24 Nov 2026; ?animlayer=0 = as before) ----------

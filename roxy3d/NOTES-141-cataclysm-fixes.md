@@ -9,9 +9,9 @@ Queue 141 a-q and 142, the owner's words are there. How it works: `docs/cataclys
   (`nearby` in `three-cataclysm.js`); the rooms' own parallel cameras see no difference.
 - **Emote on the dead sign (b):** its two arms are two sets of tubes that kept switching. Without current every tube is dead glass.
 - **Screen and shaking (p):** three things at once. The slides never shook, nor did the glow round the screen: the opening in the wall moved over a picture that stood still. And a film shook too early: OBS moves
-  its corners at once but shows this page's picture 70-95 ms later. Slides and glow follow now; the film's corners wait 75 ms (`QUAKE_LEAD`, `?quakelead=-75`) and it is up to 5 px larger while it shakes, so no gap shows.
-  Measured in the portable OBS at 1440p with a test film, second jolt, mean error of the film against the wall: 2.3 px without a wait, 2.5 px with my first idea (70 ms ahead), **0.4-0.6 px** with 75 ms of wait. Not steady at the first jolt
-  (18-22 s): there the page's own delay varied from 50 to 175 ms.
+  its corners at once but shows this page's picture 70-95 ms later. Slides and glow follow now; the film's corners wait 100 ms (`QUAKE_LEAD`, `?quakelead=-100`) and it is up to 5 px larger while it shakes, so no gap shows.
+  Measured in the portable OBS at 1440p with a test film, second jolt, mean error of the film against the wall: 2.3 px without a wait, 2.5 px with my first idea (70 ms ahead), **0.4-0.6 px** in the two best runs with a wait. The delay is steady while the page is open but differs from
+  one page load to the next (70-85 ms or 120-135 ms); 100 ms fits both best: 1.0 px on average over four runs, worst run 1.6 px (computed from the recordings, not recorded itself).
 - **Numbers in shaders:** a whole number handed from vertex to fragment shader arrives as 0.9999 in a perspective view. Smoke drew itself as sparks on flights (white blobs). They are rounded now (`kd`).
 
 ## What is new

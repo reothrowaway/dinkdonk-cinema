@@ -67,7 +67,7 @@ function hole(points,plane,inward,thick,color,at,rough,{ground=0,skin=color,flin
       if(rough&&i%2===0)chunk(q.map(p=>push(p,-.02)),q.map(p=>push(p,Math.max(.17,thick*.6))),t,ground,[-inward[0]*fling*(.3+wild(i*7+k)),-inward[1]*fling*.2,-inward[2]*fling*(.3+wild(i*7+k))],skin,color,wild(i*3+k));
     }
     const t=thick*span(.9,1.1),c=span(.75,1.05);
-    quad(push(a,.016),push(b,.016),push(b,t),push(a,t),color.map(k=>k*c*.62),.45,t0,100);
+    quad(push(a,-.014),push(b,-.014),push(b,t),push(a,t),color.map(k=>k*c*.62),.45,t0,100);
     // the raw break around it: plaster and split brick, paler than the weathered face
     const wide=i=>{const h=Math.sin(i*2.399+points[0][0]*7.)*.5+.5;return h<.38?.012:.02+.15*(h-.38)*(1.2+.8*Math.sin(i*5.1));},w=wide(i),w2=wide((i+1)%line.length),out=(p,d)=>{const l=Math.hypot(p[0]-mid[0],p[1]-mid[1])||1;return [p[0]+(p[0]-mid[0])/l*d,p[1]+(p[1]-mid[1])/l*d];};
     quad(push(a,-.014),push(b,-.014),push(out(b,w2),-.014),push(out(a,w),-.014),(rnd()<.3?PLASTER.map(k=>k*.62):color.map(k=>k*1.25)).map(k=>k*c),.62,t0,100);

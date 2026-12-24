@@ -37,7 +37,7 @@ async function controller(api) {
     html,body,#stage {background:transparent!important}
     #three-room {position:absolute;inset:0;width:1920px;height:1080px}
     #stage.travelling > :not(#three-room) {display:none!important}
-    .film-aperture #cam {clip-path:var(--film-world-clip)}
+    .film-aperture #cam {clip-path:var(--film-clip-now,var(--film-world-clip))}
   `;
   doc.head.append(css);
   await Promise.all(['fps-cap','house-notice','look-director','page-look','core','cinema',

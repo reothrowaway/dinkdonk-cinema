@@ -187,7 +187,9 @@ export async function createLobbyWorld({room,art,world,lights,attach,held,grip,f
       if(weatherDepth&&(item.y>${units.length+2.5}||c.a*item.z<.36))discard;
       if(probe&&(c.a*item.z<.4||abs(corner.x-.5)>.15||abs(corner.y-.68)>.16))discard;
       if(item.y>=0.)c.rgb*=lit;
-      if(quakeRayOn>0.&&item.y>=0.)c.rgb=min(c.rgb+searchlight()*c.a,vec3(c.a));
+      if(quakeRayOn>0.&&item.y>=0.&&item.y<${units.length+2.5}){   // (not the glows: their pictures are black squares that only add light)
+        vec3 s=searchlight();if(s.b>.002)c.rgb=min(pow(pow(c.rgb/max(c.a,.001),vec3(2.2))+s*.75,vec3(1./2.2)),vec3(1.))*c.a;   // (added as light, as in the room)
+      }
       if(item.y>${units.length+2.5})c.a=0.;
       color=c*item.z;
       color.rgb=mix(color.rgb*exposure,vec3(.23,.32,.46)*color.a,fog);
