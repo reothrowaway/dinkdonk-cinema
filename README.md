@@ -4,21 +4,25 @@
 
 **A living, pixel-sharp movie theater for your stream, filled by your chat.**
 
-Every chatter who talks becomes a tiny moviegoer wearing their emote. They walk in off a rainy street, queue for
+Every chatter who talks becomes a tiny moviegoer wearing their emote. They walk in off a snowy street, queue for
 tickets, grab popcorn, chat in speech bubbles, and take a seat while the film plays on the big screen.
+Then, if you press the button, the street splits open.
 
 ![Runs in OBS](https://img.shields.io/badge/runs%20in-OBS%20browser%20source-302E31?logo=obsstudio&logoColor=white)
 ![Node 22+](https://img.shields.io/badge/node-22%2B-5FA04E?logo=nodedotjs&logoColor=white)
 ![Windows](https://img.shields.io/badge/platform-Windows-0078D4?logo=windows&logoColor=white)
 ![Art: Blender](https://img.shields.io/badge/art-Blender%205.2-E87D0D?logo=blender&logoColor=white)
+![Three.js](https://img.shields.io/badge/3D-Three.js%20%2F%20WebGL2-000000?logo=threedotjs&logoColor=white)
 ![No build step](https://img.shields.io/badge/build%20step-none-brightgreen)
 
-<img src="docs/images/lobby.jpg" alt="The DinkDonk Cinema lobby on a snowy night: an isometric late-90s cinema with a neon DINK DONK CINEMAS sign. Chatters wearing their emotes stand on the street, at the box office and at the snack bar, with speech bubbles over their heads." width="100%">
+<img src="docs/images/lobby.jpg" alt="The DinkDonk Cinema lobby on a snowy night: an isometric late-90s cinema with a neon DINK DONK CINEMAS sign, a bus at the stop and Santa on the roof. Chatters wearing their emotes stand on the street and at the snack bar; one says Merry Christmas everyone." width="100%">
 
-<sub>The lobby with real Destiny.gg chat, December 2026 (Christmas edition). Every little figure is a real chatter.</sub>
+<sub>The lobby with real Destiny.gg chat, 24 December 2026. Every little figure is a real chatter.</sub>
 
 [What is this?](#-what-is-this) ·
 [The two rooms](#-the-two-rooms) ·
+[The cataclysm](#-the-cataclysm) ·
+[Looks and weather](#-looks-weather-and-the-city) ·
 [A movie night](#-a-movie-night) ·
 [How it works](#-how-it-works) ·
 [Run it](#-run-it) ·
@@ -34,8 +38,6 @@ tickets, grab popcorn, chat in speech bubbles, and take a seat while the film pl
 DinkDonk Cinema runs the lobby and auditorium in **one 3D OBS browser source**, [cinema-3d.html](cinema-3d.html).
 On movie nights [Destiny.gg](https://www.destiny.gg) chat votes on a film and watches it together.
 
-The 2D pages were deleted on 20 Dec 2026. Git history before that change keeps the originals. Old room links redirect to the world. The screenshots below include earlier versions.
-
 Instead of a plain "starting soon" screen, viewers see a whole cinema that reacts to them:
 
 - 💬 **Chat becomes people.** Anyone who chats walks into the scene as a small figure wearing their emote, with their
@@ -46,6 +48,7 @@ Instead of a plain "starting soon" screen, viewers see a whole cinema that react
   screen, so the audience watches it in the room.
 - 🎥 **A camera director.** The camera follows arrivals, zooms in on conversations and flies from the lobby into the
   auditorium, all at full resolution so close-ups stay sharp.
+- 🌋 **An earthquake on demand.** One button wrecks both rooms at the same moment, one button repairs them.
 
 Nothing in the scenes is fake: no scripted chatters, no filler crowd. If chat is quiet, the cinema is quiet.
 
@@ -73,24 +76,25 @@ Nothing in the scenes is fake: no scripted chatters, no filler crowd. If chat is
 
 ### The lobby
 An isometric late-90s cinema on a city block at night. Chatters arrive on foot, by bus or by taxi, queue at
-the box office and the snack bar, hang out by the jukebox, and head into the screens. The street
-marquee shows tonight's film, and a screen in the lobby shows the live dinkdonk.mov poll.
+the box office and the snack bar, hang out by the jukebox and the claw machine, and head into the screens. The street
+marquee shows tonight's film, and a screen in the lobby shows the live dinkdonk.mov poll. Cars, taxis, plows and
+an ice cream truck pass by outside.
 
 **Start here** with `cinema-3d.html?everyone=1`.
 
 </td>
 <td width="50%" valign="top">
 
-<img src="docs/images/lobby-closeup.jpg" alt="Close-up of the lobby: chatters with emote heads at the snack bar, the box office and the marquee reading NOW SHOWING PARASITE.">
-<sub>A director zoom: every figure here is a chatter, labeled with their name. (Speech bubbles hidden in this shot.)</sub>
+<img src="docs/images/lobby-closeup.jpg" alt="Close-up of the lobby: chatters with emote heads between the ticket queue ropes, the snack bar with staff in Santa hats, and the Christmas tree with presents and a toy train track.">
+<sub>A close-up: the ticket queue, the snack bar and the tree. (Speech bubbles hidden in this shot.)</sub>
 
 </td>
 </tr>
 <tr>
 <td width="50%" valign="top">
 
-<img src="docs/images/auditorium.jpg" alt="The auditorium with the house lights up: 135 red seats filled with chatters' emotes, a wide screen reading The feature will begin shortly.">
-<sub>The auditorium with the lights up and a full house.</sub>
+<img src="docs/images/auditorium.jpg" alt="The auditorium with the house lights up: 135 red seats filled with chatters' emotes, garlands and wreaths on the wall, and a wide screen reading The feature will begin shortly.">
+<sub>The auditorium with the lights up and a full house: 135 seats.</sub>
 
 </td>
 <td width="50%" valign="top">
@@ -108,21 +112,22 @@ fade, and the film appears on the screen itself.
 <td width="50%" valign="top">
 
 ### Lights down, film on
-The room goes dark and the 3D screen opens a transparent window onto the film capture beneath it. The bridge follows the corners as the camera moves.
+The room goes dark and the 3D screen opens a transparent window onto the film capture beneath it. The bridge follows
+the screen's corners as the camera moves, so the film stays on the wall.
 
 </td>
 <td width="50%" valign="top">
 
-<img src="docs/images/auditorium-film-screen.jpg" alt="The auditorium in the dark during the film: a glowing green screen where OBS places the movie, and a projector beam over the seated audience.">
-<sub>Historical capture of the old green screen. The 3D source uses transparency.</sub>
+<img src="docs/images/auditorium-lights-down.jpg" alt="The auditorium with the house lights down: dim red wall lamps, glowing garlands and the audience in the dark in front of a screen reading Next movie coming up.">
+<sub>House lights down, just before the film.</sub>
 
 </td>
 </tr>
 <tr>
 <td width="50%" valign="top">
 
-<img src="docs/images/auditorium-closeup.jpg" alt="Close-up of the seated audience: rows of red seats with emote heads wearing Santa hats and 3D glasses, holding popcorn.">
-<sub>A full house: popcorn, 3D glasses, Santa hats.</sub>
+<img src="docs/images/auditorium-closeup.jpg" alt="Close-up of the seated audience: rows of red seats with emote heads wearing Santa hats and 3D glasses, below a wall with wreaths and garlands.">
+<sub>Up close: popcorn, 3D glasses, Santa hats.</sub>
 
 </td>
 <td width="50%" valign="top">
@@ -134,7 +139,68 @@ The rooms are meant to feel alive, the way a real cinema does:
   an usher selling ice creams at intermission, a rising house organ.
 - **Staff:** moderators never queue as customers; they show up as jannies who clean up after the crowd.
 - **Reactions:** sleepy emotes doze off with their eyes closed, and chat memes turn into small scenes (*PEPE WINS*).
-- **12 cinema filters** (Comic book, Starry night, Pocket console, Silent film, …) that redraw the whole 3D picture in the page itself.
+
+</td>
+</tr>
+</table>
+
+---
+
+## 🌋 The cataclysm
+
+**Control panel → Events → Start the cataclysm.** It never starts by itself. The ground shakes, the snow slides off the
+roofs, the street splits open and swallows the cars, the lights fail section by section, and lava rises to the curb.
+Both rooms run on one clock, so it hits everywhere at the same second.
+
+<img src="docs/images/cataclysm-lobby.jpg" alt="The lobby after the earthquake: lava in the broken street, red emergency light, collapsed roofs, a burst pipe in the restroom, a crooked marquee that still works, and a military helicopter racing past with its searchlight on the crowd." width="100%">
+<sub>The lobby a minute in. The marquee hangs crooked but keeps its job. There is a rubber duck in the restroom.</sub>
+
+<table>
+<tr>
+<td width="55%" valign="top">
+
+<img src="docs/images/cataclysm-auditorium.jpg" alt="The wrecked auditorium: holes in the walls, moonlight through one of them, fires, fallen beams, a toppled tree and a collapsed hallway, with the audience still in their seats.">
+<sub>The auditorium. The audience has paid for the ticket and stays.</sub>
+
+</td>
+<td width="45%" valign="top">
+
+- **People react.** They run, shout, flee into the auditorium and hold up their phone lights.
+- **The hallway comes down** soon after the camera has flown through it. From then on, everybody uses the emergency exit.
+- **It isn't over when it's over.** Aftershocks, falling dust, lights that try to come back, and a helicopter
+  that is in a hurry.
+- **House lights down** means real darkness now.
+- **The film keeps playing**, and shakes with the wall it is on.
+- **Repair everything** puts it all back in a few seconds. Nobody gets hurt.
+
+How it works: [docs/cataclysm.md](docs/cataclysm.md)
+
+</td>
+</tr>
+</table>
+
+---
+
+## 🎨 Looks, weather and the city
+
+**Twelve filters** redraw the whole 3D picture in the page itself, one by one or in rotation: Neon lines, Comic book, Heat camera,
+Pocket console, Rave trails, Security camera, Code rain, Starry night, Stained glass, Flooded cinema, Banknote and Silent film.
+
+<img src="docs/images/filters.jpg" alt="Six filters on the same lobby: Comic book, Starry night, Neon lines, Silent film, Stained glass and Flooded cinema with fish and bubbles." width="100%">
+<sub>Comic book, Starry night, Neon lines · Silent film, Stained glass, Flooded cinema</sub>
+
+<table>
+<tr>
+<td width="50%" valign="top">
+
+<img src="docs/images/blizzard.jpg" alt="The lobby in a blizzard: streaks of snow across the street and roofs, the warm light of the lobby in the middle.">
+<sub><b>Three kinds of snow:</b> Snow, Snowstorm and this one, Blizzard.</sub>
+
+</td>
+<td width="50%" valign="top">
+
+<img src="docs/images/city.jpg" alt="City view: hundreds of snowy blocks with lit streets, the cinema a small bright spot in the middle.">
+<sub><b>City view:</b> the camera pulls out until the cinema is one lit roof among hundreds.</sub>
 
 </td>
 </tr>
@@ -153,7 +219,7 @@ flowchart LR
 ```
 
 1. **Before the film**, the stream shows the lobby. People drift in as they chat, and the dinkdonk.mov poll runs on the
-   lobby screen.
+   lobby screen. Chat can suggest films with `!rqmovie`.
 2. **Fly to the auditorium.** Use the control panel to fly through the building, switch instantly, or return to the lobby in the same source.
 3. **Seating, lights down, film.** The auditorium fills, the lights fade, and the film plays on the screen. Camera
    shots can push into the screen to show the film full-frame and pull back out into the room.
@@ -163,7 +229,7 @@ flowchart LR
 Everything is driven from one **control panel** in a normal browser (or a phone):
 
 <p align="center">
-<img src="docs/images/control-panel.jpg" alt="The Cinema control panel: scene switch between Lobby and Auditorium, room counts (49 people in the lobby, 135 of 135 seats), transition buttons, camera controls and a list of chatters with Follow and Remove buttons." width="85%">
+<img src="docs/images/control-panel.jpg" alt="The Cinema control panel: scene switch between Lobby and Auditorium, room counts (39 people in the lobby, 135 of 135 seats), transition buttons, camera and city view controls and a list of chatters with Follow and Remove buttons." width="85%">
 </p>
 
 ---
@@ -185,6 +251,7 @@ flowchart LR
 - **One WebGL2 world.** Three.js renders the Blender models, camera flight and live audience. The page uses a
   1920×1080 coordinate system and keeps close-ups sharp at the device pixel ratio and camera zoom.
 - **Christmas only.** Other seasons have no 3D pack yet. Unsupported setups stay on the startup card.
+- **Steady 30 fps on purpose**, drawn at full resolution. 60 fps and uncapped are one click away in the panel.
 - **One shared room.** The server keeps who is in the lobby and who sits where in the auditorium, so every screen
   shows the same crowd, and a reload doesn't empty the room.
 - **The film** stays in the streamer's own player (VLC). `obs-bridge.js` reads the screen's corners from the
@@ -258,6 +325,12 @@ Both rooms run without OBS. Automatic film placement requires the bridge and obs
 </details>
 
 <details>
+<summary><b>Where did the 2D pages go?</b></summary>
+
+They were deleted on 20 Dec 2026, when the 3D world took over both rooms. Git history before that change keeps them.
+</details>
+
+<details>
 <summary><b>Why are the files called <code>roxy</code> in places?</b></summary>
 
 The servers redirect old Roxy links to the 3D world. The folder keeps its `roxy3d/` name because scripts and notes depend on it.
@@ -306,6 +379,7 @@ compares the two. Large final renders run on rented cloud GPUs. The workflow is 
 | [docs/owner-workflow.md](docs/owner-workflow.md) | How the streamer runs it on movie nights |
 | [docs/lobby.md](docs/lobby.md) | The lobby: structure, URL options, art layers, chatters, director |
 | [docs/auditorium.md](docs/auditorium.md) | The auditorium: layout, seating, phases and lights, the film screen |
+| [docs/cataclysm.md](docs/cataclysm.md) | The earthquake: clock, files, tests |
 | [docs/server-and-shared.md](docs/server-and-shared.md) | The server, chat relay, OBS bridge, control protocol, `shared/` APIs |
 | [docs/art-pipeline.md](docs/art-pipeline.md) | The 3D art pack, cloud rendering, the intro video |
 | [docs/workflows](docs/workflows/design.md) | How the AI agents design, review, measure and ship |
@@ -323,14 +397,12 @@ compares the two. Large final renders run on rented cloud GPUs. The workflow is 
 
 ### 3D art
 
-Run `git lfs pull` before starting the world. Both builds verify all 373 files in `package/three-v1.sha256`
+Run `git lfs pull` before starting the world. Both builds verify all 388 files in `package/three-v1.sha256`
 and the 180 files in `package/native-bc7.sha256` (the same textures, ready for graphics cards that read BC7).
 `package/art.js` also lists the live sprite sheets, camera tracks and the two layouts in `roxy3d/qa11/`.
 The seating plan reads layout 14 and the world and servers read layout 16. Keep their seat IDs in sync.
 
 <div align="center">
-<br>
-<img src="docs/images/auditorium-lights-down.jpg" alt="The auditorium with the house lights going down before the film." width="70%">
 <br>
 <sub>Please silence your sleigh bells. 🔔</sub>
 </div>
