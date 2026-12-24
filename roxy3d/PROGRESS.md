@@ -6889,3 +6889,16 @@ screen door 1. He saw a drawing first, then said "You can start", and picked opt
   the old version as well. Doors, City view, the flight both ways. One independent code review, its one defect fixed. Web tests 8 of 8.
 - Shipped: main 88c69392 (backups/perf-round3-23dec/), hosted deployed and all 1,768 files match by SHA-256, zip rebuilt (sha256 d0b68744db8ad337...) and run from a fresh extraction, both rooms, seats filled, no errors.
   18770 was off. Not tested: OBS, 4K output, a run of several hours. Timings taken during the zip check were about 1-2 ms higher in the zip and the normal copy alike: something else was using the graphics card.
+
+## 24 Dec 2026 - Claude: the cataclysm
+
+- Owner (23 Dec): "you will make a new event, kind of a cataclysm event, everything starts shaking, fissures open on the street outside the lobby and swallow some cars, smoke and some lava"; 24 Dec, after the
+  finished build and its pictures: "Ship it everywhere". Queue 140, how it works in `docs/cataclysm.md`, build notes and reviews in `NOTES-140-cataclysm.md`.
+- Panel > Events > **Start the cataclysm** / **Repair everything**, both rooms at once from one server clock. It never starts by itself and stays wrecked until Repair. Strength of the shake: Scene settings > Director, each room on its own.
+- Reviews: Astra three times in motion (FIX, then twice PASS WITH FIXES, all points done, no fourth round), three code reviews, and one more before shipping that looked at the hosted edition, restarts and the zip. Fixed from the last one: the
+  shake setting was missing from the panel, the panel's text used the PC's clock and ignored a refused command, a part that couldn't be fetched was never asked for again.
+- At 2560x1440: lobby without the event 8.4 ms a frame (8.2 before), during it about 15 ms, auditorium about 8 ms. Still pictures without the event are the same but for what moves. Loading time as before (16-23 s with an empty browser, old
+  and new alike).
+- Shipped: main 5ac4ea8a (backups/cataclysm-24dec2026/), web tests 8 of 8, hosted build tried with two rooms (the event stays in its own room, a late screen joins at the right second, a server restart carries on), hosted deployed and all
+  1,774 files match by SHA-256, zip rebuilt (sha256 e361e5dc44a873e4...) and run from a fresh extraction: both rooms, 20 in their seats, event and Repair, no errors. 18770 was off: it knows the event from its next start.
+- Not tested: OBS, 4K, a real film on the screen, a phone. The event has no sound.
