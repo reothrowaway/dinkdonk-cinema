@@ -1,6 +1,7 @@
 // The restroom in the cataclysm (queue 141, owner 24 Dec 2026: "it could be destoyed, it could be flooded, some of the pipes
-// burst, whatever, be inventive"): a pipe bursts out of the tiled wall, the toilets go off like geysers, the floor floods and the
-// water runs out under the door, with a duck and toilet paper on it. Every aftershock sets the geysers off again. Clean water only.
+// burst, whatever, be inventive"): a pipe bursts out of the tiled wall, the toilets go off like geysers and the floor floods, with a
+// duck and toilet paper on it. Every aftershock sets the geysers off again. Clean water only, and it stays in the restroom: nothing
+// runs out into the corridor (owner, 24 Dec 2026).
 import * as T from 'three';
 import {quakeShader,quakeUniforms,veil,nearby} from './three-cataclysm.js';
 import {eventLight} from './three-rift.js';
@@ -77,8 +78,8 @@ export async function bath({root,u,idle,pieces}){
   const chunks=chunkMesh(bits,uniforms,quakeShader+eventLight);
 
   // ---------- the water ----------
-  // One sheet over restroom and corridor. It creeps out from the sources, then under the door, along the grout and the carpet.
-  const sheet=new T.Mesh(new T.PlaneGeometry(7.4,8.8,1,1).rotateX(-Math.PI/2).translate(3.72,0,4.5),new T.ShaderMaterial({uniforms:{...uniforms,flow,level},transparent:true,...veil,depthWrite:false,polygonOffset:true,polygonOffsetFactor:-2,polygonOffsetUnits:-8,
+  // One sheet over the restroom's floor. It creeps out from the sources, along the grout.
+  const sheet=new T.Mesh(new T.PlaneGeometry(2.86,5.56,1,1).rotateX(-Math.PI/2).translate(1.47,0,6.08),new T.ShaderMaterial({uniforms:{...uniforms,flow,level},transparent:true,...veil,depthWrite:false,polygonOffset:true,polygonOffsetFactor:-2,polygonOffsetUnits:-8,
     vertexShader:'uniform float level;varying vec3 site;void main(){vec3 p=position;p.y=.014+.085*level*step(p.z,20.);site=p;gl_Position=projectionMatrix*modelViewMatrix*vec4(p,1.);}',
     fragmentShader:`${light}uniform float flow[5],level;varying vec3 site;
       float drops(vec2 p,vec2 at,float strong){float d=length(p-at);return strong*sin(d*34.-quakeTime*13.)*exp(-d*2.6);}
@@ -89,21 +90,18 @@ export async function bath({root,u,idle,pieces}){
         return h;
       }
       void main(){
-        vec2 p=site.xz;bool room=p.x<2.9&&p.y>3.3&&p.x>.04&&p.y<8.86;
-        // how far it is from where the water comes from (outside: from the gap under the door)
+        vec2 p=site.xz;
+        // how far it is from where the water comes from
         float rough=.55*qn(vec3(p*1.7,3.))+.3*qn(vec3(p*4.3,8.))+.15*qn(vec3(p*10.,2.));
-        float reach;
-        if(room){float d=distance(p,vec2(1.2,7.2))*.42;reach=level*3.4-d-rough*.8;}
-        else if(p.y<3.3&&p.x>.06&&p.y>.08){vec2 q=(p-vec2(1.95,3.25))*vec2(p.x>1.95?.62:.9,1.05);reach=(level-.45)*5.6-length(q)-rough*1.15;}
-        else discard;
+        float reach=level*3.4-distance(p,vec2(1.2,7.2))*.42-rough*.8;
         if(reach<0.)discard;
         const float e=.03;float h=height(p);
         vec3 n=normalize(vec3((h-height(p+vec2(e,0.)))/e*.16,1.,(h-height(p+vec2(0.,e)))/e*.16));
         const vec3 V=vec3(.6124,.5,.6124);
         vec3 r=reflect(-V,n);
         // what it mirrors: the red lamps, the tiled wall behind the stalls, the night above
-        vec3 lamp=(room?vec3(.16,1.62,5.5):vec3(2.35,2.02,.16))-site;lamp=normalize(lamp);
-        float gl=pow(max(0.,dot(r,lamp)),room?70.:46.),wide=pow(max(0.,dot(r,lamp)),7.);
+        vec3 lamp=normalize(vec3(.16,1.62,5.5)-site);
+        float gl=pow(max(0.,dot(r,lamp)),70.),wide=pow(max(0.,dot(r,lamp)),7.);
         vec3 sky=vec3(.030,.044,.080)*(.4+.6*max(0.,r.y));
         vec3 rgb=sky+quakeRed*(vec3(3.2,.42,.26)*gl+vec3(.36,.040,.028)*wide)+vec3(.50,.47,.42)*quakePower.y*(.25+pow(max(0.,dot(r,normalize(vec3(-.3,1.,-.2)))),12.));
         // foam where it comes down, a pale rim where it creeps
@@ -169,8 +167,8 @@ export async function bath({root,u,idle,pieces}){
     for(const s of [-1,1])add([s*.070,.226,.086],[s*.052,.246,.104],[s*.048,.222,.118],[s,.3,.6],[.01,.01,.01]);}
   const duck=solid(d);duck.name='Cataclysm duck';duck.scale.setScalar(1.9);
   const rolls=[0,1,2].map(i=>{const o={pos:[],nor:[],col:[]};lathe([[.026,-.055],[.062,-.055],[.062,.055],[.026,.055]],14,PAPER,o);lathe([[.026,.056],[.026,-.056]],10,[.22,.15,.09],o);const m=solid(o);m.name='Cataclysm paper roll';m.scale.setScalar(1.5);return m;});
-  // where they drift: round the room, one after the other out through the door
-  const path=new T.CatmullRomCurve3([[1.75,7.7],[1.95,6.6],[1.6,5.6],[1.85,4.6],[1.9,3.8],[1.98,3.0],[2.25,2.6],[2.8,2.35],[3.1,2.0],[2.7,1.6],[2.2,1.85]].map(([x,z])=>new T.Vector3(x,0,z)));
+  // where they drift: up the room and back, each to a place of its own (not beyond x 2.05: the front wall hides the floor there)
+  const path=new T.CatmullRomCurve3([[1.75,7.7],[1.95,6.6],[1.6,5.6],[1.75,4.7],[1.93,4.15],[2.02,4.9],[1.85,5.5]].map(([x,z])=>new T.Vector3(x,0,z)));
 
   // ---------- the stall doors and the dryer ----------
   const doors=[1,2,3,4].map(i=>root.getObjectByName('Stall'+i)).map(o=>o&&{o,home:{p:o.position.clone(),q:o.quaternion.clone(),s:o.scale.clone()}});
@@ -204,8 +202,8 @@ export async function bath({root,u,idle,pieces}){
           about(d.o,d.home,hinge,rot);});
       }
       const y=.014+.085*level.value;
-      const float=(o,at,i)=>{const s=Math.max(0,t-at),k=i<0?Math.min(1,s/75):Math.min([.22,.45,.86][i],s/90);o.visible=t>at;
-        path.getPoint(Math.min(.999,k),v);const out=T.MathUtils.smoothstep(v.z,2.9,3.6),swirl=out>.5?.06:.30*T.MathUtils.smoothstep(2.9-v.z,.2,1.2);
+      const float=(o,at,i)=>{const s=Math.max(0,t-at),k=i<0?Math.min(1,s/75):Math.min([.17,.5,.68][i],s/90);o.visible=t>at;
+        path.getPoint(Math.min(.999,k),v);const swirl=.08;
         o.position.set(v.x+swirl*Math.sin(t*.5+i*2),y+(i<0?-.012:.012)+.012*Math.sin(t*2.3+i)+.03*again*Math.sin(t*7+i)+(1-Math.min(1,s/.5))*.6,v.z+swirl*Math.cos(t*.43+i*1.7));
         if(i<0)o.rotation.set(.10*Math.sin(t*1.9),t*.23+.6*Math.sin(t*.31),.13*Math.sin(t*2.3));else o.rotation.set(1.57+.12*Math.sin(t*1.7+i),0,t*.16+i*2);};
       float(duck,47,-1);rolls.forEach((r,i)=>float(r,44+i*4,i));
