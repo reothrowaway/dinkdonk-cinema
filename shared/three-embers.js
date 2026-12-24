@@ -63,7 +63,8 @@ export function embers(u){
       fragmentShader:`uniform float quakeTime;uniform vec2 quakeHeat;uniform vec4 quakePower;varying vec2 st;varying float age,kind,mine,clear_;varying vec3 site;
         float h(vec2 p){return fract(sin(dot(p,vec2(127.1,311.7)))*43758.5453);}
         float n(vec2 p){vec2 i=floor(p),f=fract(p);f=f*f*(3.-2.*f);return mix(mix(h(i),h(i+vec2(1,0)),f.x),mix(h(i+vec2(0,1)),h(i+1.),f.x),f.y);}
-        void main(){${fragment}}`}));
+        void main(){float kd=floor(kind+.5);   // (in perspective a whole number arrives a hair beside itself)
+${fragment}}`}));
     m.name='Cataclysm '+name;m.frustumCulled=false;m.renderOrder=order;
     return m;
   };
@@ -74,19 +75,19 @@ export function embers(u){
     float up=site.y-quakeHeat.y,glow=quakeHeat.x*exp(-max(up,0.)*.85);
     float day=quakePower.z;
     vec3 col;float dense;
-    if(kind==0.){col=vec3(.13,.16,.23)+vec3(.30,.24,.17)*day;dense=.26;}
-    else if(kind==1.){col=vec3(.017,.016,.020)*(.6+1.5*f)+vec3(.05,.045,.045)*day*.3+vec3(.30,.036,.002)*glow*(.15+.85*f*f);dense=mix(.78,.42,day);}
-    else if(kind==2.){col=vec3(.075,.074,.085)+vec3(.20,.14,.09)*day+vec3(.20,.05,.01)*glow;dense=.72;}
+    if(kd==0.){col=vec3(.13,.16,.23)+vec3(.30,.24,.17)*day;dense=.26;}
+    else if(kd==1.){col=vec3(.017,.016,.020)*(.6+1.5*f)+vec3(.05,.045,.045)*day*.3+vec3(.30,.036,.002)*glow*(.15+.85*f*f);dense=mix(.78,.42,day);}
+    else if(kd==2.){col=vec3(.075,.074,.085)+vec3(.20,.14,.09)*day+vec3(.20,.05,.01)*glow;dense=.72;}
     else{col=vec3(.22,.27,.38)+vec3(.42,.36,.32)*day;dense=.55;}
     gl_FragColor=vec4(col*(.75+.5*f),a*dense*clear_);`,'soft',8);
   const fire=mesh(hot,T.AdditiveBlending,`
-    float r=length(st*vec2(1.,kind==0.?.8:1.)),a;vec3 col;
-    if(kind==0.){
+    float r=length(st*vec2(1.,kd==0.?.8:1.)),a;vec3 col;
+    if(kd==0.){
       if(quakeHeat.y<-.12)discard;
       float f=n(vec2(st.x*2.3+mine*30.,st.y*1.6-age*3.4+mine*11.)),body=1.-smoothstep(.15,.95,abs(st.x)*(1.15+.9*max(0.,st.y))+max(0.,st.y)*.55+.7*(.5-f));
       a=body*smoothstep(0.,.15,age)*(1.-age)*smoothstep(-1.,-.35,st.y);col=mix(vec3(.80,.055,.001),vec3(1.35,.36,.012),smoothstep(.28,.85,body*f*1.7));
-    }else if(kind==1.){a=(1.-smoothstep(.1,1.,r))*(1.-age)*step(.25,fract(mine*7.+age*5.));col=vec3(3.2,.85,.08)*quakeHeat.x;}
-    else if(kind==2.){a=(1.-smoothstep(.05,1.,r))*(1.-age);col=mix(vec3(5.,6.2,8.),vec3(6.,2.6,.5),age);}
+    }else if(kd==1.){a=(1.-smoothstep(.1,1.,r))*(1.-age)*step(.25,fract(mine*7.+age*5.));col=vec3(3.2,.85,.08)*quakeHeat.x;}
+    else if(kd==2.){a=(1.-smoothstep(.05,1.,r))*(1.-age);col=mix(vec3(5.,6.2,8.),vec3(6.,2.6,.5),age);}
     else{a=step(abs(st.x)+abs(st.y)*.8,.8)*(1.-smoothstep(.8,1.,age));col=vec3(.10,.085,.07)*(.35+quakePower.z)+vec3(.18,.04,.004)*quakeHeat.x;}
     if(a<.004)discard;
     gl_FragColor=vec4(col*a*clear_,0.);`,'hot',9);

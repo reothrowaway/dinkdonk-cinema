@@ -183,7 +183,7 @@ export const hallShader=`
      vec3 d=${pick(FIRES.map(([x,y,z])=>[x,y+.28,z]),v3)}-p;float q=dot(d,d);if(q>30.)continue;
      float f=float(i);if(i==3&&quakeHallway<2.)continue;
      float wave=.80+.12*sin(quakeTime*7.3+f*2.)+.08*sin(quakeTime*12.7+f*5.)+.06*sin(quakeTime*3.1+f);
-     float k=max(0.,dot(n,normalize(d))*.75+.25)*wave*(i==3?smoothstep(2.,5.,quakeHallway):1.)*(1.5/(1.+3.6*q)+.10/(1.+.35*q));if(k>.05)k*=hallThrough(o,d);
+     float k=max(0.,dot(n,normalize(d))*.75+.25)*wave*(i==3?smoothstep(2.,5.,quakeHallway):1.)*(1.25/(1.35+3.6*q)+.10/(1.+.35*q));if(k>.05)k*=hallThrough(o,d);
      light+=quakeFire*vec3(1.75,.62,.13)*k;
    }
    return dye*light;
@@ -239,7 +239,7 @@ function follow(root,u){
 export function cataclysm({lobbyRoot,lights,warm,hall,renderer}){
   const u=lights.uniforms;
   const plain=follow(lobbyRoot,u);
-  let on=false,rift=null,wreck=null,house=null,room=null,heli=null,flying=false;
+  let on=false,rift=null,wreck=null,house=null,room=null,heli=null,flying=false,lamps=1;
   // The ground leaves out the pixels of the rift's mask (stencil bit 1). Set around each draw: the materials are shared.
   const holed=(o,bit)=>{
     const before=o.onBeforeRender,after=o.onAfterRender;
@@ -306,8 +306,10 @@ export function cataclysm({lobbyRoot,lights,warm,hall,renderer}){
       if(!on)return;
       if(wreck){if(row>=450&&row<1150)wreck.mask.visible=false;wreck.fade(front);}
       if(room)room.mask.visible=!(row>=300&&row<1150);
-      if(house){if(row>=1001&&row<=1240)house.mask.visible=false;house.under(row>=1100&&row<1400);}
+      if(house){if(row>=1001&&row<=1240)house.mask.visible=false;house.under(row>=1100&&row<1400);house.passing(row>0&&row<1490);}   // (the hallway stands whole while the camera is in it)
     },
+    // The auditorium's emergency lamps: the page lets them flicker out with "house lights down" (three-aud-life.js), 1 = on
+    lamps(v){lamps=v;},
     make,get rift(){return rift;},get hall(){return house;},get wreck(){return wreck;},get heli(){return heli;},
     get active(){return on;},
     // m: the clock's moment, or null
@@ -326,6 +328,7 @@ export function cataclysm({lobbyRoot,lights,warm,hall,renderer}){
       heli?.step(m,renderer,!flying);
       house?.step(m);
       hallQuake.quakePower.value.fromArray(m.power);hallQuake.quakeRed.value=m.red;
+      if(m.t>31&&!m.mended){hallQuake.quakePower.value.y*=lamps;hallQuake.quakeRed.value*=lamps;hallQuake.quakeNight.value=1-lamps;}else hallQuake.quakeNight.value=0;
       hallQuake.quakeTime.value=m.mended?0:m.repair<0?Math.min(m.t,150):m.t;   // (once it is quiet the hall may keep its finished picture, three-post.js)
       u.quakePower.value.fromArray(m.power);
       u.quakeRed.value=m.red;

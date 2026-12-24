@@ -88,6 +88,7 @@ export function moment(event, now) {
   const after = m.after = mended ? null : aftershock(t);
   m.trickle = mended ? null : trickle(t);
   m.hall = !mended && event.hall && now >= event.hall ? (now - event.hall) / 1000 : -1;   // seconds since the hallway came down
+  m.warned = !mended && !!event.hall;   // it is about to, or has
   m.fly = mended || r >= 0 ? null : flyby(t);
   const off = r >= 0 ? clamp(1 - r * 1.6) : 1;
   m.power = [0, 1, 2, 3].map(i => mended ? ramp(r, TIMES.back + i * .9, TIMES.back + i * .9 + .5) * (r < TIMES.back + i * .9 + .9 && hash(Math.floor(r * 4) + i) < .35 ? .35 : 1) : Math.max(failing(t, i), revive(t, i, after) * off));
@@ -102,6 +103,7 @@ export function moment(event, now) {
   // the ground never quite rests until it is over, and then come the aftershocks
   if (!mended && t > TIMES.jolt && t < TIMES.calm) shake += .11;   // (then still, so that a room nobody moves in can rest)
   if (after && after.s < after.length) { const x = after.s / after.length; shake += after.strength * Math.min(1, x * 9) * (1 - x) ** 1.3; }
+  if (event.hall && !mended) { const x = (now - event.hall) / 1000 + .5; if (x > 0 && x < 3.4) shake += .95 * Math.min(1, x * 5) * (1 - x / 3.4) ** 1.2; }   // it goes with a jolt
   if (m.fly && m.fly.s < 1.8) shake += .16 * Math.sin(m.fly.s / 1.8 * Math.PI);   // (its rotor)
   if (r >= 0 && !mended) shake += .35 * Math.sin(clamp(r / TIMES.swap) * Math.PI);
   m.shake = shake;

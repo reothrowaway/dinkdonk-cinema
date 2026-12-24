@@ -186,7 +186,7 @@ function createRoom({ file = null, layoutFile = null, emoteNames = () => new Set
         trimAway();
       }
       if (s.settings && typeof s.settings === 'object') Object.assign(state.settings, s.settings);
-      if (Number.isFinite(s.cataclysm?.at)) state.cataclysm = { at: s.cataclysm.at, repair: Number(s.cataclysm.repair) || 0 };
+      if (Number.isFinite(s.cataclysm?.at)) state.cataclysm = { at: s.cataclysm.at, repair: Number(s.cataclysm.repair) || 0, hall: Number(s.cataclysm.hall) || 0 };
       for (const p of PAGES) {
         const src = s.pages[p];
         if (!src) continue;
@@ -215,10 +215,20 @@ function createRoom({ file = null, layoutFile = null, emoteNames = () => new Set
   }
   function setQuake(on) {
     const c = quake();
-    if (on) { if (c && !c.repair) return; state.cataclysm = { at: Date.now() + 1200, repair: 0 }; }   // (a moment for every screen to hear of it)
+    if (on) { if (c && !c.repair) return; state.cataclysm = { at: Date.now() + 1200, repair: 0, hall: 0 }; }   // (a moment for every screen to hear of it)
     else { if (!c || c.repair) return; c.repair = Date.now(); state.cataclysm = c; }
     for (const page of PAGES) emit(page, { t: 'cataclysm', ...state.cataclysm, now: Date.now() });
     log(`room: cataclysm ${on ? 'begins' : 'repaired'}`);
+  }
+
+  // A screen has settled in the auditorium after the flight: the hallway comes down behind it (queue 141), once for every
+  // screen of the room, a little later, so that whoever is still in there gets out first.
+  function hallwayDown() {
+    const c = quake();
+    if (!c || c.repair || c.hall || Date.now() - c.at < 55000) return;
+    c.hall = Date.now() + 2600; state.cataclysm = c;
+    for (const page of PAGES) emit(page, { t: 'cataclysm', ...c, now: Date.now() });
+    log('room: the hallway comes down');
   }
 
   // ---------- sending ----------
@@ -696,6 +706,7 @@ function createRoom({ file = null, layoutFile = null, emoteNames = () => new Set
       case 'zoom': { const v = num(c.value, 1.2, 3); if (v != null) d.zoom = v; break; }
       case 'next': d.wantNext = true; break;
       case 'cataclysm': setQuake(!!c.on); break;
+      case 'cataclysm-hall': hallwayDown(); break;
       case 'wide':
         d.wantNext = false;
         // off the cinema screen too (Film's push in, or Push to the screen): otherwise it counted as held and no one was followed

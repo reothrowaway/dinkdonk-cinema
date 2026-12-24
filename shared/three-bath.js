@@ -146,9 +146,9 @@ export async function bath({root,u,idle,pieces}){
         gl_Position=off||clear_<=0.?vec4(2.,2.,2.,1.):projectionMatrix*at;
       }`,
     fragmentShader:`${light}varying vec2 st;varying float age,kind,clear_,mine;varying vec3 site;
-      void main(){
+      void main(){float kd=floor(kind+.5);
         float r=length(st),a;vec3 dye=vec3(.62,.68,.74);
-        if(kind==1.){a=(1.-smoothstep(.0,1.,r))*smoothstep(0.,.2,age)*(1.-age)*.20;}
+        if(kd==1.){a=(1.-smoothstep(.0,1.,r))*smoothstep(0.,.2,age)*(1.-age)*.20;}
         else a=(1.-smoothstep(.45,1.,abs(st.x)))*(1.-smoothstep(.55,1.,abs(st.y)))*.62;
         if(a<.004)discard;
         vec3 rgb=eventLight(site,normalize(vec3(.5,.6,.5)),dye)*(1.15+.8*mine)+dye*vec3(.75,.72,.66)*quakePower.y;
