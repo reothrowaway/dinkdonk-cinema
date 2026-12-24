@@ -1,7 +1,7 @@
 // The cataclysm in the auditorium (queue 140): the room stands, but the wall is open, the curtain down, the garland and the tree
 // lie across the picture's corners. In the hall's own coordinates (x along the screen wall, z away from it).
 import * as T from 'three';
-import {hallQuake,hallShader,veil,nearby,FIRES} from './three-cataclysm.js';
+import {hallQuake,hallAfter,hallShader,toScreen,veil,nearby,FIRES} from './three-cataclysm.js';
 import {kitTools as K,lift,ease,settle,topple,chunkMesh} from './three-ruins.js';
 import {more,duct,volume,outside} from './three-hall-more.js';
 import {falls} from './three-falls.js';
@@ -190,8 +190,7 @@ export async function hallRuins({root,idle}){
   const fg=new T.InstancedBufferGeometry();fg.setAttribute('position',new T.Float32BufferAttribute([-1,-1,0,1,-1,0,1,1,0,-1,1,0],3));fg.setIndex([0,1,2,0,2,3]);
   for(const [k,n] of [['a',4],['b',4],['c',2]])fg.setAttribute(k,new T.InstancedBufferAttribute(new Float32Array(F[k]),n));fg.instanceCount=F.a.length/4;
   const alive={value:0};   // the time these run on: they go on while the room itself may rest (userData.live, three-post.js)
-  // over the finished picture they have to do its last step themselves: exposure and the screen's curve
-  const toScreen='uniform float screen;vec3 onScreen(vec3 c){if(screen<=0.)return c;c=max(c*screen*1.25,vec3(0.));return pow(c/(c*.55+vec3(.75)),vec3(1./2.2))*.86;}';
+
   const wisps=new T.Mesh(fg,new T.ShaderMaterial({uniforms:{...u,alive,screen:{value:0}},transparent:true,depthWrite:false,side:T.DoubleSide,blending:T.CustomBlending,blendSrc:T.OneFactor,blendDst:T.OneMinusSrcAlphaFactor,blendSrcAlpha:T.ZeroFactor,blendDstAlpha:T.OneFactor,
     vertexShader:`attribute vec4 a,b;attribute vec2 c;uniform float alive,quakeFire,quakeMoon,quakeTime,quakeHallway;varying vec2 st;varying float age,kind,die,clear_;varying vec3 site;${nearby}
       void main(){float x=alive+a.w,turn=floor(x/b.x);age=fract(x/b.x);kind=c.y;die=fract(sin(b.y*91.7+turn*12.9)*43758.5);st=position.xy;float k=age*b.x,size=c.x;vec3 p=a.xyz;bool off=false;
@@ -224,7 +223,7 @@ export async function hallRuins({root,idle}){
   {const P=[],k=[],M=[.640,-.670,-.376];for(let i=0;i<9;i++){const z=10.95+i*.265,a=[.02,3.0,z],b=[.02,6.5,z],L=5.6,c=b.map((v,j)=>v+M[j]*L),d=a.map((v,j)=>v+M[j]*L);for(const [p,q] of [[a,0],[b,0],[c,1],[a,0],[c,1],[d,1]]){P.push(...p);k.push(q);}}
    shaft.geometry.setAttribute('position',new T.Float32BufferAttribute(P,3));shaft.geometry.setAttribute('k',new T.Float32BufferAttribute(k,1));}
   shaft.name='Cataclysm moonbeam';shaft.renderOrder=7;shaft.frustumCulled=false;
-  const crumbling=falls({uniforms:u,light,hall:true,top:6.7,ground:(x,z)=>z<5.6?.336:x>4&&x<12.7||x<2.8||x>13.6?.62+.1089*Math.max(0,Math.floor((z-5.9)/.7))+.38:.98+.1089*Math.max(0,Math.floor((z-5.9)/.7))});
+  const crumbling=falls({uniforms:{...u,quakeAfter:hallAfter},light,hall:true,top:6.7,ground:(x,z)=>z<5.6?.336:x>4&&x<12.7||x<2.8||x>13.6?.62+.1089*Math.max(0,Math.floor((z-5.9)/.7))+.38:.98+.1089*Math.max(0,Math.floor((z-5.9)/.7))});
   // phone and flash lights: cones that the dust makes visible. The page says where (three-aud-life.js).
   const MAX=44,bg=new T.InstancedBufferGeometry();bg.setAttribute('position',new T.Float32BufferAttribute([0,-1,0,1,-1,0,1,1,0,0,1,0],3));bg.setIndex([0,1,2,0,2,3]);
   const from=new T.InstancedBufferAttribute(new Float32Array(MAX*4),4),to=new T.InstancedBufferAttribute(new Float32Array(MAX*4),4);from.setUsage(T.DynamicDrawUsage);to.setUsage(T.DynamicDrawUsage);

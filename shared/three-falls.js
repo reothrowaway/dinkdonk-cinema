@@ -3,7 +3,7 @@
 // (quakeAfter: number and seconds of the last aftershock, then of the last trickle), dropAt in shared/cataclysm.js says where.
 // Crumbs land and stay lying until Repair.
 import * as T from 'three';
-import {veil,nearby} from './three-cataclysm.js';
+import {veil,nearby,toScreen} from './three-cataclysm.js';
 import {dropAt} from './cataclysm.js';
 
 const KEEP=48;   // so many trickles leave their crumbs; after that only dust comes
@@ -23,8 +23,9 @@ export function falls({uniforms,light,hall=false,top,ground}){
   const make=(base,data,name,order,extra,vertex,fragment)=>{
     const g=new T.InstancedBufferGeometry();g.setAttribute('position',base.attributes.position);if(base.index)g.setIndex(base.index);
     for(const k of ['a','b'])g.setAttribute(k,new T.InstancedBufferAttribute(new Float32Array(data[k]),4));g.instanceCount=data.a.length/4;
-    const m=new T.Mesh(g,new T.ShaderMaterial({uniforms,side:T.DoubleSide,...extra,vertexShader:`attribute vec4 a,b;uniform vec4 quakeAfter;varying vec3 site;varying vec2 st;varying float age,die,clear_;${nearby}${when}\nvoid main(){${vertex}}`,
-      fragmentShader:`${light}varying vec3 site;varying vec2 st;varying float age,die,clear_;void main(){${fragment}}`}));
+    const m=new T.Mesh(g,new T.ShaderMaterial({uniforms:{...uniforms,screen:{value:0}},side:T.DoubleSide,...extra,vertexShader:`attribute vec4 a,b;uniform vec4 quakeAfter;varying vec3 site;varying vec2 st;varying float age,die,clear_;${nearby}${when}\nvoid main(){${vertex}}`,
+      fragmentShader:`${light}${toScreen}varying vec3 site;varying vec2 st;varying float age,die,clear_;void main(){${fragment}}`}));
+    m.userData.live=hall;   // (three-post.js draws it over the resting auditorium)
     m.name='Cataclysm '+name;m.frustumCulled=false;m.renderOrder=order;return m;
   };
   const H=top.toFixed(2);
@@ -38,7 +39,7 @@ export function falls({uniforms,light,hall=false,top,ground}){
       gl_Position=off||clear_<=0.?vec4(2.,2.,2.,1.):projectionMatrix*at;`,`
       float r=length(st),f=.6*qn(vec3(st*2.1+die*31.,1.))+.4*qn(vec3(st*4.9+die*7.,age*2.));
       float a=(1.-smoothstep(.05,1.,r+.55*(.5-f)))*smoothstep(0.,.10,age)*(1.-age)*.62;if(a<.004)discard;
-      gl_FragColor=vec4(eventLight(site,normalize(vec3(.4,.8,.4)),vec3(.56,.50,.43))*(.8+.5*f)+vec3(.010,.009,.010),a*clear_);`);
+      gl_FragColor=vec4(onScreen(eventLight(site,normalize(vec3(.4,.8,.4)),vec3(.56,.50,.43))*(.8+.5*f)+vec3(.010,.009,.010)),a*clear_);`);
   const stone=new T.IcosahedronGeometry(1,0);{const p=stone.attributes.position;for(let i=0;i<p.count;i++){const k=.75+.4*Math.abs(Math.sin(p.getX(i)*5.1+p.getY(i)*3.7+p.getZ(i)*4.3));p.setXYZ(i,p.getX(i)*k*1.25,p.getY(i)*k*.62,p.getZ(i)*k);}}
   const crumbs=make(stone,bits,'falling crumbs',0,{},`
       float s=when(b)-a.w,h=${H}-a.z,air=sqrt(h/3.6),k=clamp(s/air,0.,1.),turn=b.w*6.283+k*9.;die=b.w;age=k;st=vec2(0.);clear_=1.;
@@ -49,7 +50,7 @@ export function falls({uniforms,light,hall=false,top,ground}){
       site=vec3(a.x,max(${H}-3.6*min(s,air)*min(s,air),a.z)+hop+b.z*.5,a.y)+p;
       gl_Position=off?vec4(2.,2.,2.,1.):projectionMatrix*viewMatrix*modelMatrix*vec4(site,1.);`,`
       vec3 n=normalize(cross(dFdx(site),dFdy(site)));vec3 dye=die<.62?vec3(.46,.41,.35):die<.85?vec3(.24,.10,.07):vec3(.20,.20,.21);
-      gl_FragColor=vec4(eventLight(site,n,dye*(.75+.5*qn(site*23.))),1.);`);
+      gl_FragColor=vec4(onScreen(eventLight(site,n,dye*(.75+.5*qn(site*23.)))),1.);`);
   const group=new T.Group();group.name='Cataclysm falls';group.add(powder,crumbs);
   return group;
 }

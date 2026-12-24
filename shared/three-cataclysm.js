@@ -116,6 +116,11 @@ export const hallQuake={...quakeUniforms(),
   quakeVol:{value:nothing},quakeSolid:{value:new T.Vector4()},   // how much of each round has come down
   quakeFire:{value:0},quakeMoon:{value:0},quakeNight:{value:0},  // the fires, the hole to the outside, house lights down
   quakeHallway:{value:-1}};                                      // seconds since the hallway came down, -1 = it stands
+// Only the falling dust reads this clock (three-falls.js). In every material of the room it would keep the room from resting.
+delete hallQuake.quakeAfter;
+export const hallAfter={value:new T.Vector4(-1,-1,-1,-1)};
+// What is drawn over the resting picture (userData.live, three-post.js) does the picture's last step itself: exposure and curve.
+export const toScreen='uniform float screen;vec3 onScreen(vec3 c){if(screen<=0.)return c;c=max(c*screen*1.25,vec3(0.));return pow(c/(c*.55+vec3(.75)),vec3(1./2.2))*.86;}';
 export const HALL_LAMPS=[[.2,5.307,1.2],[.2,5.402,5.65],[.2,5.797,10.1],[.2,5.988,13.7]];
 export const FIRES=[[1.75,1.85,6.95],[16.35,.62,4.15],[1.95,3.95,.02],[1.75,.42,17.75]];   // (the last one in the hallway, after its collapse)
 const v3=a=>`vec3(${a.map(v=>v.toFixed(3)).join()})`,pick=(list,f)=>list.map((l,i)=>i<list.length-1?`i==${i}?${f(l)}:`:f(l)).join('');
@@ -325,9 +330,9 @@ export function cataclysm({lobbyRoot,lights,warm,hall,renderer}){
       rift?.step(m);
       wreck?.step(m);
       room?.step(m);
-      heli?.step(m,renderer,!flying);
+      heli?.step(m,renderer,!flying&&lobbyRoot.visible);
       house?.step(m);
-      hallQuake.quakePower.value.fromArray(m.power);hallQuake.quakeRed.value=m.red;
+      hallQuake.quakePower.value.setScalar(m.power[1]);hallQuake.quakeRed.value=m.red;   // (the other sections are the lobby's: they must not wake a resting auditorium)
       if(m.t>31&&!m.mended){hallQuake.quakePower.value.y*=lamps;hallQuake.quakeRed.value*=lamps;hallQuake.quakeNight.value=1-lamps;}else hallQuake.quakeNight.value=0;
       hallQuake.quakeTime.value=m.mended?0:m.repair<0?Math.min(m.t,150):m.t;   // (once it is quiet the hall may keep its finished picture, three-post.js)
       u.quakePower.value.fromArray(m.power);
@@ -338,7 +343,7 @@ export function cataclysm({lobbyRoot,lights,warm,hall,renderer}){
       u.quakeBoard.value=m.board;
       // (nothing falls longer than five seconds; then the numbers stand still, so that the parked auditorium can rest)
       if(m.after||m.trickle)u.quakeAfter.value.set(m.after?.n??-1,Math.min(m.after?.s??-1,5),m.trickle?.n??-1,Math.min(m.trickle?.s??-1,5));else u.quakeAfter.value.set(-1,-1,-1,-1);
-      hallQuake.quakeAfter.value.copy(u.quakeAfter.value);
+      hallAfter.value.copy(u.quakeAfter.value);
       for(const [mat,color] of plain)mat.color.copy(color).multiplyScalar(.05+.95*m.power[3]);
     }
   };
