@@ -569,9 +569,9 @@
   // the panel's Walking speed (owner, 23 Dec 2026); a rush never gets slower than normal
   let QUAKE_SHAKE_HALL = Math.min(1.5, Math.max(0, q.has('quakeshake') ? Number(q.get('quakeshake')) || 0 : 1));
   const quakeHall = { on: false, guests: [], sweeper: null, jumped: false, next: 0, lights: false, shift: [0, 0], lead: [0, 0], blocked: false, sayAt: 0, said: [], drops: '' };
-  // OBS moves the film at once, but shows this page's picture 70 to 130 ms later: so while the ground shakes the film's corners
+  // OBS moves the film at once, but shows this page's picture 40 to 120 ms later: so while the ground shakes the film's corners
   // wait for the wall (measured in OBS, roxy3d/NOTES-141; ?quakelead= in ms, below 0 = later)
-  const QUAKE_LEAD = Math.min(0.3, Math.max(-0.3, q.has('quakelead') ? Number(q.get('quakelead')) / 1000 || 0 : -0.1));
+  const QUAKE_LEAD = Math.min(0.3, Math.max(-0.3, q.has('quakelead') ? Number(q.get('quakelead')) / 1000 || 0 : -0.08));
   let WALK = clamp(Number(q.get('walkspeed')) || 1, 0.5, 2);
   const walkOf = (w) => w.rush ? Math.max(1, WALK) : WALK;
 

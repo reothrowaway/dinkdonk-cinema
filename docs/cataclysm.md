@@ -50,7 +50,7 @@ Test read-outs: `__quake.now()`, `__quakePeople()`, `__threeRoom.quake.make()`.
 
 **The hallway:** the screen that has landed sends `cataclysm-hall`, `shared/room.js` keeps the moment (`cataclysm.hall`). Blocked, `quakeRoute` exchanges the one route everybody walks (`rear_portal_to_cross_aisle`), `quakeRound` sends round whoever was on it. A flight goes through the rubble along a way kept open (`quakeTube`); `guard()` closes holes behind whatever stands in front of them.
 
-**The film while the ground shakes:** OBS moves its corners 70-130 ms before it shows this page's picture, so they wait (`?quakelead=-100`, in ms). Slides and the screen's glow are the page's own and move with the wall.
+**The film while the ground shakes:** OBS moves its corners 40-120 ms before it shows this page's picture (it differs per page load), so they wait 80 (`?quakelead=-80`). Slides and the screen's glow are the page's own and move with the wall.
 
 **The auditorium's rest:** parts with `userData.live` (flames, steam, snow, falling dust) are left out of its kept picture and drawn over it; their shader ends with `onScreen`. A value that changes all the time must not stand in the room's own materials.
 
