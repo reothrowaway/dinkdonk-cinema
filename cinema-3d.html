@@ -4792,6 +4792,12 @@
   function layoutStatic() {
     const viewport=view(), [vx0, vy0, vx1] = viewport;
     const opening = actionKeepOut();
+    // a cataclysm cry never covers what somebody wrote: it fades as soon as it touches another bubble (Astra review, 24 Dec 2026)
+    bubOrder.forEach((w, i) => {
+      if (!w.bub?.cry || w.bubHidden || !w.bubW || w.bubT <= 0.4) return;
+      if (bubOrder.some((o, k) => o !== w && o.bub && !o.bubHidden && o.bubW && (!o.bub.cry || k < i)
+        && Math.abs(o.bx - w.bx) < (o.bubW + w.bubW) / 2 + 8 && w.by > o.by - o.bubH - 8 && w.by - w.bubH < o.by + 8)) w.bubT = 0.4;
+    });
     for (const w of bubOrder) {
       if (w.teth?.on) tether(w, null);
       if (!w.bub || w.bubHidden || !w.bubW) continue;
