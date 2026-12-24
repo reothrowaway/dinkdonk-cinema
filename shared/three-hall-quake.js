@@ -175,7 +175,7 @@ export async function hallRuins({root,idle}){
       vec3 c=vec3(.085,.078,.080)+vec3(.30,.20,.12)*quakePower.y+vec3(.115,.008,.006)*quakeRed*exp(-site.x*.16);
       gl_FragColor=vec4(c,clear_*a*(kd==1.?.50:kd==0.?.46:.13));`,'hall dust',8);
   // what hangs: the shader turns it, so that the light falls on it where it is
-  const hanging=(k,name)=>{const turn={value:new T.Matrix4()},m=new T.Mesh(geo({position:[k.pos,3],normal:[k.nor,3],tint:[k.col,3]}),new T.ShaderMaterial({uniforms:{...u,turn},side:T.DoubleSide,
+  const hanging=(k,name)=>{const turn={value:new T.Matrix4()},m=new T.Mesh(geo({position:[k.pos,3],normal:[k.nor,3],tint:[k.col,3]}),new T.ShaderMaterial({uniforms:{...u,turn,stir:{value:0}},side:T.DoubleSide,
     vertexShader:'attribute vec3 tint;uniform mat4 turn;varying vec3 site,facing,dye;void main(){vec3 p=(turn*vec4(position,1.)).xyz;site=p;facing=mat3(turn)*normal;dye=tint;gl_Position=projectionMatrix*modelViewMatrix*vec4(p,1.);}',
     fragmentShader:`${light}varying vec3 site,facing,dye;void main(){vec3 n=normalize(facing);if(dot(n,vec3(.6124,.5,.6124))<0.)n=-n;float g=qn(site*17.);gl_FragColor=vec4(eventLight(site,rough(site,n,.3),dye*(.8+.4*g)),1.);}`}));m.name='Cataclysm '+name;m.frustumCulled=false;m.userData.turn=turn.value;return m;};
   const air=hanging(pipe,'air duct'),speaker=hanging(box_,'speaker'),spin=new T.Matrix4(),shift=new T.Matrix4(),eu=new T.Euler();
@@ -189,8 +189,10 @@ export async function hallRuins({root,idle}){
   for(let i=0;i<90;i++)add([span(.5,2.5),span(.1,2.2),span(15.,20.4)],span(2.6,5.),span(.35,.75),5);   // the hallway's dust, once
   const fg=new T.InstancedBufferGeometry();fg.setAttribute('position',new T.Float32BufferAttribute([-1,-1,0,1,-1,0,1,1,0,-1,1,0],3));fg.setIndex([0,1,2,0,2,3]);
   for(const [k,n] of [['a',4],['b',4],['c',2]])fg.setAttribute(k,new T.InstancedBufferAttribute(new Float32Array(F[k]),n));fg.instanceCount=F.a.length/4;
-  const alive={value:0};   // the time these run on: they go on while the room itself may rest
-  const wisps=new T.Mesh(fg,new T.ShaderMaterial({uniforms:{...u,alive},transparent:true,depthWrite:false,side:T.DoubleSide,blending:T.CustomBlending,blendSrc:T.OneFactor,blendDst:T.OneMinusSrcAlphaFactor,blendSrcAlpha:T.ZeroFactor,blendDstAlpha:T.OneFactor,
+  const alive={value:0};   // the time these run on: they go on while the room itself may rest (userData.live, three-post.js)
+  // over the finished picture they have to do its last step themselves: exposure and the screen's curve
+  const toScreen='uniform float screen;vec3 onScreen(vec3 c){if(screen<=0.)return c;c=max(c*screen*1.25,vec3(0.));return pow(c/(c*.55+vec3(.75)),vec3(1./2.2))*.86;}';
+  const wisps=new T.Mesh(fg,new T.ShaderMaterial({uniforms:{...u,alive,screen:{value:0}},transparent:true,depthWrite:false,side:T.DoubleSide,blending:T.CustomBlending,blendSrc:T.OneFactor,blendDst:T.OneMinusSrcAlphaFactor,blendSrcAlpha:T.ZeroFactor,blendDstAlpha:T.OneFactor,
     vertexShader:`attribute vec4 a,b;attribute vec2 c;uniform float alive,quakeFire,quakeMoon,quakeTime,quakeHallway;varying vec2 st;varying float age,kind,die,clear_;varying vec3 site;${nearby}
       void main(){float x=alive+a.w,turn=floor(x/b.x);age=fract(x/b.x);kind=c.y;die=fract(sin(b.y*91.7+turn*12.9)*43758.5);st=position.xy;float k=age*b.x,size=c.x;vec3 p=a.xyz;bool off=false;
         if(kind==0.){off=quakeFire<.05;p.y+=k*(.55+.5*die);p.x+=.05*sin(k*7.+die*9.);size*=(1.15-.8*age)*mix(.5,1.,quakeFire);}
@@ -199,23 +201,26 @@ export async function hallRuins({root,idle}){
         else if(kind==2.){off=quakeTime<38.;p+=vec3(1.5*k-.45*k*k,.34*k*k+(die-.5)*.35*k,(b.z-.5)*.7*k);size*=.4+2.*age;}
         else if(kind==3.){off=quakeMoon<.05;p+=vec3((.28+.35*b.z)*k,-(.42+.30*b.w)*k,-.16*k)+.09*vec3(sin(k*1.9+die*6.),0.,cos(k*1.5+die*6.));off=off||p.y<1.;}
         else{float slot=floor(alive/4.7);off=quakeTime<38.||fract(sin(slot*7.7)*937.)>.55||fract(alive/4.7)>.16;p+=vec3((b.y-.5)*1.7*k,(b.z*.9)*k-3.4*k*k,b.w*.9*k);}
-        if(kind<1.5&&a.z>14.9)off=off||quakeHallway<2.;
+        if(kind<1.5)off=off||a.z>14.9&&quakeHallway<2.||a.z<.5&&a.y>3.5&&quakeTime<47.4;   // (the hallway's and the one in the left wall start later)
         vec4 at=modelViewMatrix*vec4(p,1.);clear_=nearby(at,.7+size,1.7+size);
         vec2 q=position.xy*(kind==0.?vec2(.72,1.7):vec2(1.));if(kind==0.)q.y+=.8;at.xy+=q*size;site=p;
         gl_Position=off||clear_<=0.?vec4(2.,2.,2.,1.):projectionMatrix*at;}`,
-    fragmentShader:`${light}varying vec2 st;varying float age,kind,die,clear_;varying vec3 site;void main(){float kd=floor(kind+.5);float r=length(st),a=0.;vec3 rgb=vec3(0.);
+    fragmentShader:`${light}${toScreen}varying vec2 st;varying float age,kind,die,clear_;varying vec3 site;void main(){float kd=floor(kind+.5);float r=length(st),a=0.;vec3 rgb=vec3(0.);
       if(kd==0.){float f=qn(vec3(st.x*2.3+die*30.,st.y*1.6-age*3.2+die*11.,3.)),body=1.-smoothstep(.12,.95,abs(st.x)*(1.1+.9*max(0.,st.y))+max(0.,st.y)*.55+.75*(.5-f));a=body*smoothstep(0.,.14,age)*(1.-age)*smoothstep(-1.,-.4,st.y);rgb=mix(vec3(.62,.045,.001),vec3(1.10,.34,.018),smoothstep(.30,.95,body*f*1.7))*a*.85;a*=.10;}
       else if(kd==1.){float f=.6*qn(vec3(st*2.1+die*31.,1.))+.4*qn(vec3(st*4.9,age*2.));a=(1.-smoothstep(.05,1.,r+.6*(.5-f)))*smoothstep(0.,.2,age)*(1.-age)*.34;rgb=(vec3(.030,.026,.026)+vec3(.10,.030,.006)*(1.-age)+vec3(.05,.004,.003)*quakeRed)*a;}
       else if(kd==2.){float f=.6*qn(vec3(st*2.1+die*31.,1.))+.4*qn(vec3(st*4.9,age*3.));a=(1.-smoothstep(.0,1.,r+.6*(.5-f)))*smoothstep(0.,.08,age)*(1.-age)*(1.-age)*.55;rgb=(vec3(.17,.15,.155)+vec3(.20,.035,.028)*quakeRed+vec3(.25,.20,.15)*quakePower.y)*a;}
       else if(kd==5.){float f=.6*qn(vec3(st*2.1+die*31.,1.))+.4*qn(vec3(st*4.9,age*2.));a=(1.-smoothstep(.05,1.,r+.6*(.5-f)))*smoothstep(0.,.07,age)*(1.-age)*.75;rgb=eventLight(site,normalize(vec3(.5,.7,.5)),vec3(.50,.44,.38))*(.8+.5*f)*a;}
       else if(kd==3.){a=(1.-smoothstep(.3,1.,r))*smoothstep(0.,.08,age)*(1.-smoothstep(.8,1.,age));rgb=(vec3(.10,.12,.17)+vec3(1.1,1.4,2.0)*hallMoon(site))*a;}
       else{a=1.-smoothstep(.1,1.,r);rgb=mix(vec3(5.,6.,8.),vec3(6.,2.4,.4),age)*a*(1.-age);a=0.;}
-      if(rgb.r+a<.003)discard;gl_FragColor=vec4(rgb*clear_,a*clear_);}`}));
+      if(rgb.r+a<.003)discard;// (smoke, steam and snow lie over the picture: their own color goes through the curve, then it is thinned out)
+      gl_FragColor=vec4((a>.004&&kd>.5?onScreen(rgb/a)*a:onScreen(rgb))*clear_,a*clear_);}`}));
+  wisps.userData.live=true;
   wisps.name='Cataclysm hall wisps';wisps.renderOrder=8;wisps.frustumCulled=false;
   // the moonbeam: what the dust shows of it
-  const shaft=new T.Mesh(new T.BufferGeometry(),new T.ShaderMaterial({uniforms:{...u,alive},transparent:true,depthWrite:false,side:T.DoubleSide,blending:T.CustomBlending,blendSrc:T.OneFactor,blendDst:T.OneFactor,blendSrcAlpha:T.ZeroFactor,blendDstAlpha:T.OneFactor,
+  const shaft=new T.Mesh(new T.BufferGeometry(),new T.ShaderMaterial({uniforms:{...u,alive,screen:{value:0}},transparent:true,depthWrite:false,side:T.DoubleSide,blending:T.CustomBlending,blendSrc:T.OneFactor,blendDst:T.OneFactor,blendSrcAlpha:T.ZeroFactor,blendDstAlpha:T.OneFactor,
     vertexShader:'varying vec3 site;varying float far;attribute float k;void main(){site=position;far=k;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}',
-    fragmentShader:`${light}uniform float alive;varying vec3 site;varying float far;void main(){float m=hallMoon(site);if(m<.01)discard;float d=.45+.9*qn(site*vec3(1.9,1.9,1.9)+vec3(alive*.07,-alive*.05,alive*.03));gl_FragColor=vec4(vec3(.050,.070,.112)*m*d*(1.-far)*(1.-far)*smoothstep(0.,.06,far),0.);}`}));
+    fragmentShader:`${light}${toScreen}uniform float alive;varying vec3 site;varying float far;void main(){float m=hallMoon(site);if(m<.01)discard;float d=.45+.9*qn(site*vec3(1.9,1.9,1.9)+vec3(alive*.07,-alive*.05,alive*.03));gl_FragColor=vec4(onScreen(vec3(.050,.070,.112)*m*d*(1.-far)*(1.-far)*smoothstep(0.,.06,far))*(screen>0.?vec3(.16,.27,.36):vec3(1.)),0.);}`}));
+  shaft.userData.live=true;
   {const P=[],k=[],M=[.640,-.670,-.376];for(let i=0;i<9;i++){const z=10.95+i*.265,a=[.02,3.0,z],b=[.02,6.5,z],L=5.6,c=b.map((v,j)=>v+M[j]*L),d=a.map((v,j)=>v+M[j]*L);for(const [p,q] of [[a,0],[b,0],[c,1],[a,0],[c,1],[d,1]]){P.push(...p);k.push(q);}}
    shaft.geometry.setAttribute('position',new T.Float32BufferAttribute(P,3));shaft.geometry.setAttribute('k',new T.Float32BufferAttribute(k,1));}
   shaft.name='Cataclysm moonbeam';shaft.renderOrder=7;shaft.frustumCulled=false;
@@ -281,7 +286,8 @@ export async function hallRuins({root,idle}){
       hallQuake.quakeMoon.value=T.MathUtils.smoothstep(t,B+.3,B+1.1);hallQuake.quakeFire.value=T.MathUtils.smoothstep(t,A+1.6,A+5);
       alive.value=t%3600;
       // the duct lets go of its last bracket, the speaker of its shelf; both swing on with every shock
-      const gone=topple(t,A+.5,.8),loose=settle(t,A+1.0,.9,3.4),push=(m.sway*.05+live_(m)*.06);
+      const gone=topple(t,A+.5,.8),loose=settle(t,A+1.0,.9,3.4),push=(Math.max(0,m.sway-(t>150?.125:0))*.05+live_(m)*.06);
+      if(t<150||push>.0008)air.material.uniforms.stir.value=speaker.material.uniforms.stir.value=t;   // (a matrix isn't seen by the resting picture)
       air.visible=t>A+.25;swing(air,hook,.10*(1-gone)+push*.5*Math.sin(t*2.2),0,-.55*(1-gone)+push*.6*Math.sin(t*1.8),-.7*(1-gone));
       speaker.visible=t>A+.6;swing(speaker,wire,-.10*(1-loose)+push*Math.sin(t*2.4+1),push*1.4*Math.sin(t*1.1),.16*(1-loose)+push*1.6*Math.sin(t*2.05),-1.5*Math.max(0,1-(t-A-.6)*2.2));
       shaft.visible=beyond.visible=t>B;wisps.visible=t>36;

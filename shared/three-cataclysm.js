@@ -181,7 +181,7 @@ export const hallShader=`
    // the fires
    if(quakeFire>0.)for(int i=0;i<${FIRES.length};i++){
      vec3 d=${pick(FIRES.map(([x,y,z])=>[x,y+.28,z]),v3)}-p;float q=dot(d,d);if(q>30.)continue;
-     float f=float(i);if(i==3&&quakeHallway<2.)continue;
+     float f=float(i);if(i==3&&quakeHallway<2.||i==2&&quakeTime<47.4)continue;
      float wave=.80+.12*sin(quakeTime*7.3+f*2.)+.08*sin(quakeTime*12.7+f*5.)+.06*sin(quakeTime*3.1+f);
      float k=max(0.,dot(n,normalize(d))*.75+.25)*wave*(i==3?smoothstep(2.,5.,quakeHallway):1.)*(1.25/(1.35+3.6*q)+.10/(1.+.35*q));if(k>.05)k*=hallThrough(o,d);
      light+=quakeFire*vec3(1.75,.62,.13)*k;

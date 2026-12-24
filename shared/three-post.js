@@ -388,6 +388,7 @@ export function roomPass(renderer,agx=null,lights=null){
     for(const v of values)put(v);
     for(const m of [camera.projectionMatrix,camera.matrixWorld])for(const v of m.elements)put(v);
     root.traverseVisible(o=>{
+      if(o.userData.live)return;
       put(o.id);
       if(!o.isMesh)return;
       put(o.geometry.id);
@@ -410,7 +411,25 @@ export function roomPass(renderer,agx=null,lights=null){
       else if(v.r!==undefined){put(v.r);put(v.g);put(v.b);}
     }
   }
+  // Parts that never stand still (userData.live: the cataclysm's flames, steam and snow) would keep the room from resting. They
+  // are left out of its picture and drawn on top of it every frame, straight to the screen (their shader does the last step then).
+  const LIVE=9,moving=[];
+  function lively(root,scene,camera,stops){
+    if(!moving.length)return;
+    const mask=camera.layers.mask,clear=renderer.autoClear;
+    for(const o of moving){o.layers.set(LIVE);o.material.uniforms.screen.value=2**stops;}
+    camera.layers.set(LIVE);renderer.autoClear=false;
+    try{renderer.setRenderTarget(null);renderer.render(scene,camera);}
+    finally{camera.layers.mask=mask;renderer.autoClear=clear;for(const o of moving){o.layers.set(0);o.material.uniforms.screen.value=0;}}
+  }
   draw.still=(root,values,scene,camera,...rest)=>{
+    moving.length=0;
+    root.traverseVisible(o=>{if(o.userData.live)moving.push(o);});
+    for(const o of moving)o.layers.set(LIVE);
+    try{resting(root,values,scene,camera,...rest);}finally{for(const o of moving)o.layers.set(0);}
+    lively(root,scene,camera,rest[2]||0);
+  };
+  const resting=(root,values,scene,camera,...rest)=>{
     if(!stillOn){draw(scene,camera,...rest);return;}
     if(!warmed){warmed=true;renderer.compileAsync(again,flat).catch(()=>{});}
     same=unchanged(root,camera,values)?same+1:0;
