@@ -173,16 +173,16 @@ export async function bath({root,u,idle,pieces}){
   const path=new T.CatmullRomCurve3([[1.75,7.7],[1.95,6.6],[1.6,5.6],[1.85,4.6],[1.9,3.8],[1.98,3.0],[2.25,2.6],[2.8,2.35],[3.1,2.0],[2.7,1.6],[2.2,1.85]].map(([x,z])=>new T.Vector3(x,0,z)));
 
   // ---------- the stall doors and the dryer ----------
-  const doors=[1,2,3,4].map(i=>root.getObjectByName('Stall'+i)).map(o=>o&&{o,home:{p:o.position.clone(),q:o.quaternion.clone()}});
+  const doors=[1,2,3,4].map(i=>root.getObjectByName('Stall'+i)).map(o=>o&&{o,home:{p:o.position.clone(),q:o.quaternion.clone(),s:o.scale.clone()}});
   const turn=new T.Matrix4(),about=(o,home,at,rot)=>{   // turn a leaf about a point of its own hinge frame
-    o.quaternion.copy(home.q);o.position.copy(home.p);o.updateMatrix();const m=o.matrix.clone();
+    o.quaternion.copy(home.q);o.position.copy(home.p);o.scale.copy(home.s);o.updateMatrix();const m=o.matrix.clone();
     turn.makeTranslation(at.x,at.y,at.z).multiply(new T.Matrix4().makeRotationFromEuler(rot)).multiply(new T.Matrix4().makeTranslation(-at.x,-at.y,-at.z)).multiply(m);
     turn.decompose(o.position,o.quaternion,o.scale);
   };
   for(const o of [built,maskMesh,sheet,jets,chunks])o.frustumCulled=false;
   group.add(maskMesh,built,chunks,sheet,jets,duck,...rolls);
   const v=new T.Vector3(),rot=new T.Euler(),hinge=new T.Vector3();let touched=false;
-  const rest=()=>{if(!touched)return;touched=false;for(const d of doors)if(d){d.o.position.copy(d.home.p);d.o.quaternion.copy(d.home.q);}};
+  const rest=()=>{if(!touched)return;touched=false;for(const d of doors)if(d){d.o.position.copy(d.home.p);d.o.quaternion.copy(d.home.q);d.o.scale.copy(d.home.s);}};
   return {group,mask:maskMesh,
     step(m){
       const t=m.t;group.visible=m.wreck&&t>BURST-.3;

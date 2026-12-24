@@ -54,7 +54,7 @@ export function helicopter(u){
   const body=new T.Mesh(model(),new T.ShaderMaterial({uniforms:{time,heat},side:T.DoubleSide,vertexShader:`attribute vec3 tint;attribute float glow;varying vec3 n,c;varying float e;void main(){n=normalize(mat3(modelMatrix)*normal);c=tint;e=glow;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}`,
     fragmentShader:`uniform float time;uniform vec2 heat;varying vec3 n,c;varying float e;void main(){
       vec3 N=normalize(n);const vec3 V=vec3(.6124,.5,.6124);if(dot(N,V)<0.)N=-N;
-      float moon=max(0.,dot(N,vec3(-.46,.72,.52))),rim=pow(1.-max(0.,dot(N,V)),3.),spec=pow(max(0.,dot(reflect(-V,N),normalize(vec3(-.5,.9,.1)))),18.);
+      float moon=max(0.,dot(N,vec3(-.46,.72,.52))),rim=pow(max(0.,1.-max(0.,dot(N,V))),3.),spec=pow(max(0.,dot(reflect(-V,N),normalize(vec3(-.5,.9,.1)))),18.);
       // night above, the lava's glow from below
       vec3 rgb=c*(vec3(.55,.75,1.25)*(.35+.65*max(0.,N.y))+vec3(.9,1.1,1.6)*moon)+vec3(.030,.042,.070)*rim+vec3(.16,.20,.28)*spec*(c.r<.03?1.6:.45);
       rgb+=(c+.012)*vec3(5.5,1.25,.14)*heat.x*max(0.,.25-N.y)*.75;
@@ -68,7 +68,7 @@ export function helicopter(u){
   const top=disc(4.1,0);top.rotation.x=-Math.PI/2;top.position.set(.25,1.44,0);const tail=disc(.84,1);tail.position.set(-4.6,1.42,.10);
   craft.add(body,top,tail);craft.scale.setScalar(.92);own.add(craft);
   const W=5.9,H=4.5,eye=new T.OrthographicCamera(-W,W,H,-H,.1,60);eye.position.set(.6124,.5,.6124).multiplyScalar(28.);eye.lookAt(0,0,0);eye.updateMatrixWorld();
-  const target=new T.WebGLRenderTarget(1408,1074,{type:T.HalfFloatType,samples:4,depthBuffer:true,generateMipmaps:false});
+  const target=new T.WebGLRenderTarget(1056,806,{type:T.HalfFloatType,samples:4,depthBuffer:true,generateMipmaps:false});
   // ---- the smeared picture of it, standing where it flies ----
   const right=new T.Vector3(.7071,0,-.7071),up=new T.Vector3(-.3536,.8660,-.3536),smear={value:new T.Vector2()},extent={value:new T.Vector2(W,H)},at={value:new T.Vector3()},map={value:target.texture};
   const streak=new T.Mesh(new T.PlaneGeometry(2,2),new T.ShaderMaterial({uniforms:{map,smear,extent,at},transparent:true,depthTest:false,depthWrite:false,side:T.DoubleSide,blending:T.CustomBlending,blendSrc:T.OneFactor,blendDst:T.OneMinusSrcAlphaFactor,blendSrcAlpha:T.ZeroFactor,blendDstAlpha:T.OneFactor,
@@ -107,7 +107,8 @@ export function helicopter(u){
   group.add(wash,beam,streak,solid);
   const p=new T.Vector3(),dir=new T.Vector3(),clear=new T.Color(),aim=new T.Vector3();
   // (the last pass has long gone: nothing to draw)
-  const hide=()=>{group.visible=false;spot.w=0;};
+  const hide=over=>{group.visible=false;spot.w=0;if(over&&painted){painted=false;target.dispose();}};   // (over: its picture's memory goes back; it is made anew next time)
+  let painted=false;
   const out={blur:1.75,group,hide,warm:renderer=>{const was=group.visible;group.visible=true;paint(renderer);group.visible=was;},
     step(m,renderer,parallel){
       const f=m.fly,r=f&&ROUTES[f.way%ROUTES.length],L=r?.d.length();
@@ -128,6 +129,7 @@ export function helicopter(u){
     }};
   return out;
   function paint(renderer){
+    painted=true;
     const was=renderer.getRenderTarget(),alpha=renderer.getClearAlpha(),auto=renderer.autoClear;renderer.getClearColor(clear);
     renderer.setRenderTarget(target);renderer.setClearColor(0,0);renderer.autoClear=true;renderer.clear();
     try{renderer.render(own,eye);}finally{renderer.setRenderTarget(was);renderer.setClearColor(clear,alpha);renderer.autoClear=auto;}

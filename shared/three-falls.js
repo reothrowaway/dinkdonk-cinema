@@ -33,7 +33,7 @@ export function falls({uniforms,light,hall=false,top,ground}){
       float s=when(b)-a.w,life=2.1+.9*b.w;age=s/life;die=b.w;st=position.xy;
       bool off=s<0.||age>1.;
       vec3 p=vec3(a.x,${H},a.y);float fall=1.35*s+.55*s*s;p.y=max(a.z+.10,p.y-fall);p.x+=.10*sin(s*2.+b.w*20.);
-      float low=smoothstep(${H},a.z,p.y);site=p;
+      float low=1.-smoothstep(a.z,${H},p.y);site=p;
       vec4 at=viewMatrix*modelMatrix*vec4(p,1.);clear_=nearby(at,1.4,2.8);
       at.xy+=position.xy*b.z*mix(vec2(.45,1.9),vec2(2.0,1.25),low)*(.7+.9*clamp(age,0.,1.));
       gl_Position=off||clear_<=0.?vec4(2.,2.,2.,1.):projectionMatrix*at;`,`
@@ -42,8 +42,9 @@ export function falls({uniforms,light,hall=false,top,ground}){
       gl_FragColor=vec4(onScreen(eventLight(site,normalize(vec3(.4,.8,.4)),vec3(.56,.50,.43))*(.8+.5*f)+vec3(.010,.009,.010)),a*clear_);`);
   const stone=new T.IcosahedronGeometry(1,0);{const p=stone.attributes.position;for(let i=0;i<p.count;i++){const k=.75+.4*Math.abs(Math.sin(p.getX(i)*5.1+p.getY(i)*3.7+p.getZ(i)*4.3));p.setXYZ(i,p.getX(i)*k*1.25,p.getY(i)*k*.62,p.getZ(i)*k);}}
   const crumbs=make(stone,bits,'falling crumbs',0,{},`
-      float s=when(b)-a.w,h=${H}-a.z,air=sqrt(h/3.6),k=clamp(s/air,0.,1.),turn=b.w*6.283+k*9.;die=b.w;age=k;st=vec2(0.);clear_=1.;
-      bool off=s<=0.||again(b)&&s<90.;
+      // (all numbers used up: what lies stays, and only dust comes down)
+      float s=again(b)?99.:when(b)-a.w,h=${H}-a.z,air=sqrt(h/3.6),k=clamp(s/air,0.,1.),turn=b.w*6.283+k*9.;die=b.w;age=k;st=vec2(0.);clear_=1.;
+      bool off=s<=0.;
       // it bounces once and lies
       float hop=s>air?max(0.,.10-abs(s-air-.13)*.77)*step(s,air+.27):0.;
       vec3 p=position*b.z;float c=cos(turn),d=sin(turn);p.xz=mat2(c,d,-d,c)*p.xz;float e=turn*(1.-step(.999,k));p.xy=mat2(cos(e),-sin(e),sin(e),cos(e))*p.xy;

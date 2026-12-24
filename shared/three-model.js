@@ -908,9 +908,11 @@ export async function createThreeWorld({canvas,q,fail,art,shots,traffic,sirens,w
   // The lobby draws into HDR. Warming the screen variants instead makes
   // the first HDR draw link the same materials again, one at a time.
   if(!aud)prepare?.(lights);
-  const quake=lights&&q.get('cataclysm')!=='0'?cataclysm({lobbyRoot,lights,warm:async(root,swaps=[])=>{   // compiled and uploaded piece by piece while the room is on screen
+  const quake=lights&&q.get('cataclysm')!=='0'?cataclysm({lobbyRoot,lights,warm:async(root,swaps=[],live=[])=>{   // compiled and uploaded piece by piece while the room is on screen
       if(!pass.warm)return;
       await pass.warm(scene,camera,root);
+      // what is drawn over the resting auditorium goes straight to the screen: another program each (three-post.js, lively)
+      for(const o of live){const was=renderer.getRenderTarget();renderer.setRenderTarget(null);const done=renderer.compileAsync(o,camera,scene);renderer.setRenderTarget(was);await done;}
       const parts=[];root.traverse(o=>{if(o.isMesh)parts.push(o);});
       await prime([...parts,...swaps],30000);
     },

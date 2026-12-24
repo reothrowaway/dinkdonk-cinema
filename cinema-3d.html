@@ -9189,7 +9189,7 @@ void main() {
     }
     return w.quakeAt = best;
   }
-  const insideSteps = (w) => w.v > 9 ? [{ to: [9.5 + (nickRoll(w, 3) - 0.5) * 1.1, 9.55] }, { to: [9.5 + (nickRoll(w, 4) - 0.5) * 0.9, 8.55] }] : w.u < 3 && w.v > 3 ? [{ to: [1.6, 3.5] }, { to: [2.2, 2.4] }] : [];
+  const insideSteps = (w) => w.v > 9 ? [{ to: [9.5 + (nickRoll(w, 3) - 0.5) * 1.1, 9.55] }, { to: [9.5 + (nickRoll(w, 4) - 0.5) * 0.9, 8.55] }] : w.u < 3 && w.v > 3 ? [{ to: [1.6, 3.5], way: true }, { to: [2.2, 2.4], way: true }] : [];   // (way: through a doorway, never put elsewhere)
   const QUAKE_CRIES = ['AAAAAAA', 'RUN', 'NOPE', 'WTF', 'THE GROUND', 'MY CAR', 'NOT LIKE THIS', 'HELP', 'WE ARE SO OVER', 'GET INSIDE'];
   const cry = (w, k = 0) => { if (nickRoll(w, 40 + k) < 0.2 && w.alpha > 0.9) floatAt(w, QUAKE_CRIES[Math.floor(nickRoll(w, 50 + k) * QUAKE_CRIES.length)], '#ffb08a'); w.bounce = 1; };
   function freeFromLife(w) {   // out of every line and slot, like a clear, but they stay
@@ -9326,11 +9326,11 @@ void main() {
         if (w.plan.some((s) => s.door)) continue;   // (on the way through a screen door: gone in a moment)
         const wet = i === 1;
         const out = () => i ? quakePlace(w) : [4.6 + 1.6 * nickRoll(w, 71), 9.75 + 0.2 * nickRoll(w, 81)];
-        for (const s of w.plan) if (s.to && inside(s.to[0], s.to[1])) s.to = out();
+        for (const s of w.plan) if (s.to && !s.way && inside(s.to[0], s.to[1])) s.to = out();
         if (!inside(w.u, w.v) || w.quakeOut === i) continue;
         w.quakeOut = i; w.hurry = true; w.cower = false; w.quakeAt = null;   // (the nearest way out from here)
         // from under the shelter they still have to get inside; in the lobby they stay where they ran to, until it is over
-        w.plan = i ? [...(wet ? [{ to: [1.6, 3.5] }, { to: [2.0, 2.7] }] : []), { to: out() }, { until: () => !quakeNow?.wreck || quakeNow.t > QUAKE_PANIC[1] }] : [{ to: out() }, ...w.plan];
+        w.plan = i ? [...(wet ? [{ to: [1.6, 3.5], way: true }, { to: [2.0, 2.7], way: true }] : []), { to: out() }, { until: () => !quakeNow?.wreck || quakeNow.t > QUAKE_PANIC[1] }] : [{ to: out() }, ...w.plan];
         if (nickRoll(w, 91 + i) < 0.4) cry(w, 3);
       }
     }

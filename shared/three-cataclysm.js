@@ -299,9 +299,15 @@ export function cataclysm({lobbyRoot,lights,warm,hall,renderer}){
       const h=await hallRuins({root:aud,idle});
       h.group.visible=false;
       aud.traverse(o=>{if(o.isMesh&&!/^Cataclysm/.test(o.name)&&o.name!=='Screen')holed(o,2);});
-      await warm(h.group,h.swaps);
+      await warm(h.group,h.swaps,h.live);
       house=h;
     })().catch(e=>{console.error('[cataclysm]',e);});
+  }
+  // Every value as it was before: a page that slept through the repair goes from the wreck straight to this.
+  function calm(){
+    for(const q of [u,hallQuake]){q.quakePower.value.set(1,1,1,1);q.quakeRed.value=q.quakeTime.value=0;q.quakeHeat.value.set(0,0);q.quakeBoard.value=1;q.quakeSpot.value.w=0;}
+    u.quakeAfter.value.set(-1,-1,-1,-1);hallAfter.value.set(-1,-1,-1,-1);
+    hallQuake.quakeSolid.value.set(0,0,0,0);hallQuake.quakeFire.value=hallQuake.quakeMoon.value=hallQuake.quakeNight.value=0;hallQuake.quakeHallway.value=-1;
   }
   return {
     // For each view: the holes are cut out of the picture as seen from the rooms' own cameras. On a flight they would show through
@@ -324,7 +330,7 @@ export function cataclysm({lobbyRoot,lights,warm,hall,renderer}){
       u.quake.value=on?1:0;
       if(rift)rift.group.visible=on;
       hallQuake.quake.value=on?1:0;
-      if(!on){dusk.value=1;lobbyRoot.userData.wrecked=false;for(const b of banks)if(b.o.geometry===b.broken)b.o.geometry=b.whole;if(house){house.apart(false);house.group.visible=false;}if(wreck){wreck.apart(false);wreck.group.visible=false;}if(room){room.step({wreck:false,t:0});}heli?.hide();return;}
+      if(!on){dusk.value=1;lobbyRoot.userData.wrecked=false;for(const b of banks)if(b.o.geometry===b.broken)b.o.geometry=b.whole;if(house){house.apart(false);house.group.visible=false;}if(wreck){wreck.apart(false);wreck.group.visible=false;}if(room){room.step({wreck:false,t:0});}heli?.hide(true);calm();return;}
       make();
       for(const b of banks)b.o.geometry=m.wreck&&m.t>18.2?b.broken:b.whole;
       rift?.step(m);

@@ -1151,6 +1151,7 @@
   // Keep the first and most recent tunnel messages, never an hours-long speech backlog.
   function pendingSpeech(w, tokens) {
     if (!tokens?.length) return;
+    w.pending = w.pending.filter((t) => !t.quake);   // (a line of the cataclysm never keeps a real message waiting or pushes it out)
     if (w.pending.length >= 2) w.pending.pop();
     w.pending.push(tokens);
   }
@@ -1583,6 +1584,7 @@
     nameStyle(w, m);
     if (!m.tokens?.length) return;
     // they talk wherever they are; only someone out of sight (in the tunnel) saves it for when they come out
+    w.pending = w.pending.filter((t) => !t.quake);
     if (w.seen) say(w, m.tokens);
     else pendingSpeech(w, m.tokens);
   }
@@ -2533,7 +2535,7 @@
     placeItem(t);
     t.leaving = true;
     // out as far as the tunnel (four points short of the door), a short wait out of sight, and back the same way
-    const out = routeTo(seat).reverse().slice(0, -4);
+    const out = quakeHall.blocked ? routeTo(seat).reverse() : routeTo(seat).reverse().slice(0, -4);   // (out by the emergency exit: all the way, they fade there)
     let returning = false, holding = null;
     function back(path, popcorn) {
       returning = true;
@@ -3487,7 +3489,7 @@
     w.seen = !inTunnel;
     // (someone leaving fades out over the last 2.5 m of the corridor)
     const farK = w.exiting && CORRIDOR.length && v > CORRIDOR[0][1] - 2.5 ? Math.max(0, (CORRIDOR[0][1] - v) / 2.5)
-      : quakeHall.blocked && (w.exiting || w.out) && u < 0.95 && v < 2.2 ? Math.max(0, (u - 0.1) / 0.85) : 1;   // (out through the emergency exit)
+      : quakeHall.blocked && (w.exiting || w.out || w === hall.snacker && w.leaving) && u < 0.95 && v < 2.2 ? Math.max(0, (u - 0.1) / 0.85) : 1;   // (out through the emergency exit)
     // Deep in the tunnel the depth slices hide them, except for thin gaps: the closed door's edges and the wall beside it
     // let bits of an emote through (owner, 15 Nov 2026). So past the mouth they fade out, and near the door they show
     // only while it swings open for someone.
@@ -3498,7 +3500,7 @@
     w.sayNext = (w.sayNext || 0) - dt;
     if (w.pending.length && w.seen && w.sayNext <= 0) {
       const line = w.pending.shift();
-      if (line.quake && performance.now() < quakeHall.sayAt) { w.pending.unshift(line); w.sayNext = 0.4; }   // (one after the other)
+      if (line.quake && (w.bub || performance.now() < quakeHall.sayAt)) { w.pending.unshift(line); w.sayNext = 0.4; }   // (one after the other)
       else { say(w, line); w.sayNext = line.quake ? 4.5 : 2.5; if (line.quake) quakeHall.sayAt = performance.now() + rand(1500, 2600); }
     }
     // in their row (legroom or seat) the row's own seat backs cover the lower body. Seated, this cut also applies
@@ -5170,15 +5172,15 @@
     const m = quakeParent()?.__quake?.now?.();
     if (!m?.wreck || m.t < 20) return;
     const roll = (n) => { let x = 2166136261 ^ n; for (const c of w.key) x = Math.imul(x ^ c.charCodeAt(0), 16777619); x ^= x >>> 13; x = Math.imul(x, 1274126177); return ((x ^ (x >>> 16)) >>> 0) / 4294967296; };
-    if (!sure && roll(77) >= 0.5) return;
+    if (w.quakeSaid || !sure && roll(77) >= 0.5) return;
+    w.quakeSaid = true;
     let i = Math.floor(roll(191) * QUAKE_LINES.length);
     while (quakeHall.said.includes(i)) i = (i + 1) % QUAKE_LINES.length;   // (not one that was just heard)
     quakeHall.said.push(i); if (quakeHall.said.length > 25) quakeHall.said.shift();
     const tokens = QUAKE_LINES[i].split(/(\{\w+\})/).filter((s) => s.trim()).map((s) => { const e = /^\{(\w+)\}$/.exec(s)?.[1]; return e ? (SB.emotes?.names?.has(e) ? { t: 'emote', name: e } : null) : { t: 'text', v: s }; }).filter(Boolean);
     if (!tokens.length) return;
     tokens.quake = true;
-    w.pending.unshift(tokens);   // (what they really wrote comes after it)
-    if (w.pending.length > 3) w.pending.length = 3;
+    w.pending.push(tokens);   // (what they really wrote comes first)
   }
   // The hallway is blocked: everybody comes and goes through the emergency exit. The whole page walks along one route from
   // the entrance to the cross-aisle, so only that is exchanged.
@@ -5190,16 +5192,44 @@
       quakeHall.blocked = true;
       route.rear_portal_to_cross_aisle = [[0.12, 1.65, 24], [1.0, 1.95, 24], [1.75, 2.36, 24], [3.2, 2.42, 24], [3.475, 3.0, 24], cross];
       CORRIDOR = [];
-      // whoever was on the way: from the hallway or the tunnel they come round by the exit, and out goes that way too
-      for (const w of [...walkers.values()]) {
-        if (w.sitting || w.crew) continue;
-        const [u, v] = w.pos, inside = u < 2.9 && v > 8.8, going = w.exiting || w.out || w.leaving;
-        if (going && inside) { removeWalker(w); continue; }
-        if (inside && w.seat && !going) { w.path = routeTo(w.seat); w.seg = 0; w.t = 0; w.pos = [...w.path[0]]; w.alpha = 0; w.doorAt = null; quakeWords(w); }
-        else if (going && w.path?.at(-1)?.[1] > 9) { const end = [...route.rear_portal_to_cross_aisle].reverse().map((p) => [...p]), i = w.path.findIndex((p, k) => k > w.seg && p[0] < 2.9 && p[1] > 5.5); w.path = [...w.path.slice(0, i < 0 ? w.seg + 1 : Math.max(w.seg + 1, i)), ...end]; }
+      for (const w of [...walkers.values()]) quakeRound(w, cross);
+    } else {
+      route.rear_portal_to_cross_aisle = quakeHall.home.route; CORRIDOR = quakeHall.home.corridor; quakeHall.blocked = false;
+      // (in the dark of the repair) whoever is on the way out goes by the entrance again
+      for (const w of walkers.values()) if (w.exiting && w.path?.length && w.path.at(-1)[0] < 0.5 && w.path.at(-1)[1] < 2.2) {
+        const i = w.path.findIndex((p, k) => k > w.seg && sameSpot(p, cross));
+        w.path = outVia([[...w.pos], ...(i > 0 ? w.path.slice(w.seg + 1, i) : []), ...quakeHall.home.route.map((p) => [...p]).reverse()]);
+        w.seg = 0; w.t = 0; w.doorAt = null;
       }
-    } else { route.rear_portal_to_cross_aisle = quakeHall.home.route; CORRIDOR = quakeHall.home.corridor; quakeHall.blocked = false; }
+    }
   }
+  const sameSpot = (a, b) => Math.abs(a[0] - b[0]) < 0.01 && Math.abs(a[1] - b[1]) < 0.01;
+  // under the seats of the left block or in the hallway (the seats above have the same place on the plan, but not the height)
+  const inPassage = (p) => p[2] < 10 && (p[0] < 2.9 && p[1] > 8.8 || p[1] > 14.9);
+  // The hallway has just come down: where does this one go now?
+  function quakeRound(w, cross) {
+    const route = L.walk_route.rear_portal_to_cross_aisle, anew = () => route.map((p) => [...p]);
+    if (w.sitting || w.passStage === 'outside' || !w.path?.length) return;   // (someone out on a pass comes back by the new route by themselves)
+    const next = w.path.findIndex((p, k) => k > w.seg && sameSpot(p, cross));
+    const start = (path) => { w.path = path; w.seg = 0; w.t = 0; w.doorAt = null; w.wait = 0; };
+    if (inPassage(w.pos)) {
+      if (w.passStage === 'leaving') { waitOutside(w); return; }
+      if (hall.snacker === w) { w.leaving = false; go(w, routeTo(w.seat), null); }
+      else if (w.exiting || w.out) { const done = w.onArrive; w.onArrive = null; if (done) done(w); else removeWalker(w); return; }   // they were out already
+      else if (next > 0) start([...anew(), ...w.path.slice(next + 1)]);
+      else if (w.jan) { go(w, anew(), janNext); w.back = [[...cross]]; w.backFrom = cross; w.zone = 'cross'; w.spot = null; w.mopUntil = 0; }
+      else go(w, w.seat ? routeTo(w.seat) : anew(), w.onArrive);
+      w.pos = [...w.path[0]]; w.alpha = 0;
+      if (w.seat) quakeWords(w);
+      return;
+    }
+    if (!w.path.some((p, k) => k > w.seg && inPassage(p))) return;
+    const keep = [[...w.pos], ...(next > 0 ? w.path.slice(w.seg + 1, next) : [])];
+    if (w.jan && !w.exiting && !w.leaving) { go(w, [...keep, [...cross]], janNext); w.back = [[...cross]]; w.backFrom = cross; w.zone = 'cross'; w.spot = null; w.mopUntil = 0; return; }   // (was going to mop out there)
+    start([...keep, ...anew().reverse()]);
+    if (hall.snacker === w) w.onArrive = (x) => hold(x, rand(5, 10), (y) => { y.leaving = false; y.snackBack = true; go(y, routeTo(y.seat), null); });
+  }
+  function quakeCalm(all) { for (const w of walkers.values()) if (w.hurried && (all || w.sitting || !inPassage(w.pos))) { w.pace = w.hurried.pace; w.rush = false; w.hurried = null; } }
   // House lights down while it is wrecked: "they should just like flicker and go out, like real darkness". 1 = the red lamps burn.
   function quakeLamps(now) {
     const H = quakeHall, down = $('stage').classList.contains('lights-down');
@@ -5213,10 +5243,12 @@
   function quakeArrived(m, now) {
     const H = quakeHall, f = quakeParent()?.__threeRoom?.flight;
     if (f?.direction || f?.destination) { H.flew = true; H.settled = 0; }
-    if (m.warned || m.t < 62 || H.asked || !f || f.direction || f.part !== 'aud' || document.hidden) { if (f?.part !== 'aud') H.settled = 0; return; }
+    if (!f || f.direction || f.part !== 'aud' || document.hidden) { if (f?.part !== 'aud') H.settled = 0; return; }
     H.settled ||= now;
-    if (now - H.settled < (H.flew || window.obsstudio ? 5000 : 14000)) return;
-    H.asked = true;
+    // (the leading screen is the OBS one when there is one: another tab must not bring it down before the stream gets here)
+    if (m.warned || m.t < 62 || now - H.settled < (!Cinema.room.lead ? 90000 : H.flew || window.obsstudio ? 5000 : 14000)) return;
+    if (now - (H.asked || -1e9) < 8000) return;   // (asked again until the server has heard it)
+    H.asked = now;
     tellRoom('cataclysm-hall', '', '');
   }
   function quakeSweep(w) {
@@ -5228,7 +5260,7 @@
     const m = quakeParent()?.__quake?.now?.() || null, H = quakeHall;
     H.shift = [0, 0]; H.lead = [0, 0];
     if (!m || !m.wreck) {
-      quakeRoute(false); H.asked = H.flew = false; H.settled = 0; H.told = H.chatAt = 0; H.down = undefined; H.said.length = 0; H.drops = '';
+      quakeRoute(false); quakeCalm(true); H.asked = H.flew = false; H.settled = 0; H.told = H.chatAt = 0; H.down = undefined; H.said.length = 0; H.drops = '';
       quakeParent()?.__threeRoom?.quake?.lamps(1);
       if (H.on) {
         H.on = H.jumped = H.lights = false; H.pool = H.beamKey = H.jannyAim = null;
@@ -5248,8 +5280,8 @@
     H.on = true;
     slidesUnder(true);   // (from the first jolt on: the slides move with the wall they hang on)
     if (m.hall >= 0) quakeRoute(true);
-    else if (m.warned) for (const w of walkers.values()) if (!w.sitting && w.pos[1] > 9 && w.pos[0] < 2.9 && !w.rush) { w.rush = true; w.pace = 3.2; w.hurried = true; }   // out of there
-    if (H.blocked) for (const w of walkers.values()) if (w.hurried && w.sitting) w.hurried = w.rush = false;
+    else if (m.warned) for (const w of walkers.values()) if (!w.sitting && !w.rush && inPassage(w.pos)) { w.hurried = { pace: w.pace }; w.rush = true; w.pace = 3.2; }   // out of there
+    if (H.blocked) quakeCalm(false);
     quakeArrived(m, now);
     // most of the refugees come in while the camera is still on its way: once it has landed, some of them say it now
     if (H.settled && now - H.settled > 3500 && now > (H.chatAt || 0) && (H.told || 0) < 9) {

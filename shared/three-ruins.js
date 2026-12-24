@@ -428,7 +428,7 @@ export async function ruins({root,u,idle}){
   root.userData.citySwap=on=>{if(out)for(const r of rest)r.o.geometry=on?r.far:r.rest;};   // around each draw of City view
   // Take the loose things out of the still room, or give them back.
   function apart(on){
-    if(on===out)return;out=on;
+    if(on===out)return;out=on;pivots.marquee.visible=on;   // (it hangs in the marquee's own node, not in this group)
     if(on){
       for(const r of rest){r.o.userData.fullGeometry??=r.full;r.o.geometry=r.rest;}   // (City view and three-cut.js always work from the full one)
       for(const {g,list} of own){group.add(g);g.rotation.set(0,0,0);const home=g.userData.home??=g.position.clone();g.position.copy(home);g.updateMatrixWorld(true);for(const e of list)g.attach(e.o);}
@@ -444,7 +444,7 @@ export async function ruins({root,u,idle}){
     step(m){
       const t=m.t,wreck=m.wreck;
       group.visible=wreck;
-      apart(wreck&&t>.5);pivots.marquee.visible=out;
+      apart(wreck&&t>.5);
       if(!wreck)return;
       maskMesh.visible=pieces.visible=t>36;built.visible=t>20;
       const live=Math.min(1,m.shake),tremble=(k,a)=>a*live*Math.sin(t*k);

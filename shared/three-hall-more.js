@@ -141,7 +141,7 @@ export async function volume(kits,idle){
   const {at,size,n:[X,Y,Z]}=VOLUME,sum=new Float32Array(X*Y*Z*4),cell=size.map((s,i)=>s/VOLUME.n[i]);
   let work=0;
   for(const {kit,when} of kits)for(let t=0;t<kit.pos.length;t+=9){
-    if(!(++work&255))await idle();
+    if(!(++work&63))await idle();
     const start=when??kit.more[t+1];if(when===undefined&&!start)continue;
     const ch=start>=1000?3:start<B-.5?0:start<C-1?1:2,p=kit.pos,a=[p[t],p[t+1],p[t+2]],u=[p[t+3]-a[0],p[t+4]-a[1],p[t+5]-a[2]],v=[p[t+6]-a[0],p[t+7]-a[1],p[t+8]-a[2]];
     if(a[0]<-.25||a[1]<.02)continue;   // (what stands behind the walls throws no shadow into the room)
@@ -152,7 +152,7 @@ export async function volume(kits,idle){
   }
   // softened a little, so that no cell edge shows
   const out=new Uint8Array(sum.length),I=(x,y,z)=>(z*Y*X+y*X+x)*4;
-  for(let z=0;z<Z;z++){if(!(z&7))await idle();for(let y=0;y<Y;y++)for(let x=0;x<X;x++)for(let c=0;c<4;c++){
+  for(let z=0;z<Z;z++){await idle();for(let y=0;y<Y;y++)for(let x=0;x<X;x++)for(let c=0;c<4;c++){
     let s=Math.min(1.4,sum[I(x,y,z)+c])*2,w=2;
     for(const [i,j,k] of [[1,0,0],[-1,0,0],[0,1,0],[0,-1,0],[0,0,1],[0,0,-1]]){const a=x+i,b=y+j,d=z+k;w+=.62;if(a<0||b<0||d<0||a>=X||b>=Y||d>=Z)continue;s+=Math.min(1.4,sum[I(a,b,d)+c])*.62;}
     out[I(x,y,z)+c]=Math.min(255,Math.round(s/w*255));}}

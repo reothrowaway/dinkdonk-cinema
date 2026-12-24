@@ -384,7 +384,7 @@ export function roomPass(renderer,agx=null,lights=null){
     const {width,height}=renderer.domElement;
     let n=0,equal=true;
     const put=v=>{if(!Object.is(was[n],v)){was[n]=v;equal=false;}n++;};
-    put(width);put(height);
+    put(width);put(height);put(dusk.value);
     for(const v of values)put(v);
     for(const m of [camera.projectionMatrix,camera.matrixWorld])for(const v of m.elements)put(v);
     root.traverseVisible(o=>{
@@ -417,7 +417,7 @@ export function roomPass(renderer,agx=null,lights=null){
   function lively(root,scene,camera,stops){
     if(!moving.length)return;
     const mask=camera.layers.mask,clear=renderer.autoClear;
-    for(const o of moving){o.layers.set(LIVE);o.material.uniforms.screen.value=2**stops;}
+    for(const o of moving){o.layers.set(LIVE);o.material.uniforms.screen.value=2**stops*dusk.value;}
     camera.layers.set(LIVE);renderer.autoClear=false;
     try{renderer.setRenderTarget(null);renderer.render(scene,camera);}
     finally{camera.layers.mask=mask;renderer.autoClear=clear;for(const o of moving){o.layers.set(0);o.material.uniforms.screen.value=0;}}

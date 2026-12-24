@@ -91,7 +91,6 @@ function build(){
   quad([-1.5,.34,1.1],[-1.5,.34,2.3],[-1.5,2.3,2.3],[-1.5,2.3,1.1],[.55,.045,.035],red);quad([-1.5,.34,1.1],[.03,.34,1.1],[.03,2.3,1.1],[-1.5,2.3,1.1],[.34,.026,.022],red);quad([-1.5,.342,1.1],[.03,.342,1.1],[.03,.342,2.3],[-1.5,.342,2.3],[.22,.018,.016],red);
   // --- a fallen speaker ---
   box([2.35,.58,1.0],[.24,.30,.20],[.035,.035,.04],.7,{yaw:.5,lean:1.35,at:C+.2,base:99});
-  more(K);
 }
 
 // Lit by what is left in the room: red lamps and the picture on the screen.
@@ -116,7 +115,7 @@ const soft=(uniforms,data,fragment,name,order,blending=T.NormalBlending)=>{
 
 export async function hallRuins({root,idle}){
   const u=hallQuake,group=new T.Group();group.name='Cataclysm hall';
-  build();
+  build();await idle();more(K);await idle();
   const {kit,mask,crack,bits}=K.built;
   // the duct has a mesh of its own, and so has the speaker: both hang and swing
   K.start();const hook=duct(K),pipe=K.built.kit;
@@ -273,14 +272,17 @@ export async function hallRuins({root,idle}){
   }
   const live_=m=>Math.min(1,m.shake);let passing=false;
   root.add(group);group.updateMatrixWorld(true);
-  return {group,apart,mask:maskMesh,passing(on){passing=on;},under(on){below.value=on?1:0;pieces.visible&&=!on;},swaps:rest.map(r=>[r.o,r.rest]),
+  const live=[];group.traverse(o=>{if(o.userData.live)live.push(o);});
+  return {group,apart,live,mask:maskMesh,passing(on){passing=on;},under(on){below.value=on?1:0;pieces.visible&&=!on;},swaps:rest.map(r=>[r.o,r.rest]),
     beams(list){const n=Math.min(MAX,list.length);for(let i=0;i<n;i++){const [x,y,z,tx,ty,tz,p,w]=list[i];from.setXYZW(i,x,y,z,p);to.setXYZW(i,tx,ty,tz,w);}from.needsUpdate=to.needsUpdate=true;bg.instanceCount=n;moved.value=(moved.value+1)%1e6;},
     step(m){
       const t=m.t,wreck=m.wreck;
       group.visible=wreck;apart(wreck&&t>.5);
-      if(!wreck){bg.instanceCount=0;return;}
+      if(!wreck){   // whole again, still dark: nothing of the wreck's light may be left when the picture comes back
+        bg.instanceCount=0;hallQuake.quakeSolid.value.set(0,0,0,0);hallQuake.quakeFire.value=hallQuake.quakeMoon.value=0;hallQuake.quakeHallway.value=-1;return;
+      }
       const round=(at)=>T.MathUtils.smoothstep(t,at+.5,at+1.3);
-      hallQuake.quakeSolid.value.set(round(A),round(B),round(C),m.hall>=0?T.MathUtils.smoothstep(m.hall,.4,1.1):0);
+      hallQuake.quakeSolid.value.set(round(A),round(B),round(C),m.hall>=0&&!passing?T.MathUtils.smoothstep(m.hall,.4,1.1):0);
       hallQuake.quakeHallway.value=m.hall>=0&&!passing?Math.min(m.hall,30):-1;
       hallQuake.quakeMoon.value=T.MathUtils.smoothstep(t,B+.3,B+1.1);hallQuake.quakeFire.value=T.MathUtils.smoothstep(t,A+1.6,A+5);
       alive.value=t%3600;
