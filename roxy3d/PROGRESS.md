@@ -6928,3 +6928,15 @@ screen door 1. He saw a drawing first, then said "You can start", and picked opt
 - Shipped: main 89daf171 (backups/selfservice-24dec2026/), hosted deployed, all 1,781 files match by SHA-256, create / limit / delete tried on the live site, clubs still up; zip sha256 69e1980700a803be..., run from a fresh extraction: both rooms, 39 seated,
   no errors. 18770 was off. Not tested: the setup page with a real OBS (its OBS part is unchanged).
 - Queue 145 (more debris and dust): Astra job 143 made five drafts; waits for the owner's pick.
+
+## 24 Dec 2026 - Claude: the cataclysm's dust, draft C "Ceiling Collapse" (queue 145)
+
+- The owner picked C of Astra's five drafts. Pale plaster now settles on whatever faces up in both rooms (floors, counters, gifts, steps, seat tops, the café's open floors), grows with each jolt, and broken ceiling panels and crumbs fall into it. One scuffed
+  lane stays where people really walk (measured in the page). The restroom, the snow and the people stay clean. Repair takes it all away in the dark. How it works: `docs/cataclysm.md`, code: `shared/three-dust.js` and `powdered()` in `three-cataclysm.js`.
+- Found on the way: bare dark red footprints and brick crumbs looked like blood, so a film of dust stays on the lane and the crumbs are paler. On the flight, dust hung under the ceilings and the passage under the seats had dark squares; both fixed after Astra's last look.
+- Astra review 145 (session 01a2a9f1-2c1d-7d92-8abe-a42006327b3c): PASS WITH FIXES (lane, two panels over the floor crack), second look PASS.
+- GPU at 2560x1440, same moment with and without it: lobby 15.4 against 14.7 ms, auditorium 15.5 against 15.0 ms, still 2.6 ms once it rests. 57,000 triangles and 8 MB of texture per room, only once the event is needed. `room-wide.bin` rebuilt.
+- The wide list only loads when the picture is 1920 or 2560 wide: a test tab opened smaller says "off" and is fine.
+- New README pictures of the cataclysm.
+- Checked: the whole event with Repair, City view, the full flight, both rooms at 1x and 2x with real chat, no console errors; web tests 9 of 9. Shipped: main 3f4a9e0d (backups/dust-24dec2026/), hosted deployed, all 1,782 files match by SHA-256, clubs still up;
+  zip sha256 f809ca52aa1eec94..., run from a fresh extraction: 45 seated, event and Repair, no errors. 18770 was off: it has the new version from its next start. Not tried: OBS, 4K, a phone.
