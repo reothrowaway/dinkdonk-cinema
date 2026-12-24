@@ -6915,3 +6915,16 @@ screen door 1. He saw a drawing first, then said "You can start", and picked opt
 - Shipped: main 9be22e46 (backups/cataclysm2-24dec2026/), web tests 8 of 8, hosted deployed and all 1,778 files match by SHA-256, zip sha256 06c3b253f2b70f94..., run from a fresh extraction: both rooms, event and Repair, new arrivals sit down, no errors.
   In a new room the first guests need about 90 s to their seats, so give that check time. 18770 was off: it has the new version from its next start.
 - Open: a film is about 1 px off the wall on average while it shakes (up to 8 for a frame, differs per page load; the final wait of 80 ms is computed from recordings, not recorded). No sound. Not tried: a real film, 4K, a phone.
+
+## 24 Dec 2026 - Claude: everybody can make their own hosted cinema; cataclysm cries in bubbles, dry corridor
+
+- Queue 143 (owner: "a system where users can just create their own things [...] one or two per IP max [...] it tells them to never share it"). The hosted address alone now opens a start page (`web/start.html`): a name, **Create my cinema**, then the
+  private link (hidden until Show), a warning never to share it, and the setup page. At most 2 per address, 4 new ones a day, 300 in all; the address is stored only as a keyed hash; a room never opened in OBS goes after 7 days. A self-made
+  cinema can be deleted on its setup page. `/admin.html`: a checkbox switches it off for everybody, and each room shows its last use. Old invite links work as before.
+- `web/deploy/add-domain.sh` adds a real domain next to the sslip.io one. The README's old way (`FORCE_SETUP=1`) would have taken the three clubs on the server offline. **Open: the owner picks and registers a domain.**
+- Queue 144: what people shout in the lobby's cataclysm is a normal chat bubble now, never over a real message; a longer list with emotes, no line twice in a row. The restroom's water, duck and paper rolls stay in the restroom.
+- Checked: web tests 9 of 9 (new: limits, two clicks at once, forged addresses, IPv6, other sites, the switch, clean-up); 300 awake rooms with live chat about 1 % of one CPU core; the page flow in a browser, wide and phone. Astra review 144: PASS WITH
+  FIXES, its one point (a cry over a real message) fixed and measured by Claude (1 frame in 2,032), not looked at again by Astra.
+- Shipped: main 89daf171 (backups/selfservice-24dec2026/), hosted deployed, all 1,781 files match by SHA-256, create / limit / delete tried on the live site, clubs still up; zip sha256 69e1980700a803be..., run from a fresh extraction: both rooms, 39 seated,
+  no errors. 18770 was off. Not tested: the setup page with a real OBS (its OBS part is unchanged).
+- Queue 145 (more debris and dust): Astra job 143 made five drafts; waits for the owner's pick.

@@ -880,3 +880,11 @@ onto real walls; ripples read as ring outlines in a still - check they stay soft
 
 142. Janny cart smaller (24 Dec 2026): "also size down the janny cart overall, like 45% smaller, otherwise the emotes look way too small next to it, this is not just for the catacylsm". **DONE** 24 Dec 2026, live with 141.
     To 0.55 of today's size, always, in both rooms. Goes with it: where the janny stands and holds it, the things on it, its shadow, its parking places and paths, and the wrecked auditorium's cart.
+
+143. Hosted edition: its own domain, and rooms people make themselves (24 Dec 2026). Owner: "the main domain of the website URL [...] Can we use another one? And second, right now, if a person tries to go inside of here, it basically tells them that to get an invite. Can we make some sort of system where users can just create their own things, instead of having to request something from me, maybe they just create um, one or two per IP max, and after it's created, it gives them the URL and it tells them to never share it". Rooms: **DONE** 24 Dec 2026, live. Domain: **waits for the owner** (pick and register one, then `web/deploy/add-domain.sh`).
+
+144. Cataclysm, two fixes (24 Dec 2026). **DONE** 24 Dec 2026, live everywhere.
+    - a. Lobby and auditorium: "emotes start saying things WTF or not like this and stuff like that. Can you make it so um, they actually say this with the chat bubble, like if it was a normal message?"
+    - b. Restroom: "I do like the fact that you added water to the bathroom, but just the only thing that you should remove is don't make it spill outside of the bathroom. So just remove that and it's good."
+
+145. Cataclysm, more debris and dust (24 Dec 2026). Owner: "when there's destruction, there's a lot of debris and dust. I want more dusty looking overall area, not like smoke, but just dust over surfaces. [...] Give this to Astra, ask it to create some around 5 different image and drafts [...] and I'll pick the one that you will try to accomplish". Astra job 143 makes the drafts. **Waits for the owner's pick** before anything is built.
