@@ -4,6 +4,7 @@
 import * as T from 'three';
 import {quakeShader,quakeUniforms,LAMPS,veil,nearby} from './three-cataclysm.js';
 import {eventLight} from './three-rift.js';
+import {falls} from './three-falls.js';
 
 let seed=77;
 const rnd=()=>{seed=(seed*1664525+1013904223)>>>0;return seed/4294967296;};
@@ -82,11 +83,11 @@ function chunk(front,back,t,ground,speed,skin,core,turn){
   };
   face(...front,skin);face(...back,core.map(k=>k*.7));for(let i=0;i<4;i++){const j=(i+1)%4;face(front[i],front[j],back[j],back[i],core.map(k=>k*1.15));}
 }
-export function chunkMesh(bits,uniforms,light){
+export function chunkMesh(bits,uniforms,light,clock='quakeTime-go.x',more=''){
   const g=new T.BufferGeometry();for(const [k,a,n] of [['position',bits.pos,3],['normal',bits.nor,3],['tint',bits.col,3],['mid',bits.mid,4],['go',bits.go,4]])g.setAttribute(k,new T.Float32BufferAttribute(a,n));
-  const m=new T.Mesh(g,new T.ShaderMaterial({uniforms,side:T.DoubleSide,vertexShader:`attribute vec3 tint;attribute vec4 mid,go;uniform float quakeTime;varying vec3 site,facing,dye;
+  const m=new T.Mesh(g,new T.ShaderMaterial({uniforms,side:T.DoubleSide,vertexShader:`attribute vec3 tint;attribute vec4 mid,go;uniform float quakeTime;varying vec3 site,facing,dye;${more}
     void main(){
-      float s=quakeTime-go.x,air=sqrt(max(.02,mid.y-mid.w)/3.6),k=clamp(s,0.,air),a=k*(1.6+4.*go.z)*(go.z<.5?-1.:1.);
+      float s=${clock},air=sqrt(max(.02,mid.y-mid.w)/3.6),k=clamp(s,0.,air),a=k*(1.6+4.*go.z)*(go.z<.5?-1.:1.);
       vec3 ax=normalize(vec3(go.z-.5,.25,.8-go.z)+1e-3);float c=cos(a),d=sin(a);
       mat3 R=mat3(c)+(1.-c)*mat3(ax*ax.x,ax*ax.y,ax*ax.z)+d*mat3(0.,ax.z,-ax.y,-ax.z,0.,ax.x,ax.y,-ax.x,0.);
       vec3 p=R*position*mix(1.,.62,k/air),at=mid.xyz+vec3(go.y*k,-3.6*k*k,go.w*k);
@@ -167,7 +168,8 @@ function houses(){
 let crack={pos:[],side:[]};
 // The hall (three-hall-quake.js) builds with the same kit: a clean start, and what was built since.
 export const kitTools={set stage(v){stage=v;},start(){bits={pos:[],nor:[],col:[],mid:[],go:[]};kit={pos:[],nor:[],col:[],more:[]};mask={pos:[],at:[]};crack={pos:[],side:[]};},get built(){return {kit,mask,crack,bits};},
-  tri,quad,box,beam,hole,rubble,room,split,span,rnd,ragged};
+  tri,quad,box,beam,hole,rubble,room,split,span,rnd,ragged,
+  cut([a,b,c,d],at){mask.pos.push(...a,...b,...c,...a,...c,...d);mask.at.push(at,at,at,at,at,at);}};   // an opening without pieces
 function split(plane,normal,from,dir,length,wide,at,depth=0,edge=null){
   let [x,y]=from,a=dir;const n=Math.max(3,Math.round(length/.09)),pts=[[x,y]];
   for(let i=0;i<n;i++){a+=span(-.62,.62);a+=(dir-a)*.36;if(edge&&(x<edge[0]||x>edge[1]||y<edge[2]||y>edge[3]))break;x+=Math.cos(a)*.09;y+=Math.sin(a)*.09;pts.push([x,y]);if(depth<2&&rnd()<.12)split(plane,normal,[x,y],a+(rnd()<.5?-1:1)*span(.6,1.1),length*span(.16,.36),wide*.62,at+i*.035,depth+1,edge);}
@@ -385,7 +387,7 @@ export async function ruins({root,u,idle}){
   lines.name='Cataclysm wall cracks';lines.renderOrder=3;
   const flying=litter(uniforms),pieces=chunkMesh(bits,uniforms,quakeShader+eventLight);
   for(const o of [built,maskMesh,lines,flying])o.frustumCulled=false;
-  group.add(maskMesh,built,lines,flying,pieces);
+  group.add(maskMesh,built,lines,flying,pieces,falls({uniforms,light:quakeShader+eventLight,top:3.45,ground:(x,z)=>x>4.6&&x<12.2&&z>2.75&&z<3.5?.95:.0}));
 
   const {groups,rest}=await lift(root,idle);
   const pivots={};

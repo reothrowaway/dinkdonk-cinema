@@ -41,6 +41,12 @@ export function trickle(t) {
   for (const n of [k, k - 1]) if (n >= 0) { const at = 96 + n * 13 + hash(n * 2.3 + 11) * 9; if (t >= at) return { n, s: t - at }; }
   return null;
 }
+// where it comes down: x and z in the room's own units; in the auditorium the aisle, the front and along the walls
+export function dropAt(n, hall) {
+  const a = hash(n * 7.13 + (hall ? 40 : 0)), b = hash(n * 3.77 + 9), c = hash(n * 1.31 + 4);
+  if (!hall) return c < .3 ? [.5 + 12 * a, .35 + .5 * b] : c < .45 ? [.4 + .5 * a, .6 + 7.6 * b] : [4.2 + 8.3 * a, .7 + 7.6 * b];
+  return c < .4 ? [4.4 + 11.5 * a, .7 + 1.7 * b] : c < .7 ? [3.15 + .55 * a, 3.4 + 10 * b] : c < .85 ? [.5 + 1.2 * a, 2.6 + 11 * b] : [5 + 10 * a, 3.2 + 10.5 * b];
+}
 // "every once in a while a military helicopter zooming by really fast": the last one that came, its number, which way.
 export function flyby(t) {
   const k = Math.floor((t - 63) / 53);
@@ -81,6 +87,7 @@ export function moment(event, now) {
   const m = { t, repair: r, mended, wreck: !mended };
   const after = m.after = mended ? null : aftershock(t);
   m.trickle = mended ? null : trickle(t);
+  m.hall = !mended && event.hall && now >= event.hall ? (now - event.hall) / 1000 : -1;   // seconds since the hallway came down
   m.fly = mended || r >= 0 ? null : flyby(t);
   const off = r >= 0 ? clamp(1 - r * 1.6) : 1;
   m.power = [0, 1, 2, 3].map(i => mended ? ramp(r, TIMES.back + i * .9, TIMES.back + i * .9 + .5) * (r < TIMES.back + i * .9 + .9 && hash(Math.floor(r * 4) + i) < .35 ? .35 : 1) : Math.max(failing(t, i), revive(t, i, after) * off));
@@ -123,11 +130,11 @@ export function tremor(m, strength = 1) {
 export function clock() {
   let event = null, offset = 0;
   return {
-    set(ev) { if (Number.isFinite(ev?.now)) offset = ev.now - Date.now(); event = ev?.at ? { at: ev.at, repair: ev.repair || 0 } : null; },
+    set(ev) { if (Number.isFinite(ev?.now)) offset = ev.now - Date.now(); event = ev?.at ? { at: ev.at, repair: ev.repair || 0, hall: ev.hall || 0 } : null; },
     now: () => moment(event, Date.now() + offset),
     get event() { return event; },
     // tests: jump to a second of the event
-    jump(t, repair) { const n = Date.now() + offset; event = { at: n - t * 1000, repair: repair === undefined ? 0 : n - repair * 1000 }; },
+    jump(t, repair, hall) { const n = Date.now() + offset; event = { at: n - t * 1000, repair: repair === undefined || repair === null ? 0 : n - repair * 1000, hall: hall === undefined ? 0 : n - hall * 1000 }; },
     stop() { event = null; },
   };
 }

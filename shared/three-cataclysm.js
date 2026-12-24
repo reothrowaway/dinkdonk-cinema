@@ -11,7 +11,7 @@ export const quakeUniforms=()=>({
   quakeTime:{value:0},
   quakeBoard:{value:1},                         // the marquee's own supply
   quakeSpot:{value:new T.Vector4(0,0,1,0)},     // the helicopter's searchlight on the ground: x, z, how wide, how strong
-  quakeAfter:{value:new T.Vector4(0,1e3,0,1e3)} // the last aftershock and the last trickle from above: number, seconds since
+  quakeAfter:{value:new T.Vector4(-1,-1,-1,-1)} // the last aftershock and the last trickle from above: number, seconds since
 });
 export const LAMPS=[[2.35,2.02,.16],[6.62,1.98,.16],[10.02,1.98,.16],[12.72,2.02,.16],[.16,2.02,1.3],[.16,1.62,5.5],[3.02,1.7,6.2]];
 export const quakeShader=`
@@ -106,32 +106,91 @@ export const veil={blending:T.CustomBlending,blendSrc:T.SrcAlphaFactor,blendDst:
 export const nearby='float nearby(vec4 at,float a,float b){return projectionMatrix[3][3]>.5?1.:smoothstep(a,b,-at.z);}';
 
 // ---------- the auditorium ----------
-export const hallQuake=quakeUniforms();
+// Its own light (owner, 24 Dec 2026: "the lighting looks homogeneous and fake"): four red lamps, the picture on the screen, moonlight
+// through the hole in the side wall and small fires, all of them falling off with distance and stopped by what lies in between. For
+// that everything that has come down stands in a coarse map of the room (quakeVol, three-hall-more.js): one channel per round of
+// damage, the last one for the hallway.
+export const VOLUME={at:[-.8,.0,-.5],size:[18.4,7.0,21.8],n:[92,35,109]};
+const nothing=new T.Data3DTexture(new Uint8Array(4),1,1,1);nothing.needsUpdate=true;
+export const hallQuake={...quakeUniforms(),
+  quakeVol:{value:nothing},quakeSolid:{value:new T.Vector4()},   // how much of each round has come down
+  quakeFire:{value:0},quakeMoon:{value:0},quakeNight:{value:0},  // the fires, the hole to the outside, house lights down
+  quakeHallway:{value:-1}};                                      // seconds since the hallway came down, -1 = it stands
 export const HALL_LAMPS=[[.2,5.307,1.2],[.2,5.402,5.65],[.2,5.797,10.1],[.2,5.988,13.7]];
+export const FIRES=[[1.75,1.85,6.95],[16.35,.62,4.15],[1.95,3.95,.02],[1.75,.42,17.75]];   // (the last one in the hallway, after its collapse)
+const v3=a=>`vec3(${a.map(v=>v.toFixed(3)).join()})`,pick=(list,f)=>list.map((l,i)=>i<list.length-1?`i==${i}?${f(l)}:`:f(l)).join('');
 export const hallShader=`
- uniform float quake,quakeRed,quakeTime;
+ uniform float quake,quakeRed,quakeTime,quakeFire,quakeMoon,quakeNight,quakeHallway;
  uniform vec2 quakeHeat;
- uniform vec4 quakePower;
+ uniform vec4 quakePower,quakeSolid;
+ uniform highp sampler3D quakeVol;
  vec3 quakeDye=vec3(.3);
+ const vec3 MOON=vec3(-.640,.670,.376);   // towards it
+ float hallSolid(vec3 p){
+   vec3 q=(p-${v3(VOLUME.at)})/${v3(VOLUME.size)};
+   if(any(lessThan(q,vec3(0.)))||any(greaterThan(q,vec3(1.))))return 0.;
+   return dot(texture(quakeVol,q),quakeSolid);
+ }
+ // how much gets through from p towards a light, l = the way there
+ float hallThrough(vec3 p,vec3 l){
+   float far=min(length(l),3.4),sum=0.;vec3 d=normalize(l);
+   for(int i=0;i<6;i++)sum+=hallSolid(p+d*(far*(float(i)+.75)/6.));
+   return exp(-sum*far*.95);
+ }
+ float hallHash(vec2 p){vec3 a=fract(p.xyx*vec3(.1031,.103,.0973));a+=dot(a,a.yzx+33.33);return fract((a.x+a.y)*a.z);}
+ float hallNoise(vec2 p){vec2 i=floor(p),f=fract(p);f=f*f*(3.-2.*f);return mix(mix(hallHash(i),hallHash(i+vec2(1.,0.)),f.x),mix(hallHash(i+vec2(0.,1.)),hallHash(i+1.),f.x),f.y);}
+ // the moon shines through the hole only: follow the ray back to the wall
+ float hallMoon(vec3 p){
+   if(quakeMoon<=0.||p.x<-.05)return 0.;
+   vec3 w=p+MOON*(p.x/.640);
+   vec2 q=(vec2(w.z,w.y)-vec2(12.0,4.72))/vec2(1.22,1.52);
+   float r=length(q)+.22*(hallNoise(vec2(atan(q.y,q.x)*3.2,1.7))-.5);
+   return quakeMoon*(1.-smoothstep(.80-.02*p.x,.93+.05*p.x,r));
+ }
  vec3 hallAmbient(vec3 p,vec3 n,vec3 dye){
-   // dark, but with every material's own color; the red stays close to its lamps
-   vec3 light=vec3(.330,.245,.185)*(.46+.34*max(0.,n.y)+.30*max(0.,dot(n,vec3(.55,.35,.75))));
-   // the picture on the screen is the only white light left
-   vec3 s=vec3(clamp(p.x,5.,13.8),clamp(p.y,1.4,6.2),0.)-p;float r=dot(s,s);
-   if(p.z<15.)light+=vec3(.21,.23,.275)*max(.16,dot(n,normalize(s+vec3(0.,0.,-.001))))/(1.+.085*r);
-   vec3 sum=vec3(0.);
-   for(int i=0;i<4;i++){
-     vec3 at=i==0?vec3(.55,5.307,1.2):i==1?vec3(.55,5.402,5.65):i==2?vec3(.55,5.797,10.1):vec3(.55,5.988,13.7),d=at-p;
-     d.y=sign(d.y)*max(0.,abs(d.y)-.4);
-     float q=dot(d,d);sum+=(.35+.65*max(0.,dot(n,normalize(d+1e-4))))*(1.25/(1.+3.3*q)+.075/(1.+.07*q));
+   vec3 o=p+n*.14;
+   float near=hallSolid(p+n*.17),mid=hallSolid(p+n*.42),wide=hallSolid(p+n*.85+vec3(0.,.25,0.));
+   float open=mix(1.,.16,clamp(near*.62+mid*.42+wide*.30,0.,1.));   // under and between things it is dark
+   float up=max(0.,n.y),lit=1.-.86*quakeNight;
+   // what the dust in the air spreads about: little, more from above
+   vec3 light=vec3(.165,.112,.098)*(.42+.40*up+.18*max(0.,dot(n,vec3(.55,.35,.75))))*open*mix(1.,.30,quakeNight);
+   // the picture on the screen is the largest light there is
+   if(p.z<15.){
+     vec3 s=vec3(clamp(p.x,5.6,13.2),clamp(p.y,1.6,5.4),0.)-p;float r=dot(s,s),k=max(0.,dot(n,normalize(s+vec3(0.,0.,-.001)))*.86+.14)*1.9/(1.8+.20*r);
+     light+=vec3(.40,.44,.53)*k*(k>.02?hallThrough(o,s):1.);
    }
-   if(p.z>14.93){float a=min(abs(p.z-17.2),abs(p.z-19.3));sum=vec3(.18+.85*exp(-1.5*a*a-1.2*(p.y-1.8)*(p.y-1.8))+.30*exp(-.9*a*a)*step(p.y,.05));}
-   vec2 door=vec2(p.z-1.65,p.y-2.1);sum+=.5*exp(-1.6*dot(door,door))*exp(-1.4*p.x)*step(p.z,14.9);
-   light+=quakeRed*(sum*vec3(1.45,.095,.062)+vec3(.022,.003,.003));
+   // red lamps: a hot pool on the wall, and beams that end where something stands in the way
+   vec3 red=vec3(0.);
+   if(p.z<14.94){
+     for(int i=0;i<4;i++){
+       vec3 at=${pick([[.55,5.307,1.2],[.55,5.402,5.65],[.55,5.797,10.1],[.55,5.988,13.7]],v3)},d=at-p;
+       vec3 dd=d;dd.y=sign(d.y)*max(0.,abs(d.y)-.4);
+       float q=dot(dd,dd),face=max(0.,dot(n,normalize(d+1e-4))*.90+.10),k=face*(1.9/(1.+3.0*q)+.55/(1.+.10*q));
+       if(k>.035)k*=hallThrough(o,d);
+       red+=k;
+     }
+   }else{float a=min(abs(p.z-17.2),abs(p.z-19.3));float down=smoothstep(0.,.5,quakeHallway);a=mix(a,abs(p.z-19.3),down);   // (one lamp is left of the two)
+     red=vec3(mix(.12,.05,down)+.95*exp(-1.5*a*a-1.2*(p.y-1.8)*(p.y-1.8))+.30*exp(-.9*a*a)*step(p.y,.05)+down*.38/(1.+.9*a*a))*mix(1.,.35+.65*open,down);
+     if(down>.5&&a<4.)red*=hallThrough(o,vec3(.5,1.8,19.3)-p);}
+   vec2 door=vec2(p.z-1.65,p.y-2.1);red+=.55*exp(-1.6*dot(door,door))*exp(-1.4*p.x)*step(p.z,14.9);
+   light+=quakeRed*(red*vec3(1.30,.080,.050)*(.35+.65*open)+vec3(.010,.0015,.0015));
+   // the moon
+   float m=hallMoon(p);
+   if(m>0.){float k=max(0.,dot(n,MOON)*.85+.15);if(k>.01)light+=vec3(.52,.74,1.22)*m*k*hallThrough(o,MOON*3.);}
+   if(quakeMoon>0.){vec3 d=vec3(1.9,2.0,11.0)-p;light+=vec3(.045,.065,.110)*quakeMoon*(.4+.6*max(0.,dot(n,normalize(d))))/(1.+.30*dot(d,d))*open;}   // and what the lit rubble gives back
+   // the fires
+   if(quakeFire>0.)for(int i=0;i<${FIRES.length};i++){
+     vec3 d=${pick(FIRES.map(([x,y,z])=>[x,y+.28,z]),v3)}-p;float q=dot(d,d);if(q>30.)continue;
+     float f=float(i);if(i==3&&quakeHallway<2.)continue;
+     float wave=.80+.12*sin(quakeTime*7.3+f*2.)+.08*sin(quakeTime*12.7+f*5.)+.06*sin(quakeTime*3.1+f);
+     float k=max(0.,dot(n,normalize(d))*.75+.25)*wave*(i==3?smoothstep(2.,5.,quakeHallway):1.)*(1.5/(1.+3.6*q)+.10/(1.+.35*q));if(k>.05)k*=hallThrough(o,d);
+     light+=quakeFire*vec3(1.75,.62,.13)*k;
+   }
    return dye*light;
  }
  vec3 hallLight(vec3 lit,vec3 dye,vec3 p){
    vec3 n=cross(dFdx(p),dFdy(p));n=dot(n,n)>1.e-16?normalize(n):vec3(0.,1.,0.);
+   if(dot(n,vec3(.6124,.5,.6124))<0.)n=-n;
    float mains=quakePower.y;
    return lit*mains+hallAmbient(p,n,min(max(dye,lit*.2),vec3(.8)))*(1.-.75*mains);
  }
@@ -274,7 +333,9 @@ export function cataclysm({lobbyRoot,lights,warm,hall,renderer}){
       u.quakeHeat.value.set(m.heat,-1.9+2*m.lava);
       u.quakeTime.value=m.mended?0:m.t;   // (repaired: the snow lies whole again before the lights are back)
       u.quakeBoard.value=m.board;
-      u.quakeAfter.value.set(m.after?.n??0,Math.min(m.after?.s??1e3,60),m.trickle?.n??0,Math.min(m.trickle?.s??1e3,60));
+      // (nothing falls longer than five seconds; then the numbers stand still, so that the parked auditorium can rest)
+      if(m.after||m.trickle)u.quakeAfter.value.set(m.after?.n??-1,Math.min(m.after?.s??-1,5),m.trickle?.n??-1,Math.min(m.trickle?.s??-1,5));else u.quakeAfter.value.set(-1,-1,-1,-1);
+      hallQuake.quakeAfter.value.copy(u.quakeAfter.value);
       for(const [mat,color] of plain)mat.color.copy(color).multiplyScalar(.05+.95*m.power[3]);
     }
   };

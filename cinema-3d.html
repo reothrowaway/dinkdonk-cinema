@@ -922,10 +922,10 @@
     sync();
   }
   // The cataclysm (queue 140): the server's clock, the same moment on every screen (shared/cataclysm.js)
-  let quake = null, quakeNow = null, quakeSaid = null, tremor = null;
+  let quake = null, quakeNow = null, quakeSaid = null, tremor = null, dropAt = null;
   let QUAKE_SHAKE = Math.min(1.5, Math.max(0, q.has('quakeshake') ? Number(q.get('quakeshake')) || 0 : 1));
   let quakeWas = false, quakePanicking = false, quakeShift = [0, 0];
-  import('./shared/cataclysm.js').then(m => { quake = window.__quake = m.clock(); tremor = window.__quakeTremor = m.tremor; quake.set(quakeSaid); }).catch(e => console.error('[cataclysm]', e));
+  import('./shared/cataclysm.js').then(m => { quake = window.__quake = m.clock(); tremor = window.__quakeTremor = m.tremor; dropAt = window.__quakeDropAt = m.dropAt; quake.set(quakeSaid); }).catch(e => console.error('[cataclysm]', e));
   window.__quakeCrowd = () => [...figures].filter(w => !w.staff && !w.jan && w.emName).map(w => w.emName);
   const quakeSet = ev => { quakeSaid = ev; quake?.set(ev); };
   const drawActors = [];
@@ -9334,6 +9334,27 @@ void main() {
       }
     }
   }
+  // Dust trickles down over somebody: they look up and step aside.
+  let quakeDrop = '';
+  function stepQuakeDrops(m) {
+    for (const [ev, shock] of [[m.trickle, 0], [m.after, 1]]) {
+      const id = ev && `${shock}:${ev.n}`;
+      if (!ev || ev.s > 1.2 || quakeDrop.includes(id + ';')) continue;
+      quakeDrop = (quakeDrop + id + ';').slice(-60);
+      const spots = Array.from({ length: shock ? 6 : 1 }, (_, i) => dropAt?.(shock ? 200 + (ev.n % 16) * 6 + i : ev.n % 48, false)).filter(Boolean);
+      for (const w of figures) {
+        if (w.removing || w.entering || w.gone || w.staff || w.jan || w.alpha < 0.9 || w.v > 8.9) continue;
+        const at = spots.find((s) => Math.hypot(s[0] - w.u, s[1] - w.v) < 0.75);
+        if (shock && !at && nickRoll(w, 300 + ev.n) < 0.4) { w.bounce = 1; continue; }   // (the others only jump)
+        if (!at) continue;
+        w.bounce = 1;
+        const d = Math.hypot(w.u - at[0], w.v - at[1]) || 1, to = [clamp(w.u + (w.u - at[0]) / d * 0.6 + 0.05, 0.5, 12.5), clamp(w.v + (w.v - at[1]) / d * 0.5, 0.6, 8.5)];
+        if (!w.plan.length || w.plan[0].wait || w.plan[0].until) if (!quakeUnder(...to) && !quakeSolid(...to)) w.plan.unshift({ to }, { wait: 0.8 });
+      }
+    }
+  }
+  // furniture nobody steps into: the snack bar, the ticket desk, the wall of the restroom
+  const quakeSolid = (u, v) => (u > 4.5 && u < 12.3 && v > 2.6 && v < 5.1) || (u < 4.6 && v > 3.1);
   function stepQuake(dt) {
     const m = quakeNow;
     if (!m) {   // (also straight out of the panic: a tab that slept through the repair)
@@ -9358,7 +9379,7 @@ void main() {
       w.plan = quakePlan(w, m.t);
     }
     if (quakePanicking && !panic) quakeRelease();
-    if (m.wreck) quakeDodge(m);
+    if (m.wreck) { quakeDodge(m); stepQuakeDrops(m); }
     quakePanicking = panic;
     // the letters on the marquee hang as crooked as it does: stage px -> its front (v = 10.155) -> turned -> stage px
     const board = m.wreck && threeWorld?.quake?.wreck?.board, M = board?.visible && (board.updateMatrix(), board.matrix.elements);
