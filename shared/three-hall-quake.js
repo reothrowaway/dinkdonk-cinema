@@ -5,6 +5,7 @@ import {hallQuake,hallAfter,hallShader,toScreen,veil,nearby,FIRES} from './three
 import {kitTools as K,lift,ease,settle,topple,chunkMesh} from './three-ruins.js';
 import {more,duct,volume,outside} from './three-hall-more.js';
 import {falls} from './three-falls.js';
+import {panels} from './three-dust.js';
 
 const {box,beam,hole,rubble,split,span,rnd,quad,tri}=K;
 const BRICK=[.20,.085,.055],PLASTER=[.46,.41,.35],WOOD=[.25,.155,.085],STEEL=[.25,.27,.30],WOOL=[.50,.33,.065],VELVET=[.34,.012,.018],GREEN=[.055,.17,.048];
@@ -115,6 +116,7 @@ const soft=(uniforms,data,fragment,name,order,blending=T.NormalBlending)=>{
   m.name='Cataclysm '+name;m.frustumCulled=false;m.renderOrder=order;return m;
 };
 
+const HALLWAY_PANELS=[[.95,.02,19.9,.34],[1.95,.02,20.3,.26],[1.3,.02,21.1,.38],[2.1,.02,21.6,.24],[.8,.02,21.9,.22],[1.6,.02,22.6,.30],[1.0,.02,23.3,.24]].map((p,i)=>[...p,1000.3+i*.13]);
 export async function hallRuins({root,lobbyRoot,idle}){
   const u=hallQuake,group=new T.Group();group.name='Cataclysm hall';
   build();await idle();more(K);await idle();
@@ -137,6 +139,7 @@ export async function hallRuins({root,lobbyRoot,idle}){
     fragmentShader:`${light}uniform float below;varying vec3 site,facing,dye;varying float sky;
       void main(){tube(site);if(below>0.&&site.z<14.2&&(site.x<3.1&&site.z>4.6&&site.y>.62&&site.y<3.||site.y<.45&&site.z>3.1&&site.z<4.4||site.y<.62&&site.x>3.9&&site.z>3.4))discard;   // (from down in the tunnel the crack would show through the steps)
         vec3 n=normalize(facing);float g=qn(site*vec3(23.,27.,23.)),big=qn(site*5.1);vec3 c=dye*(.66+.62*g)*(.8+.35*big);
+        if(sky<=1.&&site.y<6.){quakeDusty=1.6;powdered(site,n,c);}
         vec3 rgb;
         if(sky>2.){   // outside: a moonlit roof under its snow, darker the further away
           float drift=.55*qn(site*vec3(1.3,1.,1.3))+.30*qn(site*vec3(3.7,1.,3.7))+.15*g;rgb=c*vec3(.62,.80,1.20)*(.22+.55*max(0.,n.y))*(.55+.75*drift)*exp(-max(0.,-site.x-1.)*.10);
@@ -258,7 +261,7 @@ export async function hallRuins({root,lobbyRoot,idle}){
       gl_FragColor=vec4((vec3(.46,.52,.60)*across*along*dusty*1.25+vec3(3.6,3.8,4.)*core*across)*power,0.);}`}));
   beams.name='Cataclysm phone beams';beams.renderOrder=9;
   for(const o of [built,maskMesh,lines,torn,dust,beams])o.frustumCulled=false;
-  group.add(maskMesh,built,beyond,pieces,cloth,lines,torn,dust,beams,air,speaker,wisps,shaft,crumbling);
+  group.add(maskMesh,built,beyond,pieces,cloth,lines,torn,dust,beams,air,speaker,wisps,shaft,crumbling,panels('hall',{uniforms:u,light,since,extra:HALLWAY_PANELS}));
 
   // the hall's loose things
   const seat=x=>[x-.40,x+.40,.60,1.75,2.98,3.6],parts=/^Seats|Static\/mesh_0_[16]\//;

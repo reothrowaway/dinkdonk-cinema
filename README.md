@@ -152,7 +152,7 @@ The rooms are meant to feel alive, the way a real cinema does:
 roofs, the street splits open and swallows the cars, the lights fail section by section, and lava rises to the curb.
 Both rooms run on one clock, so it hits everywhere at the same second.
 
-<img src="docs/images/cataclysm-lobby.jpg" alt="The lobby after the earthquake: lava in the broken street, red emergency light, collapsed roofs, a burst pipe in the restroom, a crooked marquee that still works, and a military helicopter racing past with its searchlight on the crowd." width="100%">
+<img src="docs/images/cataclysm-lobby.jpg" alt="The lobby after the earthquake: lava in the broken street, red emergency light, collapsed roofs, pale plaster dust and broken ceiling panels on everything, a burst pipe in the restroom, and a crooked marquee that still works." width="100%">
 <sub>The lobby a minute in. The marquee hangs crooked but keeps its job. There is a rubber duck in the restroom.</sub>
 
 <table>
@@ -167,6 +167,8 @@ Both rooms run on one clock, so it hits everywhere at the same second.
 
 - **People react.** They run, shout, flee into the auditorium and hold up their phone lights.
 - **The hallway comes down** soon after the camera has flown through it. From then on, everybody uses the emergency exit.
+- **Dust settles on everything.** Plaster and broken ceiling panels cover floors, counters and seats, except where
+  people keep walking.
 - **It isn't over when it's over.** Aftershocks, falling dust, lights that try to come back, and a helicopter
   that is in a hurry.
 - **House lights down** means real darkness now.

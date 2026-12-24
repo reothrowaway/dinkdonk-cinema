@@ -5,6 +5,7 @@ import * as T from 'three';
 import {quakeShader,quakeUniforms,LAMPS,veil,nearby} from './three-cataclysm.js';
 import {eventLight} from './three-rift.js';
 import {falls} from './three-falls.js';
+import {panels} from './three-dust.js';
 
 let seed=77;
 const rnd=()=>{seed=(seed*1664525+1013904223)>>>0;return seed/4294967296;};
@@ -224,7 +225,7 @@ function litter(uniforms){
       if(look.y==2.&&s<air)at.y+=.9*s*(1.-k);
       at.y=max(at.y,fall.z)+look.x*(look.y==0.?.25:.5)*step(air,s);
       site=at+p;round_=p/max(1e-4,length(p));soft=look.y==0.?1.:0.;
-      tone=look.y==0.?vec3(.70,.74,.82)*(.8+.3*look.z):look.y==1.?mix(vec3(.42,.37,.31),vec3(.24,.10,.07),step(.6,look.z)):vec3(.72,.60,.36)*(.8+.3*look.z);
+      tone=look.y==0.?vec3(.70,.74,.82)*(.8+.3*look.z):look.y==1.?mix(vec3(.42,.37,.31),vec3(.36,.27,.21),step(.6,look.z)):vec3(.72,.60,.36)*(.8+.3*look.z);
       gl_Position=s<0.?vec4(2.,2.,2.,1.):projectionMatrix*modelViewMatrix*vec4(site,1.);
     }`,fragmentShader:`${quakeShader}${eventLight}varying vec3 site,tone,round_;varying float soft;
     void main(){vec3 n=normalize(cross(dFdx(site),dFdy(site)));if(soft>.5)n=normalize(mix(n,normalize(round_),.8));bool house=site.x>0.&&site.x<13.&&site.z>0.&&site.z<9.&&site.y<3.4;
@@ -353,6 +354,9 @@ export const topple=(t,at,time=1.1)=>{const s=(t-at)/time;if(s<=0)return 0;if(s<
 
 export const flight=t=>{const s=Math.max(0,t-19.6);return [-(26*s+30*s*s),-(6*s+44*s*s)];};   // how far the sleigh has flown, stage px
 
+// panels in the torn-open rooms of the café's house and the one behind it
+const CAFE=[[-2.55,2.23,7.75,.36],[-1.55,2.23,7.2,.30],[-.85,2.23,8.35,.24],[-2.0,2.23,8.35,.26],[-3.6,2.03,4.0,.40],[-2.2,2.03,3.6,.34],[-1.55,2.03,5.0,.38],[-3.9,2.03,5.5,.34],[-2.7,2.03,5.9,.30],[-1.1,2.03,5.95,.24],[-1.05,1.18,8.0,.20],[-2.3,1.18,8.2,.24],
+  [-3.4,2.13,.9,.36],[-1.9,2.13,-.6,.38],[-3.0,2.13,-1.2,.32],[-2.2,2.13,1.5,.30],[-3.8,2.13,-2.7,.34],[-2.2,2.13,-2.5,.28]].map((p,i)=>[...p,(i<12?36.9:41.9)+i%4*.2]);
 export async function ruins({root,u,idle}){
   const uniforms=shared(u),group=new T.Group();group.name='Cataclysm ruins';
   houses();cracksAll();
@@ -365,6 +369,7 @@ export async function ruins({root,u,idle}){
       void main(){
         vec3 n=normalize(facing);float g=qf(site*vec3(17.,19.,17.)),big=qn(site*4.3);
         vec3 c=dye*(.62+.72*g)*(.8+.35*big);
+        quakeDusty=1.92;float dusty=powdered(site,n,c);
         // these rooms have no light of their own: the sky through the hole, dust, and the rift's glow from the street
         float moon=max(0.,dot(n,vec3(-.46,.72,.52)));
         vec3 rgb=c*(vec3(.20,.265,.42)*(.20+.30*max(0.,n.y)+1.05*moon)*sky*1.45+vec3(.026,.028,.042));
@@ -372,7 +377,7 @@ export async function ruins({root,u,idle}){
         rgb+=c*vec3(.95,.17,.014)*quakeHeat.x*street*exp(-max(0.,site.y)*.42)*(.3+.7*max(0.,n.z))*mix(.32,.95,clamp((quakeHeat.y+2.)*.5,0.,1.));
         // snow finds its way in
         float up=smoothstep(.72,.95,n.y)*smoothstep(.52,.72,qn(site*vec3(3.1,1.,3.1)+7.)+.18*sky)*step(.55,sky);
-        rgb=mix(rgb,vec3(.034,.053,.108)*(.7+.5*g),up*.8);
+        rgb=mix(rgb,vec3(.034,.053,.108)*(.7+.5*g),up*.8*(1.-.75*dusty));
         gl_FragColor=vec4(rgb,1.);
       }`}));
   built.name='Cataclysm houses';
@@ -387,7 +392,7 @@ export async function ruins({root,u,idle}){
   lines.name='Cataclysm wall cracks';lines.renderOrder=3;
   const flying=litter(uniforms),pieces=chunkMesh(bits,uniforms,quakeShader+eventLight);
   for(const o of [built,maskMesh,lines,flying])o.frustumCulled=false;
-  group.add(maskMesh,built,lines,flying,pieces,falls({uniforms,light:quakeShader+eventLight,top:3.45,ground:(x,z)=>x>4.6&&x<12.2&&z>2.75&&z<3.5?.95:.0}));
+  group.add(maskMesh,built,lines,flying,pieces,panels('lobby',{uniforms,light:quakeShader+eventLight,extra:CAFE}),falls({uniforms,light:quakeShader+eventLight,top:3.45,ground:(x,z)=>x>4.6&&x<12.2&&z>2.75&&z<3.5?.95:.0}));
 
   const {groups,rest}=await lift(root,idle);
   const pivots={};
