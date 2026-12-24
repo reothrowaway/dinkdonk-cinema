@@ -48,7 +48,7 @@ function cinemaFilters(initial) {
 // which chatters wear their name (owner, 7 Dec 2026, from a chatter's suggestion): names that would overlap take turns
 const names = (def) => pick('names', 'Name tags', [['always', 'Everyone (overlapping names take turns)'], ['recent', 'Only right after arriving or chatting'],
   ['off', 'Off (only jannies and the followed chatter)']], def, 'People');
-const QUAKE_SHAKE = { ...num('quakeshake', 'Cataclysm: how hard it shakes', 0, 1.5, 0.05, 1, 'Director', '1 = normal, 0 = the picture stays still'), card: 'events' };
+const QUAKE_SHAKE = num('quakeshake', 'Cataclysm: how hard it shakes', 0, 1.5, 0.05, 1, 'Director', '1 = normal, 0 = the picture stays still');
 const TIMED_EVENTS = { ...bool('timedEvents', 'Timed events', true, 'Director'), card: 'events' };
 // the page's frame rate cap (owner, 15 Dec 2026: "a default 30fps cap, just like the anything else scene", 60 and
 // uncapped on the panel; "global, on the top like the ones to empty the rooms"): one choice in the panel's top bar,

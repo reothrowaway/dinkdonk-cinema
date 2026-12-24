@@ -17,7 +17,8 @@ at the right second. The times are in `TIMES` and `JOLTS`.
 | 30-31 | dark, then the red emergency lamps, the TV alert | the same |
 | 36-50 | café, roofs, houses and sign break, windows fall, nutcracker and tree topple | the wall bursts, seats break, the curtain and the tree fall |
 | 40-75 | some flee into the auditorium | they come in through the exit and stand at the front with phone lights |
-| 52-92 | the lava rises to the curb | |
+| 52-74 | the lava rises to the curb | |
+| 92 | the shaking ends, the wreck stays until Repair | the same |
 | Repair | the power dies, everything is put back in the dark after 1.5 s, the lights return by section until 7 s | the same |
 
 ## Files
@@ -35,12 +36,12 @@ at the right second. The times are in `TIMES` and `JOLTS`.
 Everything is built once, after the page has loaded and the event is first needed (`quake.make()`). With no event the uniform `quake` is 0, the parts are hidden and
 the original geometry is in place. Holes are stencil masks (bit 1 street, bit 2 buildings).
 
-**While it is on:** the lobby's camera stays wide until second 96, timed events wait, no bus comes and arrivals use the right side only (the bus stop lies across the sidewalk on the left). Nobody gets hit: people run out from under
+**While it is on:** the lobby's camera stays wide until second 96, timed events wait, no bus comes and arrivals use the right side only (the bus stop lies across the sidewalk on the left), except between seconds 8 and 29, when some still run in from the left. Nobody gets hit: people run out from under
 whatever is about to fall (`QUAKE_FALLS` in `cinema-3d.html`), the courier's scooter escapes at the first jolt, every other vehicle is empty. City view and the flight show the wreck, filters and all three kinds of snow work.
 
 **For the picture:** `dusk` darkens everything during Repair, `holes` gives the room's picture a stencil buffer only while the event runs, `veil` is the blending for see-through parts (the picture's alpha belongs to the bloom and the flight).
 Test read-outs: `__quake.now()`, `__quakePeople()`, `__threeRoom.quake.make()`.
 
-**Setting:** Scene settings → Director, `quakeshake` (0-1.5) is the strength of the picture's shake. **Tests:** `window.__quake.jump(t)`, `jump(t, r)` (r = seconds after
+**Setting:** Scene settings → Director, `quakeshake` (0-1.5, each room on its own) is the strength of the picture's shake. **Tests:** `window.__quake.jump(t)`, `jump(t, r)` (r = seconds after
 Repair), `stop()`. After a change to a room's model or shader text rebuild `room-cut.bin`, then `room-wide.bin` ([performance](workflows/performance.md)).
 No real alert tones (47 CFR 11.45), nobody gets hurt, no flicker above three a second.

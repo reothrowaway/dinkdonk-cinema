@@ -173,10 +173,12 @@ export function cataclysm({lobbyRoot,lights,warm,hall}){
   };
   const banks=[];
   let making=null;
+  // A part that can't be fetched (server restarting, connection lost) is asked for again until it comes.
+  const load=async part=>{for(;;)try{return await part();}catch(e){console.warn('[cataclysm] trying again',e);await new Promise(n=>setTimeout(n,3000));}};
   // Built once, the first time an event is due.
   function make(){
     return making??=(async()=>{
-      const {rift:create}=await import('./three-rift.js');
+      const {rift:create}=await load(()=>import('./three-rift.js'));
       let from=performance.now();
       const idle=async()=>{if(performance.now()-from<5)return;await new Promise(n=>requestAnimationFrame(n));from=performance.now();};
       const r=await create(u,idle),ground=[];
@@ -190,14 +192,14 @@ export function cataclysm({lobbyRoot,lights,warm,hall}){
           const g=new T.BufferGeometry();for(const [k,a] of Object.entries(o.geometry.attributes))g.setAttribute(k,a);g.setIndex(new T.BufferAttribute(new Uint32Array(keep),1));banks.push({o,whole:o.geometry,broken:g});await idle();}
       }
       r.group.visible=false;
-      const {embers}=await import('./three-embers.js'),a=embers(u);
+      const {embers}=await load(()=>import('./three-embers.js')),a=embers(u);
       r.group.add(a.group);
       const street=r.step;r.step=m=>{street(m);a.step(m);};
       lobbyRoot.add(r.group);
       await warm(r.group,banks.map(b=>[b.o,b.broken]));
       rift=r;
       // The rest takes longer: thousands of triangles are looked through, a little each frame.
-      const {ruins}=await import('./three-ruins.js');
+      const {ruins}=await load(()=>import('./three-ruins.js'));
       const w=await ruins({root:lobbyRoot,u,idle});
       w.group.visible=false;
       for(const o of w.lane)holed(o,1);
@@ -209,7 +211,7 @@ export function cataclysm({lobbyRoot,lights,warm,hall}){
       // The auditorium, once it has its own materials.
       let aud;
       while(!(aud=hall?.()))await new Promise(n=>setTimeout(n,300));
-      const {hallRuins}=await import('./three-hall-quake.js');
+      const {hallRuins}=await load(()=>import('./three-hall-quake.js'));
       const h=await hallRuins({root:aud,idle});
       h.group.visible=false;
       aud.traverse(o=>{if(o.isMesh&&!/^Cataclysm/.test(o.name)&&o.name!=='Screen')holed(o,2);});

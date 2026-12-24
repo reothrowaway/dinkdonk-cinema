@@ -798,7 +798,7 @@
     // only, owner's rule: shared/room.js chooseSeat), so "seated" says so; it read like a bug (audit 15 Nov 2026, F17)
     const div = (className, text = '', ...kids) => { const d = Object.assign(document.createElement('div'), { className, textContent: text }); d.append(...kids); return d; };
     const stat = (label, value, ...notes) => div('stat', '', div('stat-l', label), div('stat-v', value), ...notes.map((t) => div('stat-s', t)));
-    showQuake(r.cataclysm);
+    showQuake(r.cataclysm, serverTime);
     $('roomstate').replaceChildren(
       div('stats', '', stat('Lobby', String(r.lobby.people), r.lobby.people === 1 ? 'person' : 'people'),
         stat('Auditorium', `${a.seated}/${a.seats}`, 'seats assigned (front row: Yee only)', `${a.waiting} waiting outside`, ...(a.held ? [`${a.held} held for re-entry`] : []))),
@@ -886,13 +886,14 @@
     },
   };
   // The cataclysm runs from the server's clock, in both rooms at once (shared/cataclysm.js)
-  function showQuake(c) {
-    const t = c?.at ? (Date.now() - c.at) / 1000 : -1, mending = !!c?.repair;
+  function showQuake(c, now = Date.now()) {   // (now = the server's time: this PC's clock may be off)
+    if (c === undefined) { $('quake-go').disabled = $('quake-fix').disabled = true; $('quake-state').textContent = 'The server has to be restarted once before this works.'; return; }
+    const t = c?.at ? (now - c.at) / 1000 : -1, mending = !!c?.repair;
     $('quake-go').disabled = !!c; $('quake-fix').disabled = !c || mending;
     $('quake-state').textContent = !c ? 'Everything is in one piece.' : mending ? 'Repairing…' : t < 8 ? 'It begins…' : t < 92 ? `Running, ${Math.round(t)} s` : 'Wrecked. Repair puts everything back.';
   }
   const quakeCmd = async (on) => {
-    try { await fetch('/ctl/cmd', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ page: 'lobby', cmd: 'cataclysm', on }), signal: AbortSignal.timeout(3500) }); }
+    try { const res = await fetch('/ctl/cmd', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ page: 'lobby', cmd: 'cataclysm', on }), signal: AbortSignal.timeout(3500) }); if (!res.ok) throw new Error(); }
     catch { $('quake-state').textContent = 'The server did not answer. Try again.'; return; }
     showQuake(on ? { at: Date.now() } : { at: Date.now() - 1e5, repair: Date.now() });
   };

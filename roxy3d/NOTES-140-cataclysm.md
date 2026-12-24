@@ -437,7 +437,7 @@ STATUS 140c · Nine round 3 concepts ready for owner review. No implementation o
 
 ## The build, night of 23-24 Dec 2026 (Claude)
 
-How it works and which file does what: [docs/cataclysm.md](../docs/cataclysm.md). Nothing is live; branch `event/cataclysm`.
+How it works and which file does what: [docs/cataclysm.md](../docs/cataclysm.md). Live since 24 Dec 2026.
 
 - **Look, against round 3:** dark and crisp instead of all red (red only pools at the lamps, brick, tile, plaster and emotes keep their colors), snow stays on flat roofs and goes along the eaves, crusted lava with thin seams,
   walls and roofs break out chunk by chunk, front windows crack at the second jolt and fall, crooked posters, the taxi rests on a ledge and slips with every jolt, the torn curtain leaves its rail hook by hook, tree and wreath stand fall together.
@@ -453,4 +453,6 @@ How it works and which file does what: [docs/cataclysm.md](../docs/cataclysm.md)
   in the dark of Repair, people take places a face apart. All done, no fourth round (three at most).
 - **Nobody gets hurt, checked:** people run out from under the bus stop roof, the nutcracker and the tree in time (counted over several runs), the courier's scooter drives off at the first jolt, the bus is empty from the first jolt on, every vehicle that is
   left goes in (one could stay standing at the curb before).
-- **Seen working:** Blizzard, three filters, City view, the flight in, a reload in the middle, Repair after three seconds. **Not tried:** OBS itself, 4K, sound (there is none), the hosted edition, a real film on the screen, a phone.
+- **Seen working:** Blizzard, three filters, City view, the flight in, a reload in the middle, Repair after three seconds. **Not tried:** OBS itself, 4K, sound (there is none), a real film on the screen, a phone.
+- **Before shipping, 24 Dec:** the hosted build run with two rooms: the event stays in its own room, a late screen joins at the right second, a server restart in the middle carries on. Fixed then: the shake setting was missing from the panel,
+  the panel's text follows the server's clock and a refused command says so, a part that can't be fetched is asked for again.
