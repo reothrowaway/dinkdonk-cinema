@@ -839,3 +839,44 @@ onto real walls; ripples read as ring outlines in a still - check they stay soft
     `cataclysm140/IDEA.md`). First our expansion and ImageGen concepts, labelled, for the owner to criticize. Astra job 140, branch event/cataclysm.
     STATUS 24 Dec 2026 (Claude): built over night after the owner's "let's keep going" and his order of 23 Dec (passes, then performance). Reviewed (Astra 140d-f, three code reviews), documented in
     `docs/cataclysm.md`, pictures in `cataclysm140/result/` (local only). Owner 24 Dec 2026: "Ship it everywhere". **DONE 24 Dec 2026.** It has no sound.
+
+141. Cataclysm, fixes after the owner's look at the live version (24 Dec 2026). Owner: "you can start, take your time, verify and re verify, take astras opinion too as always". **IN PROGRESS** (Claude, branch event/cataclysm-2).
+    - a. Lobby, marquee: "you could also make the marquee still be functional but kinda crooked and almost about to fall". (The showtimes sign over the entrance: still lit and changing, hanging askew.)
+    - b. Lobby, DINK DONK sign: "the dinkdonk sign is not lit up but the animation of the emote there still works which shouldnt". The emote on the dead sign stands still and dark too.
+    - c. Lobby lights: "every once in a while the lobby lights kinda flicker but never come back". While it stays wrecked, until Repair.
+    - d. DINK DONK sign: "also the same with the sign". It tries to come on now and then and dies again; its emote only with it.
+    - e. Lobby, aftershocks: "The lobby, after the cataclysm settles, should also shake every once in a while". From second 92 until Repair; follows the shake setting (`quakeshake`).
+    - f. Lobby, bathroom: "also add something to the bathroom, this you have free range, it could be destoyed, it could be flooded, some of the pipes burst, whatever, be inventive".
+      First idea (Claude, not decided): a pipe bursts in the wall and sprays, tiles drop off, a stall door hangs from one hinge, toilets shoot up like geysers one after another, the floor floods and the water runs out under the door
+      into the lobby with toilet paper and a rubber duck floating on it. Whoever is in a stall runs out. An aftershock (e) sets the geysers off again. In Repair the water drains in the dark. Clean water only.
+    - g. Lobby, helicopter: "every once in a while a military helicopter zooming by really fast, with lots of motion blur". New 3D model (photo research first, design.md).
+      Idea (Claude, not decided): low over the roofs, its downwash whips up snow, smoke and embers, a searchlight sweeps the wreck once; a different direction each time. Only during the event, from about second 60 until Repair.
+    - h. BUG, lobby, broken glass: "the glass thats broken on the front of the lobby kinda flickers". Screenshot (local): worktree standby-cataclysm, `cataclysm140/owner-141/glass-flicker.png`. The shards on the sidewalk show fine stripes there,
+      as if they lie in the same plane as the ground (guess, not checked).
+    - i. BUG, flight from the lobby to the auditorium: "there's this smoke flicker". Not looked at yet; check the way back too.
+    - j. Auditorium, more damage: "the cinema needs way more destruction".
+      Ideas (Claude, not decided): rows of seats torn out and tipped over, the floor split open across the rows, a second hole in the screen wall, wall panels and speakers hanging by their cables, a burst pipe, small fires, more dust. The room
+      still stands, the film keeps playing, people still have somewhere to be. A labelled blockout for the owner first (design.md).
+    - k. Auditorium, light on the damage: "the lightning on the distruction needs to look better, like look this part of destroyed wall, the lighting looks homogeneous and fake". Screenshot (local): `cataclysm140/owner-141/hall-wall-light.png`.
+      Seen in it: hole, planks and rubble are all equally bright, no shadow under the rubble or inside the hole, no red falloff from the lamps beside it. Goes for the new damage in j as well; look at the lobby's broken houses too.
+    - l. Auditorium, hallway: "after the transition to auditorium, the hallway should be destroyed, like an small event that gets triggered after the transition, and new emotes only come in via the emergency exit".
+      Idea (Claude, not decided): a few seconds after the flight lands, a jolt, the hallway's ceiling and walls come down and block the double doors in a cloud of dust; whoever is still in it runs into the room first. Once per cataclysm, then it
+      stays blocked until Repair. To solve: the start has to be shared by all screens of a room (server), and people who leave need the emergency exit as well.
+    - m. Auditorium, what arrivals say: "when the new emotes come in, like 50% should come in saying something like "omggg i almost died" or " EatFresh (the emote) damn guys it's crazy out there" and stuff like that you know, half dgg jokes
+      half serious". About half of those who come in through the emergency exit, with emotes drawn in the bubble. A long list, no line twice in a row, spaced out so bubbles don't pile up; a chatter's real message always wins. Research the DGG jokes
+      first (nothing older than a year, AGENTS.md). The lines stand under real chatters' names, so nothing that would embarrass anyone if they had really written it.
+    - n. Auditorium, lights and shaking: "also flicker on the cinema lights, also shaking but i think that's already there". Checked in the code: the lights flicker only from second 21 to 30, then stay dead under the steady red lamps, so
+      the flicker in the wreck is new (as c). The shaking is there until second 92; after that both rooms get one weak tremor (0.28 for 2.2 s) about every 47 s, hardly visible. So e means: make those real aftershocks, in both rooms, together
+      with the flicker, falling dust and swinging things.
+    - o. Auditorium, house lights down: "when on the control panel we trigger the house lights down, they should just like flicker and go out, like real darkness".
+      Owner, asked: "Only the cataclysm"; normal days keep the fade. The red lamps flicker and die instead of fading; left are only the film's light on the people, the phone lights and what burns (j). House lights up brings the red lamps back
+      the same way. Flickers of n stop while it is dark.
+    - p. BUG, auditorium, the screen in the shake: "be careful because when the auditorium shakes, the screen doesnt  and it looks kinda weird". Read in the code, not tried: the room, the people and the page's own
+      slides move with the shake (`quakeHall.shift`, three-aud-life.js:5133, 5364); the corners of the film that go to OBS don't seem to. The film has to move with the wall. OBS moves it and may come a frame or two
+      late: try it with a real film in the portable OBS, and if it swims, shake softer while a film runs. Before e and n, which shake more.
+    - q. Both rooms, dust and debris: "add it so some dust and debry falls from the ceiling every once in a while". While it stays wrecked, until Repair: a trickle of dust with a few small chunks now and then at changing places, more of it
+      with every aftershock (e, n). The rooms are drawn without a ceiling, so it comes from above the picture's cut edge. Chunks land and stay lying; nobody gets hit (people look up or step aside).
+    Stays as it was: no flicker above three a second.
+
+142. Janny cart smaller (24 Dec 2026): "also size down the janny cart overall, like 45% smaller, otherwise the emotes look way too small next to it, this is not just for the catacylsm". **IN PROGRESS, together with 141.**
+    To 0.55 of today's size, always, in both rooms. Goes with it: where the janny stands and holds it, the things on it, its shadow, its parking places and paths, and the wrecked auditorium's cart.
