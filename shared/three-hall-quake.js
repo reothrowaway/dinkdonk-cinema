@@ -131,13 +131,14 @@ export async function hallRuins({root,lobbyRoot,idle}){
   // Repair, in the dark: what stands out against the bright picture (tree, garland, cracks) goes back by itself, it doesn't vanish
   const mend={value:0};
   const built=new T.Mesh(geo({position:[kit.pos,3],normal:[kit.nor,3],tint:[kit.col,3],more:[kit.more,3]}),new T.ShaderMaterial({uniforms:u,side:T.DoubleSide,
-    vertexShader:`attribute vec3 tint,more;uniform float quakeTime,mend;varying vec3 site,facing,dye;varying float sky;${since}
-      void main(){vec3 p=position;float s=since(more.y);if(more.y>0.){if(more.z<90.)p.y=mix(more.z,p.y,smoothstep(0.,.45,s));else if(more.z<98.5){float k=clamp(s/.62,0.,1.);p.z+=(1.-k)*(3.05-p.z)*.85;p.y+=(1.-k)*.42+.95*k*(1.-k);}   // (off the seats of the front row, in an arc)
-        else if(more.z<99.5)p.y=min(p.y+max(0.,.32-s)*3.4,max(p.y,6.55));}   // (nothing comes from above the ceiling)
+    vertexShader:`attribute vec3 tint,more;uniform float quakeTime,mend;varying vec3 site,facing,dye;varying float sky,top;${since}
+      void main(){vec3 p=position;float s=since(more.y);top=99.;if(more.y>0.){if(more.z<90.)p.y=mix(more.z,p.y,smoothstep(0.,.45,s));else if(more.z<98.5){float k=clamp(s/.62,0.,1.);p.z+=(1.-k)*(3.05-p.z)*.85;p.y+=(1.-k)*.42+.95*k*(1.-k);}   // (off the seats of the front row, in an arc)
+        else if(more.z<99.5){   // it breaks out of the ceiling and falls all the way (it used to turn up halfway down): cut off above the ceiling until it is through
+          float high=more.y>=1000.?2.75:6.5,time=more.y>=1000.?.55:.82;s+=time-.30;float k=clamp(s/time,0.,1.);p.y+=high*(1.-k*k);top=k<1.?(more.y>=1000.?2.58:6.62):99.;}}
         if(mend>0.&&position.x>4.2&&position.x<7.8&&position.z<.5&&position.y>4.2)p.y=mix(p.y,6.62,mend);
         site=p;facing=normal;dye=tint;sky=more.x;gl_Position=more.y>0.&&s<=0.?vec4(2.,2.,2.,1.):projectionMatrix*modelViewMatrix*vec4(p,1.);}`,
-    fragmentShader:`${light}uniform float below;varying vec3 site,facing,dye;varying float sky;
-      void main(){tube(site);if(below>0.&&site.z<14.2&&(site.x<3.1&&site.z>4.6&&site.y>.62&&site.y<3.||site.y<.45&&site.z>3.1&&site.z<4.4||site.y<.62&&site.x>3.9&&site.z>3.4))discard;   // (from down in the tunnel the crack would show through the steps)
+    fragmentShader:`${light}uniform float below;varying vec3 site,facing,dye;varying float sky,top;
+      void main(){if(site.y>top)discard;tube(site);if(below>0.&&site.z<14.2&&(site.x<3.1&&site.z>4.6&&site.y>.62&&site.y<3.||site.y<.45&&site.z>3.1&&site.z<4.4||site.y<.62&&site.x>3.9&&site.z>3.4))discard;   // (from down in the tunnel the crack would show through the steps)
         vec3 n=normalize(facing);float g=qn(site*vec3(23.,27.,23.)),big=qn(site*5.1);vec3 c=dye*(.66+.62*g)*(.8+.35*big);
         if(sky<=1.&&site.y<6.){quakeDusty=1.6;powdered(site,n,c);}
         vec3 rgb;
@@ -201,7 +202,7 @@ export async function hallRuins({root,lobbyRoot,idle}){
   // what hangs: the shader turns it, so that the light falls on it where it is
   const hanging=(k,name)=>{const turn={value:new T.Matrix4()},m=new T.Mesh(geo({position:[k.pos,3],normal:[k.nor,3],tint:[k.col,3]}),new T.ShaderMaterial({uniforms:{...u,turn,stir:{value:0}},side:T.DoubleSide,
     vertexShader:'attribute vec3 tint;uniform mat4 turn;varying vec3 site,facing,dye;void main(){vec3 p=(turn*vec4(position,1.)).xyz;site=p;facing=mat3(turn)*normal;dye=tint;gl_Position=projectionMatrix*modelViewMatrix*vec4(p,1.);}',
-    fragmentShader:`${light}varying vec3 site,facing,dye;void main(){vec3 n=normalize(facing);if(dot(n,vec3(.6124,.5,.6124))<0.)n=-n;float g=qn(site*17.);gl_FragColor=vec4(eventLight(site,rough(site,n,.3),dye*(.8+.4*g)),1.);}`}));m.name='Cataclysm '+name;m.frustumCulled=false;m.userData.turn=turn.value;return m;};
+    fragmentShader:`${light}varying vec3 site,facing,dye;void main(){if(site.y>7.02)discard;vec3 n=normalize(facing);if(dot(n,vec3(.6124,.5,.6124))<0.)n=-n;float g=qn(site*17.);gl_FragColor=vec4(eventLight(site,rough(site,n,.3),dye*(.8+.4*g)),1.);}`}));m.name='Cataclysm '+name;m.frustumCulled=false;m.userData.turn=turn.value;return m;};
   const air=hanging(pipe,'air duct'),speaker=hanging(box_,'speaker'),spin=new T.Matrix4(),shift=new T.Matrix4(),eu=new T.Euler();
   const swing=(m,[x,y,z],rx,ry,rz,drop=0)=>m.userData.turn.makeTranslation(x,y-drop,z).multiply(spin.makeRotationFromEuler(eu.set(rx,ry,rz))).multiply(shift.makeTranslation(-x,-y,-z));
   // fire, steam from the pipe, snow that drifts in, sparks from the speaker's cable: small cards, each repeats its own life
@@ -270,7 +271,7 @@ export async function hallRuins({root,lobbyRoot,idle}){
   strips.forEach(([z0,z1],i)=>{bows['bow'+i]={box:[.13,.95,2.4,6.5,z0,z1],only:z0>4?/Static\/mesh_0_[16]\//:/Static\/mesh_0_1\//};bows['dot'+i]={box:[.055,.95,1.7,6.68,z0,z1],only:/^HouseLights\/mesh_1_[23]\//};});
   for(const [i,[z0,z1]] of [[0,[.7,1.7]],[1,[5.1,6.2]],[2,[9.6,10.6]],[3,[13.2,14.2]]])bows['low'+i]={box:[.2,.95,2.4,6.5,z0-.1,z1+.1],only:/Static\/mesh_0_1\/|^HouseLights\/mesh_1_[23]\//};
   bows.last={box:[.13,.95,3.2,5.1,3.2,4.75],only:/Static\/mesh_0_6\//};
-  const list={lights:{box:[15.9,17.6,.45,4.5,-.3,1.35],only:/^Glass/},trunk:{box:[16.40,17.62,.318,4.5,.065,1.35],only:/^(Static|HouseLights)\//}   /* the wreath's stand behind the tree: tree and stand go together */,...bows,endA:{box:[-.05,1.5,1.3,6.4,-.15,1.0],only:/pine|bulbs|ornament/},endB:{box:[.05,.8,1.3,6.4,14.8,15.7],only:/pine|bulbs|ornament/},garland:{box:[.06,.78,1.7,6.68,.15,14.93],only:/pine|ornament|bulbs/},
+  const list={lights:{box:[15.9,17.6,.45,4.5,-.3,1.35],only:/^Glass/},trunk:{box:[16.40,17.62,.318,4.5,.065,1.35],only:/^(Static|HouseLights)\//}   /* what stands behind the tree goes with it */,wreath:{box:[16.2,17.75,3.24,4.6,.05,.47],only:/^(Static|HouseLights)\//}   /* hangs behind the tree and falls by itself; after the trunk: the later one takes a triangle */,...bows,endA:{box:[-.05,1.5,1.3,6.4,-.15,1.0],only:/pine|bulbs|ornament/},endB:{box:[.05,.8,1.3,6.4,14.8,15.7],only:/pine|bulbs|ornament/},garland:{box:[.06,.78,1.7,6.68,.15,14.93],only:/pine|ornament|bulbs/},
     ribbon:{box:[.09,.75,2.2,6.2,.2,14.8],only:/Static\/mesh_0_1\/aud-2-solid|Static\/mesh_0_6\/aud-3-solid|HouseLights/,skip:/sconce/},
     seatA:{box:seat(6.1),only:parts},seatB:{box:seat(9.3),only:parts},seatC:{box:seat(12.5),only:parts},seatD:{box:[15.68,17.4,.345,1.75,2.45,3.6],only:parts}};
   delete list.ribbon;   // (bows and wreath rings stay on the wall, bare)
@@ -283,7 +284,7 @@ export async function hallRuins({root,lobbyRoot,idle}){
   const own=[],tree=root.getObjectByName('Tree'),curtain=root.getObjectByName('CurtainL'),glass=[];
   root.getObjectByName('Glass')?.traverse(o=>{if(o.isMesh)glass.push(o);});
   const crown=new T.Group();crown.name='Cataclysm crown';crown.position.set(16.8,.52,.55);
-  groups.lights.position.set(-16.8,-.52,-.55);groups.trunk.position.copy(groups.lights.position);crown.add(groups.lights,groups.trunk);group.add(crown);
+  groups.lights.position.set(-16.8,-.52,-.55);groups.trunk.position.copy(groups.lights.position);crown.add(groups.lights,groups.trunk);group.add(crown);pivot('wreath',16.95,3.8,.2);
   // seats torn off their feet, thrown about: copies of the four that are lifted out anyway
   const wrecks=[['seatA',[2.35,.72,4.15],[2.6,.5,.3],A+.7],['seatB',[1.75,1.02,4.75],[1.2,-.7,.5],A+.9],['seatC',[14.75,.66,4.55],[-1.5,.9,.1],A+1.],['seatA',[12.1,.60,1.35],[1.5,2.2,.2],B+.5],['seatB',[8.9,.62,4.05],[-1.55,-.5,.12],B+.6],['seatC',[3.05,.80,3.55],[.3,1.9,1.45],C+.3],['seatB',[16.75,.95,4.75],[2.3,.2,-.5],C+.4]].map(([name,at,turn,when])=>{
     const g=new T.Group(),inner=new T.Group();g.name='Cataclysm thrown seat';const c={seatA:6.1,seatB:9.3,seatC:12.5}[name];
@@ -317,8 +318,8 @@ export async function hallRuins({root,lobbyRoot,idle}){
       // the duct lets go of its last bracket, the speaker of its shelf; both swing on with every shock
       const gone=topple(t,A+.5,.8),loose=settle(t,A+1.0,.9,3.4),push=(Math.max(0,m.sway-(t>150?.125:0))*.05+live_(m)*.06);
       if(t<150||push>.0008)air.material.uniforms.stir.value=speaker.material.uniforms.stir.value=t;   // (a matrix isn't seen by the resting picture)
-      air.visible=t>A+.25;swing(air,hook,.10*(1-gone)+push*.5*Math.sin(t*2.2),0,-.55*(1-gone)+push*.6*Math.sin(t*1.8),-.7*(1-gone));
-      speaker.visible=t>A+.6;swing(speaker,wire,-.10*(1-loose)+push*Math.sin(t*2.4+1),push*1.4*Math.sin(t*1.1),.16*(1-loose)+push*1.6*Math.sin(t*2.05),-1.5*Math.max(0,1-(t-A-.6)*2.2));
+      air.visible=t>A+.25;swing(air,hook,.10*(1-gone)+push*.5*Math.sin(t*2.2),0,-.30*(1-gone)+push*.6*Math.sin(t*1.8),-2.75*(1-gone));
+      speaker.visible=t>A+.6;swing(speaker,wire,-.10*(1-loose)+push*Math.sin(t*2.4+1),push*1.4*Math.sin(t*1.1),.16*(1-loose)+push*1.6*Math.sin(t*2.05),-3.2*(1-Math.min(1,(t-A-.6)/.62)**2));
       shaft.visible=beyond.visible=t>B;wisps.visible=t>36;
       for(const s of wrecks){const k=T.MathUtils.clamp((t-s.when)/.62,0,1);s.g.visible=t>s.when;s.g.position.set(s.at[0],s.at[1]+(1-k*k)*2.2,s.at[2]+(1-k)*-.8);s.g.rotation.set(s.turn[0]*(.35+.65*k),s.turn[1],s.turn[2]*k);}
       for(const r of rest)if(out&&r.o.geometry===r.full)r.o.geometry=r.rest;   // (a flight puts the full ones back: three-flight.js stubTrim)
@@ -330,6 +331,7 @@ export async function hallRuins({root,lobbyRoot,idle}){
       if(t>36.6+.9*1.46)pivots.garland.visible=false;else pivots.garland.visible=true;
       const back=m.repair<0?0:ease(m.repair,.35,1.4);mend.value=back;
       const f=topple(t,46.9,1.5)*(1-back);crown.rotation.set(.02*f+.022*sway*Math.sin(t*3.1),0,.67*f+(tremble(8,.02)+.045*m.sway*(.3+live)*Math.sin(t*2.6))*(1-f));crown.position.set(16.8-.72*f,.52+.20*f,.55+.16*f);crown.scale.setScalar(1+.26*f);   // (it comes toward us)
+      {const k=topple(t,47.25,.85)*(1-back),q=pivots.wreath;q.position.set(16.95-.10*k,3.8-2.62*k,.2+.62*k);q.rotation.set(-1.18*k,.12*k,.35*k+(tremble(9,.03)+.05*m.sway*(.3+live)*Math.sin(t*2.8))*(1-k));}   // (down behind the tree, where it lies)
       // seat backs: one hangs backwards, one lies on its seat, one has come off altogether; the pair on the right is off its feet
       const part=(name,at,x,z,dy=0,dz=0)=>{const k=topple(t,at,.55),q=pivots[name],h=q.userData.home??=q.position.clone();q.rotation.set(x*k+tremble(17,.03)*(1-k),0,z*k);q.position.set(h.x,h.y+dy*k,h.z+dz*k);};
       part('seatA',36.9,1.75,.12);part('seatB',41.6,-1.05,-.10,.03);part('seatC',47.1,1.52,-.35,-.26,.42);part('seatD',41.9,.05,.17);

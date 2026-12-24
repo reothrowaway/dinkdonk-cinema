@@ -413,6 +413,8 @@ export async function ruins({root,u,idle}){
     fragmentShader:'uniform float quakeRed;varying vec2 st;varying float k;void main(){float r=length(st);vec3 c=k<1.5?mix(vec3(3.,.11,.07),vec3(5.,.95,.62),(1.-smoothstep(.1,.9,length(st*vec2(.8,1.1))))):vec3(1.05,.045,.028)*pow(max(0.,1.-r),2.4);gl_FragColor=vec4(c*quakeRed,0.);}'}));
   lamps.name='Cataclysm lamps';lamps.frustumCulled=false;lamps.renderOrder=7;group.add(lamps);
   const shards=windows(uniforms);group.add(shards,groups.panes);
+  // the whole panes go dull while the cracks run through them, not all at once in one frame
+  const dull=[];for(const o of groups.panes.children){const m=o.material,u=m.uniforms;m.uniforms={};const c=m.clone();m.uniforms=u;c.uniforms={...u,alpha:{value:u.alpha.value}};o.material=c;dull.push([c.uniforms.alpha,m.uniforms.alpha]);}
   pivot('poster0',5.60,1.50,.07);pivot('poster1',9.72,1.50,.07);pivot('poster2',12.0,1.50,.07);
   pivot('baubles',8.7,2.06,3.86);HANG.forEach((x,i)=>pivot('hang'+i,x,2.97,.2));
   // The marquee hangs by its left arm. It stays in its own node, which fades and goes when the camera comes close.
@@ -476,7 +478,7 @@ export async function ruins({root,u,idle}){
         if(i===2){g.position.y=2.97-2.1*drop;g.position.z=.2+.75*drop;g.rotation.x-=1.35*drop;}
         if(i===5){g.position.y=2.97-2.1*drop2;g.position.z=.2+.55*drop2;g.rotation.x-=1.4*drop2;g.rotation.z+=.6*drop2;}
         if(i===4)g.rotation.z+=.55*settle(t,41.4,1.2,4.2);if(i===0)g.rotation.z-=.4*settle(t,36.7,1.2,4.4);});
-      groups.panes.visible=t<18.3;
+      {const k=1-ease(t,18.25,19.7);groups.panes.visible=k>0;for(const [a,b] of dull)a.value=b.value*k;}
       // one nail left: the posters swing round it and stay crooked
       pivots.poster0.rotation.z=-.30*settle(t,36.7,1.5,5.2);pivots.poster1.rotation.z=.21*settle(t,41.3,1.5,5.6);pivots.poster2.rotation.z=-.52*settle(t,46.8,1.3,4.8);
       // Santa doesn't wait for the end: the page flies him and the reindeer, the sleigh keeps up with them (stage pixels)

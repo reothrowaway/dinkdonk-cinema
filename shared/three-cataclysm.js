@@ -122,7 +122,7 @@ export const quakeShader=`${powder(GROUND.lobby,'.118,.106,.090','.45,.80')}
    if(p.y>3.42&&(p.z<-.3||p.x<-.45)){own=own*1.5+vec3(.020,.023,.030);if(max(lit.r,max(lit.g,lit.b))>.55)own=max(own,vec3(.62,.64,.68));}
    float k=0.;
    if(quakeDusty>0.&&p.y<2.5){float was=max(max(own.r,own.g),own.b);k=powdered(p,n,own);lit=mix(lit,own*min(1.4,max(max(lit.r,lit.g),lit.b)/max(was,.04)),k);}
-   return lit*mains+quakeAmbient(p,n,min(own,vec3(.9)))*(1.-.72*mains)+own*k*dustGlow(n);
+   return lit*mains+quakeAmbient(p,n,min(own,vec3(.9)))*(1.-mix(1.,.72,smoothstep(0.,4.,quakeTime))*mains)   /* (from the first tremor on, not in one step) */+own*k*dustGlow(n);
  }
 `;
 
@@ -235,7 +235,7 @@ export const hallShader=`${powder(GROUND.hall,'.082,.074,.063','.22,.55')}
    float k=0.;
    if(quakeDusty>0.){if(p.x<2.95&&p.z>5.25&&p.y<.5)quakeDusty=1.+mix(.80,.92,smoothstep(0.,1.5,quakeHallway));   // (the hallway and the passage under the seats: the map shows the seats above)
      float was=max(max(dye.r,dye.g),dye.b);k=powdered(p,n,dye);lit=mix(lit,dye*min(1.2,max(max(lit.r,lit.g),lit.b)/max(was,.04)),k);}
-   return lit*mains+hallAmbient(p,n,dye)*(1.-.75*mains)+dye*k*dustGlow(n);
+   return lit*mains+hallAmbient(p,n,dye)*(1.-mix(1.,.75,smoothstep(0.,4.,quakeTime))*mains)+dye*k*dustGlow(n);
  }
 `;
 
@@ -310,7 +310,18 @@ export function cataclysm({lobbyRoot,lights,warm,hall,renderer}){
         const loose=o.geometry.attributes.loose;
         if(loose){const p=o.geometry.attributes.position;for(let i=0;i<p.count;i++){loose.array[i]=r.leaves(p.getX(i),p.getZ(i));if(!(i&1023))await idle();}loose.needsUpdate=true;
           // a second index without the snow that spans two slabs: it breaks there once the road goes
-          const ix=o.geometry.index.array,keep=[];for(let i=0;i<ix.length;i+=3)if(loose.array[ix[i]]===loose.array[ix[i+1]]&&loose.array[ix[i]]===loose.array[ix[i+2]])keep.push(ix[i],ix[i+1],ix[i+2]);
+          const ix=o.geometry.index.array,keep=[],slump=[];for(let i=0;i<ix.length;i+=3)if(loose.array[ix[i]]===loose.array[ix[i+1]]&&loose.array[ix[i]]===loose.array[ix[i+2]])keep.push(ix[i],ix[i+1],ix[i+2]);
+          else{const at=Math.max(loose.array[ix[i]],loose.array[ix[i+1]],loose.array[ix[i+2]]);for(let k=0;k<3;k++)if(loose.array[ix[i+k]]===0)slump.push([p.getX(ix[i+k]),p.getZ(ix[i+k]),at]);}
+          // What stays beside a slab that goes slides after it: over half a meter the bank tapers down to the break. Its edge hung in
+          // the air as a thin lip, across the people behind it. (loose under 0: tenths of a second, then how much of its height stays)
+          if(slump.length){
+            const W=.55,bins=new Map(),key=(x,z)=>Math.floor(x/W)*4096+Math.floor(z/W);for(const e of slump){const k=key(e[0],e[1]);if(!bins.has(k))bins.set(k,[]);bins.get(k).push(e);}
+            for(let i=0;i<p.count;i++){
+              if(!(i&255))await idle();if(loose.array[i]!==0)continue;
+              const x=p.getX(i),z=p.getZ(i);let d=W,at=0;for(let a=-1;a<2;a++)for(let b=-1;b<2;b++)for(const e of bins.get(key(x+a*W,z+b*W))||[]){const q=Math.hypot(e[0]-x,e[1]-z);if(q<d){d=q;at=e[2];}}
+              if(at)loose.array[i]=-(Math.round(at*10)+.9*T.MathUtils.smoothstep(d,0,W));
+            }
+          }
           const g=new T.BufferGeometry();for(const [k,a] of Object.entries(o.geometry.attributes))g.setAttribute(k,a);g.setIndex(new T.BufferAttribute(new Uint32Array(keep),1));banks.push({o,whole:o.geometry,broken:g});await idle();}
       }
       r.group.visible=false;
