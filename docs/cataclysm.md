@@ -18,7 +18,10 @@ at the right second. The times are in `TIMES` and `JOLTS`.
 | 36-50 | café, roofs, houses and sign break, windows fall, nutcracker and tree topple | the wall bursts, seats break, the curtain and the tree fall |
 | 40-75 | some flee into the auditorium | they come in through the exit and stand at the front with phone lights |
 | 52-74 | the lava rises to the curb | |
-| 92 | the shaking ends, the wreck stays until Repair | the same |
+| 37-60 | the restroom: a pipe bursts, the toilets go off, the flood runs out into the corridor | |
+| 92 | the constant shaking ends, the wreck stays until Repair | the same |
+| from 96 | now and then: an aftershock, dust and crumbs from above, power that tries to come back, the helicopter (from 63) | the same, without the helicopter |
+| 5 s after the flight has landed, from 62 | | the hallway comes down, once; from then on everybody comes and goes by the emergency exit |
 | Repair | the power dies, everything is put back in the dark after 1.5 s, the lights return by section until 7 s | the same |
 
 ## Files
@@ -30,7 +33,10 @@ at the right second. The times are in `TIMES` and `JOLTS`.
 | `shared/three-rift.js` | street slabs, the hole, lava, cracks in the road |
 | `shared/three-embers.js` | smoke, steam, dust, fire, sparks |
 | `shared/three-ruins.js` | broken houses, windows, emergency lamps, litter, and `lift()`: loose things are cut out of the room model by box while the event runs |
-| `shared/three-hall-quake.js` | the auditorium's damage and the phone lights |
+| `shared/three-bath.js` | the restroom: burst pipe, geysers, flood, duck |
+| `shared/three-heli.js` | the helicopter: a picture of its own, smeared along its path, and its searchlight |
+| `shared/three-falls.js` | dust and crumbs that still come down, both rooms |
+| `shared/three-hall-quake.js`, `three-hall-more.js` | the auditorium's damage, fires, moonbeam, hallway and phone lights; `volume()` = the coarse map of the debris for the light's shadows |
 | `cinema-3d.html` (section CATACLYSM), `three-aud-life.js` (section CATACLYSM) | what the people do |
 
 Everything is built once, after the page has loaded and the event is first needed (`quake.make()`). With no event the uniform `quake` is 0, the parts are hidden and
@@ -42,6 +48,10 @@ whatever is about to fall (`QUAKE_FALLS` in `cinema-3d.html`), the courier's sco
 **For the picture:** `dusk` darkens everything during Repair, `holes` gives the room's picture a stencil buffer only while the event runs, `veil` is the blending for see-through parts (the picture's alpha belongs to the bloom and the flight).
 Test read-outs: `__quake.now()`, `__quakePeople()`, `__threeRoom.quake.make()`.
 
+**The hallway:** the screen that has landed sends `cataclysm-hall`, `shared/room.js` keeps the moment (`cataclysm.hall`). Blocked, `quakeRoute` exchanges the one route everybody walks (`rear_portal_to_cross_aisle`), `quakeRound` sends round whoever was on it.
+
+**The auditorium's rest:** parts with `userData.live` (flames, steam, snow, falling dust) are left out of its kept picture and drawn over it; their shader ends with `onScreen`. A value that changes all the time must not stand in the room's own materials.
+
 **Setting:** Scene settings → Director, `quakeshake` (0-1.5, each room on its own) is the strength of the picture's shake. **Tests:** `window.__quake.jump(t)`, `jump(t, r)` (r = seconds after
-Repair), `stop()`. After a change to a room's model or shader text rebuild `room-cut.bin`, then `room-wide.bin` ([performance](workflows/performance.md)).
+Repair), `jump(t, null, h)` (h = seconds since the hallway came down), `stop()`. After a change to a room's model or shader text rebuild `room-cut.bin`, then `room-wide.bin` ([performance](workflows/performance.md)).
 No real alert tones (47 CFR 11.45), nobody gets hurt, no flicker above three a second.
