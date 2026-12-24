@@ -1,17 +1,22 @@
 # DinkDonk Cinema, hosted edition
 
-One `cinema-3d.html` browser source shows both rooms and the flight. Each streamer gets a private invite link.
+One `cinema-3d.html` browser source shows both rooms and the flight. Anyone can create their own cinema on the start page
+and gets a private link for it.
 The 2D pages were deleted on 20 Dec 2026. Git history before that change keeps the originals.
 
 Live at `https://2-29-56-208.sslip.io/` since 5 Nov 2026 (Hetzner server `dinkdonk-cinema`, Helsinki).
 
-## For streamers (what to send them along with their invite link)
+## For streamers
+
+Open `https://2-29-56-208.sslip.io/`, type a name and click **Create my cinema**. The link you get is the key to your
+cinema: save it, never share it, and don't show it or the setup page on stream. If it gets out, delete the cinema at the
+bottom of its setup page and create a new one. Then:
 
 1. In OBS: **Tools › WebSocket Server Settings** › tick **Enable WebSocket server**. Click **Show Connect Info**
    for the password.
 2. For the film on the cinema screen, install
    [obs-shaderfilter](https://github.com/exeldro/obs-shaderfilter/releases) and restart OBS.
-3. Open the invite link in Chrome/Edge **on the PC that runs OBS**. Enter the OBS password, click **Connect**, and
+3. Open your private link in Chrome/Edge **on the PC that runs OBS**. Enter the OBS password, click **Connect**, and
    allow "local network access" if the browser asks.
 4. Choose a test pattern or add the film yourself, choose who walks in, and click **Create scenes in OBS**.
    Setup switches to *DinkDonk Cinema 3D*. Put your film in *Film screen (src)* and *Film fullscreen*.
@@ -41,7 +46,8 @@ To open filter controls inside a scene, press **Shift+F** in its OBS **Interact*
 | Screen shots T1/T2/T3 | `shared/three-shots.js` follows the Christmas camera tracks. T1 cuts to *Film fullscreen*. T2 returns to the world over the audience. The film sits below the transparent aperture. |
 | Travel | The camera flies between rooms or switches instantly within one source. The panel targets a single world ID. |
 | Legacy links | Both servers redirect root, index, lobby and Roxy to the world. Auditorium links set `room=aud`. The browser retains OBS fragments. The world fetches its keyed, script-free auditorium template through the shim. |
-| Room keys | `/var/lib/dinkdonk-cinema/rooms.json` on the server, managed on `/admin.html` |
+| Room keys | `/var/lib/dinkdonk-cinema/rooms.json` on the server, made on the start page or on `/admin.html` |
+| Rooms people make themselves | `web/start.html` and `/api/self*` in `server.js`: at most 2 per address at a time (an IPv6 /64 counts as one), 4 new ones a day, 300 in all (`SELF_PER_IP`, `SELF_PER_DAY`, `SELF_MAX`). The address is stored only as a keyed hash. A room whose screens never opened is removed after 7 days; a used one stays. 300 rooms with live chat take about 1% of a CPU core. The address comes from the `X-Forwarded-For` that Caddy writes: with another proxy or CDN in front, set Caddy's `trusted_proxies` first, or everybody counts as one address |
 | DinkDonk poll screen | each room has its own poll (`/dd/draft.json?k=`, `poll-draft.js`, saved in `DATA/poll-draft.json`) and its own roll-up screen. The streamer installs their poll script from their control panel (*Install your poll script*: `/dd/poll-script.user.js?k=KEY`, the userscript with this server and their room key filled in), and it posts the poll they build on dinkdonk.mov to `/dd/draft?k=KEY`, so it only changes their room. Votes and results come from dinkdonk.mov, read by the server every 20 s per open poll |
 
 The pages themselves are the same files as the local version: `web/build.js` copies them unchanged (two small text
@@ -49,8 +55,9 @@ patches, checked at build time) and the server adds the shim.
 
 ## Admin
 
-- **Invites:** `https://2-29-56-208.sslip.io/admin.html`, with the admin token. *Create invite link* gives a
-  `setup.html?k=…` link for one streamer; *Revoke* stops it (their screens go quiet straight away).
+- **Rooms:** `https://2-29-56-208.sslip.io/admin.html`, with the admin token. It lists every room with its last use.
+  *Create invite link* gives a `setup.html?k=…` link for one streamer, outside the limits above; *Revoke* stops a room
+  (its screens go quiet straight away). The checkbox at the top switches *Create my cinema* off and on for everybody.
 - **Admin token:** printed once by the first deploy; also in `/etc/dinkdonk-cinema.env` on the server.
 - **Logs:** `ssh root@2.29.56.208 journalctl -u dinkdonk-cinema -f`
 - **Health:** `https://2-29-56-208.sslip.io/healthz`
@@ -68,8 +75,10 @@ previous version stays in `/opt/dinkdonk-cinema/previous`. The first run also se
 (`deploy/setup-server.sh`): Node, Caddy with a Let's Encrypt certificate, a firewall (SSH, HTTP, HTTPS only),
 key-only SSH, automatic security updates, a `dinkdonk` system user and the systemd service.
 
-Own domain instead of sslip.io: point its A record at 2.29.56.208, then
-`DD_DOMAIN=cinema.example.com FORCE_SETUP=1 bash web/deploy/deploy.sh`.
+**Own domain:** sslip.io is a free name service that turns the IP address in the name into that address. To add a real
+domain, point its A record at 2.29.56.208, then `bash web/deploy/add-domain.sh cinema.example.com`. The sslip.io address
+keeps working, so nobody has to change their OBS. Don't use `FORCE_SETUP=1` for this: it writes a new Caddyfile and would
+take the clubs on the same server offline.
 
 ### Server access (one time)
 

@@ -65,7 +65,8 @@ for (const f of [...sharedFiles, ...eventFiles, ...extrasFiles]) copy(path.join(
 copyTree(path.join(STANDBY, 'vendor', 'three'), path.join(SITE, 'vendor', 'three'));
 copy(path.join(STANDBY, 'userscripts', 'dinkdonk-poll-draft.user.js'), path.join(SITE, 'userscripts', 'dinkdonk-poll-draft.user.js'));   // template for each room's poll script
 copyTree(path.join(STANDBY, 'assets'), path.join(SITE, 'assets'));
-for (const f of ['setup.html', 'admin.html']) copy(path.join(WEB, f), path.join(SITE, f));
+for (const f of ['start.html', 'setup.html', 'admin.html']) copy(path.join(WEB, f), path.join(SITE, f));
+copy(path.join(STANDBY, 'docs', 'images', 'lobby.jpg'), path.join(SITE, 'web', 'start.jpg'));   // the start page's picture
 copy(path.join(WEB, 'shim.js'), path.join(SITE, 'web', 'shim.js'));
 copy(path.join(WEB, 'room-looks.js'), path.join(SITE, 'web', 'room-looks.js'));
 copy(path.join(WEB, 'testfilm.html'), path.join(SITE, 'web', 'testfilm.html'));

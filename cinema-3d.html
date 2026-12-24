@@ -2187,7 +2187,7 @@
     w.bubAge = 0;          // fades in over its first 0.25 s
     w.bubShown = false;    // first placement snaps; later moves glide (layoutBubbles)
     bubOrder.push(w);
-    while (bubOrder.length > MAX_BUB) dropBubble(bubOrder[0]);
+    while (bubOrder.length > MAX_BUB) dropBubble(bubOrder.find((x) => x !== w && x.bub?.cry) || bubOrder[0]);   // (a cataclysm cry before a real message)
     return b;
   }
   // Deliver a scripted line locally through the same parser and walk-in handler as a room chat message.
@@ -4792,6 +4792,12 @@
   function layoutStatic() {
     const viewport=view(), [vx0, vy0, vx1] = viewport;
     const opening = actionKeepOut();
+    // a cataclysm cry never covers what somebody wrote: it fades as soon as it touches another bubble (Astra review, 24 Dec 2026)
+    bubOrder.forEach((w, i) => {
+      if (!w.bub?.cry || w.bubHidden || !w.bubW || w.bubT <= 0.4) return;
+      if (bubOrder.some((o, k) => o !== w && o.bub && !o.bubHidden && o.bubW && (!o.bub.cry || k < i)
+        && Math.abs(o.bx - w.bx) < (o.bubW + w.bubW) / 2 + 8 && w.by > o.by - o.bubH - 8 && w.by - w.bubH < o.by + 8)) w.bubT = 0.4;
+    });
     for (const w of bubOrder) {
       if (w.teth?.on) tether(w, null);
       if (!w.bub || w.bubHidden || !w.bubW) continue;
@@ -7464,7 +7470,7 @@ void main() {
   const SOLO_DELAY = 1.2;   // s between a message arriving (or their last bubble) and saying it outside a group
   function soloSpeech(w, dt) {
     if (!w.lines?.length || (w.group && w.arrived) || w.entering || w.removing || !onScreen(w)) { w.soloT = 0; return; }
-    if (w.bub && w.bubT > 1.5) return;   // let the current bubble be read first
+    if (w.bub && w.bubT > 1.5 && !w.bub.cry) return;   // let the current bubble be read first
     w.soloT = (w.soloT || 0) + dt;
     if (w.soloT < SOLO_DELAY) return;
     w.soloT = 0;
@@ -9190,8 +9196,19 @@ void main() {
     return w.quakeAt = best;
   }
   const insideSteps = (w) => w.v > 9 ? [{ to: [9.5 + (nickRoll(w, 3) - 0.5) * 1.1, 9.55] }, { to: [9.5 + (nickRoll(w, 4) - 0.5) * 0.9, 8.55] }] : w.u < 3 && w.v > 3 ? [{ to: [1.6, 3.5], way: true }, { to: [2.2, 2.4], way: true }] : [];   // (way: through a doorway, never put elsewhere)
-  const QUAKE_CRIES = ['AAAAAAA', 'RUN', 'NOPE', 'WTF', 'THE GROUND', 'MY CAR', 'NOT LIKE THIS', 'HELP', 'WE ARE SO OVER', 'GET INSIDE'];
-  const cry = (w, k = 0) => { if (nickRoll(w, 40 + k) < 0.2 && w.alpha > 0.9) floatAt(w, QUAKE_CRIES[Math.floor(nickRoll(w, 50 + k) * QUAKE_CRIES.length)], '#ffb08a'); w.bounce = 1; };
+  // Said in their own speech bubble, like a chat message (owner, 24 Dec 2026). Real chat comes first: no cry over a bubble
+  // that is up or about to come, none when the allowance is used up, and a cry makes way for a real message (say, soloSpeech).
+  const QUAKE_CRIES = ['AAAAAAA', 'RUN', 'NOPERS NOPERS NOPERS', 'WTF', 'WTF monkaS', 'THE GROUND monkaS', 'MY CAR PepeHands', 'NOT LIKE THIS', 'not like this NOOOO', 'HELP', 'WE ARE SO OVER', 'GET INSIDE', 'WHAAAAT'];
+  const cried = [];
+  const cry = (w, k = 0) => {
+    w.bounce = 1;
+    if (nickRoll(w, 40 + k) >= 0.2 || w.alpha <= 0.9 || w.bub || w.pending || w.lines?.length || bubOrder.length >= MAX_BUB || !onScreen(w)) return;
+    let i = Math.floor(nickRoll(w, 7919 * (k + 3)) * QUAKE_CRIES.length);
+    while (cried.includes(i)) i = (i + 1) % QUAKE_CRIES.length;   // (not one that was just heard)
+    cried.push(i); if (cried.length > 9) cried.shift();
+    const b = say(w, SB.parseMessage({ nick: w.nick, data: QUAKE_CRIES[i] }).tokens);
+    if (b) { b.cry = true; w.bubT = Math.min(BUB_SECS, 3.5); }
+  };
   function freeFromLife(w) {   // out of every line and slot, like a clear, but they stay
     if (w.inQueue) leaveQueue(w);
     if (w.snack) { w.snack.line = w.snack.line.filter((x) => x !== w); w.snack = null; w.afterSnack = null; }

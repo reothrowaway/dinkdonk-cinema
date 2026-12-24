@@ -5,13 +5,14 @@
 //   - one shared Destiny.gg chat connection, fanned out to every open screen (/__dgg_chat_ws?k=KEY)
 //   - the emote list and dinkdonk.mov data, fetched once for everyone (/dgg/*, /dd/*)
 //   - per-room control panel traffic (/ctl/*?k=KEY): each streamer drives only their own screens
-//   - room keys: data/rooms.json, managed on /admin.html with ADMIN_TOKEN
+//   - room keys: data/rooms.json, made by visitors themselves on / (web/start.html) or on /admin.html with ADMIN_TOKEN
 // Pages get web/shim.js injected, which adds the key to those calls and runs the OBS film-screen bridge in the page.
 // Runs behind Caddy (TLS); listens on 127.0.0.1 only. Env: PORT=8080, ADMIN_TOKEN (required), SITE=./site, DATA=./data
 
 const crypto = require('node:crypto');
 const fs = require('node:fs');
 const http = require('node:http');
+const net = require('node:net');
 const path = require('node:path');
 const { WebSocket, WebSocketServer } = require('ws');
 // shared/room.js: the build copies it next to this file
@@ -55,7 +56,7 @@ const log = (...a) => console.log(new Date().toISOString().slice(0, 19), ...a);
 
 const TYPES = {
   '.html': 'text/html; charset=utf-8', '.js': 'text/javascript; charset=utf-8', '.css': 'text/css; charset=utf-8',
-  '.json': 'application/json; charset=utf-8', '.png': 'image/png', '.svg': 'image/svg+xml', '.woff2': 'font/woff2',
+  '.json': 'application/json; charset=utf-8', '.png': 'image/png', '.jpg': 'image/jpeg', '.svg': 'image/svg+xml', '.woff2': 'font/woff2',
   '.webp': 'image/webp', '.avif': 'image/avif', '.gif': 'image/gif', '.webm': 'video/webm', '.mp4': 'video/mp4',
   '.shader': 'text/plain; charset=utf-8', '.ico': 'image/x-icon',
   '.glb': 'model/gltf-binary', '.gltf': 'model/gltf+json', '.bin': 'application/octet-stream', '.ktx2': 'image/ktx2',
@@ -88,6 +89,112 @@ function roomRecord(k) {
   return r !== null && typeof r === 'object' && !Array.isArray(r) && typeof r.name === 'string' ? r : null;
 }
 const validKey = (k) => typeof k === 'string' && /^[A-Za-z0-9_-]{16,64}$/.test(k) && !!roomRecord(k) && !roomRecord(k).revoked;
+// ---------- rooms people make themselves (owner, 24 Dec 2026) ----------
+// The start page (/) hands out a room and its link without asking the owner: at most SELF_PER_IP rooms per address at a
+// time, SELF_PER_DAY new ones a day (deleting one frees its place), SELF_MAX in all. The address is kept only as a keyed
+// hash in the room's record (`by`), never as it is. A room whose screens never opened goes after SELF_UNUSED_MS.
+// The admin page switches the whole thing off and on (DATA/self-service.json).
+const limit = (name, def) => { const n = Number(process.env[name]); return Number.isInteger(n) && n >= 0 && process.env[name] !== '' ? n : def; };
+const SELF_PER_IP = limit('SELF_PER_IP', 2);
+const SELF_PER_DAY = limit('SELF_PER_DAY', 4);
+const SELF_MAX = limit('SELF_MAX', 300);
+const DAY_MS = 24 * 3600_000;
+const SELF_UNUSED_MS = 7 * DAY_MS;
+const SELF_FILE = path.join(DATA, 'self-service.json');
+let selfOpen = true;
+try { selfOpen = JSON.parse(fs.readFileSync(SELF_FILE, 'utf8')).open !== false; } catch { /* on by default */ }
+// Caddy is the only thing in front of this server; it drops a visitor's own X-Forwarded-For and writes their address.
+function clientAddress(req) {
+  const peer = String(req.socket.remoteAddress || '').replace(/^::ffff:/i, '');
+  if (peer !== '127.0.0.1' && peer !== '::1') return peer;
+  const last = String(req.headers['x-forwarded-for'] || '').split(',').pop().trim().replace(/^::ffff:/i, '');
+  return net.isIP(last) ? last : peer;
+}
+// one home or phone line has a whole IPv6 /64, so that counts as one address
+function addressGroup(ip) {
+  if (net.isIP(ip) !== 6) return ip;
+  const [head, tail] = ip.toLowerCase().split('%')[0].split('::');
+  const a = head ? head.split(':') : [], b = tail ? tail.split(':') : [];
+  const all = tail === undefined ? a : [...a, ...Array(Math.max(0, 8 - a.length - b.length)).fill('0'), ...b];
+  return `${all.slice(0, 4).map((x) => (parseInt(x, 16) || 0).toString(16)).join(':')}::/64`;
+}
+const addressHash = (req) => crypto.createHmac('sha256', ADMIN_TOKEN).update(`room:${addressGroup(clientAddress(req))}`).digest('base64url').slice(0, 22);
+const selfRooms = () => Object.values(rooms).filter((r) => r && typeof r === 'object' && typeof r.by === 'string');
+// what this address may still do; `why` says it in words when the answer is no
+function selfStatus(by) {
+  const all = selfRooms(), mine = all.filter((r) => r.by === by);
+  const active = mine.filter((r) => !r.revoked).length;
+  const today = mine.filter((r) => Date.now() - Date.parse(r.created) < DAY_MS).length;
+  let why = null;
+  if (!selfOpen || !SELF_PER_IP) why = 'New cinemas are switched off right now. Try again later.';
+  else if (active >= SELF_PER_IP) why = `Your connection already has ${active} cinema${active === 1 ? '' : 's'}, and ${SELF_PER_IP} is the limit. Use one of those links, or delete one on its setup page first.`;
+  else if (today >= SELF_PER_DAY) why = 'That is enough new cinemas for one day. Try again tomorrow.';
+  else if (all.filter((r) => !r.revoked).length >= SELF_MAX) why = 'Every cinema is taken right now. Try again later.';
+  return { open: !why, perIp: SELF_PER_IP, left: why ? 0 : Math.min(SELF_PER_IP - active, SELF_PER_DAY - today), why };
+}
+function makeRoom(name, extra = {}) {
+  const key = crypto.randomBytes(18).toString('base64url');
+  rooms[key] = { name, created: new Date().toISOString(), ...extra };
+  saveRooms();
+  ensureRoom(key);
+  chatConnect();
+  log(`room created${extra.by ? ' by a visitor' : ''}: ${name}`);
+  return key;
+}
+// The room's link stops working and everything kept for it goes; its screens are cut off.
+function endRoom(key) {
+  rooms[key].revoked = new Date().toISOString();
+  saveRooms();
+  const l = live.get(key);
+  for (const c of l?.chat || []) c.close(4003, 'room revoked');
+  if (l?.bridge) { l.bridge.host?.close(4003, 'room revoked'); for (const p of l.bridge.pages) p.close(4003, 'room revoked'); }
+  for (const s of l?.screens.keys() || []) s.end();
+  dropRoom(key);
+  pollDraft.dropRoom(key);
+  log(`room revoked: ${rooms[key].name}`);
+}
+// a room's last use, by day (the admin list shows it, and a self-made room with one is never cleaned up)
+function markUsed(key) {
+  const day = new Date().toISOString().slice(0, 10);
+  if (!roomRecord(key) || rooms[key].used === day) return;
+  rooms[key].used = day;
+  saveRooms();
+}
+function tidySelfRooms() {
+  const now = Date.now();
+  let dirty = false;
+  for (const [k, r] of Object.entries(rooms)) {
+    if (!roomRecord(k) || typeof r.by !== 'string') continue;
+    if (!r.revoked && !r.used && now - Date.parse(r.created) > SELF_UNUSED_MS) endRoom(k);
+    // a deleted one only counts towards the day's limit, then nothing of it is kept
+    else if (r.revoked && now - Date.parse(r.revoked) > DAY_MS && now - Date.parse(r.created) > DAY_MS) { delete rooms[k]; dirty = true; }
+  }
+  if (dirty) saveRooms();
+}
+async function selfRoute(req, res, pathname) {
+  if (foreignOrigin(req)) return send(res, 403, 'text/plain', 'Forbidden');
+  const by = addressHash(req);
+  if (pathname === '/api/self' && req.method === 'GET') return json(res, 200, selfStatus(by));
+  if (req.method !== 'POST') return send(res, 405, 'text/plain', 'Method not allowed');
+  if (!/^application\/json\b/.test(req.headers['content-type'] || '')) return send(res, 415, 'text/plain', 'JSON only');
+  const body = await readJson(req, 4096).catch(() => null);
+  if (!body || typeof body !== 'object') return json(res, 400, { error: 'Something went wrong. Reload the page and try again.' });
+  if (pathname === '/api/self/rooms') {
+    const name = (typeof body.name === 'string' ? body.name : '').replace(/[\p{C}\s]+/gu, ' ').trim().slice(0, 40);
+    if (!name) return json(res, 400, { error: 'Type a name first.' });
+    const st = selfStatus(by);   // (no await between this and makeRoom: two clicks at once can't both pass)
+    if (!st.open) return json(res, 429, { error: st.why });
+    const key = makeRoom(name, { by });
+    return json(res, 200, { key, name, left: selfStatus(by).left });
+  }
+  if (pathname === '/api/self/delete') {
+    if (!validKey(body.key)) return json(res, 404, { error: 'This cinema is already gone.' });
+    if (typeof rooms[body.key].by !== 'string') return json(res, 403, { error: 'This cinema was set up for you by the owner; ask them to remove it.' });
+    endRoom(body.key);
+    return json(res, 200, { ok: true });
+  }
+  return send(res, 404, 'text/plain', 'Not found');
+}
 const sameToken = (a, b) => { const x = Buffer.from(String(a)), y = Buffer.from(String(b)); return x.length === y.length && crypto.timingSafeEqual(x, y); };
 
 // ---------- shared room state, one per key (web/PLAN-shared-rooms.md, shared/room.js) ----------
@@ -158,6 +265,7 @@ function saveIdle() {
 const roomScreenCount = (k) => live.get(k)?.roomSubs || 0;   // lobby/auditorium screens on /ctl/room
 const roomAsleep = (k) => idle[k]?.asleep === true;
 function roomScreenOpened(k) {
+  markUsed(k);
   if (!idle[k]) return;
   if (idle[k].asleep) log(`${rooms[k]?.name || '?'}: a screen opened, filling from chat again`);
   delete idle[k];
@@ -564,38 +672,34 @@ async function adminRoute(req, res, pathname) {
   if (!sameToken(token, ADMIN_TOKEN)) return json(res, 403, { error: 'wrong admin token' });
   if (foreignOrigin(req)) return send(res, 403, 'text/plain', 'Forbidden');
   if (pathname === '/api/admin/rooms' && req.method === 'GET') {
-    return json(res, 200, { rooms: Object.entries(rooms).map(([key, r]) => ({ key, ...r, screens: live.get(key)?.states.size || 0, chat: live.get(key)?.chat.size || 0, asleep: roomAsleep(key) })) });
+    return json(res, 200, { self: { open: selfOpen, rooms: selfRooms().filter((r) => !r.revoked).length, max: SELF_MAX, perIp: SELF_PER_IP },
+      rooms: Object.entries(rooms).map(([key, { by, ...r }]) => ({ key, ...r, self: typeof by === 'string', screens: live.get(key)?.states.size || 0, chat: live.get(key)?.chat.size || 0, asleep: roomAsleep(key) })) });
   }
   if (pathname === '/api/admin/rooms' && req.method === 'POST') {
     const body = await readJson(req);
     const name = String(body.name || '').trim().slice(0, 40);
     if (!name) return json(res, 400, { error: 'name needed' });
-    const key = crypto.randomBytes(18).toString('base64url');
-    rooms[key] = { name, created: new Date().toISOString() };
-    saveRooms();
-    ensureRoom(key);
-    chatConnect();
-    log(`room created: ${name}`);
-    return json(res, 200, { key, name });
+    return json(res, 200, { key: makeRoom(name), name });
   }
   if (pathname === '/api/admin/revoke' && req.method === 'POST') {
     const body = await readJson(req);
     if (!roomRecord(body.key)) return json(res, 404, { error: 'no such room' });
-    rooms[body.key].revoked = new Date().toISOString();
-    saveRooms();
-    for (const c of live.get(body.key)?.chat || []) c.close(4003, 'room revoked');
-    const b = live.get(body.key)?.bridge;
-    if (b) { b.host?.close(4003, 'room revoked'); for (const p of b.pages) p.close(4003, 'room revoked'); }
-    for (const s of live.get(body.key)?.screens.keys() || []) s.end();
-    dropRoom(body.key);
-    pollDraft.dropRoom(body.key);
-    log(`room revoked: ${rooms[body.key].name}`);
+    endRoom(body.key);
     return json(res, 200, { ok: true });
+  }
+  if (pathname === '/api/admin/self' && req.method === 'POST') {
+    selfOpen = (await readJson(req)).open === true;
+    fs.mkdirSync(DATA, { recursive: true });
+    fs.writeFileSync(SELF_FILE, JSON.stringify({ open: selfOpen }));
+    log(`rooms by visitors: ${selfOpen ? 'on' : 'off'}`);
+    return json(res, 200, { open: selfOpen });
   }
   return send(res, 404, 'text/plain', 'Not found');
 }
 
 // ---------- static files ----------
+const START_PAGE = [path.join(SITE, 'start.html'), path.join(__dirname, 'start.html')].find((f) => fs.existsSync(f)) || path.join(SITE, 'start.html');
+const NO_ROOM = '<!doctype html><html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>DinkDonk Cinema</title><body style="background:#121318;color:#e9ebf0;font:17px/1.5 system-ui,sans-serif;padding:40px;max-width:640px;margin:0 auto"><h1 style="font-size:24px">This cinema link doesn\u2019t work</h1><p>It was deleted, or part of the link is missing.</p><p><a href="/" style="color:#59aeea">Create your own cinema</a></p></body></html>';
 const SHIM_TAG = '<script src="/web/shim.js"></script>';
 const htmlCache = new Map();   // file -> { mtime, body }
 function sendStatic(req, res, file, rel) {
@@ -678,7 +782,8 @@ const server = http.createServer(async (req, res) => {
 
     if (pathname === '/healthz') return json(res, 200, { ok: true, chat: chat.ws?.readyState === WebSocket.OPEN, screens: chat.clients.size });
     if (pathname.startsWith('/api/admin/')) return await adminRoute(req, res, pathname);
-    if (pathname === '/api/room') return validKey(key) ? json(res, 200, { name: rooms[key].name }) : json(res, 403, { error: 'unknown or revoked key' });
+    if (pathname === '/api/self' || pathname.startsWith('/api/self/')) return await selfRoute(req, res, pathname);
+    if (pathname === '/api/room') return validKey(key) ? json(res, 200, { name: rooms[key].name, self: typeof rooms[key].by === 'string' }) : json(res, 403, { error: 'unknown or revoked key' });
     if (pathname.startsWith('/ctl/')) return validKey(key) ? await controlRoute(req, res, pathname, key) : send(res, 403, 'text/plain', 'Room key needed');
     // a streamer's poll script: their room's poll, by room key; JSON with a custom header (pages can't send that
     // without a CORS preflight, which is never answered)
@@ -749,13 +854,15 @@ const server = http.createServer(async (req, res) => {
       return json(res, 200, await dinkdonk.search(q));
     }
 
+    // the address alone: make your own cinema (with a key, / still leads to that room, as old OBS links expect)
+    if ((pathname === '/' || pathname === '/index.html') && !key) return sendStatic(req, res, START_PAGE, 'start.html');
     if (redirectCinema(url, res)) return;
     const rel = decodeURIComponent(pathname).replace(/^\/+/, '');
     const file = path.resolve(SITE, rel);
     const type = TYPES[path.extname(file).toLowerCase()];
     if (!file.startsWith(SITE + path.sep) || !type || PRIVATE.test(path.basename(file)) || /(^|[\\/])\./.test(rel)) return send(res, 404, 'text/plain', 'Not found');
     if (KEYED.has(path.basename(file).toLowerCase()) && !validKey(key)) {
-      return send(res, 403, TYPES['.html'], '<!doctype html><meta charset="utf-8"><title>DinkDonk Cinema</title><body style="background:#111;color:#ddd;font:16px system-ui;padding:40px">This link needs a valid room key. Ask for an invite link.</body>');
+      return send(res, 403, TYPES['.html'], NO_ROOM);
     }
     return sendStatic(req, res, file, rel.replace(/\\/g, '/'));
   } catch (error) {
@@ -791,6 +898,8 @@ refreshEmoteNames().then(() => {
   if (roomStates.size) chatConnect();
 });
 loadSuggestRooms();
+tidySelfRooms();
+setInterval(tidySelfRooms, 3600_000).unref();
 setInterval(refreshEmoteNames, CACHE_MS).unref();
 for (const sig of ['SIGINT', 'SIGTERM']) process.on(sig, () => { for (const r of roomStates.values()) r.close(); for (const s of suggestStates.values()) s.flush(); process.exit(0); });
 

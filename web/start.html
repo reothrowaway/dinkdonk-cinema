@@ -1,0 +1,176 @@
+<!doctype html>
+<!--
+  DinkDonk Cinema, hosted edition: the start page (/). Anyone can make their own cinema here, a few per address
+  (server.js, "rooms people make themselves"), and gets its private link. Links made in this browser are kept in its
+  localStorage ("dd-rooms") so they can be found again; nothing else remembers them.
+-->
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="description" content="A 3D cinema for your stream: Destiny.gg chatters walk in, take a seat and watch the film with you.">
+<title>DinkDonk Cinema</title>
+<style>
+  :root { color-scheme: dark; --bg: #121318; --panel: #1b1d24; --line: #2c2f39; --text: #e9ebf0; --dim: #a0a5b4; --acc: #59aeea; --ok: #5fd38d; --warn: #ff8a8a; }
+  * { box-sizing: border-box; }
+  body { margin: 0; padding: 20px 16px 60px; background: var(--bg); color: var(--text); font: 16px/1.5 system-ui, 'Segoe UI', sans-serif; }
+  main { max-width: 760px; margin: 0 auto; }
+  .hero { display: block; width: 100%; height: auto; aspect-ratio: 16 / 9; object-fit: cover; border-radius: 10px; border: 1px solid var(--line); background: #0c0d11; }
+  h1 { margin: 20px 0 4px; font-size: 28px; line-height: 1.2; }
+  h2 { margin: 0 0 8px; font-size: 18px; }
+  p { margin: 0 0 12px; }
+  .lead { color: var(--dim); margin-bottom: 20px; }
+  .card { background: var(--panel); border: 1px solid var(--line); border-radius: 10px; padding: 18px; margin-bottom: 16px; }
+  label { display: block; margin-bottom: 6px; }
+  .row { display: flex; flex-wrap: wrap; gap: 10px; align-items: center; }
+  input { flex: 1 1 240px; min-width: 0; background: #10121a; color: var(--text); border: 1px solid #3a3f4d; border-radius: 7px; padding: 10px 12px; font: inherit; }
+  #link { font: 14px ui-monospace, Consolas, monospace; }
+  button, .button { background: #262a35; color: var(--text); border: 1px solid #3a3f4d; border-radius: 7px; padding: 10px 16px; font: inherit; cursor: pointer; text-decoration: none; display: inline-block; }
+  button:hover, .button:hover { border-color: var(--acc); }
+  :focus-visible { outline: 2px solid var(--acc); outline-offset: 2px; }
+  .primary { background: var(--acc); color: #06131e; border-color: var(--acc); font-weight: 600; }
+  button:disabled { opacity: .45; cursor: default; }
+  .dim { color: var(--dim); } .warn { color: var(--warn); }
+  .keep { border-left: 4px solid #ffc857; padding: 2px 0 2px 14px; margin: 16px 0; }
+  .keep ul { margin: 4px 0 0; padding-left: 20px; }
+  .note { font-size: 14px; margin: 10px 0 0; }
+  ul.rooms { list-style: none; margin: 0; padding: 0; }
+  ul.rooms li { display: flex; flex-wrap: wrap; gap: 8px 10px; align-items: center; padding: 10px 0; border-top: 1px solid var(--line); }
+  ul.rooms li:first-child { border-top: 0; padding-top: 0; }
+  ul.rooms b { flex: 1 1 160px; min-width: 0; overflow-wrap: anywhere; font-weight: 600; }
+  ol { margin: 0; padding-left: 22px; } li { margin: 4px 0; }
+  a { color: var(--acc); }
+  [hidden] { display: none !important; }
+</style>
+</head>
+<body>
+<main>
+  <img class="hero" src="/web/start.jpg" width="1920" height="1080" alt="The lobby of DinkDonk Cinema, with chatters wearing their emotes">
+  <h1>DinkDonk Cinema</h1>
+  <p class="lead">A 3D cinema for your stream. Destiny.gg chatters walk in, take a seat and watch the film with you. It runs in OBS as one browser source.</p>
+
+  <section class="card" id="done" hidden aria-live="polite">
+    <h2>Your cinema is ready</h2>
+    <p>This is your private link. Save it now: it can’t be sent to you again.</p>
+    <div class="row">
+      <input id="link" type="password" readonly aria-label="Your private link" autocomplete="off">
+      <button id="show" aria-pressed="false">Show</button>
+      <button id="copy">Copy link</button>
+    </div>
+    <div class="keep">
+      <b>Never share this link.</b>
+      <ul>
+        <li>Anyone who has it controls your cinema.</li>
+        <li>Don’t post it in chat, and don’t show it or your setup page on stream.</li>
+        <li>If it gets out, delete the cinema on its setup page and make a new one.</li>
+      </ul>
+    </div>
+    <a class="button primary" id="setup">Set it up in OBS</a>
+    <p class="dim note">Open the setup page on the PC that runs OBS.</p>
+  </section>
+
+  <section class="card" id="make">
+    <h2>Create your own</h2>
+    <form id="form">
+      <label for="name">Name of your cinema</label>
+      <div class="row">
+        <input id="name" maxlength="40" placeholder="For example your DGG name" autocomplete="off" required>
+        <button class="primary" id="create">Create my cinema</button>
+      </div>
+    </form>
+    <p class="note dim" id="left"></p>
+    <p class="note warn" id="error" role="alert" hidden></p>
+  </section>
+
+  <section class="card" id="mine" hidden>
+    <h2>Made in this browser</h2>
+    <ul class="rooms" id="rooms"></ul>
+  </section>
+
+  <section class="card">
+    <h2>What you need</h2>
+    <ol>
+      <li>OBS 28 or newer, on a PC with a graphics card.</li>
+      <li>Chrome or Edge on that PC, for the setup page. It creates the scenes in OBS for you.</li>
+      <li>The free <a href="https://github.com/exeldro/obs-shaderfilter/releases" target="_blank" rel="noopener">obs-shaderfilter</a> plugin, if you want your film on the cinema’s screen.</li>
+    </ol>
+    <p class="note dim">A cinema that never gets opened in OBS is removed after 7 days.</p>
+  </section>
+</main>
+<script>
+(() => {
+  'use strict';
+  const $ = (id) => document.getElementById(id);
+  const setupUrl = (key) => `${location.origin}/setup.html?k=${key}`;
+  const saved = () => { try { const l = JSON.parse(localStorage.getItem('dd-rooms') || '[]'); return Array.isArray(l) ? l.filter((r) => r && /^[A-Za-z0-9_-]{16,64}$/.test(r.key)) : []; } catch { return []; } };
+  const save = (list) => { try { localStorage.setItem('dd-rooms', JSON.stringify(list)); } catch { /* storage blocked */ } };
+
+  function showError(text) { $('error').textContent = text; $('error').hidden = !text; }
+  async function status() {
+    try {
+      const s = await (await fetch('/api/self')).json();
+      $('create').disabled = !s.open;
+      $('name').disabled = !s.open;
+      $('left').textContent = s.open ? `You can make ${s.left} ${s.left === 1 ? 'more cinema' : 'cinemas'} from your connection.` : s.why;
+    } catch { $('left').textContent = 'The server can’t be reached right now. Reload the page in a moment.'; }
+  }
+  // the cinemas made in this browser; ones that no longer exist drop off the list
+  async function list() {
+    const rooms = saved();
+    const checked = await Promise.all(rooms.map(async (r) => {
+      try { const a = await fetch(`/api/room?k=${encodeURIComponent(r.key)}`); return a.status !== 403; } catch { return true; }
+    }));
+    const keep = rooms.filter((_, i) => checked[i]);
+    if (keep.length !== rooms.length) save(keep);
+    $('mine').hidden = !keep.length;
+    $('rooms').replaceChildren(...keep.map((r) => {
+      const li = document.createElement('li'), name = document.createElement('b'), copy = document.createElement('button');
+      name.textContent = r.name;
+      const go = (text, href) => { const a = document.createElement('a'); a.className = 'button'; a.textContent = text; a.href = href; return a; };
+      copy.textContent = 'Copy link';
+      copy.onclick = () => copied(copy, setupUrl(r.key));
+      li.append(name, go('Setup', setupUrl(r.key)), go('Control panel', `/control.html?k=${r.key}`), copy);
+      return li;
+    }));
+  }
+  async function copied(button, text) {
+    const label = button.textContent;
+    try { await navigator.clipboard.writeText(text); button.textContent = 'Copied'; }
+    catch { button.textContent = 'Couldn’t copy'; }
+    setTimeout(() => { button.textContent = label; }, 1500);
+  }
+
+  $('form').onsubmit = async (e) => {
+    e.preventDefault();
+    showError('');
+    $('create').disabled = true;
+    try {
+      const r = await fetch('/api/self/rooms', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ name: $('name').value }) });
+      const j = await r.json().catch(() => ({}));
+      if (!r.ok) throw new Error(j.error || 'Something went wrong. Try again in a moment.');
+      save([{ key: j.key, name: j.name }, ...saved()]);
+      $('link').value = setupUrl(j.key);
+      $('link').type = 'password';
+      $('show').textContent = 'Show';
+      $('setup').href = setupUrl(j.key);
+      $('done').hidden = false;
+      $('name').value = '';
+      $('done').scrollIntoView({ block: 'center' });
+      list();
+    } catch (err) { showError(err instanceof TypeError ? 'The server can’t be reached right now. Try again in a moment.' : err.message); }
+    status();
+  };
+  // hidden until asked for: people make these while they are live
+  $('show').onclick = () => {
+    const on = $('link').type === 'password';
+    $('link').type = on ? 'text' : 'password';
+    $('show').textContent = on ? 'Hide' : 'Show';
+    $('show').setAttribute('aria-pressed', String(on));
+  };
+  $('copy').onclick = () => copied($('copy'), $('link').value);
+  status();
+  list();
+})();
+</script>
+</body>
+</html>

@@ -45,6 +45,7 @@
   .mark b { position: absolute; top: -12px; left: -12px; width: 22px; height: 22px; border-radius: 50%; background: #ff3b8b; color: #fff; font: 700 13px/22px system-ui, sans-serif; text-align: center; }
   .marks { margin: 4px 0 0; padding-left: 20px; } .marks li { margin: 2px 0; }
   .marks li::marker { color: #ff3b8b; font-weight: 700; }
+  .keep { border-left: 4px solid #ffc857; padding: 2px 0 2px 14px; margin: 0 0 20px; }
   details { margin-top: 12px; color: var(--dim); } summary { cursor: pointer; color: var(--text); }
 </style>
 </head>
@@ -52,6 +53,7 @@
 <main>
   <h1>DinkDonk Cinema</h1>
   <div class="sub" id="room">Checking your link…</div>
+  <p class="keep"><b>Don’t show this page on stream, and never share its link.</b> Anyone who has the link controls your cinema.</p>
 
   <div class="card">
     <h2>1 · Connect to OBS</h2>
@@ -134,6 +136,12 @@
     <div class="url"><span style="width:90px">Control</span><input readonly id="u-ctl"><button data-copy="u-ctl">Copy</button></div>
     <p class="dim" style="margin:8px 0 0">Open Control in your browser. For the moving, warped film on the screen, use step 2.</p>
   </div>
+
+  <div class="card" id="leaked" hidden>
+    <h2>If your link got out</h2>
+    <p style="margin:0 0 4px">Delete this cinema, then <a href="/">create a new one</a> and run step 2 again with the new link. Deleting stops the old link everywhere, also in your OBS, and can’t be undone.</p>
+    <div class="row"><button id="delete">Delete this cinema</button><span id="deleted" class="dim" role="status"></span></div>
+  </div>
 </main>
 <script>
 (() => {
@@ -158,8 +166,20 @@
   fillUrls();
 
   fetch(`/api/room?k=${encodeURIComponent(KEY)}`).then((r) => r.json()).then((r) => {
-    $('room').textContent = r.name ? `Room: ${r.name}` : 'This link is not valid any more. Ask for a new invite.';
+    if (r.name) { $('room').textContent = `Room: ${r.name}`; $('leaked').hidden = !r.self; return; }
+    $('room').innerHTML = 'This link doesn’t work any more. <a href="/">Create a new cinema</a>';
   }).catch(() => { $('room').textContent = 'Server not reachable.'; });
+
+  $('delete').onclick = async () => {
+    const b = $('delete');
+    if (!b.dataset.sure) { b.dataset.sure = '1'; b.textContent = 'Yes, delete it for good'; return; }
+    b.disabled = true;
+    try {
+      const r = await fetch('/api/self/delete', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ key: KEY }) });
+      if (!r.ok) throw new Error((await r.json().catch(() => ({}))).error || 'That didn’t work. Try again.');
+      location.href = '/';   // (that page takes it off its list)
+    } catch (e) { $('deleted').textContent = e instanceof TypeError ? 'The server can’t be reached. Try again.' : e.message; b.disabled = false; }
+  };
 
   // the connection saved on an earlier visit in this browser (see Connect), so a reload needs no retyping
   try {

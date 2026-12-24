@@ -287,7 +287,7 @@ By default only chatters who mention the streamer's DGG name walk in; `?everyone
 | Option | For | How |
 |---|---|---|
 | **Zip package** | A streamer who wants it on their own PC | `node package/build.js` builds a folder and zip with both rooms, only the art they load, the server, the OBS bridge, a chat relay and ready-made OBS scene collections (1080p, 1440p, 2160p). Unzip, run `START.bat`, import the collection. |
-| **Hosted edition** | Other streamers who only want OBS | The same pages served from a web server with a private invite link per streamer: no Node.js, no relay. A setup page creates the OBS scenes. See [web/README.md](web/README.md). |
+| **Hosted edition** | Other streamers who only want OBS | The same pages served from a web server, no Node.js, no relay. Anyone can create their own cinema on its start page and gets a private link. A setup page creates the OBS scenes. See [web/README.md](web/README.md). |
 | **This repo** | Collaborators | Run the server as above. |
 
 </details>
