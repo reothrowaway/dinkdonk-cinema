@@ -63,7 +63,7 @@ function hole(points,plane,inward,thick,color,at,rough,{ground=0,skin=color,flin
       const f=(p,r)=>[mid[0]+(p[0]-mid[0])*r,mid[1]+(p[1]-mid[1])*r],q=[f(a,rings[k-1]),f(b,rings[k-1]),f(b,rings[k]),f(a,rings[k])],t=gone(i,k),P=q.map(p=>push(p,-.012));
       mask.pos.push(...P[0],...P[1],...P[2],...P[0],...P[2],...P[3]);mask.at.push(t,t,t,t,t,t);
       if(rough&&i%2===0){const c2=line[(i+2)%line.length];q[1]=f(c2,rings[k-1]);q[2]=f(c2,rings[k]);}
-      if(rough&&i%2===0)chunk(q.map(p=>push(p,-.02)),q.map(p=>push(p,thick*.55)),t,ground,[-inward[0]*fling*(.3+wild(i*7+k)),-inward[1]*fling*.2,-inward[2]*fling*(.3+wild(i*7+k))],skin,color,wild(i*3+k));
+      if(rough&&i%2===0)chunk(q.map(p=>push(p,-.02)),q.map(p=>push(p,Math.max(.17,thick*.6))),t,ground,[-inward[0]*fling*(.3+wild(i*7+k)),-inward[1]*fling*.2,-inward[2]*fling*(.3+wild(i*7+k))],skin,color,wild(i*3+k));
     }
     const t=thick*span(.9,1.1),c=span(.75,1.05);
     quad(push(a,.016),push(b,.016),push(b,t),push(a,t),color.map(k=>k*c*.62),.45,t0,100);
