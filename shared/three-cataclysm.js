@@ -113,6 +113,7 @@ export const nearby='float nearby(vec4 at,float a,float b){return projectionMatr
 // damage, the last one for the hallway.
 export const VOLUME={at:[-.8,.0,-.5],size:[18.4,7.0,21.8],n:[92,35,109]};
 const nothing=new T.Data3DTexture(new Uint8Array(4),1,1,1);nothing.needsUpdate=true;
+export const quakeRay=new T.Vector4();   // the searchlight's beam on the picture (right, up): from, to. For the cards (three-crowd.js)
 export const hallQuake={...quakeUniforms(),quakeTube:{value:0},
   quakeVol:{value:nothing},quakeSolid:{value:new T.Vector4()},   // how much of each round has come down
   quakeFire:{value:0},quakeMoon:{value:0},quakeNight:{value:0},  // the fires, the hole to the outside, house lights down

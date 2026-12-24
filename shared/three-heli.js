@@ -4,9 +4,9 @@
 // light in the lobby's materials (quakeSpot), its rotor whips up the snow it passes over.
 // Proportions: UH-60 (fuselage 15.3 m, rotor 16.4 m, height 5.1 m; two meters are one unit here).
 import * as T from 'three';
-import {veil} from './three-cataclysm.js';
+import {veil,quakeRay} from './three-cataclysm.js';
 
-const OLIVE=[.030,.036,.025],DARK=[.018,.020,.021],GLASS=[.012,.018,.026],METAL=[.055,.058,.055];
+const OLIVE=[.040,.047,.032],DARK=[.012,.013,.014],GLASS=[.006,.009,.014],METAL=[.055,.058,.055],LIT=[.062,.072,.052];
 const SPEED=30,HIGH=5.3;   // units a second, how high it flies
 // Over the ground, from where to where. On the picture it is about 390 px higher.
 const ROUTES=[[[-15,16],[31,-6]],[[-21,5],[36,5]],[[32,-3],[-15,17.5]],[[8,36],[8,-22]]].map(([a,b])=>({a:new T.Vector3(a[0],0,a[1]),d:new T.Vector3(b[0]-a[0],0,b[1]-a[1])}));
@@ -40,6 +40,14 @@ function model(){
   for(const z of [-.62,.62]){box([.95,-.60,z*1.1],[.17,.17,.055],DARK,0,0,.78);box([.80,-.42,z],[.22,.03,.03],METAL,0,0,-.5);}
   box([-3.55,-.02,0],[.03,.20,.03],METAL);box([-3.60,-.22,0],[.09,.09,.035],DARK,0,0,.78);
   box([2.55,-.30,.40],[.75,.022,.022],METAL);
+  // what makes it a military one at a glance: stub wings with two long tanks a side, a gun in each door
+  for(const s of [-1,1]){
+    box([.70,.46,s*1.18],[.21,.035,.66],LIT,0,0,-.04);box([.70,.20,s*.82],[.04,.27,.03],METAL);
+    for(const [z,l] of [[1.02,1.],[1.62,.94]]){loft([[1.75,-.02,.02,.02,1],[1.60,-.02,.10,.10,1],[1.30,-.02,.175,.175,1],[.6,-.02,.19,.19,1],[-.05,-.02,.175,.175,1],[-.40,-.02,.09,.09,1],[-.55,-.02,.02,.02,1]].map(([x,y,w,h,q])=>[.6+(x-.6)*l,y+.16,w,h,q]),LIT,14,s*z);box([.62,.40,s*z],[.16,.07,.03],DARK);}
+    box([1.42,.02,s*.98],[.05,.05,.40],METAL);box([1.42,-.02,s*1.42],[.035,.035,.16],DARK);
+  }
+  // the frame between the panes, and the wires' cutter on the nose
+  for(const z of [-.30,0,.30])box([2.30,.30,z],[.36,.018,.018],LIT,0,0,-.62);box([1.72,.27,0],[.022,.25,.50],LIT);box([2.05,.66,0],[.02,.13,.02],DARK);
   // lights: red to the left, green to the right, white behind; the lamp under the nose
   box([.35,-.10,-.66],[.05,.04,.035],[1.,.03,.02],1);box([.35,-.10,.66],[.05,.04,.035],[.03,1.,.15],1);box([-4.62,1.50,0],[.05,.04,.05],[1.,1.,1.],2);
   box([2.35,-.50,0],[.09,.07,.09],[1.,.95,.82],3);
@@ -58,7 +66,7 @@ export function helicopter(u){
       // night above, the lava's glow from below
       vec3 rgb=c*(vec3(.55,.75,1.25)*(.35+.65*max(0.,N.y))+vec3(1.5,1.8,2.5)*moon)*1.25+vec3(.085,.115,.185)*rim+vec3(.16,.20,.28)*spec*(c.r<.03?1.6:.45);
       rgb+=(c+.012)*vec3(5.5,1.25,.14)*heat.x*max(0.,.25-N.y)*.75;
-      if(e>.5)rgb=e<1.5?c*5.:e<2.5?c*(fract(time*2.)<.5?9.:.3):c*22.;
+      if(e>.5)rgb=e<1.5?c*5.:e<2.5?c*(fract(time*2.)<.5?2.4:.3):c*22.;
       gl_FragColor=vec4(rgb,1.);}`}));
   const disc=(r,axis)=>{const m=new T.Mesh(new T.RingGeometry(.12,r,64,6),new T.ShaderMaterial({uniforms:{time},transparent:true,depthWrite:false,side:T.DoubleSide,blending:T.CustomBlending,blendSrc:T.OneFactor,blendDst:T.OneMinusSrcAlphaFactor,blendSrcAlpha:T.OneFactor,blendDstAlpha:T.OneMinusSrcAlphaFactor,
     vertexShader:'varying vec2 p;void main(){p=position.xy;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}',
@@ -77,7 +85,7 @@ export function helicopter(u){
       // The shape itself is only a little soft, so that one sees what it is; the speed is in the trail behind it.
       float shift=fract(sin(dot(gl_FragCoord.xy,vec2(12.9898,78.233)))*43758.5453)-.5;
       vec4 body=vec4(0.),sum=vec4(0.);float whole=0.;
-      for(int i=0;i<7;i++){float k=(float(i)+shift*.9)/6.;vec2 uv=(q+smear*k*.075)/extent*.5+.5;if(uv.x>0.&&uv.x<1.&&uv.y>0.&&uv.y<1.)body+=texture2D(map,uv)/7.;}
+      for(int i=0;i<7;i++){float k=(float(i)+shift*.9)/6.;vec2 uv=(q+smear*k*.032)/extent*.5+.5;if(uv.x>0.&&uv.x<1.&&uv.y>0.&&uv.y<1.)body+=texture2D(map,uv)/7.;}
       for(int i=0;i<30;i++){float k=(float(i)+.5+shift*.8)/30.,w=exp(-3.4*k);vec2 uv=(q+smear*k)/extent*.5+.5;if(uv.x>0.&&uv.x<1.&&uv.y>0.&&uv.y<1.)sum+=w*texture2D(map,uv);whole+=w;}
       sum/=whole;sum*=1.8;sum.a=min(sum.a,.82);sum=body+sum*(1.-smoothstep(0.,.8,body.a));
       if(sum.a<.002&&sum.r<.002)discard;gl_FragColor=sum;}`}));
@@ -89,8 +97,8 @@ export function helicopter(u){
   // ---- the beam of its lamp ----
   const spot=u.quakeSpot.value,from={value:new T.Vector3()},to={value:new T.Vector3()},power={value:0};
   const beam=new T.Mesh(new T.BufferGeometry().setAttribute('position',new T.Float32BufferAttribute([0,-1,0,1,-1,0,1,1,0,0,-1,0,1,1,0,0,1,0],3)),new T.ShaderMaterial({uniforms:{from,to,power},transparent:true,depthTest:false,depthWrite:false,side:T.DoubleSide,blending:T.CustomBlending,blendSrc:T.OneFactor,blendDst:T.OneFactor,blendSrcAlpha:T.ZeroFactor,blendDstAlpha:T.OneFactor,
-    vertexShader:`uniform vec3 from,to;varying vec2 st;void main(){st=position.xy;vec4 A=viewMatrix*vec4(from,1.),B=viewMatrix*vec4(to,1.),p=mix(A,B,position.x);vec2 d=normalize(B.xy-A.xy),n=vec2(-d.y,d.x);p.xy+=n*position.y*mix(.10,2.1,position.x);gl_Position=projectionMatrix*p;}`,
-    fragmentShader:`uniform float power;varying vec2 st;void main(){float a=exp(-3.*st.y*st.y)*(1.-smoothstep(.7,1.,abs(st.y)))*mix(.9,.10,st.x)*(1.-smoothstep(.8,1.,st.x));gl_FragColor=vec4(vec3(.40,.46,.56)*a*power,0.);}`}));
+    vertexShader:`uniform vec3 from,to;varying vec2 q;varying float len;void main(){vec4 A=viewMatrix*vec4(from,1.),B=viewMatrix*vec4(to,1.),p=mix(A,B,position.x);len=length(B.xy-A.xy);vec2 d=(B.xy-A.xy)/len,n=vec2(-d.y,d.x);q=vec2(position.x*len,position.y*2.1);p.xy+=n*q.y;gl_Position=projectionMatrix*p;}`,
+    fragmentShader:`uniform float power;varying vec2 q;varying float len;void main(){vec2 st=vec2(q.x/len,q.y/mix(.10,2.1,q.x/len));float a=exp(-3.*st.y*st.y)*(1.-smoothstep(.7,1.,abs(st.y)))*mix(.9,.10,st.x)*(1.-smoothstep(.8,1.,st.x));gl_FragColor=vec4(vec3(.40,.46,.56)*a*power,0.);}`}));
   beam.name='Cataclysm searchlight';beam.frustumCulled=false;beam.renderOrder=29;
   // ---- the snow and ash its rotor throws up ----
   const N=260,puff=new T.InstancedBufferGeometry();puff.setAttribute('position',new T.Float32BufferAttribute([-1,-1,0,1,-1,0,1,1,0,-1,1,0],3));puff.setIndex([0,1,2,0,2,3]);
@@ -127,6 +135,7 @@ export function helicopter(u){
       smear.value.set(dir.dot(right),dir.dot(up)).multiplyScalar(out.blur);
       aim.copy(dir).multiplyScalar(3.2).add(p);aim.y=0;aim.x+=1.6*Math.sin(f.s*3.1+f.n);aim.z+=1.6*Math.cos(f.s*2.6+f.n);
       from.value.copy(dir).multiplyScalar(2.1).add(p);from.value.y-=.5;to.value.copy(aim);power.value=1;
+      quakeRay.set(from.value.dot(right),from.value.dot(up),aim.dot(right),aim.dot(up));
       spot.set(aim.x,aim.z,1.9,1);
       paint(renderer);
     }};

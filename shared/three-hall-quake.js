@@ -140,6 +140,8 @@ export async function hallRuins({root,lobbyRoot,idle}){
         vec3 rgb;
         if(sky>2.){   // outside: a moonlit roof under its snow, darker the further away
           float drift=.55*qn(site*vec3(1.3,1.,1.3))+.30*qn(site*vec3(3.7,1.,3.7))+.15*g;rgb=c*vec3(.62,.80,1.20)*(.22+.55*max(0.,n.y))*(.55+.75*drift)*exp(-max(0.,-site.x-1.)*.10);
+        }else if(quakeTube>.5&&site.z>14.2&&dot(facing,cameraPosition-site-vec3(3.35,0.,-21.747))<0.){   // where the way through cuts a slab one looks into it: closed with raw wood and plaster
+          vec3 q=normalize(cameraPosition-site-vec3(3.35,0.,-21.747));rgb=eventLight(site,normalize(q+vec3(0.,.4,0.)),mix(vec3(.10,.065,.040),vec3(.20,.17,.14),step(.55,qn(vec3(site.x*4.,site.y*40.,site.z*4.))))*(.7+.5*g));
         }else rgb=sky>1.?c*(.10+.62*quakeRed)*(.7+.3*n.y):eventLight(site,rough(site,n,.75),c)*mix(.45,1.15,min(1.,sky));
         gl_FragColor=vec4(rgb,1.);}`}));
   built.name='Cataclysm hall damage';
@@ -211,7 +213,7 @@ export async function hallRuins({root,lobbyRoot,idle}){
   const alive={value:0};   // the time these run on: they go on while the room itself may rest (userData.live, three-post.js)
 
   const wisps=new T.Mesh(fg,new T.ShaderMaterial({uniforms:{...u,alive,screen:{value:0}},transparent:true,depthWrite:false,side:T.DoubleSide,blending:T.CustomBlending,blendSrc:T.OneFactor,blendDst:T.OneMinusSrcAlphaFactor,blendSrcAlpha:T.ZeroFactor,blendDstAlpha:T.OneFactor,
-    vertexShader:`attribute vec4 a,b;attribute vec2 c;uniform float alive,quakeFire,quakeMoon,quakeTime,quakeHallway;varying vec2 st;varying float age,kind,die,clear_;varying vec3 site;${nearby}
+    vertexShader:`attribute vec4 a,b;attribute vec2 c;uniform float alive,quakeTube,quakeFire,quakeMoon,quakeTime,quakeHallway;varying vec2 st;varying float age,kind,die,clear_;varying vec3 site;${nearby}
       void main(){float x=alive+a.w,turn=floor(x/b.x);age=fract(x/b.x);kind=c.y;die=fract(sin(b.y*91.7+turn*12.9)*43758.5);st=position.xy;float k=age*b.x,size=c.x;vec3 p=a.xyz;bool off=false;
         if(kind==0.){off=quakeFire<.05;p.y+=k*(.55+.5*die);p.x+=.05*sin(k*7.+die*9.);size*=(1.15-.8*age)*mix(.5,1.,quakeFire);}
         else if(kind==5.){float s=quakeHallway-b.z*.8;off=s<0.||s>b.x;age=s/b.x;k=s;p+=vec3((b.y-.25)*1.3*(1.-exp(-k*1.6)),.16*k,(b.w-.5)*2.2*(1.-exp(-k*1.4)));size*=.6+1.3*sqrt(max(0.,age));}
@@ -220,7 +222,7 @@ export async function hallRuins({root,lobbyRoot,idle}){
         else if(kind==3.){off=quakeMoon<.05;p+=vec3((.28+.35*b.z)*k,-(.42+.30*b.w)*k,-.16*k)+.09*vec3(sin(k*1.9+die*6.),0.,cos(k*1.5+die*6.));off=off||p.y<1.;}
         else{float slot=floor(alive/4.7);off=quakeTime<38.||fract(sin(slot*7.7)*937.)>.55||fract(alive/4.7)>.16;p+=vec3((b.y-.5)*1.7*k,(b.z*.9)*k-3.4*k*k,b.w*.9*k);}
         if(kind<1.5)off=off||a.z>14.9&&quakeHallway<2.||a.z<.5&&a.y>3.5&&quakeTime<47.4;   // (the hallway's and the one in the left wall start later)
-        vec4 at=modelViewMatrix*vec4(p,1.);clear_=nearby(at,.7+size,1.7+size);
+        vec4 at=modelViewMatrix*vec4(p,1.);clear_=quakeTube>.5&&kind<1.5&&a.z<14.?nearby(at,3.4,4.8):nearby(at,.7+size,1.7+size);   // (a flight passes close by the fire on the left: gone before it fills the picture)
         vec2 q=position.xy*(kind==0.?vec2(.72,1.7):vec2(1.));if(kind==0.)q.y+=.8;at.xy+=q*size;site=p;
         gl_Position=off||clear_<=0.?vec4(2.,2.,2.,1.):projectionMatrix*at;}`,
     fragmentShader:`${light}${toScreen}varying vec2 st;varying float age,kind,die,clear_;varying vec3 site;void main(){float kd=floor(kind+.5);float r=length(st),a=0.;vec3 rgb=vec3(0.);

@@ -6,7 +6,7 @@ import {floor} from './three-model.js';
 import {faceBank} from './three-faces.js';
 import {createLobbyAtlas} from './gl-lobby-emotes.js';
 import {createScenery,prepareScenery} from './three-scenery.js';
-import {dusk} from './three-cataclysm.js';
+import {dusk,quakeRay} from './three-cataclysm.js';
 
 // Fetch and decode while the HDR programs compile. No GL calls or atlas
 // writes until createLobbyWorld owns the context again.
@@ -73,6 +73,8 @@ export async function createLobbyWorld({room,art,world,lights,attach,held,grip,f
     // the cataclysm (three-cataclysm.js): mains and red light where this card stands, the rift's glow on it
     uniform vec4 quakePower;uniform vec3 quakeMix; // on, red, heat
     uniform vec3 quakeRise; // height of the lava, seconds, the marquee's own supply
+    uniform vec4 quakeSpot;   // the helicopter's light on the ground
+    out vec2 onPicture;
     flat out vec3 lit;
     flat out vec3 gain, offsetRGB;
     out vec2 sampleAt;
@@ -85,7 +87,7 @@ export async function createLobbyWorld({room,art,world,lights,attach,held,grip,f
       vec2 d=point-origin;
       vec3 pos=anchor+right*(d.x/84.852814)+up*(-d.y/73.484692);
       if(layer.w==1.)pos=anchor+vec3(d.x/120.+d.y/60.,0.,d.y/60.-d.x/120.);
-      gl_Position=viewProjection*vec4(pos,1.);
+      gl_Position=viewProjection*vec4(pos,1.);onPicture=vec2(dot(pos,vec3(.7071,0.,-.7071)),dot(pos,vec3(-.3536,.8660,-.3536)));
       // The torso and foot probes gate the whole name. A per-pixel test
       // below the foot would put the text underneath the sloping floor.
       if(layer.w==2.){
@@ -123,6 +125,7 @@ export async function createLobbyWorld({room,art,world,lights,attach,held,grip,f
           vec3 dark=vec3(.20,.25,.40)*(house?.72:1.25)+quakeMix.y*front*mix(vec3(.42,.16,.12),vec3(.60,.34,.27),house?1.:.6);   // (own colors first: a red room, not pink people)
           float d=abs(p.z-12.),rise=clamp((quakeRise.x+2.)*.5,0.,1.);
           dark+=quakeMix.z*vec3(1.,.36,.09)*exp(-max(0.,d-1.3)*.62)*mix(.38,.85,rise)*(.93+.07*sin(quakeRise.y*6.+p.x*2.))*(house?.3:1.);
+          if(quakeSpot.w>0.&&p.y<1.8){vec2 s=(p.xz-quakeSpot.xy)/quakeSpot.z;float k=dot(s,s);dark+=vec3(.80,.84,.92)*quakeSpot.w*exp(-1.7*k*k);}
           lit=mix(dark,vec3(1.),mains)*quakeMix.x;
         }
       }
@@ -141,7 +144,14 @@ export async function createLobbyWorld({room,art,world,lights,attach,held,grip,f
     uniform float ghostAmount;
     flat in vec4 item;
     flat in vec3 gain, offsetRGB, lit;
+    in vec2 onPicture;
+    uniform vec4 quakeRay;uniform float quakeRayOn;   // the searchlight's beam on the picture, from where to where (three-heli.js)
     out vec4 color;
+    vec3 searchlight(){
+      vec2 d=quakeRay.zw-quakeRay.xy,q=onPicture-quakeRay.xy;float x=dot(q,d)/dot(d,d);if(x<0.||x>1.)return vec3(0.);
+      float y=(q.x*d.y-q.y*d.x)/length(d)/mix(.10,2.1,x);
+      return vec3(.42,.47,.55)*exp(-3.*y*y)*(1.-smoothstep(.7,1.,abs(y)))*mix(.9,.10,x)*(1.-smoothstep(.8,1.,x));
+    }
     vec4 scenery(int slot,vec2 uv){
       ${units.map((_,i)=>'if(slot=='+i+')return texture(moving['+i+'],uv);').join('\n      ')}
       return vec4(0.);
@@ -177,6 +187,7 @@ export async function createLobbyWorld({room,art,world,lights,attach,held,grip,f
       if(weatherDepth&&(item.y>${units.length+2.5}||c.a*item.z<.36))discard;
       if(probe&&(c.a*item.z<.4||abs(corner.x-.5)>.15||abs(corner.y-.68)>.16))discard;
       if(item.y>=0.)c.rgb*=lit;
+      if(quakeRayOn>0.&&item.y>=0.)c.rgb=min(c.rgb+searchlight()*c.a,vec3(c.a));
       if(item.y>${units.length+2.5})c.a=0.;
       color=c*item.z;
       color.rgb=mix(color.rgb*exposure,vec3(.23,.32,.46)*color.a,fog);
@@ -195,7 +206,7 @@ export async function createLobbyWorld({room,art,world,lights,attach,held,grip,f
   const up=loc('up'),lens=loc('lens'),vp=loc('viewProjection'),right=loc('right');
   gl.uniform1i(loc('faces'),0);gl.uniform1i(loc('props'),1);
   gl.uniform1iv(loc('moving[0]'),units);
-  const travelling=loc('travelling'),exposure=loc('exposure'),blizzard=loc('blizzard'),quakePower=loc('quakePower'),quakeMix=loc('quakeMix'),quakeRise=loc('quakeRise');
+  const travelling=loc('travelling'),exposure=loc('exposure'),quakeSpot=loc('quakeSpot'),quakeRayAt=loc('quakeRay'),quakeRayOn=loc('quakeRayOn'),blizzard=loc('blizzard'),quakePower=loc('quakePower'),quakeMix=loc('quakeMix'),quakeRise=loc('quakeRise');
   const ghostAmount=loc('ghostAmount'),GHOST_UNIT=10;
   gl.uniform1i(loc('ghostDepth'),GHOST_UNIT);
   let seatAtlas;
@@ -804,7 +815,9 @@ export async function createLobbyWorld({room,art,world,lights,attach,held,grip,f
     gl.uniform1f(blizzard,hall?0:room.blizzard);
     {const q=!hall&&room.quake?.active&&room.lights.uniforms;
     if(q){gl.uniform4fv(quakePower,q.quakePower.value.toArray());gl.uniform3f(quakeMix,dusk.value,q.quakeRed.value,q.quakeHeat.value.x);gl.uniform3f(quakeRise,q.quakeHeat.value.y,q.quakeTime.value,q.quakeBoard.value);}
-    else gl.uniform3f(quakeMix,0,0,0);}
+    else gl.uniform3f(quakeMix,0,0,0);
+    const s=q&&q.quakeSpot.value,shines=!!s&&s.w>0;gl.uniform1f(quakeRayOn,shines?1:0);
+    if(shines){gl.uniform4f(quakeSpot,s.x,s.y,s.z,s.w);gl.uniform4f(quakeRayAt,quakeRay.x,quakeRay.y,quakeRay.z,quakeRay.w);}else gl.uniform4f(quakeSpot,0,0,1,0);}
     gl.uniform1f(exposure,away?Math.min(1,2**route.stops):1);
     if(!hall)repack(actors,cam);
     if(away&&!room.hall){
