@@ -78,7 +78,7 @@ export function more(K){
   cable([[14.3,6.6,.22],[14.8,5.5,.36],[15.5,5.2,.40],[16.1,6.55,.22]],A+1);cable([[.5,6.6,.2],[1.3,5.9,.36],[2.2,5.7,.36],[2.9,6.5,.2]],C-.2);
 
   // --- 6: roof girders: one leans against the corner, one lies before the front row on the right ---
-  truss([17.05,6.45,.75],[15.35,.60,4.75],.42,RUST,A+.75,12);truss([14.35,.46,1.25],[17.25,.95,3.75],.36,STEEL,C+.1,8);
+  truss([16.35,6.30,.10],[15.35,.60,4.55],.42,RUST,A+.75,12);truss([14.35,.46,1.25],[17.25,.95,3.75],.36,STEEL,C+.1,8);
   beam([16.2,.45,4.9],[17.3,2.6,2.2],.055,WOOD,.85,{at:A+.9,base:99});beam([15.0,.40,4.2],[17.4,.48,4.95],.05,WOOD,.85,{at:A+1,base:99});
   rubble([16.35,.34,4.25],[.95,.62],.30,90,A+1.1,[PLASTER,TILE,WOOD,BRICK]);rubble([15.2,.34,2.0],[.55,.4],.16,30,C+.3,[PLASTER,TILE]);
   // roofing with its snow, folded over the girder

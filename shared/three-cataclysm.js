@@ -14,6 +14,17 @@ export const quakeUniforms=()=>({
   quakeAfter:{value:new T.Vector4(-1,-1,-1,-1)} // the last aftershock and the last trickle from above: number, seconds since
 });
 export const LAMPS=[[2.35,2.02,.16],[6.62,1.98,.16],[10.02,1.98,.16],[12.72,2.02,.16],[.16,2.02,1.3],[.16,1.62,5.5],[3.02,1.7,6.2]];
+const TEAR=`// Snow that has come loose: patches tear open from their middles and grow, most along the eaves.
+ float qsH(vec2 p){vec3 a=fract(p.xyx*vec3(.1031,.103,.0973));a+=dot(a,a.yzx+33.33);return fract((a.x+a.y)*a.z);}
+ float qsN(vec2 p){vec2 i=floor(p),f=fract(p);f=f*f*(3.-2.*f);return mix(mix(qsH(i),qsH(i+vec2(1.,0.)),f.x),mix(qsH(i+vec2(0.,1.)),qsH(i+1.),f.x),f.y);}
+ float quakeTear(vec3 p){   // over 0: gone here
+   float m=.60*qsN(p.xz*.95+3.7)+.28*qsN(p.xz*2.7)+.12*qsN(p.xz*7.);
+   float eave=min(min(abs(p.x+.1),abs(p.z+.1)),min(abs(p.z-9.05),abs(p.z-10.3)));
+   float limit=mix(.40,.665,smoothstep(.10,.95,eave));
+   if(p.x>6.9&&p.x<12.2&&p.z>8.8&&p.z<10.6)limit=.575;
+   float at=8.25+7.2*qsN(p.xz*.55+17.);
+   return m-mix(.95,limit,smoothstep(at,at+1.3,quakeTime));
+ }`;
 export const quakeShader=`
  uniform float quake,quakeRed,quakeTime;
  uniform vec2 quakeHeat;
@@ -32,18 +43,8 @@ export const quakeShader=`
    if(p.x>-.2&&p.x<13.2&&p.z>-.25&&p.z<9.1)return quakePower.y;
    return quakePower.w;
  }
- // Snow that has come loose: patches tear open from their middles and grow, most along the eaves.
- float qsH(vec2 p){vec3 a=fract(p.xyx*vec3(.1031,.103,.0973));a+=dot(a,a.yzx+33.33);return fract((a.x+a.y)*a.z);}
- float qsN(vec2 p){vec2 i=floor(p),f=fract(p);f=f*f*(3.-2.*f);return mix(mix(qsH(i),qsH(i+vec2(1.,0.)),f.x),mix(qsH(i+vec2(0.,1.)),qsH(i+1.),f.x),f.y);}
- bool quakeShed(vec3 p){
-   if(quakeTime<8.2)return false;
-   float m=.60*qsN(p.xz*.95+3.7)+.28*qsN(p.xz*2.7)+.12*qsN(p.xz*7.);
-   float eave=min(min(abs(p.x+.1),abs(p.z+.1)),min(abs(p.z-9.05),abs(p.z-10.3)));
-   float limit=mix(.40,.665,smoothstep(.10,.95,eave));
-   if(p.x>6.9&&p.x<12.2&&p.z>8.8&&p.z<10.6)limit=.575;
-   float at=8.25+7.2*qsN(p.xz*.55+17.);
-   return m>mix(.95,limit,smoothstep(at,at+1.3,quakeTime));
- }
+ ${TEAR}
+ bool quakeShed(vec3 p){return quakeTime>=8.2&&quakeTear(p)>0.;}
  // Distance on the ground to the middle line of the rift.
  float quakeRift(vec2 p){
    vec2 a=vec2(-12.,11.75),b=vec2(13.4,12.2),d=b-a;
@@ -112,7 +113,7 @@ export const nearby='float nearby(vec4 at,float a,float b){return projectionMatr
 // damage, the last one for the hallway.
 export const VOLUME={at:[-.8,.0,-.5],size:[18.4,7.0,21.8],n:[92,35,109]};
 const nothing=new T.Data3DTexture(new Uint8Array(4),1,1,1);nothing.needsUpdate=true;
-export const hallQuake={...quakeUniforms(),
+export const hallQuake={...quakeUniforms(),quakeTube:{value:0},
   quakeVol:{value:nothing},quakeSolid:{value:new T.Vector4()},   // how much of each round has come down
   quakeFire:{value:0},quakeMoon:{value:0},quakeNight:{value:0},  // the fires, the hole to the outside, house lights down
   quakeHallway:{value:-1}};                                      // seconds since the hallway came down, -1 = it stands
@@ -122,7 +123,7 @@ export const hallAfter={value:new T.Vector4(-1,-1,-1,-1)};
 // What is drawn over the resting picture (userData.live, three-post.js) does the picture's last step itself: exposure and curve.
 export const toScreen='uniform float screen;vec3 onScreen(vec3 c){if(screen<=0.)return c;c=max(c*screen*1.25,vec3(0.));return pow(c/(c*.55+vec3(.75)),vec3(1./2.2))*.86;}';
 export const HALL_LAMPS=[[.2,5.307,1.2],[.2,5.402,5.65],[.2,5.797,10.1],[.2,5.988,13.7]];
-export const FIRES=[[1.75,1.85,6.95],[16.35,.62,4.15],[1.95,3.95,.02],[1.75,.42,17.75]];   // (the last one in the hallway, after its collapse)
+export const FIRES=[[2.30,1.34,7.0],[16.2,.46,4.86],[1.95,3.95,.02],[1.75,.42,17.75]];   // (the last one in the hallway, after its collapse)
 const v3=a=>`vec3(${a.map(v=>v.toFixed(3)).join()})`,pick=(list,f)=>list.map((l,i)=>i<list.length-1?`i==${i}?${f(l)}:`:f(l)).join('');
 export const hallShader=`
  uniform float quake,quakeRed,quakeTime,quakeFire,quakeMoon,quakeNight,quakeHallway;
@@ -185,10 +186,10 @@ export const hallShader=`
    if(quakeMoon>0.){vec3 d=vec3(1.9,2.0,11.0)-p;light+=vec3(.045,.065,.110)*quakeMoon*(.4+.6*max(0.,dot(n,normalize(d))))/(1.+.30*dot(d,d))*open;}   // and what the lit rubble gives back
    // the fires
    if(quakeFire>0.)for(int i=0;i<${FIRES.length};i++){
-     vec3 d=${pick(FIRES.map(([x,y,z])=>[x,y+.28,z]),v3)}-p;float q=dot(d,d);if(q>30.)continue;
+     vec3 d=${pick(FIRES.map(([x,y,z])=>[x,y+.46,z]),v3)}-p;float q=dot(d,d);if(q>30.)continue;
      float f=float(i);if(i==3&&quakeHallway<2.||i==2&&quakeTime<47.4)continue;
      float wave=.80+.12*sin(quakeTime*7.3+f*2.)+.08*sin(quakeTime*12.7+f*5.)+.06*sin(quakeTime*3.1+f);
-     float k=max(0.,dot(n,normalize(d))*.75+.25)*wave*(i==3?smoothstep(2.,5.,quakeHallway):1.)*(1.25/(1.35+3.6*q)+.10/(1.+.35*q));if(k>.05)k*=hallThrough(o,d);
+     float k=max(0.,dot(n,normalize(d))*.75+.25)*wave*(i==3?smoothstep(2.,5.,quakeHallway):1.)*(1.95/(1.30+3.1*q)+.10/(1.+.35*q));if(k>.05)k*=hallThrough(o,d);
      light+=quakeFire*vec3(1.75,.62,.13)*k;
    }
    return dye*light;
@@ -214,7 +215,9 @@ function follow(root,u){
       if(!m.isShaderMaterial||!/void main\(\)\s*\{/.test(m.vertexShader)||!/void main\(\)\s*\{/.test(m.fragmentShader))continue;
       for(const k of keys)m.uniforms[k]=u[k];
       const beam=m.blending===T.AdditiveBlending,loose=/powder|cornice|ice/i.test(o.name);
-      m.vertexShader=m.vertexShader.replace(/void main\(\)\s*\{/,'varying vec3 quakeAt;\nvoid quakeBody(){')+`
+      m.vertexShader=(o.name==='Marquee powder'?`uniform float quake,quakeTime;
+${TEAR}
+`:'')+m.vertexShader.replace(/void main\(\)\s*\{/,'varying vec3 quakeAt;\nvoid quakeBody(){')+`
         void main(){
           quakeBody();
           vec4 at=vec4(position,1.);
@@ -222,6 +225,8 @@ function follow(root,u){
             at=instanceMatrix*at;
           #endif
           quakeAt=(modelMatrix*at).xyz;
+          ${o.name==='Marquee powder'?`if(quake>0.&&quakeTime>8.2){   // toward a torn edge the snow thins out down to the roof: from close by the edges hung in the air
+            at.y=3.06+(at.y-3.06)*mix(1.,.40,smoothstep(8.2,18.,quakeTime))*pow(clamp(-quakeTear(quakeAt)*9.,0.,1.),.5);gl_Position=projectionMatrix*modelViewMatrix*at;}`:''}
         }`;
       m.fragmentShader=quakeShader+m.fragmentShader.replace(/void main\(\)\s*\{/,'varying vec3 quakeAt;\nvoid quakeBody(){')+`
         void main(){
@@ -296,7 +301,7 @@ export function cataclysm({lobbyRoot,lights,warm,hall,renderer}){
       let aud;
       while(!(aud=hall?.()))await new Promise(n=>setTimeout(n,300));
       const {hallRuins}=await load(()=>import('./three-hall-quake.js'));
-      const h=await hallRuins({root:aud,idle});
+      const h=await hallRuins({root:aud,lobbyRoot,idle});
       h.group.visible=false;
       aud.traverse(o=>{if(o.isMesh&&!/^Cataclysm/.test(o.name)&&o.name!=='Screen')holed(o,2);});
       await warm(h.group,h.swaps,h.live);
@@ -317,8 +322,9 @@ export function cataclysm({lobbyRoot,lights,warm,hall,renderer}){
       if(!on)return;
       if(wreck){if(row>=450&&row<1150)wreck.mask.visible=false;wreck.fade(front);}
       if(room)room.mask.visible=!(row>=300&&row<1150);
-      if(house){if(row>=1001&&row<=1240)house.mask.visible=false;house.under(row>=1100&&row<1400);house.passing(row>0&&row<1490);}   // (the hallway stands whole while the camera is in it)
+      if(house){house.under(row>=1100&&row<1400);house.flight(row);}
     },
+
     // The auditorium's emergency lamps: the page lets them flicker out with "house lights down" (three-aud-life.js), 1 = on
     lamps(v){lamps=v;},
     make,get rift(){return rift;},get hall(){return house;},get wreck(){return wreck;},get heli(){return heli;},

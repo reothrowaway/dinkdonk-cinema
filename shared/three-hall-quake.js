@@ -94,8 +94,10 @@ function build(){
 }
 
 // Lit by what is left in the room: red lamps and the picture on the screen.
-const light=`${hallShader}${noise}
- vec3 eventLight(vec3 p,vec3 n,vec3 dye){return dye*vec3(.62,.36,.20)*(.3+.7*max(0.,n.y))*quakePower.y*.5+hallAmbient(p,n,dye);}
+const light=`${hallShader}${noise}uniform float quakeTube;
+ // On a flight the camera goes through the fallen hallway: a way through the rubble stays open along its path (z 13 to 21, straight).
+ void tube(vec3 p){if(quakeTube>.5&&p.z>14.2&&length((p.xy-vec2(1.45,1.15))*vec2(.95,1.12))<.50+.16*qn(p*4.3))discard;}
+ vec3 eventLight(vec3 p,vec3 n,vec3 dye){tube(p);return dye*vec3(.62,.36,.20)*(.3+.7*max(0.,n.y))*quakePower.y*.5+hallAmbient(p,n,dye);}
  // broken things are rough: the surface tips a little from spot to spot
  vec3 rough(vec3 p,vec3 n,float k){const float e=.035;float a=qn(p*13.);return normalize(n-k*vec3(qn((p+vec3(e,0.,0.))*13.)-a,qn((p+vec3(0.,e,0.))*13.)-a,qn((p+vec3(0.,0.,e))*13.)-a)/e*.09);}`;
 
@@ -113,7 +115,7 @@ const soft=(uniforms,data,fragment,name,order,blending=T.NormalBlending)=>{
   m.name='Cataclysm '+name;m.frustumCulled=false;m.renderOrder=order;return m;
 };
 
-export async function hallRuins({root,idle}){
+export async function hallRuins({root,lobbyRoot,idle}){
   const u=hallQuake,group=new T.Group();group.name='Cataclysm hall';
   build();await idle();more(K);await idle();
   const {kit,mask,crack,bits}=K.built;
@@ -133,7 +135,7 @@ export async function hallRuins({root,idle}){
         if(mend>0.&&position.x>4.2&&position.x<7.8&&position.z<.5&&position.y>4.2)p.y=mix(p.y,6.62,mend);
         site=p;facing=normal;dye=tint;sky=more.x;gl_Position=more.y>0.&&s<=0.?vec4(2.,2.,2.,1.):projectionMatrix*modelViewMatrix*vec4(p,1.);}`,
     fragmentShader:`${light}uniform float below;varying vec3 site,facing,dye;varying float sky;
-      void main(){if(below>0.&&(site.x<3.1&&site.z>4.6&&site.y>.62&&site.y<3.||site.y<.45&&site.z>3.1&&site.z<4.4||site.y<.62&&site.x>3.9&&site.z>3.4))discard;   // (from down in the tunnel the crack would show through the steps)
+      void main(){tube(site);if(below>0.&&site.z<14.2&&(site.x<3.1&&site.z>4.6&&site.y>.62&&site.y<3.||site.y<.45&&site.z>3.1&&site.z<4.4||site.y<.62&&site.x>3.9&&site.z>3.4))discard;   // (from down in the tunnel the crack would show through the steps)
         vec3 n=normalize(facing);float g=qn(site*vec3(23.,27.,23.)),big=qn(site*5.1);vec3 c=dye*(.66+.62*g)*(.8+.35*big);
         vec3 rgb;
         if(sky>2.){   // outside: a moonlit roof under its snow, darker the further away
@@ -144,7 +146,8 @@ export async function hallRuins({root,idle}){
   // the view outside: only where the side wall is open (the masks' stencil bit)
   const beyond=new T.Mesh(geo({position:[far.pos,3],normal:[far.nor,3],tint:[far.col,3],more:[far.more,3]}),built.material.clone());
   Object.assign(beyond.material,{stencilWrite:true,stencilRef:2,stencilFuncMask:2,stencilWriteMask:0,stencilFunc:T.EqualStencilFunc});beyond.name='Cataclysm view outside';beyond.frustumCulled=false;beyond.renderOrder=1;
-  const below={value:0},pieces=chunkMesh(bits,u,light,'since(go.x)',since);
+  const below={value:0},pieces=chunkMesh(bits,{...u,below},light,'since(go.x)',since);
+  pieces.material.fragmentShader=pieces.material.fragmentShader.replace('void main(){float g=','uniform float below;void main(){if(below>0.&&site.z<14.2)discard;float g=');
   Object.assign(built.material.uniforms,{below,mend});beyond.material.uniforms={...u,below:{value:0},mend};
   const cloth=new T.Mesh(geo({position:[drape.pos,3],from:[drape.from,3],look:[drape.look,4]}),new T.ShaderMaterial({uniforms:u,side:T.DoubleSide,
     vertexShader:`attribute vec3 from;attribute vec4 look;uniform float quakeTime;varying vec3 site;varying float fold;
@@ -157,6 +160,23 @@ export async function hallRuins({root,idle}){
   const maskMesh=new T.Mesh(geo({position:[mask.pos,3],at:[mask.at,1]}),new T.ShaderMaterial({uniforms:u,colorWrite:false,depthWrite:false,depthTest:false,side:T.DoubleSide,stencilWrite:true,stencilRef:2,stencilWriteMask:2,stencilFuncMask:255,stencilFunc:T.AlwaysStencilFunc,stencilZPass:T.ReplaceStencilOp,
     vertexShader:`attribute float at;uniform float quakeTime;${since}void main(){gl_Position=since(at)<0.?vec4(2.,2.,2.,1.):projectionMatrix*modelViewMatrix*vec4(position,1.);}`,fragmentShader:'void main(){gl_FragColor=vec4(0.);}'}));
   maskMesh.name='Cataclysm hall masks';maskMesh.renderOrder=-999;
+  // A mask knows no depth: from the room's own camera nothing stands before the walls, on a flight the ceiling and the steps do, and
+  // were cut open too. So there: the masks leave their depth (1), whatever of the room lies in front closes them again (2),
+  // and the depth is wiped (3) before the room is drawn.
+  const wipe=new T.Mesh(maskMesh.geometry,maskMesh.material.clone());wipe.material.uniforms=maskMesh.material.uniforms;Object.assign(wipe.material,{stencilWrite:false,depthTest:true,depthWrite:true,depthFunc:T.AlwaysDepth});
+  wipe.material.vertexShader=wipe.material.vertexShader.replace(/\}$/,'gl_Position.z=gl_Position.w;}');wipe.name='Cataclysm mask wipe';wipe.frustumCulled=false;wipe.renderOrder=-997;
+  const closer=new T.ShaderMaterial({colorWrite:false,depthWrite:false,depthTest:true,side:T.DoubleSide,stencilWrite:true,stencilRef:0,stencilWriteMask:2,stencilFuncMask:255,stencilFunc:T.AlwaysStencilFunc,stencilZPass:T.ReplaceStencilOp,
+    vertexShader:'void main(){vec4 p=modelViewMatrix*vec4(position,1.);p.xyz*=1.+.35/max(.35,length(p.xyz));gl_Position=projectionMatrix*p;}',fragmentShader:'void main(){gl_FragColor=vec4(0.);}'});   // (what lies within a hand of the wall belongs to it)
+  const guards=new T.Group(),watch=[];guards.name='Cataclysm guards';guards.visible=wipe.visible=false;
+  const doorway=new T.Box3(new T.Vector3(2,0,-1),new T.Vector3(8,3,2.5)),bounds=new T.Box3();   // (of the lobby: what stands round the doors)
+  for(const from of [root,lobbyRoot])from.traverse(o=>{if(!o.isMesh||o.isInstancedMesh||o.isSkinnedMesh||[o.material].flat().some(m=>m.transparent)||!o.geometry.attributes.position||/^(Cataclysm|Screen$|Prop108|Walk_)/.test(o.name))return;
+    if(from===lobbyRoot){if(!o.geometry.boundingBox)o.geometry.computeBoundingBox();if(!bounds.copy(o.geometry.boundingBox).applyMatrix4(o.matrixWorld).intersectsBox(doorway))return;}
+    const g=new T.Mesh(o.geometry,closer);g.name='Cataclysm guard';g.frustumCulled=false;g.renderOrder=-998;g.matrixAutoUpdate=g.matrixWorldAutoUpdate=false;guards.add(g);watch.push([g,o,from]);});
+  group.add(guards,wipe);
+  function guard(on,lobby){
+    guards.visible=wipe.visible=on&&maskMesh.visible;Object.assign(maskMesh.material,{depthTest:on,depthWrite:on,depthFunc:T.LessEqualDepth});
+    if(guards.visible)for(const [g,o,from] of watch){let v=from===root||lobby;for(let n=o;v&&n&&n!==from;n=n.parent)v=n.visible;g.visible=v;if(v){g.geometry=o.geometry;g.matrixWorld.copy(o.matrixWorld);}}
+  }
   const lineMat=write=>new T.ShaderMaterial({uniforms:{...u,mend},transparent:true,...veil,depthWrite:write,side:T.DoubleSide,polygonOffset:true,polygonOffsetFactor:-3,polygonOffsetUnits:-12,
     vertexShader:`attribute vec2 side;uniform float quakeTime;varying float across;${since}void main(){across=side.x;gl_Position=since(side.y)<0.?vec4(2.,2.,2.,1.):projectionMatrix*modelViewMatrix*vec4(position,1.);}`,
     fragmentShader:`uniform float quakeRed,mend;varying float across;void main(){float a=abs(across);${write?'if(a>.8-mend)discard;gl_FragColor=vec4(mix(vec3(.002),vec3(.16,.17,.19),smoothstep(.35,.75,a)),1.);':'gl_FragColor=vec4(mix(vec3(.001),vec3(.045,.03,.026)+vec3(.05,.002,.002)*quakeRed,smoothstep(.4,.8,a)),1.-smoothstep(.62,1.,a));'}}`});
@@ -270,10 +290,13 @@ export async function hallRuins({root,idle}){
     if(on){for(const r of rest){r.o.userData.fullGeometry??=r.full;if(!r.o.userData.trimmed)r.o.geometry=r.rest;}home=tree.parent;crown.scale.setScalar(1);crown.rotation.set(0,0,0);crown.position.set(16.8,.52,.55);crown.updateMatrixWorld(true);crown.attach(tree);}
     else{for(const r of rest)if(!r.o.userData.trimmed)r.o.geometry=r.full;crown.scale.setScalar(1);crown.rotation.set(0,0,0);crown.position.set(16.8,.52,.55);crown.updateMatrixWorld(true);home.attach(tree);curtain.visible=true;}
   }
-  const live_=m=>Math.min(1,m.shake);let passing=false;
+  const live_=m=>Math.min(1,m.shake);
   root.add(group);group.updateMatrixWorld(true);
   const live=[];group.traverse(o=>{if(o.userData.live)live.push(o);});
-  return {group,apart,live,mask:maskMesh,passing(on){passing=on;},under(on){below.value=on?1:0;pieces.visible&&=!on;},swaps:rest.map(r=>[r.o,r.rest]),
+  return {group,apart,live,mask:maskMesh,
+    // row: the flight's, 0 = none
+    flight(row){u.quakeTube.value=row?1:0;guard(row>1000&&row<1540,row<1150);},
+    under(on){below.value=on?1:0;},swaps:rest.map(r=>[r.o,r.rest]),
     beams(list){const n=Math.min(MAX,list.length);for(let i=0;i<n;i++){const [x,y,z,tx,ty,tz,p,w]=list[i];from.setXYZW(i,x,y,z,p);to.setXYZW(i,tx,ty,tz,w);}from.needsUpdate=to.needsUpdate=true;bg.instanceCount=n;moved.value=(moved.value+1)%1e6;},
     step(m){
       const t=m.t,wreck=m.wreck;
@@ -282,8 +305,8 @@ export async function hallRuins({root,idle}){
         bg.instanceCount=0;hallQuake.quakeSolid.value.set(0,0,0,0);hallQuake.quakeFire.value=hallQuake.quakeMoon.value=0;hallQuake.quakeHallway.value=-1;return;
       }
       const round=(at)=>T.MathUtils.smoothstep(t,at+.5,at+1.3);
-      hallQuake.quakeSolid.value.set(round(A),round(B),round(C),m.hall>=0&&!passing?T.MathUtils.smoothstep(m.hall,.4,1.1):0);
-      hallQuake.quakeHallway.value=m.hall>=0&&!passing?Math.min(m.hall,30):-1;
+      hallQuake.quakeSolid.value.set(round(A),round(B),round(C),m.hall>=0?T.MathUtils.smoothstep(m.hall,.4,1.1):0);
+      hallQuake.quakeHallway.value=m.hall>=0?Math.min(m.hall,30):-1;
       hallQuake.quakeMoon.value=T.MathUtils.smoothstep(t,B+.3,B+1.1);hallQuake.quakeFire.value=T.MathUtils.smoothstep(t,A+1.6,A+5);
       alive.value=t%3600;
       // the duct lets go of its last bracket, the speaker of its shelf; both swing on with every shock

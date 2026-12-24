@@ -56,7 +56,7 @@ export function helicopter(u){
       vec3 N=normalize(n);const vec3 V=vec3(.6124,.5,.6124);if(dot(N,V)<0.)N=-N;
       float moon=max(0.,dot(N,vec3(-.46,.72,.52))),rim=pow(max(0.,1.-max(0.,dot(N,V))),3.),spec=pow(max(0.,dot(reflect(-V,N),normalize(vec3(-.5,.9,.1)))),18.);
       // night above, the lava's glow from below
-      vec3 rgb=c*(vec3(.55,.75,1.25)*(.35+.65*max(0.,N.y))+vec3(.9,1.1,1.6)*moon)+vec3(.030,.042,.070)*rim+vec3(.16,.20,.28)*spec*(c.r<.03?1.6:.45);
+      vec3 rgb=c*(vec3(.55,.75,1.25)*(.35+.65*max(0.,N.y))+vec3(1.5,1.8,2.5)*moon)*1.25+vec3(.085,.115,.185)*rim+vec3(.16,.20,.28)*spec*(c.r<.03?1.6:.45);
       rgb+=(c+.012)*vec3(5.5,1.25,.14)*heat.x*max(0.,.25-N.y)*.75;
       if(e>.5)rgb=e<1.5?c*5.:e<2.5?c*(fract(time*2.)<.5?9.:.3):c*22.;
       gl_FragColor=vec4(rgb,1.);}`}));
@@ -66,17 +66,20 @@ export function helicopter(u){
       float k=(.10+.62*blade)*smoothstep(.03,.10,r)*(1.-smoothstep(.985,1.,r));float tip=smoothstep(.93,.97,r)*blade;
       gl_FragColor=vec4((vec3(.028,.034,.046)+tip*vec3(.16,.13,.05))*k,k);}`}));return m;};
   const top=disc(4.1,0);top.rotation.x=-Math.PI/2;top.position.set(.25,1.44,0);const tail=disc(.84,1);tail.position.set(-4.6,1.42,.10);
-  craft.add(body,top,tail);craft.scale.setScalar(.92);own.add(craft);
+  craft.add(body,top,tail);craft.scale.setScalar(1.04);own.add(craft);
   const W=5.9,H=4.5,eye=new T.OrthographicCamera(-W,W,H,-H,.1,60);eye.position.set(.6124,.5,.6124).multiplyScalar(28.);eye.lookAt(0,0,0);eye.updateMatrixWorld();
   const target=new T.WebGLRenderTarget(1056,806,{type:T.HalfFloatType,samples:4,depthBuffer:true,generateMipmaps:false});
   // ---- the smeared picture of it, standing where it flies ----
   const right=new T.Vector3(.7071,0,-.7071),up=new T.Vector3(-.3536,.8660,-.3536),smear={value:new T.Vector2()},extent={value:new T.Vector2(W,H)},at={value:new T.Vector3()},map={value:target.texture};
   const streak=new T.Mesh(new T.PlaneGeometry(2,2),new T.ShaderMaterial({uniforms:{map,smear,extent,at},transparent:true,depthTest:false,depthWrite:false,side:T.DoubleSide,blending:T.CustomBlending,blendSrc:T.OneFactor,blendDst:T.OneMinusSrcAlphaFactor,blendSrcAlpha:T.ZeroFactor,blendDstAlpha:T.OneFactor,
-    vertexShader:`uniform vec2 smear,extent;uniform vec3 at;varying vec2 q;void main(){vec2 big=extent+abs(smear)*.5+.05;q=position.xy*big;gl_Position=projectionMatrix*viewMatrix*vec4(at+q.x*vec3(.7071,0.,-.7071)+q.y*vec3(-.3536,.8660,-.3536),1.);}`,
+    vertexShader:`uniform vec2 smear,extent;uniform vec3 at;varying vec2 q;void main(){vec2 big=extent+abs(smear)+.05;q=position.xy*big;gl_Position=projectionMatrix*viewMatrix*vec4(at+q.x*vec3(.7071,0.,-.7071)+q.y*vec3(-.3536,.8660,-.3536),1.);}`,
     fragmentShader:`uniform sampler2D map;uniform vec2 smear,extent;varying vec2 q;void main(){
-      vec4 sum=vec4(0.);float whole=0.;float shift=fract(sin(dot(gl_FragCoord.xy,vec2(12.9898,78.233)))*43758.5453)-.5;
-      for(int i=0;i<30;i++){float k=(float(i)+.5+shift*.8)/30.-.5,w=exp(-30.*k*k)+.06;vec2 uv=(q-smear*k)/extent*.5+.5;if(uv.x>0.&&uv.x<1.&&uv.y>0.&&uv.y<1.)sum+=w*texture2D(map,uv);whole+=w;}
-      sum/=whole;{float a=1.-(1.-sum.a)*(1.-sum.a);sum.rgb*=a/max(1e-4,sum.a);sum.a=a;}   // (a solid core, long thin trails)
+      // The shape itself is only a little soft, so that one sees what it is; the speed is in the trail behind it.
+      float shift=fract(sin(dot(gl_FragCoord.xy,vec2(12.9898,78.233)))*43758.5453)-.5;
+      vec4 body=vec4(0.),sum=vec4(0.);float whole=0.;
+      for(int i=0;i<7;i++){float k=(float(i)+shift*.9)/6.;vec2 uv=(q+smear*k*.075)/extent*.5+.5;if(uv.x>0.&&uv.x<1.&&uv.y>0.&&uv.y<1.)body+=texture2D(map,uv)/7.;}
+      for(int i=0;i<30;i++){float k=(float(i)+.5+shift*.8)/30.,w=exp(-3.4*k);vec2 uv=(q+smear*k)/extent*.5+.5;if(uv.x>0.&&uv.x<1.&&uv.y>0.&&uv.y<1.)sum+=w*texture2D(map,uv);whole+=w;}
+      sum/=whole;sum*=1.8;sum.a=min(sum.a,.82);sum=body+sum*(1.-smoothstep(0.,.8,body.a));
       if(sum.a<.002&&sum.r<.002)discard;gl_FragColor=sum;}`}));
   streak.name='Cataclysm streak';streak.frustumCulled=false;streak.renderOrder=30;
   // its solid part also stands in the depth: people, posters and the TV are drawn after the room and must stay behind it
@@ -109,7 +112,7 @@ export function helicopter(u){
   // (the last pass has long gone: nothing to draw)
   const hide=over=>{group.visible=false;spot.w=0;if(over&&painted){painted=false;target.dispose();}};   // (over: its picture's memory goes back; it is made anew next time)
   let painted=false;
-  const out={blur:1.75,group,hide,warm:renderer=>{const was=group.visible;group.visible=true;paint(renderer);group.visible=was;},
+  const out={blur:4.2,group,hide,warm:renderer=>{const was=group.visible;group.visible=true;paint(renderer);group.visible=was;},
     step(m,renderer,parallel){
       const f=m.fly,r=f&&ROUTES[f.way%ROUTES.length],L=r?.d.length();
       if(!m.wreck||!f||f.s>LASTS+1.8||!parallel){hide();return;}   // (on a flight between the rooms the camera isn't where this picture was made for)

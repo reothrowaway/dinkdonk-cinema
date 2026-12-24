@@ -569,8 +569,9 @@
   // the panel's Walking speed (owner, 23 Dec 2026); a rush never gets slower than normal
   let QUAKE_SHAKE_HALL = Math.min(1.5, Math.max(0, q.has('quakeshake') ? Number(q.get('quakeshake')) || 0 : 1));
   const quakeHall = { on: false, guests: [], sweeper: null, jumped: false, next: 0, lights: false, shift: [0, 0], lead: [0, 0], blocked: false, sayAt: 0, said: [], drops: '' };
-  // how far ahead OBS gets the film's corners while the ground shakes (measured in OBS, see roxy3d/NOTES-141)
-  const QUAKE_LEAD = Math.min(0.3, Math.max(0, q.has('quakelead') ? Number(q.get('quakelead')) / 1000 || 0 : 0.07));
+  // OBS moves the film at once, but shows this page's picture some 75 ms later: so while the ground shakes the film's corners
+  // wait for the wall (measured in OBS, roxy3d/NOTES-141; ?quakelead= in ms, below 0 = later)
+  const QUAKE_LEAD = Math.min(0.3, Math.max(-0.3, q.has('quakelead') ? Number(q.get('quakelead')) / 1000 || 0 : -0.075));
   let WALK = clamp(Number(q.get('walkspeed')) || 1, 0.5, 2);
   const walkOf = (w) => w.rush ? Math.max(1, WALK) : WALK;
 
@@ -5267,7 +5268,7 @@
         for (const w of H.guests) { crewSet.delete(w); removeWalker(w); }
         if (H.sweeper) { crewSet.delete(H.sweeper); removeWalker(H.sweeper); H.sweeper = null; }
         H.guests.length = 0;
-        slidesUnder(false);
+        slidesUnder(false); glowAlong();
         for (const w of walkers.values()) if (w.quakePhone) {
           w.quakePhone = false; w.phone?.classList.remove('on'); w.phoneT = rand(20, 60);
           if (w.quakeOwnPhone && !w.checkPhone) { w.phone?.remove(); w.phone = null; w.texting = false; }   // (it was only for the light)
@@ -5278,7 +5279,6 @@
       return;
     }
     H.on = true;
-    slidesUnder(true);   // (from the first jolt on: the slides move with the wall they hang on)
     if (m.hall >= 0) quakeRoute(true);
     else if (m.warned) for (const w of walkers.values()) if (!w.sitting && !w.rush && inPassage(w.pos)) { w.hurried = { pace: w.pace }; w.rush = true; w.pace = 3.2; }   // out of there
     if (H.blocked) quakeCalm(false);
@@ -5340,7 +5340,12 @@
     if (damage && (!key || key !== H.beamKey)) { damage.beams(beams); H.beamKey = key; }
     const hard = QUAKE_SHAKE_HALL * (filmOnScreen() ? 0.55 : 0.8), k = quakeParent()?.__quakeTremor?.(m, hard) || [0, 0];
     H.shift = k;
-    if (k[0] || k[1]) { const n = quakeParent().__quakeTremor({ ...m, t: m.t + QUAKE_LEAD }, hard); H.lead = [n[0] - k[0], n[1] - k[1]]; }
+    slidesUnder(true); glowAlong();   // (from the first jolt on the slides and the screen's glow move with the wall)
+    if (k[0] || k[1]) { const n = quakeParent().__quakeTremor({ ...m, t: m.t + QUAKE_LEAD }, hard); H.lead = [n[0] - k[0], n[1] - k[1], Math.min(5, Math.hypot(...k) * 0.7)]; }   // (third: how much larger the film gets, so that no gap shows at its edge)
+  }
+  function glowAlong() {
+    const [x, y] = quakeHall.shift, at = x || y ? `${(-x / cam.z).toFixed(2)}px ${(-y / cam.z).toFixed(2)}px` : '';
+    if (at !== quakeHall.glow) { quakeHall.glow = at; for (const id of ['glowbloom', 'glowspill', 'pbeam']) $(id).style.translate = at; }
   }
 
   // ---------- animated emotes on a layer of their own (perf, 24 Nov 2026; ?animlayer=0 = as before) ----------

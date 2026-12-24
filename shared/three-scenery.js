@@ -331,7 +331,7 @@ export async function createScenery(gl,state,fail,room){
         for(const [i,r] of rows.entries()){
           c.font=r.font;c.letterSpacing=r.spacing;
           c.fillStyle=i?'#3a2a20':'#17120e';
-          c.fillText(r.text,320,y+r.size/2);y+=r.size+4;
+          c.fillText(r.text,320,y+r.size/2,604);y+=r.size+4;   // (a title too long even in the smallest size gets narrower letters)
         }
       },boardDensity);
       // (it hangs crooked after the cataclysm, the letters with it: three-ruins.js)

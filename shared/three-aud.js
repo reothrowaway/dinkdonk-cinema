@@ -203,9 +203,11 @@ export async function connectAuditorium(world,q,{recovery,onAir,worldState,settl
     const {u,zpx_world:h,v}=state.layout.screen;
     api.quad=[[u[0],h[1]],[u[1],h[1]],[u[1],h[0]],[u[0],h[0]]].map(([x,y])=>{
       point.set(x,y/Math.sqrt(5400),v).applyMatrix4(projection);
-      // (while the ground shakes OBS gets the corners a moment ahead: it is a few frames behind this picture)
-      return [+(innerWidth/2+960*scale*point.x-scale*(state.lead?.[0]||0)).toFixed(2),+(innerHeight/2-540*scale*point.y-scale*(state.lead?.[1]||0)).toFixed(2)];
+      return [innerWidth/2+960*scale*point.x-scale*(state.lead?.[0]||0),innerHeight/2-540*scale*point.y-scale*(state.lead?.[1]||0)];
     });
+    // (while the ground shakes OBS gets the corners as they were a moment ago: this picture reaches it later than they do)
+    const grow=scale*(state.lead?.[2]||0),mid=[0,1].map(i=>api.quad.reduce((s,p)=>s+p[i]/4,0));
+    api.quad=api.quad.map(p=>p.map((v,i)=>+(v+(grow?Math.sign(v-mid[i])*grow:0)).toFixed(2)));
     api.film=state.film;
     api.send();
     return true;
