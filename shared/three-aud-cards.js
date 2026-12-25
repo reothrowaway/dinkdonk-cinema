@@ -4,9 +4,9 @@ import {hallQuake,dusk} from './three-cataclysm.js';
 // Atlas sampling, tiles, procedural glows and premultiplied batching from gl-room.js.
 // Replace the plate and slice lookup with the depth restored by the world post pass.
   const VS_SPRITE = `#version 300 es
-    in vec3 aPos; in vec2 aUv; in vec2 aLocal; in vec4 aMisc; in vec3 aClip; in vec2 aExtra;
+    in vec3 aPos; in vec2 aUv; in vec2 aLocal; in vec4 aMisc; in vec4 aClip; in vec2 aExtra;
     uniform mat4 vp;
-    out vec2 vUv; out vec2 vLocal; flat out vec4 vMisc; flat out vec3 vClip; flat out vec2 vExtra;
+    out vec2 vUv; out vec2 vLocal; flat out vec4 vMisc; flat out vec4 vClip; flat out vec2 vExtra;
     void main() {
       gl_Position = vp * vec4(aPos,1.);
       vUv = aUv; vLocal = aLocal; vMisc = aMisc; vClip = aClip; vExtra = aExtra;
@@ -17,12 +17,18 @@ import {hallQuake,dusk} from './three-cataclysm.js';
     uniform sampler2D uAtlas;
     uniform vec3 uLit;     // the cataclysm: what the people are lit by (1 = as always)
     uniform bool uCover;   // the filters' mask of the people (three-looks.js): their cover in red, no shadows or glows
-    in vec2 vUv; in vec2 vLocal; flat in vec4 vMisc; flat in vec3 vClip; flat in vec2 vExtra;
+    in vec2 vUv; in vec2 vLocal; flat in vec4 vMisc; flat in vec4 vClip; flat in vec2 vExtra;
+    // The line of the row's backrests. vClip.w: the row ends at this seat, -/+ (10000 + where). Past it nothing hides anybody:
+    // a wide face over the aisle was cut along that line in mid-air (frame check, 24 Dec 2026).
+    bool behindSeats() {
+      float past = vClip.w == 0. ? -1. : vClip.w < 0. ? -vClip.w - 10000. - vLocal.x : vLocal.x - vClip.w + 10000.;
+      return past <= 0. && vLocal.y > vClip.x + vClip.y * (vLocal.x - vClip.z);
+    }
     void main() {
       vec4 c;
       if (vMisc.w > 1.5 && vMisc.w < 2.5) {   // a lit/dark tile pair (the item sheets' two rows), mixed by the house level: plus-lighter of
         // lit x (1 - h) and dark x h inside the tile, as the page's .aud-up / .aud-down
-        if (vLocal.y > vClip.x + vClip.y * (vLocal.x - vClip.z)) discard;
+        if (behindSeats()) discard;
         c = texture(uAtlas, vUv) * (1.0 - vExtra.y) + texture(uAtlas, vUv + vec2(0.0, vExtra.x)) * vExtra.y;
         c.rgb *= vMisc.z;
       } else if (vMisc.w > 2.5) {   // procedural glows, vUv 0..1 over their box
@@ -46,7 +52,7 @@ import {hallQuake,dusk} from './three-cataclysm.js';
         float r = length(vUv * 2.0 - 1.0);
         c = vec4(0.0, 0.0, 0.0, 0.5 * clamp(1.0 - r, 0.0, 1.0));
       } else {
-        if (vLocal.y > vClip.x + vClip.y * (vLocal.x - vClip.z)) discard;
+        if (behindSeats()) discard;
         vec2 uv=vUv, dx=dFdx(vUv), dy=dFdy(vUv);
         if(vMisc.x>0.){
           // As in the lobby, blend only at the source pixel boundaries.
@@ -68,8 +74,8 @@ import {hallQuake,dusk} from './three-cataclysm.js';
         o = vec4(o.a, 0., 0., o.a);
       }
     }`;
-  const FLOATS = 3 + 2 + 2 + 4 + 3 + 2;
-  const NOCLIP = [1e9, 0, 0];
+  const FLOATS = 3 + 2 + 2 + 4 + 4 + 2;
+  const NOCLIP = [1e9, 0, 0, 0];
 export function auditoriumCards(renderer,atlas,root) {
     const gl=renderer.getContext();
     renderer.resetState();
@@ -94,7 +100,7 @@ export function auditoriumCards(renderer,atlas,root) {
     gl.bindVertexArray(spriteVao);
     gl.bindBuffer(gl.ARRAY_BUFFER, spriteBuf);
     let off = 0;
-    for (const [name, n] of [['aPos', 3], ['aUv', 2], ['aLocal', 2], ['aMisc', 4], ['aClip', 3], ['aExtra', 2]]) {
+    for (const [name, n] of [['aPos', 3], ['aUv', 2], ['aLocal', 2], ['aMisc', 4], ['aClip', 4], ['aExtra', 2]]) {
       const loc = gl.getAttribLocation(spriteProg, name);
       if (loc >= 0) { gl.enableVertexAttribArray(loc); gl.vertexAttribPointer(loc, n, gl.FLOAT, false, FLOATS * 4, off * 4); }
       off += n;
@@ -219,7 +225,7 @@ export function auditoriumCards(renderer,atlas,root) {
           data[o++] = v+side.z*dx-side.x*spread+front.z*reach;
           data[o++] = U[k][0]; data[o++] = U[k][1]; data[o++] = loc[k][0]; data[o++] = loc[k][1];
           data[o++] = s.face ? s.face.boxH/s.face.h : 0; data[o++] = s.alpha ?? 1; data[o++] = (s.bright ?? 1)*light; data[o++] = s.kind || 0;
-          data[o++] = clip[0]; data[o++] = clip[1]; data[o++] = clip[2];
+          data[o++] = clip[0]; data[o++] = clip[1]; data[o++] = clip[2]; data[o++] = clip[3] || 0;
           data[o++] = s.pixelX ?? (s.dv || 0); data[o++] = s.pixelY ?? (s.house || 0);
         }
         n++;

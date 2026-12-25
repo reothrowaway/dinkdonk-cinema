@@ -987,12 +987,12 @@
           quad: [toStage(L, T), toStage(R, T), toStage(L, 0), toStage(R, 0)],
           uv: { u0: ua, v0: fr.v0, u1: ub, v1: fr.v1 },
           local: [[L + W / 2, T + H], [R + W / 2, T + H], [L + W / 2, H], [R + W / 2, H]],
-          clip: g.hide > 0 ? [H - g.hide, g.slope, W / 2] : null });
+          clip: g.hide > 0 ? [H - g.hide, g.slope, W / 2, rowEnd(w, W, g.grow)] : null });
         // 3-D glasses (concepts/cinema-mods/preshow/glasses.js): inside the emote box, so its clip applies; never mirrored
         if (w.glasses?.isConnected && w.glasses.classList.contains('aud-glasses')) {
           const gx = 0.17 * W, gw = 0.66 * W, gy = 0.24 * H, gh = gw * 30 / 72;
           const t = glTile('glasses', 0, 1, [gx - W / 2, gy - H, gw, gh], toStage,
-            { z: g.zi, alpha: w.alpha, local: [[gx, gy], [gx + gw, gy], [gx, gy + gh], [gx + gw, gy + gh]], clip: g.hide > 0 ? [H - g.hide, g.slope, W / 2] : null });
+            { z: g.zi, alpha: w.alpha, local: [[gx, gy], [gx + gw, gy], [gx, gy + gh], [gx + gw, gy + gh]], clip: g.hide > 0 ? [H - g.hide, g.slope, W / 2, rowEnd(w, W, g.grow)] : null });
           if (t) out.push(t);
         }
       }
@@ -5070,7 +5070,7 @@
       rows = L.rows.map((r) => ({ name: r.row, v: r.v, z: r.floor_zpx_world, flat: r.floor_zpx_world <= 24 }));
       for (const [i, r] of L.rows.entries()) {
         for (const [block, us] of Object.entries(r.seat_u_by_block)) {
-          for (const u of us) seats.push({ row: rows[i], u, v: r.v, z: r.floor_zpx_world, block, taken: false });
+          for (const [k, u] of us.entries()) seats.push({ row: rows[i], u, v: r.v, z: r.floor_zpx_world, block, taken: false, end: k === 0 ? -1 : k === us.length - 1 ? 1 : 0 });   // (end: the row's backrests stop at its left, right)
         }
       }
       if (L.page_layers && Array.isArray(L.page_layers.slices)) {
@@ -5182,6 +5182,11 @@
     if (!tokens.length) return;
     tokens.quake = true;
     w.pending.push(tokens);   // (what they really wrote comes first)
+  }
+  // Where the row of backrests ends beside this seat, for the cut line in three-aud-cards.js: 0 = it goes on.
+  function rowEnd(w, W, grow) {
+    const seat = w.seat; if (!w.sitting || !seat) return 0;
+    return seat.end ? seat.end * (10000 + W / 2 + seat.end * 16.5 / grow) : 0;
   }
   // The hallway is blocked: everybody comes and goes through the emergency exit. The whole page walks along one route from
   // the entrance to the cross-aisle, so only that is exchanged.

@@ -700,6 +700,7 @@ export function driftMaterial(lights){
         // what lies on a slab goes down with it (three-rift.js)
         sunk=0.;
         if(quake>0.&&loose>0.){float s=max(0.,quakeTime-loose);sunk=.11*(1.-exp(-s*7.))+(s>.42?1.75*(s-.42)*(s-.42):0.);point.y-=sunk;}
+        if(quake>0.&&loose<0.){float stays=mix(1.,fract(-loose)/.9,smoothstep(0.,.6,quakeTime-floor(-loose)*.1));point.y=point.y*stays-.02*(1.-stays);}   // (the bank beside it slides after it)
         gl_Position=projectionMatrix*modelViewMatrix*vec4(point,1.);
       }`,
     fragmentShader:nightShader+`

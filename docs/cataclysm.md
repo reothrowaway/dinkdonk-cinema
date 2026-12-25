@@ -51,6 +51,10 @@ room's picture (`quakeDust`) says, and `settled()` sets how much has come down b
 setting `quakeDusty` (1 = as the picture has it, over 1 = everywhere); snow, needles and the wet restroom don't. The paths are where people really walk, measured in the page: one scuffed lane that keeps a veil of dust,
 because bare dark red spots looked like blood. New furniture on the floor: check that no panel in `PANELS` lies under it (`roxy3d/tools/dust-place.py` places them anew).
 
+**Nothing turns up from one frame to the next** (frame check of both rooms, 24-25 Dec 2026). In the auditorium whatever has `base` 99 breaks out of the ceiling and falls all the way (cut off at the ceiling's height until it is
+through; the hallway's own from 2.6). The wreath behind the tree falls by itself. In the lobby the whole window panes go dull while the cracks run, and the snowbank beside a slab that goes slides after it (`loose` under 0 in
+`three-cataclysm.js`: set `needsUpdate` again after changing it, the first upload may have happened in between); at the corner right of the entrance, where people step onto the sidewalk, none of it stays. The event's light comes in over 4 s.
+
 **For the picture:** `dusk` darkens everything during Repair, `holes` gives the room's picture a stencil buffer only while the event runs, `veil` is the blending for see-through parts (the picture's alpha belongs to the bloom and the flight).
 Test read-outs: `__quake.now()`, `__quakePeople()`, `__threeRoom.quake.make()`.
 
