@@ -1,13 +1,30 @@
 import * as T from 'three';
 import {faceBank} from './three-faces.js';
-import {hallQuake,dusk} from './three-cataclysm.js';
+import {hallQuake,hallTorches,dusk,FIRES} from './three-cataclysm.js';
+import {torchShader,torchArrays,torchPass} from './three-torches.js';
 // Atlas sampling, tiles, procedural glows and premultiplied batching from gl-room.js.
 // Replace the plate and slice lookup with the depth restored by the world post pass.
   const VS_SPRITE = `#version 300 es
     in vec3 aPos; in vec2 aUv; in vec2 aLocal; in vec4 aMisc; in vec4 aClip; in vec2 aExtra;
     uniform mat4 vp;
     out vec2 vUv; out vec2 vLocal; flat out vec4 vMisc; flat out vec4 vClip; flat out vec2 vExtra;
+    // the cataclysm (owner, 25 Dec 2026): each is lit by what is near, the side towards it more: fires, the screen, the phones
+    out vec3 vNear; uniform vec4 uNear;   // how much of it (0 = always lit alike), the fires, seconds, the hallway's seconds
+    ${torchShader}
+    vec3 nearby(vec3 p){
+      vec3 sum=vec3(0.);
+      for(int i=0;i<${FIRES.length};i++){
+        if(i==3&&uNear.w<2.||i==2&&uNear.z<47.4)continue;
+        vec3 d=(${FIRES.map(([x,y,z],i)=>(i<FIRES.length-1?`i==${i}?`:'')+`vec3(${[x,y+.4,z].map(v=>v.toFixed(3))})`).join(':')})-p;float q=dot(d,d),f=float(i);
+        sum+=vec3(1.05,.46,.13)*(.86+.10*sin(uNear.z*7.3+f*2.)+.06*sin(uNear.z*12.7+f*5.))*1.7/(1.+.62*q)*(1.-smoothstep(12.,26.,q));
+      }
+      sum*=uNear.y;
+      vec3 s=vec3(clamp(p.x,5.6,13.2),2.6,0.)-p;
+      sum+=vec3(.27,.285,.31)/(1.+.045*dot(s,s));
+      return min(sum+torchFace(p)*.66*vec3(.98,.98,1.02),vec3(.66));
+    }
     void main() {
+      vNear = uNear.x>0. ? nearby(aPos)*uNear.x : vec3(0.);
       gl_Position = vp * vec4(aPos,1.);
       vUv = aUv; vLocal = aLocal; vMisc = aMisc; vClip = aClip; vExtra = aExtra;
     }`;
@@ -15,7 +32,7 @@ import {hallQuake,dusk} from './three-cataclysm.js';
   const FS_SPRITE = `#version 300 es
     precision highp float; out vec4 o;
     uniform sampler2D uAtlas;
-    uniform vec3 uLit;     // the cataclysm: what the people are lit by (1 = as always)
+    in vec3 vNear; uniform vec3 uLit;     // the cataclysm: what the people are lit by (1 = as always)
     uniform bool uCover;   // the filters' mask of the people (three-looks.js): their cover in red, no shadows or glows
     in vec2 vUv; in vec2 vLocal; flat in vec4 vMisc; flat in vec4 vClip; flat in vec2 vExtra;
     // The line of the row's backrests. vClip.w: the row ends at this seat, -/+ (10000 + where). Past it nothing hides anybody:
@@ -68,7 +85,7 @@ import {hallQuake,dusk} from './three-cataclysm.js';
       }
       if (c.a * vMisc.y < .002) discard;
       o = c * vMisc.y;
-      if (vMisc.w < .5 || vMisc.w > 1.5 && vMisc.w < 2.5) o.rgb *= uLit;
+      if (vMisc.w < .5 || vMisc.w > 1.5 && vMisc.w < 2.5) o.rgb = min(o.rgb * (uLit + vNear), vec3(o.a));
       if (uCover) {
         if (vMisc.w > 2.5 || (vMisc.w > .5 && vMisc.w < 1.5)) discard;
         o = vec4(o.a, 0., 0., o.a);
@@ -168,7 +185,8 @@ export function auditoriumCards(renderer,atlas,root) {
       groups.sort((a,b)=>b.d-a.d);
       return groups.flatMap(g=>g.list);
     }
-    let drawn = [];
+    let drawn = [], torches = null;
+    const view = new T.Matrix4();
     // The people of the last draw() once more, for the filters' mask. Litter and other loose things have no anchor.
     function cover(){
       if (!drawn.length) return;
@@ -238,7 +256,8 @@ export function auditoriumCards(renderer,atlas,root) {
         gl.useProgram(spriteProg);
         gl.uniformMatrix4fv(spriteProg.loc.vp,false,vp.elements);
         gl.uniform1i(spriteProg.loc.uAtlas, 0);
-        {const k=hallQuake.quake.value?1-hallQuake.quakePower.value.y:0,r=hallQuake.quakeRed.value,d=1-.42*hallQuake.quakeNight.value;gl.uniform3f(spriteProg.loc.uLit,dusk.value*(1-k+k*d*(.46+.10*r)),dusk.value*(1-k+k*d*(.44+.04*r)),dusk.value*(1-k+k*d*(.45+.01*r)));}
+        {const k=hallQuake.quake.value?1-hallQuake.quakePower.value.y:0,r=hallQuake.quakeRed.value,d=1-.42*hallQuake.quakeNight.value;gl.uniform3f(spriteProg.loc.uLit,dusk.value*(1-k+k*d*(.33+.08*r)),dusk.value*(1-k+k*d*(.315+.02*r)),dusk.value*(1-k+k*d*(.33+.005*r)));
+          const lights=torchArrays(hallQuake);gl.uniform4f(spriteProg.loc.uNear,k*dusk.value,hallQuake.quakeFire.value,hallQuake.quakeTime.value,hallQuake.quakeHallway.value);gl.uniform4fv(spriteProg.loc['torchA[0]'],lights[0]);gl.uniform4fv(spriteProg.loc['torchB[0]'],lights[1]);}
         gl.bindVertexArray(spriteVao);
         gl.bindBuffer(gl.ARRAY_BUFFER, spriteBuf);
         gl.bufferData(gl.ARRAY_BUFFER, data.subarray(0, o), gl.STREAM_DRAW);
@@ -252,6 +271,7 @@ export function auditoriumCards(renderer,atlas,root) {
         }
       }
       gl.bindVertexArray(null);
+      if(hallTorches.length&&hallQuake.quake.value)(torches??=torchPass(gl))(hallTorches,view.multiplyMatrices(camera.matrixWorldInverse,root.matrixWorld),camera.projectionMatrix,hallQuake.quakeTime.value,dusk.value*Math.min(1,light)*(1-hallQuake.quakePower.value.y*.8));
       stats.sprites=n;
       renderer.resetState();
     }

@@ -1,6 +1,7 @@
 // The cataclysm in 3D (queue 140; plan: roxy3d/BRIEF-140-cataclysm-build.md). shared/cataclysm.js is the clock.
 // While no event runs nothing here is drawn, and every surface keeps its own light (quake = 0).
 import * as T from 'three';
+import {torchUniforms} from './three-torches.js';
 
 // ---------- light ----------
 // One set of values shared by every surface of the lobby (three-lights.js), the vehicles and the event's own models.
@@ -8,7 +9,7 @@ export const quakeUniforms=()=>({
   quake:{value:0},                              // 0 = off, 1 = the event owns the light
   quakePower:{value:new T.Vector4(1,1,1,1)},    // mains: roof sign, house, front (glass, marquee, garlands), neighbors and street
   quakeRed:{value:0},quakeHeat:{value:new T.Vector2()},   // red lamps; the rift's glow, and how high the lava stands (world y)
-  quakeTime:{value:0},quakeFar:far,
+  quakeTime:{value:0},quakeFar:far,...torchUniforms(),   // (the phone lights, three-torches.js)
   quakeBoard:{value:1},                         // the marquee's own supply
   quakeSpot:{value:new T.Vector4(0,0,1,0)},     // the helicopter's searchlight on the ground: x, z, how wide, how strong
   quakeAfter:{value:new T.Vector4(-1,-1,-1,-1)} // the last aftershock and the last trickle from above: number, seconds since
@@ -124,6 +125,7 @@ export const nearby='float nearby(vec4 at,float a,float b){return projectionMatr
 export const VOLUME={at:[-.8,.0,-.5],size:[18.4,7.0,21.8],n:[92,35,109]};
 const nothing=new T.Data3DTexture(new Uint8Array(4),1,1,1);nothing.needsUpdate=true;
 export const quakeRay=new T.Vector4();   // the searchlight's beam on the picture (right, up): from, to. For the cards (three-crowd.js)
+export const hallTorches=[];   // every light held up in the auditorium
 export const hallQuake={...quakeUniforms(),quakeTube:{value:0},
   quakeVol:{value:nothing},quakeSolid:{value:new T.Vector4()},   // how much of each round has come down
   quakeFire:{value:0},quakeMoon:{value:0},quakeNight:{value:0},  // the fires, the hole to the outside, house lights down

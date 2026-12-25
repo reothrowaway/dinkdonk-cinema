@@ -7,6 +7,7 @@ import {faceBank} from './three-faces.js';
 import {createLobbyAtlas} from './gl-lobby-emotes.js';
 import {createScenery,prepareScenery} from './three-scenery.js';
 import {dusk,quakeRay} from './three-cataclysm.js';
+import {torchShader,torchArrays,torchPass,setTorches,TORCHES} from './three-torches.js';
 
 // Fetch and decode while the HDR programs compile. No GL calls or atlas
 // writes until createLobbyWorld owns the context again.
@@ -75,7 +76,9 @@ export async function createLobbyWorld({room,art,world,lights,attach,held,grip,f
     uniform vec3 quakeRise; // height of the lava, seconds, the marquee's own supply
     uniform vec4 quakeSpot;   // the helicopter's light on the ground
     out vec2 onPicture;
-    flat out vec3 lit;
+    flat out vec3 lit;out vec3 near;   // near: the phone lights round about, stronger on the side towards them
+    uniform float torches;
+    ${torchShader}
     flat out vec3 gain, offsetRGB;
     out vec2 sampleAt;
     flat out vec4 item;
@@ -112,7 +115,7 @@ export async function createLobbyWorld({room,art,world,lights,attach,held,grip,f
         // Snowstorm. The depth-tested streaks can still pass in front.
         if(layer.y>=2.5||layer.w!=0.)fog=blizzard*outside*.24;
       }
-      lit=vec3(1.);
+      lit=vec3(1.);near=vec3(0.);
       if(quakeMix.x>0.&&layer.y>=0.){
         vec3 p=anchor;
         bool house=p.x>-.2&&p.x<13.2&&p.z>-.25&&p.z<9.1&&p.y<3.4;
@@ -122,11 +125,12 @@ export async function createLobbyWorld({room,art,world,lights,attach,held,grip,f
         else if(layer.y>10.5)lit=vec3(mains);   // glows (3 + the eight moving textures)
         else{
           float front=house?1.:(1.-smoothstep(9.,11.6,p.z))*step(-.3,p.x)*step(p.x,13.6);
-          float rise=clamp((quakeRise.x+2.)*.5,0.,1.);vec3 dark=vec3(.26,.265,.30)*(house?.95:.80)+quakeMix.y*front*mix(vec3(.42,.16,.12),vec3(.60,.34,.27),house?1.:.6)*mix(.85,.45,rise);   // (own colors first: a red room, not pink people)
+          float rise=clamp((quakeRise.x+2.)*.5,0.,1.);vec3 dark=vec3(.26,.265,.30)*(house?.95:.80)+quakeMix.y*front*mix(vec3(.42,.16,.12),vec3(.56,.36,.27),house?1.:.6)*mix(.85,.20,rise);   // (own colors first: a red room, not pink people)
           float d=abs(p.z-12.);
           dark+=quakeMix.z*vec3(1.,.36,.09)*exp(-max(0.,d-1.3)*.62)*mix(.38,1.05,rise)*(.93+.07*sin(quakeRise.y*6.+p.x*2.))*(house?.3:1.);
           if(quakeSpot.w>0.&&p.y<1.8){vec2 s=(p.xz-quakeSpot.xy)/quakeSpot.z;float k=dot(s,s);dark+=vec3(.80,.84,.92)*quakeSpot.w*exp(-1.7*k*k);}
           lit=mix(dark,vec3(1.),mains)*quakeMix.x;
+          if(torches>0.&&p.y<1.8)near=min(torchFace(pos)*.62*vec3(.94,.98,1.06),max(vec3(0.),.80-dark))*quakeMix.x*(1.-mains);
         }
       }
       if(words>0&&(layer.y<0.||layer.w==2.||(layer.y>2.5&&layer.x>8.))!=(words==2))gl_Position=vec4(2.,2.,2.,1.);
@@ -143,7 +147,7 @@ export async function createLobbyWorld({room,art,world,lights,attach,held,grip,f
     uniform highp sampler2D ghostDepth;
     uniform float ghostAmount;
     flat in vec4 item;
-    flat in vec3 gain, offsetRGB, lit;
+    flat in vec3 gain, offsetRGB, lit;in vec3 near;
     in vec2 onPicture;
     uniform vec4 quakeRay;uniform float quakeRayOn;   // the searchlight's beam on the picture, from where to where (three-heli.js)
     out vec4 color;
@@ -186,7 +190,7 @@ export async function createLobbyWorld({room,art,world,lights,attach,held,grip,f
       if(c.a*item.z<.002)discard;
       if(weatherDepth&&(item.y>${units.length+2.5}||c.a*item.z<.36))discard;
       if(probe&&(c.a*item.z<.4||abs(corner.x-.5)>.15||abs(corner.y-.68)>.16))discard;
-      if(item.y>=0.)c.rgb*=lit;
+      if(item.y>=0.)c.rgb=min(c.rgb*(lit+near),vec3(c.a));
       if(quakeRayOn>0.&&item.y>=0.&&item.y<${units.length+2.5}){   // (not the glows: their pictures are black squares that only add light)
         vec3 s=searchlight();if(s.b>.002)c.rgb=min(pow(pow(c.rgb/max(c.a,.001),vec3(2.2))+s*.75,vec3(1./2.2)),vec3(1.))*c.a;   // (added as light, as in the room)
       }
@@ -209,6 +213,7 @@ export async function createLobbyWorld({room,art,world,lights,attach,held,grip,f
   gl.uniform1i(loc('faces'),0);gl.uniform1i(loc('props'),1);
   gl.uniform1iv(loc('moving[0]'),units);
   const travelling=loc('travelling'),exposure=loc('exposure'),quakeSpot=loc('quakeSpot'),quakeRayAt=loc('quakeRay'),quakeRayOn=loc('quakeRayOn'),blizzard=loc('blizzard'),quakePower=loc('quakePower'),quakeMix=loc('quakeMix'),quakeRise=loc('quakeRise');
+  const torches=loc('torches'),torchA=loc('torchA[0]'),torchB=loc('torchB[0]'),lamps=[];let shine=null,heldAt=0;
   const ghostAmount=loc('ghostAmount'),GHOST_UNIT=10;
   gl.uniform1i(loc('ghostDepth'),GHOST_UNIT);
   let seatAtlas;
@@ -737,6 +742,34 @@ export async function createLobbyWorld({room,art,world,lights,attach,held,grip,f
     gl.uniform1i(pin,0);
     gl.colorMask(true,true,true,true);
   }
+  // Phone lights (three-torches.js): once the red lamps are on, about every second guest looks for the one in their pocket.
+  // Always the same ones (their name decides), at most a dozen: whoever has one keeps it until they leave.
+  const nameRoll=(k,salt)=>{let h=2166136261^salt;for(let i=0;i<k.length;i++)h=Math.imul(h^k.charCodeAt(i),16777619);h^=h>>>13;h=Math.imul(h,1274126177);return ((h^(h>>>16))>>>0)/4294967296;};
+  function phones(actors,q,t){
+    const dt=Math.min(.1,Math.max(0,(t-heldAt)/1000)),on=q&&q.quakeRed.value>.5&&q.quakeTime.value>32;heldAt=t;
+    let lit=0;for(const w of actors)if(w.torchLit>0)lit++;
+    lamps.length=0;
+    for(const w of actors){
+      if(!w.emName||w.staff||w.jan){w.torchLit=0;continue;}
+      const key=w.key||w.nick||w.emName;w.torchRoll??=nameRoll(key,77);
+      foot(v,w.x,w.y,w.stand||0);
+      // (well apart: a dozen lights in one crowd burn out, and the rest of the place stays dark)
+      const want=on&&!w.gone&&w.torchRoll<.65&&(w.torchLit>0||lit<TORCHES&&!actors.some(o=>o!==w&&o.torchLit>0&&Math.hypot(o.torchX-v.x,o.torchZ-v.z)<1.25));
+      if(want&&!(w.torchLit>0)){lit++;w.torchX=v.x;w.torchZ=v.z;}
+      w.torchLit=Math.min(1,Math.max(0,(w.torchLit||0)+(want?dt/.35:-dt/.4)));
+      if(!w.torchLit)continue;
+      if(w.glAside)v.addScaledVector(side,w.glAside/Math.sqrt(7200));
+      const s=t/1000,seed=w.torchRoll*40,gone=w.torchX===undefined?0:Math.hypot(v.x-w.torchX,v.z-w.torchZ);
+      // walking: ahead; standing: it wanders about the room
+      if(gone>.004)w.torchTo=Math.atan2(v.z-w.torchZ,v.x-w.torchX);
+      w.torchX=v.x;w.torchZ=v.z;w.torchTo??=seed;
+      const goal=w.torchTo+.75*Math.sin(s*.43+seed)+.25*Math.sin(s*1.1+seed*2.);w.torchAim??=goal;
+      w.torchAim+=Math.atan2(Math.sin(goal-w.torchAim),Math.cos(goal-w.torchAim))*Math.min(1,dt*2.6);
+      const far=1.7+.5*Math.sin(seed*3.),a=w.torchAim,y=v.y+.40;
+      lamps.push([v.x+.14*Math.cos(a),y,v.z+.14*Math.sin(a),v.x+far*Math.cos(a),y-.22+.30*Math.sin(s*.6+seed*5.),v.z+far*Math.sin(a),w.torchLit*(w.alpha??1),.46,w.torchRoll*2.]);
+    }
+    if(q&&(lamps.length||q.torchA.value[0].w>0))setTorches(q,lamps);
+  }
   const upright=new T.Vector3(),v=new T.Vector3(),point=new T.Vector4();
   function cardUp(){
     const m=camera.matrixWorld.elements;
@@ -816,6 +849,8 @@ export async function createLobbyWorld({room,art,world,lights,attach,held,grip,f
     gl.uniform1i(travelling,away);
     gl.uniform1f(blizzard,hall?0:room.blizzard);
     {const q=!hall&&room.quake?.active&&room.lights.uniforms;
+    phones(hall?[]:actors,q,t);
+    gl.uniform1f(torches,q?lamps.length:0);if(q&&lamps.length){const [a,b]=torchArrays(q);gl.uniform4fv(torchA,a);gl.uniform4fv(torchB,b);}
     if(q){gl.uniform4fv(quakePower,q.quakePower.value.toArray());gl.uniform3f(quakeMix,dusk.value,q.quakeRed.value,q.quakeHeat.value.x);gl.uniform3f(quakeRise,q.quakeHeat.value.y,q.quakeTime.value,q.quakeBoard.value);}
     else gl.uniform3f(quakeMix,0,0,0);
     const s=q&&q.quakeSpot.value,shines=!!s&&s.w>0;gl.uniform1f(quakeRayOn,shines?1:0);
@@ -1077,6 +1112,7 @@ export async function createLobbyWorld({room,art,world,lights,attach,held,grip,f
       }
       gl.activeTexture(gl.TEXTURE0);
     }else if(looks)looks.crowd(()=>{if(ahead)ahead.cards.cover();});   // (the hall's half of a flight while nobody speaks)
+    if(lamps.length)(shine??=torchPass(gl))(lamps,camera.matrixWorldInverse,camera.projectionMatrix,t/1000,dusk.value*(away?Math.min(1,2**route.stops):1)*(1-.7*room.lights.uniforms.quakePower.value.y));
     gl.bindVertexArray(null);
     renderer.resetState();
     if(snow)room.drawSnow();

@@ -1,7 +1,8 @@
 // The cataclysm in the auditorium (queue 140): the room stands, but the wall is open, the curtain down, the garland and the tree
 // lie across the picture's corners. In the hall's own coordinates (x along the screen wall, z away from it).
 import * as T from 'three';
-import {hallQuake,hallAfter,hallShader,toScreen,veil,nearby,FIRES} from './three-cataclysm.js';
+import {setTorches} from './three-torches.js';
+import {hallQuake,hallTorches,hallAfter,hallShader,toScreen,veil,nearby,FIRES} from './three-cataclysm.js';
 import {kitTools as K,lift,ease,settle,topple,chunkMesh} from './three-ruins.js';
 import {more,duct,volume,outside} from './three-hall-more.js';
 import {falls} from './three-falls.js';
@@ -116,7 +117,7 @@ const soft=(uniforms,data,fragment,name,order,blending=T.NormalBlending)=>{
 };
 
 export async function hallRuins({root,lobbyRoot,idle}){
-  const u=hallQuake,group=new T.Group();group.name='Cataclysm hall';
+  const u=hallQuake,torches=hallTorches,group=new T.Group();group.name='Cataclysm hall';
   build();await idle();more(K);await idle();
   const {kit,mask,crack,bits}=K.built;
   // the duct has a mesh of its own, and so has the speaker: both hang and swing
@@ -246,20 +247,8 @@ export async function hallRuins({root,lobbyRoot,idle}){
    shaft.geometry.setAttribute('position',new T.Float32BufferAttribute(P,3));shaft.geometry.setAttribute('k',new T.Float32BufferAttribute(k,1));}
   shaft.name='Cataclysm moonbeam';shaft.renderOrder=7;shaft.frustumCulled=false;
   const crumbling=falls({uniforms:{...u,quakeAfter:hallAfter},light,hall:true,top:6.7,ground:(x,z)=>z<5.6?.336:x>4&&x<12.7||x<2.8||x>13.6?.62+.1089*Math.max(0,Math.floor((z-5.9)/.7))+.38:.98+.1089*Math.max(0,Math.floor((z-5.9)/.7))});
-  // phone and flash lights: cones that the dust makes visible. The page says where (three-aud-life.js).
-  const MAX=44,bg=new T.InstancedBufferGeometry();bg.setAttribute('position',new T.Float32BufferAttribute([0,-1,0,1,-1,0,1,1,0,0,1,0],3));bg.setIndex([0,1,2,0,2,3]);
-  const from=new T.InstancedBufferAttribute(new Float32Array(MAX*4),4),to=new T.InstancedBufferAttribute(new Float32Array(MAX*4),4);from.setUsage(T.DynamicDrawUsage);to.setUsage(T.DynamicDrawUsage);
-  bg.setAttribute('from',from);bg.setAttribute('to',to);bg.instanceCount=0;
-  const moved={value:0};   // (tells the resting picture, three-post.js, that a light has moved)
-  const beams=new T.Mesh(bg,new T.ShaderMaterial({uniforms:{...u,moved},transparent:true,depthWrite:false,blending:T.CustomBlending,blendSrc:T.OneFactor,blendDst:T.OneFactor,blendSrcAlpha:T.ZeroFactor,blendDstAlpha:T.OneFactor,side:T.DoubleSide,
-    vertexShader:`attribute vec4 from,to;varying vec2 st;varying float power;varying vec3 site;${nearby}void main(){st=position.xy;power=from.w;vec3 a=from.xyz,b=to.xyz;power*=nearby(modelViewMatrix*vec4(mix(a,b,.5),1.),.8,2.);vec4 A=modelViewMatrix*vec4(a,1.),B=modelViewMatrix*vec4(b,1.);
-      vec2 d=B.xy-A.xy,n=normalize(vec2(-d.y,d.x)+1e-5);vec4 p=mix(A,B,position.x);p.xy+=n*position.y*mix(.035,to.w,position.x);site=mix(a,b,position.x);gl_Position=projectionMatrix*p;}`,
-    fragmentShader:`uniform float quakeTime;varying vec2 st;varying float power;varying vec3 site;${noise}void main(){float across=exp(-3.2*st.y*st.y)*(1.-smoothstep(.72,1.,abs(st.y))),along=pow(clamp(1.-st.x,0.,1.),1.35);
-      float dusty=.55+.75*qn(site*vec3(2.7,2.7,2.7)+vec3(quakeTime*.10,-quakeTime*.05,0.));float core=exp(-st.x*st.x*420.);
-      gl_FragColor=vec4((vec3(.27,.29,.32)*across*along*dusty*1.25+vec3(3.0,3.1,3.2)*core*across)*power,0.);}`}));
-  beams.name='Cataclysm phone beams';beams.renderOrder=9;
-  for(const o of [built,maskMesh,lines,torn,dust,beams])o.frustumCulled=false;
-  group.add(maskMesh,built,beyond,pieces,cloth,lines,torn,dust,beams,air,speaker,wisps,shaft,crumbling);
+  for(const o of [built,maskMesh,lines,torn,dust])o.frustumCulled=false;
+  group.add(maskMesh,built,beyond,pieces,cloth,lines,torn,dust,air,speaker,wisps,shaft,crumbling);
 
   // the hall's loose things
   const seat=x=>[x-.40,x+.40,.60,1.75,2.98,3.6],parts=/^Seats|Static\/mesh_0_[16]\//;
@@ -268,6 +257,8 @@ export async function hallRuins({root,lobbyRoot,idle}){
   strips.forEach(([z0,z1],i)=>{bows['bow'+i]={box:[.13,.95,2.4,6.5,z0,z1],only:z0>4?/Static\/mesh_0_[16]\//:/Static\/mesh_0_1\//};bows['dot'+i]={box:[.055,.95,1.7,6.68,z0,z1],only:/^HouseLights\/mesh_1_[23]\//};});
   for(const [i,[z0,z1]] of [[0,[.7,1.7]],[1,[5.1,6.2]],[2,[9.6,10.6]],[3,[13.2,14.2]]])bows['low'+i]={box:[.2,.95,2.4,6.5,z0-.1,z1+.1],only:/Static\/mesh_0_1\/|^HouseLights\/mesh_1_[23]\//};
   bows.last={box:[.13,.95,3.2,5.1,3.2,4.75],only:/Static\/mesh_0_6\//};
+  // phone and flash lights: the page says where (three-aud-life.js), three-torches.js draws them; the first ones light the room
+  const beams=l=>{if(!l.length&&!torches.length)return;torches.length=0;torches.push(...l);setTorches(hallQuake,l);};
   const list={lights:{box:[15.9,17.6,.45,4.5,-.3,1.35],only:/^Glass/},trunk:{box:[16.40,17.62,.318,4.5,.065,1.35],only:/^(Static|HouseLights)\//}   /* what stands behind the tree goes with it */,wreath:{box:[16.2,17.75,3.24,4.6,.05,.47],only:/^(Static|HouseLights)\//}   /* hangs behind the tree and falls by itself; after the trunk: the later one takes a triangle */,...bows,endA:{box:[-.05,1.5,1.3,6.4,-.15,1.0],only:/pine|bulbs|ornament/},endB:{box:[.05,.8,1.3,6.4,14.8,15.7],only:/pine|bulbs|ornament/},garland:{box:[.06,.78,1.7,6.68,.15,14.93],only:/pine|ornament|bulbs/},
     ribbon:{box:[.09,.75,2.2,6.2,.2,14.8],only:/Static\/mesh_0_1\/aud-2-solid|Static\/mesh_0_6\/aud-3-solid|HouseLights/,skip:/sconce/},
     seatA:{box:seat(6.1),only:parts},seatB:{box:seat(9.3),only:parts},seatC:{box:seat(12.5),only:parts},seatD:{box:[15.68,17.4,.345,1.75,2.45,3.6],only:parts}};
@@ -300,12 +291,12 @@ export async function hallRuins({root,lobbyRoot,idle}){
     // row: the flight's, 0 = none
     flight(row){u.quakeTube.value=row?1:0;guard(row>1000&&row<1540,row<1150);},
     under(on){below.value=on?1:0;},swaps:rest.map(r=>[r.o,r.rest]),
-    beams(list){const n=Math.min(MAX,list.length);for(let i=0;i<n;i++){const [x,y,z,tx,ty,tz,p,w]=list[i];from.setXYZW(i,x,y,z,p);to.setXYZW(i,tx,ty,tz,w);}from.needsUpdate=to.needsUpdate=true;bg.instanceCount=n;moved.value=(moved.value+1)%1e6;},
+    beams,
     step(m){
       const t=m.t,wreck=m.wreck;
       group.visible=wreck;apart(wreck&&t>.5);
       if(!wreck){   // whole again, still dark: nothing of the wreck's light may be left when the picture comes back
-        bg.instanceCount=0;hallQuake.quakeSolid.value.set(0,0,0,0);hallQuake.quakeFire.value=hallQuake.quakeMoon.value=0;hallQuake.quakeHallway.value=-1;return;
+        beams([]);hallQuake.quakeSolid.value.set(0,0,0,0);hallQuake.quakeFire.value=hallQuake.quakeMoon.value=0;hallQuake.quakeHallway.value=-1;return;
       }
       const round=(at)=>T.MathUtils.smoothstep(t,at+.5,at+1.3);
       hallQuake.quakeSolid.value.set(round(A),round(B),round(C),m.hall>=0?T.MathUtils.smoothstep(m.hall,.4,1.1):0);
