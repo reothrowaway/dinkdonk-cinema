@@ -6950,3 +6950,9 @@ screen door 1. He saw a drawing first, then said "You can start", and picked opt
   step and 3 were under 1.2 s. The cause of the corner took three tries: the snow's data was uploaded before it was changed.
 - A black 64 x 64 square was in one frame of two of the recordings. Nothing in the page draws at that size, it did not come back in the third: taken for the recorder's.
 - Shipped: main 2151c9b3 (backups/frames-25dec2026/), web tests 9 of 9, hosted deployed, all 1,782 files match by SHA-256, clubs still up; zip sha256 b97b1ab0f97a09ab..., event and Repair run from a fresh extraction, no errors. 18770 was off. Not tried: OBS, 4K, a phone.
+
+## 25 Dec 2026 - Claude: the cataclysm's settled dust is out again
+
+- Owner: "it's kinda trash, it looks like snow on the lobby so revert that". `shared/three-dust.js`, its part of the light, the ceiling panels and the paler crumbs are gone from both rooms, README pictures and docs too. Everything from the frame check (queue 146) stays. Don't bring settled dust back.
+- Checked: event and Repair in both rooms, visibility lists rebuilt and matching. Shipped: main 5bf59334 (backups/dust-out-25dec2026/), hosted deployed, all 1,781 files match by SHA-256, clubs up; zip sha256 90a46687afa2a655..., event and Repair run from a fresh extraction. 18770 was off.
+- Running: sound samples (Astra jobs 149, 151: A1 and B2 are the owner's pick for afterwards, a new main sound is being made) and lighting drafts (job 150).
