@@ -2159,6 +2159,7 @@
   // readable bubble out of the allowance (MAX_BUB on screen, ?bubbles=N; the oldest fades out for a new one)
   let MAX_BUB = clamp(Number(q.get('bubbles')) || 8, 2, 14);   // (panel settings can change it live)
   let BUB_SECS = clamp(Number(q.get('bubtime')) || 5.5, 2, 30);   // seconds a bubble stays (panel: bubtime)
+  const BUB_READ = 1.5;   // seconds a bubble that has come up can be read at least (frame check, 25 Dec 2026: some were gone within half a second)
   function fadeOut(el) {
     const a = el.animate([{ opacity: el.style.opacity || 1 }, { opacity: 0 }], { duration: 280, easing: 'ease-out' });
     a.onfinish = () => el.remove();
@@ -2191,7 +2192,8 @@
     // one too many: a cataclysm cry goes first, else whoever has been readable longest (not whoever spoke first: that one may
     // have waited out of sight and only just come up)
     while (bubOrder.length > MAX_BUB) {
-      const rest = bubOrder.filter((x) => x !== w);
+      const rest = bubOrder.filter((x) => x !== w && (x.bubAge > BUB_READ || x.bubHidden));
+      if (!rest.length) break;   // (all of them only just came up: one or two more for a moment)
       dropBubble(rest.find((x) => x.bub?.cry) || rest.reduce((a, x) => (x.bubAge > a.bubAge ? x : a)));
     }
     return b;
@@ -4521,9 +4523,12 @@
     // blinked eight times in two seconds (frame check, 24 Dec 2026). It goes only after half a second out of sight, comes back
     // after a quarter in sight, and fades both ways.
     const behind = !w.glFeatured && glWorld?.visible?.(w)===false;
-    if (!w.bubAge && !w.bubSeenAt) { w.bubSeenAt = 1; w.bubGone = behind ? 1 : 0; w.bubAway = behind; w.bubSight = behind ? 0 : 1; }
+    if (!w.bubAge && !w.bubSeenAt) { w.bubSeenAt = 1; w.bubUp = 0; w.bubGone = behind ? 1 : 0; w.bubAway = behind; w.bubSight = behind ? 0 : 1; }
     w.bubGone = clamp(w.bubGone + (behind ? dt / .5 : -dt / .25), 0, 1);
-    if (w.bubGone >= 1) w.bubAway = true; else if (w.bubGone <= 0) w.bubAway = false;
+    // (and once it is up it stays readable for a moment, whatever comes in front of the face)
+    w.bubUp = w.bubSight >= 1 && w.bubAge > 0 ? (w.bubUp || 0) + dt : w.bubSight <= 0 ? 0 : w.bubUp;
+    if (w.bubGone >= 1 && !(w.bubSight > 0 && !w.bubAway && w.bubUp < BUB_READ)) w.bubAway = true;
+    else if (w.bubGone <= 0) { if (w.bubAway) w.bubT = Math.max(w.bubT, BUB_READ + .4); w.bubAway = false; }
     w.bubSight = clamp(w.bubSight + (w.bubAway ? -dt : dt) / .2, 0, 1);
     const hidden = offstage || (cam.show && w.bub.classList.contains('fightdim')) ||
       (w.bubAway && w.bubSight <= 0) || (!w.seatAt && (pairedDoubles.has(w.key) || lobbyEvents?.concealed(w))) || w.alpha < 0.3 || sx < 20 || sx > 1900 || sy > 1075 || sy < 0;
@@ -4807,9 +4812,9 @@
   function layoutStatic() {
     const viewport=view(), [vx0, vy0, vx1] = viewport;
     const opening = actionKeepOut();
-    // a cataclysm cry never covers what somebody wrote: it fades as soon as it touches another bubble (Astra review, 24 Dec 2026)
+    // a cataclysm cry never covers what somebody wrote: it lies behind it, and fades once it has been read (Astra review, 24 Dec 2026)
     bubOrder.forEach((w, i) => {
-      if (!w.bub?.cry || w.bubHidden || !w.bubW || w.bubT <= 0.4) return;
+      if (!w.bub?.cry || w.bubHidden || !w.bubW || w.bubT <= 0.4 || w.bubAge < BUB_READ) return;
       if (bubOrder.some((o, k) => o !== w && o.bub && !o.bubHidden && o.bubW && (!o.bub.cry || k < i)
         && Math.abs(o.bx - w.bx) < (o.bubW + w.bubW) / 2 + 8 && w.by > o.by - o.bubH - 8 && w.by - w.bubH < o.by + 8)) w.bubT = 0.4;
     });
@@ -9222,7 +9227,7 @@ void main() {
     while (cried.includes(i)) i = (i + 1) % QUAKE_CRIES.length;   // (not one that was just heard)
     cried.push(i); if (cried.length > 9) cried.shift();
     const b = say(w, SB.parseMessage({ nick: w.nick, data: QUAKE_CRIES[i] }).tokens);
-    if (b) { b.cry = true; w.bubT = Math.min(BUB_SECS, 3.5); }
+    if (b) { b.cry = true; b.style.zIndex = '-1'; w.bubT = Math.min(BUB_SECS, 3.5); }   // (behind every real message)
   };
   function freeFromLife(w) {   // out of every line and slot, like a clear, but they stay
     if (w.inQueue) leaveQueue(w);

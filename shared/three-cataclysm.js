@@ -318,10 +318,13 @@ export function cataclysm({lobbyRoot,lights,warm,hall,renderer}){
             const W=1.25,bins=new Map(),key=(x,z)=>Math.floor(x/W)*4096+Math.floor(z/W);for(const e of slump){const k=key(e[0],e[1]);if(!bins.has(k))bins.set(k,[]);bins.get(k).push(e);}
             for(let i=0;i<p.count;i++){
               if(!(i&255))await idle();if(loose.array[i]!==0)continue;
-              const x=p.getX(i),z=p.getZ(i);let d=W,at=0;for(let a=-1;a<2;a++)for(let b=-1;b<2;b++)for(const e of bins.get(key(x+a*W,z+b*W))||[]){const q=Math.hypot(e[0]-x,e[1]-z);if(q<d){d=q;at=e[2];}}
-              if(at)loose.array[i]=-(Math.round(at*10)+.9*T.MathUtils.smoothstep(d,.5,W));
+              const x=p.getX(i),z=p.getZ(i);let d=W,at=0;
+              // (the corner right of the entrance is where everybody steps onto the sidewalk: nothing may stand there, it slides off whole)
+              const corner=T.MathUtils.smoothstep(x,10.1,10.8)*(1-T.MathUtils.smoothstep(x,14.6,15.4))*(z<10.9?1:0);for(let a=-1;a<2;a++)for(let b=-1;b<2;b++)for(const e of bins.get(key(x+a*W,z+b*W))||[]){const q=Math.hypot(e[0]-x,e[1]-z);if(q<d){d=q;at=e[2];}}
+              if(at||corner>0)loose.array[i]=-(Math.round((at||20.4)*10)+.9*T.MathUtils.smoothstep(d,.5,W)*(1-corner));
             }
           }
+          loose.needsUpdate=true;   // (again: the first upload may have happened in between)
           const g=new T.BufferGeometry();for(const [k,a] of Object.entries(o.geometry.attributes))g.setAttribute(k,a);g.setIndex(new T.BufferAttribute(new Uint32Array(keep),1));banks.push({o,whole:o.geometry,broken:g});await idle();}
       }
       r.group.visible=false;

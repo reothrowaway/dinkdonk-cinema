@@ -888,3 +888,5 @@ onto real walls; ripples read as ring outlines in a still - check they stay soft
     - b. Restroom: "I do like the fact that you added water to the bathroom, but just the only thing that you should remove is don't make it spill outside of the bathroom. So just remove that and it's good."
 
 145. Cataclysm, more debris and dust (24 Dec 2026). Owner: "when there's destruction, there's a lot of debris and dust. I want more dusty looking overall area, not like smoke, but just dust over surfaces. [...] Give this to Astra, ask it to create some around 5 different image and drafts [...] and I'll pick the one that you will try to accomplish". Astra job 143 makes the drafts. The owner picked **C, Ceiling Collapse** ("C then"). **DONE** 24 Dec 2026, live everywhere.
+
+146. Cataclysm, frame check (24 Dec 2026). Owner: "Make a video of both rooms while cataclysm starts and until it's complete. Then tell astra to examine all frames of those videos to look for errors in layering, flickering, etc and tell them to you", then "Fix them yeah". Eight findings, Astra jobs 146-148. **DONE** 25 Dec 2026, live everywhere.
