@@ -898,3 +898,7 @@ onto real walls; ripples read as ring outlines in a still - check they stay soft
 149. Cataclysm, phone lights (25 Dec 2026). Owner: "Also can you make the lighting from all the emotes more prominent and better looking?" Read as the lights people hold up in the dark, and how the light falls on them. Astra job 153. **DONE** 25 Dec 2026, live everywhere.
 
 150. General performance run (25 Dec 2026). Owner: "after ur fully done, make a general perf optimizations run and them ship it, care ful cause theres another session doing stuff too". **DONE** 25 Dec 2026, live everywhere.
+
+151. Cataclysm, silent sound (25 Dec 2026). Owner: "sound did not play the second time i tried to do it, this is on the test one on the live web version". **DONE** 25 Dec 2026, live everywhere.
+
+152. Blizzard speed (25 Dec 2026). Owner: "can i get a setting to control the blizzard snow speed?" **DONE** 25 Dec 2026, live everywhere: Scene settings > Weather.

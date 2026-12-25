@@ -6978,3 +6978,11 @@ screen door 1. He saw a drawing first, then said "You can start", and picked opt
 - **Open lead:** during the event the lobby draws 6.6 million triangles because its lists only fit the whole room. A list of its own for the settled wreck would bring an estimated 2-3 ms. Not worth it: leaving out the coarse map's looks for single lamps or fires (under 1 ms each).
 - Found: a timing page left open by a killed run disturbs the other session's numbers. Timing scripts close their page before they give the lock back.
 - Shipped: main 5ebdeb34 (backups/perf-25dec2026/), web tests 9 of 9, hosted deployed, all files match by SHA-256, clubs up; zip sha256 867c7ea6a3ec1cf9..., event, sound, Repair and seats run from a fresh extraction, no errors. 18770 was off.
+
+## 25 Dec 2026 - Claude: cataclysm sound after a blocked start, storm speed (queue 151, 152)
+
+- **Owner: "sound did not play the second time i tried to do it" (test room, hosted).** Reproduced: a normal browser window plays nothing before the first click in it. The page waited for that click in the lobby's own window only, so clicks in the auditorium (a frame of its own) went unnoticed and every later start stayed silent. Now it tries again every second and
+  shows "Click anywhere for sound" until then (never in OBS). My earlier tests missed it: the test browser allowed sound without a click. Second suspect, not proven by the log: with the house lights down the sound was cut to 30 %, hardly heard, and the lights go down by themselves when the movie list says a film runs. Now 65 %.
+- **Owner: "can i get a setting to control the blizzard snow speed?"** Scene settings > Weather > "Blizzard and snowstorm speed" (`stormspeed`, 0.1-2, `?stormspeed=`): wind and fall together, plain snow keeps its own pace. The old "Snow fall speed" only changes the fall, which hardly shows in a storm.
+- Checked: sound with normal browser rules in both rooms, two starts in a row; storm wind per second 0.58 / 3.07 / 5.81 / 8.74 / 11.61 at 0.1 / 0.5 / 1 / 1.5 / 2; the panel lists the setting; web tests 9 of 9.
+- Shipped: main 40121482 (backups/sound-storm-25dec2026/), hosted deployed, all files match by SHA-256, clubs up; zip sha256 a2fedbdd6c6b2f72..., sound and storm speed run from a fresh extraction. 18770 was off. Not tried: OBS.
