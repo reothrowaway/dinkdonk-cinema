@@ -6967,3 +6967,14 @@ screen door 1. He saw a drawing first, then said "You can start", and picked opt
 - **Found on the way:** the white or black 64-pixel square on the flight (taken for a recorder glitch on 25 Dec) is ours: one invalid pixel in the auditorium's picture, blown up by the glow. The glow ignores such pixels now: none in 165 frames, before it came in both of two flights. Where the pixel comes from is not known.
 - GPU at 2560x1440 against the live version, same moment, while another session used the GPU too: auditorium event 16.4-16.7 against 16.1 ms, lobby event 17-22 against 15-19, resting auditorium 2.7 against 2.2. The first build of the phone lights cost 7-10 ms: it lit every hidden surface as well.
 - Shipped: main b29fd75c (backups/light-sound-25dec2026/), web tests 9 of 9, hosted deployed, all files match by SHA-256, clubs up; zip sha256 d0dc91c9c2305baf..., event, sound and Repair run from a fresh extraction. 18770 was off. Not tried: OBS (sound in the mixer), 4K, a phone.
+
+## 25 Dec 2026 - Claude: performance run (queue 150)
+
+- **The shaking made the browser restyle the whole audience on every frame:** `--film-clip-now` on `#cam` was handed down to 2,000 elements, in the lobby too. Registered as not inherited: 10.6 -> 1.5 ms a frame. Rule: a CSS variable that changes every frame belongs in `CSS.registerProperty({inherits:false})`.
+- **Depth first in the wrecked auditorium** (`depthFirst` in three-post.js, `?quakepre=0`): solid parts are drawn once without the event's light, then as always, so hidden surfaces are never lit. 20-24 -> 15.9 ms at 2560x1440, zero pixels different at a held moment. The lobby gets slower with it (6.6 million triangles twice), so it is off there.
+- **The hidden auditorium rests while the lobby is on screen:** its credits, progress bar and rainbow names kept the browser repainting at full screen rate. Repaints 1.8 -> 0.2 ms a frame, calm lobby 11.3 -> 9.1-9.8 ms GPU.
+- A wide list that is being checked while the cataclysm begins tries again after Repair (it went off for good, seen once in the zip test; the race itself was not reproduced).
+- Lobby event 20.5 -> 17.5 ms and about 80 % more frames uncapped. Real chat, uncapped, old and new in turns; another session used the GPU at times, so treat 1 ms as noise.
+- **Open lead:** during the event the lobby draws 6.6 million triangles because its lists only fit the whole room. A list of its own for the settled wreck would bring an estimated 2-3 ms. Not worth it: leaving out the coarse map's looks for single lamps or fires (under 1 ms each).
+- Found: a timing page left open by a killed run disturbs the other session's numbers. Timing scripts close their page before they give the lock back.
+- Shipped: main 5ebdeb34 (backups/perf-25dec2026/), web tests 9 of 9, hosted deployed, all files match by SHA-256, clubs up; zip sha256 867c7ea6a3ec1cf9..., event, sound, Repair and seats run from a fresh extraction, no errors. 18770 was off.

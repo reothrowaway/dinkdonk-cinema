@@ -18,6 +18,8 @@ open, a new renderer included, if the measured gain is there. A full rewrite is 
   changes.
 - More RAM or VRAM for less stutter is fine. Write down how much.
 - Real chat, muted browser, nothing else on the GPU.
+- Look at the browser's own work too, not only the scripts (trace `UpdateLayoutTree`, `Paint`, 25 Dec 2026): a CSS variable that changes
+  every frame is handed down to every element below it unless it is registered with `inherits: false`.
 
 ## Steps
 
