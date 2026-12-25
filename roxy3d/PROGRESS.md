@@ -6940,3 +6940,13 @@ screen door 1. He saw a drawing first, then said "You can start", and picked opt
 - New README pictures of the cataclysm.
 - Checked: the whole event with Repair, City view, the full flight, both rooms at 1x and 2x with real chat, no console errors; web tests 9 of 9. Shipped: main 3f4a9e0d (backups/dust-24dec2026/), hosted deployed, all 1,782 files match by SHA-256, clubs still up;
   zip sha256 f809ca52aa1eec94..., run from a fresh extraction: 45 seated, event and Repair, no errors. 18770 was off: it has the new version from its next start. Not tried: OBS, 4K, a phone.
+
+## 25 Dec 2026 - Claude: the cataclysm's frame check, eight findings (queue 146)
+
+- Owner: a video of both rooms from the start until it is complete, Astra examines all frames, then "Fix them yeah". Recorded with real chat (6,263 frames, later 6,435 and 6,174), Astra jobs 146, 147, 148 (report only), reports and videos in `standby-cataclysm/roxy3d/cataclysm140/frames146-149/` (local).
+- Fixed: chat bubbles blinked at the edge of the marquee and were deleted when a ninth came up (now half a second of grace, a fade, at least 1.5 s to read; cries lie behind real messages); auditorium debris, air duct, speaker and hallway turned up halfway down (now they fall from the
+  ceiling); the wreath flew along with the tree; wide faces at the row ends were cut over the aisle; a snowbank's leftover edge at the entrance's corner cut across people; the window panes cleared in one frame; the sky jumped brighter at the start. How: `docs/cataclysm.md`.
+- Astra's last round passed the auditorium and left two lobby points (corner, short bubbles). Both were fixed afterwards and checked by Claude only: the corner is pixel-equal with and without the snowbank at 24, 45 and 90 s, and 170 pictures of it over a new recording are clean; of 45 bubble appearances none was cut in one
+  step and 3 were under 1.2 s. The cause of the corner took three tries: the snow's data was uploaded before it was changed.
+- A black 64 x 64 square was in one frame of two of the recordings. Nothing in the page draws at that size, it did not come back in the third: taken for the recorder's.
+- Shipped: main 2151c9b3 (backups/frames-25dec2026/), web tests 9 of 9, hosted deployed, all 1,782 files match by SHA-256, clubs still up; zip sha256 b97b1ab0f97a09ab..., event and Repair run from a fresh extraction, no errors. 18770 was off. Not tried: OBS, 4K, a phone.
