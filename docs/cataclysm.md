@@ -29,6 +29,8 @@ at the right second. The times are in `TIMES` and `JOLTS`.
 | File | What |
 |---|---|
 | `shared/cataclysm.js` | the clock: light, shake, crack, lava for a second of the event |
+| `shared/quake-sound.js` | the sound: `quake-unfolds.mp3` (100 s, cut to the event's seconds), then `quake-after.mp3` in a loop until Repair |
+| `shared/three-torches.js` | the phone lights: what they throw on the rooms and faces, and the soft cones and lamps drawn over the people |
 | `shared/three-cataclysm.js` | the event's light in every material (`quakeShader`, `hallShader`), the snow that comes off, builds and steps the parts below |
 | `shared/three-rift.js` | street slabs, the hole, lava, cracks in the road |
 | `shared/three-embers.js` | smoke, steam, dust, fire, sparks |
@@ -36,7 +38,7 @@ at the right second. The times are in `TIMES` and `JOLTS`.
 | `shared/three-bath.js` | the restroom: burst pipe, geysers, flood, duck |
 | `shared/three-heli.js` | the helicopter: a picture of its own, smeared along its path, and its searchlight |
 | `shared/three-falls.js` | dust and crumbs that still come down, both rooms |
-| `shared/three-hall-quake.js`, `three-hall-more.js` | the auditorium's damage, fires, moonbeam, hallway and phone lights; `volume()` = the coarse map of the debris for the light's shadows |
+| `shared/three-hall-quake.js`, `three-hall-more.js` | the auditorium's damage, fires, moonbeam, hallway; `volume()` = the coarse map of the debris for the light's shadows |
 | `cinema-3d.html` (section CATACLYSM), `three-aud-life.js` (section CATACLYSM) | what the people do |
 
 Everything is built once, after the page has loaded and the event is first needed (`quake.make()`). With no event the uniform `quake` is 0, the parts are hidden and
@@ -61,3 +63,13 @@ Test read-outs: `__quake.now()`, `__quakePeople()`, `__threeRoom.quake.make()`.
 **Setting:** Scene settings → Director, `quakeshake` (0-1.5, each room on its own) is the strength of the picture's shake. **Tests:** `window.__quake.jump(t)`, `jump(t, r)` (r = seconds after
 Repair), `jump(t, null, h)` (h = seconds since the hallway came down), `stop()`. After a change to a room's model or shader text rebuild `room-cut.bin`, then `room-wide.bin` ([performance](workflows/performance.md)).
 No real alert tones (47 CFR 11.45), nobody gets hurt, no flicker above three a second.
+
+**The light** (25 Dec 2026, queue 148, Astra's draft L1 "Black crust"): lava, fires and the marquee light the place, everything between them is dark. The red lamps run down to a dull amber as the lava rises (lobby) or the fires catch (auditorium).
+`ember` (three-post.js) gives fire its orange back, which the film curve bleaches to salmon. `far` lets the moonlight return in the City view, or the block is a black hole in a lit town. A list of vectors that is picked by index needs brackets round it before
+anything is subtracted: without them only the last fire gave light.
+
+**Phone lights** (queue 149): in the lobby about every second guest, always the same ones, at most twelve and well apart; in the auditorium the refugees at the front and up to 24 seated ones, those who sit down later too. Only the first twelve light the room and the faces
+(`TORCHES`), all of them are drawn. Faces take the light of the nearest fire, the screen and the phones per corner of the card, so the near side is brighter.
+
+**The sound** (queue 147): one page plays it for both rooms, volume in the panel under Events (`quakesound`, 0 = off, `?quakesound=`). It follows the server's clock within 0.1 s, is silent while the source is hidden and at 30 % while the house lights are down for a film.
+A normal browser window plays nothing before the first click or key in it; OBS has no such rule. The source files and both rounds of drafts are in `roxy3d/cataclysm140/sound149/` (local).

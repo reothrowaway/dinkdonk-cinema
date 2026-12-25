@@ -5274,6 +5274,7 @@
         if (H.sweeper) { crewSet.delete(H.sweeper); removeWalker(H.sweeper); H.sweeper = null; }
         H.guests.length = 0;
         slidesUnder(false); glowAlong();
+        for (const w of walkers.values()) w.quakeRoll = undefined;
         for (const w of walkers.values()) if (w.quakePhone) {
           w.quakePhone = false; w.phone?.classList.remove('on'); w.phoneT = rand(20, 60);
           if (w.quakeOwnPhone && !w.checkPhone) { w.phone?.remove(); w.phone = null; w.texting = false; }   // (it was only for the light)
@@ -5305,9 +5306,12 @@
     }
     if (m.t < 96) { preshowEvents?.interrupt?.(); }
     if (m.t > 8.1 && !H.jumped) { H.jumped = true; if (m.t < 14) for (const w of walkers.values()) if (w.sitting) setTimeout(() => { if (walkers.get(w.key) === w) { w.bounce = 1; w.dozing && doze(w, false); } }, Math.random() * 1600); }
-    if (m.t > 31.5 && !H.lights) {   // the lamps are gone: every second one looks for the light in their pocket
+    if (m.t > 31.5) {   // the lamps are gone: every second one looks for the light in their pocket, those who sit down later too
       H.lights = true;
-      for (const w of walkers.values()) if (w.sitting && !w.crew && Math.random() < 0.42) { w.quakeOwnPhone = !w.phone; w.phone ||= w.bod.appendChild(h('div', 'phone')); w.phone.classList.add('on'); w.phoneT = rand(50, 240); w.quakePhone = true; placeItem(w); }
+      for (const w of walkers.values()) if (w.sitting && !w.crew && w.quakeRoll === undefined) {
+        w.quakeRoll = Math.random();
+        if (w.quakeRoll < 0.42) { w.quakeOwnPhone = !w.phone; w.phone ||= w.bod.appendChild(h('div', 'phone')); w.phone.classList.add('on'); w.phoneT = rand(50, 240); w.quakePhone = true; placeItem(w); }
+      }
     }
     if (m.shake > 0.45 && Math.random() < 0.12) { const all = [...walkers.values()].filter((w) => w.sitting || w.quakeStands), w = all[Math.floor(Math.random() * all.length)]; if (w && !(w.bounce > 0)) w.bounce = 1; }
     if (L && m.t > 40) {
@@ -5320,26 +5324,29 @@
     }
     // the lights: each points somewhere in the room and wanders; what they hit is for three-hall-quake.js
     const beams = [], time = Math.min(m.t, 150) * 1000;   // (after a while they hold still, and the parked room may rest)
-    for (const w of H.guests) if (w.light && w.alpha > 0.5) {
+    for (const w of H.guests) if (w.light && w.alpha > 0.5 && !beams.some((b) => Math.hypot(b[9] - w.pos[0], b[10] - w.pos[1]) < 0.95)) {   // (well apart, or the front row is one bright band)
       if (m.t < 150) w.aim += Math.sin(now / 1000 * w.sweep + w.phase) * 0.012;
-      const x = w.pos[0], z = w.pos[1], y = 0.33 + 0.42, far = 1.5 + 0.9 * (0.5 + 0.5 * Math.sin(w.phase * 3)), a = w.aim;
-      beams.push([x + 0.16 * Math.cos(a), y, z + 0.16 * Math.sin(a), x + far * Math.cos(a), Math.max(0.36, y - 0.18 + 0.55 * Math.sin(w.phase * 5 + time / 2600 * w.sweep)), Math.max(0.12, z + far * Math.sin(a)), w.alpha, 0.36]);
+      const x = w.pos[0], z = w.pos[1], y = 0.33 + 0.42, far = 1.7 + 1.1 * (0.5 + 0.5 * Math.sin(w.phase * 3)), a = w.aim;
+      beams.push([x + 0.16 * Math.cos(a), y, z + 0.16 * Math.sin(a), x + far * Math.cos(a), Math.max(0.36, y - 0.18 + 0.55 * Math.sin(w.phase * 5 + time / 2600 * w.sweep)), Math.max(0.12, z + far * Math.sin(a)), w.alpha, 0.46, w.phase, x, z]);
     }
+    for (const b of beams) b.length = 9;
     // one of the newcomers holds the light for the janny
     const helper = H.guests[0], j = H.sweeper;
     if (helper?.quakeStands && helper.alpha > 0.5 && j && j.alpha > 0.5) {
       const aim = m.t < 150 ? j.pos : (H.jannyAim ||= [...j.pos]);   // (then the light holds still, so the parked room can rest)
-      beams.push([helper.pos[0] - 0.12, 0.78, helper.pos[1], aim[0] + 0.1, 0.4, aim[1], helper.alpha, 0.5]);
+      beams.push([helper.pos[0] - 0.12, 0.78, helper.pos[1], aim[0] + 0.1, 0.4, aim[1], helper.alpha, 0.5, 0]);
     }
     // and some of the seated ones shine theirs over the rows in front
     let lit = 0;
     for (const w of walkers.values()) {
-      if (lit >= 16) break;
+      if (lit >= 24) break;
       if (!w.quakePhone || !w.sitting || w.crew || w.alpha < 0.5) continue;
       lit++;
-      const z = w.pos[1], y = (z < 5.9 ? 0.6 : 0.98 + 0.1089 * Math.floor((z - 5.9) / 0.7)) + 0.5, a = -1.57 + 0.9 * Math.sin(time / 1000 * 0.31 + w.phase * 4), far = 1.3 + 0.5 * Math.sin(w.phase * 3);
-      beams.push([w.pos[0], y, z - 0.1, w.pos[0] + far * Math.cos(a), y + 0.25 + 0.4 * Math.sin(time / 2300 + w.phase * 5), Math.max(0.12, z + far * Math.sin(a)), 0.42 * w.alpha, 0.30]);
+      const z = w.pos[1], y = (z < 5.9 ? 0.6 : 0.98 + 0.1089 * Math.floor((z - 5.9) / 0.7)) + 0.66, a = -1.57 + 0.9 * Math.sin(time / 1000 * 0.31 + w.phase * 4), far = 1.75 + 0.6 * Math.sin(w.phase * 3);
+      beams.push([w.pos[0], y, z - 0.1, w.pos[0] + far * Math.cos(a), y - 0.05 + 0.5 * Math.sin(time / 2300 + w.phase * 5), Math.max(0.12, z + far * Math.sin(a)), 0.8 * w.alpha, 0.42, w.phase, 0.42]);
     }
+    // (the room itself is lit by the first dozen: from both lots in turn, so that the light is not all in one place)
+    beams.sort((a, b) => (a[8] ?? 0) - (b[8] ?? 0));
     const key = m.t > 150 ? beams.map((b) => b.map((v) => v.toFixed(2)).join()).join(';') : null;
     const damage = quakeParent()?.__threeRoom?.quake?.hall;   // (built a few seconds after a late start)
     if (damage && (!key || key !== H.beamKey)) { damage.beams(beams); H.beamKey = key; }

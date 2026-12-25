@@ -501,6 +501,7 @@
               <button type="button" id="quake-go" title="Earthquake in the lobby and the auditorium at the same time. It never starts by itself">Start the cataclysm</button>
               <button type="button" id="quake-fix" disabled title="The power goes for two seconds, then everything is whole again">Repair everything</button>
             </div>
+            <label title="How loud the cataclysm's sound is, in both rooms. All the way to the left: no sound">Sound <input id="quakesound" type="range" min="0" max="1" step="0.05" disabled> <span id="quakesoundv" class="cityv"></span></label>
             <div class="event-info">The street opens, the power goes, people panic and flee into the auditorium. About 90 seconds, then it stays wrecked until you repair it. The film keeps playing.</div>
             <div class="state" id="quake-state" role="status"></div>
           </div>
@@ -977,6 +978,19 @@
       input.oninput = () => { $(out).textContent = Number(input.value).toFixed(digits); };
       input.onchange = () => save(key, Number(input.value));
     }
+    roomSettingCards.push(render);
+  }
+  // The cataclysm's sound volume, next to its buttons (the lobby's quakesound setting; one page plays it for both rooms)
+  {
+    const input = $('quakesound'); let editing = false;
+    const say = () => { $('quakesoundv').textContent = Number(input.value) ? Math.round(input.value * 100) + ' %' : 'off'; };
+    const render = () => {
+      const def = setSchema?.lobby?.find(d => d.key === 'quakesound');
+      input.disabled = !def || settingsUnavailable;
+      if (!editing) { input.value = setValues.lobby?.quakesound ?? def?.def ?? 0.7; say(); }
+    };
+    input.onfocus = () => { editing = true; }; input.onblur = () => { editing = false; render(); }; input.oninput = say;
+    input.onchange = async () => { try { await send({ page: 'lobby', cmd: 'setting', key: 'quakesound', value: Number(input.value) }); await refreshSettings(); } finally { render(); } };
     roomSettingCards.push(render);
   }
   for (const input of document.querySelectorAll('[data-timed-events]')) {

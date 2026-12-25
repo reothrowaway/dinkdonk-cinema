@@ -1,5 +1,6 @@
 // Queue 109 · Blue Hour. All coordinates share the lobby's X / height / Z axes.
 import * as T from 'three';
+import {far} from './three-cataclysm.js';
 import {wovenRelief,snowLattice} from './three-snow.js';
 
 // The winter export batches the sky shell, distant facades and oversize
@@ -2733,6 +2734,7 @@ export async function mountCity(room,pause=()=>{}) {
         if(step.done){swap=step.value;cutting=null;break;}
       } while(on || performance.now()<until);
     }
+    far.value=on?1-T.MathUtils.smoothstep(cam.z,.30,.62):0;
     if(!on)return draw(cam,scale,t);
     city.userData.zoom=cam.z;
     u.clock.value=t*.001;

@@ -927,7 +927,14 @@
   let quakeWas = false, quakePanicking = false, quakeShift = [0, 0];
   import('./shared/cataclysm.js').then(m => { quake = window.__quake = m.clock(); tremor = window.__quakeTremor = m.tremor; dropAt = window.__quakeDropAt = m.dropAt; quake.set(quakeSaid); }).catch(e => console.error('[cataclysm]', e));
   window.__quakeCrowd = () => [...figures].filter(w => !w.staff && !w.jan && w.emName).map(w => w.emName);
-  const quakeSet = ev => { quakeSaid = ev; quake?.set(ev); };
+  // Its sound (queue 147, shared/quake-sound.js): one player for both rooms, quieter while a film runs in the auditorium
+  let QUAKE_SOUND = Math.min(1, Math.max(0, q.has('quakesound') ? Number(q.get('quakesound')) || 0 : .7)), quakeNoise = null;
+  import('./shared/quake-sound.js').then(m => {
+    quakeNoise = m.quakeSound({ now: () => quake?.now() || null, volume: () => QUAKE_SOUND, hidden: () => document.hidden || !sourceVisible || !sourceActive,
+      film: () => hall?.room() === 'aud' && !!hall.win.document.getElementById('stage')?.classList.contains('lights-down') });
+    window.__quakeSound = quakeNoise.state; if (quakeSaid?.at) quakeNoise.wake();
+  }).catch(e => console.error('[cataclysm] sound', e));
+  const quakeSet = ev => { quakeSaid = ev; quake?.set(ev); if (ev?.at) quakeNoise?.wake(); };
   const drawActors = [];
   function drawWorld(t) {
     if (!glWorld || glFailed || glFlying || threeWorld?.lost) return;
@@ -8840,6 +8847,7 @@ void main() {
     cityview: { get: () => CITY, set: (v) => setCity(v) },
     cityz: { get: () => CITY_Z, set: (v) => { CITY_Z = clamp(Number(v) || 0.14, 0.08, 0.5); } },
     citytime: { get: () => CITY_T, set: (v) => { CITY_T = clamp(Number(v) || 8, 2, 20); } },
+    quakesound: { get: () => QUAKE_SOUND, set: (v) => { QUAKE_SOUND = Number.isFinite(Number(v)) ? clamp(Number(v), 0, 1) : .7; } },
     quakeshake: { get: () => QUAKE_SHAKE, set: (v) => { QUAKE_SHAKE = clamp(Number(v), 0, 1.5); if (!Number.isFinite(QUAKE_SHAKE)) QUAKE_SHAKE = 1; } },
     names: { get: () => NAMES, set: (v) => { NAMES = NAME_MODES.includes(v) ? v : 'always'; } },
     seethru: { get: () => MQ_FADE, set: (v) => { MQ_FADE = clamp(Number(v), 0, 1); if (!Number.isFinite(MQ_FADE)) MQ_FADE = 0.75; } },

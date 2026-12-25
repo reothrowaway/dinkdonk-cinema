@@ -1056,7 +1056,7 @@ export function materialLibrary(renderer,glbUrl){
           ${house?`if(quake>0.){
             rgb=hallLight(rgb,quakeDye,local);houseMask*=quakePower.y;
             #ifdef FINISH_sconce
-             rgb+=quakeRed*vec3(2.1,.030,.022);houseMask=max(houseMask,quakeRed*.55);
+             rgb+=quakeRed*mix(vec3(.42,.009,.005),vec3(.085,.009,.004),quakeFire);houseMask=max(houseMask,quakeRed*mix(.30,.06,quakeFire));
             #endif
           }`:''}
           #if defined(LINKED_LOBBY) && defined(FINISH_snow)

@@ -1,5 +1,6 @@
 import * as T from 'three';
-import {dusk,holes} from './three-cataclysm.js';
+import {dusk,ember,holes,hallQuake} from './three-cataclysm.js';
+import {torchScreen,torchPicture,aimTorches} from './three-torches.js';
 
 // Resolve the HDR scene and its depth before drawing display-referred cards.
 export function roomPass(renderer,agx=null,lights=null){
@@ -56,6 +57,7 @@ export function roomPass(renderer,agx=null,lights=null){
      vec4 sampleHDR=textureLod(image,coord+k*stepUV,0.);
      vec3 c=sampleHDR.rgb;
      if(!threshold)return c;
+     if(isnan(c.r+c.g+c.b)||isinf(c.r+c.g+c.b))return vec3(0.);
      // Both compositor lobes start from the linear image, before exposure.
      float peak=max(c.r,max(c.g,c.b));
      float bloom=.48*smoothstep(1.45,3.,peak);
@@ -89,16 +91,16 @@ export function roomPass(renderer,agx=null,lights=null){
   const grade=new T.ShaderMaterial({
    depthFunc:T.AlwaysDepth,depthWrite:true,
    uniforms:{house:{value:false},agx:{value:agx},lobby:{value:false},core:{value:core.texture},halo:{value:pong.texture},src:{value:hdr.texture},bg:{value:new T.Color()},strength:{value:.26},
-    depthMap:{value:hdr.depthTexture},inv:{value:new T.Matrix4()},occlusion:{value:1},haze:{value:1},toHall:{value:0},dusk,
+    depthMap:{value:hdr.depthTexture},inv:{value:new T.Matrix4()},occlusion:{value:1},haze:{value:1},toHall:{value:0},dusk,ember,...torchPicture,
     wallMotion:{value:0},viewToHall:{value:new T.Matrix4()}},
    vertexShader:`varying vec2 coord;
    void main(){coord=uv;gl_Position=vec4(position.xy,0.,1.);}`,
-   fragmentShader:`varying vec2 coord;
+   fragmentShader:`varying vec2 coord;${torchScreen}
    uniform sampler2D src,halo,core,agx;
    uniform bool lobby,house;
    uniform vec3 bg;
    uniform float strength;
-   uniform float occlusion,haze,wallMotion,toHall,dusk;
+   uniform float occlusion,haze,wallMotion,toHall,dusk,ember;
    uniform mat4 viewToHall;
    uniform sampler2D depthMap;
    uniform mat4 inv;
@@ -192,8 +194,11 @@ export function roomPass(renderer,agx=null,lights=null){
     vec3 blend=mix(sqrt(max(still,vec3(0.))),sqrt(max(moving,vec3(0.))),wall);
     return blend*blend;
    }
+   // One pixel that is no number (or endless) makes a whole block of a coarser level so: a white or black square of 64 pixels
+   // for a frame on the flight past the fire (seen 24 and 25 Dec 2026). Such a block simply gives no glow.
+   vec3 sound(vec3 c){float s=c.r+c.g+c.b;return isnan(s)||isinf(s)||s>6.e4?vec3(0.):c;}
    vec3 gather(float level){
-    vec3 c=textureLod(src,coord,level).rgb;
+    vec3 c=sound(textureLod(src,coord,level).rgb);
     return c*smoothstep(.04,.40,max(c.r,max(c.g,c.b)));
    }
    // Match the footprint of the 2x resolve on subpixel ribs, pine and
@@ -237,7 +242,7 @@ export function roomPass(renderer,agx=null,lights=null){
    }
    void main(){
     gl_FragDepth=texture2D(depthMap,coord).x;
-    vec4 pixel=textureLod(src,coord,0.);
+    vec4 pixel=textureLod(src,coord,0.);pixel.rgb=sound(pixel.rgb);
     vec3 p=pointAt(coord);
     // A flight through screen door 1 eases from the lobby's display transform into the hall's, contact shadows included,
     // so the doors and walls ahead look the same before and after the change of room (queue 132). The hall's half of the
@@ -250,6 +255,11 @@ export function roomPass(renderer,agx=null,lights=null){
       hallLook=gl_FragColor.rgb;
     }
     pixel.rgb=lobby?wideResolve(pixel.rgb):shadedSurface(p,pixel.rgb);
+    if(torches>0){   // (the cataclysm's phone lights; the picture's own color stands in for the material's, its contrast a little evened out)
+     vec3 n=cross(dFdx(p),dFdy(p));n=dot(n,n)>1.e-16?normalize(n):vec3(0.,0.,1.);if(n.z<0.)n=-n;
+     float m=max(pixel.r,max(pixel.g,pixel.b));
+     pixel.rgb+=min(pixel.rgb*pow(m+.002,-.62),vec3(1.))*torchLight(p,n)*(lobby?.62:.62);
+    }
     vec3 glow=lobby
       ? lobbyGlow()
       : .24*gather(2.)+.34*gather(3.)+.26*gather(4.)+.16*gather(5.);
@@ -270,6 +280,10 @@ export function roomPass(renderer,agx=null,lights=null){
      if(toHall>0.)gl_FragColor.rgb=mix(gl_FragColor.rgb,hallLook,toHall);
     }else{
      #include <tonemapping_fragment>
+    }
+    if(ember>0.){   // (the cataclysm: deeper color, most of all in what is lit by fire)
+     vec3 c=gl_FragColor.rgb;float l=dot(c,vec3(.2126,.7152,.0722)),warm=smoothstep(.20,.75,(c.r-c.b)/max(c.r,1e-4));
+     gl_FragColor.rgb=max(vec3(0.),mix(vec3(l),c,1.+ember*mix(.08,.46,warm)));
     }
     gl_FragColor.rgb+=bg*(lobby?max(1.-pixel.a,smoothstep(64.,95.,-p.z)*haze):max(0.,1.-pixel.a));
     #include <colorspace_fragment>
@@ -321,6 +335,7 @@ export function roomPass(renderer,agx=null,lights=null){
     grade.uniforms.house.value=house;
     grade.uniforms.lobby.value=lobby;
     grade.uniforms.toHall.value=toHall;
+    aimTorches(aud?hallQuake.quake.value?hallQuake:null:lights?.uniforms?.quake?.value?lights.uniforms:null,camera,aud?hall??=scene.getObjectByName('audRoot'):null);
     renderer.toneMappingExposure=2**(stops+(lobby ? .25 : 0));
     hdr.setSize(renderer.domElement.width,renderer.domElement.height);
     grade.uniforms.bg.value.setHex(aud?0x0c0d10:0x090a10).lerp(dark,aud?down:0);
@@ -384,7 +399,7 @@ export function roomPass(renderer,agx=null,lights=null){
     const {width,height}=renderer.domElement;
     let n=0,equal=true;
     const put=v=>{if(!Object.is(was[n],v)){was[n]=v;equal=false;}n++;};
-    put(width);put(height);put(dusk.value);
+    put(width);put(height);put(dusk.value);put(ember.value);
     for(const v of values)put(v);
     for(const m of [camera.projectionMatrix,camera.matrixWorld])for(const v of m.elements)put(v);
     root.traverseVisible(o=>{
