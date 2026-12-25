@@ -326,6 +326,28 @@ export function roomPass(renderer,agx=null,lights=null){
     d.type=on?T.UnsignedInt248Type:T.UnsignedIntType;d.format=on?T.DepthStencilFormat:T.DepthFormat;
     hdr.dispose();d.dispose();d.needsUpdate=true;
   }
+  // The wrecked auditorium: its light is dear (six looks into the map of the debris for every lamp and fire) and was worked out
+  // for everything behind the seats and the rubble too. So the solid things are drawn once without it, for their depth alone, and
+  // then as always: whatever is hidden is thrown away before it is lit. 18 -> 14 ms at 1440p, the same picture (perf, 25 Dec 2026;
+  // ?quakepre=0). In the lobby the second round of triangles costs more than it saves.
+  const PRE=8,preOn=new URLSearchParams(location.search).get('quakepre')!=='0';
+  function depthFirst(scene,camera){
+    const solid=[],mask=camera.layers.mask,clear=renderer.autoClear,mips=hdr.texture.generateMipmaps,auto=scene.matrixWorldAutoUpdate;
+    scene.traverseVisible(o=>{
+      const m=o.material;
+      if(!o.isMesh||!o.layers.test(camera.layers)||Array.isArray(m)||m.transparent&&!m.stencilWrite)return;
+      o.layers.enable(PRE);solid.push(o);
+    });
+    try{
+      hallQuake.quakePre.value=1;hdr.texture.generateMipmaps=false;camera.layers.set(PRE);
+      renderer.render(scene,camera);
+    }finally{
+      hallQuake.quakePre.value=0;hdr.texture.generateMipmaps=mips;camera.layers.mask=mask;
+      for(const o of solid)o.layers.disable(PRE);
+    }
+    try{renderer.autoClear=false;scene.matrixWorldAutoUpdate=false;renderer.render(scene,camera);}
+    finally{renderer.autoClear=clear;scene.matrixWorldAutoUpdate=auto;}
+  }
   const draw=(scene,camera,aud,down,stops=0,part='',ghost=null,toHall=0)=>{
     stencil(holes.on);
     kept=false;   // (the kept auditorium's depth is in the buffer drawn over here)
@@ -352,7 +374,8 @@ export function roomPass(renderer,agx=null,lights=null){
     // 17 Dec 2026; ?lobbymips=1). Toggled around the draw only, so the target is still allocated with its mips.
     const skipMips=lobby&&!lobbyMips&&!toHall;
     if(skipMips)hdr.texture.generateMipmaps=false;
-    renderer.render(scene,camera);
+    if(house&&holes.on&&preOn)depthFirst(scene,camera);
+    else renderer.render(scene,camera);
     if(skipMips)hdr.texture.generateMipmaps=true;
     source=hdr.texture;
     draw.ghost=null;

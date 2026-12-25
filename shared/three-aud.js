@@ -37,6 +37,9 @@ async function controller(api) {
     html,body,#stage {background:transparent!important}
     #three-room {position:absolute;inset:0;width:1920px;height:1080px}
     #stage.travelling > :not(#three-room) {display:none!important}
+    /* Nobody sees the hall: its endless animations kept the browser repainting at full rate behind the lobby (perf, 25 Dec 2026) */
+    .off-air :is(.rbt,#ps-credits,#ps-rider > *) {animation-play-state:paused !important}
+    .off-air :is(#ps-fill,#ps-rider) {transition:none !important}
     .film-aperture #cam {clip-path:var(--film-clip-now,var(--film-world-clip))}
   `;
   doc.head.append(css);
@@ -148,6 +151,7 @@ export async function connectAuditorium(world,q,{recovery,onAir,worldState,settl
       win.DD_AUD.camera(moving?'wide':null);
     }
     win.DD_AUD.tunnel(!parked && world.audRoot.visible);
+    stage.classList.toggle('off-air',!parked && !world.audRoot.visible);
     api.tick();
     // the cleaning cart rolls along the front floor (three-aud-life.js takeCart); its contact shadow goes with it
     if (!trolley && performance.now()>lookFor) { lookFor=performance.now()+2000; trolley=root.getObjectByName('Prop108')||null; }
