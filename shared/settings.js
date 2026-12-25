@@ -49,6 +49,8 @@ function cinemaFilters(initial) {
 const names = (def) => pick('names', 'Name tags', [['always', 'Everyone (overlapping names take turns)'], ['recent', 'Only right after arriving or chatting'],
   ['off', 'Off (only jannies and the followed chatter)']], def, 'People');
 const QUAKE_SHAKE = num('quakeshake', 'Cataclysm: how hard it shakes', 0, 1.5, 0.05, 1, 'Director', '1 = normal, 0 = the picture stays still');
+// (owner, 25 Dec 2026: the cataclysm's ambient sound. One page plays it for both rooms, so it is one setting, on the Events card)
+const QUAKE_SOUND = { ...num('quakesound', 'Cataclysm: sound volume', 0, 1, 0.05, 0.7, 'Director', '0 = no sound'), card: 'events' };
 const TIMED_EVENTS = { ...bool('timedEvents', 'Timed events', true, 'Director'), card: 'events' };
 // the page's frame rate cap (owner, 15 Dec 2026: "a default 30fps cap, just like the anything else scene", 60 and
 // uncapped on the panel; "global, on the top like the ones to empty the rooms"): one choice in the panel's top bar,
@@ -68,6 +70,7 @@ const SCHEMA = {
     // stored 'look' value is ignored by the pages.)
     TIMED_EVENTS,
     QUAKE_SHAKE,
+    QUAKE_SOUND,
     ...cinemaFilters('off'),   // owner, 17 Dec 2026: filters off by default
     BUBSTYLE,
     BUBMODE,

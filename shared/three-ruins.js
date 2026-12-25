@@ -286,7 +286,7 @@ function windows(uniforms){
     void main(){
       float e=min(bary.x,min(bary.y,bary.z)),w=fwidth(e),line=1.-smoothstep(w*.2,w*1.1,e);line*=.35+.65*step(.45,qsH(floor(site.xy*2.7)));
 
-      vec3 cold=vec3(.050,.072,.125)*(.6+1.4*glint),hot=vec3(.26,.040,.022)*quakeRed*(.25+glint)+vec3(.50,.13,.015)*quakeHeat.x*(.12+.7*glint);
+      vec3 cold=vec3(.012,.015,.022)*(.6+1.4*glint),hot=vec3(.26,.040,.022)*quakeRed*(.25+glint)+vec3(.62,.15,.008)*quakeHeat.x*(.12+.7*glint);
       vec3 rgb=cold+hot*.5+vec3(.55,.46,.36)*quakePower.y*(.4+.6*glint);
       gl_FragColor=vec4(rgb*(.8+1.2*line+1.6*glint*down),(mix(.07,.24,down)+line*mix(.20,.30,down))*alpha*clear_);
     }`}));
@@ -367,12 +367,12 @@ export async function ruins({root,u,idle}){
         vec3 c=dye*(.62+.72*g)*(.8+.35*big);
         // these rooms have no light of their own: the sky through the hole, dust, and the rift's glow from the street
         float moon=max(0.,dot(n,vec3(-.46,.72,.52)));
-        vec3 rgb=c*(vec3(.20,.265,.42)*(.20+.30*max(0.,n.y)+1.05*moon)*sky*1.45+vec3(.026,.028,.042));
+        vec3 rgb=c*(vec3(.055,.066,.090)*(.20+.30*max(0.,n.y)+1.05*moon)*sky*1.45+vec3(.008,.008,.011));
         float street=smoothstep(4.6,9.2,site.z)*(1.-smoothstep(12.5,17.,site.x));
-        rgb+=c*vec3(.95,.17,.014)*quakeHeat.x*street*exp(-max(0.,site.y)*.42)*(.3+.7*max(0.,n.z))*mix(.32,.95,clamp((quakeHeat.y+2.)*.5,0.,1.));
+        rgb+=c*vec3(1.55,.33,.020)*quakeHeat.x*street*exp(-max(0.,site.y)*.42)*(.3+.7*max(0.,n.z))*mix(.32,.95,clamp((quakeHeat.y+2.)*.5,0.,1.));
         // snow finds its way in
         float up=smoothstep(.72,.95,n.y)*smoothstep(.52,.72,qn(site*vec3(3.1,1.,3.1)+7.)+.18*sky)*step(.55,sky);
-        rgb=mix(rgb,vec3(.034,.053,.108)*(.7+.5*g),up*.8);
+        rgb=mix(rgb,vec3(.0085,.011,.019)*(.7+.5*g),up*.8);
         gl_FragColor=vec4(rgb,1.);
       }`}));
   built.name='Cataclysm houses';
@@ -405,7 +405,7 @@ export async function ruins({root,u,idle}){
   const lampGeo=new T.BufferGeometry();lampGeo.setAttribute('position',new T.Float32BufferAttribute(lampBox,3));lampGeo.setAttribute('at',new T.Float32BufferAttribute(lampSide,2));lampGeo.setAttribute('kind',new T.Float32BufferAttribute(lampAt,1));
   const lamps=new T.Mesh(lampGeo,new T.ShaderMaterial({uniforms,transparent:true,depthWrite:false,side:T.DoubleSide,blending:T.CustomBlending,blendSrc:T.OneFactor,blendDst:T.OneFactor,blendSrcAlpha:T.ZeroFactor,blendDstAlpha:T.OneFactor,
     vertexShader:'attribute vec2 at;attribute float kind;varying vec2 st;varying float k;void main(){st=at;k=kind;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}',
-    fragmentShader:'uniform float quakeRed;varying vec2 st;varying float k;void main(){float r=length(st);vec3 c=k<1.5?mix(vec3(3.,.11,.07),vec3(5.,.95,.62),(1.-smoothstep(.1,.9,length(st*vec2(.8,1.1))))):vec3(1.05,.045,.028)*pow(max(0.,1.-r),2.4);gl_FragColor=vec4(c*quakeRed,0.);}'}));
+    fragmentShader:'uniform float quakeRed;uniform vec2 quakeHeat;varying vec2 st;varying float k;void main(){float r=length(st),low=clamp((quakeHeat.y+2.)*.5,0.,1.)*step(.001,quakeHeat.x);vec3 c=k<1.5?mix(vec3(3.,.11,.07),vec3(5.,.95,.62),(1.-smoothstep(.1,.9,length(st*vec2(.8,1.1))))):vec3(1.05,.045,.028)*pow(max(0.,1.-r),2.4);c=mix(c,k<1.5?c*vec3(.10,.36,.20):c*vec3(.20,.9,.5),low);gl_FragColor=vec4(c*quakeRed,0.);}'}));
   lamps.name='Cataclysm lamps';lamps.frustumCulled=false;lamps.renderOrder=7;group.add(lamps);
   const shards=windows(uniforms);group.add(shards,groups.panes);
   // the whole panes go dull while the cracks run through them, not all at once in one frame

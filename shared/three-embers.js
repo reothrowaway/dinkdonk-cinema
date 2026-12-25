@@ -75,10 +75,10 @@ ${fragment}}`}));
     float up=site.y-quakeHeat.y,glow=quakeHeat.x*exp(-max(up,0.)*.85);
     float day=quakePower.z;
     vec3 col;float dense;
-    if(kd==0.){col=vec3(.13,.16,.23)+vec3(.30,.24,.17)*day;dense=.26;}
+    if(kd==0.){col=vec3(.030,.035,.048)+vec3(.10,.018,.001)*glow+vec3(.30,.24,.17)*day;dense=.26;}
     else if(kd==1.){col=vec3(.017,.016,.020)*(.6+1.5*f)+vec3(.05,.045,.045)*day*.3+vec3(.30,.036,.002)*glow*(.15+.85*f*f);dense=mix(.78,.42,day);}
-    else if(kd==2.){col=vec3(.075,.074,.085)+vec3(.20,.14,.09)*day+vec3(.20,.05,.01)*glow;dense=.72;}
-    else{col=vec3(.22,.27,.38)+vec3(.42,.36,.32)*day;dense=.55;}
+    else if(kd==2.){col=vec3(.020,.019,.021)+vec3(.20,.14,.09)*day+vec3(.20,.05,.01)*glow;dense=.72;}
+    else{col=vec3(.050,.060,.085)+vec3(.42,.36,.32)*day;dense=.55;}
     gl_FragColor=vec4(col*(.75+.5*f),a*dense*clear_);`,'soft',8);
   const fire=mesh(hot,T.AdditiveBlending,`
     float r=length(st*vec2(1.,kd==0.?.8:1.)),a;vec3 col;

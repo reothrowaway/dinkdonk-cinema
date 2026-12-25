@@ -1,5 +1,5 @@
 import * as T from 'three';
-import {dusk,holes} from './three-cataclysm.js';
+import {dusk,ember,holes} from './three-cataclysm.js';
 
 // Resolve the HDR scene and its depth before drawing display-referred cards.
 export function roomPass(renderer,agx=null,lights=null){
@@ -89,7 +89,7 @@ export function roomPass(renderer,agx=null,lights=null){
   const grade=new T.ShaderMaterial({
    depthFunc:T.AlwaysDepth,depthWrite:true,
    uniforms:{house:{value:false},agx:{value:agx},lobby:{value:false},core:{value:core.texture},halo:{value:pong.texture},src:{value:hdr.texture},bg:{value:new T.Color()},strength:{value:.26},
-    depthMap:{value:hdr.depthTexture},inv:{value:new T.Matrix4()},occlusion:{value:1},haze:{value:1},toHall:{value:0},dusk,
+    depthMap:{value:hdr.depthTexture},inv:{value:new T.Matrix4()},occlusion:{value:1},haze:{value:1},toHall:{value:0},dusk,ember,
     wallMotion:{value:0},viewToHall:{value:new T.Matrix4()}},
    vertexShader:`varying vec2 coord;
    void main(){coord=uv;gl_Position=vec4(position.xy,0.,1.);}`,
@@ -98,7 +98,7 @@ export function roomPass(renderer,agx=null,lights=null){
    uniform bool lobby,house;
    uniform vec3 bg;
    uniform float strength;
-   uniform float occlusion,haze,wallMotion,toHall,dusk;
+   uniform float occlusion,haze,wallMotion,toHall,dusk,ember;
    uniform mat4 viewToHall;
    uniform sampler2D depthMap;
    uniform mat4 inv;
@@ -271,6 +271,10 @@ export function roomPass(renderer,agx=null,lights=null){
     }else{
      #include <tonemapping_fragment>
     }
+    if(ember>0.){   // (the cataclysm: deeper color, most of all in what is lit by fire)
+     vec3 c=gl_FragColor.rgb;float l=dot(c,vec3(.2126,.7152,.0722)),warm=smoothstep(.20,.75,(c.r-c.b)/max(c.r,1e-4));
+     gl_FragColor.rgb=max(vec3(0.),mix(vec3(l),c,1.+ember*mix(.08,.46,warm)));
+    }
     gl_FragColor.rgb+=bg*(lobby?max(1.-pixel.a,smoothstep(64.,95.,-p.z)*haze):max(0.,1.-pixel.a));
     #include <colorspace_fragment>
    }`
@@ -384,7 +388,7 @@ export function roomPass(renderer,agx=null,lights=null){
     const {width,height}=renderer.domElement;
     let n=0,equal=true;
     const put=v=>{if(!Object.is(was[n],v)){was[n]=v;equal=false;}n++;};
-    put(width);put(height);put(dusk.value);
+    put(width);put(height);put(dusk.value);put(ember.value);
     for(const v of values)put(v);
     for(const m of [camera.projectionMatrix,camera.matrixWorld])for(const v of m.elements)put(v);
     root.traverseVisible(o=>{

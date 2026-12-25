@@ -98,3 +98,68 @@ I haven't tested an hour of repetition, headphones, small speakers, OBS or a liv
 From `roxy3d/cataclysm140/sound149/`, run `.venv\Scripts\python.exe effects.py` and then `.venv\Scripts\python.exe check.py` to recreate the exports, measurements and previews. This run used Python 3.12.14, NumPy 2.3.5, SciPy 1.18.1 and the specified local FFmpeg. Neither script reads the references or earlier drafts.
 
 STATUS · Six environmental samples checked and ready for the owner's pick. No music score or live changes.
+
+## Round 2 · Job 151 · 25 Dec 2026
+
+### Looking for the bass fall
+
+**My pick is 2:52.30–2:53.25**, just before the end of the supplied Silent Hill WAV. I replayed the whole 2:54.45 in order, by ear first, then checked the low band. I replayed the last 14.45 seconds again at higher bitrate. I heard a rush over a much cleaner sound that suddenly pulls the floor away. The siren itself is already retreating when this happens.
+
+I tracked local peaks in Hann windows across the mono sum, first across the whole file, then more closely through the candidates. These are approximate frequencies of audible layers in a mixed soundtrack. They need not all be harmonics of one source.
+
+| Time in WAV | What I heard and what the low band shows |
+|---|---|
+| 0:20.7–0:21.6 | A short, soft-edged bass impact under a high ring and steps. Its body stays near 42 Hz. The level drops much more than the pitch. The distant groans through 1:22 likewise come and go over fairly steady peaks near 41 and 58–62 Hz. |
+| 1:22.9–1:25.2 | A very exposed, liquid wobble. A strand slips from about 210 toward 190 Hz in the first second, with another around 270 and an uneven 50–60 Hz floor. The higher strand fades as lower ones take over. |
+| 1:25.5–1:32.7 | Another low roll under the call, with smaller falls around 1:26–1:29 and 1:30.5–1:32. Overlapping ridges near 255, 190 and 145 Hz trade places. The bottom flutters rather than sliding steadily down. A good match for the unease, a weaker match for the bass motion. |
+| 1:32.8–1:55 | The metallic slam and its repeated mechanical catches hit hard, then decay. The bottom keeps returning to about 42 Hz with a second broad peak around 54. The upper clank hangs near 197 and 310 Hz. No long, clean descent. |
+| 2:02.9–2:04.7 | A second sharp slam. A brief slip from about 54 toward 45 Hz in the first 0.15 s over a separate rumble near 29 Hz. The longer tail holds near 46–47. |
+| 2:26.6–2:32 and 2:37.7–2:42 | Two obvious high wind-downs from about 385 Hz toward 200–270 over four to five seconds. The high reflection stays behind and beats against the falling sound. The low layer near 48 Hz mostly holds. |
+| 2:42–2:52 | The last rise gets much thicker. A rough low wash fills in from about 2:43. The high edge comes down from roughly 370 toward 310 Hz around 2:50–2:52 while the low rumble churns. |
+| **2:52.30–2:53.25** | **The unmistakable sub drop.** In 140 ms windows stepped every 50 ms the descending peak goes from about 138 through 108 at 2:52.60, 72 at 2:52.90 and 41 at 2:53.10 to roughly 27 Hz. It falls faster through the middle and lower part, then eases out. It's strongest near the bottom. The pitch itself is smooth with weak moving overtones. A coarse rush, a ring near 160 and thinner remnants near 250 and 385 stay higher. After the bottom disappears a faint 61 Hz vibration and a wide, hollow tail remain. |
+
+The listening script only reports spectral peaks to the console. No audio or pitch data from it feeds the effects. I chose the sense of increasing weight and the empty tail as the things to keep, with independent sound sources, timings and descents.
+
+### Round 2 auditions
+
+**I'd pick [M3](cataclysm140/sound149/round2/M3.mp3) into [BG](cataclysm140/sound149/round2/BG.mp3).** Listen from 0:46. The wall hits at 0:47, the bass holds up for a moment, then it gives way. That last acceleration feels closest to the drop at 2:52.3 in the film. The effects are deliberately longer to follow the picture. The references were for listening and analysis only.
+
+| Version | What I heard against the reference |
+|---|---|
+| [M1 · Motor coast](cataclysm140/sound149/round2/M1.mp3) | Smooth early slide, then a grille rattling as the motor runs down. Closest to the extended sinking sensation under the siren, especially the space before the lava fall. Less abrupt than the final plunge. |
+| [M2 · Steel under load](cataclysm140/sound149/round2/M2.mp3) | The street makes the longest, most prominent groan. The metal sticks, slips and catches again. Closest to the rough wavering sound behind the plunge, more physical and less clean than the bass itself. |
+| [M3 · Loss of pressure](cataclysm140/sound149/round2/M3.mp3) | The cleanest sub fall with a thin sheet of metal still vibrating above it. The last wall is the standout. The lava descent is subtler under the rush, particularly on a bass-limited system. |
+| [A1-loop · 2:41](cataclysm140/sound149/round2/A1-loop.mp3) | A1's shaft air and rising rush rebuilt from its noise sources. No event hits, blackout, switches or debris. |
+| [BG · 5:22](cataclysm140/sound149/round2/BG.mp3) | The shaft opens into B2's hollow hall twice, at different depths and offsets, then comes back. The little dry ticks are from the original B2. The last 13 seconds and first 22 are pure shaft air. |
+
+Two independent listeners had different favorites. The first preferred M2 for the strain at 47 s and found the lava hard to separate. I lowered the masking rush and brought the early part of the lava fall forward in all three, then rechecked the mixes. A fresh reviewer passed the revised 46–76 s section and preferred M1 for the space and long, gritty descent. I still favor M3 for the specific sub drop.
+
+### Round 2 checks
+
+I listened to all five finished WAVs through consecutive, normal-speed audio previews, compared the wall falls directly with the supplied ending, heard both seam MP3s twice and played all three final handovers. I checked the wall falls in mono with two 155 Hz high-pass filters in series. The upper vibration still carries the fall, especially on M2. This was a filtered listening check. I didn't test physical speakers, a live mix, an hour of repetition or the picture. I measured all exports and didn't separately audition the five full-length MP3 encodes.
+
+All masters are 24-bit stereo PCM, 48 kHz. All MP3s are stereo 48 kHz, 192 kb/s, with decoded lengths checked. Each cell gives integrated LUFS / true peak in dBTP. The last column links the 20-second handover or seam.
+
+| File | Seconds | WAV | MP3 | Preview MP3 |
+|---|---:|---:|---:|---:|
+| M1 | 100 | −20.00 / −9.79 | −20.27 / −10.05 | [−24.80 / −14.15](cataclysm140/sound149/round2/M1-BG.mp3) |
+| M2 | 100 | −20.00 / −9.78 | −20.26 / −10.04 | [−25.20 / −14.81](cataclysm140/sound149/round2/M2-BG.mp3) |
+| M3 | 100 | −20.00 / −8.75 | −20.27 / −9.02 | [−24.42 / −13.59](cataclysm140/sound149/round2/M3-BG.mp3) |
+| A1-loop | 161 | −26.00 / −16.23 | −26.26 / −16.50 | [−26.54 / −17.28](cataclysm140/sound149/round2/A1-loop-seam.mp3) |
+| BG | 322 | −26.00 / −15.46 | −26.26 / −15.73 | [−26.63 / −17.36](cataclysm140/sound149/round2/BG-seam.mp3) |
+
+Each M uses the original A1 master for the small sounds, failures and closing air. The 8, 18, 36, 41 and 47 s attacks measured +5, +15, +10, +10 and +5 ms respectively in each final file, using the round 1 detector. At 18–21 s the left leads by 1.1–1.7 dB. At 27–30 s the right leads by 2.2–4.0 dB. The blackout at 30–31 s measures below −70 dBFS RMS in each. The 1–4 kHz band is over 26 dB below the 25–4000 Hz total on every master. I heard no alert, words or sharp overload.
+
+The five falls start at 18, 36, 41, 47 and 52 s. Below are the strongest 23–178 Hz peaks at 25% and 90% of each fall in the finished WAVs. M2's lava reading follows a stronger upper vibration. The shaking ends at 92. Each handover covers 86–106 s with BG fading in from 92 to 100 over the existing M fade. I heard the rush recede smoothly into the shaft on all three.
+
+| File | Street | First break | Second break | Last break | Lava |
+|---|---:|---:|---:|---:|---:|
+| M1 | 93 → 42 | 86 → 53 | 103 → 50 | 112 → 39 | 75 → 42 |
+| M2 | 101 → 39 | 127 → 64 | 90 → 45 | 117 → 40 | 161 → 91 |
+| M3 | 131 → 38 | 104 → 44 | 117 → 36 | 154 → 33 | 91 → 32 |
+
+No click, pause or obvious reset at either seam on either pass. Both wrap on the same air, so the two-second RMS difference is +0.32 dB in each. The four band changes, in the round 1 order, are +0.22, +0.27, −0.25 and −0.01 dB. The sample steps across the wraps measured −55.34 and −55.43 dBFS respectively, smaller than nearby 99th-percentile steps.
+
+From `sound149/`, run `.venv\Scripts\python.exe -B round2\round2.py`, then `.venv\Scripts\python.exe -B round2\verify.py`. The latter recreates the previews and [measurements](cataclysm140/sound149/round2/measurements.json). The separate `round2\listen.py 172.1 173.5 .05 .14` prints the reference peaks around the drop. Keep the original A1 and B2 WAVs and the round 1 scripts alongside the folder for reproduction.
+
+STATUS · Round 2 ready for selection. Five masters, five full MP3s and five previews checked. No integration or commit.
