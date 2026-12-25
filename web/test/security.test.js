@@ -8,6 +8,8 @@
 //   5. a chat connection that goes silent is replaced
 // and of 24 Dec 2026:
 //   6. rooms people make themselves: limits per address, no foreign pages, delete frees a place, the owner's switch
+// and of 25 Dec 2026:
+//   7. Reset all is a fresh evening (a cataclysm included), and an unwatched room starts over by itself
 // Run from web/: npm test  (node --test). Starts its own server.js on a free 127.0.0.1 port with a temporary DATA folder,
 // a random throwaway admin token and test/offline-preload.cjs, so nothing reaches the network.
 // DD_SERVER_JS=<path> runs the same tests against another copy of server.js (to see the old one fail).
@@ -415,4 +417,51 @@ test('visitors make their own rooms, within the limits', async () => {
     await exited;
     fs.rmSync(dir, { recursive: true, force: true });
   }
+});
+
+test('Reset all brings a room back to a fresh evening and leaves the others alone', async () => {
+  const send = async (k, body) => (await fetch(`${base}/ctl/cmd?k=${k}`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) })).json();
+  const read = async (k, what) => (await fetch(`${base}/ctl/${what}?k=${k}`)).json();
+  for (const k of [ROOM_A, ROOM_B]) {
+    await send(k, { cmd: 'cataclysm', on: true });
+    await send(k, { page: 'auditorium', cmd: 'phase', value: 'film' });
+    await send(k, { page: 'auditorium', cmd: 'intermission', minutes: 10 });
+    for (const [key, value] of [['morerain', 6], ['cinemaFilter', 'pocket'], ['cityview', true], ['marquee1', 'HELLO'], ['bubbles', 5]]) await send(k, { page: 'lobby', cmd: 'setting', key, value });
+  }
+  assert.equal((await send(ROOM_A, { cmd: 'resetAll' })).reset, true);
+  const a = await read(ROOM_A, 'room-state'), b = await read(ROOM_B, 'room-state');
+  assert.ok(a.cataclysm.repair > 0, 'the cataclysm is being repaired');
+  assert.deepEqual([a.auditorium.show.phase, a.auditorium.show.intermissionUntil, a.auditorium.show.auto], ['seating', 0, true]);
+  assert.deepEqual((await read(ROOM_A, 'settings')).values.lobby, { bubbles: 5 });
+  assert.equal(b.cataclysm.repair, 0);
+  assert.equal(b.auditorium.show.phase, 'film');
+  assert.equal((await read(ROOM_B, 'settings')).values.lobby.morerain, 6);
+});
+
+test('a room nobody watches starts over, sleeps, and fills again once a screen opens', async () => {
+  const { createRoom } = require('../../shared/room');
+  const file = path.join(data, 'idle-room.json'), hours = 3600_000;
+  // the PC was off all night in the middle of a cataclysm
+  const roster = [{ key: 'someone', nick: 'someone', at: 1, last: 1 }];
+  fs.writeFileSync(file, JSON.stringify({ v: 1, seen: Date.now() - 7 * hours, settings: { tag: null, fromPanel: true }, cataclysm: { at: Date.now() - 8 * hours },
+    pages: { lobby: { roster }, auditorium: { roster, show: { phase: 'film' } } } }));
+  let told = 0;
+  const room = createRoom({ file, idleMs: 6 * hours, emoteNames: () => new Set(['PepeLaugh']), onIdle: () => { told++; } });
+  const msg = `MSG ${JSON.stringify({ nick: 'Newcomer', data: 'PepeLaugh', features: [], timestamp: Date.now() })}`;
+  try {
+    await new Promise((r) => setTimeout(r, 1300));
+    assert.equal(told, 1);
+    assert.deepEqual([room.summary().asleep, room.summary().cataclysm, room.summary().lobby.people, room.state.pages.auditorium.roster.length, room.summary().auditorium.show.phase], [true, null, 0, 0, 'seating']);
+    room.chatFrame(msg);
+    assert.equal(room.state.pages.lobby.roster.length + room.state.pages.auditorium.roster.length, 0, 'nobody walks in while it sleeps');
+    const off = room.subscribe('lobby', 'screen1', () => {});
+    await new Promise((r) => setTimeout(r, 1300));
+    assert.equal(room.summary().asleep, false);
+    room.chatFrame(msg);
+    const people = room.state.pages.lobby.roster.length + room.state.pages.auditorium.roster.length;
+    assert.ok(people > 0, 'chat fills it again');
+    off();
+    await new Promise((r) => setTimeout(r, 1200));
+    assert.equal(room.state.pages.lobby.roster.length + room.state.pages.auditorium.roster.length, people, 'a short break keeps the crowd');
+  } finally { room.close(); }
 });

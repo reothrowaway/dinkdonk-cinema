@@ -329,7 +329,7 @@
     <!-- used a lot (owner, 28 Nov 2026): top right. Everyone leaves; chat fills the rooms again. Each one asks first. -->
     <div class="scene top-empty" role="group" aria-label="Empty the rooms"><span class="scene-l">Empty</span><div class="seg">
       <button id="clearlobby" class="room-only" title="Empties the lobby on every screen; chat fills it again">Lobby</button><button id="clearaud" class="room-only" title="Everyone leaves the auditorium on every screen; chat fills it again">Auditorium</button><button id="emptyall" title="Everyone leaves the lobby and the auditorium at once, on every screen (chat fills them again)">Both</button></div>
-      <button id="resetall" class="reset-all" title="Starts the night over on every screen: everyone leaves both rooms, the auditorium goes back to Seating (lights up, slides on the screen), the cameras go wide, running events stop and the poll screen rolls up. Your settings stay as they are.">Reset all</button></div>
+      <button id="resetall" class="reset-all" title="A fresh evening on every screen: a cataclysm is repaired, events stop, everyone leaves both rooms, the auditorium goes back to Seating, weather, filters and City view go back to normal. Bubbles, names, limits, volume and frame rate stay. Happens by itself after 6 hours with no screen open.">Reset all</button></div>
   </div>
 </header>
 
@@ -738,21 +738,19 @@
     if (!confirm('Empty BOTH the lobby and the auditorium on every screen? Everyone in them is gone (chat fills them again).')) return;
     Promise.all([send({ cmd: 'reset', page: 'lobby' }), send({ cmd: 'reset', page: 'auditorium' })]).then(refresh);
   };
-  // Reset all (owner, 10 Dec 2026): both rooms back to the start of the night, every setting kept. Empty alone left the
-  // auditorium in Film with the outro shot, so the lobby's timed events kept waiting for Seating or After the film.
+  // Reset all (owner, 10 and 25 Dec 2026): a fresh evening in both rooms, a cataclysm included. The server does it (shared/room.js
+  // startOver), the same as after 6 hours without a screen.
   $('resetall').onclick = async () => {
     if (!confirm('Reset ALL on every screen?\n\n'
-      + '- Everyone leaves the lobby and the auditorium (chat fills them again).\n'
-      + '- The auditorium goes back to Seating: lights up, slides on the screen, no intermission, no notice.\n'
-      + '- Both cameras go back to the wide shot, running events stop, the poll screen rolls up.\n\n'
-      + 'Your settings (filters, director, events on or off, looks) stay as they are.')) return;
-    const autoShow = !!preshow?.auto;   // the automatic show is a setting: keep it on if it was
-    await Promise.all([send({ cmd: 'reset', page: 'lobby' }), send({ cmd: 'reset', page: 'auditorium' })]);
-    for (const c of [{ cmd: 'wide', page: 'lobby' }, { cmd: 'pollscreen', on: false, page: 'lobby' },
-      { cmd: 'intermission', minutes: 0 }, { cmd: 'screen', value: 'auto' }, { cmd: 'phase', value: 'seating' }, { cmd: 'wide' }])
-      await (c.page ? send(c) : aud(c));
-    if (autoShow) await aud({ cmd: 'phaseAuto', on: true });
-    refresh(); refreshPoll();
+      + '- A cataclysm is repaired, running events stop, the poll screen rolls up.\n'
+      + '- Everyone leaves the lobby and the auditorium. Chat fills them again from zero.\n'
+      + '- The auditorium starts at Seating: lights up, slides on the screen, no intermission, no notice.\n'
+      + '- Weather, filters, City view and your own marquee text go back to normal. Both cameras go wide.\n\n'
+      + 'How you like things stays: bubbles, name tags, limits, speeds, volume, frame rate, timed events on or off.')) return;
+    const reply = await fetch('/ctl/cmd', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ cmd: 'resetAll' }), signal: AbortSignal.timeout(5000) })
+      .then((r) => r.json()).catch(() => null);
+    if (!reply?.reset) alert('Not reset: the server did not answer, or it has to be restarted once to know this button.');
+    refresh(); refreshPoll(); refreshSettings();
   };
   $('clearlobby').onclick = () => { if (confirm('Empty the lobby on every screen?')) Promise.resolve(send({ cmd: 'reset', page: 'lobby' })).then(refresh); };
   $('clearaud').onclick = () => { if (confirm('Empty the auditorium on every screen?')) Promise.resolve(send({ cmd: 'reset', page: 'auditorium' })).then(refresh); };
