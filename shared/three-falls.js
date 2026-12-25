@@ -50,7 +50,7 @@ export function falls({uniforms,light,hall=false,top,ground}){
       vec3 p=position*b.z;float c=cos(turn),d=sin(turn);p.xz=mat2(c,d,-d,c)*p.xz;float e=turn*(1.-step(.999,k));p.xy=mat2(cos(e),-sin(e),sin(e),cos(e))*p.xy;
       site=vec3(a.x,max(${H}-3.6*min(s,air)*min(s,air),a.z)+hop+b.z*.5,a.y)+p;
       gl_Position=off?vec4(2.,2.,2.,1.):projectionMatrix*viewMatrix*modelMatrix*vec4(site,1.);`,`
-      vec3 n=normalize(cross(dFdx(site),dFdy(site)));vec3 dye=die<.62?vec3(.46,.41,.35):die<.85?vec3(.36,.27,.21):vec3(.20,.20,.21);
+      vec3 n=normalize(cross(dFdx(site),dFdy(site)));vec3 dye=die<.62?vec3(.46,.41,.35):die<.85?vec3(.24,.10,.07):vec3(.20,.20,.21);
       gl_FragColor=vec4(onScreen(eventLight(site,n,dye*(.75+.5*qn(site*23.)))),1.);`);
   const group=new T.Group();group.name='Cataclysm falls';group.add(powder,crumbs);
   return group;

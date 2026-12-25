@@ -1054,7 +1054,7 @@ export function materialLibrary(renderer,glbUrl){
            if(blizzard>0.&&site.z>5.9)rgb=carved(rgb,site,.095);
           #endif
           ${house?`if(quake>0.){
-            quakeDusty=${/pine|ornaments|bulbs/.test(spec.finish||'')?'.5':'1.'};rgb=hallLight(rgb,quakeDye,local);houseMask*=quakePower.y;
+            rgb=hallLight(rgb,quakeDye,local);houseMask*=quakePower.y;
             #ifdef FINISH_sconce
              rgb+=quakeRed*vec3(2.1,.030,.022);houseMask=max(houseMask,quakeRed*.55);
             #endif
@@ -1063,7 +1063,7 @@ export function materialLibrary(renderer,glbUrl){
            // under the snow: wet roofing felt, a rim of slush round every bare patch
            if(shed){rgb*=vec3(.085,.082,.092);quakeDye=vec3(.050,.049,.055)*(.7+.6*qsN(site.xz*31.));}
           #endif
-          ${lights?(/snow|ridge|softcap|sculpt|needle/.test(spec.finish||'')?'':'quakeDusty=1.;')+'if(quake>0.){rgb=quakeLight(rgb,quakeDye,site,parallelView);bloomMask*=quakePower.y;}':''}
+          ${lights?'if(quake>0.){rgb=quakeLight(rgb,quakeDye,site,parallelView);bloomMask*=quakePower.y;}':''}
           gl_FragColor=vec4(rgb,alpha);
           // Pack an emission mask in the unused HDR range of opaque samples.
           // Blended materials retain their coverage. The display pass consumes

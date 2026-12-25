@@ -2,34 +2,6 @@
 // While no event runs nothing here is drawn, and every surface keeps its own light (quake = 0).
 import * as T from 'three';
 
-// ---------- dust ----------
-// Plaster dust on whatever faces up (three-dust.js makes the picture it reads: layer 0 from above, layer 1 its grain).
-const clean=new T.DataArrayTexture(new Uint8Array(8),1,1,2);clean.needsUpdate=true;
-export const GROUND={lobby:[-1.2,-.4,15.4,12.],hall:[-.4,-.4,18.4,24.8]};   // x, z, width, depth of that picture
-const powder=([x,z,w,d],glow,slope)=>`
- uniform highp sampler2DArray quakeDust;
- uniform float quakePowder,quakeRed;
- float quakeDusty=0.;   // who can be dusty says so: up to 1 = as thick as the map has it; over 1 = everywhere, map or not
- // How much of this spot is covered. The color and the surface's tilt become the dust's.
- float powdered(vec3 p,inout vec3 n,inout vec3 dye){
-   vec2 at=(p.xz-vec2(${x.toFixed(2)},${z.toFixed(2)}))/vec2(${w.toFixed(2)},${d.toFixed(2)}),q=p.xz*.42,r=mat2(.8,-.6,.6,.8)*p.xz*.19+.37;
-   vec2 ax=dFdx(at),ay=dFdy(at),qx=dFdx(q),qy=dFdy(q),rx=dFdx(r),ry=dFdy(r);
-   float up=smoothstep(${slope},n.y);
-   if(up*quakeDusty*quakePowder<=.01)return 0.;
-   vec4 m=quakeDusty>1.?vec4(quakeDusty-1.,1.,0.,1.):textureGrad(quakeDust,vec3(at,0.),ax,ay);
-   vec4 a=textureGrad(quakeDust,vec3(q,1.),qx,qy),b=textureGrad(quakeDust,vec3(r,1.),rx,ry);
-   float thick=m.r*up*quakePowder*min(1.,quakeDusty),k=smoothstep(-.10,.20,thick-.74*(1.-mix(a.b,b.b,.45)));
-   k*=1.-m.b*(.58+.30*b.b);   // where people walk half of it is gone: a pale lane, never bare (dark red spots looked like blood)
-   dye=mix(dye,vec3(.555,.495,.415)*(.34+1.02*a.a)*(.78+.44*b.a)*mix(1.,m.g,quakePowder),k);
-   n=normalize(n+vec3(a.r-.5,0.,a.g-.5)*1.7*k);
-   return k;
- }
- // Pale dust shows the last of the light: a little of the sky that comes in from above, so that it doesn't turn red like the walls.
- vec3 dustGlow(vec3 n){return vec3(${glow})*quakeRed*(.35+.65*max(0.,n.y));}
-`;
-// How much has come down by second t: a little with the first jolts, most of it when the house breaks.
-const settled=t=>{const s=(a,b)=>T.MathUtils.smoothstep(t,a,b);return .16*s(8.8,12)+.14*s(18.6,22)+.30*s(36.5,41)+.20*s(41.5,46)+.20*s(47,52);};
-
 // ---------- light ----------
 // One set of values shared by every surface of the lobby (three-lights.js), the vehicles and the event's own models.
 export const quakeUniforms=()=>({
@@ -39,7 +11,6 @@ export const quakeUniforms=()=>({
   quakeTime:{value:0},
   quakeBoard:{value:1},                         // the marquee's own supply
   quakeSpot:{value:new T.Vector4(0,0,1,0)},     // the helicopter's searchlight on the ground: x, z, how wide, how strong
-  quakeDust:{value:clean},quakePowder:{value:0},// dust: its picture, and how much of it has come down
   quakeAfter:{value:new T.Vector4(-1,-1,-1,-1)} // the last aftershock and the last trickle from above: number, seconds since
 });
 export const LAMPS=[[2.35,2.02,.16],[6.62,1.98,.16],[10.02,1.98,.16],[12.72,2.02,.16],[.16,2.02,1.3],[.16,1.62,5.5],[3.02,1.7,6.2]];
@@ -54,8 +25,8 @@ const TEAR=`// Snow that has come loose: patches tear open from their middles an
    float at=8.25+7.2*qsN(p.xz*.55+17.);
    return m-mix(.95,limit,smoothstep(at,at+1.3,quakeTime));
  }`;
-export const quakeShader=`${powder(GROUND.lobby,'.118,.106,.090','.45,.80')}
- uniform float quake,quakeTime;
+export const quakeShader=`
+ uniform float quake,quakeRed,quakeTime;
  uniform vec2 quakeHeat;
  uniform vec4 quakePower;
  uniform float quakeBoard;
@@ -120,9 +91,7 @@ export const quakeShader=`${powder(GROUND.lobby,'.118,.106,.090','.45,.80')}
    vec3 own=max(max(dye,lit*.22),house?vec3(.022,.017,.016):vec3(.050,.052,.058));
    // The roof sign and the billboards stand against the sky: their dead tubes and boards must still be read.
    if(p.y>3.42&&(p.z<-.3||p.x<-.45)){own=own*1.5+vec3(.020,.023,.030);if(max(lit.r,max(lit.g,lit.b))>.55)own=max(own,vec3(.62,.64,.68));}
-   float k=0.;
-   if(quakeDusty>0.&&p.y<2.5){float was=max(max(own.r,own.g),own.b);k=powdered(p,n,own);lit=mix(lit,own*min(1.4,max(max(lit.r,lit.g),lit.b)/max(was,.04)),k);}
-   return lit*mains+quakeAmbient(p,n,min(own,vec3(.9)))*(1.-mix(1.,.72,smoothstep(0.,4.,quakeTime))*mains)   /* (from the first tremor on, not in one step) */+own*k*dustGlow(n);
+   return lit*mains+quakeAmbient(p,n,min(own,vec3(.9)))*(1.-mix(1.,.72,smoothstep(0.,4.,quakeTime))*mains);   // (from the first tremor on, not in one step)
  }
 `;
 
@@ -157,8 +126,8 @@ export const toScreen='uniform float screen;vec3 onScreen(vec3 c){if(screen<=0.)
 export const HALL_LAMPS=[[.2,5.307,1.2],[.2,5.402,5.65],[.2,5.797,10.1],[.2,5.988,13.7]];
 export const FIRES=[[2.30,1.34,7.0],[16.2,.46,4.86],[1.95,3.95,.02],[1.75,.42,17.75]];   // (the last one in the hallway, after its collapse)
 const v3=a=>`vec3(${a.map(v=>v.toFixed(3)).join()})`,pick=(list,f)=>list.map((l,i)=>i<list.length-1?`i==${i}?${f(l)}:`:f(l)).join('');
-export const hallShader=`${powder(GROUND.hall,'.082,.074,.063','.22,.55')}
- uniform float quake,quakeTime,quakeFire,quakeMoon,quakeNight,quakeHallway;
+export const hallShader=`
+ uniform float quake,quakeRed,quakeTime,quakeFire,quakeMoon,quakeNight,quakeHallway;
  uniform vec2 quakeHeat;
  uniform vec4 quakePower,quakeSolid;
  uniform highp sampler3D quakeVol;
@@ -228,14 +197,9 @@ export const hallShader=`${powder(GROUND.hall,'.082,.074,.063','.22,.55')}
  }
  vec3 hallLight(vec3 lit,vec3 dye,vec3 p){
    vec3 n=cross(dFdx(p),dFdy(p));n=dot(n,n)>1.e-16?normalize(n):vec3(0.,1.,0.);
-   if(n.y<-.1)quakeDusty=0.;   // (seen from below, on a flight: dust lies on top of a ceiling, not under it)
    if(dot(n,vec3(.6124,.5,.6124))<0.)n=-n;
    float mains=quakePower.y;
-   dye=min(max(dye,lit*.2),vec3(.8));
-   float k=0.;
-   if(quakeDusty>0.){if(p.x<2.95&&p.z>5.25&&p.y<.5)quakeDusty=1.+mix(.80,.92,smoothstep(0.,1.5,quakeHallway));   // (the hallway and the passage under the seats: the map shows the seats above)
-     float was=max(max(dye.r,dye.g),dye.b);k=powdered(p,n,dye);lit=mix(lit,dye*min(1.2,max(max(lit.r,lit.g),lit.b)/max(was,.04)),k);}
-   return lit*mains+hallAmbient(p,n,dye)*(1.-mix(1.,.75,smoothstep(0.,4.,quakeTime))*mains)+dye*k*dustGlow(n);
+   return lit*mains+hallAmbient(p,n,min(max(dye,lit*.2),vec3(.8)))*(1.-mix(1.,.75,smoothstep(0.,4.,quakeTime))*mains);
  }
 `;
 
@@ -336,8 +300,6 @@ export function cataclysm({lobbyRoot,lights,warm,hall,renderer}){
       rift=r;
       // The rest takes longer: thousands of triangles are looked through, a little each frame.
       const {ruins}=await load(()=>import('./three-ruins.js'));
-      const {dustMap,PANELS}=await load(()=>import('./three-dust.js'));
-      u.quakeDust.value=await dustMap('lobby',PANELS.lobby,idle);
       const w=await ruins({root:lobbyRoot,u,idle});
       w.group.visible=false;
       for(const o of w.lane)holed(o,1);
@@ -354,7 +316,6 @@ export function cataclysm({lobbyRoot,lights,warm,hall,renderer}){
       let aud;
       while(!(aud=hall?.()))await new Promise(n=>setTimeout(n,300));
       const {hallRuins}=await load(()=>import('./three-hall-quake.js'));
-      hallQuake.quakeDust.value=await dustMap('hall',PANELS.hall,idle);
       const h=await hallRuins({root:aud,lobbyRoot,idle});
       h.group.visible=false;
       aud.traverse(o=>{if(o.isMesh&&!/^Cataclysm/.test(o.name)&&o.name!=='Screen')holed(o,2);});
@@ -366,7 +327,7 @@ export function cataclysm({lobbyRoot,lights,warm,hall,renderer}){
   function calm(){
     for(const q of [u,hallQuake]){q.quakePower.value.set(1,1,1,1);q.quakeRed.value=q.quakeTime.value=0;q.quakeHeat.value.set(0,0);q.quakeBoard.value=1;q.quakeSpot.value.w=0;}
     u.quakeAfter.value.set(-1,-1,-1,-1);hallAfter.value.set(-1,-1,-1,-1);
-    u.quakePowder.value=hallQuake.quakePowder.value=0;hallQuake.quakeSolid.value.set(0,0,0,0);hallQuake.quakeFire.value=hallQuake.quakeMoon.value=hallQuake.quakeNight.value=0;hallQuake.quakeHallway.value=-1;
+    hallQuake.quakeSolid.value.set(0,0,0,0);hallQuake.quakeFire.value=hallQuake.quakeMoon.value=hallQuake.quakeNight.value=0;hallQuake.quakeHallway.value=-1;
   }
   return {
     // For each view: the holes are cut out of the picture as seen from the rooms' own cameras. On a flight they would show through
@@ -401,7 +362,6 @@ export function cataclysm({lobbyRoot,lights,warm,hall,renderer}){
       hallQuake.quakePower.value.setScalar(m.power[1]);hallQuake.quakeRed.value=m.red;   // (the other sections are the lobby's: they must not wake a resting auditorium)
       if(m.t>31&&!m.mended){hallQuake.quakePower.value.y*=lamps;hallQuake.quakeRed.value*=lamps;hallQuake.quakeNight.value=1-lamps;}else hallQuake.quakeNight.value=0;
       hallQuake.quakeTime.value=m.mended?0:m.repair<0?Math.min(m.t,150):m.t;   // (once it is quiet the hall may keep its finished picture, three-post.js)
-      u.quakePowder.value=hallQuake.quakePowder.value=m.mended||!m.wreck?0:settled(m.t);
       u.quakePower.value.fromArray(m.power);
       u.quakeRed.value=m.red;
       dusk.value=m.dusk;lobbyRoot.userData.wrecked=m.wreck&&m.t>18.8;
