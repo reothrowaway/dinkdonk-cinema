@@ -6986,3 +6986,11 @@ screen door 1. He saw a drawing first, then said "You can start", and picked opt
 - **Owner: "can i get a setting to control the blizzard snow speed?"** Scene settings > Weather > "Blizzard and snowstorm speed" (`stormspeed`, 0.1-2, `?stormspeed=`): wind and fall together, plain snow keeps its own pace. The old "Snow fall speed" only changes the fall, which hardly shows in a storm.
 - Checked: sound with normal browser rules in both rooms, two starts in a row; storm wind per second 0.58 / 3.07 / 5.81 / 8.74 / 11.61 at 0.1 / 0.5 / 1 / 1.5 / 2; the panel lists the setting; web tests 9 of 9.
 - Shipped: main 40121482 (backups/sound-storm-25dec2026/), hosted deployed, all files match by SHA-256, clubs up; zip sha256 a2fedbdd6c6b2f72..., sound and storm speed run from a fresh extraction. 18770 was off. Not tried: OBS.
+
+## 25 Dec 2026 - Claude: Reset all is a fresh evening, and a 6-hour reset (queue 153)
+
+- Owner: the reset button should bring everything back "to like a brand new", the normal lobby and not the cataclysm one, everyone gone and coming in again, all events and all things that modify the scene reset; and after about 6 hours with no scene open the same by itself.
+- Before, Reset all was a list of commands from the panel that never touched the cataclysm, weather, filters, City view or marquee text. The hosted rooms emptied after 3 hours but kept a cataclysm, the local server had no clock at all.
+- Now `startOver` in `shared/room.js` does it for the button, the local server and the hosted one. Preferences stay (bubbles, names, limits, speeds, volume, frame rate, timed events): Claude's reading of "not default settings ... but like brand new". The unwatched clock counts hours with the server off, and nobody walks in until a screen opens.
+- Checked: web tests 11 of 11 (two new), both in the real page with a cataclysm, film phase, filter, City view and poll screen on, the button in the panel, no console errors. Shipped: main df2f8112 (backups/reset-all-25dec2026/), hosted deployed, all files match by SHA-256, clubs up; zip sha256 746ea9309de22792..., both run from a
+  fresh extraction. 18770 was off, it needs one start with the new files.
