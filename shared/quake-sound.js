@@ -60,7 +60,7 @@ export function quakeSound({ now, volume, hidden, film }) {
     const m = now(), away = hidden(), over = !m || m.repair >= 0;
     if (away) gain = 0;
     else {
-      const want = over ? 0 : volume() * (film() ? .3 : 1), most = dt / (over ? 1.1 : .8);   // (Repair: it goes with the light)
+      const want = over ? 0 : volume() * (film() ? .65 : 1), most = dt / (over ? 1.1 : .8);   // (Repair: it goes with the light)
       gain += clamp(want - gain, -most, most);
     }
     for (const v of Object.values(voices)) v.used = false;
