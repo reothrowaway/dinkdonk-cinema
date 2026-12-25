@@ -10,7 +10,7 @@ const clamp = (v, a, b) => v < a ? a : v > b ? b : v;
 // now(): the event's moment or null · volume(): 0..1 · hidden(): nobody sees this page · film(): a film is on in the auditorium
 export function quakeSound({ now, volume, hidden, film }) {
   const urls = {}, tried = {}, voices = {};
-  let timer = 0, gain = 0, idle = 0, last = 0, blocked = false;
+  let timer = 0, gain = 0, idle = 0, last = 0, blocked = false, again = 0;
   function load(name) {
     if (urls[name] || performance.now() < (tried[name] || 0)) return;
     tried[name] = Infinity;
@@ -30,9 +30,9 @@ export function quakeSound({ now, volume, hidden, film }) {
     const el = v.el; v.used = true;
     if (el.readyState < 1 || at >= el.duration) return;
     if (el.paused) {
-      if (blocked || v.starting) return;
+      if (v.starting || blocked && performance.now() < again) return;
       v.soft = 0; el.currentTime = at; el.volume = 0; v.starting = true;
-      el.play().catch(e => { if (e.name === 'NotAllowedError') wait(); }).finally(() => { v.starting = false; });
+      el.play().then(() => { blocked = false; }, e => { if (e.name === 'NotAllowedError') wait(); }).finally(() => { v.starting = false; });
       return;
     }
     if (!el.seeking) {
@@ -44,11 +44,16 @@ export function quakeSound({ now, volume, hidden, film }) {
     }
     el.volume = clamp(level * gain * v.soft, 0, 1);
   }
-  // A browser window plays no sound before the first click or key in it; OBS has no such rule.
-  function wait() {
-    if (blocked) return; blocked = true;
-    const go = () => { blocked = false; removeEventListener('pointerdown', go, true); removeEventListener('keydown', go, true); };
-    addEventListener('pointerdown', go, true); addEventListener('keydown', go, true);
+  // A browser window plays no sound before the first click or key in it; OBS has no such rule. So: try again every second. (Listening
+  // for the click missed those in the auditorium, which is a frame of its own, and then stayed silent for good: owner, 25 Dec 2026.)
+  let hint = null;
+  function wait() { blocked = true; again = performance.now() + 1000; }
+  function tell(on) {   // only where it can help: a normal window that somebody looks at
+    if (on === !!hint || on && window.obsstudio) return;
+    if (!on) { hint.remove(); hint = null; return; }
+    hint = document.createElement('div'); hint.textContent = '\u{1F507} Click anywhere for sound';
+    hint.style.cssText = 'position:fixed;left:50%;bottom:72px;transform:translateX(-50%);z-index:99999;pointer-events:none;padding:8px 16px;border-radius:8px;background:rgba(10,8,14,.82);color:#f3e6cf;font:600 15px/1.2 system-ui,sans-serif';
+    document.body.append(hint);
   }
   function step() {
     const t0 = performance.now(), dt = Math.min(1, (t0 - last) / 1000); last = t0;
@@ -72,6 +77,7 @@ export function quakeSound({ now, volume, hidden, film }) {
       }
     }
     for (const v of Object.values(voices)) if (!v.used && !v.el.paused) { v.el.volume = 0; v.el.pause(); }
+    tell(blocked && !over && !away && volume() > 0);
     idle = m ? 0 : idle + dt;
     if (idle > 4) {   // it is over: nothing runs and nothing is kept until the next one
       clearInterval(timer); timer = 0; gain = 0;
