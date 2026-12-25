@@ -126,7 +126,8 @@ export const VOLUME={at:[-.8,.0,-.5],size:[18.4,7.0,21.8],n:[92,35,109]};
 const nothing=new T.Data3DTexture(new Uint8Array(4),1,1,1);nothing.needsUpdate=true;
 export const quakeRay=new T.Vector4();   // the searchlight's beam on the picture (right, up): from, to. For the cards (three-crowd.js)
 export const hallTorches=[];   // every light held up in the auditorium
-export const hallQuake={...quakeUniforms(),quakeTube:{value:0},
+export const hallQuake={...quakeUniforms(),quakeTube:{value:0},quakePre:{value:0},   // (quakePre: only the depth counts, three-post.js)
+ 
   quakeVol:{value:nothing},quakeSolid:{value:new T.Vector4()},   // how much of each round has come down
   quakeFire:{value:0},quakeMoon:{value:0},quakeNight:{value:0},  // the fires, the hole to the outside, house lights down
   quakeHallway:{value:-1}};                                      // seconds since the hallway came down, -1 = it stands
@@ -139,7 +140,7 @@ export const HALL_LAMPS=[[.2,5.307,1.2],[.2,5.402,5.65],[.2,5.797,10.1],[.2,5.98
 export const FIRES=[[2.30,1.34,7.0],[16.2,.46,4.86],[1.95,3.95,.02],[1.75,.42,17.75]];   // (the last one in the hallway, after its collapse)
 const v3=a=>`vec3(${a.map(v=>v.toFixed(3)).join()})`,pick=(list,f)=>list.map((l,i)=>i<list.length-1?`i==${i}?${f(l)}:`:f(l)).join('');
 export const hallShader=`
- uniform float quake,quakeRed,quakeTime,quakeFire,quakeMoon,quakeNight,quakeHallway,quakeTube;
+ uniform float quake,quakeRed,quakeTime,quakeFire,quakeMoon,quakeNight,quakeHallway,quakeTube,quakePre;
  uniform vec2 quakeHeat;
  uniform vec4 quakePower,quakeSolid;
  uniform highp sampler3D quakeVol;
@@ -167,6 +168,7 @@ export const hallShader=`
    return quakeMoon*(1.-smoothstep(.80-.02*p.x,.93+.05*p.x,r));
  }
  vec3 hallAmbient(vec3 p,vec3 n,vec3 dye){
+   if(quakePre>0.)return dye;
    vec3 o=p+n*.14;
    float near=hallSolid(p+n*.17),mid=hallSolid(p+n*.42),wide=hallSolid(p+n*.85+vec3(0.,.25,0.));
    float open=mix(1.,.16,clamp(near*.62+mid*.42+wide*.30,0.,1.));   // under and between things it is dark
@@ -211,6 +213,7 @@ export const hallShader=`
    return dye*light;
  }
  vec3 hallLight(vec3 lit,vec3 dye,vec3 p){
+   if(quakePre>0.)return dye;
    vec3 n=cross(dFdx(p),dFdy(p));n=dot(n,n)>1.e-16?normalize(n):vec3(0.,1.,0.);
    if(dot(n,vec3(.6124,.5,.6124))<0.)n=-n;
    float mains=quakePower.y;

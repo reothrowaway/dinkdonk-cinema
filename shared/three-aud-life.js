@@ -5355,6 +5355,9 @@
     slidesUnder(true); glowAlong();   // (from the first jolt on the slides and the screen's glow move with the wall)
     if (k[0] || k[1]) { const n = quakeParent().__quakeTremor({ ...m, t: m.t + QUAKE_LEAD }, hard); H.lead = [n[0] - k[0], n[1] - k[1], Math.min(5, Math.hypot(...k) * 0.7)]; }   // (third: how much larger the film gets, so that no gap shows at its edge)
   }
+  // The opening's shape while the wall shakes concerns #cam alone. Handed down like any other variable, every change made the browser
+  // work out the style of the whole audience again: 10 ms a frame, in the lobby too (perf, 25 Dec 2026).
+  try { CSS.registerProperty({ name: '--film-clip-now', syntax: '*', inherits: false }); } catch {}
   function glowAlong() {
     const [x, y] = quakeHall.shift, at = x || y ? `${(-x / cam.z).toFixed(2)}px ${(-y / cam.z).toFixed(2)}px` : '';
     if (at !== quakeHall.glow) { quakeHall.glow = at; for (const id of ['glowbloom', 'glowspill', 'pbeam']) $(id).style.translate = at;

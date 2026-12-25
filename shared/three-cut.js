@@ -262,7 +262,9 @@ export function roomCut(root,room,url,lost,prime,wide,hold){
       if(on&&o.geometry===full)o.geometry=cut;
     }
     state='ready';
-    if(wide)loadWide().catch(e=>console.warn('[three-cut] '+room+' wide off:',e.message))
+    // (the cataclysm may begin while the list is being checked: the parts it moves don't match then. Once the room is whole, again)
+    const tryWide=async()=>{for(let n=0;;n++)try{return await loadWide();}catch(e){if(n>4||!hold?.())throw e;}};
+    if(wide)tryWide().catch(e=>console.warn('[three-cut] '+room+' wide off:',e.message))
       .finally(()=>{wideState=view?'ready':'off';});
   }
   load().catch(error=>{state=wideState='off';file=null;console.warn('[three-cut] '+room+' drawn in full:',error.message);});
