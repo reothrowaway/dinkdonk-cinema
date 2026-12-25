@@ -127,6 +127,10 @@ const SCHEMA = {
   ],
 };
 
+// What changes the scene itself rather than how somebody likes it: Reset all and a long unwatched room take these back
+// (owner, 25 Dec 2026). Looks of bubbles and names, limits, volumes, speeds and the frame rate stay.
+const SCENE = ['cinemaFilter', 'filterDirector', 'cityview', 'morerain', 'mist', 'marquee1', 'marquee2'];
+
 // a panel value -> the stored value, or undefined when it is not valid for that setting
 function normalize(def, value) {
   if (def.kind === 'bool') return typeof value === 'boolean' ? value : value === 1 || value === '1' ? true : value === 0 || value === '0' ? false : undefined;
@@ -178,6 +182,11 @@ function createSettings({ file = null, log = () => {} } = {}) {
     schema: SCHEMA,
     get: (page) => ({ ...values[page] }),
     all: () => ({ lobby: { ...values.lobby }, auditorium: { ...values.auditorium } }),
+    startOver() {
+      for (const page of Object.keys(values)) for (const key of SCENE) delete values[page][key];
+      save();
+      log('settings: weather, filters, City view and marquee text back to normal');
+    },
     // a /ctl/cmd 'setting' or 'settingsReset': true when it was one (handled), with the page's values changed
     command(c) {
       const page = c.page === 'auditorium' ? 'auditorium' : 'lobby';

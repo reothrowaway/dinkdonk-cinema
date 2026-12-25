@@ -12,7 +12,7 @@ const { createExtImages } = require('./ext-images');
 const pollDraft = require('./poll-draft');
 const { createMovieSuggest } = require('./movie-suggest');
 const redirectCinema = require('./shared/cinema-redirect');
-const { createRoom } = require('./shared/room');
+const { createRoom, START_OVER, UNWATCHED_MS } = require('./shared/room');
 const { createSettings } = require('./shared/settings');
 
 const HOST = '127.0.0.1';
@@ -206,6 +206,8 @@ const room = ROOM_ON ? createRoom({
   // Resolve the newest available production layout for seat assignment.
   layoutFile: path.join(ROOT, 'roxy3d', 'qa11', 'cinema_layout_16.json'),
   emoteNames: () => emoteNameSet,
+  idleMs: Math.max(5000, Number(process.env.IDLE_RESET_MS) || UNWATCHED_MS),   // (IDLE_RESET_MS: tests)
+  onIdle: () => { pollDraft.setScreen(false); settings.startOver(); },
   crowd: () => settings.get('lobby').crowd,   // the panel's lobby crowd setting (undefined: the room's own 14)
   log: (m) => console.log(m),
 }) : null;
@@ -279,6 +281,18 @@ function sseWrite(res, text) {
   res.write(text);
   return true;
 }
+// Reset all (panel): the room, the poll screen, the settings that change the scene, then every open screen (shared/room.js)
+function startOver() {
+  room?.startOver();
+  pollDraft.setScreen(false);
+  settings.startOver();
+  let count = 0;
+  for (const [s, { page }] of screens) {
+    const steps = [settings.message(page), ...(room ? [] : [{ cmd: 'reset' }]), ...START_OVER[page]];
+    if (sseWrite(s, steps.map((c) => `data: ${JSON.stringify({ ...c, page })}\n\n`).join(''))) count++;
+  }
+  return count;
+}
 // the event streams answer the screen's own other loopback name (see fromOtherSite)
 const streamCors = (req) => req.headers.origin ? { 'Access-Control-Allow-Origin': req.headers.origin, Vary: 'Origin' } : {};
 async function controlRoute(req, res, pathname) {
@@ -334,6 +348,7 @@ async function controlRoute(req, res, pathname) {
       send(res,error ? 409 : 200,TYPES['.json'],JSON.stringify(error ? {error} : {ok:true}));
       return true;
     }
+    if (cmd.cmd === 'resetAll') { send(res, 200, TYPES['.json'], JSON.stringify({ reset: true, screens: startOver() })); return true; }
     try { room?.command(cmd); } catch (e) { console.error('Room:', e); }
     // the lobby's roll-up poll screen: remembered here, so a reload or a second viewer sees it the same way
     if (cmd.cmd === 'pollscreen' && page === 'lobby') pollDraft.setScreen(!!cmd.on);

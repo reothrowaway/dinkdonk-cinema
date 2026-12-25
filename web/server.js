@@ -17,7 +17,7 @@ const path = require('node:path');
 const { WebSocket, WebSocketServer } = require('ws');
 // shared/room.js: the build copies it next to this file
 const redirectCinema = require(fs.existsSync(path.join(__dirname, 'cinema-redirect.js')) ? './cinema-redirect' : '../shared/cinema-redirect');
-const { createRoom } = require(fs.existsSync(path.join(__dirname, 'room.js')) ? './room' : '../shared/room');
+const { createRoom, START_OVER, UNWATCHED_MS } = require(fs.existsSync(path.join(__dirname, 'room.js')) ? './room' : '../shared/room');
 // shared/settings.js (the panel's scene settings): copied next to this file too
 const { createSettings } = require(fs.existsSync(path.join(__dirname, 'settings.js')) ? './settings' : '../shared/settings');
 
@@ -240,11 +240,11 @@ function loadSuggestRooms() {
   for (const f of files) { const k = f.replace(/\.json$/, ''); if (f.endsWith('.json') && validKey(k)) roomSuggest(k); }
 }
 // ---------- idle rooms (owner, 27 Nov 2026) ----------
-// A room with no lobby or auditorium screen open for 3 hours is cleared (lobby and auditorium) and then takes nobody
+// A room with no lobby or auditorium screen open for 6 hours (3 until 25 Dec 2026) starts over, a cataclysm included, and then takes nobody
 // from chat until a screen opens again; that screen starts it filling. Shorter gaps (a scene switch, a break) keep the
 // crowd as before. Saved in DATA/room-idle.json so a server restart neither wakes nor forgets a sleeping room.
-// IDLE_RESET_MS overrides the 3 hours (tests).
-const IDLE_RESET_MS = Math.max(10_000, Number(process.env.IDLE_RESET_MS) || 3 * 3600_000);
+// IDLE_RESET_MS overrides the 6 hours (tests).
+const IDLE_RESET_MS = Math.max(10_000, Number(process.env.IDLE_RESET_MS) || UNWATCHED_MS);
 const IDLE_FILE = path.join(DATA, 'room-idle.json');
 let idle = {};   // key -> { since: ms the room's last screen closed, asleep: cleared and waiting for a screen }
 try {
@@ -276,20 +276,26 @@ function roomScreenClosed(k) {
   idle[k] = { since: Date.now(), asleep: false };
   saveIdle();
 }
+function startOver(k, watched) {
+  ensureRoom(k).startOver({ watched });
+  pollDraft.setScreen(false, k);
+  const sets = roomSettings(k);
+  sets.startOver();
+  return sets;
+}
 function checkIdleRooms() {
   const now = Date.now();
   let dirty = false;
-  for (const [k, r] of roomStates) {
+  for (const k of roomStates.keys()) {
     if (roomScreenCount(k)) { if (idle[k]) { delete idle[k]; dirty = true; } continue; }
     if (!idle[k]) { idle[k] = { since: now, asleep: false }; dirty = true; continue; }   // e.g. just after a start
     if (idle[k].asleep || now - idle[k].since < IDLE_RESET_MS) continue;
     try {
-      r.command({ cmd: 'reset', page: 'lobby' });
-      r.command({ cmd: 'reset', page: 'auditorium' });
+      startOver(k, false);
     } catch (e) { log(`room: ${e.message}`); }
     idle[k].asleep = true;
     dirty = true;
-    log(`${rooms[k]?.name || '?'}: no screen for ${Math.round(IDLE_RESET_MS / 60000)} min, lobby and auditorium cleared; waiting for a screen`);
+    log(`${rooms[k]?.name || '?'}: no screen for ${Math.round(IDLE_RESET_MS / 60000)} min, everything reset; waiting for a screen`);
   }
   for (const k of Object.keys(idle)) if (!roomStates.has(k)) { delete idle[k]; dirty = true; }
   if (dirty) saveIdle();
@@ -421,7 +427,7 @@ function chatConnect() {
     }
     for (const c of chat.clients) if (c.readyState === WebSocket.OPEN && c.bufferedAmount < 1 << 20) c.send(text);
     for (const [k, r] of roomStates) {
-      if (roomAsleep(k)) continue;   // cleared after 3 h without a screen: nobody walks in until one opens
+      if (roomAsleep(k)) continue;   // started over after 6 h without a screen: nobody walks in until one opens
       try { r.chatFrame(text); } catch (e) { log(`room: ${e.message}`); }
     }
     if (type === 'MSG') for (const s of suggestStates.values()) { try { s.chatFrame(text); } catch (e) { log(`movie suggestions: ${e.message}`); } }
@@ -634,6 +640,15 @@ async function controlRoute(req, res, pathname, key) {
     if (cmd.cmd==='discussion') {
       const error=ensureRoom(key).discussionAction(cmd);
       return json(res,error ? 409 : 200,error ? {error} : {ok:true});
+    }
+    // Reset all: the room, its poll screen, the settings that change the scene, then its open screens (as standby-server.js)
+    if (cmd.cmd === 'resetAll') {
+      const sets = startOver(key, true);
+      let count = 0;
+      for (const [s, { page: p }] of room.screens) {
+        if (sseWrite(s, [sets.message(p), ...START_OVER[p]].map((c) => `data: ${JSON.stringify({ ...c, page: p })}\n\n`).join(''))) count++;
+      }
+      return json(res, 200, { reset: true, screens: count });
     }
     try { ensureRoom(key).command(cmd); } catch (e) { log(`room: ${e.message}`); }
     // the room's roll-up poll screen: remembered here, so a reload or a second viewer of this room sees it the same way

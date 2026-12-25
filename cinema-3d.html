@@ -8927,12 +8927,12 @@ void main() {
   }
   // Clear lobby (panel, or the room's clear): every chatter goes at once, every line, slot and spot is free again.
   // Jannies (mods) stay on duty: they are this screen's own, not people in the room.
-  function resetLobby() {
+  function resetLobby(all) {   // all: Reset all, the mopping mods leave too
     lobbyEvents?.interrupt('room reset');
     resetPairedCast();
     director.wantNext = false;
     endFollow();
-    for (const w of [...figures]) if (!w.jan) removeWalker(w);
+    for (const w of [...figures]) if (all || !w.jan) removeWalker(w);
     queue.length = 0;
     gateLine.length = 0;
     gateT = 0;
@@ -9059,7 +9059,7 @@ void main() {
           else if (timedEventsEnabled) startGag(walkers.get(String(ev.a || '').toLowerCase()), walkers.get(String(ev.b || '').toLowerCase()));
         }
         break;
-      case 'clear': resetLobby(); break;
+      case 'clear': resetLobby(ev.all === true); break;
       // out of the room: fades out as with the panel's remove ('cap', 'panel'); 'left' (and the older 'home'/'kicked')
       // comes from a screen's own leftRoom(), and every screen walks them out on its own
       case 'remove':

@@ -115,11 +115,15 @@ function seatsFromLayout(file) {
  *   file        where the state is saved (JSON), or null
  *   layoutFile  roxy3d/qa11/cinema_layout_16.json (auditorium seats)
  *   emoteNames  () => Set of DGG emote names (may be empty until the emote list loaded)
+ *   idleMs      no screen open for this long: the room starts over and takes nobody from chat until a screen opens
+ *               (0 = never; the hosted server keeps its own clock for all its rooms), onIdle() is told
  */
-function createRoom({ file = null, layoutFile = null, emoteNames = () => new Set(), log = () => {}, crowd = () => undefined } = {}) {
+function createRoom({ file = null, layoutFile = null, emoteNames = () => new Set(), log = () => {}, crowd = () => undefined, idleMs = 0, onIdle = null } = {}) {
   let seats = null;
   const getSeats = () => (seats ||= (layoutFile && seatsFromLayout(layoutFile)) || null);
 
+  const freshShow = () => ({ phase: 'seating', shot: 'push', lightsOn: false, house: '', houseOut: false, auto: true,
+    screen: 'auto', noticeText: '', intermissionUntil: 0, litter: true, fullAt: 0 });
   const freshDirector = () => ({ on: true, every: 150, zoom: 1.85, wantNext: false, nextAt: Date.now() + rand(45, 75) * 1000 });
   const state = {
     v: 1,
@@ -127,8 +131,7 @@ function createRoom({ file = null, layoutFile = null, emoteNames = () => new Set
     pages: {
       lobby: { roster: [], director: freshDirector() },
       auditorium: { roster: [], director: freshDirector(),
-        show: { phase: 'seating', shot: 'push', lightsOn: false, house: '', houseOut: false, auto: true,
-          screen: 'auto', noticeText: '', intermissionUntil: 0, litter: true, fullAt: 0 } },
+        show: freshShow() },
     },
   };
   // chat memory (not saved): last emotes and room per nick, like shared/cinema.js
@@ -186,6 +189,8 @@ function createRoom({ file = null, layoutFile = null, emoteNames = () => new Set
         trimAway();
       }
       if (s.settings && typeof s.settings === 'object') Object.assign(state.settings, s.settings);
+      if (Number.isFinite(s.seen)) state.seen = s.seen;
+      if (s.asleep === true && idleMs) state.asleep = true;
       if (Number.isFinite(s.cataclysm?.at)) state.cataclysm = { at: s.cataclysm.at, repair: Number(s.cataclysm.repair) || 0, hall: Number(s.cataclysm.hall) || 0 };
       for (const p of PAGES) {
         const src = s.pages[p];
@@ -219,6 +224,32 @@ function createRoom({ file = null, layoutFile = null, emoteNames = () => new Set
     else { if (!c || c.repair) return; c.repair = Date.now(); state.cataclysm = c; }
     for (const page of PAGES) emit(page, { t: 'cataclysm', ...state.cataclysm, now: Date.now() });
     log(`room: cataclysm ${on ? 'begins' : 'repaired'}`);
+  }
+
+  // Reset all, and a room nobody has watched for hours (owner, 25 Dec 2026: "bring everything back ... to like a brand new ... the
+  // normal lobby, not the Cataclysm one ... all events, all things that come and modify the scene should be like reset"). The
+  // cataclysm is repaired in front of whoever watches, or is simply over when nobody does. The settings are the server's part.
+  function startOver({ watched = true } = {}) {
+    const c = quake(), A = state.pages.auditorium;
+    if (c && !c.repair && watched) setQuake(false);
+    else if (!watched) delete state.cataclysm;
+    state.away = [];
+    roomOf.clear();
+    late.clear();
+    refill = false;
+    delete A.out;
+    for (const page of PAGES) {
+      const P = state.pages[page];
+      P.roster = [];
+      Object.assign(P.director, { wantNext: false, nextAt: Date.now() + rand(45, 75) * 1000 });
+    }
+    HouseNotice.apply(A.show, { withdraw: true });
+    Object.assign(A.show, freshShow());
+    discussion.close();
+    emitShow();
+    for (const page of PAGES) emit(page, { t: 'clear', all: true });
+    log(watched ? 'room: everything reset from the panel' : 'room: everything reset, nobody was watching');
+    changed();
   }
 
   // A screen has settled in the auditorium after the flight: the hallway comes down behind it (queue 141), once for every
@@ -933,8 +964,25 @@ function createRoom({ file = null, layoutFile = null, emoteNames = () => new Set
   }
 
   // once a second: queued chatters quiet for 10 min leave the queue, as in the page
+  const watching = () => subs.lobby.size + subs.auditorium.size > 0;
+  // the last moment somebody watched, kept in the file: a PC that was off all night counts as unwatched too
+  function checkIdle(now = Date.now()) {
+    if (!idleMs) return;
+    if (watching()) {
+      if (state.asleep) { delete state.asleep; log('room: a screen opened, filling from chat again'); changed(); }
+      if (!(now - state.seen < 30000)) { state.seen = now; changed(); }
+      return;
+    }
+    if (!Number.isFinite(state.seen)) { state.seen = now; changed(); }
+    if (state.asleep || now - state.seen < idleMs) return;
+    startOver({ watched: false });
+    state.asleep = true;
+    changed();
+    try { onIdle?.(); } catch (e) { log(`room: ${e.message}`); }
+  }
   const timer = setInterval(() => {
     trimAway();
+    checkIdle();
     const A = state.pages.auditorium;
     checkFull();
     if (!rushing()) {
@@ -961,7 +1009,7 @@ function createRoom({ file = null, layoutFile = null, emoteNames = () => new Set
 
   function summary(withQuestions = false) {
     const A = state.pages.auditorium;
-    return { tag: state.settings.tag || null, fromPanel: !!state.settings.fromPanel, cataclysm: quake(),
+    return { tag: state.settings.tag || null, fromPanel: !!state.settings.fromPanel, cataclysm: quake(), asleep: !!state.asleep,
       lobby: { people: state.pages.lobby.roster.length, screens: subs.lobby.size },
       auditorium: { seated: A.roster.filter((e) => e.seat).length, incoming: A.roster.filter((e) => e.hold).length, held: A.roster.filter(e => e.seat && e.steppedOut).length, waiting: A.roster.filter((e) => !e.seat).length,
         seats: getSeats()?.length || 0, screens: subs.auditorium.size, show: publicShow(),
@@ -969,7 +1017,7 @@ function createRoom({ file = null, layoutFile = null, emoteNames = () => new Set
   }
 
   return {
-    chatFrame, command, depart, rush, screenState, subscribe, snapshot, summary,
+    chatFrame: (frame) => { if (!state.asleep || watching()) chatFrame(frame); }, command, startOver, depart, rush, screenState, subscribe, snapshot, summary,
     discussionAction: c => c.page==='auditorium' ? discussion.act(c,state.pages.auditorium.show) : 'Choose the auditorium.',
     flush: () => { dirty = true; save(); },
     close: () => { clearInterval(timer); save(); },
@@ -977,4 +1025,12 @@ function createRoom({ file = null, layoutFile = null, emoteNames = () => new Set
   };
 }
 
-module.exports = { createRoom, messageEmotes, seatsFromLayout };
+// What the screens themselves put back after startOver (they keep their own copy of the show and the camera), in this order.
+const START_OVER = {
+  lobby: [{ cmd: 'wide' }, { cmd: 'pollscreen', on: false }],
+  auditorium: [{ cmd: 'intermission', minutes: 0 }, { cmd: 'screen', value: 'auto' }, { cmd: 'litter', on: true }, { cmd: 'house', value: '' },
+    { cmd: 'phase', value: 'seating' }, { cmd: 'wide' }, { cmd: 'phaseAuto', on: true }],
+};
+const UNWATCHED_MS = 6 * 3600_000;   // (owner, 25 Dec 2026: "when none of the scenes are open for ... like 6 hours, they should reset automatically")
+
+module.exports = { createRoom, messageEmotes, seatsFromLayout, START_OVER, UNWATCHED_MS };
