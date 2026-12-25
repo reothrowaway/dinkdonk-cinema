@@ -94,7 +94,9 @@ const SCHEMA = {
     // a saved panel holding a removed choice falls back to Snow
     pick('morerain', 'Snowfall', [[2, 'Snow'], [4, 'Snowstorm'], [6, 'Blizzard']], 2, 'Weather'),
     num('moreraingain', 'Snow brightness', 0.1, 4, 0.1, 1, 'Weather'),
-    num('rainspeed', 'Snow fall speed', 0, 2, 0.02, 0, 'Weather', '0 = set by the weather'),
+    // owner, 25 Dec 2026: "can i get a setting to control the blizzard snow speed?" (fall speed alone hardly shows in a storm: most of it is wind)
+    num('stormspeed', 'Blizzard and snowstorm speed', 0.1, 2, 0.05, 1, 'Weather', '1 = normal, 0.5 = half as fast, 2 = twice as fast; plain snow is not changed'),
+    num('rainspeed', 'Snow fall speed', 0, 2, 0.02, 0, 'Weather', 'how fast it falls; 0 = set by the weather'),
     pick('mist', 'Splash mist', [[0, 'Off'], [1, 'Sparkle'], [2, 'Edge spray'], [3, 'Lamp-lit mist'], [4, 'Wind sheets']], 0, 'Weather'),
     num('mistgain', 'Mist brightness', 0.1, 4, 0.1, 1, 'Weather'),
   ],

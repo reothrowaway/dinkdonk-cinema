@@ -7035,6 +7035,7 @@ void main() {
   let RAIN2 = snowfallOf(q.get('morerain'));
   let RAIN2_GAIN = clamp(Number(q.get('moreraingain')) || 1, 0.1, 4);
   let WEATHER_SPEED = clamp(Number(q.get('weather')) || 1, 0.1, 100);
+  let STORM_PACE = clamp(Number(q.get('stormspeed')) || 1, 0.1, 2);   // how fast blizzard and snowstorm blow
   let RAIN2_FPS = q.has('rainfps') ? clamp(Number(q.get('rainfps')) || 0, 0, 120) : 24;   // 0 = every display frame
   // fall speed of the extra rain's streaks: follows the weather (WEATHER[...][4]); ?rainspeed=x fixes it,
   // ?raintune=1 shows a slider that fixes it while testing
@@ -7256,7 +7257,7 @@ void main() {
       }
     }
     const m = weatherMix(w, w.weights);
-    if (modelRoom) { weather.weights = m; weather.gain = RAIN2_GAIN; }
+    if (modelRoom) { weather.weights = m; weather.gain = RAIN2_GAIN; weather.pace = STORM_PACE; }
     else rain2.gl.uniform4f(rain2.uW, m[0], m[1], m[2], m[3]);
     rainSpeed = rainSpeedFixed ?? m[4];
     if (modelRoom) weather.speed = rainSpeed;
@@ -8838,6 +8839,7 @@ void main() {
     janidle: { get: () => JAN_IDLE / 1000, set: (v) => { JAN_IDLE = clamp(Number(v) || 600, 20, 3600) * 1000; } },
     morerain: { get: () => RAIN2, set: (v) => setRain2(v) },
     moreraingain: { get: () => RAIN2_GAIN, set: (v) => setRain2(undefined, v) },
+    stormspeed: { get: () => STORM_PACE, set: (v) => { STORM_PACE = clamp(Number(v) || 1, 0.1, 2); } },
     rainspeed: { get: () => rainSpeedFixed ?? 0, set: (v) => { rainSpeedFixed = Number(v) > 0 ? clamp(Number(v), 0.1, 2) : null; } },
     rainfps: { get: () => RAIN2_FPS, set: (v) => { RAIN2_FPS = clamp(Number(v) || 0, 0, 120); } },
     weather: { get: () => WEATHER_SPEED, set: (v) => { WEATHER_SPEED = clamp(Number(v) || 1, 0.1, 100); } },

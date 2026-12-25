@@ -707,9 +707,11 @@ export function snowfall(weather,root,lights){
     uniforms.weights.value.w*=outside;
     uniforms.gain.value=weather.gain*outside;
     uniforms.pixels.value=h*.5;
-    if(blizzard>0)rates.value.set(w[3]*(2.2+3.6*gust),2*weather.speed);
-    uniforms.time.value+=dt*2*weather.speed;
-    uniforms.wind.value+=dt*w[3]*(2.2+3.6*gust);
+    // The panel's storm speed (owner, 25 Dec 2026) scales wind and fall together, plain snow keeps its own pace.
+    const pace=1+w[3]*((weather.pace??1)-1),blow=pace*w[3]*(2.2+3.6*gust),fall=pace*2*weather.speed;
+    if(blizzard>0)rates.value.set(blow,fall);
+    uniforms.time.value+=dt*fall;
+    uniforms.wind.value+=dt*blow;
     uniforms.gust.value=gust;
     uniforms.wet.value=w[5];
   }
