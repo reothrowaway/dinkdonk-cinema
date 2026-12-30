@@ -416,6 +416,7 @@ priority number wins, plain users are white, tier 5 is the moving rainbow. A bui
 |---|---|
 | `SB.emotes` | `{ names: Set, css: bool, sizes: Map }`. Names from `/dgg/emotes.json`; `css` once `/dgg/emotes.css` loaded. A failed list falls back to 35 built-in names (drawn as text) and is retried every 30 s (60 tries); a failed stylesheet likewise. |
 | `SB.emoteSize(name)` | real per-frame size measured from the emote CSS (`{ w, h }`), or a text estimate without CSS |
+| `SB.emoteGuessed(box)` | true for an `emoteEl` box made before the emote CSS (it has the estimate's shape) once the CSS is in. Both rooms make those again on 'emotes', so a page that loads slowly doesn't keep flat emotes |
 | `SB.emoteEl(name, height)` | a `span.sb-emote` scaled to `height`, or a text pill without CSS. DGG's one-shot text glyph effects (`::before`/`::after`, e.g. 💤) are hidden (`textDeco()`). |
 | `SB.emoteFacing(name)` | `left`, `right` or `front` from `emote-facing.json` |
 | `SB.faceEmote(el, name, dirX)` | mirrors `el` so the emote looks toward `dirX` (> 0 right, < 0 left, 0 keeps it). `front` emotes are never mirrored. |

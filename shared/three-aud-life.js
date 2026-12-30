@@ -4285,7 +4285,7 @@
   }
   // the auditorium had no emote swap: a new emote element in the same body (size, facing, sleep and the gold look kept)
   function reeduSetEmote(w, name, forceGold = false) {
-    if (w.emName === name) {
+    if (w.emName === name && !SB.emoteGuessed(w.em)) {
       if (forceGold) gild(w, true);
       return;
     }
@@ -4305,6 +4305,20 @@
     checkAvatar(w);
     gild(w, forceGold);
   }
+  // DGG's stylesheet came after people did (a slow load): their emotes have the text estimate's flat shape. Same emote,
+  // real shape; the way they look and the golden one's announcement stay (30 Dec 2026).
+  SB.on('emotes', () => {
+    for (const w of walkers.values()) {
+      if (!SB.emoteGuessed(w.em)) continue;
+      const { flip } = w.em.dataset, turn = w.em.style.transform, said = w.goldSay;
+      w.aura?.remove();
+      w.aura = null;
+      reeduSetEmote(w, w.emName, w.rare === 'gold');
+      w.goldSay = said;
+      w.dimF = null;   // (the dimmed hall's filter goes on the new element too)
+      if (flip != null) { w.em.dataset.flip = flip; w.em.style.transform = turn; }
+    }
+  });
   function heistGold(w, portrait) {
     delete w.kernelFace;
     // Retain the exact golden cell for this visit.

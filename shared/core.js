@@ -172,8 +172,9 @@
         link.rel = 'stylesheet';
         link.href = '/dgg/emotes.css';
         let late = false;
-        // a stylesheet that arrives after the 8 s wait: sizes measured meanwhile were text estimates, so measure again
-        link.onload = () => { emotes.css = true; loopEmotes(link); if (late) { emotes.sizes.clear(); emit('emotes', emotes); } resolve(); };
+        // sizes asked for before the stylesheet were text estimates: measure again. After the 8 s wait the rooms already
+        // hold people with those estimates, so they are told too (emoteGuessed).
+        link.onload = () => { emotes.css = true; loopEmotes(link); emotes.sizes.clear(); if (late) emit('emotes', emotes); resolve(); };
         // a failed stylesheet is tried again every 30 s (else every emote stays a text pill all night)
         link.onerror = () => { resolve(); retryCss(link); };
         setTimeout(() => { late = true; resolve(); }, 8000);
@@ -328,11 +329,14 @@
       inner.className = 'sb-emote-text';
       inner.textContent = name;
       inner.style.fontSize = `${height * 0.55}px`;
+      box.dataset.guess = '1';
     }
     box.append(inner);
     box.dataset.w = String(w * k);
     return box;
   }
+  // An emote box made before DGG's stylesheet, so with the text estimate's shape, that can now get its real one.
+  const emoteGuessed = (box) => emotes.css && box?.dataset.guess === '1';
 
   const URL_RE = /\bhttps?:\/\/\S+|\bwww\.\S+/gi;
 
@@ -917,7 +921,7 @@
 
   window.SB = {
     cfg, on, emit, start, mountStage, cacheArtPlate, fitCanvas, mountChat, command, stats, ...api,
-    emoteEl, emoteSize, emoteFacing, emoteBackgroundRect: bgRect, faceEmote, loadSleep, sleepInfo, sleepSource, sleepFrame, sleepEmote, drawSleepLids, tokenize, parseMessage, renderTokens, nickColor, hashHue, timerText, clockText,
+    emoteEl, emoteSize, emoteGuessed, emoteFacing, emoteBackgroundRect: bgRect, faceEmote, loadSleep, sleepInfo, sleepSource, sleepFrame, sleepEmote, drawSleepLids, tokenize, parseMessage, renderTokens, nickColor, hashHue, timerText, clockText,
     rand, pick, get status() { return status; }, get emotes() { return emotes; }, get view() { return stage.view; }, W, H,
     // For testing from the console: SB.say('someone', '!claw')
     say: (nick, data, features = []) => handleFrame(`MSG ${JSON.stringify({ nick, data, features })}`),

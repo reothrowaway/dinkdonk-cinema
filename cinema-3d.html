@@ -1996,7 +1996,7 @@
       w.pairedRole.avatar = name;
       return;
     }
-    if (w.emName === name) return;
+    if (w.emName === name && !SB.emoteGuessed(w.em)) return;
     w.emName = name;
     w.em?.remove();
     w.footSprite = null;
@@ -2082,6 +2082,16 @@
     }
   }
   SB.on('emotes', placeStaff);
+  // DGG's stylesheet came after people did (a slow load): their emotes have the text estimate's flat shape. Same emote,
+  // real shape, still looking the same way (30 Dec 2026).
+  SB.on('emotes', () => {
+    for (const w of figures) {
+      if (!SB.emoteGuessed(w.em)) continue;
+      const { flip } = w.em.dataset, turn = w.em.style.transform;
+      setEmote(w, w.emName);
+      if (flip != null) { w.em.dataset.flip = flip; w.em.style.transform = turn; }
+    }
+  });
 
   function screenOf(w) { return P(w.u, w.v); }
 
@@ -5186,7 +5196,7 @@
     // (owner, 13 Nov 2026: "it does not have a body, maybe using the body from the
     // previous one and the head as the nicememe emote"). The drawn figure above stays until the emote list is in.
     const gnomeEmote = () => {
-      if (gnome.emote || !SB.emotes?.names?.has('NiceMeMe')) return;
+      if (gnome.emote || !SB.emotes?.css || !SB.emotes.names.has('NiceMeMe')) return;   // (without the stylesheet it has no picture yet)
       const H = 24, e = SB.emoteEl('NiceMeMe', H), ew = Number(e.dataset.w) || H;
       const body = 17, headTop = -body - H + 4;   // the head sits a little into the coat's collar
       Object.assign(e.style, { position: 'absolute', left: `${(-ew / 2).toFixed(1)}px`, top: `${headTop}px` });
