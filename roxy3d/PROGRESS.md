@@ -7028,3 +7028,11 @@ screen door 1. He saw a drawing first, then said "You can start", and picked opt
 - Checked: recorded from the page's own audio before and after, measured, and heard by Astra in three sittings (jobs 158-160, notes local), last verdict "these levels can go live"; 61 tests; all changed shows played to the end, no page errors; Oz started right after opening.
 - Open from job 158, not part of this: Truman's producer talks without sound and the cheer repeats; NOPE's interior recording is missing; the music files.
 - Shipped: main 1032c20a (backups/show-volume-30dec2026/), hosted deployed (only the emote list change reaches it), all 1,795 files match by SHA-256, clubs up; zip sha256 082b6938396578df..., both rooms, seats, Oz and Alien Abduction from a fresh extraction. 18770 was off, it needs one start with the new files.
+
+## 30 Dec 2026 - Claude: flat emotes after a slow load
+
+- Seen in the booth session: seated chatters with flat, too wide emotes. `loadEmotes()` waits 8 s for `/dgg/emotes.css`; after that, people get the text estimate's size (name length x 13 by 30), and nobody measured them again when the stylesheet came. Both rooms had it. A plain cold load of the auditorium was enough: 118 of 118 wrong before, 0 of 118 now.
+- Now `emoteEl` marks a box made without the stylesheet (`data-guess`, `SB.emoteGuessed`), and both rooms make just those again on 'emotes'; direction, hats, gold and glow stay. Sizes asked for before a stylesheet that is in time are dropped too, and the gnome waits for the stylesheet.
+- Checked with real chat, stylesheet held back 12-25 s, old files against new: every figure right in the first look after the stylesheet was in (lobby 59-60, auditorium 117-118), staff and golden chatters too; warm loads measure the same as before; no page errors except one Windows socket error (ERR_NO_BUFFER_SPACE) on a cold test load. Repo tests pass.
+- Shipped: main 60e3b70c (backups/late-emotes-30dec2026/), hosted deployed, all 1,775 files match by SHA-256, clubs up; zip sha256 12e21303f5af80ff..., both rooms from a fresh extraction with a late stylesheet. 18770 was off.
+- Not checked: the hosted page opened with a room key, a hall with the lights down, sleeping chatters at the moment the stylesheet arrives.
