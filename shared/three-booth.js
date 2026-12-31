@@ -257,7 +257,8 @@ export function mountBooth(world,hall,q){
     fragmentShader:'uniform float lit;varying vec2 at;void main(){float d=length(at*vec2(.92,1.)),r=max(abs(at.x),abs(at.y));vec3 c=mix(vec3(2.3,1.12,.0),vec3(1.30,.36,.0),smoothstep(.15,1.15,d));gl_FragColor=vec4(c*(.75+.25*lit)*smoothstep(1.02,.90,r)+c*.55*smoothstep(.90,1.02,r),min(lit,1.));}'});
   // The room's own light (owner, 31 Dec 2026: "light switches in the wall ... five different levels ... from fully lit up ... to fully obscure like when
   // there's a movie playing"): how much the tubes give, and the small lamps, the projector and the hall. The picture `dim` says what each spot keeps.
-  const LIGHTS=[['full',1,1],['work',.52,1],['half',.24,1],['low',.085,.9],['show',.016,.72]],light={at:0,tubes:{value:1},lamps:{value:1},power:{value:1},red:{value:0},since:-1e9};
+  // The room opens at LOW (owner, 31 Dec 2026: "make the default light ... like the second to last").
+  const LIGHTS=[['full',1,1],['work',.52,1],['half',.24,1],['low',.085,.9],['show',.016,.72]],START=3,light={at:START,tubes:{value:LIGHTS[START][1]},lamps:{value:LIGHTS[START][2]},power:{value:1},red:{value:0},since:-1e9};
   const lightsTo=i=>{if(light.at===i)return;light.since=LIGHTS[i][1]>LIGHTS[light.at][1]?performance.now():-1e9;light.at=i;};
   const LIGHT_KEYS=Object.fromEntries(LIGHTS.map(([n],i)=>['Booth lights: '+n,{on:()=>light.at===i,act:()=>lightsTo(i)}]));
   const none=new T.DataTexture(new Uint8Array([58,58,58,255]),1,1);none.needsUpdate=true;

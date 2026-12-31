@@ -20,7 +20,7 @@ Open it with the panel's **Projection booth** button or the key **B** (OBS: righ
 
 | File | What |
 |---|---|
-| `shared/three-booth.js` | the room, camera, walking, desk controls, light levels, focus, binoculars |
+| `shared/three-booth.js` | the room, camera, walking, desk controls, light levels (it opens at LOW: `START`), focus, binoculars |
 | `shared/three-booth-walls.js` | the 166 wall controls: what each one sends and shows |
 | `shared/three-booth-hall.js` | where one can walk: stairs, secret door, the hall's floor, seats and rails |
 | `shared/three-booth-crt.js` | the green monitors, displays and LED signs |
