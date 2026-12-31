@@ -7036,3 +7036,16 @@ screen door 1. He saw a drawing first, then said "You can start", and picked opt
 - Checked with real chat, stylesheet held back 12-25 s, old files against new: every figure right in the first look after the stylesheet was in (lobby 59-60, auditorium 117-118), staff and golden chatters too; warm loads measure the same as before; no page errors except one Windows socket error (ERR_NO_BUFFER_SPACE) on a cold test load. Repo tests pass.
 - Shipped: main 60e3b70c (backups/late-emotes-30dec2026/), hosted deployed, all 1,775 files match by SHA-256, clubs up; zip sha256 12e21303f5af80ff..., both rooms from a fresh extraction with a late stylesheet. 18770 was off.
 - Not checked: the hosted page opened with a room key, a hall with the lights down, sleeping chatters at the moment the stylesheet arrives.
+
+## 31 Dec 2026 (Claude): the projectionist's booth is live (queue 157)
+
+- **What:** a 1990s projection room in first person behind the auditorium, for the viewers. Desk (50 controls) and walls (166) carry every panel function; white large-format projector, platters, binoculars, right-click zoom,
+  depth of field, five light levels, stairs and a secret door into the auditorium, which gets its right wall, back wall and ceiling there. Panel button "Projection booth", key B. How it works and how to change it: `docs/projection-booth.md`.
+- **Why:** owner, 30 and 31 Dec 2026 (queue 157); "After all of this, you evaluate and go live".
+- **Checked:** every control pressed in the page with real chat (only refusal: kicking sleepers in the first 4 s after the queue is switched, by design); walking, door, light, zoom, binoculars, keys, panel button; console clean. Ten clips of somebody
+  using it, recorded in the portable OBS (`roxy3d/booth/clips/clips.mjs`), examined by Astra: jobs 174 (12 findings), 175 (PASS WITH FIXES), 176; the last point (monitor in step with the key) checked frame by frame by Claude. Two code reviews.
+  GPU per frame at 2560x1440: seated 15.6 ms, zoomed 16.8, standing 11 to 13, in the hall 10 to 11; closed: as before (0.5 to 6). Fine at the 30 fps the stream uses; at 60 the seated view would be at the limit.
+- **Shipped:** main cbe97209 (squashed from branch booth/blockout), website (1,906 files match by SHA-256), zip (1,140 MB, SHA-256 9d6f512e609403275952ad165e733322addab3d0578c64f0c6a9a1a9766fe333; both rooms and the booth from a fresh extraction).
+  The booth adds about 200 MB to a checkout, the zip and the website. A page loads it only when the booth is first opened (2 to 4 s).
+- **Open:** emotes look soft up close (small chat pictures); the Glorp show's opening zoom cuts a cat face (Astra 175); a tick in the quake sound at Repair (Astra 174), both older than the booth; controls are silent.
+- Astra sessions: 175 01a2cb5d-0a3d-71b3-a1fd-68411bbb8671, 176 01a2cb72-c580-7432-896c-64fdb13c4c4c. Backup of the replaced files: `backups/booth-2026-12-31/`.
