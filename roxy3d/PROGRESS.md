@@ -7049,3 +7049,11 @@ screen door 1. He saw a drawing first, then said "You can start", and picked opt
   The booth adds about 200 MB to a checkout, the zip and the website. A page loads it only when the booth is first opened (2 to 4 s).
 - **Open:** emotes look soft up close (small chat pictures); the Glorp show's opening zoom cuts a cat face (Astra 175); a tick in the quake sound at Repair (Astra 174), both older than the booth; controls are silent.
 - Astra sessions: 175 01a2cb5d-0a3d-71b3-a1fd-68411bbb8671, 176 01a2cb72-c580-7432-896c-64fdb13c4c4c. Backup of the replaced files: `backups/booth-2026-12-31/`.
+
+## 31 Dec 2026 (Claude): the booth opens at LOW light
+
+- **What:** the projection booth starts at LOW, the fourth of its five light levels, instead of FULL (`START` in `shared/three-booth.js`). The five switches work as before; a level chosen by hand stays until the page is reloaded.
+- **Why:** owner, 31 Dec 2026: "make the default light of the projector room to be like the second to last".
+- **Checked:** two fresh loads with real chat: LOW from the first moment, LOW lamp lit, switching to FULL and back works, no page errors; stills from the chair, the room and the switches.
+- **Shipped:** main af3a2158, website (1,906 files match by SHA-256), zip (SHA-256 643ba40bf4782e3f7a9e9b6af7aa5b303cecdacbd0b65d8d751de52abf721670; booth at LOW, lobby busy and hall filling from a fresh extraction).
+  Backup: `backups/booth-low-2026-12-31/`.
