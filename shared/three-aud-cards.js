@@ -5,9 +5,9 @@ import {torchShader,torchArrays,torchPass} from './three-torches.js';
 // Atlas sampling, tiles, procedural glows and premultiplied batching from gl-room.js.
 // Replace the plate and slice lookup with the depth restored by the world post pass.
   const VS_SPRITE = `#version 300 es
-    in vec3 aPos; in vec2 aUv; in vec2 aLocal; in vec4 aMisc; in vec4 aClip; in vec2 aExtra;
+    in vec3 aPos; in vec2 aUv; in vec2 aLocal; in vec4 aMisc; in vec4 aClip; in vec2 aExtra; in vec4 aBox;
     uniform mat4 vp;
-    out vec2 vUv; out vec2 vLocal; flat out vec4 vMisc; flat out vec4 vClip; flat out vec2 vExtra;
+    out vec2 vUv; out vec2 vLocal; flat out vec4 vMisc; flat out vec4 vClip; flat out vec2 vExtra; flat out vec4 vBox;
     // the cataclysm (owner, 25 Dec 2026): each is lit by what is near, the side towards it more: fires, the screen, the phones
     out vec3 vNear; uniform vec4 uNear;   // how much of it (0 = always lit alike), the fires, seconds, the hallway's seconds
     ${torchShader}
@@ -26,7 +26,7 @@ import {torchShader,torchArrays,torchPass} from './three-torches.js';
     void main() {
       vNear = uNear.x>0. ? nearby(aPos)*uNear.x : vec3(0.);
       gl_Position = vp * vec4(aPos,1.);
-      vUv = aUv; vLocal = aLocal; vMisc = aMisc; vClip = aClip; vExtra = aExtra;
+      vUv = aUv; vLocal = aLocal; vMisc = aMisc; vClip = aClip; vExtra = aExtra; vBox = aBox;
     }`;
   // vMisc: atlas texels per source pixel (faces only), alpha, brightness, kind
   const FS_SPRITE = `#version 300 es
@@ -34,7 +34,22 @@ import {torchShader,torchArrays,torchPass} from './three-torches.js';
     uniform sampler2D uAtlas;
     in vec3 vNear; uniform vec3 uLit;     // the cataclysm: what the people are lit by (1 = as always)
     uniform bool uCover;   // the filters' mask of the people (three-looks.js): their cover in red, no shadows or glows
-    in vec2 vUv; in vec2 vLocal; flat in vec4 vMisc; flat in vec4 vClip; flat in vec2 vExtra;
+    in vec2 vUv; in vec2 vLocal; flat in vec4 vMisc; flat in vec4 vClip; flat in vec2 vExtra; flat in vec4 vBox;
+    // Seen from very near (the booth's zoom and binoculars) a face of 40 pixels is a wall of blocks: there it is enlarged
+    // smoothly instead, a cubic filter over its own pixels with a clean outline. 0 = the page's hard pixels, as always.
+    uniform float uSoft;
+    vec4 cubic(float t) {   // Mitchell-Netravali
+      vec4 d = vec4(1. + t, t, 1. - t, 2. - t), d2 = d * d, d3 = d2 * d;
+      return vec4(-.38889 * d3.x + 2. * d2.x - 3.33333 * d.x + 1.77778, 1.16667 * d3.y - 2. * d2.y + .88889, 1.16667 * d3.z - 2. * d2.z + .88889, -.38889 * d3.w + 2. * d2.w - 3.33333 * d.w + 1.77778);
+    }
+    vec4 smoothFace(vec2 k) {
+      vec2 f = fract(vLocal * vExtra) - .5, s = step(0., f), t = f + 1. - s, at = vUv - f * k - (1. - s) * k, lo = min(vBox.xy, vBox.zw) + .5 * k, hi = max(vBox.xy, vBox.zw) - .5 * k;
+      vec4 wx = cubic(t.x), wy = cubic(t.y), sum = vec4(0.);
+      for (int y = 0; y < 4; y++) for (int x = 0; x < 4; x++) sum += wx[x] * wy[y] * textureLod(uAtlas, clamp(at + vec2(x - 1, y - 1) * k, lo, hi), 0.);
+      sum = clamp(sum, 0., 1.);
+      float a = mix(sum.a, smoothstep(.30, .70, sum.a), .75);
+      return vec4(min(sum.rgb / max(sum.a, .004), 1.) * a, a);
+    }
     // The line of the row's backrests. vClip.w: the row ends at this seat, -/+ (10000 + where). Past it nothing hides anybody:
     // a wide face over the aisle was cut along that line in mid-air (frame check, 24 Dec 2026).
     bool behindSeats() {
@@ -81,6 +96,7 @@ import {torchShader,torchArrays,torchPass} from './three-torches.js';
           uv+=shift*vMisc.x/vec2(textureSize(uAtlas,0));
         }
         c = textureGrad(uAtlas,uv,dx,dy);
+        if(uSoft>0.&&vMisc.x>0.)c=mix(c,smoothFace(vMisc.x/vec2(textureSize(uAtlas,0))),uSoft);
         // Negative face kinds carry a transient sepia amount for Oz.
         if(vMisc.w<0.)c.rgb=mix(c.rgb,dot(c.rgb,vec3(.26,.64,.10))*vec3(1.13,.94,.73),-vMisc.w);
         c.rgb *= vMisc.z;
@@ -93,7 +109,7 @@ import {torchShader,torchArrays,torchPass} from './three-torches.js';
         o = vec4(o.a, 0., 0., o.a);
       }
     }`;
-  const FLOATS = 3 + 2 + 2 + 4 + 4 + 2;
+  const FLOATS = 3 + 2 + 2 + 4 + 4 + 2 + 4;
   const NOCLIP = [1e9, 0, 0, 0];
 export function auditoriumCards(renderer,atlas,root) {
     const gl=renderer.getContext();
@@ -119,7 +135,7 @@ export function auditoriumCards(renderer,atlas,root) {
     gl.bindVertexArray(spriteVao);
     gl.bindBuffer(gl.ARRAY_BUFFER, spriteBuf);
     let off = 0;
-    for (const [name, n] of [['aPos', 3], ['aUv', 2], ['aLocal', 2], ['aMisc', 4], ['aClip', 4], ['aExtra', 2]]) {
+    for (const [name, n] of [['aPos', 3], ['aUv', 2], ['aLocal', 2], ['aMisc', 4], ['aClip', 4], ['aExtra', 2], ['aBox', 4]]) {
       const loc = gl.getAttribLocation(spriteProg, name);
       if (loc >= 0) { gl.enableVertexAttribArray(loc); gl.vertexAttribPointer(loc, n, gl.FLOAT, false, FLOATS * 4, off * 4); }
       off += n;
@@ -210,7 +226,7 @@ export function auditoriumCards(renderer,atlas,root) {
       gl.uniform1i(spriteProg.loc.uCover, 0);
       gl.bindVertexArray(null);
     }
-    function draw({sprites,layout},camera,light,{sort=false}={}){
+    function draw({sprites,layout},camera,light,{sort=false,soft=0,eye=false}={}){
       if(sort&&sprites.length>1)sprites=paintOrder(sprites,layout,camera);
       drawn=sprites;
       stats.draws=0;
@@ -221,6 +237,7 @@ export function auditoriumCards(renderer,atlas,root) {
       vp.multiplyMatrices(camera.projectionMatrix,camera.matrixWorldInverse).multiply(root.matrixWorld);
       const front = new T.Vector3().setFromMatrixColumn(camera.matrixWorld,2)
         .transformDirection(new T.Matrix4().copy(root.matrixWorld).invert());
+      const seen=eye?new T.Vector3().setFromMatrixPosition(camera.matrixWorld).applyMatrix4(new T.Matrix4().copy(root.matrixWorld).invert()):null;
       let n = 0;
       const need = sprites.length * 6 * FLOATS;
       if (data.length < need) data = new Float32Array(need * 1.5 | 0);
@@ -244,14 +261,17 @@ export function auditoriumCards(renderer,atlas,root) {
             const corner=s.cctvCorners[k];
             data[o++]=corner.x;data[o++]=corner.y;data[o++]=corner.z;
           }else{
-          data[o++] = u+side.x*dx+side.z*spread+front.x*reach;
-          data[o++] = h/unit+(ground?.012:dy)+front.y*reach;
-          data[o++] = v+side.z*dx-side.x*spread+front.z*reach;
+          let px=u+side.x*dx+side.z*spread,py=h/unit+(ground?.012:dy),pz=v+side.z*dx-side.x*spread;
+          // a perspective view (the booth) keeps its place on screen only when it comes nearer along its own line of sight
+          if(eye&&reach){const ex=seen.x-px,ey=seen.y-py,ez=seen.z-pz,k=Math.min(.6,reach/Math.hypot(ex,ey,ez));px+=ex*k;py+=ey*k;pz+=ez*k;}
+          else{px+=front.x*reach;py+=front.y*reach;pz+=front.z*reach;}
+          data[o++] = px;data[o++] = py;data[o++] = pz;
           }
           data[o++] = U[k][0]; data[o++] = U[k][1]; data[o++] = loc[k][0]; data[o++] = loc[k][1];
           data[o++] = s.face ? s.face.boxH/s.face.h : 0; data[o++] = s.alpha ?? 1; data[o++] = (s.bright ?? 1)*light; data[o++] = s.face && s.ozSepia ? -s.ozSepia : (s.kind || 0);
           data[o++] = clip[0]; data[o++] = clip[1]; data[o++] = clip[2]; data[o++] = clip[3] || 0;
           data[o++] = s.pixelX ?? (s.dv || 0); data[o++] = s.pixelY ?? (s.house || 0);
+          data[o++] = U[0][0]; data[o++] = U[0][1]; data[o++] = U[3][0]; data[o++] = U[3][1];
         }
         n++;
       }
@@ -263,6 +283,7 @@ export function auditoriumCards(renderer,atlas,root) {
         gl.useProgram(spriteProg);
         gl.uniformMatrix4fv(spriteProg.loc.vp,false,vp.elements);
         gl.uniform1i(spriteProg.loc.uAtlas, 0);
+        gl.uniform1f(spriteProg.loc.uSoft, soft);
         {const k=hallQuake.quake.value?1-hallQuake.quakePower.value.y:0,r=hallQuake.quakeRed.value,d=1-.42*hallQuake.quakeNight.value;gl.uniform3f(spriteProg.loc.uLit,dusk.value*(1-k+k*d*(.33+.08*r)),dusk.value*(1-k+k*d*(.315+.02*r)),dusk.value*(1-k+k*d*(.33+.005*r)));
           const lights=torchArrays(hallQuake);gl.uniform4f(spriteProg.loc.uNear,k*dusk.value,hallQuake.quakeFire.value,hallQuake.quakeTime.value,hallQuake.quakeHallway.value);gl.uniform4fv(spriteProg.loc['torchA[0]'],lights[0]);gl.uniform4fv(spriteProg.loc['torchB[0]'],lights[1]);}
         gl.bindVertexArray(spriteVao);

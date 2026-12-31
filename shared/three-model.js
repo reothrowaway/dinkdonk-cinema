@@ -1026,8 +1026,7 @@ export async function createThreeWorld({canvas,q,fail,art,shots,traffic,sirens,w
     await hallWarm;
     const room=audRoot.getObjectByName('RoomCamera');
     if(lost||!room||!flight)return;
-    audRoot.updateMatrixWorld(true);
-    axes.aud=room.matrixWorld.clone();
+    axes.aud=hallAxis;
     cuts.aud=roomCut(audRoot,'aud',url,()=>lost,prime,wide,apart);
     // City view's module builds its index in the background once it is mounted.
     while(!lost&&!lobbyRoot.userData.cityCut)await later();
@@ -1042,6 +1041,8 @@ export async function createThreeWorld({canvas,q,fail,art,shots,traffic,sirens,w
     if(!lost)await flight.ready();
   })().catch(error=>console.warn('[three-model] flight data waits for the first flight',error.message));
   const hallScale=audRoot.getObjectByName('RoomCamera')?.projectionMatrix.elements[5];
+  // the hall camera's own direction, before a flight or the projectionist's booth can move it
+  audRoot.updateMatrixWorld(true);const hallAxis=audRoot.getObjectByName('RoomCamera')?.matrixWorld.clone();
   let updatePerch,perchStarted=false;
   const perchEnabled=!aud&&!preview&&q.get('perch')!=='0';
   function startPerch(){
@@ -1108,7 +1109,7 @@ export async function createThreeWorld({canvas,q,fail,art,shots,traffic,sirens,w
     if(lost)return;
     if(flight){
       const zoom=flight.part==='lobby'?controls.zoomScale:
-        flight.part==='aud'&&hallScale?camera.projectionMatrix.elements[5]/hallScale:1;
+        scene.userData.freeView?+(scene.userData.freeView===true?2:scene.userData.freeView):flight.part==='aud'&&hallScale?camera.projectionMatrix.elements[5]/hallScale:1;
       // Perspective close passes use the same material tier as free camera.
       const r=flight.row;
       const close=flight.approach?T.MathUtils.smoothstep(r,240,425):
@@ -1121,7 +1122,7 @@ export async function createThreeWorld({canvas,q,fail,art,shots,traffic,sirens,w
     if(aud){pass(scene,camera,true,uniforms.down.value);scene.userData.studioFeed?.(canvas);return;}
     lights?.update(t,camera);
     // Both every frame: around the doorway a flight draws both rooms, from a camera that turns.
-    const still=!!flight&&!flight.direction&&!flight.approach&&!scene.userData.labPlaying;
+    const still=!!flight&&!flight.direction&&!flight.approach&&!scene.userData.labPlaying&&!scene.userData.freeView;
     const front=still&&flight.part==='lobby'&&along(camera,axes.lobby),near=front&&cam.z>=.995&&!quake?.active,far=front&&!controls.manual&&cam.z<.6&&!quake?.active;
     if(!near)cuts.lobby?.set(false);
     cuts.city?.set(far);

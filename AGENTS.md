@@ -102,7 +102,7 @@ node standby-server.js    # serves this folder on http://127.0.0.1:18770; STANDB
 - When a decision is needed, ask **one** question with options, the recommended one first.
 - Show the result (a screenshot or one draft image) before moving on. Send the newest pictures when a job or step
   finishes, not on a timer (16 Dec 2026).
-- **No videos** unless the owner asks (19 Dec 2026). Then: a small MP4, never MKV, about 1.8 Mbps at 1080p, under 30 MB.
+- **No videos** to the owner unless they ask (19 Dec 2026; clips for Astra's check are fine, see review-and-qa.md). Then: a small MP4, never MKV, about 1.8 Mbps at 1080p, under 30 MB.
 - If you don't know a DGG meme, an emote or dinkdonk.mov, search the web. Don't guess.
 - "Lobby and auditorium" means both rooms. A rule or workflow for one applies to the other unless the owner says so.
 - When a `.bat` is ready for the owner, give the one-line command: `explorer.exe "<full path>.bat"`.

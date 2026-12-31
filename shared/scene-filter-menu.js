@@ -78,7 +78,7 @@
     timer = setInterval(refresh, 2000);
   }
   window.addEventListener('keydown', e => {
-    if (e.shiftKey && e.code === 'KeyF' && !e.altKey && !e.ctrlKey && !e.metaKey) {
+    if (!(window.__booth || parent.__booth)?.on && e.shiftKey && e.code === 'KeyF' && !e.altKey && !e.ctrlKey && !e.metaKey) {
       e.preventDefault(); e.stopImmediatePropagation(); if (!e.repeat) toggle();
     } else if (dialog?.open) {
       // Leave native typing, select navigation and Escape to the dialog.

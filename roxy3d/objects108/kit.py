@@ -85,7 +85,7 @@ def tube(name, pts, r, mat, seg=10, res=6, bez=True):
         q.co = (*p, 1)
     tmp = bpy.data.objects.new(name, c)
     COL.objects.link(tmp)
-    me = bpy.data.meshes.new_from_object(tmp.evaluated_get(bpy.context.evaluated_depsgraph_get()))
+    me = bpy.data.meshes.new_from_object(tmp)
     bpy.data.objects.remove(tmp)
     return add(name, me, mat, smooth=True)
 
@@ -128,7 +128,7 @@ def text(name, s, u, v, z, size, mat, depth=.004, face='v', font=None, squash=1)
         c.font = bpy.data.fonts.load(font, check_existing=True)
     tmp = bpy.data.objects.new(name, c)
     COL.objects.link(tmp)
-    me = bpy.data.meshes.new_from_object(tmp.evaluated_get(bpy.context.evaluated_depsgraph_get()))
+    me = bpy.data.meshes.new_from_object(tmp)
     bpy.data.objects.remove(tmp)
     lo = [min(p.co[i] for p in me.vertices) for i in range(3)]
     hi = [max(p.co[i] for p in me.vertices) for i in range(3)]

@@ -40,6 +40,7 @@ export function installAgents(world,hall){
    if(hall.room()!=='aud'||world.flight.direction||!valid())throw Error('Guest or camera has changed.');
   };
   check();
+  world.booth?.leave();                                               // (its camera must not be taken for the hall's)
   home={m:ref.matrix.clone(),p:ref.projectionMatrix.clone(),i:ref.projectionMatrixInverse.clone(),auto:ref.matrixAutoUpdate,near:ref.near,far:ref.far};
   o.castFlags=new Map((special?.cast||[]).map(actor=>[actor,actor.labCast]));
   o.begun=true;

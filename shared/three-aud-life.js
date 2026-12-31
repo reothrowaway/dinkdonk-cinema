@@ -636,7 +636,7 @@
     if (!screenPoly) return;
     const aperture = filmOnScreen();
     document.documentElement.classList.toggle('film-aperture', aperture);
-    const parent = aperture && !shotsActive ? nameLayer : $('stage');   // (a shot hides the names layer; bubbles stay)
+    const parent = aperture && !shotsActive && !freeView ? nameLayer : $('stage');   // (a shot hides the names layer; bubbles stay)
     if (bubLayer.parentNode !== parent) {
       parent.appendChild(bubLayer);
       bubbleCamera = null;
@@ -3529,9 +3529,10 @@
     const b = w.bub;
     // During a screen shot (T1/T2/T3) the room is drawn by the shot camera (three-shots.js sets DD_AUD.shotProject):
     // place the bubble over the speaker in that view (owner, 20 Dec 2026, queue 101).
-    const shot = shotsActive && window.DD_AUD?.shotProject;
+    const shot = (shotsActive || freeView) && window.DD_AUD?.shotProject;
     const seated = (w.emH || 0) * (w.sitting ? SIT_SCALE : 1);
     const foot = shot ? shot(w.pos, w.lift || 0) : null, top0 = shot ? shot(w.pos, (w.lift || 0) + seated + 13 * K) : null;
+    b._away = !!shot && freeView && (!foot || foot[0] < -30 || foot[0] > 1950 || foot[1] < -60 || foot[1] > 1500); if (b._away) b.style.visibility = 'hidden';   // (behind somebody who walks in the hall)
     if (shot && (!foot || !top0)) return;   // (behind the shot camera this frame: leave it where it was)
     const [x, y] = shot ? foot : toScreen(w.bx, w.by);
     const head = shot ? top0[1] : toScreen(w.bx, w.by - w.emH - 13 * K)[1];   // + a walking hop, so the head never pokes into it
@@ -4015,7 +4016,7 @@
       // a bubble waits (hidden, clock stopped) while its speaker walks through the tunnel; outside the zoomed-in view
       // it is hidden but its clock runs (the camera can hold on the screen for a whole film): off-view bubbles were
       // clamped into the screen's corner and piled up there (QA 04 Nov)
-      const shot = shotsActive && window.DD_AUD?.shotProject;   // (a screen shot: on screen in the shot's view, queue 101)
+      const shot = (shotsActive || freeView) && window.DD_AUD?.shotProject;   // (a screen shot: on screen in the shot's view, queue 101)
       const [vx, vy] = (shot && shot(w.pos, lift)) || (shot ? [-1, -1] : toScreen(x, y - lift));
       style(w.bub, 'visibility', w.seen && vx > 10 && vx < 1910 && vy > 10 && vy < 1075 ? '' : 'hidden');  // QA perf: cached write
       if (w.seen) w.bubT -= dt;
@@ -4486,6 +4487,7 @@
   // Brief 102: while a screen shot runs, the shots' player holds this camera (eased onto the Film framing before T1,
   // the wide view under T3); null = the director as usual
   let shotCam = null;
+  let freeView = false;      // the projectionist's booth looks at the room (three-booth.js): bubbles, slides and glow follow its camera
   let shotsActive = false;   // a shot is being prepared or plays: no glow/beam/dust, no bubbles, no automatic follows
   let shotFades = [];        // the aisle lights' and flashlight's fade-outs while shots run (DD_AUD.shotsOn)
   function stepShotCamera(now) {
@@ -5511,6 +5513,23 @@
     },
     // the page-drawn lights the render does not have (aisle strips, cove, EXIT halos, the usher's flashlight) fade out
     // before T1 and back in after T3 (glow, beam and dust follow shotsActive in stepGlow), so nothing pops at the handovers
+    // the booth's camera: on, then the slides' matrix for every frame (null leaves it as it is)
+    linked: () => bridge.linked,
+    freeView: (on, slides = null) => {
+      if (on !== freeView) {
+        freeView = on;
+        window.DD_AUD.camHidden(on);
+        if (on) window.DD_AUD.slidesHome = $('preshow').style.transform;
+        else $('preshow').style.transform = window.DD_AUD.slidesHome;
+        slidesUnder(on);
+        screenFill();
+      }
+      if (on && slides) $('preshow').style.transform = slides;
+      if (on) {   // (always green: the opening shows the key colour instead of the slides)
+        const key = alwaysGreen && !filmOnScreen(); if (under) under.style.background = key ? (Cinema.green === 'off' ? '#00ff00' : Cinema.green) : '';
+        window.worldHall.under = key || $('preshow').style.display !== 'none';
+      }
+    },
     shotsOn: (on) => {
       shotsActive = !!on;
       bubLayer.style.transition = 'opacity .5s';
@@ -5583,7 +5602,7 @@
   function stepGlow() {
     const now = performance.now();
     // (not while a screen shot plays: nothing may be drawn over the green the OBS key takes; Brief 102)
-    const on = filmOnScreen() && $('stage').classList.contains('lights-down') && !!screenPoly && !shotsActive;
+    const on = filmOnScreen() && $('stage').classList.contains('lights-down') && !!screenPoly && !shotsActive && !freeView;
     if (GLOW_Q === 'cycle') glow.want = GLOW_CYCLE[Math.floor(now / 2500) % GLOW_CYCLE.length];
     else if (!hexRgb(GLOW_Q)) glow.want = glow.film && now - glow.filmAt < 3000 ? glow.film : GLOW_IDLE;
     const k = 0.18;   // ~0.6 s to follow a cut: smooth, never flickering with every frame
@@ -6051,6 +6070,7 @@
   // an opening as it is for the film (three-aud.js): garland, tree and cracks then cover them by depth.
   let under = null;
   function slidesUnder(on) {
+    on ||= freeView;
     const slides = $('preshow');
     if (on && !under) {
       under = h('div', 'cam-under');
@@ -6065,8 +6085,9 @@
       slides.style.boxShadow = '';
       under = null;
     }
-    if (under) { const [x, y] = quakeHall.shift; under.style.transform = `translate(${(960 - cam.x * cam.z - x).toFixed(2)}px, ${(540 - cam.y * cam.z - y).toFixed(2)}px) scale(${cam.z.toFixed(4)})`; }
-    window.worldHall.under = !!under && slides.style.display !== 'none';
+    if (freeView) under.style.transform = 'translate(0, 0)';   // (a transform keeps the slides' z-index inside, behind the picture)
+    else if (under) { const [x, y] = quakeHall.shift; under.style.transform = `translate(${(960 - cam.x * cam.z - x).toFixed(2)}px, ${(540 - cam.y * cam.z - y).toFixed(2)}px) scale(${cam.z.toFixed(4)})`; }
+    window.worldHall.under = !!under && (slides.style.display !== 'none' || freeView && alwaysGreen && !filmOnScreen());
   }
   function quakeGuest(i, late) {
     const crowd = quakeParent()?.__quakeCrowd?.() || [], known = [...walkers.values()].filter((w) => !w.crew && !w.jan && !w.usher).map((w) => w.emName);

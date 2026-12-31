@@ -16,6 +16,11 @@ thing, a different Astra session judges it. While Codex is at 90% or more, use t
 **Sound and motion.** Anything with sound (events, music, videos) or timing gets the recording too, not only stills. Only
 Astra or the owner signs off sound.
 
+**Clips of somebody using it** (owner, 31 Dec 2026: "making small videos that does some things like press buttons, walks around, use the camera, you know everything the user
+would do. Those videos are then examined by astra for errors"). For anything a person operates: record short clips in the portable test OBS with real mouse and key input and real chat, then a new Astra session
+goes through them in motion, frame by frame and with sound. The recorder draws the pointer and says in one line what the hand does. Example: `roxy3d/booth/clips/clips.mjs`. Only one copy of the
+cinema may be open in that OBS: three use up the browser's six connections and the hall stays empty. Send the owner a clip when they ask, under 30 MB.
+
 **Comparing two versions.** Name the files A and B, not by builder.
 
 **Give it:** the pictures (today, concept or photos, new version), the owner's exact words, the "Done when" list, what is

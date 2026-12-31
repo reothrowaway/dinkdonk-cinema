@@ -30,6 +30,8 @@ __pycache__/
 # BC7 copies of the 3D textures, listed in package/native-bc7.sha256.
 !/roxy3d/native105/
 /roxy3d/native105/SHA256SUMS
+# The projectionist's booth: its Blender sources, and the files listed in package/booth.sha256.
+!/roxy3d/booth/
 !/roxy3d/memes/
 !/roxy3d/tools/
 !/roxy3d/ref/

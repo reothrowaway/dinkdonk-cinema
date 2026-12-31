@@ -55,7 +55,8 @@ function artFiles(standby, fail = message => { throw Error(message); }) {
   }
   const world = threeArtFiles(standby, fail);
   const native = nativeArtFiles(standby, fail);
-  const files = [...support, 'roxy3d/loop-peaks.json', ...world, THREE_MANIFEST, ...native, NATIVE_MANIFEST];
+  const booth = boothArtFiles(standby, fail);
+  const files = [...support, 'roxy3d/loop-peaks.json', ...world, THREE_MANIFEST, ...native, NATIVE_MANIFEST, ...booth, BOOTH_MANIFEST];
   const worldBytes = world.reduce((sum, rel) => sum + fs.statSync(path.join(standby, rel)).size, 0);
   return { files, worldCount: world.length, worldBytes };
 }
@@ -122,4 +123,26 @@ function nativeArtFiles(standby, fail = message => { throw Error(message); }) {
   return [...files];
 }
 
-module.exports = { artFiles, threeArtFiles, nativeArtFiles };
+// The projectionist's booth: 21 atlases, each a model, its data, a .webp and the same picture as BC7 blocks, and
+// (but for the hall's walls) a -dim.webp for the light switches. Made by
+// roxy3d/booth (bake.py, encode.py, compress.py); after a new bake: node package/booth-manifest.js
+const BOOTH_MANIFEST = 'package/booth.sha256';
+function boothArtFiles(standby, fail = message => { throw Error(message); }) {
+  const files = new Set(), hash = file => require('node:crypto').createHash('sha256').update(fs.readFileSync(file)).digest('hex');
+  for (const line of fs.readFileSync(path.join(standby, BOOTH_MANIFEST), 'utf8').trimEnd().split(/\r?\n/)) {
+    const match = /^([a-f0-9]{64})  (roxy3d\/three\/booth\/[a-z0-9]+(?:\.(?:glb|json|webp|ktx2)|-dim\.webp))$/.exec(line);
+    if (!match || files.has(match[2])) fail('Invalid or duplicate entry in ' + BOOTH_MANIFEST);
+    const file = path.join(standby, match[2]);
+    if (!fs.existsSync(file) || hash(file) !== match[1]) fail('Missing or corrupt booth file: ' + match[2]);
+    files.add(match[2]);
+  }
+  const names = new Set([...files].map(file => path.basename(file).split(/[.-]/)[0]));
+  if (names.size !== 21 || files.size !== 104) fail('Incomplete booth manifest');
+  // the page can't tell an old .ktx2 from a new one: it must have been made from this very .webp
+  const note = JSON.parse(fs.readFileSync(path.join(standby, 'roxy3d/three/booth/bc7.json'), 'utf8'));
+  for (const name of names) for (const kind of ['webp', 'ktx2'])
+    if (note[name]?.[kind] !== hash(path.join(standby, 'roxy3d/three/booth', name + '.' + kind))) fail('Stale booth texture (run compress.py): ' + name);
+  return [...files];
+}
+
+module.exports = { artFiles, threeArtFiles, nativeArtFiles, boothArtFiles };

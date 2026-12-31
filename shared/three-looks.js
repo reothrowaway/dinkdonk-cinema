@@ -554,7 +554,7 @@ export function makeLooks({ renderer, roomDepth, uniforms: house }) {
   }
   U.folk.value = mask.tex;
   return {
-    get current() { return on ? name : ''; }, names: Object.keys(looks),
+    get current() { return on ? name : ''; }, get picture() { return on ? full : null; },   // (the picture as it was before the filter: three-booth.js) names: Object.keys(looks),
     // The room is drawn, its people are not yet. look: the filter wanted now. where: 'lobby', 'city' or 'hall'.
     // True when a filter will be drawn: the lobby then leaves its names out until present() is done.
     begin(look, where) {

@@ -687,7 +687,8 @@
     ? (room === 'aud' ? 'the auditorium' : 'the lobby') + ' is off air'
     : document.hidden || !sourceVisible || !sourceActive ? 'the source is hidden' : '';
   const worldState = () => ({ id: pageId, room:null, loading:true, hallReady:false, layoutReady:false,
-    ...hall?.status(), visible: !document.hidden && sourceVisible && sourceActive });
+    ...hall?.status(), visible: !document.hidden && sourceVisible && sourceActive,
+    booth: window.__booth ? window.__booth.on ? 'open' : 'closed' : undefined });
   for (const type of ['obsSourceVisibleChanged','obsSourceActiveChanged']) {
     window.addEventListener(type, ({detail}) => {
       if (type === 'obsSourceVisibleChanged') sourceVisible = detail?.visible !== false;
@@ -882,6 +883,8 @@
           }
         });
         connectShots(threeWorld,hall);
+        // the projectionist's booth (queue 157): B, or ?booth=seat|stand
+        if (q.get('booth') !== '0' && q.get('ctl') !== '0') import('./shared/three-booth.js').then(m => m.mountBooth(threeWorld,hall,q)).catch(console.error);
         // the filters that redraw the finished picture (panel: Cinema filters); the city shows through them too
         const {makeLooks} = await import('./shared/three-looks.js');
         looks = threeWorld.looks = makeLooks(threeWorld);
@@ -8926,6 +8929,7 @@ void main() {
       case 'gag': if (!inRoom()) { if (lobbyEvents) void lobbyEvents.play('restroom-gag').catch(console.error); else if (timedEventsEnabled) { const pair = pickGagPair(); if (pair) startGag(...pair); } } break;   // (test hook; the room sends a 'gag' event)
       case 'fly': window.DD_FLY_PLAY?.({reverse:c.reverse}); break;
       case 'flyback': window.DD_FLY_PLAY?.({reverse:true}); break;
+      case 'booth': window.__booth?.toggle('seat'); break;   // the projectionist's booth (three-booth.js), as the key B
       case 'scene': case 'cut': cutRoom(c.value); break;
       case 'cut-to-lobby': case 'cut-to-cinema': cutRoom(c.cmd); break;
       case 'settings':   // the panel's scene settings (on connect and on every change)

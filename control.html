@@ -503,6 +503,7 @@
             <div class="btns lobby-only">
               <button id="fly" class="primary" title="Fly to the auditorium in this 3D source">Fly to the auditorium</button>
               <button id="cutwarm" title="Switch this 3D source to the auditorium at once, without the flight">Switch to auditorium (instant)</button>
+              <button class="booth" title="The projectionist's booth in first person, for the stream. In the OBS source (right-click, Interact): drag looks around, click uses a control, right click zooms, C sits or stands, W A S D walks, B closes. A small stairway leads into the auditorium.">Projection booth</button>
             </div>
             <!-- Brief 102: the three rendered screen shots; each is enabled only when it makes sense (T2 after T1, T3 after T2) -->
             <div class="btns aud-only" id="shotrow">
@@ -515,6 +516,7 @@
               <button id="shotstop" class="danger" title="Ends whatever shot is playing or held and shows the live page again (OBS stays on the scene it is on)">Stop shots</button>
               <button id="flyback" hidden>Fly back to lobby</button>
               <button id="cutlobby" title="Switch this 3D source to the lobby at once, without the flight">Switch to lobby (instant)</button>
+              <button class="booth" title="The projectionist's booth in first person, for the stream. In the OBS source (right-click, Interact): drag looks around, click uses a control, right click zooms, C sits or stands, W A S D walks, B closes. A small stairway leads into the auditorium.">Projection booth</button>
             </div>
             <div class="state" id="worldstate" role="status"></div>
             <div class="state aud-only" id="shotstate"></div>
@@ -1490,6 +1492,7 @@
   $('fly').onclick = () => { if (Date.now() - flyAt < 3000) return; flyAt = Date.now(); travel('fly'); };
   $('cutwarm').onclick = () => { if (world) travel('cut-to-cinema'); };
   $('cutlobby').onclick = () => { if (world) travel('cut-to-lobby'); };
+  for (const b of document.querySelectorAll('button.booth')) b.onclick = () => { if (world) travel('booth'); };
   async function refreshPoll() {
     let j;
     try { j = await (await fetch('/dd/draft.json', { cache: 'no-store', signal: AbortSignal.timeout(3500) })).json(); } catch { $('pollstate').textContent = 'No poll data (an older standby-server.js?).'; return; }
@@ -2278,6 +2281,10 @@
       !w.layoutReady ? 'Waiting for layout' : !w.hallReady ? 'Preparing auditorium' : !worldHall && 'Waiting for auditorium',
       w.error
     ].filter(Boolean).join(' · ') : '';
+    for (const b of document.querySelectorAll('button.booth')) {
+      b.disabled = blocked || !w || !w.booth || !!w.direction || (locked() && w.booth !== 'open');
+      const label = w?.booth === 'open' ? 'Close the projection booth' : 'Projection booth'; if (b.textContent !== label) b.textContent = label;
+    }
     if (w) {
       $('fly').disabled = blocked || !canFly || w.room !== 'lobby';
       $('flyback').disabled = blocked || !canFly || w.room !== 'aud';

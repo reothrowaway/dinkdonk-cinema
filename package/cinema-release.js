@@ -16,6 +16,7 @@ const sharedFiles = [
   'three-preshow.js', 'three-scenery.js', 'three-shots.js', 'three-snow.js',
   'three-traffic.js', 'three-winter.js', 'three-cut.js', 'room-cut.bin', 'room-wide.bin',
   'three-aud-dust.js', 'ktx2-worker.js', 'three-props.js',
+  'three-booth.js', 'three-booth-walls.js', 'three-booth-crt.js', 'three-booth-hall.js', 'three-booth-textures.js', 'three-focus.js',   // the projectionist's booth (key B)
   'cataclysm.js', 'quake-sound.js', 'three-torches.js', 'quake-unfolds.mp3', 'quake-after.mp3', 'three-cataclysm.js', 'three-rift.js', 'three-embers.js', 'three-ruins.js', 'three-bath.js', 'three-heli.js', 'three-falls.js', 'three-hall-quake.js', 'three-hall-more.js',
   'join-overlay.js', 'avatar-blocklist.json', 'special-desk.css',
   'orion-perch.js', 'event-model.js', 'event-dispose.js',   // the cat on the claw machine
